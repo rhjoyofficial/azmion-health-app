@@ -163,8 +163,7 @@ final class PdfPageCount
         $keys = '';
         for ($at = 1; $at < $last; $at += 3) {
             [$number, $generation, $word] = [$value[$at], $value[$at + 1], $value[$at + 2]];
-            if ($word !== 'R' || ! ctype_digit($number) || ! ctype_digit($generation)
-                || (int) $number > 0xFFFFFFFF || (int) $generation > 0xFFFF) {
+            if ($word !== 'R' || ! ctype_digit($number) || ! ctype_digit($generation) || ! PdfTokens::isObject($number, $generation)) {
                 return null;
             }
             $keys .= pack('J', PdfTokens::objectKey((int) $number, (int) $generation));

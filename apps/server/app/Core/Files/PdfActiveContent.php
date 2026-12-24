@@ -15,6 +15,8 @@ use InflateContext;
  *  - every stream's /Length must agree with where "endstream" is: a direct whole number, or a reference to an
  *    object that is one direct whole number, found by a verified xref entry. That object may be kept in an object
  *    stream (Ghostscript does it), but not when the stream is one itself: its length would need a stream to be read;
+ *  - stream data starts on the line after the word "stream", as readers have it; anything but spaces before that line end is
+ *    refused. An object number is at most PdfTokens::MAX_OBJECT_NUMBER, wherever a file names one;
  *  - an object stream (/Type /ObjStm, or any stream with /First: readers parse those as objects) is decoded and
  *    read the same way: that is where compressed dictionaries hide;
  *  - plain (unfiltered) page content is read the same way; compressed page content is decoded (a broken or
@@ -24,8 +26,9 @@ use InflateContext;
  *    refused. The viewer decodes the other streams, so what they grow to is counted here first: Flate, also written as
  *    text (ReportLab does it), and run lengths. Two filters that make data grow, one behind the other, are refused on
  *    any stream, a picture too, and so is LZW outside pictures. Filter parameters by reference and data in an external
- *    file are refused;
+ *    file are refused, and on an xref stream parameters that do not stand as its filter does;
  *  - a picture (/Subtype /Image, or a filter that makes one) must say its size, and may not hold more: see PdfPicture;
+ *    any other stream with a width and a height, as a soft mask may be written, may not say one too large to draw;
  *  - xref tables and xref streams (PNG predictors; rows capped and counted against the token budget) are read,
  *    and at the end every in-use entry must land on an "N G obj" header this pass read; the object stream of every
  *    compressed entry, found as a reader finds it (newest section first, along /Prev), must be the very stream
@@ -489,7 +492,7 @@ final class PdfActiveContent
     {
         $length = $entries['Length'] ?? [];
         $this->lengthObject = count($length) === 3 && $length[2] === 'R' ? [(int) $length[0], (int) $length[1]] : null;
-        if ($this->lengthObject === null && (count($length) !== 1 || ! ctype_digit($length[0]))) {
+        if ($this->lengthObject === null ? count($length) !== 1 || ! ctype_digit($length[0]) : ! PdfTokens::isObject($length[0], $length[1])) {
             throw FileRefused::pdfUnreadable('a stream length that is not a whole number or a reference to one');
         }
         if (isset($entries['F']) || isset($entries['FFilter']) || isset($entries['FDecodeParms'])) {
@@ -515,6 +518,15 @@ final class PdfActiveContent
             throw FileRefused::pdfUnreadable('an xref stream whose length is not direct');
         }
         $filters = self::filters($entries['Filter'] ?? null);
+        $parameters = $entries['DecodeParms'] ?? $entries['DP'] ?? ['null'];
+        if (isset($entries['DecodeParms'], $entries['DP'])) {
+            throw FileRefused::pdfUnreadable('filter parameters given two times');
+        }
+        // Readers leave out a list beside one filter, one dictionary beside a list, and any without a filter: they would
+        // then read other rows than this check, and so another file.
+        if ($xref && $parameters !== ['null'] && ($filters === [] || ($entries['Filter'][0] === '[') !== ($parameters[0] === '['))) {
+            throw FileRefused::pdfUnreadable('an xref stream whose filter parameters do not stand as its filter does');
+        }
         $flate = count($filters) === 1 && in_array($filters[0], self::FLATE, true);
         // What is left of the filters of an ordinary stream once one that only writes bytes as text is taken off.
         $textFilter = in_array($filters[0] ?? '', self::TEXT, true) ? $filters[0] : null;
@@ -742,10 +754,12 @@ final class PdfActiveContent
                 break;
             }
             $size = strspn($this->collected, '0123456789', $at);
-            if ($kind !== 'd' || $at + $size > $first || $size > 10 || count($header) === 2 * $objects) {
+            $value = (int) substr($this->collected, $at, min($size, 11));
+            if ($kind !== 'd' || $at + $size > $first || $size > 10 || count($header) === 2 * $objects
+                || (count($header) % 2 === 0 && $value > PdfTokens::MAX_OBJECT_NUMBER)) {
                 throw FileRefused::pdfUnreadable('an object stream whose header does not list its objects');
             }
-            $header[] = (int) substr($this->collected, $at, $size);
+            $header[] = $value;
             $this->withinMemory();
         }
         if (count($header) !== 2 * $objects) {
@@ -821,6 +835,8 @@ final class PdfActiveContent
         $last = $filters === [] ? '' : $filters[count($filters) - 1];
         $codec = in_array($last, PdfPicture::CODECS, true) ? $last : null;
         if ($codec === null && ($entries['Subtype'] ?? null) !== ['/Image']) {
+            PdfPicture::assertSize($entries);
+
             return null;
         }
         $before = $codec === null ? $filters : array_slice($filters, 0, -1);
@@ -1089,7 +1105,7 @@ final class PdfActiveContent
         $wanted += array_fill_keys(array_column($this->syntax->openActions, 0), true);
         foreach ([$this->syntax->catalogs, ...$this->objectStreamCatalogs] as $catalogs) {
             foreach ($catalogs as $pages) {
-                if (count($pages) === 3 && ctype_digit($pages[0])) {
+                if (count($pages) === 3 && ctype_digit($pages[0]) && PdfTokens::isObject($pages[0])) {
                     $wanted[(int) $pages[0]] = true;
                 }
             }
@@ -1102,8 +1118,9 @@ final class PdfActiveContent
         }
         $defined = [];
         foreach ($this->syntax->objectHeaders as $offset => $key) {
-            if (isset($objectStreams[intdiv($key, 65536)])) {
-                $defined[intdiv($key, 65536)][] = $offset;
+            $number = PdfTokens::keyNumber($key);
+            if (isset($objectStreams[$number])) {
+                $defined[$number][] = $offset;
             }
         }
 
@@ -1177,15 +1194,15 @@ final class PdfActiveContent
     {
         $catalog = (int) ($this->sectionDicts[(int) array_key_first($order)]['Root'][0] ?? -1);
         $pageNumbers = [];
-        $wanted = [$catalog => true, intdiv($treeRoot, 65536) => true];
+        $wanted = [$catalog => true, PdfTokens::keyNumber($treeRoot) => true];
         foreach ([$this->syntax->facts, ...$this->objectStreamFacts] as $source => $facts) {
             foreach ($facts as $at => $fact) {
                 if (PdfPageCount::isPage($fact)) {
                     // By number: a page written anew by a later save is still one page.
-                    $pageNumbers[$source === 0 ? intdiv($this->syntax->objectHeaders[$at], 65536) : $at] = true;
+                    $pageNumbers[$source === 0 ? PdfTokens::keyNumber($this->syntax->objectHeaders[$at]) : $at] = true;
                 }
                 foreach (PdfPageCount::kidsOf($fact) as $key) {
-                    $wanted[intdiv($key, 65536)] = true;
+                    $wanted[PdfTokens::keyNumber($key)] = true;
                 }
                 if (count($wanted) > self::MAX_KIDS) {
                     throw FileRefused::pdfUnreadable('a page tree that names more than '.self::MAX_KIDS.' objects');
@@ -1215,7 +1232,7 @@ final class PdfActiveContent
                 default => [0, null],
             };
             if ($kind === 1 || $kind === 2) {
-                $stands[$number] = (($kind === 1 ? $header : $streamAt[$field]) << 16) | $key % 65536;
+                $stands[$number] = (($kind === 1 ? $header : $streamAt[$field]) << 16) | PdfTokens::keyGeneration($key);
             }
             if ($fact !== null) {
                 $facts[$key] = $fact;
@@ -1238,8 +1255,8 @@ final class PdfActiveContent
     private function sameWhenRebuilt(array $stands): void
     {
         foreach ($this->syntax->objectHeaders as $at => $key) {
-            $number = intdiv($key, 65536);
-            if (isset($stands[$number]) && ($at > $stands[$number] >> 16 || $key % 65536 !== $stands[$number] % 65536)) {
+            $number = PdfTokens::keyNumber($key);
+            if (isset($stands[$number]) && ($at > $stands[$number] >> 16 || PdfTokens::keyGeneration($key) !== $stands[$number] % 65536)) {
                 throw FileRefused::pdfUnreadable("object {$number} of the page tree is written again where readers differ on which one counts");
             }
         }
@@ -1338,8 +1355,9 @@ final class PdfActiveContent
         }
         $written = array_fill_keys(array_column($this->syntax->openActions, 0), 0);
         foreach ($this->syntax->objectHeaders as $key) {
-            if (isset($written[intdiv($key, 65536)])) {
-                $written[intdiv($key, 65536)]++;
+            $number = PdfTokens::keyNumber($key);
+            if (isset($written[$number])) {
+                $written[$number]++;
             }
         }
         foreach ($this->objectStreams as $objects) {
@@ -1463,6 +1481,9 @@ final class PdfActiveContent
             foreach ($dictionary as $key => $value) {
                 $reference = count($value) === 3 && ctype_digit($value[0]) && ctype_digit($value[1]) && $value[2] === 'R';
                 if ($reference) {
+                    if (! PdfTokens::isObject($value[0], $value[1])) {
+                        throw FileRefused::pdfUnreadable("the trailer's /{$key} names an object number no reader has to take");
+                    }
                     $references[] = [(int) $value[0], (int) $value[1], $key];
                 } elseif ($key === 'Root' || $key === 'Info') {
                     throw FileRefused::pdfUnreadable("the trailer's /{$key} is not a reference");
@@ -1724,9 +1745,6 @@ final class PdfActiveContent
      */
     private static function allParameters(array $entries): array
     {
-        if (isset($entries['DecodeParms'], $entries['DP'])) {
-            throw FileRefused::pdfUnreadable('filter parameters given two times');
-        }
         [$all, $open] = [[], null];
         foreach ($entries['DecodeParms'] ?? $entries['DP'] ?? [] as $at => $token) {
             if ($token === '<<') {
