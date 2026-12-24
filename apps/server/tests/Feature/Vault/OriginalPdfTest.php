@@ -12,7 +12,9 @@ use App\Modules\Vault\Actions\Uploads\AddOriginalPdf;
 use App\Modules\Vault\Models\UploadSession;
 use App\Modules\Vault\Support\OneUploadAtATime;
 use App\Modules\Vault\Support\UploadRefused;
+use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\CmsFixtures;
 use Tests\Support\ContentFixtures;
@@ -56,6 +58,19 @@ function pdfRefusal(Closure $work): ?UploadRefused
     }
 
     return null;
+}
+
+/** The session is written and committed, and then the connection breaks: the caller hears an error about work that is done. */
+function loseTheAnswer(UploadSession $session, ?Closure $then = null): void
+{
+    $isLost = false;
+    Event::listen(TransactionCommitted::class, function () use (&$isLost, $session, $then): void {
+        if (! $isLost && UploadSession::query()->findOrFail($session->id)->original_file_id !== null) {
+            $isLost = true;
+            $then?->__invoke();
+            throw new RuntimeException('the answer was lost');
+        }
+    });
 }
 
 /** @return list<string> ids of the files that still have their bytes */
@@ -128,6 +143,35 @@ it('leaves no file when the upload was closed while it was stored', function ():
     expect($refused?->reason)->toBe('upload_closed')
         ->and(livePdfs())->toBe([])
         ->and(UploadSession::query()->findOrFail($this->session->id)->original_file_id)->toBeNull();
+});
+
+it('keeps the file the session names when the work was done and only the answer was lost', function (): void {
+    loseTheAnswer($this->session);
+
+    expect(fn () => keepPdf($this->owner, $this->session, UploadPdfs::report(1)))->toThrow(RuntimeException::class, 'the answer was lost');
+
+    $named = UploadSession::query()->findOrFail($this->session->id)->original_file_id;
+    expect($named)->not->toBeNull()
+        ->and(livePdfs())->toBe([$named])
+        // The browser sends it again and gets the one that is there.
+        ->and(keepPdf($this->owner, $this->session, UploadPdfs::report(1))->id)->toBe($named);
+});
+
+it('leaves the file to the sweep when it cannot be asked whether a row names it', function (): void {
+    $isCut = false;
+    DB::beforeExecuting(function (string $query) use (&$isCut): void {
+        if ($isCut && str_contains($query, 'upload_sessions')) {
+            throw new RuntimeException('no connection');
+        }
+    });
+    loseTheAnswer($this->session, function () use (&$isCut): void {
+        $isCut = true;
+    });
+
+    expect(fn () => keepPdf($this->owner, $this->session, UploadPdfs::report(1)))->toThrow(RuntimeException::class, 'the answer was lost');
+
+    $isCut = false;
+    expect(livePdfs())->toBe([UploadSession::query()->findOrFail($this->session->id)->original_file_id]);
 });
 
 it('leaves no file when the caregiver lost the right while it was stored', function (): void {
