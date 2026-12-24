@@ -2,8 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Modules\Admin\Actions\PublishCmsVersion;
+use App\Modules\Admin\Models\CmsEntry;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
+use Illuminate\Testing\TestResponse;
+use Tests\Support\CmsFixtures;
 use Tests\Support\SiteFixtures;
 
 /*
@@ -62,6 +66,28 @@ it('sends the page again when anything on it changed', function (Closure $change
     'large text' => [fn (object $test) => $test->withUnencryptedCookie('dorodi_large_text', '1')],
     'the theme' => [fn (object $test) => $test->withUnencryptedCookie('appearance', 'dark')],
 ]);
+
+it('sends a page again at once when its next version is published, and the pages that show it too', function (): void {
+    $post = CmsEntry::query()->where(['kind' => 'post', 'slug' => 'first-post', 'locale' => 'bn'])->sole();
+    $tags = [];
+    foreach (['/bn/blog/first-post', '/bn/blog', '/bn'] as $address) {
+        $tags[$address] = (string) $this->get($address)->assertOk()->headers->get('ETag');
+    }
+    $ask = fn (string $address): TestResponse => $this->withHeaders(['If-None-Match' => $tags[$address]])->get($address);
+
+    $next = CmsFixtures::version($post, ['title' => 'The next title']);
+    foreach (array_keys($tags) as $address) {
+        expect($ask($address)->getStatusCode())->toBe(304, "{$address} after a draft was saved");
+    }
+
+    app(PublishCmsVersion::class)->handle($post->id, $next->id);
+    foreach ($tags as $address => $tag) {
+        $answer = $ask($address);
+        expect($answer->getStatusCode())->toBe(200, "{$address} after the publish")
+            ->and($answer->headers->get('ETag'))->not->toBe($tag)
+            ->and((string) $answer->getContent())->toContain('The next title');
+    }
+});
 
 it('gives a full load and an in-page visit of one address different tags', function (): void {
     $page = $this->get('/bn');
