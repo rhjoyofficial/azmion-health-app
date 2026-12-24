@@ -3013,6 +3013,7 @@ components:
                                 type: string
                                 enum: [holder, adult, dependant]
                             relationship:
+                                description: Only for the one who wrote it when they invited or added the person; null for everybody else.
                                 type: [string, 'null']
                             joined_at:
                                 type: string

@@ -330,6 +330,7 @@ export type FamilyMemberPageProps = {
         groupId: string;
         groupName: string;
         role: MemberRole;
+        /** The word of the viewer, who invited or added this person; null for everybody else. */
         relationship: Relationship | null;
         joinedAt: string;
     } | null;
@@ -391,6 +392,7 @@ export type FamilyMemberRow = {
     personId: string;
     name: string;
     role: MemberRole;
+    /** The word of the viewer, who invited or added this person; null for everybody else. */
     relationship: Relationship | null;
     joinedAt: string;
     isMe: boolean;

@@ -53,7 +53,7 @@ final class FamilyLists
         $groups = $this->groupsOf($viewer)->orderByRaw("(me.member_role = 'holder') DESC")->orderByDesc('me.joined_at')->orderBy('family_groups.id')
             ->limit(self::GROUPS_ON_PAGE)->get();
         $ids = array_values($groups->map(fn (FamilyGroup $group): string => $group->id)->all());
-        $members = $this->members($ids);
+        $members = $this->members($viewer, $ids);
         $openable = array_flip($this->people->openable($viewer, array_values($members->flatten(1)->pluck('person_id')->unique()->all())));
         $pending = $this->pending($ids);
         $removed = $this->removed($viewer, $ids);
@@ -84,7 +84,7 @@ final class FamilyLists
 
             return $group;
         });
-        $members = $this->members($ids);
+        $members = $this->members($viewer, $ids);
         $pending = $this->pending($ids);
 
         return $page->through(fn (FamilyGroup $group): array => self::apiRow($group, $members->get($group->id, collect()), $pending->get($group->id, collect())->count()));
@@ -124,15 +124,17 @@ final class FamilyLists
 
     /**
      * @param  list<string>  $groupIds
-     * @return Collection<array-key, Collection<int, \stdClass>> the live members of each group: holder, adults, dependants, each by name
+     * @return Collection<array-key, Collection<int, \stdClass>> the live members of each group: holder, adults, dependants, each by name;
+     *                                                           `relationship` only where the viewer wrote it
      */
-    private function members(array $groupIds): Collection
+    private function members(User $viewer, array $groupIds): Collection
     {
         return DB::table('family_members as m')->join('persons as p', 'p.id', '=', 'm.person_id')
             ->whereIn('m.family_group_id', $groupIds)->whereNull('m.left_at')
             ->orderByRaw("array_position(ARRAY['holder','adult','dependant'], m.member_role)")->orderBy('p.display_name')->orderBy('m.id')
-            ->get(['m.id', 'm.family_group_id', 'm.person_id', 'm.member_role', 'm.relationship', 'm.joined_at', 'p.display_name', 'p.own_account_offer_at', DB::raw(SwitchedOff::sql('p.id').' AS is_off')])
-            ->groupBy('family_group_id');
+            ->selectRaw(...RelationWord::sql('m', 'p', $viewer->id))
+            ->addSelect(['m.id', 'm.family_group_id', 'm.person_id', 'm.member_role', 'm.joined_at', 'p.display_name', 'p.own_account_offer_at', DB::raw(SwitchedOff::sql('p.id').' AS is_off')])
+            ->get()->groupBy('family_group_id');
     }
 
     /**

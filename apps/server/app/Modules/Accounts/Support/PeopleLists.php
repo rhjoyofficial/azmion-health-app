@@ -152,6 +152,7 @@ final class PeopleLists
 
     /**
      * The member row of $person in a group the viewer is an active holder or adult of; the newest when there are more.
+     * `relationship` only when the viewer wrote it (RelationWord).
      *
      * @return array{groupId: string, groupName: string, role: string, relationship: string|null, joinedAt: string}|null
      */
@@ -159,11 +160,11 @@ final class PeopleLists
     {
         $row = DB::table('family_members as pm')->join('family_groups as g', 'g.id', '=', 'pm.family_group_id')
             ->join('family_members as vm', 'vm.family_group_id', '=', 'pm.family_group_id')
-            ->join('persons as vp', 'vp.id', '=', 'vm.person_id')
+            ->join('persons as vp', 'vp.id', '=', 'vm.person_id')->join('persons as pp', 'pp.id', '=', 'pm.person_id')
             ->where('pm.person_id', $person->id)->whereNull('pm.left_at')
             ->where('vp.user_id', $viewer->id)->whereNull('vm.left_at')->whereIn('vm.member_role', ['holder', 'adult'])
             ->orderByDesc('pm.joined_at')->orderByDesc('pm.id')
-            ->first(['g.id', 'g.name', 'pm.member_role', 'pm.relationship', 'pm.joined_at']);
+            ->selectRaw(...RelationWord::sql('pm', 'pp', $viewer->id))->addSelect(['g.id', 'g.name', 'pm.member_role', 'pm.joined_at'])->first();
 
         return $row === null ? null : [
             'groupId' => (string) $row->id, 'groupName' => (string) $row->name, 'role' => (string) $row->member_role,
