@@ -58,11 +58,11 @@ final class AddUploadPage
             try {
                 $written = DB::transaction(fn (): bool => $this->write($actor, $personId, $uploadId, $pageNo, $page), 2);
             } catch (Throwable $failed) {
-                $this->forget($page->file);
+                $this->forget($uploadId, $page->file);
                 throw $failed;
             }
             if (! $written) {
-                $this->forget($page->file);
+                $this->forget($uploadId, $page->file);
             }
         });
     }
@@ -99,13 +99,18 @@ final class AddUploadPage
     }
 
     /**
-     * Deletes the file just stored, unless a row names it: when the answer of the commit was lost, the page may be there. What
-     * fails here is found by the sweep.
+     * Deletes the file just stored, unless a row names it: when the answer of the commit was lost, the page may be there. So the
+     * rows are asked under the lock of the upload, which waits for a commit still on its way. What fails here is found by the sweep.
      */
-    private function forget(StoredFile $file): void
+    private function forget(string $uploadId, StoredFile $file): void
     {
         try {
-            if ($this->references->among([$file->id]) === []) {
+            $isNamed = DB::transaction(function () use ($uploadId, $file): bool {
+                UploadSession::query()->whereKey($uploadId)->lockForUpdate()->first(['id']);
+
+                return $this->references->among([$file->id]) !== [];
+            });
+            if (! $isNamed) {
                 $this->files->delete($file, 'vault page not kept');
             }
         } catch (Throwable $failed) {
