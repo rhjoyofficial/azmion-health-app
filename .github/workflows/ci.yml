@@ -15,15 +15,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Everything but the PHP tests: spec, style, static analysis, page tests and browser tests.
   server:
     runs-on: ubuntu-latest
-    # About 20 to 25 minutes with 6024 PHP tests (PHP 11 to 15 minutes on the shared runners); room above that.
-    timeout-minutes: 35
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: apps/server
 
-    services:
+    services: &services
       postgres:
         image: postgres:18.7
         env:
@@ -41,7 +41,7 @@ jobs:
           --health-cmd "valkey-cli ping"
           --health-interval 5s --health-timeout 3s --health-retries 20
 
-    env:
+    env: &env
       DB_HOST: 127.0.0.1
       DB_PORT: 5432
       DB_USERNAME: dorodi
@@ -58,7 +58,8 @@ jobs:
       PIN_PEPPER_KEY: ci-only-pin-pepper-key-not-a-secret-0000
 
     steps:
-      - name: Checkout code
+      - &checkout
+        name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -70,7 +71,8 @@ jobs:
           python3 scripts/spec-settings.py --check
           python3 scripts/spec-permissions.py --check
 
-      - name: Setup PHP 8.5
+      - &php
+        name: Setup PHP 8.5
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.5'
@@ -81,26 +83,32 @@ jobs:
           tools: composer:v2
           coverage: none
 
-      - name: Setup Node 24
+      - &node
+        name: Setup Node 24
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
 
-      - name: Install pnpm
+      - &pnpm
+        name: Install pnpm
         run: npm install --global pnpm@12.18.0
 
-      - name: Install PHP packages
+      - &composer
+        name: Install PHP packages
         run: composer install --no-interaction --prefer-dist --no-progress
 
-      - name: Prepare environment
+      - &prepare
+        name: Prepare environment
         run: |
           cp .env.example .env
           php artisan key:generate
 
-      - name: Install JS packages
+      - &packages
+        name: Install JS packages
         run: pnpm install --frozen-lockfile
 
-      - name: Production build (page tests need the Vite manifest)
+      - &build
+        name: Production build (page tests need the Vite manifest)
         run: pnpm build
 
       - name: PHP style (Pint)
@@ -112,12 +120,10 @@ jobs:
       - name: Production autoload has no sample data (plan-WP-05 R23)
         run: sh scripts/no-dev-autoload.sh
 
-      - name: Start Garage S3 for the file store tests
+      - &garage
+        name: Start Garage S3 for the file store tests
         working-directory: .
         run: bash scripts/ci-garage.sh
-
-      - name: PHP tests (Pest, parallel, PostgreSQL)
-        run: php artisan test --parallel
 
       - name: JS lint + format (Vite+)
         run: pnpm check
@@ -152,3 +158,30 @@ jobs:
       - name: Site journeys (served app, Chromium)
         working-directory: .
         run: bash scripts/ci-site-journeys.sh
+
+  # The PHP tests, split over four machines by test class (Pest --shard); every test runs in exactly one of them.
+  php:
+    name: php ${{ matrix.shard }}/4
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: apps/server
+    services: *services
+    env: *env
+    steps:
+      - *checkout
+      - *php
+      - *node
+      - *pnpm
+      - *composer
+      - *prepare
+      - *packages
+      - *build
+      - *garage
+      - name: PHP tests (Pest, parallel, PostgreSQL)
+        run: php artisan test --parallel --shard=${{ matrix.shard }}/4
