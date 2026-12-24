@@ -12,6 +12,7 @@ use App\Http\Middleware\SetLocale;
 use App\Modules\Foundation\Http\Middleware\SetActiveRole;
 use App\Modules\Web\Http\Middleware\HandleSiteRequests;
 use App\Modules\Web\Http\Middleware\SiteLocale;
+use App\Modules\Web\Http\Middleware\SiteSecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -70,6 +71,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // error page carry it too; the limiter is last, so its 429 page already has the language and the shared props.
         $middleware->group(SiteRequest::PAGES, [
             SiteRobotsHeader::class,
+            SiteSecurityHeaders::class,
             'cache.headers:private;no_cache;etag',
             SiteLocale::class,
             HandleAppearance::class,
