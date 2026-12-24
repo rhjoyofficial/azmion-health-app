@@ -326,3 +326,89 @@ check:fmt 448 files, check:lint, types:check: exit 0
 ```
 
 LangPlaceholdersTest ran inside tests/Feature/Ui. Not run here: the whole suite, vitest, the browser tests and the build (the lead's gate).
+
+## Steps 2 to 7 (24 Dec 2026)
+
+Everything above is the state of its day (steps 0, 1 and group A). The same holds for the texts of the parts in `evidence/wp-08/parts/`: where one of them says "not run" or "open", this section is the later word.
+
+| Part | What it built | Its own proof |
+|---|---|---|
+| A, rounds 1 and 2 | people, families, invitations, caregivers | above, and `parts/a-round-2.md` |
+| B | sharing, hidden items, access log | `parts/b-sharing.md` |
+| C | consent texts, consent log, renewal | `parts/c-consent.md` |
+| D1 | export, correction, deletion, legal holds | `parts/d1-data-rights.md` |
+| D2 | number moves by support | `parts/d2-number-moves.md` |
+| E1, rounds 1 and 2 | patient pages | `parts/e1-patient-pages.md`, `parts/e1-round-2.md` |
+| E2, rounds 1 and 2 | staff pages | `parts/e2-staff-pages.md`, `parts/e2-round-2.md` |
+| F0 to F4 | the 60 days of CR-28: switched off, the wait, the end, the own account, the pages | `parts/f0-switched-off.md`, `f1-wait.md`, `f2-end.md`, `f3-own-account.md`, `f4-pages.md` |
+
+### The whole suite
+
+Run on 24 Dec in parts, each on its own database, on commit bab79119 (`evidence/wp-08/outputs/full-round.txt`): **9469 passed, 3 skipped, 0 failed**. The commits after it are named under "Repairs after the second walk"; for them the tests they touch were run again, and the whole suite runs in CI on the pull request.
+
+| Part | What is in it | Exit | Last line |
+|---|---|---|---|
+| acc1 | part of the split below | exit 0 | 385 passed (3186 assertions) |
+| acc0 | part of the split below | exit 0 | 369 passed (2665 assertions) |
+| acc2 | part of the split below | exit 0 | 3 skipped, 484 passed (3750 assertions) |
+| acc3 | part of the split below | exit 0 | 552 passed (3836 assertions) |
+| acc5 | part of the split below | exit 0 | 254 passed (4279 assertions) |
+| arch | tests/Architecture | exit 0 | 70 passed (1276 assertions) |
+| acc4 | part of the split below | exit 0 | 421 passed (3482 assertions) |
+| admin | tests/Feature/Admin | exit 0 | 491 passed (3761 assertions) |
+| found1 | part of the split below | exit 0 | 545 passed (3989 assertions) |
+| core0 | part of the split below | exit 0 | 421 passed (1963 assertions) |
+| core1 | part of the split below | exit 0 | 622 passed (41462 assertions) |
+| sch1 | part of the split below | exit 0 | 974 passed (2670 assertions) |
+| found0 | part of the split below | exit 0 | 537 passed (5978 assertions) |
+| con0 | part of the split below | exit 0 | 338 passed (1024 assertions) |
+| con1 | part of the split below | exit 0 | 266 passed (884 assertions) |
+| sch0 | part of the split below | exit 0 | 1306 passed (3733 assertions) |
+| rest | the other Feature folders, tests/Unit, tests/Schema | exit 0 | 1434 passed (20609 assertions) |
+
+acc0 to acc5 split tests/Feature/Accounts, found0 and found1 tests/Feature/Foundation, core0 and core1 tests/Feature/Core, sch0 and sch1 tests/Feature/Schema, con0 and con1 its Concurrency folder (the races, both isolation levels, real commits).
+
+| Check | Result |
+|---|---|
+| Browser tests, Chromium (`vp test run --project browser`) | 15 files, 620 passed |
+| Page and unit tests (`vp test run --project unit`) | 2634 passed |
+| Types, lint, format | exit 0 each |
+| Pint, Larastan level 7 | clean, no errors |
+| Spec yardsticks | columns 161 tables and 1384 columns, settings 196 rows and 209 keys, permissions 16 modules and 172 rows: all match |
+
+### Round trip (step 6)
+
+`evidence/wp-08/outputs/round-trip.txt`, on a scratch database with sample rows. `migrate:rollback --step=11` gives a schema equal to main's, line for line (7105 lines); `migrate` again gives the new one (7345 lines) with no difference; the row counts before and after are the same; the sample seeds again; the partial rollback of ten and the way up again end in the same schema. `sample:reset` was not run by hand, because it asks a person to type RESET; its own tests cover it.
+
+### Walks by a fresh checker on a production build
+
+| Walk | Verdict | What came of it |
+|---|---|---|
+| 1, 24 Dec, commit ec68dd5c (`evidence/wp-08/final-walk-1.md`) | partial: journeys 1, 2 and most of 3 and 4; no blocker, no leak, no server error | findings 1 to 4 repaired, plan text "the four repairs after the final walk" |
+| Journeys 5, 6, 7 (the lead's session, same day) | held: consents with withdraw and renew, export, correction, deletion with the staff side, number move | no new finding above LOW |
+| 2, 24 Dec, commit 1c892808 (`evidence/wp-08/final-walk-2.md`) | NOT VERIFIED: the four repairs hold, the end of journey 3 failed | the six findings below, repaired, one of them narrowed |
+
+### Repairs after the second walk
+
+| Finding | Red | Code | How it is held |
+|---|---|---|---|
+| 1 HIGH: the young person could not stay in the family. The query builder drops the microseconds of a Carbon value, so the two equal times met only on a full second, where the test clock always stands | 2b18e10f | c90d35c1 | OwnAccountStayTest with a clock between two seconds |
+| 2: "Too many wrong PINs" after a number move by support | 8fc1031c | 64730ee5 | StepUpListTest |
+| 3: an old tab on an allergy or condition that is gone ended in a bare 404. The record of a removed child keeps its 404 on purpose: a form answers there exactly as for a stranger, and ProfileTest and PickedPersonTest hold that | 2b18e10f and e3bf42e8, narrowed in 209f2290 | c90d35c1 and 28c1f1e2 | OldTabTest |
+| 4: the sender was told to ask for an invitation | 8fc1031c | 64730ee5 | StepUpListTest |
+| 5: "1440 minutes" | 8fc1031c | 64730ee5 | StepUpListTest, code-step.test |
+| 6: a consent nobody gave named a giver | 2b18e10f | c90d35c1 | consent-row.test |
+
+The first red of finding 3 failed in six cases for a wrong reason (the test removed the child by the wrong id); e3bf42e8 corrects the test, and without the code all ten cases then failed with 404 in place of 303.
+
+Search for more of the kind of finding 1: the Accounts tests ran once with a test clock that never stands on a full second (a local change of TestClock, taken back): 2442 passed, 23 failed. Eight are finding 1 itself. The other fifteen are tests of the exact second in which something ends (a link or an invitation is then open for less than one second longer) or compare a full second with a fraction. In the code, `StayOffer` was the only place that looks for an equal stored time.
+
+### Not proven here
+
+- Real SMS delivery: no SMS service is connected yet.
+- A native read of the Bangla texts, the legal texts among them (marked as draft on the page).
+- The mobile app's API was not walked by hand (its tests are in the suite); no screen reader was used (axe runs in the page tests).
+- In-app notices are stored, but no page shows them before WP-15.
+- A deploy must run `db:seed`: two message templates are new.
+
+Pictures with sample people only: `evidence/wp-08/screens/`.
