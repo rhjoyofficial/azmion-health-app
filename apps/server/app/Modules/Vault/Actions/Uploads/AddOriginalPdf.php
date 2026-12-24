@@ -18,6 +18,7 @@ use App\Modules\Vault\Support\FilesPointedAt;
 use App\Modules\Vault\Support\OneUploadAtATime;
 use App\Modules\Vault\Support\OutsideTransaction;
 use App\Modules\Vault\Support\PersonRow;
+use App\Modules\Vault\Support\RedrawFunnel;
 use App\Modules\Vault\Support\UploadRefused;
 use App\Modules\Vault\Support\UploadStatus;
 use App\Modules\Vault\Support\VaultAccess;
@@ -46,6 +47,7 @@ final class AddOriginalPdf
         private readonly VaultAccess $access,
         private readonly PersonRow $person,
         private readonly OneUploadAtATime $oneAtATime,
+        private readonly RedrawFunnel $funnel,
         private readonly FileStore $files,
         private readonly FilesPointedAt $pointedAt,
         private readonly SettingsService $settings,
@@ -117,8 +119,8 @@ final class AddOriginalPdf
                 throw FileRefused::type($type, ['application/pdf']);
             }
 
-            return $this->files->store(ObjectPath::vaultPage($session->person_id), $pdf,
-                originalName: self::NAME, ownerPersonId: $session->person_id, uploadedBy: $session->user_id);
+            return $this->funnel->run(fn (): StoredFile => $this->files->store(ObjectPath::vaultPage($session->person_id), $pdf,
+                originalName: self::NAME, ownerPersonId: $session->person_id, uploadedBy: $session->user_id));
         } catch (FileRefused $refused) {
             DB::transaction(fn () => $this->audit->audit('vault.upload.refused', $session, reason: "pdf_not_kept:{$refused->reason}"));
             throw UploadRefused::because('pdf_not_kept', why: $refused->reason);
