@@ -11,8 +11,8 @@ use App\Core\DataRights\PersonDataSection;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
-use App\Modules\Accounts\Support\Families;
 use App\Modules\Accounts\Support\ConsentAnswers;
+use App\Modules\Accounts\Support\Families;
 use App\Modules\Accounts\Support\FormerFamily;
 use Illuminate\Support\Facades\DB;
 

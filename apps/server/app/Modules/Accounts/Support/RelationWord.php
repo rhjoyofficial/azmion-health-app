@@ -15,7 +15,9 @@ final class RelationWord
     /**
      * `relationship` as this viewer may read it, for a query with the member row and its person under these aliases.
      *
-     * @return array{0: string, 1: list<string>} the SQL and its bindings
+     * @param  literal-string  $member
+     * @param  literal-string  $person
+     * @return array{0: literal-string, 1: list<string>} the SQL and its bindings
      */
     public static function sql(string $member, string $person, string $viewerId): array
     {
