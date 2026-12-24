@@ -131,9 +131,15 @@ final class AuthProblem extends RuntimeException implements ShouldntReport
 
     private function title(): string
     {
-        $key = "auth_errors.{$this->problem}";
+        $minutes = $this->minutes ?? 0;
+        // A day's wait reads "24 hours", not "1440 minutes"; problemText in kit/auth/code-step.tsx has the same rule.
+        $inHours = $this->problem === 'cooloff_active' && $minutes > 120;
+        $key = "auth_errors.{$this->problem}".($inHours ? '_hours' : '');
         $text = __($key);
 
-        return str_replace('{m}', (string) ($this->minutes ?? ''), is_string($text) && $text !== $key ? $text : $this->problem);
+        return strtr(is_string($text) && $text !== $key ? $text : $this->problem, [
+            '{m}' => (string) ($this->minutes ?? ''),
+            '{h}' => (string) intdiv($minutes + 59, 60),
+        ]);
     }
 }
