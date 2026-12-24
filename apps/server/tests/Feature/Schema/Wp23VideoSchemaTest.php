@@ -679,6 +679,64 @@ describe('promises and reviews', function (): void {
     })->with(['health_video_statements', 'health_video_reviews']);
 });
 
+describe('an answer leaves its row', function (): void {
+    /** Asks what the end of the transaction asks. */
+    function wp23AtTheEnd(Closure $writes): Closure
+    {
+        return function () use ($writes): void {
+            $writes();
+            DB::statement('SET CONSTRAINTS health_videos_answer_has_row IMMEDIATE');
+        };
+    }
+
+    beforeEach(function (): void {
+        $this->video = wp23At('in_review');
+        $this->answer = ['reviewed_at' => wp23Time(120), 'reviewed_by' => wp23Staff()];
+        $this->paper = fn (string $decision, array $over = []): string => wp23Paper('health_video_reviews', $this->video, [
+            'reviewer_id' => $this->answer['reviewed_by'], 'decided_at' => $this->answer['reviewed_at'], 'decision' => $decision, 'note' => 'Please name a source', ...$over,
+        ]);
+        $this->refused = "health video {$this->video->id}: its answer needs a row in health_video_reviews";
+    });
+
+    it('refuses an answer that left no row', function (string $to): void {
+        schemaRefuses(wp23AtTheEnd(fn () => wp23Move($this->video, $to, $this->answer)), $this->refused);
+    })->with(['published', 'rejected']);
+
+    it('takes the row before the move or after it', function (string $to, string $decision, bool $isRowFirst): void {
+        $writes = [fn () => ($this->paper)($decision), fn () => wp23Move($this->video, $to, $this->answer)];
+
+        schemaAccepts(wp23AtTheEnd(function () use ($writes, $isRowFirst): void {
+            foreach ($isRowFirst ? $writes : array_reverse($writes) as $write) {
+                $write();
+            }
+        }));
+    })->with([['published', 'approved'], ['rejected', 'sent_back']])->with(['the row first' => [true], 'the move first' => [false]]);
+
+    it('takes no row that says something else', function (Closure $other): void {
+        schemaRefuses(wp23AtTheEnd(function () use ($other): void {
+            ($this->paper)('approved', $other());
+            wp23Move($this->video, 'published', $this->answer);
+        }), $this->refused);
+    })->with([
+        'the other answer' => [fn (): array => ['decision' => 'sent_back']],
+        'another person' => [fn (): array => ['reviewer_id' => wp23Staff()]],
+        'another time' => [fn (): array => ['decided_at' => wp23Time(121)]],
+        'another film' => [fn (): array => ['source_file_id' => HealthVideoFactory::sampleFileId()]],
+        'another video' => [fn (): array => ['video_id' => wp23At('in_review')->id]],
+    ]);
+
+    it('asks nothing of a video that nobody answered', function (): void {
+        schemaAccepts(wp23AtTheEnd(fn () => wp23Move($this->video, 'ready')));
+        schemaAccepts(wp23AtTheEnd(fn () => wp23Move(wp23At('ready'), 'published')));
+        schemaAccepts(wp23AtTheEnd(fn () => wp23At('rejected')));
+    });
+
+    it('is asked at the end of the transaction by itself', function (): void {
+        expect((array) DB::selectOne("SELECT tgdeferrable, tginitdeferred FROM pg_trigger WHERE tgname = 'health_videos_answer_has_row'"))
+            ->toBe(['tgdeferrable' => true, 'tginitdeferred' => true]);
+    });
+});
+
 describe('the lists of a full table', function (): void {
     it('reads the videos of one doctor and of one topic by their own index, not along the list of all', function (): void {
         $mine = HealthVideo::factory()->create();
