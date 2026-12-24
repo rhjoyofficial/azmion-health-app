@@ -34,6 +34,11 @@ final class VideoLibraryController
         throw new NotFoundHttpException;
     }
 
+    public function destroy(): never
+    {
+        throw new NotFoundHttpException;
+    }
+
     public function anotherFilm(): never
     {
         throw new NotFoundHttpException;

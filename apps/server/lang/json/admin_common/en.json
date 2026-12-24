@@ -128,6 +128,8 @@
     "admin_common.action.video.withdrawn": "Taken off by the doctor",
     "admin_common.action.video.unpublished": "Taken off by staff",
     "admin_common.action.video.deleted": "Video deleted",
+    "admin_common.action.video.person_shown": "Marked: a person is shown who may not be shown",
+    "admin_common.action.video.files_removed": "Files of the film removed",
     "admin_common.action.video_topic.created": "Video topic added",
     "admin_common.action.video_topic.changed": "Video topic changed"
 }

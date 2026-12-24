@@ -8,6 +8,7 @@ declare(strict_types=1);
 use App\Core\Http\Middleware\Idempotency;
 use App\Core\Http\Middleware\SignedPlayAddress;
 use App\Modules\Education\Http\Controllers\Admin\FilmRunController;
+use App\Modules\Education\Http\Controllers\Admin\ShownPersonController;
 use App\Modules\Education\Http\Controllers\Admin\StaffPreviewController;
 use App\Modules\Education\Http\Controllers\Admin\VideoLibraryController;
 use App\Modules\Education\Http\Controllers\Admin\VideoReviewController;
@@ -40,6 +41,7 @@ Route::prefix('admin/videos')->name('admin.videos.')->middleware($door)->whereUu
         Route::get('{video}', [VideoLibraryController::class, 'show'])->middleware([$read, 'throttle:api'])->defaults('surface', 'admin')->name('show');
         Route::get('{video}/history', [VideoLibraryController::class, 'history'])->middleware([$read, 'throttle:api'])->defaults('surface', 'admin')->name('history');
         Route::patch('{video}', [VideoLibraryController::class, 'update'])->middleware([$company, 'throttle:api'])->defaults('surface', 'admin')->name('update');
+        Route::delete('{video}', [VideoLibraryController::class, 'destroy'])->middleware([$company, 'throttle:api'])->defaults('surface', 'admin')->name('destroy');
 
         Route::post('{video}/upload', [FilmUploadController::class, 'open'])->middleware([$company, 'throttle:upload'])->defaults('surface', 'admin')->name('upload.open');
         Route::get('{video}/upload', [FilmUploadController::class, 'state'])->middleware([$company, 'throttle:api'])->defaults('surface', 'admin')->name('upload.state');
@@ -56,6 +58,7 @@ Route::prefix('admin/videos')->name('admin.videos.')->middleware($door)->whereUu
         Route::post('{video}/run/give-up', [FilmRunController::class, 'giveUp'])->middleware([$moderate, 'throttle:api'])->defaults('surface', 'admin')->name('run.give_up');
 
         Route::post('{video}/unpublish', [VideoLibraryController::class, 'unpublish'])->middleware([$moderate, 'throttle:api'])->defaults('surface', 'admin')->name('unpublish');
+        Route::post('{video}/person-shown', [ShownPersonController::class, 'store'])->middleware([$moderate, 'throttle:api'])->defaults('surface', 'admin')->name('person_shown');
         Route::post('{video}/publish-again', [VideoLibraryController::class, 'publishAgain'])->middleware([$moderate, 'throttle:api'])->defaults('surface', 'admin')->name('publish_again');
     });
 

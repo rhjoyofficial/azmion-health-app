@@ -21,6 +21,7 @@ use App\Modules\Doctors\Jobs\PruneRejectedApplicationsJob;
 use App\Modules\Doctors\Jobs\PruneSlotsJob;
 use App\Modules\Doctors\Jobs\ShiftTickJob;
 use App\Modules\Doctors\Jobs\WarnCredentialsJob;
+use App\Modules\Education\Jobs\RemoveShownFilmsJob;
 use App\Modules\Foundation\Jobs\PruneAuthRecords;
 use App\Modules\Foundation\Jobs\TwoStepRoleGuardJob;
 use Illuminate\Foundation\Inspiring;
@@ -85,6 +86,9 @@ Schedule::job(new WarnCredentialsJob)->dailyAt('08:00')->timezone('Asia/Dhaka')-
 
 // The duty roster (plan-WP-11 decision 44): starts and closes published shifts. Who is on duty is read by the clock, never from this.
 Schedule::job(new ShiftTickJob)->everyMinute()->withoutOverlapping();
+
+// Health videos (plan-WP-23 decision 31): films that show a person who may not be shown, when the first try or a legal hold left some.
+Schedule::job(new RemoveShownFilmsJob)->hourlyAt(20)->withoutOverlapping();
 
 // Failed jobs: a payload may hold a number or a text (sealed), and it stays when its person is erased (review W8F2, L9).
 Schedule::command('queue:prune-failed --hours=720')->dailyAt('04:00')->timezone('Asia/Dhaka')->withoutOverlapping();

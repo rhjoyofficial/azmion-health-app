@@ -20,6 +20,9 @@ use Illuminate\Support\Facades\Schema;
  * - health_video_waits_for_person(): what staff took off comes back only through a person. 023020 adds "sent back", which it
  *   reads in the record of the reviews. The Actions ask the same function.
  * - The public switch needs subtitles when somebody speaks, and the doctor's yes.
+ * - person_shown_at (decision 31): staff said that the film shows a person who may not be shown. Written once; from then on the
+ *   video never leaves its state. person_shown_reason is there when it was said later than "sent back" or "taken off", which have
+ *   a reason of their own. The files go a little later, or when a legal hold ends (files_removed_at).
  */
 return new class extends Migration
 {
@@ -36,7 +39,9 @@ return new class extends Migration
                 ADD COLUMN caption_file_id uuid NULL,
                 ADD COLUMN public_allowed boolean NOT NULL DEFAULT false,
                 ADD COLUMN source_removed_at timestamptz(6) NULL,
-                ADD COLUMN files_removed_at timestamptz(6) NULL;
+                ADD COLUMN files_removed_at timestamptz(6) NULL,
+                ADD COLUMN person_shown_at timestamptz(6) NULL,
+                ADD COLUMN person_shown_reason text NULL;
 
             -- The sample videos have no sound; the public ones among them would break the rule about subtitles.
             UPDATE health_videos SET has_speech = false WHERE is_sample;
@@ -56,6 +61,9 @@ return new class extends Migration
                      'result_refused','cutter_lost','given_up')),
                 ADD CONSTRAINT health_videos_source_removed_check CHECK (source_removed_at IS NULL OR source_file_id IS NOT NULL),
                 ADD CONSTRAINT health_videos_files_removed_check CHECK (files_removed_at IS NULL OR status IN ('rejected','unpublished')),
+                ADD CONSTRAINT health_videos_person_shown_check CHECK (person_shown_at IS NULL OR status IN ('rejected','unpublished')),
+                ADD CONSTRAINT health_videos_person_shown_reason_check CHECK (person_shown_reason IS NULL
+                    OR (person_shown_at IS NOT NULL AND char_length(btrim(person_shown_reason)) >= 5 AND char_length(person_shown_reason) <= 500)),
                 ADD CONSTRAINT health_videos_switch_captions_check CHECK (NOT is_public OR NOT has_speech OR caption_file_id IS NOT NULL),
                 ADD CONSTRAINT health_videos_switch_doctor_yes_check CHECK (NOT is_public OR publisher_type = 'company' OR public_allowed);
 
@@ -66,6 +74,8 @@ return new class extends Migration
             CREATE INDEX health_videos_library_index ON health_videos (created_at DESC, id DESC);
             -- Q: the night job looks for videos nobody touched for long.
             CREATE INDEX health_videos_unused_index ON health_videos (updated_at) WHERE status NOT IN ('published','in_review');
+            -- Q: the hourly job that removes the films that show a person.
+            CREATE INDEX health_videos_person_shown_index ON health_videos (id) WHERE person_shown_at IS NOT NULL AND files_removed_at IS NULL;
             -- Q: video search. The query compares the normal form (a Bangla letter with a dot is one sign or two), so the index has it.
             CREATE INDEX health_videos_title_nfc_trgm_index ON health_videos USING gin (normalize(title, NFC) gin_trgm_ops);
             DROP INDEX health_videos_title_trgm_index;
@@ -95,6 +105,16 @@ return new class extends Migration
                 IF (NEW.publisher_type, NEW.doctor_id, NEW.uploaded_by) IS DISTINCT FROM (OLD.publisher_type, OLD.doctor_id, OLD.uploaded_by) THEN
                     RAISE EXCEPTION 'health_videos: publisher_type, doctor_id and uploaded_by never change'
                         USING ERRCODE = 'check_violation';
+                END IF;
+                IF OLD.person_shown_at IS NOT NULL THEN
+                    IF (NEW.person_shown_at, NEW.person_shown_reason) IS DISTINCT FROM (OLD.person_shown_at, OLD.person_shown_reason) THEN
+                        RAISE EXCEPTION 'health video %: the mark that a person is shown stays', OLD.id
+                            USING ERRCODE = 'check_violation';
+                    END IF;
+                    IF NEW.status IS DISTINCT FROM OLD.status THEN
+                        RAISE EXCEPTION 'health video %: its film is closed, it stays %', OLD.id, OLD.status
+                            USING ERRCODE = 'check_violation';
+                    END IF;
                 END IF;
                 IF OLD.files_removed_at IS NOT NULL
                    AND (NEW.status IS DISTINCT FROM OLD.status OR NEW.files_removed_at IS DISTINCT FROM OLD.files_removed_at) THEN
@@ -259,12 +279,14 @@ return new class extends Migration
             UPDATE health_videos SET status = 'draft' WHERE status = 'ready';
 
             CREATE INDEX health_videos_title_trgm_index ON health_videos USING gin (title gin_trgm_ops);
-            DROP INDEX health_videos_title_nfc_trgm_index, health_videos_unused_index, health_videos_library_index,
+            DROP INDEX health_videos_title_nfc_trgm_index, health_videos_person_shown_index, health_videos_unused_index, health_videos_library_index,
                 health_videos_list_index, health_videos_caption_file_id_index;
 
             ALTER TABLE health_videos
                 DROP CONSTRAINT health_videos_switch_doctor_yes_check,
                 DROP CONSTRAINT health_videos_switch_captions_check,
+                DROP CONSTRAINT health_videos_person_shown_reason_check,
+                DROP CONSTRAINT health_videos_person_shown_check,
                 DROP CONSTRAINT health_videos_files_removed_check,
                 DROP CONSTRAINT health_videos_source_removed_check,
                 DROP CONSTRAINT health_videos_fail_code_list_check,
@@ -273,6 +295,8 @@ return new class extends Migration
                 DROP CONSTRAINT health_videos_caption_file_id_foreign,
                 DROP CONSTRAINT health_videos_status_check;
             ALTER TABLE health_videos
+                DROP COLUMN person_shown_reason,
+                DROP COLUMN person_shown_at,
                 DROP COLUMN files_removed_at,
                 DROP COLUMN source_removed_at,
                 DROP COLUMN public_allowed,

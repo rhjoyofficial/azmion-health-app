@@ -42,6 +42,8 @@ final class VideoProblem extends RuntimeException implements ShouldntReport
         'video_in_review' => 409,
         'video_state_changed' => 409,
         'video_was_sent' => 409,
+        'video_was_published' => 409,
+        'film_gone' => 409,
         'topic_off' => 422,
         'promises_missing' => 422,
         'wording_changed' => 409,

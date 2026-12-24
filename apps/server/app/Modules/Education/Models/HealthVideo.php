@@ -8,9 +8,11 @@ use App\Core\Audit\AuditField;
 use App\Core\Audit\DeclaresAuditFields;
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use App\Modules\Education\Support\VideoStates;
 use Carbon\CarbonImmutable;
 use Database\Factories\Education\HealthVideoFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -53,6 +55,8 @@ use Illuminate\Support\Str;
  * @property string|null $fail_code
  * @property CarbonImmutable|null $source_removed_at
  * @property CarbonImmutable|null $files_removed_at
+ * @property CarbonImmutable|null $person_shown_at
+ * @property string|null $person_shown_reason
  * @property string $status
  * @property CarbonImmutable|null $submitted_at
  * @property CarbonImmutable|null $reviewed_at
@@ -99,6 +103,8 @@ final class HealthVideo extends Model implements DeclaresAuditFields
             'fail_code' => AuditField::Clear,
             'public_allowed' => AuditField::Clear,
             'duration_seconds' => AuditField::Clear,
+            'person_shown_at' => AuditField::Clear,
+            'files_removed_at' => AuditField::Clear,
         ];
     }
 
@@ -114,6 +120,7 @@ final class HealthVideo extends Model implements DeclaresAuditFields
             'public_allowed' => 'boolean',
             'source_removed_at' => 'immutable_datetime',
             'files_removed_at' => 'immutable_datetime',
+            'person_shown_at' => 'immutable_datetime',
             'submitted_at' => 'immutable_datetime',
             'reviewed_at' => 'immutable_datetime',
             'published_at' => 'immutable_datetime',
@@ -121,6 +128,31 @@ final class HealthVideo extends Model implements DeclaresAuditFields
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
+    }
+
+    /**
+     * Nobody plays this film any more, neither the doctor nor the staff: its files were removed, or it shows a person who may not be
+     * shown and they are about to be (plan-WP-23 decisions 26 and 31).
+     */
+    public function isFilmGone(): bool
+    {
+        return $this->person_shown_at !== null || $this->files_removed_at !== null;
+    }
+
+    /** May staff read what is in it? A doctor's video that was not sent is the doctor's own work (plan-WP-23 decision 32). */
+    public function isOpenToStaff(): bool
+    {
+        return $this->publisher_type === 'company' || ! in_array($this->status, VideoStates::UNFINISHED, true);
+    }
+
+    /**
+     * The same question for a list: with a filter that tells what is in a video, such as its topic.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeOpenToStaff(Builder $query): void
+    {
+        $query->where(fn (Builder $q) => $q->where('publisher_type', 'company')->orWhereNotIn('status', VideoStates::UNFINISHED));
     }
 
     /** @return BelongsTo<HealthVideoTopic, $this> */

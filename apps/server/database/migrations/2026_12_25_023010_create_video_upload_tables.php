@@ -12,8 +12,9 @@ use Illuminate\Support\Facades\DB;
  *   `used` was put together and stored, `ended` came to nothing. One open or complete upload for each video, so the run
  *   knows which pieces are meant.
  *   waiting_since: since when the pieces wait because the disk is nearly full (decision 4); that time is added to expires_at.
- *   wording_version and promised_at: the promises of a company upload, given before the film exists (decision 16); the run
- *   turns them into a row of health_video_statements as soon as the film is stored.
+ *   wording_version and promised_at: the promises of a company upload, given before the film exists (decision 16). They become
+ *   a row of health_video_statements in the transaction that publishes the film, so a company video that was never published
+ *   can still be deleted (decision 35).
  * - health_video_upload_pieces: the key is (upload, number), so the same piece sent twice is one piece.
  * - health_video_runs: one row for each making of the versions of one film, up to three tries. The partial unique index on a
  *   constant allows ONE active run in the whole table: there is one folder and one cutter (decision 6). A restart of the

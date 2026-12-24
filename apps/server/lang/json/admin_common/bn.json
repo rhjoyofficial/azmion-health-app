@@ -128,6 +128,8 @@
     "admin_common.action.video.withdrawn": "ডাক্তার নিজে সরিয়ে নিয়েছেন",
     "admin_common.action.video.unpublished": "কর্মী সরিয়ে দিয়েছেন",
     "admin_common.action.video.deleted": "ভিডিও মুছে ফেলা হয়েছে",
+    "admin_common.action.video.person_shown": "চিহ্ন দেওয়া হয়েছে: দেখানো যাবে না এমন কাউকে দেখা যায়",
+    "admin_common.action.video.files_removed": "ভিডিওর ফাইলগুলো মুছে ফেলা হয়েছে",
     "admin_common.action.video_topic.created": "ভিডিওর বিষয় যোগ করা হয়েছে",
     "admin_common.action.video_topic.changed": "ভিডিওর বিষয় বদলানো হয়েছে"
 }

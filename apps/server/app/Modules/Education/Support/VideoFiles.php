@@ -36,6 +36,18 @@ final class VideoFiles
     }
 
     /**
+     * The pieces of every upload of this video, also those a clean-up could not delete yet. For the end of the whole video; after a
+     * film was stored or an upload ended, the owner of that step deletes its pieces.
+     *
+     * @return list<string>
+     */
+    public function pieces(string $videoId): array
+    {
+        return array_values(DB::table('health_video_upload_pieces as p')->join('health_video_uploads as u', 'u.id', '=', 'p.upload_id')
+            ->where('u.video_id', $videoId)->pluck('p.file_id')->map(fn (mixed $id): string => (string) $id)->all());
+    }
+
+    /**
      * @param  array<array-key, string|null>  $fileIds  an id that is empty, unknown or deleted already is passed over
      * @param  string  $reason  one word for the audit row, never what somebody typed
      */
