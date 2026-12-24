@@ -61,6 +61,10 @@ it('leaves out a closed login too', function (): void {
 });
 
 it('still finds the listed doctors by the index', function (): void {
+    // With two rows the planner may as well walk any index: a table with many doctors who are not on the list shows the choice.
+    DB::statement("INSERT INTO users (account_kind, email) SELECT 'doctor', 'crowd-' || n || '@example.test' FROM generate_series(1, 2000) n");
+    DB::statement("INSERT INTO doctors (user_id, full_name, bmdc_number, sex, languages, status, is_sample)
+        SELECT id, 'Dr. Crowd', 'SAMPLE-CR-' || row_number() OVER (), 'female', '{bn}', 'approved', true FROM users WHERE email LIKE 'crowd-%'");
     [$rule, $values] = app(ListedDoctors::class)->rule();
     DB::statement('ANALYZE doctors');
     DB::statement('ANALYZE users');
