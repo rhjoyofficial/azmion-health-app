@@ -64,7 +64,8 @@ final class ExpireUploadSessionsJob implements ShouldQueue
                 ->orWhereNotNull('upload_sessions.reduced_file_id')
                 ->orWhereExists(fn ($pages) => $pages->from('vault_item_pages')->whereColumn('vault_item_pages.upload_session_id', 'upload_sessions.id')->whereNull('vault_item_pages.vault_item_id')));
 
-        return MayDestroy::onlyFree($ended, 'upload_sessions.person_id')->orderBy('upload_sessions.id')->limit(self::FILES_A_RUN)
+        // In no order: asked for by id, the database would walk every upload ever saved to find these few.
+        return MayDestroy::onlyFree($ended, 'upload_sessions.person_id')->limit(self::FILES_A_RUN)
             ->get(['upload_sessions.id', 'upload_sessions.person_id']);
     }
 }
