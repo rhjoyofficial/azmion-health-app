@@ -79,7 +79,7 @@ Your three questions stand near the end, each with a default. Under them stands 
 - **Settings are there:** `payments.*`, `refunds.*`, `payouts.*`, `dues.*`, `documents.*`, `money.two_person_threshold_taka` (2,000), `rate_limits.webhooks` (300 a minute). **Rights:** the rows `payments.*` in `permission-matrix.php` l.593 to 695
 - **Missing:** every Action except the fee ones, every route, a client for the gateway, a PDF maker (none in `composer.json`), a queue for urgent work (12b adds `critical`; 13a adds it if 12b is not there)
 
-**Six places where the built database stops honest money, and one where it lets money get stuck.** Each was tried on a database of its own (`dorodi_test_p13`: 102 built migrations, real commits), first as built, then with the repairs as draft SQL. Everything lies in `H:/WORK/AZMION/wp08-scratch/p13/`: `guards.php`, `repair.sql`, `down.sql`, `trial.txt` (72 cases as expected, 1 not: the draft had forgotten `payments_delete_guard`; repaired, the next run is under way). The build writes a failing test first; the repairs go into 013000 to 013010:
+**Six places where the built database stops honest money, and one where it lets money get stuck.** Each was tried on a database of its own (`dorodi_test_p13`: 102 built migrations, real commits), first as built, then with the repairs as draft SQL. Everything lies in `H:/WORK/AZMION/wp08-scratch/p13/`: `guards.php`, `repair.sql`, `down.sql`, `trial.txt` (73 cases, all as expected: 25 on the built schema, 43 with the repairs, 5 on the way back). The build writes a failing test first; the repairs go into 013000 to 013010:
 
 | # | What happens today | Repair |
 |---|---|---|
@@ -561,7 +561,7 @@ Web routes of patients carry the same middleware as in plan-WP-12. "PIN" = step-
   - `Listeners/*`, `Policies/*`, `DataRights/{MoneySection,OpenMoneyBlocker}.php`, `Http/*`, `routes/{web-pay,web-wallet,console,admin,api,webhooks}.php`, `README.md` MODIFIED
 - `app/Modules/Booking/Support/BookingPurpose.php` (13a, the lead); `Defaults/PracticePayments.php` removed
 - `app/Modules/Doctors/Actions/ChangePayoutAccount.php` (13c)
-- `app/Core/Documents/PdfMaker.php` with its binding; `deploy/` + compose: the PDF container; `app/Core/Ledger/{ChartOfAccounts,EntryKind}.php` MODIFIED
+- `app/Core/Documents/PdfMaker.php` with its binding; `deploy/` + compose: the PDF container; `app/Core/Ledger/{ChartOfAccounts,EntryKind,LedgerPoster}.php` MODIFIED
 - `config/payments.php` (names of the environment variables only); `.env.example` MODIFIED (empty values)
 - `resources/js/pages/patient/payments/{pay,wait,index,show}.tsx`, `pages/patient/{wallet,dues}.tsx`, `pages/console/earnings/{index,account}.tsx`, `pages/admin/money/*.tsx`; `resources/js/kit/money/{price-lines,refund-track,amount}.tsx` with tests and gallery entries
 - `resources/js/types/payment-pages.d.ts`; words `lang/json/{payments,payment_errors,wallet,earnings,money_office,papers}/{bn,en}.json`
