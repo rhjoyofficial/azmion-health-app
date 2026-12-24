@@ -327,7 +327,7 @@ it('shows the change form to the managing side only', function (): void {
     foreach ([$caregiver, $stranger] as $user) {
         PeopleFixtures::web($user, stepUp: true);
         PeopleFixtures::visit("/app/caregiver-links/{$link->id}")->assertNotFound();
-        PeopleFixtures::form('put', "/app/caregiver-links/{$link->id}", ['scopes' => ['vault_all']])->assertNotFound();
+        PeopleFixtures::form('put', "/app/caregiver-links/{$link->id}", ['scopes' => ['vault_all']])->assertStatus(303)->assertSessionHasErrors('form');
     }
     expect(cgvScopes($link))->toBe(['bookings', 'consults', 'profile']);
 });
@@ -391,9 +391,9 @@ it('ends a link at once from either side, and touches no other grant', function 
     $notice = PeopleFixtures::notice('accounts.caregiver_link_ended');
     expect($notice->user_id)->toBe($side === 'patient' ? $caregiver->id : $patient->id);
     // Ended is ended: no second end, no change, no way in.
-    PeopleFixtures::form('delete', "/app/caregiver-links/{$link->id}")->assertNotFound();
+    PeopleFixtures::form('delete', "/app/caregiver-links/{$link->id}")->assertStatus(303)->assertSessionHasErrors('form');
     PeopleFixtures::web($patient, stepUp: true);
-    PeopleFixtures::form('put', "/app/caregiver-links/{$link->id}", ['scopes' => ['bookings']])->assertNotFound();
+    PeopleFixtures::form('put', "/app/caregiver-links/{$link->id}", ['scopes' => ['bookings']])->assertStatus(303)->assertSessionHasErrors('form');
 })->with(['patient', 'caregiver']);
 
 // Both land on the list, away from the button that was pressed: the answer goes with them, and names nobody.
@@ -425,7 +425,7 @@ it('lets no stranger end a link', function (): void {
     [$stranger] = PeopleFixtures::patient('Stranger');
     PeopleFixtures::web($stranger);
 
-    PeopleFixtures::form('delete', "/app/caregiver-links/{$link->id}")->assertNotFound();
+    PeopleFixtures::form('delete', "/app/caregiver-links/{$link->id}")->assertStatus(303)->assertSessionHasErrors('form');
 
     expect($link->refresh()->status)->toBe('active');
 });
