@@ -577,6 +577,15 @@ describe('adding a paper', () => {
         );
     }
 
+    async function fillBangla() {
+        await userEvent.type(screen.getByLabelText(/কাগজের নাম/), 'রক্ত পরীক্ষা');
+        await userEvent.selectOptions(
+            screen.getByLabelText(/কাগজের ধরন/),
+            'report',
+        );
+        await userEvent.type(screen.getByLabelText(/কাগজের তারিখ/), '01/12/2026');
+    }
+
     it('a large photo ends under the target, keeps its shape and fits the phone', async () => {
         const photo = await largePhoto();
         expect(photo.size).toBeGreaterThan(10 * 1024 * 1024);
@@ -699,6 +708,43 @@ describe('adding a paper', () => {
         expect(post.mock.lastCall?.[1]).toMatchObject({ upload_id: 'up1' });
     });
 
+    it('an original PDF that did not arrive: said before the paper is made, in view, with two ways on', async () => {
+        fetched.mockImplementation((url) =>
+            url === uploadOpened.originalUrl
+                ? answer({ message: 'Too many.' }, 429)
+                : answer(
+                      url === add.props.openUrl
+                          ? uploadOpened
+                          : { page: 1, kept: true },
+                  ),
+        );
+        await open('bn', true);
+        pick(pdf(1));
+        await picture();
+        await fillBangla();
+        await userEvent.click(
+            screen.getByRole('button', { name: 'নিশ্চিত করে আপলোড করুন' }),
+        );
+        const alert = await screen.findByRole('alert', {}, slow);
+
+        expect(alert).toHaveTextContent('সব পাতা পৌঁছেছে।');
+        await expect
+            .poll(() => {
+                const { top, bottom } = alert.getBoundingClientRect();
+
+                return top >= 0 && bottom <= window.innerHeight;
+            })
+            .toBe(true);
+        expect(post).not.toHaveBeenCalled();
+        expectFits(360);
+        await expectNoAxeViolationsAll();
+        await shoot('add-original-360-bn.png', 360, 'wp-18');
+        await userEvent.click(
+            screen.getByRole('button', { name: 'মূল PDF ছাড়াই সেভ করুন' }),
+        );
+        await expect.poll(() => post.mock.calls.length).toBe(1);
+    });
+
     it('a save without an answer: locked, in view, the same after a way back, and nothing is given up', async () => {
         fetched.mockImplementation((url) =>
             answer(
@@ -710,12 +756,7 @@ describe('adding a paper', () => {
         const view = await open('bn', true);
         pick(pdf(1));
         await picture();
-        await userEvent.type(screen.getByLabelText(/কাগজের নাম/), 'রক্ত পরীক্ষা');
-        await userEvent.selectOptions(
-            screen.getByLabelText(/কাগজের ধরন/),
-            'report',
-        );
-        await userEvent.type(screen.getByLabelText(/কাগজের তারিখ/), '01/12/2026');
+        await fillBangla();
         await userEvent.click(
             screen.getByRole('button', { name: 'নিশ্চিত করে আপলোড করুন' }),
         );

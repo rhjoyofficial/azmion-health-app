@@ -137,22 +137,65 @@ describe('sending a paper', () => {
         ]);
     });
 
+    it('goes on without the original when the server says no to it: the page of the paper says so', async () => {
+        says = (line) =>
+            line === 'POST original' ? problem('pdf_not_kept', 422) : undefined;
+
+        await expect(new VaultUpload(OPEN).send(pdf, options())).resolves.toBe(
+            'up1',
+        );
+        expect(sent.filter((line) => line === 'POST original')).toHaveLength(1);
+    });
+
     it.each([
-        ['a refused PDF', () => problem('pdf_not_kept', 422), 1],
         [
-            'a lost PDF',
+            'a dead line',
             () => Promise.reject(new TypeError('offline')),
             1 + PAUSES_MS.length,
         ],
-    ])('goes on without the original: %s', async (_name, no, tries) => {
-        says = (line) => (line === 'POST original' ? no() : undefined);
-        const sending = new VaultUpload(OPEN).send(pdf, options());
-        await vi.runAllTimersAsync();
+        [
+            'a busy check',
+            () => problem('busy_try_again', 503),
+            1 + PAUSES_MS.length,
+        ],
+        ['a used-up limit', () => json({ message: 'Too many.' }, 429), 1],
+    ])(
+        'stops before the paper is made when the original did not arrive: %s',
+        async (_name, no, tries) => {
+            const upload = new VaultUpload(OPEN);
+            says = (line) => (line === 'POST original' ? no() : undefined);
+            const sending = upload
+                .send(pdf, options())
+                .catch((error: unknown) => error);
+            await vi.runAllTimersAsync();
 
-        await expect(sending).resolves.toBe('up1');
-        expect(sent.filter((line) => line === 'POST original')).toHaveLength(
-            tries,
-        );
+            expect(await sending).toMatchObject({ name: 'OriginalNotArrived' });
+            expect(
+                sent.filter((line) => line === 'POST original'),
+            ).toHaveLength(tries);
+
+            // Again: only the original goes, in the same upload.
+            sent = [];
+            says = () => undefined;
+            await expect(upload.send(pdf, options())).resolves.toBe('up1');
+            expect(sent).toEqual(['POST original']);
+        },
+    );
+
+    it('goes without the original when the person says so, and sends nothing for it', async () => {
+        const upload = new VaultUpload(OPEN);
+        says = (line) =>
+            line === 'POST original'
+                ? Promise.reject(new TypeError('offline'))
+                : undefined;
+        const sending = upload.send(pdf, options()).catch(() => undefined);
+        await vi.runAllTimersAsync();
+        await sending;
+
+        sent = [];
+        upload.goWithoutOriginal();
+        await expect(upload.send(pdf, options())).resolves.toBe('up1');
+        expect(sent).toEqual([]);
     });
 
     it.each([
@@ -362,7 +405,7 @@ describe('sending a paper', () => {
                 line === 'POST original'
                     ? Promise.reject(new TypeError('offline'))
                     : undefined;
-            const sending = upload.send(pdf, options());
+            const sending = upload.send(pdf, options()).catch(() => undefined);
             await vi.runAllTimersAsync();
             await sending;
 

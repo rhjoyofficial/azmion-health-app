@@ -375,6 +375,81 @@ describe('after Confirm', () => {
         expect(sent()).not.toContain('POST /uploads/up1/original');
     });
 
+    describe('when the original PDF did not arrive', () => {
+        // Not one of the codes that are tried again by themselves: the test need not wait.
+        const limit = () => json({ message: 'Too many.' }, 429);
+
+        async function lose() {
+            readPdf.mockResolvedValue([ready('1')]);
+            await readyToSend(pdf());
+            fetchMock
+                .mockImplementationOnce(() => json(uploadOpened))
+                .mockImplementationOnce(() => json({ page: 1 }))
+                .mockImplementationOnce(limit);
+            await press('Confirm and upload');
+            const alert = await screen.findByRole('alert');
+            expect(alert).toHaveTextContent('All pages have arrived.');
+            expect(alert).toHaveTextContent(
+                'The original PDF has not arrived yet',
+            );
+            expect(post).not.toHaveBeenCalled();
+            fetchMock.mockClear();
+        }
+
+        it('says so before the paper is made, and sends only the original again', async () => {
+            await lose();
+            expect(
+                screen.queryByRole('button', { name: 'Confirm and upload' }),
+            ).not.toBeInTheDocument();
+            await press('Try again');
+            await waitFor(() => expect(post).toHaveBeenCalled());
+
+            expect(sent()).toEqual(['POST /uploads/up1/original']);
+            expect(post.mock.lastCall?.[1]).toMatchObject({ upload_id: 'up1' });
+        });
+
+        it('makes the paper without it when the person says so', async () => {
+            await lose();
+            await press('Save without the original');
+            await waitFor(() => expect(post).toHaveBeenCalled());
+
+            expect(fetchMock).not.toHaveBeenCalled();
+            expect(post.mock.lastCall?.[1]).toMatchObject({ upload_id: 'up1' });
+        });
+
+        it('says it again when it is lost again, and gives the upload up for another paper', async () => {
+            await lose();
+            fetchMock.mockImplementationOnce(limit);
+            await press('Try again');
+            await waitFor(() =>
+                expect(sent()).toEqual(['POST /uploads/up1/original']),
+            );
+            expect(
+                await screen.findByRole('button', {
+                    name: 'Save without the original',
+                }),
+            ).toBeInTheDocument();
+            await press('Choose another paper');
+
+            expect(sent().at(-1)).toBe('DELETE /uploads/up1');
+            expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        });
+
+        it('says that the original is on its way', async () => {
+            readPdf.mockResolvedValue([ready('1')]);
+            await readyToSend(pdf());
+            fetchMock
+                .mockImplementationOnce(() => json(uploadOpened))
+                .mockImplementationOnce(() => json({ page: 1 }))
+                .mockImplementationOnce(() => new Promise(() => undefined));
+            await press('Confirm and upload');
+
+            expect(
+                await screen.findByText('Sending the original PDF'),
+            ).toHaveRole('status');
+        });
+    });
+
     it('shows the page that was refused, and sends only its new picture', async () => {
         const refusal = {
             code: 'image_too_small',
