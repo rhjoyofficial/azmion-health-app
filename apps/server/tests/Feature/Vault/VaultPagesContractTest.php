@@ -89,7 +89,7 @@ const VPC_FIELDS = [
         'shareWindow' => 'ShareWindow', 'searchUrl' => 'string', 'shareUrl' => 'string', 'backUrl' => 'string',
     ],
     'SharedPersonRow' => ['name' => 'string', 'itemCount' => 'number', 'endsAt' => 'string', 'url' => 'string'],
-    'SharedRecordsIndexPageProps' => ['people' => 'VaultList<SharedPersonRow>'],
+    'SharedRecordsIndexPageProps' => ['people' => 'VaultList<SharedPersonRow>', 'mayRead' => 'boolean'],
     'SharedItemRow' => ['kind' => 'VaultItemKind', 'title' => 'string', 'occurredOn' => 'string', 'pageCount' => 'number', 'url' => 'string'],
     'SharedPersonPageProps' => ['personName' => 'string', 'items' => 'VaultList<SharedItemRow>', 'backUrl' => 'string'],
     'SharedItemPageProps' => [
