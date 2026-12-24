@@ -250,7 +250,10 @@ describe('caregivers page', () => {
             )
                 .getAllByRole('listitem')
                 .map((item) => item.textContent),
-        ).toEqual(['Book consults', 'Join calls']);
+        ).toEqual([
+            'Book consults, see them, and read and hear what is told to the doctor',
+            'Join calls',
+        ]);
         // Dhaka time: the last second of 01/03/2027.
         expect(within(first).getByText('Until 01/03/2027')).toBeVisible();
         expect(

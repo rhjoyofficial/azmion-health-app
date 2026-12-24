@@ -179,7 +179,9 @@ describe('the cool-off is not a success', () => {
         renderKit(<Sharing {...props} />);
 
         const tick = () =>
-            screen.getByRole('checkbox', { name: 'Book consults' });
+            screen.getByRole('checkbox', {
+                name: 'See my consults',
+            });
 
         await user.click(tick());
         await user.click(screen.getByRole('button', { name: 'Save sharing' }));

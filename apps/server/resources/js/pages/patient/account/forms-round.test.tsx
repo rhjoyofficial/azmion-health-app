@@ -157,7 +157,9 @@ describe('a save says that it saved', () => {
         renderKit(<Sharing {...sharingProps} />);
 
         await user.click(
-            screen.getByRole('checkbox', { name: 'Book consults' }),
+            screen.getByRole('checkbox', {
+                name: 'See my consults',
+            }),
         );
         await user.click(screen.getByRole('button', { name: 'Save sharing' }));
         took(options(), sharingProps);
@@ -166,7 +168,9 @@ describe('a save says that it saved', () => {
         expect(saved()!.closest('[role="status"]')).not.toBeNull();
 
         await user.click(
-            screen.getByRole('checkbox', { name: 'Book consults' }),
+            screen.getByRole('checkbox', {
+                name: 'See my consults',
+            }),
         );
         expect(saved()).toBeNull();
     });

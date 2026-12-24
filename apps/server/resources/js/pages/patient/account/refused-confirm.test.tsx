@@ -363,14 +363,18 @@ describe('a refused write closes its confirm', () => {
         renderKit(<Sharing {...sharing} />);
 
         await user.click(
-            screen.getByRole('checkbox', { name: 'Book consults' }),
+            screen.getByRole('checkbox', {
+                name: 'See my consults',
+            }),
         );
         await press(user, 'Save sharing');
         await confirmAndRefuse(user, 'Yes, share');
 
         expect(screen.queryByRole('alertdialog')).toBeNull();
         expect(
-            screen.getByRole('checkbox', { name: 'Book consults' }),
+            screen.getByRole('checkbox', {
+                name: 'See my consults',
+            }),
         ).toBeChecked();
     });
 

@@ -101,7 +101,11 @@ async function fill(user: ReturnType<typeof userEvent.setup>) {
         screen.getByRole('textbox', { name: /Caregiver's mobile number/ }),
         '01712345678',
     );
-    await user.click(screen.getByRole('checkbox', { name: 'Book consults' }));
+    await user.click(
+        screen.getByRole('checkbox', {
+            name: 'Book consults, see them, and read and hear what is told to the doctor',
+        }),
+    );
     await user.click(screen.getByRole('checkbox', { name: 'Join calls' }));
     await user.click(screen.getByRole('radio', { name: 'No end date' }));
     await user.click(
@@ -465,7 +469,9 @@ describe('caregiver link page, invite', () => {
             screen.getByRole('radio', { name: 'কোনো শেষ তারিখ নেই' }),
         ).toBeVisible();
         expect(
-            screen.getByRole('checkbox', { name: 'পরামর্শ বুক করা' }),
+            screen.getByRole('checkbox', {
+                name: 'পরামর্শ বুক করা, সেগুলো দেখা, আর ডাক্তারকে যা জানানো হয় তা পড়া ও শোনা',
+            }),
         ).toBeVisible();
     });
 });
@@ -487,7 +493,9 @@ describe('caregiver link page, change', () => {
             ),
         ).toBeVisible();
         expect(
-            screen.getByRole('checkbox', { name: 'Book consults' }),
+            screen.getByRole('checkbox', {
+                name: 'Book consults, see them, and read and hear what is told to the doctor',
+            }),
         ).toBeChecked();
         expect(
             screen.getByRole('checkbox', { name: 'Join calls' }),
