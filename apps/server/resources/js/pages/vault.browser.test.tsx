@@ -20,8 +20,17 @@ import { page, userEvent } from 'vite-plus/test/browser/context';
 import { renderKitPage } from '@/kit/test/browser-pages';
 import { expectNoAxeViolationsAll } from '@/kit/test/browser-setup';
 import { expectFits, shoot } from '@/kit/test/browser-shots';
-import { doctorsFound, vaultPageStates } from '@/kit/test/vault-pages';
+import bangla from '@/kit/test/fixtures/pdf/bangla.pdf?url';
+import locked from '@/kit/test/fixtures/pdf/locked.pdf?url';
+import scan from '@/kit/test/fixtures/pdf/scan-jbig2.pdf?url';
+import { BLACK_BOX, buildPdf } from '@/kit/test/pdf-bytes';
+import {
+    doctorsFound,
+    uploadOpened,
+    vaultPageStates,
+} from '@/kit/test/vault-pages';
 import type { SignedPage, VaultItemPageProps } from '@/types/vault-pages';
+import VaultAdd from './patient/vault/add';
 import VaultIndex from './patient/vault/index';
 import VaultItem from './patient/vault/item';
 import VaultShareNew from './patient/vault/share-new';
@@ -72,6 +81,7 @@ beforeAll(() => {
 });
 
 const index = vaultPageStates['patient/vault/index'];
+const add = vaultPageStates['patient/vault/add'].full;
 const item = vaultPageStates['patient/vault/item'];
 const timeline = vaultPageStates['patient/vault/timeline'];
 const shares = vaultPageStates['patient/vault/shares'];
@@ -122,6 +132,10 @@ const shots: Shot[] = [
         render: () => (
             <VaultIndex {...index.familyAdult.props} personName={personName} />
         ),
+    },
+    {
+        name: 'add',
+        render: () => <VaultAdd {...add.props} personName={personName} />,
     },
     { name: 'item', render: paper(item.full.props) },
     { name: 'item-empty', render: paper(item.empty.props) },
@@ -452,5 +466,222 @@ describe('the pictures of a paper', () => {
             0,
         );
         expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(360);
+    });
+});
+
+describe('adding a paper', () => {
+    const { rules } = add.props;
+    const fetched = vi.fn<typeof fetch>();
+    const realFetch = window.fetch.bind(window);
+
+    beforeEach(async () => {
+        await page.viewport(360, 800);
+        post.mockReset();
+        fetched.mockReset();
+        // Only the upload is played; the files of the PDF engine come from the dev server.
+        vi.stubGlobal('fetch', ((url, init) =>
+            typeof url === 'string' && url.startsWith('/app/')
+                ? fetched(url, init)
+                : realFetch(url, init)) as typeof fetch);
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    const answer = (body: object, status = 200) =>
+        Promise.resolve(
+            new Response(JSON.stringify(body), {
+                status,
+                headers: { 'Content-Type': 'application/json' },
+            }),
+        );
+
+    /** A photo as a phone takes it: 12 megapixels of noise, which no JPEG can press well. */
+    async function largePhoto(): Promise<File> {
+        const canvas = new OffscreenCanvas(3000, 4000);
+        const context = canvas.getContext('2d')!;
+        const noise = context.createImageData(3000, 4000);
+        const words = new Uint32Array(noise.data.buffer);
+        let seed = 7;
+
+        for (let index = 0; index < words.length; index++) {
+            seed = (seed * 1_103_515_245 + 12_345) & 0x7fffffff;
+            words[index] = 0xff000000 | (seed >> 4);
+        }
+
+        context.putImageData(noise, 0, 0);
+
+        for (const quality of [1, 0.99, 0.98, 0.97, 0.96, 0.95]) {
+            const blob = await canvas.convertToBlob({
+                type: 'image/jpeg',
+                quality,
+            });
+
+            if (blob.size <= 19 * 1024 * 1024) {
+                return new File([blob], 'IMG_2031.jpg', { type: blob.type });
+            }
+        }
+
+        throw new Error('the test photo is larger than the page takes');
+    }
+
+    const pdf = (pages: number) =>
+        new File([buildPdf({ pages: Array(pages).fill(BLACK_BOX) })], 'r.pdf', {
+            type: 'application/pdf',
+        });
+    const fixture = async (url: string) =>
+        new File([await (await realFetch(url)).blob()], 'r.pdf', {
+            type: 'application/pdf',
+        });
+
+    async function open(locale: 'bn' | 'en' = 'en', largeText = false) {
+        return await renderKitPage(
+            <VaultAdd {...add.props} personName={personName} />,
+            { locale, largeText, props: shared() },
+        );
+    }
+    function pick(...files: File[]) {
+        const input =
+            document.querySelector<HTMLInputElement>('input[type=file]')!;
+        const list = new DataTransfer();
+        files.forEach((file) => list.items.add(file));
+        input.files = list.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    const slow = { timeout: 40_000 };
+    const picture = () => screen.findByRole<HTMLImageElement>('img', {}, slow);
+    async function fill() {
+        await userEvent.type(
+            screen.getByLabelText(/Name of the paper/),
+            'Blood test',
+        );
+        await userEvent.selectOptions(
+            screen.getByLabelText(/Kind of paper/),
+            'Report',
+        );
+        await userEvent.type(
+            screen.getByLabelText(/Date on the paper/),
+            '01/12/2026',
+        );
+    }
+
+    it('a large photo ends under the target, keeps its shape and fits the phone', async () => {
+        const photo = await largePhoto();
+        expect(photo.size).toBeGreaterThan(10 * 1024 * 1024);
+        await open('bn', true);
+        pick(photo);
+        const shown = await picture();
+        await expect.poll(() => shown.naturalWidth).toBeGreaterThan(0);
+
+        const kept = await (await realFetch(shown.src)).blob();
+        expect(kept.type).toBe('image/jpeg');
+        expect(kept.size).toBeLessThanOrEqual(rules.targetBytes);
+        expect(
+            Math.max(shown.naturalWidth, shown.naturalHeight),
+        ).toBeGreaterThanOrEqual(rules.minEdgePx);
+        expect(shown.naturalWidth / shown.naturalHeight).toBeCloseTo(0.75, 2);
+        expectFits(360);
+        await expectNoAxeViolationsAll();
+        await shoot('add-look-360-bn.png', 360, 'wp-18');
+        expect(fetched).not.toHaveBeenCalled();
+    });
+
+    it('a PDF of three pages gives three pictures', async () => {
+        await open();
+        pick(pdf(3));
+        const seen: string[] = [];
+
+        for (const number of [1, 2, 3]) {
+            const shown = await picture();
+            await expect.poll(() => shown.naturalWidth).toBe(1500);
+            expect(screen.getByText(`Page ${number} of 3`)).toBeInTheDocument();
+            seen.push(shown.src);
+
+            if (number < 3) {
+                await userEvent.click(
+                    screen.getByRole('button', { name: 'Next page' }),
+                );
+            }
+        }
+
+        expect(new Set(seen).size).toBe(3);
+        expect(fetched).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['a scan', scan],
+        ['a Bangla PDF', bangla],
+    ])('shows %s', async (_name, url) => {
+        await open();
+        pick(await fixture(url));
+        const shown = await picture();
+
+        await expect.poll(() => shown.naturalWidth).toBeGreaterThan(0);
+    });
+
+    it.each([
+        ['locked', () => fixture(locked), /locked with a password/],
+        [
+            'of 25 pages',
+            () => Promise.resolve(pdf(25)),
+            /One paper can have at most 20/,
+        ],
+        [
+            'that is damaged',
+            () =>
+                Promise.resolve(
+                    new File(['%PDF-1.7 no'], 'r.pdf', {
+                        type: 'application/pdf',
+                    }),
+                ),
+            /cannot be opened/,
+        ],
+    ])('refuses a PDF %s with words', async (_name, file, words) => {
+        await open();
+        pick(await file());
+        const alert = await screen.findByRole('alert', {}, slow);
+
+        expect(alert).toHaveTextContent('This PDF was not added');
+        expect(alert).toHaveTextContent(words);
+        expect(screen.queryByRole('img')).toBeNull();
+    });
+
+    it('says when this phone cannot open a photo', async () => {
+        await open();
+        pick(new File(['not a photo'], 'IMG_1.heic', { type: 'image/heic' }));
+        const alert = await screen.findByRole('alert', {}, slow);
+
+        expect(alert).toHaveTextContent('IMG_1.heic was not added');
+        expect(alert).toHaveTextContent('This phone cannot open this photo.');
+    });
+
+    it('sends a page that broke off again, and only that one', async () => {
+        let tries = 0;
+        fetched.mockImplementation((url, init) => {
+            if (url === add.props.openUrl) {
+                return answer(uploadOpened);
+            }
+
+            const body = init?.body as FormData;
+            const number = Number(body.get('page_no'));
+
+            return number === 2 && ++tries === 1
+                ? Promise.reject(new TypeError('Failed to fetch'))
+                : answer({ page: number, kept: true });
+        });
+        await open();
+        pick(pdf(3));
+        await picture();
+        await fill();
+        await userEvent.click(
+            screen.getByRole('button', { name: 'Confirm and upload' }),
+        );
+        await expect.poll(() => post.mock.calls.length, slow).toBe(1);
+
+        const numbers = fetched.mock.calls
+            .map(([, init]) => init?.body)
+            .filter((body): body is FormData => body instanceof FormData)
+            .map((body) => body.get('page_no'));
+        // The last one is the PDF itself.
+        expect(numbers).toEqual(['1', '2', '2', '3', null]);
+        expect(post.mock.lastCall?.[1]).toMatchObject({ upload_id: 'up1' });
     });
 });
