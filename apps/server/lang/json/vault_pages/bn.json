@@ -85,7 +85,7 @@
     "vault_pages.field.kind_missing": "কাগজের ধরন বেছে নিন।",
     "vault_pages.field.date_missing": "কাগজের তারিখ লিখুন।",
     "vault_pages.hide.title": "এই কাগজটি লুকাবেন?",
-    "vault_pages.hide.body": "শুধু আপনি এবং পরিবার পরিচালনাকারী প্রাপ্তবয়স্ক এটি দেখতে পারবেন। কোনো ডাক্তারের সাথে শেয়ার করা থাকলে তা এখনই বন্ধ হবে।",
+    "vault_pages.hide.body": "শুধু {name} এবং তাঁর স্বাস্থ্য রেকর্ড পরিচালনাকারী পরিবারের প্রাপ্তবয়স্ক সদস্য এটি দেখতে পারবেন। কোনো ডাক্তারের সাথে শেয়ার করা থাকলে তা এখনই বন্ধ হবে।",
     "vault_pages.hide.confirm": "লুকান",
     "vault_pages.hide.cancel": "লুকাবেন না",
     "vault_pages.delete.title": "এই আপলোড মুছবেন?",
@@ -146,5 +146,16 @@
     "vault_pages.doctor.none": "এই নামে কোনো ডাক্তার নেই।",
     "vault_pages.doctor.failed": "খোঁজা যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।",
     "vault_pages.doctor.found": "যাদের পাওয়া গেছে",
-    "vault_pages.doctor.other": "অন্য ডাক্তার বেছে নিন"
+    "vault_pages.doctor.other": "অন্য ডাক্তার বেছে নিন",
+    "vault_pages.failed.offline": "ইন্টারনেট সংযোগ কেটে গেছে।",
+    "vault_pages.failed.server": "আমাদের দিকে একটি সমস্যা হয়েছে।",
+    "vault_pages.failed.change": "পরিবর্তনটি হয়নি",
+    "vault_pages.failed.change_hint": "কাজটি সফল না হওয়া পর্যন্ত ধরে নিন, কিছুই বদলায়নি। আবার চেষ্টা করুন।",
+    "vault_pages.failed.stop": "শেয়ার বন্ধ হয়নি",
+    "vault_pages.failed.stop_hint": "কাজটি সফল না হওয়া পর্যন্ত ধরে নিন, কাগজটি এখনও শেয়ার করা আছে। আবার বোতামটি চাপুন।",
+    "vault_pages.failed.share": "কাগজগুলো শেয়ার হয়েছে কি না, নিশ্চিত নয়",
+    "vault_pages.failed.share_hint": "আবার চেষ্টা করার আগে “আমার শেয়ার” পাতায় দেখে নিন।",
+    "vault_pages.failed.open": "পরের পাতাটি খোলেনি",
+    "vault_pages.failed.open_hint": "আবার চেষ্টা করুন।",
+    "vault_pages.show.body": "{name}-এর এ ধরনের রেকর্ড যাঁরা দেখতে পারেন, তাঁরা সবাই এটি আবার দেখতে পারবেন।"
 }

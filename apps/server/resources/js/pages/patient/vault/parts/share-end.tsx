@@ -10,7 +10,8 @@ import { formatDateTime } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { ShareWindow } from '@/types/vault-pages';
 
-const HOUR = 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
 const OWN_DAY = 'day';
 
 /** 11:59 pm of a day in Dhaka (no summer time there). */
@@ -39,9 +40,11 @@ export function endOf(
 
     if (end.choice !== OWN_DAY) {
         const hours = Number(end.choice);
+        const moment = now.getTime() + hours * HOUR;
 
         return {
-            at: new Date(now.getTime() + hours * HOUR),
+            // The whole minute that is shown.
+            at: new Date(moment - (moment % MINUTE)),
             body: { hours },
         };
     }

@@ -85,12 +85,14 @@ export default function VaultTimeline(props: VaultTimelinePageProps) {
                                         row.url ? (
                                             <Link
                                                 href={row.url}
-                                                className="inline-flex min-h-touch max-w-full items-center break-words text-text-link underline-offset-4 hover:underline"
+                                                className="inline-flex min-h-touch max-w-full items-center [overflow-wrap:anywhere] text-text-link underline-offset-4 hover:underline"
                                             >
                                                 {row.title}
                                             </Link>
                                         ) : (
-                                            row.title
+                                            <span className="[overflow-wrap:anywhere]">
+                                                {row.title}
+                                            </span>
                                         )
                                     }
                                     meta={`${t(`vault_pages.timeline.kind.${row.kind}`)} · ${formatDate(row.occurredOn, { digits })}`}

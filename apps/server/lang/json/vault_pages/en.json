@@ -85,7 +85,7 @@
     "vault_pages.field.kind_missing": "Choose the kind of paper.",
     "vault_pages.field.date_missing": "Write the date on the paper.",
     "vault_pages.hide.title": "Hide this paper?",
-    "vault_pages.hide.body": "Only you, and an adult who manages the family, will see it. If it is shared with a doctor, that ends now.",
+    "vault_pages.hide.body": "Only {name}, and an adult who manages their health records, will see it. If it is shared with a doctor, that ends now.",
     "vault_pages.hide.confirm": "Hide",
     "vault_pages.hide.cancel": "Do not hide",
     "vault_pages.delete.title": "Delete this upload?",
@@ -146,5 +146,16 @@
     "vault_pages.doctor.none": "No doctor with this name.",
     "vault_pages.doctor.failed": "Could not search. Check your connection and try again.",
     "vault_pages.doctor.found": "Doctors found",
-    "vault_pages.doctor.other": "Choose another doctor"
+    "vault_pages.doctor.other": "Choose another doctor",
+    "vault_pages.failed.offline": "The connection broke off.",
+    "vault_pages.failed.server": "Something went wrong on our side.",
+    "vault_pages.failed.change": "Your change did not go through",
+    "vault_pages.failed.change_hint": "Until it works, take it that nothing was changed. Please try again.",
+    "vault_pages.failed.stop": "The sharing was not stopped",
+    "vault_pages.failed.stop_hint": "Until it works, take it that the paper is still shared. Please press the button again.",
+    "vault_pages.failed.share": "We cannot say whether the papers are shared",
+    "vault_pages.failed.share_hint": "Please look at My shares before you try again.",
+    "vault_pages.failed.open": "The next page did not open",
+    "vault_pages.failed.open_hint": "Please try again.",
+    "vault_pages.show.body": "Everyone who may see this kind of record of {name} will be able to see it again."
 }

@@ -23,12 +23,20 @@ export function useFreshLinks(
         arrivedAt.current = Date.now();
     }, [links]);
 
-    const refresh = (only: Links, then?: (page: Page) => void) => {
+    const refresh = (
+        only: Links,
+        then?: (page: Page) => void,
+        /** The request is over, however it ended. */
+        ended?: () => void,
+    ) => {
         setFailed(false);
         router.reload({
             only: [only],
             onStart: () => setBusy(true),
-            onFinish: () => setBusy(false),
+            onFinish: () => {
+                setBusy(false);
+                ended?.();
+            },
             onSuccess: (page) => then?.(page),
             onHttpException: ({ status }) => {
                 if (status === 403 || status === 404) {
@@ -54,6 +62,8 @@ export function useFreshLinks(
         refresh,
         busy,
         failed,
+        /** The person went on: the failure of the last request is not about what they see now. */
+        forget: () => setFailed(false),
         gone,
     };
 }

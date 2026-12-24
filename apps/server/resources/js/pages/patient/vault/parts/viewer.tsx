@@ -47,14 +47,12 @@ export function Viewer({
 
     const ask = (then?: () => void) => {
         setWaiting(true);
-        links.refresh('pages', () => {
-            setWaiting(false);
-            then?.();
-        });
+        links.refresh('pages', then, () => setWaiting(false));
     };
     const turnTo = (page: number) => {
         setOpen(page);
         setBroken(null);
+        links.forget();
 
         if (!(page in loaded) && links.old()) {
             ask();
@@ -123,34 +121,37 @@ export function Viewer({
                 >
                     {position}
                 </p>
-                <IconButton
-                    icon={ZoomOut}
-                    label={t('vault_pages.viewer.smaller')}
-                    disabled={zoom === 0}
-                    onClick={() => setZoom((step) => step - 1)}
-                />
-                <IconButton
-                    icon={ZoomIn}
-                    label={t('vault_pages.viewer.bigger')}
-                    disabled={zoom === WIDTHS.length - 1}
-                    onClick={() => setZoom((step) => step + 1)}
-                />
-                {pages.length > 1 ? (
-                    <>
-                        <IconButton
-                            icon={ChevronLeft}
-                            label={t('vault_pages.viewer.previous')}
-                            disabled={current.page === 1}
-                            onClick={() => turnTo(current.page - 1)}
-                        />
-                        <IconButton
-                            icon={ChevronRight}
-                            label={t('vault_pages.viewer.next')}
-                            disabled={current.page === pages.length}
-                            onClick={() => turnTo(current.page + 1)}
-                        />
-                    </>
-                ) : null}
+                {/* One group: on a narrow phone the four go to the next line together. */}
+                <div className="flex shrink-0 gap-1">
+                    <IconButton
+                        icon={ZoomOut}
+                        label={t('vault_pages.viewer.smaller')}
+                        disabled={zoom === 0}
+                        onClick={() => setZoom((step) => step - 1)}
+                    />
+                    <IconButton
+                        icon={ZoomIn}
+                        label={t('vault_pages.viewer.bigger')}
+                        disabled={zoom === WIDTHS.length - 1}
+                        onClick={() => setZoom((step) => step + 1)}
+                    />
+                    {pages.length > 1 ? (
+                        <>
+                            <IconButton
+                                icon={ChevronLeft}
+                                label={t('vault_pages.viewer.previous')}
+                                disabled={current.page === 1}
+                                onClick={() => turnTo(current.page - 1)}
+                            />
+                            <IconButton
+                                icon={ChevronRight}
+                                label={t('vault_pages.viewer.next')}
+                                disabled={current.page === pages.length}
+                                onClick={() => turnTo(current.page + 1)}
+                            />
+                        </>
+                    ) : null}
+                </div>
             </div>
             {stopped ? (
                 <StateBlock

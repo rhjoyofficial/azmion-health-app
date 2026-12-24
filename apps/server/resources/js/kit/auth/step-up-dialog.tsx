@@ -131,6 +131,15 @@ export function StepUpDialog({
             return;
         }
 
+        // No answer, so the action was not sent either: the dialog stays and says so. A used-up limit
+        // (429) goes on to the toast of the app.
+        const noAnswer = () => {
+            setValue('');
+            setError(t('auth.problem.generic'));
+
+            return false as const;
+        };
+
         setError(undefined);
         router.post(stepUpUrl, { [field]: typed } as RequestPayload, {
             preserveScroll: true,
@@ -149,6 +158,9 @@ export function StepUpDialog({
 
                 onConfirmed();
             },
+            onNetworkError: noAnswer,
+            onHttpException: ({ status }) =>
+                status >= 500 ? noAnswer() : undefined,
             onError: (errors: Errors) => {
                 setValue('');
                 setError(

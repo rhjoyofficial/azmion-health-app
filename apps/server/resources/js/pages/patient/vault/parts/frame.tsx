@@ -14,6 +14,8 @@ import { Alert } from '@/kit/feedback/alert';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import type { AuthProblem } from '@/types/auth-pages';
+import { FailedAlert } from './failed';
+import type { FailedWrite } from './failed';
 
 export function VaultFrame({
     title,
@@ -22,6 +24,7 @@ export function VaultFrame({
     backUrl,
     backLabel,
     problem = null,
+    failedWrite = 'change',
     dialog,
     children,
 }: {
@@ -34,6 +37,8 @@ export function VaultFrame({
     backLabel?: string;
     /** The page problem; the request for a second step belongs to its dialog and is not shown. */
     problem?: AuthProblem | null;
+    /** What a write outside a dialog does here: it chooses the words when no answer comes. */
+    failedWrite?: FailedWrite;
     /** The step-up dialog of `useAccountRun()`. */
     dialog?: ReactNode;
     children: ReactNode;
@@ -66,6 +71,7 @@ export function VaultFrame({
                 {intro ? (
                     <p className="text-body text-text-secondary">{intro}</p>
                 ) : null}
+                <FailedAlert what={failedWrite} />
                 <div ref={refusal} className="flex flex-col gap-4 empty:hidden">
                     <ProblemAlert problem={shown} surface="patient_web" />
                     {refusals.map((words) => (

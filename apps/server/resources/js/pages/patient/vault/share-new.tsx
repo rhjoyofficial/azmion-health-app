@@ -25,6 +25,7 @@ import type {
     VaultShareNewPageProps,
 } from '@/types/vault-pages';
 import { DoctorSearch } from './parts/doctor-search';
+import { FailedLine } from './parts/failed';
 import { VaultFrame } from './parts/frame';
 import { usePaperLine } from './parts/paper';
 import { ShareEndField, endOf, noEnd, useEndProblem } from './parts/share-end';
@@ -84,9 +85,7 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
         }
     };
     const share = () => {
-        const chosenEnd = endOf(end);
-
-        if (doctor === null || chosenEnd === null) {
+        if (doctor === null || endsAt === null) {
             return;
         }
 
@@ -98,7 +97,8 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
                 data: {
                     item_ids: papers.map(({ id }) => id),
                     doctor_id: doctor.id,
-                    ...chosenEnd.body,
+                    // The end the person has just read, however long the question lay open.
+                    ends_at: endsAt.toISOString(),
                 },
             },
             {
@@ -149,7 +149,7 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
                 >
                     <ul
                         aria-label={t('vault_pages.share.papers')}
-                        className="flex flex-col"
+                        className="flex flex-col gap-3"
                     >
                         {rows.map((paper) => {
                             const ticked = papers.some(
@@ -265,6 +265,7 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
                     ))}
                 </ul>
                 <LimitLine sending={busy} />
+                <FailedLine sending={busy} what="share" />
             </ConfirmDialog>
         </VaultFrame>
     );

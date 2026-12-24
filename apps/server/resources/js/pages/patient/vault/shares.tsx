@@ -24,6 +24,7 @@ import type {
     ShareWindow,
     VaultSharesPageProps,
 } from '@/types/vault-pages';
+import { FailedLine } from './parts/failed';
 import { VaultFrame } from './parts/frame';
 import {
     ShareEndField,
@@ -133,6 +134,7 @@ function ExtendForm({
                         error={error}
                     />
                     <LimitLine sending={busy} />
+                    <FailedLine sending={busy} />
                     <Button type="submit" block loading={busy}>
                         {t('vault_pages.shares.extend')}
                     </Button>
@@ -228,7 +230,7 @@ function LiveShare({
             {row.papers.length > 1 || several ? (
                 <Button
                     variant="danger"
-                    className={wrapButton}
+                    className={`self-start ${wrapButton}`}
                     disabled={stopping !== null}
                     loading={stopping === row.stopAllUrl}
                     onClick={() => onStop(row.stopAllUrl)}
@@ -302,6 +304,7 @@ export default function VaultShares(props: VaultSharesPageProps) {
             documentTitle={t('vault_pages.shares.title')}
             intro={t('vault_pages.shares.intro', { name: props.personName })}
             backUrl={props.backUrl}
+            failedWrite="stop"
         >
             <Button asChild className={`self-start ${wrapButton}`}>
                 <Link href={props.newUrl}>
