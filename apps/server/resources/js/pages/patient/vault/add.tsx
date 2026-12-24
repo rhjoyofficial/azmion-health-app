@@ -1,8 +1,9 @@
 // PA-55 and PA-56, adding a paper (plan-WP-18 decisions 7 to 11): pick photos or one PDF, look at every
 // page as it will be stored, write what it is, confirm. Nothing leaves the phone before "Confirm and
 // upload"; what broke off goes on where it stopped. Only the shown page is a picture in the memory
-// of the phone, the others stay small files.
-import { Link, router } from '@inertiajs/react';
+// of the phone, the others stay small files. After a save without an answer nothing can be changed or
+// given up until an answer has come: the paper may be there already (parts/held-save.ts).
+import { Link, router, usePage } from '@inertiajs/react';
 import type { Errors } from '@inertiajs/core';
 import { FilePlus2, RefreshCw, Trash2, Upload } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -22,20 +23,14 @@ import { PdfPagesRefused } from '@/lib/pdf-pages';
 import { UploadBroke, VaultUpload } from '@/lib/vault-upload';
 import type { VaultAddPageProps } from '@/types/vault-pages';
 import { VaultFrame } from './parts/frame';
+import { heldSaves } from './parts/held-save';
+import type { HeldSave, Paper } from './parts/held-save';
 import { PageFrame } from './parts/page-frame';
 import { PaperFields, paperBody, paperProblems } from './parts/paper-fields';
 import type { PaperErrors, PaperValues } from './parts/paper-fields';
 import { PhotoRefused, isPdf, preparePdf, preparePhoto } from './parts/prepare';
 
 const MB = 1024 * 1024;
-
-type Paper = {
-    /** The pictures that will be sent. */
-    pages: Blob[];
-    /** What the person picked: one PDF, or a photo for each page. */
-    files: File[];
-    fromPdf: boolean;
-};
 
 type Work =
     | { doing: 'reading'; page: number; pages: number | null }
@@ -136,23 +131,29 @@ export default function VaultAdd({
     backUrl,
 }: VaultAddPageProps) {
     const { t, digits } = useI18n();
-    const [paper, setPaper] = useState<Paper | null>(null);
+    const saves = heldSaves(usePage().props.auth?.user?.id ?? null);
+    /** The save that waits for an answer: it locks the form. */
+    const [held, setHeld] = useState(() => saves.get(saveUrl) ?? null);
+    /** Why there was no answer; not known when the person comes back. */
+    const [why, setWhy] = useState<'offline' | 'server' | null>(null);
+    const [paper, setPaper] = useState<Paper | null>(held?.paper ?? null);
     const [open, setOpen] = useState(1);
-    const [values, setValues] = useState<PaperValues>({
-        title: '',
-        kind: '',
-        occurredOn: null,
-    });
+    const [values, setValues] = useState<PaperValues>(
+        held?.values ?? { title: '', kind: '', occurredOn: null },
+    );
     const [errors, setErrors] = useState<PaperErrors>({});
     const [work, setWork] = useState<Work | null>(null);
     const [problem, setProblem] = useState<{
         title: string;
         hint: string;
     } | null>(null);
-    const [upload] = useState(() => new VaultUpload(openUrl));
+    const [upload] = useState(() => held?.upload ?? new VaultUpload(openUrl));
     const running = useRef<AbortController | null>(null);
     const heading = useRef<HTMLHeadingElement>(null);
     const problemPlace = useIntoView(problem);
+    const waits = held !== null && work === null;
+    const lockPlace = useIntoView(waits);
+    const cameBack = useRef(held !== null);
     const picked = paper !== null;
     const photoTypes = rules.accept.filter((type) => type.startsWith('image/'));
 
@@ -161,7 +162,9 @@ export default function VaultAdd({
 
     // The button that was pressed is gone: the reader goes on at the pictures.
     useEffect(() => {
-        if (picked) {
+        if (!picked) {
+            cameBack.current = false;
+        } else if (!cameBack.current) {
             heading.current?.focus();
         }
     }, [picked]);
@@ -305,16 +308,45 @@ export default function VaultAdd({
         }
     };
 
-    const save = (uploadId: string) => {
+    const save = (one: HeldSave) => {
+        const wasHeld = saves.has(saveUrl);
+        const answered = () => saves.delete(saveUrl);
+        const unanswered = (reason: 'offline' | 'server') => {
+            setWhy(reason);
+
+            // The page says it itself, at its buttons.
+            return false;
+        };
+
+        // Held from here on: the person may leave before the answer comes.
+        saves.set(saveUrl, one);
         setWork({ doing: 'saving' });
         router.post(
             saveUrl,
-            { upload_id: uploadId, ...paperBody(values) },
+            { upload_id: one.uploadId, ...paperBody(one.values) },
             {
                 preserveScroll: true,
+                // Any other page, such as the sign-in, says nothing about the paper.
+                onSuccess: ({ component }) => {
+                    if (component === 'patient/vault/item') {
+                        answered();
+                    }
+                },
+                onNetworkError: () => unanswered('offline'),
+                onHttpException: ({ status }) => {
+                    if (status >= 500) {
+                        return unanswered('server');
+                    }
+
+                    // This try was turned away at the door. An earlier one may still have made the paper.
+                    if (!wasHeld) {
+                        answered();
+                    }
+                },
                 // A refused field comes back to this page: the pictures must still be here.
                 preserveState: true,
                 onError: (answer: Errors) => {
+                    answered();
                     const { title, kind, occurred_on, ...other } = answer;
 
                     if (title || kind || occurred_on) {
@@ -334,7 +366,10 @@ export default function VaultAdd({
                         });
                     }
                 },
-                onFinish: () => setWork(null),
+                onFinish: () => {
+                    setHeld(saves.get(saveUrl) ?? null);
+                    setWork(null);
+                },
             },
         );
     };
@@ -367,7 +402,7 @@ export default function VaultAdd({
                         setWork({ doing: 'sending', page: page + 1 }),
                 },
             );
-            save(uploadId);
+            save({ upload, uploadId, paper: ready, values });
         } catch (error) {
             if (signal.aborted) {
                 return;
@@ -431,7 +466,6 @@ export default function VaultAdd({
             documentTitle={t('vault_pages.add.title')}
             intro={t('vault_pages.add.intro', { name: personName })}
             backUrl={backUrl}
-            failedWrite="add"
         >
             <div ref={problemPlace} className="empty:hidden">
                 {problem ? (
@@ -507,7 +541,7 @@ export default function VaultAdd({
                                 })}
                             </Alert>
                         ) : null}
-                        {work === null ? (
+                        {work === null && held === null ? (
                             <div className="flex flex-wrap gap-3">
                                 {paper.fromPdf ? null : (
                                     <>
@@ -562,17 +596,57 @@ export default function VaultAdd({
                             className="flex flex-col gap-4"
                             onSubmit={(event) => {
                                 event.preventDefault();
-                                void send(paper);
+
+                                if (held) {
+                                    save(held);
+                                } else {
+                                    void send(paper);
+                                }
                             }}
                         >
                             <PaperFields
                                 values={values}
                                 onChange={setValues}
                                 errors={errors}
-                                disabled={work !== null}
+                                disabled={work !== null || held !== null}
                             />
+                            <div ref={lockPlace} className="empty:hidden">
+                                {waits ? (
+                                    <Alert
+                                        tone="danger"
+                                        announce
+                                        title={t('vault_pages.add.unsure')}
+                                    >
+                                        {why === null
+                                            ? null
+                                            : `${t(`vault_pages.failed.${why}`)} `}
+                                        {t('vault_pages.add.unsure_hint')}
+                                    </Alert>
+                                ) : null}
+                            </div>
                             <LimitLine sending={work?.doing === 'saving'} />
-                            {work === null ? (
+                            {waits ? (
+                                <div className="flex flex-wrap gap-3">
+                                    <Button
+                                        type="submit"
+                                        icon={RefreshCw}
+                                        className={wrapButton}
+                                    >
+                                        {t('common.actions.retry')}
+                                    </Button>
+                                    {/* Gives nothing up: the paper may be made of this upload. */}
+                                    <Button
+                                        asChild
+                                        variant="ghost"
+                                        className={wrapButton}
+                                    >
+                                        <Link href={backUrl}>
+                                            {t('vault_pages.add.look_in_list')}
+                                        </Link>
+                                    </Button>
+                                </div>
+                            ) : null}
+                            {work === null && held === null ? (
                                 <div className="flex flex-wrap gap-3">
                                     <Button
                                         type="submit"

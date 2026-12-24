@@ -12,7 +12,7 @@ import { useIntoView } from '@/kit/accounts/account-page';
 import { Alert } from '@/kit/feedback/alert';
 import { useI18n } from '@/kit/i18n/i18n';
 
-export type FailedWrite = 'change' | 'stop' | 'share' | 'add';
+export type FailedWrite = 'change' | 'stop' | 'share';
 
 type Failure = { what: FailedWrite | 'open'; why: 'offline' | 'server' };
 
