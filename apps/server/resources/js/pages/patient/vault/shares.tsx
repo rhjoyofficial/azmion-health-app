@@ -279,6 +279,9 @@ function EndedShare({ row }: { row: EndedShareRow }) {
     );
 }
 
+/** How long a share that is over stays on this page (the server cuts the list). */
+const ENDED_DAYS = 30;
+
 export default function VaultShares(props: VaultSharesPageProps) {
     const { t } = useI18n();
     const run = usePlainRun();
@@ -370,7 +373,9 @@ export default function VaultShares(props: VaultSharesPageProps) {
                 )}
             </section>
             {ended.length > 0 ? (
-                <AccountCard title={t('vault_pages.shares.ended')}>
+                <AccountCard
+                    title={t('vault_pages.shares.ended', { days: ENDED_DAYS })}
+                >
                     <ul className="flex flex-col gap-4">
                         {ended.map((row, index) => (
                             <EndedShare key={index} row={row} />

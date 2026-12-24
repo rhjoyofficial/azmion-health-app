@@ -107,7 +107,7 @@ export function DoctorSearch({
         <div className="flex flex-col gap-3">
             <FormField
                 label={t('vault_pages.doctor.search')}
-                hint={t('vault_pages.doctor.hint')}
+                hint={t('vault_pages.doctor.hint', { min: SHORTEST })}
                 error={answer.state === 'refused' ? answer.words : error}
                 required
             >
