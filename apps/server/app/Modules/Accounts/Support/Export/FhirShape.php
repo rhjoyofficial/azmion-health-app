@@ -18,8 +18,13 @@ final class FhirShape
 
     private const array SEVERITIES = ['mild', 'moderate', 'severe'];
 
+    private const array DOCUMENT_STATUSES = ['current', 'superseded', 'entered-in-error'];
+
+    private const array OBSERVATION_STATUSES = ['registered', 'preliminary', 'final', 'amended', 'corrected', 'cancelled', 'entered-in-error', 'unknown'];
+
     /** The field of each type that must point at the Patient of the file. */
-    private const array SUBJECT = ['RelatedPerson' => 'patient', 'AllergyIntolerance' => 'patient', 'Condition' => 'subject', 'Consent' => 'patient'];
+    private const array SUBJECT = ['RelatedPerson' => 'patient', 'AllergyIntolerance' => 'patient', 'Condition' => 'subject', 'Consent' => 'patient',
+        'DocumentReference' => 'subject', 'Observation' => 'subject'];
 
     /**
      * @param  array<array-key, mixed>  $bundle
@@ -115,8 +120,38 @@ final class FhirShape
                 if (! is_array($category) || $category === [] || array_filter($category, fn (mixed $one): bool => ! self::concept($one)) !== []) {
                     $wrong[] = 'category';
                 }
-                if (! is_string($resource['dateTime'] ?? null) || preg_match('/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})\z/', $resource['dateTime']) !== 1) {
+                if (! self::isMoment($resource['dateTime'] ?? null)) {
                     $wrong[] = 'dateTime';
+                }
+                break;
+            case 'DocumentReference':
+                if (! in_array($resource['status'] ?? null, self::DOCUMENT_STATUSES, true)) {
+                    $wrong[] = 'status';
+                }
+                if (array_key_exists('type', $resource) && ! self::concept($resource['type'])) {
+                    $wrong[] = 'type';
+                }
+                if (array_key_exists('date', $resource) && ! self::isMoment($resource['date'])) {
+                    $wrong[] = 'date';
+                }
+                $content = $resource['content'] ?? null;
+                if (! is_array($content) || $content === [] || array_filter($content, fn (mixed $one): bool => ! is_array($one) || ! is_array($one['attachment'] ?? null) || $one['attachment'] === []) !== []) {
+                    $wrong[] = 'content';
+                }
+                break;
+            case 'Observation':
+                if (! in_array($resource['status'] ?? null, self::OBSERVATION_STATUSES, true)) {
+                    $wrong[] = 'status';
+                }
+                if (! self::concept($resource['code'] ?? null)) {
+                    $wrong[] = 'code';
+                }
+                $at = $resource['effectiveDateTime'] ?? null;
+                if (array_key_exists('effectiveDateTime', $resource) && ! self::isDay($at) && ! self::isMoment($at)) {
+                    $wrong[] = 'effectiveDateTime';
+                }
+                if (array_key_exists('valueQuantity', $resource) && ! self::isQuantity($resource['valueQuantity'])) {
+                    $wrong[] = 'valueQuantity';
                 }
                 break;
             default:
@@ -157,6 +192,17 @@ final class FhirShape
         }
 
         return false;
+    }
+
+    /** A number with the unit it is in: without the unit a value of a test says nothing. */
+    private static function isQuantity(mixed $value): bool
+    {
+        return is_array($value) && (is_int($value['value'] ?? null) || is_float($value['value'] ?? null)) && is_string($value['unit'] ?? null) && $value['unit'] !== '';
+    }
+
+    private static function isMoment(mixed $value): bool
+    {
+        return is_string($value) && preg_match('/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})\z/', $value) === 1;
     }
 
     private static function isDay(mixed $value): bool

@@ -11,20 +11,20 @@ use Carbon\CarbonImmutable;
 use RuntimeException;
 
 /**
- * The file of one "my data" export (plan-WP-08 decision 30), made from what the sections put into the bundle:
+ * The texts of one "my data" export (plan-WP-08 decision 30), made from what the sections put into the bundle:
  * data.json (a FHIR R4-shaped Bundle of type collection), summary.html (the same data as one self-contained page in
  * the person's language, no script, no outside address, every value escaped), the frozen consent texts and README.txt.
  * The words come from `lang/json/accounts_export`, read in the person's language whatever the language of the worker.
  *
  * A section gives `['resources' => list of FHIR R4-shaped arrays, 'lines' => list of ['label' => word, 'parts' => list of
  * strings (data) and ['word' => name] (a word of the export)], 'files' => ['folder/name.txt' => text]]`, each of the three optional (SectionPart::toArray() makes it).
- * Anything else, and any stored file (ExportBundle::addFile), makes the build FAIL: an export never leaves something out
- * and calls itself complete. WP-18 (vault) replaces the refusal of stored files by streaming them into the zip.
+ * Anything else makes the build FAIL: an export never leaves something out and calls itself complete. The stored files a
+ * section names (ExportBundle::addFile) are checked by CarriedFiles and go into the zip after these texts.
  */
 final class ExportFile
 {
     /**
-     * @return array{zip: string, bundle: array<string, mixed>, resources: int}
+     * @return array{texts: array<string, string>, bundle: array<string, mixed>, resources: int} the texts by name, in their order in the zip
      *
      * @throws RuntimeException when a section gave something this file does not write
      */
@@ -51,26 +51,22 @@ final class ExportFile
         }
         $bundle = ['resourceType' => 'Bundle', 'type' => 'collection', 'timestamp' => $at->utc()->toIso8601ZuluString(), 'entry' => $entries];
 
-        $zip = new ZipWriter($at);
-        $zip->add('README.txt', self::word($locale, 'readme')."\n");
-        $zip->add('data.json', json_encode($bundle, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n");
-        $zip->add('summary.html', self::page($person, $sections, $at, $locale));
         ksort($files);
-        foreach ($files as $name => $text) {
-            $zip->add($name, $text);
-        }
+        $texts = [
+            'README.txt' => self::word($locale, 'readme')."\n",
+            'data.json' => json_encode($bundle, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n",
+            'summary.html' => self::page($person, $sections, $at, $locale),
+            ...$files,
+        ];
 
-        return ['zip' => $zip->bytes(), 'bundle' => $bundle, 'resources' => count($entries)];
+        return ['texts' => $texts, 'bundle' => $bundle, 'resources' => count($entries)];
     }
 
     /** Names the section and the part, never a value: the message goes to the log of the failed job. */
     private static function assertWritable(ExportBundle $given): void
     {
         $refuse = static fn (string $section, string $what): RuntimeException => new RuntimeException("the export cannot write what {$section} gave: {$what}");
-        foreach (array_keys($given->fileIds()) as $section) {
-            throw $refuse($section, 'stored files');
-        }
-        $names = ['README.txt', 'data.json', 'summary.html'];
+        $names = ['readme.txt', 'data.json', 'summary.html'];
         foreach ($given->sections() as $section => $part) {
             $unknown = array_diff(array_keys($part), ['resources', 'lines', 'files']);
             if ($unknown !== []) {
@@ -90,10 +86,15 @@ final class ExportFile
             }
             foreach ($files as $name => $text) {
                 // A name used twice would lose one of the two texts.
-                if (! is_string($name) || $name === '' || ! is_string($text) || in_array($name, $names, true)) {
+                if (! is_string($name) || $name === '' || ! is_string($text) || in_array(strtolower($name), $names, true)) {
                     throw $refuse($section, 'files');
                 }
-                $names[] = $name;
+                $names[] = strtolower($name);
+            }
+        }
+        foreach ($given->files() as $file) {
+            if (in_array(strtolower($file['name']), $names, true)) {
+                throw $refuse($file['section'], 'stored files with the name of a text');
             }
         }
     }
