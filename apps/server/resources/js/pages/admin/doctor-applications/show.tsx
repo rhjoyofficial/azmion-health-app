@@ -33,7 +33,7 @@ import {
     sentJudgement,
 } from '../doctors/credential-judge';
 import type { Judgement } from '../doctors/credential-judge';
-import { STATUS_TONE } from '../doctors/marks';
+import { STATUS_TONE, isWaiting } from '../doctors/marks';
 
 type Decision = 'approve' | 'request_changes' | 'reject';
 
@@ -140,7 +140,9 @@ export default function DoctorApplicationShow(
                             {format.dateTime(props.submittedAt)}
                         </Fact>
                     )}
-                    {props.isOwnApplication ? null : (
+                    {props.isOwnApplication ||
+                    (props.reviewerName === null &&
+                        !isWaiting(props.status)) ? null : (
                         <Fact label={t('doctors_admin.facts.reviewer')}>
                             {props.reviewerName ??
                                 t('doctors_admin.reviewer.none')}

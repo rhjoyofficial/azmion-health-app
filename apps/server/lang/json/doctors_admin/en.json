@@ -330,6 +330,8 @@
     "doctors_admin.field.reapply_allowed_from": "Can apply again from",
     "doctors_admin.field.erase_after": "Erased on",
     "doctors_admin.field.duty_roles": "Duty roles",
+    "doctors_admin.field.is_duty_doctor": "Duty doctor",
+    "doctors_admin.field.is_supervisor": "Supervisor",
     "doctors_admin.field.old_phone_masked": "Old number",
     "doctors_admin.field.new_phone_masked": "New number",
     "doctors_admin.field.paired_audit_id": "The step before it, in the audit log",

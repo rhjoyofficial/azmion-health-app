@@ -78,6 +78,7 @@
     "roster.confirm.publish.body": "Every doctor on it gets a notice. A published shift cannot be deleted, only cancelled.",
     "roster.confirm.cancel.title": "Cancel this shift?",
     "roster.confirm.cancel.body": "Every doctor on it gets a notice. A cancelled shift cannot be opened again.",
+    "roster.confirm.cancel.keep": "Keep the shift",
     "roster.confirm.delete.title": "Delete this draft?",
     "roster.confirm.delete.body": "This cannot be undone.",
     "roster.confirm.copy.body": "All shifts that are not cancelled become drafts in the new week. A doctor who cannot work then is left out, and you see the list.",

@@ -127,7 +127,10 @@ export default function ApplicationStatus({
                     </Timeline>
                 </OwnCard>
                 <OwnCard title={t('doctors.status.documents')}>
-                    <OwnCredentials credentials={credentials} />
+                    <OwnCredentials
+                        credentials={credentials}
+                        isOver={status === 'rejected' || status === 'left'}
+                    />
                 </OwnCard>
             </div>
         </AuthWorkArea>

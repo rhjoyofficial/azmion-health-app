@@ -153,6 +153,7 @@
     "doctors.document.remove_title": "এই নথিটি বাদ দেবেন?",
     "doctors.document.remove_text": "{name} ও এর ফাইলগুলো মুছে যাবে। চাইলে আবার আপলোড করতে পারবেন।",
     "doctors.document.status.pending": "যাচাইয়ের অপেক্ষায়",
+    "doctors.document.status.not_checked": "যাচাই হয়নি",
     "doctors.document.status.verified": "গৃহীত",
     "doctors.document.status.rejected": "গৃহীত হয়নি",
     "doctors.document.status.expired": "মেয়াদ শেষ",

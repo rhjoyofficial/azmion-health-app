@@ -404,7 +404,7 @@ function IdentityForm({ data, page, onClose }: FormProps) {
             description={t('doctors_admin.profile.edit.hint')}
             footer={<SaveButton isBusy={isBusy} onClick={send} />}
         >
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-4 px-4 pt-1 pb-2">
                 <RestOfErrors errors={errors} shown={shown} />
                 <FormField
                     label={t('doctors_admin.identity.name')}
@@ -631,7 +631,7 @@ function SpecialitiesForm({ data, page, onClose }: FormProps) {
             })}
             footer={<SaveButton isBusy={isBusy} onClick={send} />}
         >
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-4 px-4 pt-1 pb-2">
                 <RestOfErrors errors={errors} shown={['primary', 'reason']} />
                 <fieldset className="flex flex-col gap-3">
                     <legend className="mb-2 text-label text-text-primary">

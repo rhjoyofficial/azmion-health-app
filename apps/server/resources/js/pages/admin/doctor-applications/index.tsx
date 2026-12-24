@@ -21,7 +21,7 @@ import type {
     RenewalRow,
     SentApplicationStatus,
 } from '@/types/doctors-pages';
-import { STATUS_TONE } from '../doctors/marks';
+import { STATUS_TONE, isWaiting } from '../doctors/marks';
 
 type TabKey = DoctorApplicationsPageProps['tab'];
 
@@ -227,11 +227,12 @@ function Applications({
             header: t('doctors_admin.column.reviewer'),
             priority: 4,
             cell: (row) =>
-                row.reviewerName ?? (
+                row.reviewerName ??
+                (isWaiting(row.status) ? (
                     <span className="text-text-secondary">
                         {t('doctors_admin.reviewer.none')}
                     </span>
-                ),
+                ) : null),
         },
     ];
 

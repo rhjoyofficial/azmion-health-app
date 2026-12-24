@@ -153,6 +153,7 @@
     "doctors.document.remove_title": "Remove this document?",
     "doctors.document.remove_text": "{name} and its files are deleted. You can upload it again.",
     "doctors.document.status.pending": "Waiting for review",
+    "doctors.document.status.not_checked": "Not checked",
     "doctors.document.status.verified": "Accepted",
     "doctors.document.status.rejected": "Not accepted",
     "doctors.document.status.expired": "Expired",
