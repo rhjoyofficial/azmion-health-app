@@ -54,7 +54,8 @@ function list(items: number[][]): number[] {
     ];
 }
 
-const bytesOf = (text: string) => Array.from(text, (sign) => sign.charCodeAt(0));
+const bytesOf = (text: string) =>
+    Array.from(text, (sign) => sign.charCodeAt(0));
 
 /** `part`: for a font in parts, the number of the part that the letter A says it belongs to. There is one part, 0. */
 export function cffFont(letter: number[], part?: number): string {
