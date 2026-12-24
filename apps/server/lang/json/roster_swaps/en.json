@@ -44,7 +44,7 @@
     "roster_swaps.decide.waiting": "{name} has not answered yet. You can decide after the answer.",
     "roster_swaps.decide.accepted": "{name} said yes",
     "roster_swaps.decide.nobody": "Nobody is named. You choose who takes the shift.",
-    "roster_swaps.decide.own": "This is your own request. Somebody else decides it.",
+    "roster_swaps.decide.own": "This request is about you. Somebody else decides it.",
     "roster_swaps.decide.asked_at": "Asked: {at}",
     "roster_swaps.decide.approve": "Approve",
     "roster_swaps.decide.approve_of": "Approve the request of {name}",

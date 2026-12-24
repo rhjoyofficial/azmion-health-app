@@ -134,12 +134,12 @@ describe('AD-14, swap requests', () => {
         ).toBeInTheDocument();
     });
 
-    it('leaves the own request of the reader to somebody else', () => {
+    it('leaves a request about the reader to somebody else, on either side of it', () => {
         renderKit(tab([{ ...accepted, decideUrl: null }]));
 
         expect(
             screen.getByText(
-                'This is your own request. Somebody else decides it.',
+                'This request is about you. Somebody else decides it.',
             ),
         ).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /^Refuse/ })).toBeNull();

@@ -47,6 +47,7 @@ export const givenUp: SwapDecisionRow = {
     shift: night,
     role: 'duty_doctor',
     requesterName: 'Dr. Nadia Rahman',
+    requesterDoctorId: 'd-9',
     kind: 'give_up',
     note: 'I am ill',
     colleagueName: null,

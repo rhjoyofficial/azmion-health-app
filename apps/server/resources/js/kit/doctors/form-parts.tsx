@@ -21,7 +21,11 @@ export function RestOfErrors({
     );
 
     return rest.length === 0 ? null : (
-        <Alert tone="danger" title={title ?? t('doctors_admin.status.failed')}>
+        <Alert
+            tone="danger"
+            title={title ?? t('doctors_admin.status.failed')}
+            announce
+        >
             {[...new Set(rest.map(([, message]) => message))].map((message) => (
                 <p key={message}>{message}</p>
             ))}

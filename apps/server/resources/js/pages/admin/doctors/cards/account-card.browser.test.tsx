@@ -6,6 +6,7 @@ import { combinations, renderKitPage } from '@/kit/test/browser-pages';
 import { expectNoAxeViolationsAll } from '@/kit/test/browser-setup';
 import { expectFits, shoot } from '@/kit/test/browser-shots';
 import { like, w } from '@/kit/test/lang-words';
+import { expectFitsNarrow, renderNarrow } from '@/kit/test/narrow';
 import type { DoctorShowPageProps } from '@/types/doctors-pages';
 import DoctorShow from '../show';
 
@@ -41,6 +42,7 @@ const doctor: DoctorShowPageProps = {
             secondStepResetAt: null,
             secondStepResetBy: null,
         },
+        lock: null,
         phoneVersion: 'W/"p1"',
         secondStepVersion: 'W/"s1"',
         changePhone: { url: '/admin/doctors/d-1/phone', stepUp: true },
@@ -110,3 +112,19 @@ describe.each([390, 1280])('AD-12, the card "account", %i wide', (width) => {
         );
     });
 });
+
+it.each(['bn', 'en'] as const)(
+    'AD-12, the card "account", 360 wide with large text, %s',
+    async (locale) => {
+        await renderNarrow(<DoctorShow {...doctor} />, { locale });
+        await expectFitsNarrow();
+
+        await userEvent.click(
+            page.getByRole('button', {
+                name: w(locale, 'doctors_admin.account.phone.change'),
+            }),
+        );
+        await expect.element(page.getByRole('alertdialog')).toBeVisible();
+        await expectFitsNarrow();
+    },
+);

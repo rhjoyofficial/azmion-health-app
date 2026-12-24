@@ -12,6 +12,7 @@ use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Doctors\Models\DutyShiftMember;
 use App\Modules\Doctors\Models\Speciality;
 use App\Modules\Doctors\Support\FreeTimes;
+use App\Modules\Doctors\Support\WorkingSeats;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
@@ -25,6 +26,7 @@ final class RosterPage
         private readonly RosterView $view,
         private readonly ShiftSwapView $swaps,
         private readonly FreeTimes $freeTimes,
+        private readonly WorkingSeats $working,
         private readonly SettingsService $settings,
     ) {}
 
@@ -58,6 +60,7 @@ final class RosterPage
     private function rows(Collection $shifts): array
     {
         $names = $this->view->names(array_values($shifts->flatMap(fn (DutyShift $shift) => $shift->members->pluck('doctor_id'))->all()));
+        $problems = $this->working->problems($shifts);
         $free = $this->freeTimes->insideEach(array_values($shifts->whereNull('published_at')->pluck('id')->all()));
 
         return array_values($shifts->map(fn (DutyShift $shift): array => [
@@ -67,6 +70,7 @@ final class RosterPage
             'seats' => array_values($this->view->seats($shift)->map(fn (DutyShiftMember $seat): array => [
                 'memberId' => $seat->id, 'doctorName' => $names[$seat->doctor_id] ?? '', 'role' => $seat->role,
                 'removeUrl' => $this->mayRemove($shift, $seat) ? PublicUrl::to("/admin/roster/shifts/{$shift->id}/members/{$seat->id}") : null,
+                'cannotWork' => $problems[$seat->id] ?? null,
             ])->all()),
             'freeTimesRemoved' => $free[$shift->id] ?? [],
             'actions' => $this->actions($shift),

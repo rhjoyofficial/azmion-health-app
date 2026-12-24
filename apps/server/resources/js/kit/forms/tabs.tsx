@@ -55,7 +55,8 @@ export function Tabs<T extends string>({
                         key={tab.value}
                         value={tab.value}
                         disabled={tab.disabled}
-                        className="group -mb-px inline-flex min-h-touch shrink-0 items-center gap-2 border-b-2 border-transparent px-3 text-label text-text-primary transition-colors hover:text-text-link disabled:cursor-not-allowed disabled:text-text-disabled data-[state=active]:border-surface-primary data-[state=active]:text-text-link motion-reduce:transition-none"
+                        // The row scrolls and cuts what lies outside of it: the focus ring is drawn inside the tab.
+                        className="group -mb-px inline-flex min-h-touch shrink-0 items-center gap-2 border-b-2 border-transparent px-3 text-label text-text-primary transition-colors hover:text-text-link focus-visible:-outline-offset-4 disabled:cursor-not-allowed disabled:text-text-disabled data-[state=active]:border-surface-primary data-[state=active]:text-text-link motion-reduce:transition-none"
                     >
                         {tab.label}{' '}
                         {tab.count === undefined ? null : (

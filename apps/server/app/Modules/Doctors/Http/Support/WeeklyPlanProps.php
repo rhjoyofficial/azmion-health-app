@@ -60,7 +60,7 @@ final readonly class WeeklyPlanProps
             'exceptions' => $this->exceptions($doctor, $reader, $base),
             'keptConsults' => self::kept($this->keptTimes->of($doctor->id)),
             'specialities' => $specialities->map(fn (Speciality $row): array => [
-                'id' => (string) $row->id, 'name' => ['bn' => (string) $row->name_bn, 'en' => (string) $row->name_en],
+                'id' => (string) $row->id, 'name' => ['bn' => (string) $row->name_bn, 'en' => (string) $row->name_en], 'isActive' => (bool) $row->is_active,
             ])->values()->all(),
             'defaultSlotMinutes' => $this->settings->int('consult.default_minutes', SettingScope::lookup(doctor: $doctor->id, speciality: $specialities->first()?->id)),
             'effectiveFrom' => ['first' => $this->plan->firstDay(), 'last' => $this->plan->lastDay()],

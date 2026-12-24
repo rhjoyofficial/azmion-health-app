@@ -1,7 +1,7 @@
 // AD-12 list of doctors (plan-WP-11 routes, 1K-b; the lead's file). Approved, suspended and left
 // doctors with the marks of their state. Applications that were never approved are on AD-10. Any
 // one of seven keys opens the list; the server sends the same row to each of them, so nothing of a
-// document, a phone number or a fee is here. Filters go through the URL and hold nothing personal.
+// document, a phone number or a fee is here. Who may reset a PIN also finds one login by its number. Filters go through the URL and hold nothing personal.
 import { Link } from '@inertiajs/react';
 import { DataTable } from '@/kit/data/data-table';
 import type { Column, FilterDef } from '@/kit/data/data-table';
@@ -10,11 +10,13 @@ import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminPage } from '@/kit/layouts/admin-page';
 import type { DoctorRow, DoctorsIndexPageProps } from '@/types/doctors-pages';
+import { FindByPhone } from './cards/find-by-phone';
 import { DoctorMarks, STATUS_TONE } from './marks';
 
 export default function DoctorsIndex({
     doctors,
     specialities,
+    findByPhone,
 }: DoctorsIndexPageProps) {
     const { t, locale } = useI18n();
     const format = useFormat();
@@ -69,7 +71,7 @@ export default function DoctorsIndex({
                     <span className="flex flex-wrap items-center gap-2">
                         <Link
                             href={row.showUrl}
-                            className="text-body-strong text-text-link underline-offset-4 hover:underline"
+                            className="min-w-0 text-body-strong break-words text-text-link underline-offset-4 hover:underline"
                         >
                             {[row.title, row.name].filter(Boolean).join(' ')}
                         </Link>
@@ -127,6 +129,9 @@ export default function DoctorsIndex({
         <AdminPage
             title={t('doctors_common.list.title')}
             description={t('doctors_common.list.description')}
+            actions={
+                findByPhone === null ? null : <FindByPhone find={findByPhone} />
+            }
         >
             <DataTable
                 prop="doctors"

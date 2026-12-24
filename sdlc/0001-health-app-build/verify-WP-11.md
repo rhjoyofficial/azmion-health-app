@@ -1,23 +1,56 @@
 # Verify: WP-11 Doctors (sign-up, documents, review, plan and free times, fees, duty shifts and swaps, recovery)
 
+- Brought up to date on `wp/11-r4-rest` (24 Dec 2026, evening): "The one table" and "Findings of the fourth review" speak of that branch, the sections between them of `wp/11-r3-proof`.
 - Reads `plan-WP-11.md`, section "Proof". Branch `wp/11-r3-proof`, made from `wp/11-doctors` at 3c156983 (accounts, WP-08, are in it). Checked on 24 Dec 2026.
 - PHP ran only in one-off containers on a copy of this branch, on test databases whose names begin with `dorodi_test_wp11_`. No other database was touched.
 - Output files are named without their folder: `H:/WORK/AZMION/wp08-scratch/out/<name>.txt`. The proof texts of the parts, written while each part was built, are in `evidence/wp-11/parts/`.
 - Two sources of numbers. **A** = run on this branch for this document (files `W12-*`). **B** = the lead's runs of the same day (files `N-j12*`, `N-j13*`); N-j13 ran in the folder `healthcare-app-wp10`, where the doctors and the website are joined, and N-j12 on the databases of that folder, so they say less about this branch alone.
 
-## State in one look
+## The one table: every point, where it is proven, or open
 
-| Part of the plan's Proof | State |
-|---|---|
-| Schema guards | proven (A) |
-| Races 1 to 40 | proven at both isolation levels (A) |
-| Behaviour, named tests | proven (A), with the gaps closed in this round |
-| Journeys across the groups, on the server side | proven (A) |
-| Round trip | proven (A), 8 migrations |
-| Speed of the doctor list | NOT proven, see "Not proven yet" |
-| Screens, Bangla, full gate, independent rounds | NOT proven, see "Not proven yet" |
+24 Dec 2026, on `wp/11-r4-rest`, which holds the joint branch `wp/11-r4-join` at 88383cef (duty, money and PDF repairs of review R4). The PHP parts `r4e-*` ran at 1f794833 to 3c408ef8: between those commits only pages and browser tests changed, no PHP file. Each log was opened; each PHP log ends with a list of every file and every case it ran.
 
-## Runs on this branch (A)
+| Point | Proven where | State |
+|---|---|---|
+| Schema guards, indexes, foreign keys, row versions | `r4e-schema` 361 passed | proven |
+| Files, the PDF check, data rights | `r4e-files` 1342 passed | proven |
+| Races 1 to 40 at both levels, and the races of the repairs | `r4e-racesA` 188, `r4e-racesB` 142 passed; the red runs `W11-C-naive`, `W11-B-race-37-red`, `W11-B-race-40-red`, `W11-1C-race-naive-*`, `W11-E2-php-mutants1`, `W11-R3-red2-race` | proven |
+| Plan, free times, roster, swaps, jobs, notices, public list, catalogue | `r4e-doc1A` 354, `r4e-doc1B` 592 passed | proven |
+| Sign-up, application, erasing, privacy | `r4e-doc2` 461 passed | proven |
+| Review, status, recovery | `r4e-doc3A` 443 passed | proven |
+| Fees and offers, architecture | `r4e-doc3B` 238 passed | proven |
+| Journeys on the server side, menu, routes, settings, roles, limits | `r4e-lists` 474 passed | proven |
+| Sample | `r4e-sample` 61 passed; the picture case was red on the join with the website and is repaired there (556e8ac5) | proven |
+| Round trip of the 8 migrations | `r4e-roundtrip`: down 8, up 8, sample in, way back stops over the sample as planned, `sample:reset`, down, up; both comparisons `diff exit 0` | proven |
+| Static analysis and style of PHP | `r4e-stan`: Pint 2336 files clean, PHPStan no errors | proven |
+| Types, lint and format of the pages | `r4e-types`, `vp lint` and `vp fmt` on the changed files | proven for the changed files; all of it is for CI |
+| Fee pages by hand: offer, yes, another amount, no, set a price, answer of staff, the table; 360 and 1440, bn and en | `fee-steps.browser.test.tsx` in `r4e-narrow4`, 20 cases; it can fail: `r4e-mut-0`, `-1`, `-2c`, `-3`, `-4`, `-5` | proven |
+| Every page of WP-11 at 360 wide with 130 % text, bn and en | `r4e-narrow4` 368 passed (10 files); red before the repair in `r4e-narrow2` (10 failed) | proven, three faults repaired |
+| The list of doctors (AD-12) and the sign-up pages in a browser | `list.browser.test.tsx`, `sign-up.browser.test.tsx` in `r4e-narrow4` | proven |
+| The seven old failures of `N-j12` and `N-j13` | next section | explained |
+| Numbers of the plan against the code | "When WP-08 merges" and the routes table of the plan | corrected: 99 routes, 188 keys, 246 settings (16 of WP-11), 28 cross checks (3), 20 limiters, 8 migrations |
+| Findings of review R4 | the table "Findings of the fourth review" | the open ones are named there |
+| Speed of the doctor list, p95 of 200 runs under 50 ms, at the plan's 1,000 listed doctors (20,000 in the database, 1,466,800 free times) | `r4e-speed`, `r4e-speed-first`, two runs of the lead on a quiet PC, 24 Dec: first page 19.4 and 18.9 ms, second 19.1 and 19.3, by fee 18.0 and 17.7, by name 10.1 and 10.0, free from a day on 19.1 and 20.5 | proven |
+| The same list with all 20,000 listed, twenty times the plan's number | the same two logs: first page 156.5 and 127.6 ms, second 134.0 and 153.9, by fee 213.9 and 219.6: OVER 50 ms; by name 23.4 and 22.7. The slow orders did fewer than 200 runs (29 to 45). Cause: every listed doctor is probed for the next free time (20,000 probes, 125 of 152 ms in the EXPLAIN) to show 21 | known limit, no code now: decision 48 names the step (`doctor_next_free`) and when to take it, 3,000 listed doctors or 50 ms |
+| The roster week, 63 shifts of five doctors | the same two logs: p95 128 to 150 ms | measured, the plan has no budget for it |
+| A PDF of 100,000 pages | the lead's measure, three times the same, no log named: 1.7 s to check, 2.2 s to count | told by the lead |
+| Look-up by phone number, unlock, help for a forgotten PIN | `wp/11-r4-signup`, not in the joint branch | open until it is merged |
+| Browser walk over all groups | `verify-W11-WALK.md`, repairs on `wp/11-r4-walk` | open |
+| Screens beside the Figma frames | given out by the lead | open |
+| Bangla by a native reader | needs a person | open |
+| Full gate and CI | needs the pull request | open |
+
+### The seven old failures
+
+| Test | Cause | Now |
+|---|---|---|
+| `CrossSettingChecksTest`, order of the checks (`N-j12-settings`) | The test held the order of the providers from before the join with the website. | Test changed in f90c2ae0 on the website join; on this branch green in `r4e-lists` |
+| `SiteFrameTest`, `SiteRoutesTest` (`N-j12-web`) | They said that the sign-up link and the two photo routes do not exist yet; the join brought them. | Changed in 0d0d3153; `N-j12-web2` 153 passed. Website tests, not on this branch |
+| `AccountsOpenApiTest` (`N-j12-acc1`) | Ten routes of WP-11 were not in `openapi.yaml` yet. | Described since; green in `r4e-lists` |
+| `ConsentOneWriterTest` (`N-j12-acc1`) | It looked for the name of a class and met `RecordDoctorConsent`, the doctors' agreement, which writes another table. | Test made exact in 4b8d18e8; green in `r4e-lists` |
+| `StaffLookupsTest`, "ends with the session" (`N-j12-acc4` and `N-j13-acc3`, twice the same) | It asks that the session is encrypted. The `.env` of that test folder did not set `SESSION_ENCRYPT=true`; it does since 24 Dec, 12:34, after both runs. Concluded from the code and from the time of that change; the old file is gone. Only a real `false` in the environment gives this answer; without the line the program encrypts (`SessionEncryptDefaultTest`). | Green in `r4e-lists` |
+
+## Earlier runs on `wp/11-r3-proof`, before the repairs of R4 (A)
 
 | What | Output file | Result line |
 |---|---|---|
@@ -107,7 +140,7 @@ On `dorodi_test_wp11_k1` alone, functions dropped first.
 | Sample again, reset again | `doctors=0 ... duty_shifts=0 ... files=0`; `objects of the sample: listed 41, in the storage 0` |
 | The two comparisons | `diff exit 0` and `diff exit 0` |
 
-- **The plan's number is out of date.** "Rollback" says `--step=7`; the files are 8 (011060 came later). With 7 the oldest one, 011000, would stay.
+- **The plan's number was out of date and is corrected.** "Rollback" said `--step=7`; the files are 8 (011060 came later). With 7 the oldest one, 011000, would stay.
 - The way back that stopped had already undone the files after 011010, one by one. `migrate` brought them up again without loss.
 - After the reset 4 sample logins and 3 sample persons stay. That is the rule of the sample (the author of a published rule set, and consent evidence), not a leftover of WP-11: no doctor row and no file stays.
 
@@ -124,26 +157,97 @@ On `dorodi_test_wp11_k1` alone, functions dropped first.
 | Architecture | N-j12-arch | `90 passed (1693 assertions)` |
 | Sample, first half | N-j12-samA2 | `1 failed, 12 passed (343 assertions)`: see "Faults and open points" |
 
+## Repairs after review R4 of the duty part (24 Dec 2026)
+
+Each repair has its test first, seen red for the reason named, in a commit of tests only.
+
+| Finding | What was repaired |
+|---|---|
+| M1 | A suspension, an ended registration and "mark as left" put a doctor off duty the same way as the own switch does: audit row `duty_status.changed` and, after the commit, `DutyStatusChanged` (`Support/DutyMove`). |
+| M2, L1 | A seat whose doctor cannot work counts as empty on AD-14 and on the duty tab of AD-12, in words and with a mark. Operations get one notice for one event (`staff.duty_seat_empty`), also when a supervisor takes the last duty doctor off. Two doctors of one shift stopped at the same moment: told once, by a race test at both levels. |
+| L4, L6 | Words only: the comment of `SeatRules`, and the answers 429, 409 and 422 in `openapi.yaml`. |
+| L7 | It was possible: a planner approved a swap that gave the seat to the same person's doctor login. Now 403 `own_record` for yes and for no, on both sides, and no button. |
+| Lead, after L7 | A planner cannot go around that rule by adding themselves: 403 `own_record` while a request is open on the shift, seen also when it is made at the same moment (race test at both levels). Without an open request planners may step in, with a reason and an audit row (plan, decision 45). |
+| Security review, after L7 | The other side: a planner cannot end their own seat while the request for that seat is open, neither by taking themselves off nor by naming another supervisor: 403 `own_record`, the request stays open. Withdrawn first, or done by another planner, it is allowed. |
+| L8 | A seat that has ended holds the doctor no longer: other shifts, own free times and "mark as left" pass it by, in the code and in the triggers of 011040. |
+| L9 | `no-store` on the roster, the own shifts, the swaps and the two addresses of the app (`auth-page`). |
+| Website review | A doctor whose sign-in is locked or closed is out of every public read until it is unlocked (`ListedDoctors`). |
+
+Migration 011040 was changed in place, because WP-11 is on no server: a database that ran it before 24 Dec 2026 is made again, not migrated.
+
+**Moved to WP-33 (cut line, item 4).** Two addresses of decision 46 are not built: `/api/v1/doctor/me/credentials` and `/api/v1/doctor/me/consents`, GET and POST of each. No doctor app exists yet that could call them. The consents must come before the app gets the duty switch: after a new text of the doctors' consent, `POST /api/v1/duty/status` answers 422 `doctor_consent_required`, and the only place that takes the yes today is the web page `/console/consent/doctor`. The consent address of Accounts cannot stand in: it lets in the patient app only and writes the consents of a person, not of a doctor.
+
+Known and left as it is:
+
+| Point | Why |
+|---|---|
+| L2: copying a closed week brings back a doctor who was taken off half way | Nothing in the row tells such a seat from one whose doctor went off early; it needs a column of its own. The copy is a draft, and the planner reads it before it is published. |
+| L3: a swap request that is still open when the shift starts ends without a notice | The words of "closed" say that nothing is to be done, which is wrong for a doctor who still has the shift, and at the start it is too late to help. A warning some hours before is a decision of its own. |
+| L5: one small read of the version for each shift and each request on a page | Bounded by the week and stated by `RosterRoutesTest`; `ETag::of` has no form for many rows. |
+| A login that is locked empties a seat on the pages, but sends no notice | The lock is an Action of Foundation, which knows no roster; the event would have to be added there. |
+
+Runs of 24 Dec 2026, chosen files only; the whole suite is for GitHub:
+
+- After M1 and L8: 605 passed (2574 assertions).
+- M2 and L1, before the code of the later groups: 319 passed; the 17 that failed were the red tests of L7, L9 and the locked sign-in.
+- L7, L9, L4, L6 and the locked sign-in with their neighbours, the route, contract, index and architecture tests: 708 passed, 1 failed (4399 assertions). The one was a fault of the test: it expected a 2xx where a web form answers 303. Repaired, and green in the next run.
+- The race of two last duty doctors and the planner who adds themselves, with the race files of the roster, the swap, roster and console tests, the reviews of doctors and the architecture tests: 837 passed (5383 assertions). Both rules taken out first: 9 failed, for the reason named.
+- The planner's own seat that goes, with the swap, roster, console, own-seat and race files and the architecture tests: 382 passed (3121 assertions). The rule taken out first: 5 failed, 303 instead of 403.
+- Pages: 222 unit tests passed and 1 red test of L7; after its code the roster pages and the words 135 passed. Types, lint and format clean.
+- Pint and Larastan clean on the Doctors module.
+- The public list read with 20,000 doctors, 2,000 of them listed: still through `doctors_bookable_index`, 10 ms instead of 3.5 ms, because it now reads the sign-ins too; one doctor by id stays below 0.1 ms.
+
 ## Faults and open points
 
 No fault of the program was found in this round. Found in the tests and the papers:
 
 | Point | State |
 |---|---|
-| Nine assertions in seven committed files read stronger than they are: `->not->toContain('a', 'b')` passes as soon as one of the words is missing. Among them the phone numbers on the review pages, the reviewer's name in the copy of the data, and the two approval keys on a copied role. | Found by a mutant. The patch asks for each word by itself: `W12-DOC-lead.patch`, not committed, for the lead. Run with the patch: `4 failed, 111 passed (1608 assertions)` (`W12-lead-run`; the 4 are the reader's own masked number in the menu, no fault), and the privacy file again after a correction of the patch: `19 passed (245 assertions)` (`W12-lead-run-2`). |
-| `Sample/DoctorsSampleTest`, "keeps a real picture in the vault for every document" | Green on this branch (`W12-sample`). Red on the join with the website (`N-j12-samA2`): 117 files too many. Their ids have the form that `FileStore` gives to files of the public bucket, so they are very likely the pictures of the website sample. The case should ask for the files of the vault only; to be repaired where the two meet. |
-| "Rollback" and "Round 3" of the plan name 7 migrations, there are 8 | For the lead: the plan's words. |
-| Finding a doctor by phone number | The plan has no route for it, only the rule that such a search is a POST. The event name `doctor.looked_up` has its words and its place in the history tab, and nothing writes it. Open: build it, or take the words out. |
+| Nine assertions in seven committed files read stronger than they are: `->not->toContain('a', 'b')` passes as soon as one of the words is missing. Among them the phone numbers on the review pages, the reviewer's name in the copy of the data, and the two approval keys on a copied role. | Found by a mutant. Repaired: the patch that asks for each word by itself is committed (422ce692). Run with the patch: `4 failed, 111 passed (1608 assertions)` (`W12-lead-run`; the 4 are the reader's own masked number in the menu, no fault), and the privacy file again after a correction of the patch: `19 passed (245 assertions)` (`W12-lead-run-2`). |
+| `Sample/DoctorsSampleTest`, "keeps a real picture in the vault for every document" | Repaired on `wp/12-r4-join` (556e8ac5). Green on this branch (`W12-sample`). Red on the join with the website (`N-j12-samA2`): 117 files too many. Their ids have the form that `FileStore` gives to files of the public bucket, so they are very likely the pictures of the website sample. The case should ask for the files of the vault only; to be repaired where the two meet. |
+| "Rollback" and "Round 3" of the plan named 7 migrations, there are 8 | Corrected in the plan. |
+| Finding a doctor by phone number | Built on `wp/11-r4-signup` (2763e2f6), not in the joint branch yet. |
 | A notice without its template is skipped in silence (`DoctorNotices`) | By design; `NoticeTemplatesTest` is what keeps the 38 texts complete. |
+| Staff save a weekly plan without the numbers of a preview | For the owner. The doctor sees before the save how many free times go and how many come; staff on the tab "Weekly schedule" of a doctor do not. The plan names the preview address for the console only (`POST /console/schedule/preview`), so nothing is missing against it. What staff change is safe: the save itself keeps every held and booked time and lists it. Open: give the tab the same preview, or leave it. |
 | An open free time inside a cancelled shift | Shown by an UPDATE to `open`; the plan speaks of an INSERT. The same trigger answers both. |
 
-## Not proven yet
+## Findings of the fourth review (R4) and where each is closed
 
-| What | Why, and what is ready |
+The reviews are `H:/WORK/AZMION/wp08-scratch/review-R4-<part>.md`. "Joint" is `wp/11-r4-join` at 88383cef; a repair on another branch counts as open here until that branch is merged.
+
+| Finding | State | Repair, and the test that was red first |
+|---|---|---|
+| Duty M1, M2, L1, L4, L6, L7, L8, L9 | closed, joint | be1b3554, 05ad8197, 263ce2d2, 98904258; tests c397bc2d, 57e59b99, f3fdbe75, 7c11b349. See "Repairs after review R4" |
+| Duty, the own seat of a planner (lead and security review) | closed, joint | 938bb88b, 601afd7e; tests c1b593f0, 2088ce25 |
+| Duty M3, two addresses of the doctor app | moved to WP-33 | written under "Moved to WP-33" |
+| Duty L2, L3, L5 | known, left | reasons under "Known and left as it is" |
+| Money M1, a last day that cannot be read | closed, joint | 11729dcb; tests 281db032, df4da558 (`schedule-editor.test.tsx`) |
+| Money M2, a speciality taken away while hours in it are saved | closed, joint | 72f423aa; test 50fa4a12 (`Wp11BRaceTest`, `SlotMathTest`) |
+| Money L1, a leave some seconds too long | closed, joint | 72f423aa; test 50fa4a12 (`ScheduleApiTest`) |
+| Money L2, hours in a switched off speciality | closed, joint | 11729dcb; test 281db032 (`SchedulePagesTest`) |
+| Money L3, a waiting fee of a speciality the doctor no longer has | closed, joint | eac77929; test 4cef84af (`FeeRoutesTest`, `fees.test.tsx`) |
+| Money L4, staff save a plan without a preview | for the owner | follows the plan; under "Faults and open points" |
+| PDF F1 to F7 | closed, joint | c037c749; test 3fff07ba |
+| PDF F12, F13 | closed, joint | 9100e363, 7d279988; tests 8bd976b3, 01a81841 |
+| PDF F8, F9, F10, F11 | open, LOW | F8: about 10 s for a file made for it. F9: a wrong word in a refusal. F10 and F11: suspected, not built. No honest file meets them |
+| Sign-up M1, an applicant who forgot the PIN | repaired, NOT in joint | `wp/11-r4-signup`: 2763e2f6; test 22f6f86e |
+| Sign-up M2, a login locked by the link cannot be unlocked | repaired, NOT in joint | `wp/11-r4-signup`: af346078, 330c207b; tests 4f4f2377, 09162d5f |
+| Sign-up L1, L2, L3 | repaired, NOT in joint | `wp/11-r4-signup`: 24e94897; test d07ccb5f |
+| Website M3, a locked doctor stays in the public list | closed, joint | 81cdb07e; test 7eff0e84 |
+| Website M1, "Next" after a long Bangla name | repaired, NOT in joint | `wp/12-r4-join`: 5030a4fa; test a35b6010 |
+| Website M2, gates of the plan that are missing | open, WP-10 | only `SiteRealDoctorsTest` is on `wp/12-r4-join`; `SitePagesContractTest` and `SitePageBytesTest` are on `wp/12-r3-site` only; `verify-WP-10.md` and the privacy file are on neither |
+| Website L1, L2, L3 | repaired, NOT in joint | `wp/12-r4-join`: 89cc6355, 40ad3434, 407c81c8; tests 83211cd4, 0faa23dc, bc5825b2 |
+| Pages M1, the words about consent | repaired, NOT in joint | `wp/12-r4-join`: 930eb4e7; test e7b0891c |
+| Pages M2, L3, L4, what goes online | repaired, NOT in joint | `wp/12-r4-join`: d79c2ef5; test 55675948 |
+| Pages L1, L2, L5, focus and spoken words | repaired, NOT in joint | `wp/12-r4-join`: 1484e644; test bb42ddc7 |
+
+The findings of the browser walk (`verify-W11-WALK.md`) are repaired on `wp/11-r4-walk` and are not in this table.
+
+### Findings of the browser walk that stay open, all LOW
+
+| Point | Why it stays |
 |---|---|
-| Speed of the doctor list, p95 of 200 runs under 50 ms | Needs a quiet PC. Ready and never run: `H:/WORK/AZMION/wp08-scratch/speed-doctors.sh` (20, 200 and 1,000 doctors, with EXPLAIN ANALYZE). An earlier measure on a busy PC with 1,000 doctors (`W11-C-measure2`): first page p95 34.5 ms, second page p95 **50.3 ms, over the budget**, by fee 33.5 ms, by name 20.5 ms. |
-| Bangla read by a native reader | Not done. |
-| Screenshot rounds beside the Figma frames, `evidence/wp-11/screens/` | Not done. |
-| Browser journeys over all groups on the WP-06 harness | Not done; the same journeys pass on the server side. |
-| The full gate (`scripts/check.ps1`) and CI | Not run on this branch. |
-| Independent rounds | Not started. |
+| N7. On a phone the row of tabs does not move to the open tab ("Duty", "History", "Documents missing"). | The tabs are a part of the kit that every package uses. Moving the row must not move the page, and needs its own look on every page with tabs. The page itself opens on the right content. |
+| N10. With two reviewers the first approval is taken although the BMDC number belongs to another doctor too, and the dialog of the first reviewer says that the doctor can be booked at once. | Nothing wrong can be approved: the second approval is refused and the red box warns both reviewers. Whether the first approval should be refused already changes the rule of decision 22, so it is a decision and not a repair. The words of the dialog go with it. |
+| N17. The first page of a suspended doctor says nothing about the suspension. | The page is the console home of WP-07 and gets its content in WP-19. "My shifts" and the duty switch say it since L4. |
+| N18. Words that differ: "Credentials" and "My documents", "KB" and "কেবি", "সেভ করুন" and "সংরক্ষণ করুন". | Both words are understood. The last two are used by all packages, so one choice belongs in the word list of the whole program and not in one package. |

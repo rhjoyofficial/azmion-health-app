@@ -58,8 +58,8 @@ final class ShiftLock
     }
 
     /**
-     * For "mark as left": the doctor's calendar, then every shift that has not ended and on which the doctor has a seat, in
-     * id order. No seat of the doctor can come or go after it: every member change takes this calendar first.
+     * For "mark as left": the doctor's calendar, then every shift that has not ended and on which the doctor has a seat that
+     * was not ended, in id order. No seat of the doctor can come or go after it: every member change takes this calendar first.
      *
      * @return list<string> the shift ids, in id order (cancelled shifts are left out)
      */
@@ -70,13 +70,28 @@ final class ShiftLock
         $now = app(Clock::class)->now()->format('Y-m-d H:i:s.uP');
         $shiftIds = array_column(DB::select(<<<'SQL'
             SELECT s.id FROM duty_shift_members m JOIN duty_shifts s ON s.id = m.duty_shift_id
-             WHERE m.doctor_id = ?::uuid AND s.ends_at > ?::timestamptz AND s.status <> 'cancelled' ORDER BY s.id
+             WHERE m.doctor_id = ?::uuid AND m.checked_out_at IS NULL AND s.ends_at > ?::timestamptz AND s.status <> 'cancelled' ORDER BY s.id
             SQL, [$doctorId, $now]), 'id');
         foreach ($shiftIds as $shiftId) {
             self::lockRow($shiftId);
         }
 
         return $shiftIds;
+    }
+
+    /**
+     * For a doctor who is stopped: the shifts whose seats lose their doctor, before the seats (decision 31). Two doctors of
+     * one shift who are stopped at the same moment meet here (EmptySeats).
+     *
+     * @param  list<string>  $shiftIds
+     */
+    public static function takeRows(array $shiftIds): void
+    {
+        $shiftIds = array_unique($shiftIds);
+        sort($shiftIds);
+        foreach ($shiftIds as $shiftId) {
+            self::lockRow($shiftId);
+        }
     }
 
     /** After every change of a member or of the times: the shift gets a new version, so an older page is refused. */

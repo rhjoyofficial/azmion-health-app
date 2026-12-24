@@ -7,6 +7,7 @@ import {
     MissingSeats,
     SeatList,
     ShiftStatusBadge,
+    missingRoles,
     useShiftWords,
 } from '@/kit/doctors/shift-parts';
 import { useFormat } from '@/kit/i18n/hooks';
@@ -28,8 +29,7 @@ export function ShiftCard({
     const { t } = useI18n();
     const words = useShiftWords();
     const { actions, seats, shift, isPublished } = row;
-    const holds = (role: ShiftSeat['role']) =>
-        seats.some((seat) => seat.role === role);
+    const lacks = missingRoles(seats);
 
     return (
         <AdminCard
@@ -45,7 +45,7 @@ export function ShiftCard({
             ) : (
                 <SeatList seats={seats} onRemove={onRemove} />
             )}
-            <MissingSeats shift={shift} seats={seats} isDraft={!isPublished} />
+            <MissingSeats shift={shift} lacks={lacks} isDraft={!isPublished} />
             <FreeTimes rows={row.freeTimesRemoved} />
             <div className="mt-auto flex flex-wrap gap-2">
                 {actions.addMember === null ? null : (
@@ -72,7 +72,7 @@ export function ShiftCard({
                     <Button
                         size="sm"
                         icon={Send}
-                        disabled={!holds('supervisor') || !holds('duty_doctor')}
+                        disabled={lacks.length > 0}
                         onClick={() => onStep('publish')}
                     >
                         {t('roster.action.publish')}

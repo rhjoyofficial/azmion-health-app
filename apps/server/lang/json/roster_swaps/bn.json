@@ -44,7 +44,7 @@
     "roster_swaps.decide.waiting": "{name} এখনো উত্তর দেননি। উত্তরের পরে সিদ্ধান্ত নিতে পারবেন।",
     "roster_swaps.decide.accepted": "{name} হ্যাঁ বলেছেন",
     "roster_swaps.decide.nobody": "কারও নাম দেওয়া হয়নি। কে শিফট নেবেন তা আপনি বেছে নিন।",
-    "roster_swaps.decide.own": "এটি আপনার নিজের অনুরোধ। অন্য কেউ সিদ্ধান্ত নেবেন।",
+    "roster_swaps.decide.own": "এই অনুরোধ আপনাকে নিয়ে। অন্য কেউ সিদ্ধান্ত নেবেন।",
     "roster_swaps.decide.asked_at": "অনুরোধের সময়: {at}",
     "roster_swaps.decide.approve": "মেনে নিন",
     "roster_swaps.decide.approve_of": "{name}-এর অনুরোধ মেনে নিন",

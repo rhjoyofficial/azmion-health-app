@@ -4,18 +4,17 @@ declare(strict_types=1);
 
 namespace App\Modules\Doctors\Actions\Roster;
 
-use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Models\User;
 use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Doctors\Enums\DutyAvailability;
 use App\Modules\Doctors\Enums\MemberRole;
-use App\Modules\Doctors\Events\DutyStatusChanged;
 use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Doctors\Models\DutyShiftMember;
 use App\Modules\Doctors\Support\DoctorConsentStatus;
 use App\Modules\Doctors\Support\DoctorProblem;
+use App\Modules\Doctors\Support\DutyMove;
 use App\Modules\Doctors\Support\SeatRules;
 use App\Modules\Doctors\Support\ShiftDesk;
 use App\Modules\Foundation\Support\PermissionKeys;
@@ -40,7 +39,7 @@ final class SetDutyStatus
     public function __construct(
         private readonly DoctorConsentStatus $consent,
         private readonly Clock $clock,
-        private readonly AuditLogger $audit,
+        private readonly DutyMove $move,
     ) {}
 
     /** @throws DoctorProblem */
@@ -73,9 +72,7 @@ final class SetDutyStatus
             if ($wanted === DutyAvailability::Available) {
                 $seat->setAttribute('checked_in_at', $seat->checked_in_at ?? $this->clock->now());
             }
-            $seat->transitionTo($wanted, null, $user);
-            $this->audit->audit('duty_status.changed', $seat, ['availability' => $was->value], ['availability' => $wanted->value]);
-            event(new DutyStatusChanged($seat->id, $was->value, $wanted->value));
+            $this->move->to($seat, $wanted, actor: $user);
 
             return $seat;
         }, 3);

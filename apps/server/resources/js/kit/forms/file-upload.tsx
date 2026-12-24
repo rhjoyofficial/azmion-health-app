@@ -20,6 +20,7 @@ import { Button } from '@/kit/actions/button';
 import { IconButton } from '@/kit/actions/icon-button';
 import { Progress, Spinner } from '@/kit/feedback/spinner';
 import { Icon } from '@/kit/icons/icon';
+import { applyDigits } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import { cn } from '@/lib/utils';
 import { FieldError } from './form-field';
@@ -83,7 +84,10 @@ export function FileUploadView({
     const picker = useRef<HTMLInputElement>(null);
     const [dragging, setDragging] = useState(false);
     const id = `upload-${useId()}`;
-    const errorId = error ? `${id}-error` : undefined;
+    // A refusal the card says already is not said again below it.
+    const below =
+        state.kind === 'error' && state.message === error ? undefined : error;
+    const errorId = below ? `${id}-error` : undefined;
     const bytes = (n: number) => formatBytes(n, digits);
 
     const drop = (event: DragEvent) => {
@@ -293,7 +297,9 @@ export function FileUploadView({
                             role="alert"
                             className="text-caption-regular text-text-danger"
                         >
-                            {state.message}
+                            {digits === 'bangla'
+                                ? applyDigits(state.message, 'bangla')
+                                : state.message}
                         </p>
                         <div className="mt-2 flex flex-wrap gap-2">
                             {state.canRetry && onRetry ? (
@@ -339,7 +345,7 @@ export function FileUploadView({
                     }
                 }}
             />
-            <FieldError id={errorId}>{error}</FieldError>
+            <FieldError id={errorId}>{below}</FieldError>
         </div>
     );
 }
@@ -351,6 +357,20 @@ export type UploadFn = (
         signal: AbortSignal;
     },
 ) => Promise<void>;
+
+/**
+ * What `upload` rejects with when the network was not the trouble: `message` is shown on the card. Any other error is taken
+ * for a network fault. `canRetry` only when the same file can work the next time.
+ */
+export class UploadRefused extends Error {
+    readonly canRetry: boolean;
+
+    constructor(message: string, canRetry = false) {
+        super(message);
+        this.name = 'UploadRefused';
+        this.canRetry = canRetry;
+    }
+}
 
 export type FileUploadProps = Omit<
     FileUploadViewProps,
@@ -444,15 +464,17 @@ export function FileUpload({
             });
             setState({ kind: 'done', fileName: file.name, bytes: file.size });
             onUploaded?.(file);
-        } catch {
+        } catch (error) {
+            const refused = error instanceof UploadRefused ? error : null;
+
             setState(
                 controller.signal.aborted
                     ? { kind: 'idle' }
                     : {
                           kind: 'error',
                           fileName: file.name,
-                          message: t('forms.file.failed'),
-                          canRetry: true,
+                          message: refused?.message ?? t('forms.file.failed'),
+                          canRetry: refused?.canRetry ?? true,
                       },
             );
         }

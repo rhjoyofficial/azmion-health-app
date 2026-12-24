@@ -257,8 +257,9 @@ describe('taking a document out', function (): void {
         $paper = ApplyFixtures::paper($this->doctor);
         Doctor::query()->whereKey($this->doctor->id)->update(['status' => 'applied', 'submitted_at' => now()]);
 
-        ($this->remove)($paper->id)->assertNotFound();
-        expect(DoctorCredential::query()->count())->toBe(1);
+        ($this->remove)($paper->id)->assertStatus(303);
+        expect(ApplyFixtures::errors())->toBe(['form' => ApplyFixtures::words('application_not_open')])
+            ->and(DoctorCredential::query()->count())->toBe(1);
     });
 });
 
