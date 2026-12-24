@@ -31,7 +31,7 @@ final class HistoryTab implements DoctorTab
     ];
 
     /** The steps on the login itself: a changed number, a PIN reset, somebody who looked the login up by its number. */
-    private const array ACCOUNT = ['doctor.phone_changed', 'doctor.second_step_reset', 'doctor.looked_up'];
+    private const array ACCOUNT = ['doctor.phone_changed', 'doctor.second_step_reset'];
 
     private const array DUTY = ['doctor.duty_roles_changed'];
 

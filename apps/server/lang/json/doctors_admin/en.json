@@ -290,7 +290,6 @@
     "doctors_admin.action.doctor.bmdc_corrected": "BMDC number corrected",
     "doctors_admin.action.doctor.phone_changed": "Sign-in phone changed",
     "doctors_admin.action.doctor.second_step_reset": "PIN reset",
-    "doctors_admin.action.doctor.looked_up": "Looked up by phone number",
     "doctors_admin.action.doctor.duty_roles_changed": "Duty roles changed",
     "doctors_admin.field.status": "Status",
     "doctors_admin.field.is_hidden": "Hidden from the list",
