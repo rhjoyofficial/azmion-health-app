@@ -39,7 +39,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-11 decision 50: RecoveryPairRule reads doctors.account_recovery.second_admin_hours: 170 to 169.
 // plan-WP-18 decision 48: the six new definitions of the vault join (169 to 175). The two limiters are read at run time by
 // name; the four others leave as the vault code that reads them lands.
-const SETTINGS_NOT_READ_YET_MAX = 175;
+// plan-WP-18 decision 7: AddOriginalPdf reads vault.pdf_original_max_mb: 175 to 174.
+const SETTINGS_NOT_READ_YET_MAX = 174;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -98,7 +99,7 @@ const SETTINGS_NOT_READ_YET = [
     // plan-WP-08 decision 47: new definitions, by CR.
     'rate_limits.invites', 'rate_limits.invite_sms', 'rate_limits.nid_save', 'rate_limits.patient_lookup',
     // plan-WP-18 decision 48: new definitions, by CR.
-    'vault.item_max_pages', 'vault.pdf_original_max_mb', 'vault.share_max_items', 'vault.share_custom_max_hours',
+    'vault.item_max_pages', 'vault.share_max_items', 'vault.share_custom_max_hours',
     'rate_limits.upload_pages', 'rate_limits.vault_files',
     // plan-WP-11 decision 53: the 15 rows of the Doctors work, read by its later rounds.
     'rate_limits.doctor_registration',
