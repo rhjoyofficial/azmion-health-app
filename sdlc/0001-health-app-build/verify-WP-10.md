@@ -126,17 +126,17 @@ All of them passed. They ran before the repair 0fcf3ff1, which changes one switc
 
 | Measure | Page | Normal | Low data | Ceiling | Output |
 |---|---|---|---|---|---|
-| 1. scripts, words, styles, fonts | home, bn, 360 px | 619,396 | 356,904 | 680,000 and 430,000 | `evidence/wp-10/site-weight.json`; `js`: `Tests  1 passed (1)` |
-| | video list | 615,890 | 353,398 | the same | |
-| | one video | 615,496 | 353,004 | the same | |
+| 1. scripts, words, styles, fonts | home, bn, 360 px | 479,535 | 217,043 | 680,000 and 430,000 | `evidence/wp-10/site-weight.json`; `js`: `Tests  1 passed (1)` |
+| | video list | 508,513 | 246,021 | the same | |
+| | one video | 485,050 | 222,558 | the same | |
 | 2. HTML and pictures | `/bn` | 44,318 | 26,872 | low data at least 25 % less | `bytes` |
 | | `/en` | 40,839 | 23,393 | | |
 | | `/bn/videos` | 114,605 (12 covers) | 56,231 (10 covers) | | |
 | | `/en/videos` | 36,540 | 22,770 | | |
-| 3. NFR-03: "Fast 4G", processor 4 times slower, until the menu answers, middle of five | `/bn` | **4,315 ms, missed** (an hour before: 5,843) | | 3,000 ms | `journeys`, `journeys-first` |
-| | `/bn/doctors` | **4,222 ms, missed** (4,468) | | 3,000 ms | |
+| 3. NFR-03: "Fast 4G", processor 4 times slower, until the menu answers, middle of five | `/bn` | 4,315 ms on the busy PC; **2,614 ms** with the lighter pages, below | | 3,000 ms | `journeys`, `journeys-first` |
+| | `/bn/doctors` | 4,222 ms on the busy PC; **2,873 ms** with the lighter pages, below | | 3,000 ms | |
 
-**NFR-03 is not met in this measure.** The PC was busy with other work, so the numbers may be too high, by an unknown part. Three loads each, same day (output `time`), show where the time goes:
+**NFR-03 was not met in the first measure.** The PC was busy with other work, so the numbers may be too high, by an unknown part. Three loads each, same day (output `time`), show where the time goes:
 
 | `/bn`, until the menu answers | Seen, ms |
 |---|---|
@@ -148,7 +148,7 @@ All of them passed. They ran before the repair 0fcf3ff1, which changes one switc
 
 The server answers in about 0.2 s. The slow processor alone goes over the ceiling: the page starts 1,088,831 bytes of script (335,549 packed). The journey stands as the plan words it, so the served run, the gate and the CI job are red until this is measured on a quiet PC and decided.
 
-**What was done about it (24 Dec 2026).** The weights of measure 1 and the 335,549 above were those of a build with the React of a developer: the weighing build took over `NODE_ENV=test` from Vitest. That is repaired, and these are bytes of a production build:
+**What was done about it (24 Dec 2026).** The weights of measure 1 until then (619,396 for the home page) and the 335,549 above were those of a build with the React of a developer: the weighing build took over `NODE_ENV=test` from Vitest. That is repaired, and these are bytes of a production build:
 
 | Script a page starts, packed, without its words | Before | Now |
 |---|---|---|
@@ -161,7 +161,17 @@ The server answers in about 0.2 s. The slow processor alone goes over the ceilin
 - `content-visibility` was tried and left out: 28 ms on `/bn`, nothing on `/bn/doctors`.
 - `kit/test/site-weight.browser.test.tsx` holds a ceiling for every page of the website (220,000 bytes, home 190,000, 14 files) and what may never be in the start; `site/site-start.test.ts` holds the same on the imports.
 
-The time against the 3,000 ms is still to be measured on a quiet PC.
+**NFR-03 is met now.** Until the menu answers, middle of five:
+
+| Measure | `/bn` before | `/bn` now | `/bn/doctors` before | `/bn/doctors` now |
+|---|---|---|---|---|
+| quiet PC (24 to 54 % busy), captured pages from a small server, the two builds in turn | 2,852 ms | 2,140 ms | 2,846 ms | 2,201 ms |
+| the journey on the served app, PHP server, PC in use | not measured in the same minutes | 2,614 ms | not measured in the same minutes | 2,873 ms |
+
+- The first line does not hold the time of the PHP server. That server needs 110 ms for `/bn` and 104 ms for `/bn/doctors` (middle of 40 answers, asked inside its container). Added: about 2,250 and 2,305 ms.
+- On the quiet PC the old pages were under 3,000 ms too: the misses of the first measure were for a large part the busy PC. The lighter pages take about 700 ms off.
+- Single loads of the journey still went over: 3,569 and 3,029 on `/bn/doctors`. On a busy PC this journey can fail again.
+- The build of the first line (`d1`) is file for file that of f54d18d0. Its page named one font more.
 
 Low data fetches no font file. Its largest picture is 13,514 bytes; the limit is `low_data.image_max_kb`. The HTML of measure 2 is counted without its script tags.
 
@@ -184,7 +194,8 @@ The app was served from a container (PHP's own server, 4 workers, `APP_ENV=local
 | decision 7 | a page that did not change is not sent again | red `200 !== 304`, then `ok` with the repair | `304` |
 | 10 | the film: piece by piece, small file for a phone and in low data | ok | `304` |
 
-- The run stops at the first failure: `Site journeys: 8 of 11 passed`. The last two were therefore walked by themselves.
+- **24 Dec 2026, on f54d18d0: `Site journeys: 11 of 11 passed`, in one go.** The table is the first run.
+- That run stopped at the first failure: `Site journeys: 8 of 11 passed`. The last two were therefore walked by themselves.
 - **One line of the committed journeys is wrong** (my fault; a committed test is not edited here): the phone menu holds two links to `/bn/doctors`, the menu line and the button "Book a doctor", so journey 8 stops at the first click. The results above are WITH the one-word correction in `round-3/journeys-test.patch` (`nav` in the locator of `openFromMenu`). Without it journey 8 fails.
 
 ## 5. The round trip
@@ -270,7 +281,7 @@ Pictures of the pages were made by the parts and lie in the scratch folder only 
 | # | What | State |
 |---|---|---|
 | 1 | With `APP_ENV=local` Inertia's dev tools were on. Every page held a new id, so no ETag ever matched, and the props of every request, signed-in pages too, were written to `storage/inertia-devtools`. Other environments were not touched by it | repaired in 0fcf3ff1; red and green in `304` |
-| 2 | NFR-03 is missed (section 3) | the pages are lighter now; the time on a quiet PC is open |
+| 2 | NFR-03 is missed (section 3) | repaired: 2,614 and 2,873 ms in the journey, less on a quiet PC |
 | 3 | WP-10 has a fourth migration, `2026_12_24_010020_add_live_key_index_to_files.php`. "Rollback" and "When WP-08 merges" in the plan name three | the plan names all four since dc5750eb |
 | 4 | After a rollback and `migrate`, `sample:seed` alone leaves all sample videos private (`public videos=0`); `sample:reset` and `sample:seed` bring the 17 back | to know; the plan says the flag is forgotten |
 | 5 | The page's script writes the cookie `appearance` on the first visit, though nobody chose a theme (`hooks/use-appearance.tsx`). No answer sets a cookie | repaired in f1d24534: without a choice nothing is written; the journey asks for no cookie at all |
@@ -289,5 +300,4 @@ Pictures of the pages were made by the parts and lie in the scratch folder only 
 | The fresh verifier rounds against the plan | the lead |
 | The screenshot rounds beside the Figma frames, `screens.md`, the ticked usability checklist per page (round 3, step 2) | the lead |
 | The privacy review of the two contracts. `site-pages-privacy.md` says CLEAR (22 Dec 2026) for sha256 469a637a..., and `site-pages.d.ts` has changed since; `site-videos-privacy.md` was not found | a new review of both files |
-| NFR-03 on a quiet PC, and what follows from it | the lead |
-| The served run through its own starters (`site-journeys.ps1`, `ci-site-journeys.sh`), and 11 of 11 in one go | the lead, after the NFR-03 measure |
+| The served run through its own starters (`site-journeys.ps1`, `ci-site-journeys.sh`) | the lead |
