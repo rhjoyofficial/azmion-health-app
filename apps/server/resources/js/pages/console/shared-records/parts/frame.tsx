@@ -99,7 +99,7 @@ export function SharingOver({
                                 asChild
                                 variant="secondary"
                                 // Large text on a small phone: the words wrap inside the card.
-                                className="max-w-full whitespace-normal"
+                                className="max-w-full py-2 text-balance whitespace-normal"
                             >
                                 <Link href={back.href}>{back.label}</Link>
                             </Button>
