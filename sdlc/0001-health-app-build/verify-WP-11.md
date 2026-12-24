@@ -242,3 +242,12 @@ The reviews are `H:/WORK/AZMION/wp08-scratch/review-R4-<part>.md`. "Joint" is `w
 | Pages L1, L2, L5, focus and spoken words | repaired, NOT in joint | `wp/12-r4-join`: 1484e644; test bb42ddc7 |
 
 The findings of the browser walk (`verify-W11-WALK.md`) are repaired on `wp/11-r4-walk` and are not in this table.
+
+### Findings of the browser walk that stay open, all LOW
+
+| Point | Why it stays |
+|---|---|
+| N7. On a phone the row of tabs does not move to the open tab ("Duty", "History", "Documents missing"). | The tabs are a part of the kit that every package uses. Moving the row must not move the page, and needs its own look on every page with tabs. The page itself opens on the right content. |
+| N10. With two reviewers the first approval is taken although the BMDC number belongs to another doctor too, and the dialog of the first reviewer says that the doctor can be booked at once. | Nothing wrong can be approved: the second approval is refused and the red box warns both reviewers. Whether the first approval should be refused already changes the rule of decision 22, so it is a decision and not a repair. The words of the dialog go with it. |
+| N17. The first page of a suspended doctor says nothing about the suspension. | The page is the console home of WP-07 and gets its content in WP-19. "My shifts" and the duty switch say it since L4. |
+| N18. Words that differ: "Credentials" and "My documents", "KB" and "কেবি", "সেভ করুন" and "সংরক্ষণ করুন". | Both words are understood. The last two are used by all packages, so one choice belongs in the word list of the whole program and not in one package. |
