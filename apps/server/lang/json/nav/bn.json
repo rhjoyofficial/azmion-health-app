@@ -119,5 +119,8 @@
     "nav.demo.state.error": "ত্রুটি",
     "nav.demo.state.partial": "আংশিক",
     "nav.demo.state.offline": "অফলাইন",
-    "nav.sidebar.drawer_description": "এই পাতার প্রধান মেনু।"
+    "nav.sidebar.drawer_description": "এই পাতার প্রধান মেনু।",
+    "nav.console.application": "আমার আবেদন",
+    "nav.console.shifts": "আমার শিফট",
+    "nav.console.credentials": "আমার সনদ"
 }

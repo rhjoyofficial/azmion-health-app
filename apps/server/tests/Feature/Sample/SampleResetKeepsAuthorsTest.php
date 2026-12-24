@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\FactorsFixtures;
+use Tests\Support\ReviewPages;
 
 /*
  * sample:reset after a sample login wrote through a WP-09 screen (found by the step 6 round trip: CE published a page,
@@ -36,6 +37,9 @@ beforeEach(function (): void {
     app(SampleRunner::class)->run(SampleAction::Seed);
 });
 
+// A sample seed stores a real picture for every document.
+afterEach(fn () => ReviewPages::sweep());
+
 function sampleResetLogin(string $code): User
 {
     return User::query()->where('email', strtolower($code).'@sample.dorodi.invalid')->sole();
@@ -47,7 +51,7 @@ dataset('rows a WP-09 screen writes as a sample login', [
     }],
     'ML changes a setting (setting_changes.changed_by, settings.updated_by)' => ['ML', function (User $author): void {
         Auth::guard('web')->setUser($author);
-        app(SettingsService::class)->set('booking.max_days_ahead', 31, SettingScope::global(), 'reset keeps the author');
+        app(SettingsService::class)->set('booking.max_days_ahead', 29, SettingScope::global(), 'reset keeps the author');
     }],
     'ML adds to a draft ADM started (rule_set_contributors.user_id)' => ['ML', function (User $author): void {
         $draft = (string) DB::table('rule_sets')->insertGetId([

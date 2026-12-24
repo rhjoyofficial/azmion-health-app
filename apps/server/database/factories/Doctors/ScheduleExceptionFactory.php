@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Factories\Doctors;
 
+use App\Models\User;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\ScheduleException;
 use Carbon\CarbonImmutable;
@@ -29,6 +30,7 @@ final class ScheduleExceptionFactory extends Factory
             'starts_at' => $start,
             'ends_at' => $start->addDay(),
             'note' => null,
+            'created_by' => User::factory()->kind('staff'),
         ];
     }
 }

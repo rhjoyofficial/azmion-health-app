@@ -163,6 +163,447 @@ paths:
                 '404': { $ref: '#/components/responses/Problem' }
                 '422': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
+    /specialities:
+        get:
+            operationId: listSpecialities
+            summary: Every speciality in use, with its department and the number of doctors a guest may see in it.
+            tags: [Doctors]
+            security: []
+            responses:
+                '200':
+                    description: The specialities, in the order of the website.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        type: array
+                                        items:
+                                            {
+                                                $ref: '#/components/schemas/Speciality',
+                                            }
+                '429': { $ref: '#/components/responses/Problem' }
+    /doctors:
+        get:
+            operationId: listDoctors
+            summary: 'The doctors a guest may see, page by page.'
+            description: 'A filter that is not in this list is refused (422). Follow links.next, or send meta.next_cursor as cursor with the same filters and the same sort; a cursor that can not be read gives the first page.'
+            tags: [Doctors]
+            security: []
+            parameters:
+                - name: 'filter[q]'
+                  in: query
+                  description: A part of a name.
+                  schema: { type: string, minLength: 2, maxLength: 60 }
+                - name: 'filter[speciality]'
+                  in: query
+                  description: The slug of a speciality.
+                  schema: { type: string, pattern: '^[a-z0-9-]{1,80}$' }
+                - name: 'filter[language]'
+                  in: query
+                  description: 'A language the doctor speaks, such as bn.'
+                  schema: { type: string, pattern: '^[a-z]{2,3}$' }
+                - name: 'filter[sex]'
+                  in: query
+                  schema: { type: string, enum: [female, male] }
+                - name: 'filter[mode]'
+                  in: query
+                  description: Has a free time by video or by audio.
+                  schema: { type: string, enum: [video, audio] }
+                - name: 'filter[fee_min]'
+                  in: query
+                  description: Whole taka.
+                  schema: { type: integer, minimum: 0 }
+                - name: 'filter[fee_max]'
+                  in: query
+                  description: Whole taka; not below fee_min.
+                  schema: { type: integer, minimum: 0 }
+                - name: 'filter[available_from]'
+                  in: query
+                  description: Has a free time on this day in Bangladesh or later.
+                  schema: { type: string, format: date }
+                - name: sort
+                  in: query
+                  schema:
+                      type: string
+                      enum: [soonest, fee, name]
+                      default: soonest
+                - name: limit
+                  in: query
+                  schema:
+                      { type: integer, minimum: 1, maximum: 48, default: 20 }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200':
+                    description: One page of doctors.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data, meta, links]
+                                properties:
+                                    data:
+                                        type: array
+                                        items:
+                                            {
+                                                $ref: '#/components/schemas/DoctorCard',
+                                            }
+                                    meta:
+                                        {
+                                            $ref: '#/components/schemas/TwoWayCursorMeta',
+                                        }
+                                    links:
+                                        {
+                                            $ref: '#/components/schemas/TwoWayCursorLinks',
+                                        }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /doctors/{id}:
+        get:
+            operationId: getDoctor
+            summary: 'One doctor with the bio, the degrees, the prices in force and the first free times.'
+            description: 'Not found (404) for every doctor who is not listed, whatever the reason.'
+            tags: [Doctors]
+            security: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            responses:
+                '200':
+                    description: The doctor.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/DoctorProfile',
+                                        }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /doctor/me/schedule:
+        get:
+            operationId: getMySchedule
+            summary: 'My weekly plan, with the version a save needs.'
+            tags: [Doctor app]
+            security:
+                - bearer: []
+            responses:
+                '200':
+                    description: The plan.
+                    headers:
+                        ETag: { $ref: '#/components/headers/CalendarVersion' }
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/WeeklyPlan' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+        put:
+            operationId: saveMySchedule
+            summary: 'Save my weekly plan from a day on, as a whole.'
+            description: 'The blocks replace the plan from effective_from on; consults that are held or booked stay and come back as kept_consults. Problem stale_write: 412 when the plan changed since If-Match was read, 409 when no version was sent.'
+            tags: [Doctor app]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/IfMatch' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [effective_from, blocks]
+                            properties:
+                                effective_from:
+                                    type: string
+                                    format: date
+                                    description: A day from effective_from.first to effective_from.last of the plan.
+                                blocks:
+                                    type: array
+                                    maxItems: 28
+                                    items:
+                                        {
+                                            $ref: '#/components/schemas/NewScheduleBlock',
+                                        }
+            responses:
+                '200':
+                    description: Saved.
+                    headers:
+                        ETag: { $ref: '#/components/headers/CalendarVersion' }
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required:
+                                    [
+                                        version,
+                                        times_added,
+                                        times_removed,
+                                        kept_consults,
+                                    ]
+                                properties:
+                                    version: { type: integer }
+                                    times_added: { type: integer }
+                                    times_removed: { type: integer }
+                                    kept_consults:
+                                        {
+                                            $ref: '#/components/schemas/KeptConsults',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '412': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /doctor/me/leaves:
+        get:
+            operationId: listMyLeaves
+            summary: 'My leaves, breaks, blocked times and extra hours that are not over, the soonest first.'
+            tags: [Doctor app]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Limit' }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200':
+                    description: One page of them.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data, meta, links]
+                                properties:
+                                    data:
+                                        type: array
+                                        items:
+                                            {
+                                                $ref: '#/components/schemas/ScheduleException',
+                                            }
+                                    meta:
+                                        {
+                                            $ref: '#/components/schemas/CursorMeta',
+                                        }
+                                    links:
+                                        {
+                                            $ref: '#/components/schemas/CursorLinks',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+        post:
+            operationId: addMyLeave
+            summary: 'Add a leave, a break or extra hours.'
+            description: 'Consults that stand inside a leave are not cancelled: they come back as kept_consults, for the doctor to deal with. slot_minutes and modes are asked for extra hours and refused for the rest.'
+            tags: [Doctor app]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [kind, starts_at, ends_at]
+                            properties:
+                                kind:
+                                    type: string
+                                    enum: [leave, break, extra_hours]
+                                starts_at:
+                                    type: string
+                                    description: 'In UTC as 2027-01-16T18:00:00Z, or in Bangladesh time as 2027-01-17 00:00.'
+                                ends_at:
+                                    type: string
+                                    description: Written like starts_at. A leave is 366 days at most, extra hours 24 hours.
+                                note:
+                                    type: [string, 'null']
+                                    maxLength: 300
+                                slot_minutes:
+                                    type: [integer, 'null']
+                                    minimum: 5
+                                    maximum: 60
+                                    multipleOf: 5
+                                modes:
+                                    type: array
+                                    minItems: 1
+                                    maxItems: 2
+                                    items:
+                                        { type: string, enum: [video, audio] }
+                                speciality_id:
+                                    type: [string, 'null']
+                                    format: uuid
+            responses:
+                '201':
+                    description: Added.
+                    headers:
+                        ETag: { $ref: '#/components/headers/CalendarVersion' }
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [leave, version, kept_consults]
+                                properties:
+                                    leave:
+                                        {
+                                            $ref: '#/components/schemas/ScheduleException',
+                                        }
+                                    version: { type: integer }
+                                    kept_consults:
+                                        {
+                                            $ref: '#/components/schemas/KeptConsults',
+                                        }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /doctor/me/leaves/{exception}:
+        delete:
+            operationId: removeMyLeave
+            summary: Take back a leave, a break or extra hours that is not over.
+            description: A time that the clinic blocked is not the doctor's to take back (403).
+            tags: [Doctor app]
+            security:
+                - bearer: []
+            parameters:
+                - name: exception
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+            responses:
+                '200':
+                    description: Taken back.
+                    headers:
+                        ETag: { $ref: '#/components/headers/CalendarVersion' }
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [version, kept_consults]
+                                properties:
+                                    version: { type: integer }
+                                    kept_consults:
+                                        {
+                                            $ref: '#/components/schemas/KeptConsults',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /doctor/me/shifts:
+        get:
+            operationId: listMyShifts
+            summary: 'My duty shifts of one week, and my duty switch as it stands now.'
+            tags: [Doctor app]
+            security:
+                - bearer: []
+            parameters:
+                - name: week
+                  in: query
+                  description: 'Any day of the week that is wanted; without it, or when it is no day, this week.'
+                  schema: { type: string, format: date }
+            responses:
+                '200':
+                    description: The week.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        type: object
+                                        additionalProperties: false
+                                        required: [week, duty, shifts]
+                                        properties:
+                                            week:
+                                                type: object
+                                                additionalProperties: false
+                                                required: [monday]
+                                                properties:
+                                                    monday:
+                                                        {
+                                                            type: string,
+                                                            format: date,
+                                                        }
+                                            duty:
+                                                {
+                                                    $ref: '#/components/schemas/DutySwitch',
+                                                }
+                                            shifts:
+                                                type: array
+                                                items:
+                                                    {
+                                                        $ref: '#/components/schemas/OwnShift',
+                                                    }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /duty/status:
+        post:
+            operationId: setMyDutyStatus
+            summary: 'Go on duty, on a break, or off, during my own shift.'
+            description: 'Problems: idempotency_key_required (400); not_on_shift, in_consult, not_on_duty (a break before going on duty) and duty_not_allowed (409); doctor_consent_required (422).'
+            tags: [Doctor app]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [status]
+                            properties:
+                                status:
+                                    type: string
+                                    enum: [available, break, 'off']
+            responses:
+                '200':
+                    description: The switch as it stands now.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/DutySwitch',
+                                        }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
     /auth/otp/request:
         post:
             operationId: requestCode
@@ -2968,6 +3409,10 @@ components:
                             ticket: { type: string }
                             pin: { type: string }
                             pin_confirmation: { type: string }
+    headers:
+        CalendarVersion:
+            description: The version of the calendar; send it back as If-Match when the plan is saved.
+            schema: { type: string }
     responses:
         Problem:
             description: An RFC 9457 problem (spec/05 1.4) with its code from auth_errors.
@@ -3526,6 +3971,353 @@ components:
                             changed_at: { type: string, format: date-time }
                 next_cursor: { type: [string, 'null'] }
                 has_more: { type: boolean }
+        TwoWayCursorMeta:
+            type: object
+            additionalProperties: false
+            required: [limit, has_more, next_cursor, prev_cursor]
+            properties:
+                limit: { type: integer }
+                has_more: { type: boolean }
+                next_cursor: { type: [string, 'null'] }
+                prev_cursor: { type: [string, 'null'] }
+        TwoWayCursorLinks:
+            type: object
+            additionalProperties: false
+            required: [next, prev]
+            properties:
+                next: { type: [string, 'null'] }
+                prev: { type: [string, 'null'] }
+        Speciality:
+            type: object
+            additionalProperties: false
+            required:
+                [id, slug, name_en, name_bn, is_gp, department, doctor_count]
+            properties:
+                id: { type: string, format: uuid }
+                slug: { type: string }
+                name_en: { type: string }
+                name_bn: { type: string }
+                is_gp:
+                    {
+                        type: boolean,
+                        description: The speciality of the general doctors.,
+                    }
+                department:
+                    type: object
+                    additionalProperties: false
+                    required: [name_en, name_bn]
+                    properties:
+                        name_en: { type: string }
+                        name_bn: { type: string }
+                doctor_count: { type: integer, minimum: 0 }
+        SpecialityName:
+            type: object
+            additionalProperties: false
+            required: [slug, name_en, name_bn]
+            properties:
+                slug: { type: string }
+                name_en: { type: string }
+                name_bn: { type: string }
+        DoctorCard:
+            type: object
+            additionalProperties: false
+            required:
+                - id
+                - name
+                - title
+                - photo_url
+                - photo_small_url
+                - specialities
+                - qualification_line
+                - bmdc_number
+                - languages
+                - fee_from_taka
+                - next_free_at
+                - modes
+                - is_sample
+            properties:
+                id: { type: string, format: uuid }
+                name: { type: string }
+                title: { type: [string, 'null'] }
+                photo_url: { type: [string, 'null'] }
+                photo_small_url: { type: [string, 'null'] }
+                specialities:
+                    type: array
+                    items: { $ref: '#/components/schemas/SpecialityName' }
+                qualification_line: { type: [string, 'null'] }
+                bmdc_number: { type: string }
+                languages:
+                    type: array
+                    items: { type: string }
+                fee_from_taka:
+                    type: [integer, 'null']
+                    description: The lowest price in force, in whole taka.
+                next_free_at: { type: [string, 'null'], format: date-time }
+                modes:
+                    type: array
+                    description: The ways that have a free time.
+                    items: { type: string, enum: [video, audio] }
+                is_sample:
+                    type: boolean
+                    description: Not a real doctor; only where sample data is on.
+        DoctorProfile:
+            type: object
+            additionalProperties: false
+            required:
+                - id
+                - name
+                - title
+                - photo_url
+                - photo_small_url
+                - specialities
+                - qualification_line
+                - bmdc_number
+                - languages
+                - fee_from_taka
+                - next_free_at
+                - modes
+                - is_sample
+                - bio_en
+                - bio_bn
+                - qualifications
+                - fees
+                - next_free_by_mode
+            properties:
+                id: { type: string, format: uuid }
+                name: { type: string }
+                title: { type: [string, 'null'] }
+                photo_url: { type: [string, 'null'] }
+                photo_small_url: { type: [string, 'null'] }
+                specialities:
+                    type: array
+                    items: { $ref: '#/components/schemas/SpecialityName' }
+                qualification_line: { type: [string, 'null'] }
+                bmdc_number: { type: string }
+                languages:
+                    type: array
+                    items: { type: string }
+                fee_from_taka:
+                    type: [integer, 'null']
+                    description: The lowest price in force, in whole taka.
+                next_free_at: { type: [string, 'null'], format: date-time }
+                modes:
+                    type: array
+                    description: The ways that have a free time.
+                    items: { type: string, enum: [video, audio] }
+                is_sample:
+                    type: boolean
+                    description: Not a real doctor; only where sample data is on.
+                bio_en: { type: [string, 'null'] }
+                bio_bn: { type: [string, 'null'] }
+                qualifications:
+                    type: array
+                    items:
+                        type: object
+                        additionalProperties: false
+                        required: [degree, institute, year]
+                        properties:
+                            degree: { type: string }
+                            institute: { type: [string, 'null'] }
+                            year: { type: [integer, 'null'] }
+                fees:
+                    type: array
+                    description: The prices in force now.
+                    items:
+                        type: object
+                        additionalProperties: false
+                        required: [speciality, kind, mode, fee_taka]
+                        properties:
+                            speciality:
+                                { $ref: '#/components/schemas/SpecialityName' }
+                            kind: { type: string }
+                            mode: { type: string, enum: [video, audio] }
+                            fee_taka:
+                                { type: integer, description: Whole taka. }
+                next_free_by_mode:
+                    type: object
+                    additionalProperties: false
+                    required: [video, audio]
+                    properties:
+                        video: { type: [string, 'null'], format: date-time }
+                        audio: { type: [string, 'null'], format: date-time }
+        KeptConsults:
+            description: The consults that stay although the plan has no room for them any more; a time, never a patient.
+            type: array
+            items:
+                type: object
+                additionalProperties: false
+                required: [starts_at, ends_at, status]
+                properties:
+                    starts_at: { type: string, format: date-time }
+                    ends_at: { type: string, format: date-time }
+                    status: { type: string }
+        NewScheduleBlock:
+            description: 'One stretch of work each week, in Bangladesh time. Its length is a whole number of slot_minutes; two blocks of a day never overlap.'
+            type: object
+            additionalProperties: false
+            required: [weekday, start, end, slot_minutes, modes]
+            properties:
+                weekday:
+                    type: integer
+                    minimum: 1
+                    maximum: 7
+                    description: 1 is Monday, 7 is Sunday.
+                start:
+                    { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][05]$' }
+                end:
+                    type: string
+                    pattern: '^(([01][0-9]|2[0-3]):[0-5][05]|24:00)$'
+                    description: 24:00 is the end of the day.
+                slot_minutes:
+                    { type: integer, minimum: 5, maximum: 60, multipleOf: 5 }
+                modes:
+                    type: array
+                    minItems: 1
+                    maxItems: 2
+                    items: { type: string, enum: [video, audio] }
+                speciality_id: { type: [string, 'null'], format: uuid }
+        WeeklyPlan:
+            type: object
+            additionalProperties: false
+            required:
+                - version
+                - blocks
+                - kept_consults
+                - specialities
+                - default_slot_minutes
+                - effective_from
+                - max_blocks
+            properties:
+                version: { type: integer }
+                blocks:
+                    type: array
+                    items:
+                        type: object
+                        additionalProperties: false
+                        required:
+                            - weekday
+                            - start
+                            - end
+                            - slot_minutes
+                            - modes
+                            - speciality_id
+                            - valid_from
+                            - valid_to
+                        properties:
+                            weekday: { type: integer, minimum: 1, maximum: 7 }
+                            start: { type: string }
+                            end: { type: string }
+                            slot_minutes: { type: integer }
+                            modes:
+                                type: array
+                                items: { type: string, enum: [video, audio] }
+                            speciality_id:
+                                { type: [string, 'null'], format: uuid }
+                            valid_from: { type: string, format: date }
+                            valid_to: { type: [string, 'null'], format: date }
+                kept_consults: { $ref: '#/components/schemas/KeptConsults' }
+                specialities:
+                    type: array
+                    items:
+                        type: object
+                        additionalProperties: false
+                        required: [id, name_bn, name_en]
+                        properties:
+                            id: { type: string, format: uuid }
+                            name_bn: { type: string }
+                            name_en: { type: string }
+                default_slot_minutes: { type: integer }
+                effective_from:
+                    description: The first and the last day a new plan may start on.
+                    type: object
+                    additionalProperties: false
+                    required: [first, last]
+                    properties:
+                        first: { type: string, format: date }
+                        last: { type: string, format: date }
+                max_blocks: { type: integer }
+        ScheduleException:
+            type: object
+            additionalProperties: false
+            required:
+                - id
+                - kind
+                - starts_at
+                - ends_at
+                - note
+                - slot_minutes
+                - modes
+                - speciality_id
+                - can_remove
+            properties:
+                id: { type: string, format: uuid }
+                kind:
+                    { type: string, enum: [leave, break, extra_hours, blocked] }
+                starts_at: { type: string, format: date-time }
+                ends_at: { type: string, format: date-time }
+                note:
+                    type: [string, 'null']
+                    description: Only a note the doctor wrote; a note of the clinic is not shown.
+                slot_minutes: { type: [integer, 'null'] }
+                modes:
+                    description: Only extra hours have them.
+                    oneOf:
+                        - type: array
+                          items: { type: string, enum: [video, audio] }
+                        - type: 'null'
+                speciality_id: { type: [string, 'null'], format: uuid }
+                can_remove: { type: boolean }
+        DutySwitch:
+            type: object
+            additionalProperties: false
+            required: [isOnShift, shiftEndsAt, availability, blockedBy]
+            properties:
+                isOnShift: { type: boolean }
+                shiftEndsAt: { type: [string, 'null'], format: date-time }
+                availability:
+                    type: [string, 'null']
+                    enum: ['off', available, away, busy, null]
+                    description: 'away is a break; busy is a consultation, and is never set by hand.'
+                blockedBy:
+                    type: [string, 'null']
+                    enum:
+                        [
+                            not_on_shift,
+                            in_consult,
+                            doctor_consent_required,
+                            null,
+                        ]
+                    description: Why the switch can not be used now.
+        OwnShift:
+            type: object
+            additionalProperties: false
+            required: [shift, myRole, supervisorName]
+            properties:
+                shift:
+                    type: object
+                    additionalProperties: false
+                    required: [id, kind, speciality, startsAt, endsAt, status]
+                    properties:
+                        id: { type: string, format: uuid }
+                        kind:
+                            type: string
+                            enum: [instant_gp, speciality, chat_review]
+                        speciality:
+                            type: [object, 'null']
+                            additionalProperties: false
+                            required: [bn, en]
+                            properties:
+                                bn: { type: string }
+                                en: { type: string }
+                        startsAt: { type: string, format: date-time }
+                        endsAt: { type: string, format: date-time }
+                        status:
+                            type: string
+                            enum: [planned, active, closed, cancelled]
+                myRole: { type: string, enum: [duty_doctor, supervisor] }
+                supervisorName:
+                    type: [string, 'null']
+                    description: Null when there is none, or when it is the reader.
         ShownLocale:
             description: 'The language of the texts the app showed, sent back beside their versions.'
             type: string

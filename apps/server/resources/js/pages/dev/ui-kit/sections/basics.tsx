@@ -13,6 +13,7 @@ import { Button } from '@/kit/actions/button';
 import { IconButton } from '@/kit/actions/icon-button';
 import { Badge } from '@/kit/display/badge';
 import type { BadgeTone } from '@/kit/display/badge';
+import { DutyStatusSwitch } from '@/kit/doctors/duty-status-switch';
 import { Skeleton } from '@/kit/feedback/skeleton';
 import { Progress, Spinner } from '@/kit/feedback/spinner';
 import { StateBlock } from '@/kit/feedback/state-block';
@@ -226,6 +227,30 @@ export default function BasicsSection() {
                     ]}
                 />
                 <ThemeToggle />
+            </Row>
+            <Row title="DutyStatusSwitch: off, on duty, with a patient, no shift">
+                {(
+                    [
+                        ['off', null],
+                        ['available', null],
+                        ['busy', 'in_consult'],
+                        [null, 'not_on_shift'],
+                    ] as const
+                ).map(([availability, blockedBy]) => (
+                    <DutyStatusSwitch
+                        key={String(availability)}
+                        duty={{
+                            isOnShift: availability !== null,
+                            shiftEndsAt:
+                                availability === null
+                                    ? null
+                                    : '2027-01-15T18:00:00+06:00',
+                            availability,
+                            blockedBy,
+                            setUrl: blockedBy === null ? '#' : null,
+                        }}
+                    />
+                ))}
             </Row>
         </div>
     );

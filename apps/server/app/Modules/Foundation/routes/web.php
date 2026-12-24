@@ -79,7 +79,8 @@ foreach (['app', 'console', 'admin'] as $s) {
         Route::get('/', [HomeController::class, match ($s) {
             'app' => 'patient', 'console' => 'console', default => 'admin'
         }])
-            ->middleware([...$consent, 'can:'.PermissionKeys::MENUS_READ_OWN, 'throttle:api'])->name('home');
+            // `landing` before `can:` (plan-WP-11 decision 4): an account with no role yet has its own first page.
+            ->middleware([...$consent, 'landing', 'can:'.PermissionKeys::MENUS_READ_OWN, 'throttle:api'])->name('home');
 
         Route::middleware([...$consent, 'auth-page', 'can:'.PermissionKeys::SECURITY_MANAGE_OWN])->group(function () use ($s): void {
             Route::get('settings/security', [SecurityController::class, 'show'])->middleware('throttle:api')->defaults('surface', $s)->name('settings.security');

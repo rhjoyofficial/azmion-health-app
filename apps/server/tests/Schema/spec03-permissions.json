@@ -265,7 +265,7 @@
         },
         "M02": {
             "title": "Accounts, family and consent",
-            "notes": "DOC A* = applicant registration (FR-DOC-01); the account stays \"applicant\" until approved. Invite/remove O* = family holder invites and removes; a family adult may only leave (Gap G-01). Data rights S* = a doctor or the medical lead handles correction requests about their own clinical notes (by amendment, never by silent edit). Two-step O* = only when EVERY role the user holds is in `two_step.roles_may_disable` (default PAT, FAD, DOC, DUT; staff codes cannot be saved there; CR-05, section 5.1). N = the off switch is not shown; the screen says \"Required by your role\". CG N* = caregiver is not in his CR-05 list, so a patient account that also holds the caregiver role keeps two-step on (owner question, spec.md section 8). Number move R* = needs a second person (OPS or ADM) to confirm (proposal, Concern C-07). HW S* = only inside an active assist session (RL-06); no patient search, no list. Withdraw AI listening = FR-ACC-18, CR-07 (D1 unchanged: consent at registration, silent listening; this is a withdrawal, not a per-call prompt).",
+            "notes": "DOC A* = applicant registration (FR-DOC-01); the account holds no role until it is approved, and reaches only its own application (CR-11-10). Invite/remove O* = family holder invites and removes; a family adult may only leave (Gap G-01). Data rights S* = a doctor or the medical lead handles correction requests about their own clinical notes (by amendment, never by silent edit). Two-step O* = only when EVERY role the user holds is in `two_step.roles_may_disable` (default PAT, FAD, DOC, DUT; staff codes cannot be saved there; CR-05, section 5.1). N = the off switch is not shown; the screen says \"Required by your role\". CG N* = caregiver is not in his CR-05 list, so a patient account that also holds the caregiver role keeps two-step on (owner question, spec.md section 8). Number move R* = needs a second person (OPS or ADM) to confirm (proposal, Concern C-07). HW S* = only inside an active assist session (RL-06); no patient search, no list. Withdraw AI listening = FR-ACC-18, CR-07 (D1 unchanged: consent at registration, silent listening; this is a withdrawal, not a per-call prompt).",
             "rows": [
                 {
                     "action": "Self sign-up",
@@ -711,7 +711,7 @@
         },
         "M03": {
             "title": "Doctors and schedules",
-            "notes": "OPS S* = only if the \"doctor approval\" permission is granted to that operations user (role table in requirements section 2). SUP S = reassign within own shift.",
+            "notes": "Doctor approval by operations = N here, because no operations user holds it from the start: an admin gives the two approval permissions to chosen users, on a copy of the operations role (requirements section 2; CR-11-11). SUP S = reassign within own shift. Duty status and shift swaps = the two duty roles, each for the own shift (CR-11-12).",
             "rows": [
                 {
                     "action": "View a doctor's public profile and free slots",
@@ -765,7 +765,7 @@
                         "SUP": "N",
                         "HW": "N",
                         "PU": "N",
-                        "OPS": "S*",
+                        "OPS": "N",
                         "FIN": "N",
                         "CE": "N",
                         "ML": "A",
@@ -825,7 +825,7 @@
                         "SUP": "N",
                         "HW": "N",
                         "PU": "N",
-                        "OPS": "S*",
+                        "OPS": "N",
                         "FIN": "N",
                         "CE": "N",
                         "ML": "A",
@@ -890,6 +890,46 @@
                         "CE": "N",
                         "ML": "A",
                         "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Set own duty status (on duty, short break, off)",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "O",
+                        "SUP": "O",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Ask to swap an own duty shift, or take a request back",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "O",
+                        "SUP": "O",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
                         "APR": "N"
                     }
                 },

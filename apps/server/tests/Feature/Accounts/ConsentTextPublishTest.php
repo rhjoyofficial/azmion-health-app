@@ -56,7 +56,7 @@ it('seeds again without a second row, and leaves the two sign-up documents as th
 
     expect(DB::table('consent_documents')->orderBy('key')->orderBy('locale')->get(['id', 'key', 'locale'])->all())->toEqual($before)
         ->and(DB::table('consent_documents')->whereNotNull('signup_tick')->distinct()->pluck('key')->sort()->values()->all())->toBe(['signup_optional', 'signup_required'])
-        ->and(DB::table('consent_documents')->count())->toBe(10);
+        ->and(DB::table('consent_documents')->count())->toBe(12); // six texts in two languages, the one of the doctors among them
 });
 
 /** @return TestResponse<Response> a form of the admin pages as Inertia sends it, from $from */
@@ -194,7 +194,6 @@ it('refuses a caller without the key on every route, and changes nothing', funct
 
 it('lists every key of every audience with its versions, newest first', function (): void {
     AccessFixtures::actor(['ADM']);
-    ConsentDocument::factory()->published()->create(['key' => 'doctor_onboarding', 'audience' => 'doctor', 'signup_tick' => null, 'purposes' => ['recording'], 'version' => 1]);
     ctpDrafts($this, 'signup_required', CTP_REQUIRED);
 
     $props = ctpPage($this, '/admin/consent-texts', 'admin/consent-texts/index');
@@ -371,11 +370,8 @@ it('asks every patient again after a new sign-up text, and nobody after another 
 
 it('asks no patient again after a new text for doctors', function (): void {
     [$patient] = PeopleFixtures::patient();
-    foreach (['bn', 'en'] as $locale) {
-        ConsentDocument::factory()->published()->create(['key' => 'doctor_onboarding', 'audience' => 'doctor', 'signup_tick' => null, 'purposes' => ['recording'], 'version' => 1, 'locale' => $locale]);
-    }
     AccessFixtures::actor(['ADM']);
-    ctpWritten($this, 'doctor_onboarding', ['recording']);
+    ctpWritten($this, 'doctor_onboarding', ['terms', 'recording', 'ai_listening']);
 
     ctpPublish($this, 'doctor_onboarding')->assertSessionHasNoErrors();
 

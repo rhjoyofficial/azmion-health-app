@@ -1,0 +1,21 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Payments\Contracts;
+
+use Carbon\CarbonImmutable;
+
+/**
+ * The one reader of consult prices (plan-WP-11 decision 27, Interfaces with WP-12): the doctor's own price, else the
+ * price of the speciality. Null means there is no price, so the consult must not be offered. Ask with the instant the
+ * booking is made, never with the start of the slot: a price may be dated in the future.
+ */
+interface FeeLookup
+{
+    /**
+     * @param  string  $bookingKind  a value of `fee_schedules.booking_kind`
+     * @param  string  $mode  `video` or `audio`
+     */
+    public function for(string $doctorId, string $specialityId, string $bookingKind, string $mode, CarbonImmutable $at): ?FeeQuote;
+}

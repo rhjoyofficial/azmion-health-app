@@ -28,9 +28,18 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-08 step 2 group D2: accounts.patient_lookup_daily_alert is read now (Support\StaffLookups): 183 to 182.
 // plan-WP-08 step 2 group D1: the settings of data requests and exports are read now: 182 to 178.
 // The same group: accounts.phone_move_evidence_days is read now (Jobs\PurgePhoneMoveEvidenceJob): 178 to 177.
-// plan-WP-18 decision 48: the six new definitions of the vault join with their definitions (the two limiters are read at
-// run time by name; the four others leave as the vault code that reads them lands): 177 to 183.
-const SETTINGS_NOT_READ_YET_MAX = 183;
+// plan-WP-11 decision 53: its 15 definitions join before the code that reads them: 178 to 193.
+// plan-WP-11 decision 36: slots.generate_ahead_days is read by ReconcileSlots now: 193 to 192.
+// 1K-b: OwnDocumentWindow reads doctors.own_document_open_hours: 192 to 191.
+// The join of the application (A) and the fees with the public list (C): nine keys are read now: 191 to 182.
+// Group D reads consult.default_minutes and slots.keep_past_days: 182 to 180.
+// Group E1 reads shifts.max_hours and the three shift rates: 180 to 176.
+// WP-08 and WP-11 joined, counted from the list: 175.
+// plan-WP-11 group B: the review page reads doctors.approval_checklist: 171 to 170.
+// plan-WP-11 decision 50: RecoveryPairRule reads doctors.account_recovery.second_admin_hours: 170 to 169.
+// plan-WP-18 decision 48: the six new definitions of the vault join (169 to 175). The two limiters are read at run time by
+// name; the four others leave as the vault code that reads them lands.
+const SETTINGS_NOT_READ_YET_MAX = 175;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -40,12 +49,12 @@ const SETTINGS_NOT_READ_YET = [
     'ai.daily_budget_usd_micros', 'ai.helper.rule_text', 'ai.indicator', 'ai.live_batch_ms',
     'ai.prompt_min_gap_seconds', 'ai.usd_to_bdt_rate', 'ai.vendor_mode', 'alerts.critical_ack_minutes',
     'api.v1_sunset_days', 'app.min_version', 'app_lock.background_seconds', 'booking.doctor_drop_hold_minutes',
-    'booking.hold_minutes', 'booking.max_days_ahead', 'booking.max_reschedules', 'booking.reschedule_min_hours',
+    'booking.hold_minutes', 'booking.max_reschedules', 'booking.reschedule_min_hours',
     'calls.invite_code.expiry_minutes', 'calls.ring_seconds', 'calls.room_empty_seconds',
     'calls.sms_fallback_seconds', 'calls.token_minutes', 'complaints.resolve_days',
-    'consult.default_minutes', 'consult.types', 'coverage.outside_text', 'doctor.brief',
+    'consult.types', 'coverage.outside_text', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
-    'doctor_chat.fee_taka', 'doctors.approval_checklist', 'doctors.credential_warn_days',
+    'doctor_chat.fee_taka',
     'documents.invoice_purposes', 'documents.number_prefix', 'dues.allowed', 'dues.max_open_taka',
     'followup.report_window_days', 'fraud.max_accounts_per_device',
     'fraud.rewards_per_device_days', 'helper.doctor_finder', 'helper.general_info', 'helper.medicine_explainer',
@@ -57,7 +66,7 @@ const SETTINGS_NOT_READ_YET = [
     'noshow.doctor_flag_after_count', 'noshow.doctor_grace_minutes', 'noshow.patient_fee_kept_bp',
     'noshow.patient_grace_minutes', 'notifications.lock_screen_detail', 'notifications.quiet_hours',
     'pass.decision_minutes', 'payments.discount_borne_by',
-    'payments.gateway_fee_on_refund', 'payments.money_model', 'payments.platform_fee_bp',
+    'payments.gateway_fee_on_refund', 'payments.money_model',
     'payments.sslcommerz_ipn_ips', 'payouts.bank_change_cooloff_hours', 'payouts.earnings_hold_days',
     'payouts.min_withdrawal_taka', 'payouts.run_weekday', 'payouts.schedule', 'perks.enabled',
     'quality.review_criteria', 'quality.sample_bp', 'queue.instant.accept_seconds', 'queue.instant.max_wait_minutes',
@@ -81,9 +90,7 @@ const SETTINGS_NOT_READ_YET = [
     'retention.support.years', 'retention.transcripts.years', 'retention.video_events.days',
     'reviews.ask_after_minutes', 'reviews.ratings_enabled', 'rx.amend_reason_min_chars',
     'rx.list_a_min_video_seconds', 'rx.paper_size', 'rx.sign_session_max_hours',
-    'shifts.rate.chat_review_hour_taka',
-    'shifts.rate.instant_gp_hour_taka', 'shifts.rate.speciality_hour_taka', 'slots.generate_ahead_days',
-    'slots.keep_past_days', 'support.first_reply_hours', 'text.max_chars', 'tokens.default_earn_per_taka',
+    'support.first_reply_hours', 'tokens.default_earn_per_taka',
     'tokens.expiry_days', 'tokens.max_redeem_bp', 'tokens.per_taka',
     'uploads.target_kb', 'vault.ocr', 'vault.share_window_presets',
     'videos.disclaimer_text', 'videos.doctor_needs_approval', 'videos.enabled', 'videos.low_data_kbps',
@@ -93,6 +100,9 @@ const SETTINGS_NOT_READ_YET = [
     // plan-WP-18 decision 48: new definitions, by CR.
     'vault.item_max_pages', 'vault.pdf_original_max_mb', 'vault.share_max_items', 'vault.share_custom_max_hours',
     'rate_limits.upload_pages', 'rate_limits.vault_files',
+    // plan-WP-11 decision 53: the 15 rows of the Doctors work, read by its later rounds.
+    'rate_limits.doctor_registration',
+    'payments.fee.min_taka', 'payments.fee.max_taka',
 ];
 
 /**
