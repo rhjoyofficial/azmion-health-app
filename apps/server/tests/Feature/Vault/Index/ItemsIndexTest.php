@@ -67,6 +67,8 @@ it('reads the timeline from its index', function (): void {
 
 it('finds the same first page through the index of the content', function (): void {
     $item = VaultPapers::paper($this->person);
+    // Enough files of this person that reading them all costs more than asking for the content.
+    VaultPapers::rows($this->person->id, 500, $this->clock->now());
     PeopleFixtures::web($this->user);
 
     expect(iixPlan(fn () => PeopleFixtures::visit("/app/people/{$this->person->id}/vault/items/{$item->id}")->assertOk(), ['from "files"', 'sha256 = decode']))->toContain('files_sha256');
@@ -80,6 +82,12 @@ it('finds uploads whose day is over through the index of the expiry', function (
 
 it('finds ended uploads that still hold files without reading the saved ones', function (): void {
     VaultPapers::upload($this->user, $this->person, [1], ['status' => 'abandoned']);
+    // 500 saved ones, which must cost the job nothing.
+    $item = VaultPapers::paper($this->person);
+    DB::insert('INSERT INTO vault_items (id, person_id, kind, title, source, status, file_id, occurred_on, uploaded_by)
+        SELECT uuidv7(), person_id, kind, title, source, status, file_id, occurred_on, uploaded_by FROM vault_items, generate_series(1, 500) WHERE id = ?', [$item->id]);
+    DB::insert("INSERT INTO upload_sessions (id, user_id, person_id, status, page_count, from_pdf, original_size_bytes, target_bytes, expires_at, vault_item_id)
+        SELECT uuidv7(), ?, person_id, 'confirmed', 1, false, 1, 1048576, created_at, id FROM vault_items WHERE id <> ?", [$this->user->id, $item->id]);
 
     expect(iixPlan(fn () => app()->call([new ExpireUploadSessionsJob, 'handle']), ['from "upload_sessions"', '"upload_sessions"."vault_item_id" is null', 'exists']))
         ->toContain('upload_sessions_vault_item_id_unique');

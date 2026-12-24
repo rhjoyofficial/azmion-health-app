@@ -13,15 +13,23 @@ use App\Modules\Vault\Models\TimelineEntry;
 use App\Modules\Vault\Models\UploadSession;
 use App\Modules\Vault\Models\VaultItem;
 use App\Modules\Vault\Models\VaultItemPage;
+use App\Modules\Vault\Support\OneUploadAtATime;
+use App\Modules\Vault\Support\UploadProblem;
+use App\Modules\Vault\Support\UploadRefused;
+use App\Modules\Vault\Support\VaultProblem;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\ActingFor;
+use Tests\Support\CmsFixtures;
 use Tests\Support\ContentFixtures;
 use Tests\Support\DeletionFixtures;
 use Tests\Support\ErasureFixtures;
 use Tests\Support\PeopleFixtures;
+use Tests\Support\UploadPdfs;
+use Tests\Support\UploadPictures;
 use Tests\Support\VaultFixtures;
 use Tests\Support\VaultPagesContract;
 use Tests\Support\VaultPapers;
@@ -394,3 +402,109 @@ describe('the hourly job', function (): void {
         expect([$broken->pages()->count(), $whole->pages()->count()])->toBe([1, 0]);
     });
 });
+
+describe('sending the pages', function (): void {
+    beforeEach(function (): void {
+        // A page as the browser posts it, on the website or in the app.
+        $this->send = function (User $user, UploadSession $upload, array $data, bool $app = false, string $to = 'pages'): TestResponse {
+            if ($app) {
+                return PeopleFixtures::api('POST', "/api/v1/profiles/{$upload->person_id}/uploads/{$upload->id}/{$to}", $data, PeopleFixtures::app($user));
+            }
+            PeopleFixtures::web($user);
+            app()->forgetScopedInstances();
+
+            return $this->post("/app/people/{$upload->person_id}/vault/uploads/{$upload->id}/{$to}", $data, ['Accept' => 'application/json']);
+        };
+        $this->picture = fn (): UploadedFile => UploadPictures::upload(CmsFixtures::jpeg(), 'rahim-hiv-report.jpg');
+    });
+
+    it('takes them one by one, twice is no harm, and then the paper is there', function (bool $app): void {
+        $upload = VaultPapers::upload($this->user, $this->person, [], ['page_count' => 2]);
+
+        foreach ([1, 1, 2] as $page) {
+            $kept = ($this->send)($this->user, $upload, ['page_no' => $page, 'file' => ($this->picture)()], $app)->assertOk();
+            expect($kept->json())->toBe(['page' => $page])->and((string) $kept->headers->get('Cache-Control'))->toContain('no-store');
+        }
+        uflSave($this->user, $this->person, $upload)->assertStatus(303)->assertSessionHasNoErrors();
+
+        expect(VaultItem::query()->sole()->pages()->count())->toBe(2)
+            ->and(StoredFile::query()->whereNull('deleted_at')->count())->toBe(2)
+            ->and(DB::table('audit_logs')->selectRaw('audit_logs::text AS line')->pluck('line')->implode("\n"))->not->toContain('rahim');
+    })->with(['website' => [false], 'app' => [true]]);
+
+    it('keeps the original PDF beside them', function (bool $app): void {
+        $upload = VaultPapers::upload($this->user, $this->person, [1], ['from_pdf' => true]);
+
+        $kept = ($this->send)($this->user, $upload, ['file' => UploadPictures::upload(UploadPdfs::report(1), 'rahim.pdf')], $app, 'original')->assertOk();
+
+        expect($kept->json())->toBe(['kept' => true])
+            ->and((string) $kept->headers->get('Cache-Control'))->toContain('no-store')
+            ->and($upload->refresh()->original_file_id)->not->toBeNull();
+    })->with(['website' => [false], 'app' => [true]]);
+
+    it('says why a page is not taken, and the code is the one the page knows', function (Closure $file, int $status, string $code): void {
+        $upload = VaultPapers::upload($this->user, $this->person, [], ['page_count' => 2, 'target_bytes' => 1024 * 1024]);
+
+        $refused = ($this->send)($this->user, $upload, ['page_no' => 1, 'file' => UploadPictures::upload($file())]);
+
+        $refused->assertStatus($status)->assertJsonPath('code', $code)->assertJsonStructure(['errors' => ['file']]);
+        expect(StoredFile::query()->count())->toBe(0);
+    })->with([
+        'too large' => [fn (): string => UploadPictures::heavyJpeg(2 * 1048576), 422, 'page_too_large'],
+        'too wide' => [fn (): string => UploadPictures::plainJpeg(2001, 1000), 422, 'page_too_wide'],
+        'a text' => [fn (): string => 'Dear doctor', 422, 'wrong_type'],
+    ]);
+
+    it('says why the original PDF was not kept, with the limit', function (): void {
+        app(SettingsService::class)->asSystem()->set('vault.pdf_original_max_mb', 1, SettingScope::global(), 'Test');
+        $upload = VaultPapers::upload($this->user, $this->person, [1], ['from_pdf' => true]);
+
+        ($this->send)($this->user, $upload, ['file' => UploadPictures::upload(str_pad(UploadPdfs::report(1), 1048577), 'a.pdf')], to: 'original')
+            ->assertStatus(422)->assertJsonPath('code', 'pdf_not_kept')->assertJsonPath('reason', 'size')->assertJsonPath('mb', 1);
+
+        ($this->send)($this->user, VaultPapers::upload($this->user, $this->person), ['file' => UploadPictures::upload(UploadPdfs::report(1), 'a.pdf')], to: 'original')
+            ->assertStatus(409)->assertJsonPath('code', 'not_from_pdf');
+    });
+
+    it('takes one file of a login at a time and says when to come back', function (): void {
+        $upload = VaultPapers::upload($this->user, $this->person, [], ['page_count' => 1]);
+
+        $second = app(OneUploadAtATime::class)->run($this->user->id, fn (): TestResponse => ($this->send)($this->user, $upload, ['page_no' => 1, 'file' => ($this->picture)()]));
+
+        $second->assertStatus(429)->assertJsonPath('code', 'one_upload_at_a_time');
+        expect((int) $second->headers->get('Retry-After'))->toBeGreaterThan(0);
+    });
+
+    it('knows only the announced pages', function (mixed $page): void {
+        $upload = VaultPapers::upload($this->user, $this->person, [], ['page_count' => 2]);
+
+        ($this->send)($this->user, $upload, ['page_no' => $page, 'file' => ($this->picture)()])->assertStatus(422)->assertJsonPath('code', 'validation_failed')->assertJsonStructure(['errors' => ['page_no']]);
+    })->with([0, 3, 'one']);
+
+    it('takes nothing for an upload that has ended, or that somebody else opened', function (): void {
+        $caregiver = ActingFor::asCaregiver($this->person, ['vault_all']);
+        $theirs = VaultPapers::upload($caregiver, $this->person, [], ['from_pdf' => true]);
+        $over = VaultPapers::upload($this->user, $this->person, [], ['expires_at' => $this->clock->now()]);
+
+        ($this->send)($this->user, $over, ['page_no' => 1, 'file' => ($this->picture)()])->assertStatus(409)->assertJsonPath('code', 'upload_closed');
+        ($this->send)($this->user, $theirs, ['page_no' => 1, 'file' => ($this->picture)()])->assertNotFound();
+        ($this->send)($this->user, $theirs, ['file' => UploadPictures::upload(UploadPdfs::report(1), 'a.pdf')], to: 'original')->assertNotFound();
+
+        expect(StoredFile::query()->count())->toBe(0);
+    });
+});
+
+it('hands on every refusal of the upload core as it is, with the seconds to wait', function (string $reason, int $status): void {
+    try {
+        UploadProblem::answer(fn () => throw UploadRefused::because($reason, retryAfter: 5));
+    } catch (VaultProblem $problem) {
+        expect([$problem->problem, $problem->status, $problem->field, $problem->retryAfter])->toBe([$reason, $status, 'file', 5])
+            ->and($problem->words())->not->toStartWith('vault_errors.');
+        $answer = $problem->render(Request::create('/', server: ['HTTP_ACCEPT' => 'application/json']));
+
+        expect([$answer->getStatusCode(), $answer->headers->get('Retry-After')])->toBe([$status, '5']);
+
+        return;
+    }
+    $this->fail('it was not refused');
+})->with(fn (): array => array_map(fn (string $reason, array $answer): array => [$reason, $answer[0]], array_keys(UploadRefused::REASONS), UploadRefused::REASONS));
