@@ -54,6 +54,64 @@ final class PagesContract
         return $this->members($this->bodyOf($typeName));
     }
 
+    /** Whether the files hold an object type of this name. */
+    public function names(string $typeName): bool
+    {
+        return isset($this->types()[$typeName]);
+    }
+
+    /**
+     * Every value of $props the reader does not look inside, for a caller that holds the values too: where it stands, the
+     * parts of its type (`string | null` has two), and what was sent. A key the type does not name is not here: mismatches() has it.
+     *
+     * @param  array<string, mixed>  $props
+     * @return list<array{0: string, 1: list<string>, 2: mixed}>
+     */
+    public function leaves(string $typeName, array $props): array
+    {
+        return $this->leavesOfObject($this->bodyOf($typeName), $props, $typeName);
+    }
+
+    /**
+     * @param  array<string, mixed>  $value
+     * @return list<array{0: string, 1: list<string>, 2: mixed}>
+     */
+    private function leavesOfObject(string $body, array $value, string $path): array
+    {
+        $leaves = [];
+        foreach ($this->members($body) as $name => [, $type]) {
+            if (array_key_exists($name, $value)) {
+                $leaves = [...$leaves, ...$this->leavesOf($type, $value[$name], "{$path}.{$name}")];
+            }
+        }
+
+        return $leaves;
+    }
+
+    /** @return list<array{0: string, 1: list<string>, 2: mixed}> */
+    private function leavesOf(string $type, mixed $value, string $path): array
+    {
+        $plain = $this->withoutNull($type);
+        if (is_array($value) && array_is_list($value) && str_ends_with($plain, '[]')) {
+            $leaves = [];
+            foreach ($value as $i => $item) {
+                $leaves = [...$leaves, ...$this->leavesOf(substr($plain, 0, -2), $item, "{$path}[{$i}]")];
+            }
+
+            return $leaves;
+        }
+        $body = is_array($value) ? $this->objectBody($plain) : null;
+        if ($body === null) {
+            $type = trim($type);
+            $inBrackets = str_starts_with($type, '(') && $this->matching($type, 0) === strlen($type) - 1;
+
+            return [[$path, $this->topLevelSplit($inBrackets ? substr($type, 1, -1) : $type, '|'), $value]];
+        }
+
+        /** @var array<string, mixed> $value */
+        return $this->leavesOfObject($body, $value, $path);
+    }
+
     private function bodyOf(string $typeName): string
     {
         $types = $this->types();
