@@ -56,10 +56,10 @@ it('counts a copied operations role as operations: it reads, with a reason', fun
 it('asks the fresh step-up in the Action itself, not on its route alone', function (): void {
     $admin = AccessFixtures::actor(['ADM']);
     foreach (['bn', 'en'] as $locale) {
-        ConsentDocument::factory()->create(['key' => 'caregiver_link', 'version' => 2, 'locale' => $locale, 'signup_tick' => null, 'is_required' => ConsentFixtures::document('caregiver_link')->is_required,
+        ConsentDocument::factory()->create(['key' => 'family_membership', 'version' => 2, 'locale' => $locale, 'signup_tick' => null, 'is_required' => ConsentFixtures::document('family_membership')->is_required,
             'purposes' => ['sharing'], 'title' => "Title {$locale}", 'body' => "Words {$locale}"]);
     }
-    $version = ConsentTexts::draftVersion(ConsentTexts::rowVersions(ConsentDocument::query()->where(['key' => 'caregiver_link', 'version' => 2])->get()->toBase()));
+    $version = ConsentTexts::draftVersion(ConsentTexts::rowVersions(ConsentDocument::query()->where(['key' => 'family_membership', 'version' => 2])->get()->toBase()));
     $publish = fn (bool $fresh): ?string => AccessFixtures::problem(function () use ($admin, $version, $fresh): void {
         app()->instance(StepUpGate::class, new readonly class($fresh) implements StepUpGate
         {
@@ -70,13 +70,13 @@ it('asks the fresh step-up in the Action itself, not on its route alone', functi
                 return $this->fresh;
             }
         });
-        app(PublishConsentText::class)->handle($admin, 'caregiver_link', 2, $version, 'Signed off');
+        app(PublishConsentText::class)->handle($admin, 'family_membership', 2, $version, 'Signed off');
     });
 
     expect($publish(false))->toBe('step_up_required')
-        ->and(ConsentFixtures::document('caregiver_link')->version)->toBe(1)
+        ->and(ConsentFixtures::document('family_membership')->version)->toBe(1)
         ->and($publish(true))->toBeNull()
-        ->and(ConsentFixtures::document('caregiver_link')->version)->toBe(2);
+        ->and(ConsentFixtures::document('family_membership')->version)->toBe(2);
 });
 
 it('repairs the flag of an account whose own profile is deleted: a consent of a deleted profile lets nobody through', function (): void {

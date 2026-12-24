@@ -83,6 +83,7 @@ it('has a key and a limiter before every route of the module, and the person whe
         'api.danger-checks.store' => 'throttle:danger_check',
         'api.doctors.slots' => 'throttle:public',
         'api.emergency-help' => 'throttle:public',
+        'api.emergency-help.areas' => 'throttle:public',
         'app.book.doctor' => 'can:booking.doctors.search throttle:api',
         'app.bookings.voice-notes.show' => 'signed can:booking.intake.read throttle:api',
         'app.people.book' => 'can:booking.consults.book throttle:api person:bookings',
