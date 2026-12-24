@@ -26,7 +26,7 @@ Everything else is one quiet line. An app that shouts at every medicine is not r
 
 **The paper.** One A4 page for a normal prescription, black and white, large letters. Under each medicine stand pictures AND words: the times of the day, a clock with the minutes, before or after food, how many days. The end of the list is marked and the medicines are counted, so nobody can add a line by hand.
 
-**The QR code.** The pharmacy scans it with any phone, without an account. The page says VALID, REPLACED, CANCELLED or NOT FOUND, with the doctor's name, registration number and date. A stranger sees no illness, no medicine and no whole name. (What a pharmacy can see more is Question 2.)
+**The QR code.** The pharmacy scans it with any phone, without an account. The page says GENUINE, REPLACED, CANCELLED or NOT FOUND, with the doctor's name, registration number, the date and how old the paper is. A stranger sees no illness, no medicine, no name and no initials. (What a pharmacy can see more is Question 2.)
 
 **The patient.** The prescription lies in the health records. The page shows today's medicines with picture and word. The patient can keep the PDF on the phone and show it without internet. A parent sees the prescriptions of the child, a caregiver only when the patient has allowed it. What the doctor noted only for the record (for example "pregnant: yes") is on none of these pages. Reminders are made and can be switched off or moved. When the doctor changes or cancels, the patient gets a message and an SMS, and if nobody has opened it after an hour, our office calls.
 
@@ -158,9 +158,9 @@ Two migrations in 17a, one in 17b. All three were tried together (see "Measured"
 | `prescription_items` | `schedule_kind` (seven kinds, decision 5), `dose_unit`, `dose_amount`, `every_hours`, `step_days`, `week_days` (1 = Monday to 7), `month_day` (1 to 28), `max_per_day`, `until_next_visit`, `continues_item_id` ("then"), `own_words_agree` | one CHECK per kind says which fields it has and which stay empty; not all zero; whole or half pieces **in every kind**, capsules and puffs whole only; "when needed" always has a highest number a day; days OR "until the next visit" |
 | `prescription_item_ingredients` NEW | contents of each line | frozen with the version, by the guard that exists |
 | `prescription_warnings` | `code`, kinds `duplicate`, `not_checked` and `words` | a warning above "info" cannot be stored unread |
-| `prescription_versions` | `safety_facts_enc`, `patient_words_enc`, `record_words_enc`, `record_hash`, `check_number_enc`, `seal`, `seal_key_id`, `cancelled_at`, `cancelled_by`. The hash of the patient's part goes into `content_hash`, which is there already | signed: both parts, both hashes, seal and key; draft: none; the check number only when Question 2 is answered with a; cancelled: who and when, written only with the cancel |
+| `prescription_versions` | `safety_facts_enc`, `patient_words_enc`, `record_words_enc`, `record_hash`, `check_number_enc`, `seal`, `seal_key_id`, `cancelled_at`, `cancelled_by`. The hash of the patient's part goes into `content_hash`, which is there already | signed: the facts, both parts, both hashes, seal and key; draft: no words, no seal; the check number only when Question 2 is answered with a; cancelled: who and when, written only with the cancel |
 | signing trigger NEW | runs when `signed_at` is set; **locks the login, the doctor and every content first** (FOR SHARE), then looks | the login still lives; the signer is the doctor of the consult, approved, papers valid today in Dhaka; every line has a known content; none is `never_remote`; **the contents of a line are exactly those of its medicine, both ways, and so is its name**; a typed brand does not carry the name of another content or of a brand on the list; "then" follows a line of the same content; there is something to sign |
-| `prescription_private_conflicts` NEW | line, hidden line, read, shown to the doctor | written in the signing, never in the preview and never in the signed words (17) |
+| `prescription_private_conflicts` NEW | line, hidden line, read, shown to the doctor | written in the signing, never in the preview and never in the signed words; only the patient's side reads it, no page of the doctor or of our staff (17) |
 | `consults` | `close_reason_enc`, `closed_by`; the CHECK becomes "checklist done, OR a reason"; every end but `signed` needs a reason | no invented time for a checklist that nobody did (24) |
 
 The signing trigger is the net under the program: a morphine line cannot be signed even when somebody forgets the check in the code, and a line cannot hide what its medicine holds. What it cannot see: a brand typed by hand whose name says nothing, with wrong contents chosen beside it.
@@ -252,13 +252,13 @@ The signing trigger is the net under the program: a morphine line cannot be sign
     - **Every export carries the same sentence, always:** "Doctors also keep notes for the record. Ask us if you want to see them." So nobody can see from it whether there is something. What a parent may learn is for the lawyer and the medical lead.
 
     Signing is possible when the call has ended. Not during it.
-21. **Who may sign.** The doctor of the consult, in a session of the console or the doctor app, with a full login (phone code and second step) not older than `rx.sign_session_max_hours` (12); older: the second step once, then the tap. `mayPractise` and `StillSignedIn::assert` are asked **inside the transaction, first**, and the trigger asks login and doctor once more. So a stolen laptop cannot sign in the second in which the doctor presses "sign out everywhere". A doctor whose papers ran out yesterday cannot sign today. The page says why, the draft stays, and the consult goes on the office's list at once, because a patient is waiting. What was signed before stays valid.
+21. **Who may sign.** The doctor of the consult, in a session of the console or the doctor app, with a full login (phone code and second step) not older than `rx.sign_session_max_hours` (12); older: the second step once, then the tap. `mayPractise` and `StillSignedIn::assert` are asked **inside the transaction, under its locks and before anything is built**, and the trigger asks login and doctor once more. So a stolen laptop cannot sign in the second in which the doctor presses "sign out everywhere". A doctor whose papers ran out yesterday cannot sign today. The page says why, the draft stays, and the consult goes on the office's list at once, because a patient is waiting. What was signed before stays valid.
     **Closing (24) and cancelling (26) do not ask `mayPractise`:** stopping something dangerous is always allowed to the one who signed it.
-22. **One transaction,** in this order: `StillSignedIn` (user row, login), doctor, person, consult, prescription, versions; build the words; compare `wordsHash` with the preview the doctor saw (409 `changed_since_preview`); check (9); seal; supersede the old version if there is one; sign; move the pointer; close the consult if it is still open (24); vault item, time line, reminders, follow-up; look at hidden medicines (17); **the notices to the patient's side, as rows of the same transaction** (WP-15 decision 1); audit. After the commit: the job for the paper.
+22. **One transaction,** in this order: person, user and login (`StillSignedIn`), consult, prescription, versions; ask `mayPractise`; build the words; compare `wordsHash` with the preview the doctor saw (409 `changed_since_preview`); check (9); seal; supersede the old version if there is one; sign; move the pointer; close the consult if it is still open (24); vault item, time line, reminders, follow-up; look at hidden medicines (17); **the notices to the patient's side, as rows of the same transaction** (WP-15 decision 1); audit. After the commit: the job for the paper.
 23. **The seal.** Ed25519 from PHP's sodium over a fixed word, the version's id and the two SHA-256 of the words. The secret key stands in the server's environment, its public part and its number in a file of the code, so old seals can be checked after a key change. It proves that the words were not changed in the database behind our back. It does **not** prove that the doctor held the phone, and **it does not cover the state**: who has the database can turn "cancelled" back into "signed". Therefore `prescriptions:verify` compares each night the seals AND every cancel in the audit log with the state of its version, and raises an alarm.
-    - **A copy of the key** lies where the backup keys lie (WP-02), sealed, with two people who can open it.
+    - **A sealed copy of the key** lies outside the server; two named people can open it. Where, the lead writes into the runbook before real patients.
     - **Key lost:** a new one with a new number signs from now on; old seals are still checked with the old public part.
-    - **Key stolen:** new key at once; every seal of the old number is compared with a list of hashes that `prescriptions:verify` writes each night outside the database. What was not on the list before the theft shows "Cannot be confirmed. Call us."
+    - **Key stolen:** new key at once; every seal of the old number is compared with a list of hashes that `prescriptions:verify` writes each night outside the database. What was not on the list before the theft shows "Cannot be confirmed. Call us." The papers of that last day are then looked at by hand.
 24. **Closing the consult.** WP-17 is the only one that writes `closed_at`, `close_kind` and `followup_window_until`.
 
     | Case | `close_kind` | Checklist | Money | Where the reason stands |
@@ -382,24 +382,27 @@ Every write takes the row version or an idempotency key. A route without a line 
 | Route | Right and rule | Input | Limit | Leaves |
 |---|---|---|---|---|
 | GET `/console/consults/{consult}/prescription` | `prescriptions.drafts.edit`, own consult | none | `api` | access log |
-| PUT, same address | same; consult `in_progress`, `interrupted` or `ended`, or `closed` while a change is open (26) | whole draft, version | 60 a minute | rows |
+| PUT, same address | same; consult `in_progress`, `interrupted` or `ended`; or `closed` while a change is open (26), or when its last prescription is cancelled or it was closed without one, within 14 days (1) | whole draft, version | 60 a minute | rows |
+| POST `.../prescription/allergies` | same | what the patient said today | `api` | a row in the profile, source `doctor` |
 | POST `.../prescription/preview` | same | version | `api` | nothing; answers words, warnings, `wordsHash` |
 | POST `/console/prescriptions/{prescription}/sign` | `prescriptions.prescriptions.sign`, own consult, decision 21 | `wordsHash`, key | 10 a minute | audit |
-| POST `/console/consults/{consult}/close` | `doctor_portal.consults.close`, own consult | reason, key | 10 a minute | audit |
+| POST `/console/consults/{consult}/close` | `doctor_portal.consults.close`, own consult; not `mayPractise` | which case (24), reason, key | 10 a minute | audit |
+| POST `/admin/consults/{consult}/close-for-doctor` | NEW key `prescriptions.consults.close_for_doctor`: supervisor, medical lead; fresh second step | reason, key | 10 a minute | audit, money through `RefundDoor`, notice |
 | POST `/console/prescriptions/{prescription}/change` | `...amend`, the signer | reason, key | 10 a minute | audit |
 | POST `/console/prescriptions/{prescription}/cancel` | `...cancel`, the signer | reason, key | 10 a minute | audit, notices |
 | POST `/admin/prescriptions/{prescription}/cancel` | `...cancel` (medical lead), fresh second step | reason, key | 10 a minute | audit, notices |
-| GET `/admin/prescriptions/{prescription}` | `...read` (supervisor, medical lead) | written reason | `api` | access log with the reason |
+| GET `/admin/prescriptions/{prescription}` | `...read` (supervisor, medical lead), both signed parts | written reason | `api` | access log with the reason |
 | GET `/console/medicines` | `prescriptions.medicines.search` | 2 letters at least, 20 rows | 120 a minute | nothing |
-| POST `/console/medicine-wishes` | `prescriptions.drafts.edit` | name, content | 10 an hour | row for the medical lead |
-| GET, POST `/admin/medicine-imports`, POST `.../{batch}/publish` | `prescriptions.medicine_rules.edit`; another person publishes | file up to 5 MB, 50,000 rows | 10 an hour | audit |
-| PUT `/admin/ingredients/{ingredient}` | same right, fresh second step | `never_remote`, source, reason; groups | `api` | audit |
+| GET, POST `/console/reports/{chat}` | `doctor_portal.chats.answer`, own chat | answer in words, or "offer a visit" | 10 a minute | access log, notice |
+| GET `/admin/contents`, POST `.../{ingredient}/forbid` | `prescriptions.medicine_rules.edit` | source, reason | `api` | audit |
+| POST `/admin/content-questions`, POST `.../{question}/answer` | same right, fresh second step; **another person answers** (10) | kind, name, reason, source; yes or no | `api` | audit |
 | GET `/app/prescriptions`, `/app/prescriptions/{prescription}`, `.../versions` | `...read` through `PersonAccess`, scope `prescriptions` | cursor | `api` | access log when not own |
 | GET `.../{version}/pdf` | same, then a signed link | none | 30 a minute | access log when not own |
 | PATCH `/app/medicine-reminders/{reminder}` | own side | on, times, first day | `api` | row |
-| POST `/app/consults/{consult}/report-follow-up` | own side, decision 39 | ids of vault items, key | `api` | booking |
-| GET `/{locale}/rx/{code}/{version}` | everybody | 26 letters, a number | `qr_verify` 30 a minute | a counter, no person |
-| POST, same address | everybody (only with Question 2, answer a) | 6 digits | 5 an hour per code | a counter |
+| POST `/app/private-conflicts/{conflict}/show` | only who may see the hidden prescription (17) | none | 10 an hour | notice to this doctor, audit |
+| POST `/app/consults/{consult}/report` | own side, decision 39 | ids of vault items, a note, key | `api` | chat, shares, notice |
+| GET `/{locale}/rx/{code}/{version}` | everybody | 26 letters, a number | `qr_verify` 120 a minute per address | a counter, no person |
+| POST, same address | everybody (only with Question 2, answer a) | 6 digits | wrong ones: 5 an hour per code and address, 30 a day per code | a counter |
 
 ## Files that change, and their one owner
 
@@ -408,17 +411,17 @@ NEW unless it says MODIFIED. Paths under `apps/server`.
 | Group | Files |
 |---|---|
 | Lead (first) | the migrations; `database/data/never-remote.php`; `database/data/{permission-matrix,settings-catalogue,person-data-map}.php` MODIFIED; `routes/{console,app,admin,api,site}.php` MODIFIED; `lang/{bn,en}/prescriptions.php`; `prescriptions-pages.d.ts`; `Modules/Prescriptions/Contracts/*`; provider MODIFIED |
-| A medicines and checks | `Modules/Prescriptions/Checks/{CheckPrescription,RuleCheck,AllergyCheck,PairCheck,NeverRemoteCheck}.php`; `Actions/Medicines/{SearchMedicines,ImportMedicines,PublishMedicines,EditIngredient,WishMedicine}.php`; `RuleData/MedicineRuleEntries.php` MODIFIED; `database/sample/{MedicineSample,RuleDataSample}.php` MODIFIED; pages `admin/medicines/*` |
-| B writing | `Actions/Drafts/{SaveDraft,PreviewPrescription,DropDraft}.php`; `Support/{DoseSentence,SafetyFacts}.php`; `resources/js/pages/console/consults/prescription.tsx`, `resources/js/kit/rx/*` (input) |
-| C signing | `Actions/{SignPrescription,StartChange,CancelPrescription,CloseConsult}.php`; `Support/{PrescriptionWords,WordsSeal,SigningReady}.php`; `Console/{VerifySeals,ChaseUnsigned}.php` |
+| A medicines and checks | `Modules/Prescriptions/Checks/{CheckPrescription,RuleCheck,AllergyCheck,PairCheck,NeverRemoteCheck,WordsCheck}.php`; `Actions/Medicines/{SearchMedicines,ForbidContent,AskAboutContent,AnswerAboutContent}.php`; `Console/{ImportMedicines,PublishMedicines}.php`; `RuleData/MedicineRuleEntries.php` MODIFIED; `database/sample/{MedicineSample,RuleDataSample}.php` MODIFIED; page `admin/contents` |
+| B writing | `Actions/Drafts/{SaveDraft,PreviewPrescription,DropDraft,AddAllergyFromConsult}.php`; `Support/{DosePlan,SafetyFacts}.php`; `resources/js/pages/console/consults/prescription.tsx`, `resources/js/kit/rx/*` (input) |
+| C signing | `Actions/{SignPrescription,StartChange,CancelPrescription,CloseConsult,CloseForDoctor}.php`; `Support/{PrescriptionWords,WordsSeal,SigningReady,HiddenConflicts}.php`; `Console/{VerifySeals,ChaseUnsigned}.php` |
 | D paper and QR (17b) | `Jobs/MakePrescriptionPdf.php`, `Documents/PrescriptionPage.php`, `resources/views/documents/prescription.blade.php`, `resources/svg/rx/*`, `Http/Site/CheckPrescriptionController.php` and its page |
-| E patient (17b) | `Reads/{ListPrescriptions,ShowPrescription}.php`, `Reminders/*`, `Actions/{BookReportFollowUp,MarkOpened}.php`, `Modules/Vault/Actions/CreateSystemVaultItem.php` (with the Vault owner's review), `resources/js/pages/app/prescriptions/*` |
+| E patient (17b) | `Reads/{ListPrescriptions,ShowPrescription}.php`, `Reminders/*`, `Actions/{SendReport,AnswerReport,ShowConflictToDoctor,MarkOpened}.php`, `resources/js/pages/app/prescriptions/*`, `resources/js/pages/console/reports/*`; in the Vault, with its owner's review: `Actions/CreateSystemVaultItem.php` NEW, `Support/VaultAccess.php` MODIFIED; `Modules/Accounts/Actions/Access/HideItem.php` MODIFIED (one hide for both rows) |
 
 ## Order of work
 
 **0. Before anything (lead).** WP-16a on `main`; Joy: "accept plan". The medical lead has seen the page "For the medical lead". The digest of the Chromium-only image is taken and the paper of "Measured" printed on one cheap printer and scanned with two phones.
 
-**1. Lead alone (17a):** migrations, contracts, routes, words of the shared lists. `PrescriptionWords` with a fixed example file: these bytes never change again. Races R1 to R7 red with the wrong shape.
+**1. Lead alone (17a):** migrations, contracts, routes, words of the shared lists. `DosePlan` and `PrescriptionWords` with a fixed example file: these bytes never change again. Races R1 to R7 and R11 to R13 red with the wrong shape. **The list of forbidden names for the test is written by somebody who has not seen `never-remote.php`,** from the pictures of the gazette.
 
 **2. Side by side,** each in an own worktree and test database: A `dorodi_test_wp17a_a`, B `..._b`, C `..._c`. B works against a stand-in of the checker, C against a stand-in of the draft.
 
@@ -433,35 +436,40 @@ Rules for every group: as in plan-WP-12 ("Rules for every group").
 | What | Test |
 |---|---|
 | Each CHECK and each guard alone, broken on purpose; back and up again | `tests/Feature/Prescriptions/SchemaTest` |
-| Races R1 to R10 on two connections | `PrescriptionRaceTest` |
+| Races R1 to R13 on two connections, both orders, at READ COMMITTED and REPEATABLE READ | `PrescriptionRaceTest` |
 | **Every condition of the closed list; strongest wins; a mixture is refused for ONE of its contents** | `RuleCheckTest` |
-| Every name of `never-remote.php`: alone, in a mixture, typed by hand, through the API; and straight into the database | `NeverRemoteTest` |
+| Every name of the **second list** (written by somebody else): alone, as a salt, in both spellings, in a mixture, as one text with "+", typed by hand, through the API; and straight into the database. An unknown content stops. A headache tablet with caffeine passes | `NeverRemoteTest` |
+| Taken off by one person, by the same person twice, by two; an old yes used again; contents of a medicine changed; a line that hides a content of its medicine | `ContentsTwoPeopleTest` |
+| A typed brand with another content in its name; "stop taking diazepam" in the advice: tick, then signed | `WordsCheckTest` |
 | Video 119 and 120 seconds; an audio call; a change uses the old number | `VideoRuleTest` |
-| Allergy by name, by group, unmatched is named, "could not ask" | `AllergyCheckTest` |
-| Same content twice; still running elsewhere on Dorodi; the box names the true number of pairs | `PairCheckTest` |
-| Sentence for every kind in both languages; half, zero, weekly, when needed; no "1.0" and no ".5" | `DoseSentenceTest` |
-| **The words: same input, same bytes, against the fixed file; another order of keys, Bangla in two spellings** | `PrescriptionWordsTest` |
-| One changed letter in the stored words: seal broken, QR says "cannot be confirmed", alarm | `WordsSealTest` |
+| Allergy **from the profile and told today**, by name, other name, group; unmatched is named; "could not ask"; added to the profile with source `doctor` | `AllergyCheckTest` |
+| Same content twice; still running elsewhere on Dorodi; "then" is no double; the box names the true numbers | `PairCheckTest` |
+| **A hidden medicine: answers, warnings, record, log and time of the doctor's page are the same as without it; the patient's page has the line; a caregiver who may not see it does not** | `HiddenConflictTest` |
+| **For every kind of the table in 5: paper, page and reminder come to the same days, times and numbers over 60 days;** both languages; half in words, zero, weekly on two days, every 5 hours without a reminder, a course that goes down | `DosePlanTest` |
+| **The words, both parts: same input, same bytes, against the fixed file; another order of keys, Bangla in two spellings** | `PrescriptionWordsTest` |
+| **"pregnant", a warning, a reason: searched in the bytes of page, paper, API, export for parent, caregiver, phone, WP-21, WP-22: nowhere.** The general sentence stands in every export, with and without notes | `RecordPartTest` |
+| One changed letter in either part: seal broken, QR says "cannot be confirmed", alarm; a cancel turned back by hand is found at night | `WordsSealTest` |
 | Papers end yesterday, today, tomorrow at midnight in Dhaka; login 11:59 and 12:01 hours old; another doctor; staff; a session taken away | `WhoMaySignTest` |
 | Double tap; answer lost, then asked; preview older than draft, than rules | `SignTest` |
-| Close with open checklist, without reason; `closed_at` written once | `CloseConsultTest` |
-| Change: old valid until new signed; cancel by signer, by medical lead, by another doctor (refused); SMS without a medicine's name | `ChangeAndCancelTest` |
-| Unsigned after 30 and 120 minutes; unopened change after 60 | `ChaseTest` |
+| Each row of the table in 24; `closed_at` written once; close for a doctor: who may, money once; a doctor whose papers ran out can cancel and close | `CloseConsultTest` |
+| Change: old valid until new signed; cancel by signer, after 14 days, by medical lead, by another doctor (refused); **a new prescription after a cancel on a closed consult**; SMS without medicine or name; nobody who lost the right gets it | `ChangeAndCancelTest` |
+| `rx.signing_enabled` = yes and `SigningReady` = no: refused | `SigningReadyTest` |
+| Unsigned after 30 and 120 minutes; unopened change after 60, and at once while SMS is not live; the doctor's own look does not count | `ChaseTest` |
 | The paper: 1 medicine on one page, 12 on more, each page numbered; no empty part; **a page with an outside address is refused by us**; text with HTML in it | `PrescriptionPageTest` |
 | The PDF: Bangla letters looked at as a picture against a kept picture; words found in the file; made again carries "Printed again" | `PrescriptionPdfTest` |
-| QR page: four answers, times alike for wrong and missing; no name, medicine or diagnosis anywhere in the page's bytes; without script; 31st call | `QrPageTest` |
-| Who may read: the whole matrix, both ways; child at 16; hidden; switched off | `PrescriptionAccessTest` |
-| Reminders: each kind; before food; moved time; stopped by a change | `MedicineRemindersTest` |
-| One free report follow-up; day 14 and 15 | `ReportFollowUpTest` |
+| QR page: four answers, times alike for wrong and missing; no name, initials, medicine or diagnosis anywhere in the page's bytes; without script; call 121 says "too many checks"; right numbers do not count as tries; 30 wrong ones a day | `QrPageTest` |
+| Who may read: the whole matrix, both ways; child at 16; hidden through each of the two doors; caregiver with and without the scope; switched off | `PrescriptionAccessTest` |
+| Reminders: each kind; before food; moved time; stopped by a change; "until the next visit" says so 7 days before and after its end | `MedicineRemindersTest` |
+| One free report per consult; day 14 and 15; the setting changed in between; answered in writing; a visit offered | `SendReportTest` |
 | No name, diagnosis or medicine in logs, queue payloads, notices | `PrescriptionPrivacyTest` |
 
 By eye, in both languages: the whole way with a keyboard only, at 360 px and 1440 px, with a slow line; the printed page read by somebody of 65 years; the pictures shown to people who cannot read.
 
 ## Rollback
 
-- **17a:** `rx.signing_enabled` (setting, "no" on a real website until `SigningReady` says yes) stops new signatures at once; what is signed stays readable. The migrations go back only without a signed row.
+- **17a:** `rx.signing_enabled` (setting, "no" on a real website until `SigningReady` says yes) stops new signatures at once; what is signed stays readable. The migrations go back only when there is no prescription, not even a draft: `prescriptions:drop-drafts` deletes unsigned ones on purpose, with a yes; a signed one closes the way back for ever.
 - **17b:** without the container nothing is lost: the words are there, the page shows them, the job tries again.
-- **A bad list of medicines:** publish the batch before. **A bad rule:** publish the rule set before; drafts are checked again by themselves.
+- **A bad list of medicines:** publish the list before; its members are known (15). **A bad rule:** publish the rule set before; drafts are checked again by themselves.
 - **A bug that let a wrong prescription through:** the list "signed since (time) with (content or rule number)" comes from the lines; the medical lead cancels them one by one, and every patient gets the SMS.
 
 ## Growth
@@ -475,7 +483,7 @@ ASSUMPTION for the sums: 100 prescriptions a day at the start, 3 lines each, 40 
 | Files | 15 GB a year | 150 GB a year, in the store, beside recordings that are far bigger |
 | Search | fits in memory | the same; the list does not grow with the patients |
 | Nightly seal check | seconds | after a year more than it is worth: then new ones every night, all once a month |
-| **What breaks first** | the medical lead: wishes for medicines, overridden warnings | **the office's list** of unsigned and unread changes: it needs people, not machines |
+| **What breaks first** | the medical lead: questions about contents | **the office's list** of unsigned and unread changes: it needs people, not machines |
 
 ## Risks
 
@@ -484,19 +492,19 @@ ASSUMPTION for the sums: 100 prescriptions a day at the start, 3 lines each, 40 
 3. **The signature may not be enough in law** (C-09). Then a certificate for each doctor is needed. The seal has a place for it (`signature_method`), the work is not planned here.
 4. **BMDC's lists.** Most medicines for blood pressure and sugar are on B-1, so for a patient who was never seen in person they are doubtful. That touches what Dorodi can offer at all, not only this package.
 5. **Doctors are slow with it.** If a normal prescription of three medicines takes more than two minutes, they will write on paper and photograph it. Measure with two doctors before 17b.
-6. **SMS is not live.** Without it a change reaches only who opens the page; until then the office calls at once, not after 60 minutes.
+6. **SMS is not live.** Until then every change stands on the office's list at once (26), so the office calls more often.
 7. **The container is a second program that reads patients' words.** It keeps nothing, has no network and is thrown away with its memory; it must be updated every month.
 
 ## Where the documents disagree, and what this plan follows
 
 | # | Says one | Says the other | This plan |
 |---|---|---|---|
-| D1 | BMDC: psychotropics never | BMDC's lists A and B-1 name some; the sample rules allow clonazepam and alprazolam as B-2 | never, until Question 1 is answered (10) |
+| D1 | BMDC: psychotropics never | BMDC's list A names tramadol, zolpidem, methylphenidate, phenobarbitone, list B-1 clonazepam, diazepam; the sample rules allow clonazepam and alprazolam as B-2 | never, until Question 1 is answered (10) |
 | D2 | spec/08: B-1 and B-2 mean "follow-up on Dorodi" | BMDC: B-1 after a visit in person within six weeks; B-2 when a doctor or medical graduate is with the patient | sample stays, the doctor is asked in BMDC's words (12) |
 | D3 | spec/08 and `MedicineRuleEntries`: label `report_follow_up` | `consults_label_check`: `first`, `follow_up`, `bmdc_follow_up` | the rule editor takes the three of the database; `report_followup` is a kind of booking |
-| D4 | spec/05 line for the QR: initials and age group | spec/06 DOC-05 and threat T25: only doctor, number, date | initials and age group (33) |
+| D4 | spec/05 line for the QR: initials and age group | spec/06 DOC-05 and threat T25: only doctor, number, date | spec/06: none on the open page; both only after the six digits (33, 35) |
 | D5 | spec: "never the medicines" on the QR page | the brief: a true code on a false paper must be found | Question 2 |
-| D6 | requirement FR-RX-12: a free report follow-up | plan-WP-12 decision 19: it pays the report fee | free within 14 days (39) |
+| D6 | FL-17, FR-RX-12: send a report, free, the doctor answers with a note | plan-WP-12 decision 19: a kind of booking with the report fee | FL-17: sent, not booked (39) |
 | D7 | spec/02: "1+0+1" | spec/02 elsewhere: "1-0-1" | "1+0+1" |
 | D8 | spec/01, 03: the PDF is locked by the store and can be made again | plan-WP-13: sealed by us | sealed by us; made again only as a marked copy (30) |
 | D9 | catalogue: 0 hours "turns signing sessions off" | spec/08: 0 = this guard is off | the guard is off; the text in the catalogue is corrected; on a real website 0 is refused |
@@ -504,45 +512,67 @@ ASSUMPTION for the sums: 100 prescriptions a day at the start, 3 lines each, 40 
 | D11 | spec/08: `pregnancy` from the intake form | the form has no such question | the doctor is asked (7) |
 | D12 | FL-12: precondition "checklist done" | FL-11: open points are possible with a reason | FL-11 (24) |
 | D13 | spec/05: `video_only_drug` by consult mode | RT-32: by seconds of video | seconds (11) |
-| D14 | spec/02: three marks, no unit | real directions: ml, "when needed", weekly | extended (5) |
+| D14 | spec/02: three marks, no unit | real directions: ml, "when needed", weekly, every second day, going down | extended (5) |
+| D15 | the checklist CHECK of `consults` wants a time on every closed consult | FL-11: open points are possible with a reason | time OR reason (24) |
+| D16 | FL-16: the reminder says "take MEDICINE" | privacy: phones are shared and lie on tables | "Time for your medicine" (37), told to Joy |
 
-**Change requests (for the lead):** CR-17-01 the five kinds of taking and units (spec/02, 05). CR-17-02 contents, groups and "never by telemedicine" as tables (spec/02). CR-17-03 the three facts (spec/02, 06). CR-17-04 the address of the QR page with the version (spec/05, plan-WP-10). CR-17-05 the check number (only with Question 2, answer a). CR-17-06 a PDF container also for WP-17 (build-readiness, with WP-13). CR-17-07 `cancelled_by`, `cancelled_at`.
+**Change requests (for the lead):** CR-17-01 the seven kinds of taking, units, "then", reminders with days (spec/02, 05). CR-17-02 contents, other names, groups, questions with two people and "never by telemedicine" as tables (spec/02). CR-17-03 the three facts and the two signed parts (spec/02, 06). CR-17-04 the address of the QR page with the version, without initials, 120 a minute (spec/05, plan-WP-10). CR-17-05 the check number (only with Question 2, answer a). CR-17-06 a PDF container also for WP-17 (build-readiness, with WP-13). CR-17-07 `cancelled_by`, `cancelled_at`, and on `consults` `close_reason_enc`, `closed_by` with the changed CHECK (spec/02 l.584).
 
 ## Interfaces: what the next packages may rely on
 
 - **WP-19 (console, templates, favourites):** the door is `SaveDraft(consult, lines)`. A template fills fields, never signs, and every line is checked as if typed. A favourite whose medicine is no longer active is shown but not taken. The list "my unsigned" is `UnsignedPrescriptions::for(doctor)`.
 - **WP-20 (drafts by the computer):** gives proposals with their source line; `ai_draft_id`; never calls `SaveDraft`.
-- **WP-21 (explaining a medicine):** `ShowPrescription::words(version)` of the own signed version; no draft, no cancelled one.
-- **WP-22 (pharmacy, tests):** event `PrescriptionSigned`, `PrescriptionReplaced`, `PrescriptionCancelled` with ids only; `prescription_shares` needs a signed version (guard is there); must tell the pharmacy of a change.
-- **WP-13, 15:** `ConsultClosed` once, with `closed_at`; reviews and money may start.
+- **WP-21 (explaining a medicine):** `ShowPrescription::patientWords(version)` of the own signed version; no draft, no cancelled one, never the record part.
+- **WP-22 (pharmacy, tests):** event `PrescriptionSigned`, `PrescriptionReplaced`, `PrescriptionCancelled` with ids only; `prescription_shares` needs a signed version (guard is there); gets the patient's part only; must tell the pharmacy of a change; its leaflet says "look at the address of the page".
+- **WP-13, 15:** `ConsultClosed` once, with `closed_at`; reviews may start. No money hangs on it.
+- **WP-15, the row for `NoticeRules`** (the lead carries it there):
+
+  | Notice | SMS | Mail | Pot | Held at night |
+  |---|---|---|---|---|
+  | Prescription changed or cancelled (`prescription.changed`, `prescription.cancelled`) | yes, must arrive | | urgent | no |
+
+  - Circle: NEW word `side_prescriptions`: `PersonSide` with the scope `prescriptions`, without anybody from whom this prescription is hidden; asked again when it leaves. Written inside the transaction. `about`: the version. `StillTrue`: the version named is still the newest one.
+  - SMS, English: "A prescription in your Dorodi account was changed. Open the app before the next dose. It shows for whom." and "A prescription in your Dorodi account was cancelled. Open the app before the next dose. It shows for whom."
+  - SMS, Bangla: "আপনার দরদী অ্যাকাউন্টের একটি প্রেসক্রিপশন বদলানো হয়েছে। পরের ডোজের আগে অ্যাপ খুলুন। কার জন্য, সেখানে লেখা আছে।" and "আপনার দরদী অ্যাকাউন্টের একটি প্রেসক্রিপশন বাতিল করা হয়েছে। পরের ডোজের আগে অ্যাপ খুলুন। কার জন্য, সেখানে লেখা আছে।"
+  - In the app, English: "{person}: the prescription of {date} was changed. Look at it before the next dose." (or "was cancelled. Do not use it any more.") In the app, Bangla: "{person}: {date} তারিখের প্রেসক্রিপশন বদলানো হয়েছে। পরের ডোজের আগে দেখে নিন।" (or "বাতিল করা হয়েছে। এটি আর ব্যবহার করবেন না।")
+  - More notices, all only in the app: signed, a line about a private medicine (17), end of "until the next visit" (37), a report was answered; to the doctor: a report was sent.
+- **WP-12, one line for decision 19** (the lead carries it there): "`report_followup` is no kind of booking any more: a report after a consult is sent free and answered in writing (WP-17 decision 39, FL-17); `BookConsult` refuses this kind, its fee key stays unused, and a visit the doctor offers is a `follow_up`."
 - **WP-08, 25:** `PrescriptionSummary::for(person)` for the export; erasing: words and PDF stay locked, reminders go.
 - **WP-24:** `UnsignedPrescriptions` and `UnreadChanges` for the office's list.
-- **WP-30, 31 (phone apps):** the words as JSON with their hash, so that the phone can keep them locked and show them without a line; the optional finger print sends only "yes".
+- **WP-30, 31 (phone apps):** the patient's part as JSON with its own hash, so that the phone can keep it locked and show it without a line, never the record part; the buttons "taken, later, skip"; the optional finger print sends only "yes".
 
 ## For the medical lead
 
-1. The list "never by telemedicine" and the ordinary cough medicines in it.
+1. The list "never by telemedicine" in its three groups: psychotropic, chemicals (pseudoephedrine, ergotamine), under a condition (caffeine). In it: ordinary cough medicines, naloxone, naltrexone.
 2. Which group of allergies belongs to which contents (first: penicillins, sulfa medicines, pain killers of the aspirin kind).
 3. Every content: O, A, B-1, B-2. BMDC's list has gaps and contradictions.
 4. The pairs that are "serious". Which contents may only be weekly.
-5. Up to which age the weight is asked; between which ages pregnancy.
+5. Up to which age the weight is asked; between which ages pregnancy; which contents need a rule for pregnancy; the upper numbers per unit.
 6. One sentence about a forgotten dose, with its source, or none.
 7. Whether medicines for blood pressure and sugar may be continued for a patient never seen in person.
+8. Four sentences to sign: "Do not stop this medicine suddenly" (10); the two about private medicines (17); the end of "until the next visit" (37).
+9. What a parent may learn of what a child under 16 told the doctor (with the lawyer).
 
 ## For the lawyer, before real patients
 
 1. Is the doctor's login enough as a signature, or is a certificate needed (ICT Act 2006, C-09)?
 2. How long is a prescription good for, how long must it be kept?
 3. Is Dorodi's address enough as the contact on the paper?
-4. The schedule of the Narcotics Control Act as it is today, with every gazette since 2018.
+4. The schedule of the Narcotics Control Act as it is today, with every gazette since 2018, names added and taken off.
+5. BMDC names a "Narcotic Drugs and Psychotropic Substances Act". Is our Act of 2018 meant? Do the chemicals of class ka item 8 count?
+6. What a parent may learn of the record part, and who may ask for it with which right (export under the data law).
 
 ## Measured (25 Dec 2026, this PC, own container and own database, made-up data, both removed)
 
 **The database part,** on `dorodi_test_p17` with PostgreSQL 18.7 and all 102 migrations of this branch:
-- Up, back, up. After the way back the schema was the same, line for line (`pg_dump -s` before and after).
-- 22 wrong rows and steps, all refused, among them: two living prescriptions for one consult, marks all zero, 0.3 of a tablet, "when needed" without a highest number, "weekly" without a day, no duration, two durations, spoons, an unread warning, a line without content, **codeine inside a mixture**, signing without the three facts, changing signed words, changing the contents of a signed line, half a cancel, waking up a cancelled version. The way back with a signed row: refused. The CHECK on the seal (none on a draft, all five parts and 64 bytes when signed) was tried afterwards on a bare table of its own.
+- **Second round, all three migrations.** Up, back, up. After the way back the schema was the same, line for line (`pg_dump -s` before and after). With drafts: the way back refuses with a sentence. With old lines, with a text of two contents, with real medicines: the way up refuses with a sentence. "Codeine Phosphate" in the list of medicines was linked to codeine by itself.
+- 66 wrong rows and steps, all refused.
+- **Everything that the reviewer had signed is refused now:** a mixture written as one text, codeine phosphate, morphine sulfate, the right spelling of methylphenidate, a line that hides the codeine of its medicine or carries another name, codeine taken out of a medicine, morphine taken off by one person (also by the same person twice, and with an old yes), 0.3 of a tablet once a week, a label "cancelled" over a signed version and the second living prescription. "9,999 tablets" does not fit into the column; 99 would, there only the question "Really?" stands before it.
+- Honest ones went through: typed brand, medicine from the list, only advice (also one that names diazepam), a course of three steps with "then", weekly on Monday and Thursday.
+- **Races, two connections, both orders, READ COMMITTED and REPEATABLE READ:** signing against the login taken away, against the doctor's suspension, against a content that becomes forbidden. The change first: nothing is signed (a sentence at the first level, a serialization error at the second). The signature first: the change waits until it is done. Two taps: the second changes 0 rows or gets the serialization error.
+- Signing 20 typed lines beside 30,000 medicines and 3,000 contents: 0.2 seconds in the trigger; 20 lines from the list: 0.01 seconds.
+- **First round** (first form of the tables): 22 wrong rows and steps, all refused, among them: two living prescriptions for one consult, marks all zero, "when needed" without a highest number, "weekly" without a day, no duration, two durations, spoons, an unread warning, a line without content, **codeine inside a mixture**, signing without the three facts, changing signed words, changing the contents of a signed line, half a cancel, waking up a cancelled version. The way back with a signed row: refused. The CHECK on the seal (none on a draft, all parts and 64 bytes when signed) was tried afterwards on a bare table of its own.
 - **A hole found and closed.** The first form of the signing trigger looked only for forbidden contents. A content that became forbidden in the same second was missed and the prescription was signed. Now the trigger first locks every content of the version, then looks. Same race again: refused. It must be built in this form (race R4).
-- Two taps on two connections: the second changed 0 rows.
 - Search in 30,000 made-up medicines: 30 ms straight after the import, 0.3 ms for four letters and 4 ms for two after `VACUUM ANALYZE`. So `PublishMedicines` runs `VACUUM ANALYZE medicines` after the switch, outside the transaction.
 
 **The paper,** with Gotenberg 9.12.0 (Chromium 156) in a network without internet, no rights, read-only, 768 MB:
@@ -558,14 +588,17 @@ Narcotics Control Act 2018 (act 1276) with its schedule, and Act 101 of 2026 (ac
 
 ## Not checked
 
-- The small migration of 17b (`017020`).
+- Whether `RefundDoor` takes a consult whose `service_outcome` already says "enough" (close for a doctor who never signed). plan-WP-13 does not say it: **the lead asks there.**
+- The FDA's warning about sudden stopping was read by the reviewer, not by me.
+- That GENUINE is understood better than VALID; the check with ten to fifteen people asks it too.
 - The BMDC paper itself: today only through our research R5. A newer version was looked for and not found.
 - The gazettes that changed the narcotics schedule after 2018.
 - Printing on a cheap printer and scanning the QR with real phones (step 0). Its size is a calculation: about 60 letters, 30 mm.
 - The Chromium-only image of Gotenberg; measured was the full one.
 - A paper with 12 medicines, and one of 5 years ago, because there is none.
 - How people who cannot read understand our pictures.
-- The races R1 to R3 and R5 to R10 with real Actions; only R4 and the double tap were tried, on bare tables.
+- The races R1 to R3, R5 to R10 and R13 with real Actions; only R4, R11, R12 and the double tap were tried, on bare tables with made-up parents.
+- The Bangla words of the notices were written by me; somebody who speaks it as mother tongue reads them.
 - The numbers of prescriptions a day in "Growth" are an assumption.
 
 ## Told to you (no answer needed)
@@ -574,17 +607,24 @@ Narcotics Control Act 2018 (act 1276) with its schedule, and Act 101 of 2026 (ac
 2. **Without a real medicine list there is no real prescription.** The list must come from somewhere: a pharmacist types the 300 to 500 most used medicines from the boxes and the DGDA register and signs for them, or a licence is bought. The first is what I would do. It can start now, beside the build.
 3. **Penicillin allergy:** the app does not know by itself that amoxicillin is a penicillin. Somebody qualified has to write that down first.
 4. **The whole paper shows the illness,** because BMDC wants the diagnosis on it. The pharmacy reads it too.
-5. **A changed prescription costs one SMS** to each person who gets it, and sometimes a phone call by the office.
+5. **A changed prescription costs one SMS** to each person who may read it at that moment, and sometimes a phone call by the office. The SMS does not say for whom; the app does.
 6. **We cannot see whether a paper was already used in another pharmacy.** No page will pretend it.
+7. **Medicines from outside Dorodi are never checked.** The doctor sees them as the patient typed them.
+8. **A medicine the patient hides is not shown to the doctor.** You said on 6 December, with the spec: hidden means hidden. When the new medicine may not go together with it, the patient is told, not the doctor.
+9. **You said on 5 December: only diagnosis and medicines are needed.** The page also asks about pregnancy and the weight of a child, but "not known" is always a good answer. It asks the age only when the profile has none, because BMDC wants it. The allergy answer is Question 4.
+10. **You said on 6 December: pictures of medicine, clock and meal.** They are all there, the clock with the minutes too. New beside them: sun and moon, words, and "1+0+1", because every pharmacy reads that.
+11. **You said on 5 December: the doctor's contact stands on the paper.** There stands Dorodi's address and number, because the doctor's own number is private.
+12. **You said on 6 December, with the flows: the reminder says "take MEDICINE", with taken, later, skip.** It says "Time for your medicine", without a name, because others see the phone. The three buttons need a phone that rings; they come with the phone app (WP-30).
+13. **You said on 6 December, with the flows: the patient sends the report and the doctor answers.** So it is built. One plan had made a booking of it; that is taken back.
 
 ## Questions for Joy
 
-**Question 1. Sleeping pills, calming medicines and strong pain killers (like clonazepam, diazepam, tramadol). BMDC says: never by telemedicine. But one of its own lists names two of them for follow-ups. What do we do?**
-- a) **Never, for nobody.** A patient who already takes one must see a doctor in person. (my advice, and what we build if you say "default")
+**Question 1. Sleeping pills, calming medicines, strong pain killers and some medicines against fits. BMDC says: never by telemedicine. But its own lists name six of them: tramadol, zolpidem, methylphenidate and phenobarbitone for a video call, clonazepam and diazepam for follow-ups. What do we do?**
+- a) **Never, for nobody.** A patient who already takes one must see a doctor in person. People with epilepsy are among them, and stopping suddenly can bring on fits. So the doctor gets a ready sentence: "Do not stop suddenly. See a doctor in person in the next days." (my advice, and what we build if you say "default")
 - b) Only as a continuation, when the doctor has seen the old prescription. For that the medical lead AND the lawyer must sign first.
 
 **Question 2. Somebody can copy a true QR code onto a false paper. Should the pharmacy be able to compare the medicines?**
-- a) **Yes, with a number of six digits that is printed on the paper.** Who scans only the code sees no medicine. Who types the number sees the medicines, no illness and no name. (my advice; it changes the accepted rule "never the medicines")
+- a) **Yes, with a number of six digits that is printed on the paper.** Who scans only the code sees no medicine. Who types the number sees the medicines, the initials and the age group, no illness and no name. A photo of the paper shows the number too. (my advice; it changes the accepted rule "never the medicines")
 - b) No. The page shows only valid or not, and how many medicines there are. A changed dose is then not found.
 
 If you say "default": a.
@@ -594,19 +634,73 @@ If you say "default": a.
 - b) Only medicines from the list. Safest, but the doctor is stuck when one is missing.
 - c) Type anything. Fast, but then nothing is checked, and forbidden medicines slip through. I advise against it.
 
+**Question 4. Must the doctor answer the allergy question before signing? You said on 5 December: only diagnosis and medicines are needed.**
+- a) **Yes, one tap:** "asked: none", "asked: these" or "could not ask". (my advice and the default)
+- b) No. Then the app can miss an allergy that nobody asked about, and the page only reminds.
+
 ## Gate
 
-- [ ] Plan review R1 in a fresh context
-- [ ] The lead: CR-17-01 to CR-17-07; the Vault owner's word on `CreateSystemVaultItem`
-- [ ] Joy: questions 1 to 3
+- [x] Plan review R1 in a fresh context (25 Dec 2026), folded in
+- [ ] The same reviewer reads the changed places
+- [ ] The lead: CR-17-01 to CR-17-07; the lines for plan-WP-12 and plan-WP-15; the question about `RefundDoor` to plan-WP-13; the Vault owner's word on `CreateSystemVaultItem`, `VaultAccess` and `HideItem`
+- [ ] Joy: questions 1 to 4
 - [ ] Joy: "accept plan"
 - [ ] WP-16a on `main`
 - [ ] Step 0: printer and two phones, answers in `verify-WP-17.md`
 
 Before real patients (not before the build):
 
-- [ ] The medical lead: the seven points; rules published by two people
-- [ ] The lawyer: the four points
+- [ ] The medical lead: the nine points; rules published by two people
+- [ ] The lawyer: the six points
 - [ ] A medicine list that a pharmacist answers for
 - [ ] The pictures shown to ten to fifteen people who cannot read
 - [ ] SMS is live; somebody in the office answers for the list of unread changes
+
+## Review R1 (25 Dec 2026): what became of each finding
+
+All 40 were accepted. "Lead" means that the lead decided something else, or more narrowly, than the reviewer proposed.
+
+| Finding | Where it is now |
+|---|---|
+| H1 allergy told in the call | 7, 16; `AllergyCheckTest` |
+| H2 salts, spelling, unknown contents, mixtures as one text | "Database first", 10; second list for `NeverRemoteTest`; tried |
+| H3 one person shortens the list | "Database first", 10; the trigger compares line and medicine both ways; tried |
+| H4 medicines not taken daily | table in 5, 37; one function `DosePlan`; `DosePlanTest`; the database part tried |
+| H5 pregnancy in the signed words | 20: two parts, two hashes, one seal; 27, 36, Interfaces; `RecordPartTest` |
+| M1 free text | 4 (lead: advice and own words do not stop, they need a tick); typed brand tried |
+| M2 new one after a cancel | 1, PUT route |
+| M3 a doctor who cannot sign | 24, route `close-for-doctor`; 21: closing and cancelling do not ask `mayPractise` (lead) |
+| M4 closing table | 24, `consults` in "Database first"; tried |
+| M5 free report | 39 (lead: FL-17, no booking); line for plan-WP-12 |
+| M6 message about a change | 22, 26, row for `NoticeRules` in "Interfaces", told 5 |
+| M7 hidden through the other door | 36 |
+| M8 what another doctor wrote | 17 (lead: the doctor sees nothing of a hidden one, the patient is told), told 8 |
+| M9 box "Not checked" | 7, 17, "What you get" |
+| M10 everyday directions | table in 5 (lead: "1+0+1" stays, for the pharmacies); tried |
+| M11 import and way back | `medicine_batch_members`, 15, Rollback |
+| M12 six digits, shared address | 33, 35, routes |
+| M13 false code | 31, 33, threats |
+| M14 the law | law table, 10, first filling |
+| M15 Question 1 | Question 1, 10 |
+| M16 changed answers | told 9 to 13, Question 4 (lead) |
+| M17 two living prescriptions | check at the end of the transaction; tried |
+| M18 the same second | 21, 22, trigger, R11, R12; tried at both levels |
+| M19 the way back | "Database first", Rollback; tried |
+| M20 "until the next visit" | 37 |
+| L1 `content_hash` | used for the patient's part |
+| L2 wishes, pairs | wishes left out (lead), pairs by the second file with two people (15) |
+| L3 rules for contents | 13 |
+| L4 indexes, whose look counts | Q8, Q9, 26 |
+| L5 lost PDF file | 30 |
+| L6 state not sealed, key lost or stolen | 23, threats |
+| L7 words for an old paper | 33 |
+| L8 initials | 33, 35, D4 (lead) |
+| L9 "Stop it now" | 26 |
+| L10 cancel after 14 days | 26 |
+| L11 no-op UPDATE | "Lock order" |
+| L12 wrong line, check number | promises table, "Database first" |
+| L13 B-2 sample | 12 |
+| L14 practice rows of 17a | 30 |
+| L15 SMS not live | 26 |
+
+**Left out by the lead's word, so that it stays buildable:** the page for importing, the monthly list of overridden warnings, "Ask for this medicine", two texts side by side.
