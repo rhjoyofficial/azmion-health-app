@@ -179,7 +179,10 @@ describe('the pictures of a paper', () => {
 
         const next = fresh(full);
         rerender(<VaultItem {...next} />);
-        act(() => options.onSuccess?.({ props: next }));
+        act(() => {
+            options.onSuccess?.({ props: next });
+            options.onFinish?.();
+        });
 
         expect(picture()).toHaveAttribute('src', next.pages[1].url);
         // Page 1 was loaded: it is not loaded a second time.
@@ -203,11 +206,11 @@ describe('the pictures of a paper', () => {
 
         const next = fresh(full);
         rerender(<VaultItem {...next} />);
-        act(() =>
-            asked().onSuccess?.({
-                props: next,
-            }),
-        );
+        act(() => {
+            const { onSuccess, onFinish } = asked();
+            onSuccess?.({ props: next });
+            onFinish?.();
+        });
         fireEvent.error(picture());
 
         expect(reload).toHaveBeenCalledTimes(1);
@@ -268,6 +271,38 @@ describe('the pictures of a paper', () => {
             'The download could not start',
         );
         expect(picture()).toBeInTheDocument();
+    });
+
+    it('opens page 2 after a dead line, with the links that a download brought', async () => {
+        const { rerender } = renderKit(<VaultItem {...full} />);
+        fireEvent.load(picture());
+        later(4);
+        await press('Next page');
+        const lost = asked();
+        act(() => {
+            lost.onNetworkError();
+            lost.onFinish?.();
+        });
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            'This page did not open',
+        );
+
+        // Back on page 1 nothing is wrong: no download was asked for.
+        await press('Previous page');
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+        await press('Download this page');
+        const answered = asked();
+        const next = fresh(full);
+        rerender(<VaultItem {...next} />);
+        act(() => {
+            answered.onSuccess?.({ props: next });
+            answered.onFinish?.();
+        });
+        await press('Next page');
+
+        expect(reload).toHaveBeenCalledTimes(2);
+        expect(picture()).toHaveAttribute('src', next.pages[1].url);
     });
 
     it('says when there is no picture', () => {
@@ -482,6 +517,10 @@ describe('what the own side can do', () => {
         expect(question).toHaveTextContent(
             'If it is shared with a doctor, that ends now.',
         );
+        // A family manager may be the one who hides it: the words name the person, never "you".
+        expect(question).toHaveTextContent(
+            'Only Rahima Begum, and an adult who manages their health records, will see it.',
+        );
         await userEvent.click(
             within(question).getByRole('button', { name: 'Hide' }),
         );
@@ -505,6 +544,9 @@ describe('what the own side can do', () => {
             screen.queryByRole('link', { name: 'Share with a doctor' }),
         ).not.toBeInTheDocument();
         await press('Show again');
+        expect(screen.getByRole('alertdialog')).toHaveTextContent(
+            'Everyone who may see this kind of record of Rahima Begum will be able to see it again.',
+        );
         await userEvent.click(
             within(screen.getByRole('alertdialog')).getByRole('button', {
                 name: 'Show again',

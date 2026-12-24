@@ -229,12 +229,18 @@ describe('the share form', () => {
         expect(within(question).queryByRole('textbox')).not.toBeInTheDocument();
         expect(post).not.toHaveBeenCalled();
 
+        // The question lay open for an hour: what was read is what is sent.
+        vi.setSystemTime(Date.now() + 60 * 60 * 1000);
         await userEvent.click(
             within(question).getByRole('button', { name: 'Yes, share' }),
         );
         expect(post.mock.lastCall?.slice(0, 2)).toEqual([
             `${vault}/shares`,
-            { item_ids: ['i1', 'i3'], doctor_id: 'd2', hours: 168 },
+            {
+                item_ids: ['i1', 'i3'],
+                doctor_id: 'd2',
+                ends_at: '2026-12-31T06:00:00.000Z',
+            },
         ]);
     });
 

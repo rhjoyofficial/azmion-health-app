@@ -23,6 +23,15 @@ describe('the end of a share', () => {
         });
     });
 
+    it('ends on a whole minute, as it is shown', () => {
+        expect(
+            endOf(
+                { choice: '24', day: null },
+                new Date('2026-12-24T06:00:42.500Z'),
+            )?.at,
+        ).toEqual(plus(noon, 24));
+    });
+
     it('sends 11:59 pm in Dhaka for a day', () => {
         expect(endOf({ choice: 'day', day: '2026-12-31' }, noon)?.body).toEqual(
             { ends_at: '2026-12-31T17:59:00.000Z' },
