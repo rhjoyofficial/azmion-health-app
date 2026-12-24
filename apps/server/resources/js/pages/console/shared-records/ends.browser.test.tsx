@@ -200,7 +200,7 @@ describe('a share that ends while a page is open', () => {
         await userEvent.click(await screen.findByRole('link', { name: title }));
 
         expect(
-            await screen.findByText(w('en', 'console_vault.ended.person')),
+            await screen.findByText(w('en', 'console_vault.ended.title')),
         ).toBeVisible();
         const main = document.querySelector('main')!;
         expect(main.textContent).not.toContain('HbA1c');
@@ -219,7 +219,7 @@ describe('a share that ends while a page is open', () => {
         );
 
         expect(
-            await screen.findByText(w('en', 'console_vault.ended.person')),
+            await screen.findByText(w('en', 'console_vault.ended.title')),
         ).toBeVisible();
         expect(screen.queryByText(title)).toBeNull();
     });
@@ -262,7 +262,7 @@ describe('a share that ends while a page is open', () => {
         window.history.back();
 
         expect(
-            await screen.findByText(w('en', 'console_vault.ended.person')),
+            await screen.findByText(w('en', 'console_vault.ended.title')),
         ).toBeVisible();
         expect(asked.at(-1)).toEqual({
             path: personUrl,
@@ -290,7 +290,7 @@ describe('a share that ends while a page is open', () => {
         window.history.back();
 
         expect(
-            await screen.findByText(w('en', 'console_vault.ended.paper')),
+            await screen.findByText(w('en', 'console_vault.ended.title')),
         ).toBeVisible();
         expect(document.body.textContent).not.toContain(person.personName);
         expect(asked.at(-1)).toEqual({
@@ -322,7 +322,7 @@ describe('a share that ends while a page is open', () => {
         document.dispatchEvent(new Event('visibilitychange'));
 
         expect(
-            await screen.findByText(w('en', 'console_vault.ended.person')),
+            await screen.findByText(w('en', 'console_vault.ended.title')),
         ).toBeVisible();
     });
 
@@ -374,7 +374,7 @@ describe('a share that ends while a page is open', () => {
         ).toBeNull();
     });
 
-    it('takes the pictures away, and says it plainly when nothing is left behind the way back', async () => {
+    it('takes the pictures away and leads to the list', async () => {
         // The link of the first picture is refused by the server: the page asks at once.
         await openPaper({
             ...paper,
@@ -385,19 +385,35 @@ describe('a share that ends while a page is open', () => {
         });
 
         expect(
-            await screen.findByText(w('en', 'console_vault.ended.paper')),
+            await screen.findByText(w('en', 'console_vault.ended.title')),
         ).toBeVisible();
         expect(document.querySelector('main img')).toBeNull();
         expect(document.body.textContent).not.toContain(title);
         expect(asked).toEqual([{ path: paperUrl, only: 'pages', poll: true }]);
 
-        await userEvent.click(
+        expect(
             screen.getByRole('link', {
+                name: w('en', 'console_vault.papers.back'),
+            }),
+        ).toHaveAttribute('href', shared);
+    });
+
+    it('says the same when the way back to the patient is closed too', async () => {
+        await openPaper();
+        await userEvent.click(
+            await screen.findByRole('link', {
                 name: w('en', 'console_vault.paper.back'),
             }),
         );
+
         expect(
-            await screen.findByText(w('en', 'console_vault.ended.person')),
+            await screen.findByText(w('en', 'console_vault.ended.title')),
         ).toBeVisible();
+        expect(document.body.textContent).not.toContain(title);
+        expect(
+            screen.getByRole('link', {
+                name: w('en', 'console_vault.papers.back'),
+            }),
+        ).toHaveAttribute('href', shared);
     });
 });

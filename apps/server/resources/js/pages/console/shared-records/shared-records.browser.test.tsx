@@ -199,7 +199,7 @@ const states: Shot[] = [
         after: async (locale) => {
             serverSays(404);
             pressedRowIsGone();
-            await screen.findByText(w(locale, 'console_vault.ended.person'));
+            await screen.findByText(w(locale, 'console_vault.ended.title'));
         },
     },
     {
@@ -243,7 +243,7 @@ const states: Shot[] = [
             return <SharedItem {...paper} pages={refusedPictures} />;
         },
         after: (locale) =>
-            screen.findByText(w(locale, 'console_vault.ended.paper')),
+            screen.findByText(w(locale, 'console_vault.ended.title')),
     },
     {
         name: 'paper-no-right',

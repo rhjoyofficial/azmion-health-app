@@ -219,7 +219,7 @@ describe('the links of a shared paper', () => {
         expect(reload).toHaveBeenCalledTimes(1);
     });
 
-    it('takes the paper away when the share is over, and says why', async () => {
+    it('takes the paper away when the server says 404, and names no reason', async () => {
         vi.useFakeTimers();
         const { container } = renderKit(<SharedItem {...props} />);
         fireEvent.load(pictures()[0]);
@@ -232,15 +232,18 @@ describe('the links of a shared paper', () => {
         expect(container.querySelector('main')).not.toHaveTextContent(
             'Rahima Begum',
         );
-        expect(screen.getByRole('alert')).toHaveTextContent(
-            'You can no longer open this paper',
-        );
-        expect(screen.getByRole('alert')).toHaveTextContent(
-            'The sharing has ended, or the patient stopped it.',
+        // A 404 has many causes (the end of the share, the patient's own stop, a doctor who is not
+        // approved now), so the whole block is these words and the way to the list.
+        expect(screen.getByRole('alert').textContent).toBe(
+            [
+                'You can no longer open this',
+                'Go back to the list to see what is shared with you now.',
+                'Back to Shared with me',
+            ].join(''),
         );
         expect(
-            screen.getByRole('link', { name: "Back to the patient's papers" }),
-        ).toHaveAttribute('href', '/console/shared-records/p1');
+            screen.getByRole('link', { name: 'Back to Shared with me' }),
+        ).toHaveAttribute('href', '/console/shared-records');
 
         later(30 * MINUTE);
         expect(reload).toHaveBeenCalledTimes(1);
