@@ -13,6 +13,7 @@ use Tests\Support\VaultPapers;
 /* plan-WP-18 decision 24: the timeline of a person, newest first. Who sees which line is TimelineScopeTest. */
 
 beforeEach(function (): void {
+    $this->withoutVite(); // the page files come with the page group: here the props are what counts
     $this->clock = VaultFixtures::boot();
     [$this->user, $this->person] = PeopleFixtures::patient();
     $this->url = "/app/people/{$this->person->id}/vault/timeline";

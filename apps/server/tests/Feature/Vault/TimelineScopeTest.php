@@ -19,6 +19,7 @@ use Tests\Support\VaultPapers;
  */
 
 beforeEach(function (): void {
+    $this->withoutVite(); // the page files come with the page group: here the props are what counts
     VaultFixtures::boot();
     [$this->user, $this->person] = PeopleFixtures::patient();
     $this->paper = VaultPapers::paper($this->person, 1, ['kind' => 'prescription', 'title' => 'vault_item']);

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Files\FileStore;
 use App\Core\Files\Models\StoredFile;
 use App\Modules\Vault\Actions\Uploads\AddUploadPage;
 use App\Modules\Vault\Models\UploadSession;
@@ -120,7 +121,7 @@ it('writes the size of the picture it stored, and the upload has pages from the 
     ($this->send)();
 
     $page = VaultItemPage::query()->sole();
-    [$width, $height] = (array) getimagesizefromstring(app(App\Core\Files\FileStore::class)->read(StoredFile::query()->findOrFail($page->file_id)));
+    [$width, $height] = (array) getimagesizefromstring(app(FileStore::class)->read(StoredFile::query()->findOrFail($page->file_id)));
     expect([$page->page_no, $page->width_px, $page->height_px])->toBe([1, $width, $height])
         ->and(UploadSession::query()->sole()->status)->toBe('reduced');
 });

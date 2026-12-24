@@ -18,6 +18,7 @@ use Tests\Support\VaultPapers;
  */
 
 beforeEach(function (): void {
+    $this->withoutVite(); // the page files come with the page group: here the props are what counts
     $this->clock = VaultFixtures::boot();
     [$this->user, $this->person] = PeopleFixtures::patient();
     $this->item = VaultPapers::paper($this->person, 2, ['title' => 'HIV test']);
