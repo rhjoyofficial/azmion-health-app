@@ -29,7 +29,7 @@ const PERMS_ROUTE_PUBLIC = [
     '#^(GET|POST) app/sign-up(/.*)?$#' => 'patient sign-up steps (sign-up ticket in the session)',
     '#^(GET|POST) app/pin/forgot(/.*)?$#' => 'patient PIN reset by phone code (R1: patient side only)',
     '#^(GET|POST) freeze/\{[a-z_]+\}$#' => 'the "this was not me" link: signed, single use, confirm page then POST (R12)',
-    '#^POST api/v1/auth/(otp/request|otp/verify|register|pin/verify|pin/reset|staff/otp/verify|two-factor/challenge|gates/set-pin|gates/consent)$#' => 'app sign-in steps (spec/05 PUBLIC rows, each limited; the two gates carry the second-step ticket, plan-WP-07 departure)',
+    '#^POST api/v1/auth/(otp/request|otp/verify|register|pin/verify|pin/reset|staff/otp/verify|two-factor/challenge|gates/set-pin|gates/consent|gates/keep-account)$#' => 'app sign-in steps (spec/05 PUBLIC rows, each limited; the gates carry the second-step ticket, plan-WP-07 departure; keep-account is plan-WP-08 decision 51)',
     '#^GET api/v1/consent-texts/current$#' => 'the published sign-up texts the apps show before register (R14)',
     // plan-WP-09 route table, the six public routes (decisions 28, 44, 45): pictures outside the web group (throttle
     // media, per IP), the app configuration and the CMS reads (throttle public).
@@ -37,6 +37,10 @@ const PERMS_ROUTE_PUBLIC = [
     '#^GET media/\{file\}$#' => 'a live CMS original (public-media, no session, no cookie; decisions 28 and 44)',
     '#^GET api/v1/meta/app-config$#' => 'what every app reads before sign-in: brand, minimum versions, app lock (decision 28)',
     '#^GET api/v1/cms/(pages/\{slug\}|posts|posts/\{slug\})$#' => 'published website pages and posts (spec/05 M15, decision 45)',
+    // plan-WP-08 route table, group D2 (decision 37): the support number move of a guest who lost the old SIM.
+    '#^(GET|POST) app/lost-number(/(code|verify|change-number))?$#' => 'the lost-number page: a code to the new number, then a form with the single-use ticket (guest-surface)',
+    '#^POST api/v1/phone-change-requests(/(code|verify))?$#' => 'the same three steps in the patient app, each limited; the ticket rides in the body',
+    '#^(GET|POST) phone-move/object/\{[a-z_]+\}$#' => 'the "this was not me" link of the SMS to the old number: single use, confirm page then POST',
 ];
 
 /** Routes a signed-in user may always call on the own session, whatever roles they hold (a user without roles must still sign out). */

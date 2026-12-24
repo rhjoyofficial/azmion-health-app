@@ -53,6 +53,180 @@ final class NotificationTemplateSeeder extends Seeder
     ];
 
     /**
+     * The in-app notices of families, invitations and caregivers (plan-WP-08 decision 42, group A), sent by AccountNotices.
+     * A name, never a phone, a NID or a health word (T13).
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}> key => [bn title, bn body, en title, en body]
+     */
+    public const array ACCOUNTS = [
+        'accounts.dependant_removed' => ['পরিবার থেকে একজনকে সরানো হয়েছে', '{{name}}-কে পরিবার থেকে সরানো হয়েছে। পরিবারের পাতা থেকে কিছুদিন পর্যন্ত ফিরিয়ে আনা যাবে।', 'Someone was removed from the family', '{{name}} was removed from the family. You can bring them back from the family page for some days.'],
+        'accounts.dependant_restored' => ['পরিবারে একজনকে ফেরানো হয়েছে', '{{name}} আবার পরিবারে আছেন।', 'Someone is back in the family', '{{name}} is back in the family.'],
+        'accounts.family_member_left' => ['একজন পরিবার ছেড়েছেন', '{{name}} আপনার পরিবার ছেড়ে গেছেন।', 'Someone left the family', '{{name}} left your family.'],
+        'accounts.family_member_removed' => ['আপনি আর এই পরিবারে নেই', 'পরিবারের প্রধান আপনাকে "{{family}}" থেকে সরিয়েছেন। আপনার নিজের তথ্য আগের মতোই আছে।', 'You are no longer in this family', 'The holder removed you from "{{family}}". Your own record stays as it was.'],
+        'accounts.holder_transferred' => ['এখন আপনি পরিবারের প্রধান', 'আপনি এখন "{{family}}" পরিবারের প্রধান। আপনি বড়দের আমন্ত্রণ জানাতে ও সরাতে পারবেন। বড়দের যে আমন্ত্রণগুলো অপেক্ষায় ছিল, সেগুলো শেষ হয়ে গেছে। আপনি চাইলে আবার পাঠাতে পারবেন।', 'You are now the family holder', 'You are now the holder of "{{family}}". You can invite and remove adults. Invitations to adults that were still waiting have ended. You can send them again.'],
+        'accounts.invitation_received' => ['আপনার একটি আমন্ত্রণ আছে', 'আমন্ত্রণটি দেখতে আপনার অ্যাকাউন্টের আমন্ত্রণ পাতা খুলুন।', 'You have an invitation', 'Open the invitations page of your account to see it.'],
+        'accounts.invitation_accepted' => ['আমন্ত্রণ গ্রহণ করা হয়েছে', '{{name}} আপনার পরিবারে যোগ দিয়েছেন। ভুল মানুষ হলে পরিবারের পাতা থেকে এখনই সরিয়ে দিন।', 'Invitation accepted', '{{name}} joined your family. If this is the wrong person, remove them now from the family page.'],
+        'accounts.invitation_declined' => ['আমন্ত্রণ ফিরিয়ে দেওয়া হয়েছে', 'শেষ তিন সংখ্যা {{last3}} নম্বরে পাঠানো আমন্ত্রণটি ফিরিয়ে দেওয়া হয়েছে।', 'Invitation declined', 'The invitation to the number ending in {{last3}} was declined.'],
+        'accounts.invitation_void' => ['আমন্ত্রণ বাতিল হয়েছে', 'শেষ তিন সংখ্যা {{last3}} নম্বরের আমন্ত্রণে অনেকবার ভুল কোড দেওয়া হয়েছে, তাই সেটি বাতিল। নতুন আমন্ত্রণ পাঠান।', 'Invitation stopped', 'Too many wrong codes were typed for the invitation to the number ending in {{last3}}, so it was stopped. Send a new one.'],
+        'accounts.caregiver_link_active' => ['পরিচর্যাকারী যুক্ত হয়েছেন', '{{caregiver}} এখন {{name}}-এর পরিচর্যাকারী। ভুল মানুষ হলে পরিচর্যাকারীর পাতা থেকে এখনই সরিয়ে দিন।', 'Caregiver linked', '{{caregiver}} is now a caregiver for {{name}}. If this is the wrong person, remove them now from the caregivers page.'],
+        'accounts.caregiver_link_changed' => ['দেখাশোনার অনুমতি বদলেছে', '{{name}}-এর জন্য আপনি কী কী করতে পারবেন তা বদলানো হয়েছে।', 'Caregiver access changed', 'What you may do for {{name}} was changed.'],
+        'accounts.caregiver_link_ended' => ['দেখাশোনা শেষ হয়েছে', '{{name}}-এর জন্য {{caregiver}}-এর দেখাশোনার অনুমতি শেষ হয়েছে।', 'Caregiver link ended', '{{caregiver}} is no longer a caregiver for {{name}}.'],
+        // Decision 38, the own-account move: the offer and the end to every manager; the start to the OTHER managers, who can stop
+        // it until that day; the refusal once an invitation, without the reason. The number by its last digits only (T13).
+        'accounts.own_account_offer' => ['{{name}} এখন নিজের অ্যাকাউন্ট খুলতে পারবেন', '{{name}} নিজের নম্বর দিয়ে সাইন ইন করার বয়সে পৌঁছেছেন। চাইলে পরিবারের পাতা থেকে তাঁর রেকর্ড নিজের অ্যাকাউন্টে সরান।', '{{name}} can have an own account', '{{name}} is old enough to sign in with an own number. You can move the record from the family page when you both want it.'],
+        'accounts.own_account_move_started' => ['{{name}}-এর রেকর্ড সরানো শুরু হয়েছে', '{{starter}} {{name}}-এর রেকর্ড নিজের অ্যাকাউন্টে সরানো শুরু করেছেন। আমন্ত্রণ গেছে শেষ তিন সংখ্যা {{last3}} নম্বরে। {{date}} তারিখ থেকে তা গ্রহণ করা যাবে। না চাইলে তার আগে পরিবারের পাতায় {{name}}-এর নাম খুলে "নিজের অ্যাকাউন্টে সরান" থেকে বাতিল করুন।', 'The record of {{name}} is being moved', '{{starter}} started to move the record of {{name}} to an own account. The invitation went to the number ending in {{last3}}. It can be accepted from {{date}}. If you do not want this, open {{name}} on the family page before that day, press Move to own account and cancel it.'],
+        'accounts.own_account_move_refused' => ['{{name}}-এর রেকর্ড সরানো যায়নি', '{{name}}-এর রেকর্ড সরানোর আমন্ত্রণ যে অ্যাকাউন্ট থেকে গ্রহণ করা হয়েছে, সেখানে রেকর্ডটি নেওয়া যায়নি। কিছুই বদলায়নি। নম্বরটি তাঁর নিজের ও নতুন কি না দেখুন।', 'The record of {{name}} was not moved', 'The account that answered cannot take the record of {{name}}. Nothing was changed. Check that the number is their own and new.'],
+        // Decision 38: to the manager who started the move, when another one stopped it. Not who did.
+        'accounts.own_account_move_stopped' => ['{{name}}-এর রেকর্ড সরানো থামানো হয়েছে', 'পরিবারের আরেকজন {{name}}-এর রেকর্ড সরানো থামিয়েছেন। রেকর্ডটি আগের মতো পরিবারেই আছে। চাইলে তাঁর সঙ্গে কথা বলে আবার শুরু করুন।', 'The move of {{name}} was stopped', 'Another adult of your family stopped the move of {{name}} to an own account. The record stays in the family as before. Talk to them, and start again if you both want it.'],
+        'accounts.own_account_move_done' => ['{{name}} এখন নিজের রেকর্ড নিজে দেখেন', '{{name}} নিজের অ্যাকাউন্টে রেকর্ডটি নিয়েছেন। আপনি আর তা দেখাশোনা করেন না।', '{{name}} has an own account now', '{{name}} took over the record. You no longer manage it.'],
+        // plan-WP-08 group D2 (support, decisions 36 and 37). To every active admin when one staff user passes the daily
+        // look-up count: the staff name and the count, never a patient.
+        'accounts.patient_lookup_high' => ['অনেক বেশি রোগী খোঁজা হয়েছে', '{{staff}} আজ {{count}} বার রোগীর অ্যাকাউন্ট খুঁজেছেন, যা দৈনিক সতর্কতার সংখ্যার বেশি। রেকর্ড ইতিহাসে দেখুন।', 'Many patient look-ups', '{{staff}} made {{count}} patient look-ups today, more than the daily alert count. Check the record history.'],
+        // WP-08 group D1 (rights), plan-WP-08 decisions 29 and 42: a request changed. It names nobody and holds no health word.
+        'accounts.data_request_updated' => ['আপনার তথ্যের অনুরোধে নতুন খবর', 'আপনার করা একটি তথ্যের অনুরোধের অবস্থা বদলেছে। দেখতে "আমার তথ্য" পাতা খুলুন।', 'News on your data request', 'A data request you made has a new status. Open My data to see it.'],
+        'accounts.export_ready' => ['আপনার তথ্যের কপি তৈরি', 'আপনার চাওয়া তথ্যের কপি তৈরি হয়েছে। অল্প সময়ের জন্য এটি "আমার তথ্য" পাতা থেকে নামানো যাবে।', 'Your copy of the data is ready', 'The copy of the data you asked for is ready. For a short time you can download it from My data.'],
+        // The one who asked may ask no more (review RW8D1): to them without a name and without why, to who may ask now with it.
+        'accounts.data_request_closed' => ['একটি তথ্যের অনুরোধ বন্ধ হয়েছে', 'আপনার করা একটি তথ্যের অনুরোধ বন্ধ করা হয়েছে, কারণ আপনি আর ওই রেকর্ডের দেখাশোনা করেন না।', 'A data request was closed', 'A data request you made was closed, because you no longer manage that record.'],
+        'accounts.data_request_unfinished' => ['একটি তথ্যের অনুরোধ বন্ধ হয়েছে', '{{name}}-এর তথ্যের একটি অনুরোধ শেষ হওয়ার আগেই বন্ধ হয়েছে। "আমার তথ্য" পাতা থেকে আবার অনুরোধ করতে পারেন।', 'A data request was closed', 'A data request about {{name}} was closed before it was finished. You can ask again in My data.'],
+        // To operations: no name, the queue shows which one.
+        // To every active admin, the one who released it too (decision 34): who, when, why and which hold; nothing of the patient.
+        'accounts.legal_hold_released' => ['আইনি আটক তুলে নেওয়া হয়েছে', '{{name}} {{time}}-এ একটি আইনি আটক তুলে নিয়েছেন। কারণ: {{reason}} (আটক {{hold}})', 'A legal hold was released', '{{name}} released a legal hold on {{time}}. Reason: {{reason}} (hold {{hold}})'],
+        'accounts.legal_hold_released_other_remains' => ['একটি আইনি আটক তুলে নেওয়া হয়েছে, আরেকটি আছে', '{{name}} {{time}}-এ একটি আইনি আটক তুলে নিয়েছেন। কারণ: {{reason}} (আটক {{hold}})। একই ব্যক্তির উপর আরেকটি আইনি আটক এখনও বহাল আছে।', 'A legal hold was released, another remains', '{{name}} released a legal hold on {{time}}. Reason: {{reason}} (hold {{hold}}). Another legal hold on the same person is still in force.'],
+        'accounts.data_request_new' => ['নতুন তথ্যের অনুরোধ', 'একটি নতুন তথ্যের অনুরোধ এসেছে। তথ্যের অনুরোধের তালিকা দেখুন।', 'A new data request', 'A new data request has come in. See the list of data requests.'],
+        // To whoever can still cancel it: a deletion never starts unannounced (decision 29).
+        'accounts.deletion_in_progress' => ['মুছে ফেলার অনুরোধ দেখা হচ্ছে', 'আমরা আপনার মুছে ফেলার অনুরোধটি দেখছি। আপনি এখনও এটি বাতিল করতে পারেন।', 'Your deletion request', 'We are looking at your deletion request. You can still cancel it.'],
+        // CR-28 (decisions 33, 42, 51): the days between the accept and the end. The accept and the last notice have no in-app
+        // row for the person, who is signed out then. Only `dependant_deletion_kept` names anybody, to the managers.
+        'accounts.deletion_kept' => ['আপনার অ্যাকাউন্ট আবার চালু', 'আপনার অ্যাকাউন্ট আবার চালু হয়েছে। কিছু মোছা হয়নি। এটি আপনি না করে থাকলে আমাদের জানান।', 'Your account is open again', 'Your account is open again. Nothing was deleted. If this was not you, contact us.'],
+        'accounts.deletion_accept_undone' => ['অ্যাকাউন্ট আবার চালু', 'অ্যাকাউন্টটি আবার চালু হয়েছে। মুছে ফেলার অনুরোধটি আমরা এখনও দেখছি।', 'The account is open again', 'The account is open again. We are still looking at the deletion request.'],
+        'accounts.dependant_deletion_requested' => ['একজন সদস্যের তথ্য মোছার অনুরোধ', 'আপনার পরিবারের একজন এমন এক সদস্যের তথ্য মুছতে বলেছেন যাঁর দেখাশোনা আপনিও করেন। "আমার ডেটা অধিকার" পাতা থেকে এটি বাতিল করতে পারেন।', 'A request to delete a record', 'Someone in your family asked us to delete the record of a member you manage. You can cancel this in My data rights.'],
+        'accounts.dependant_deletion_accepted' => ['একজন সদস্যের তথ্য বন্ধ আছে', 'আপনার দেখাশোনার একজন সদস্যের তথ্য এখন বন্ধ আছে। রাখতে চাইলে {{date}} তারিখের মধ্যে "আমার ডেটা অধিকার" পাতা খুলে "রাখুন" চাপুন।', 'A record is switched off', 'The record of a member you manage is switched off. To keep it, open My data rights by {{date}} and press Keep.'],
+        'accounts.dependant_deletion_last_notice' => ['একজন সদস্যের তথ্য মুছে যাবে', '{{date}} তারিখের পর আপনার দেখাশোনার একজন সদস্যের তথ্য স্থায়ীভাবে মুছে যাবে। রাখতে চাইলে "আমার ডেটা অধিকার" পাতা খুলে "রাখুন" চাপুন।', 'A record will be deleted', 'After {{date}} the record of a member you manage is deleted for good. To keep it, open My data rights and press Keep.'],
+        'accounts.dependant_deletion_kept' => ['একজন সদস্যের তথ্য আবার চালু', '{{name}}-এর তথ্য আবার চালু হয়েছে। কিছু মোছা হয়নি।', 'A record is open again', 'The record of {{name}} is open again. Nothing was deleted.'],
+        'accounts.removed_deletion_accepted' => ['একজন সদস্যের তথ্য বন্ধ আছে', 'পরিবার থেকে বাদ দেওয়া একজন সদস্যের তথ্য এখন বন্ধ আছে। {{date}} তারিখের পর তা স্থায়ীভাবে মুছে যাবে। রাখতে চাইলে আমাদের জানান।', 'A record is switched off', 'The record of a removed family member is switched off and is deleted for good after {{date}}. To keep it, contact us.'],
+        'accounts.removed_deletion_last_notice' => ['একজন সদস্যের তথ্য মুছে যাবে', 'পরিবার থেকে বাদ দেওয়া একজন সদস্যের তথ্য {{date}} তারিখের পর স্থায়ীভাবে মুছে যাবে। রাখতে চাইলে আমাদের জানান।', 'A record will be deleted', 'The record of a removed family member is deleted for good after {{date}}. To keep it, contact us.'],
+        // To operations and the admins: the list shows which one, and why.
+        'accounts.deletion_stopped' => ['একটি মোছার কাজ থেমে আছে', 'একটি মুছে ফেলার কাজ শেষ করা যায়নি। কিছু মোছা হয়নি। তথ্যের অনুরোধের তালিকা দেখুন।', 'A deletion stopped', 'A deletion could not be finished. Nothing was deleted. See the list of data requests.'],
+        // To operations and the admins: the person is erased, a file of theirs is still there (review W8F2, H2).
+        'accounts.erased_files_left' => ['মুছে ফেলা অ্যাকাউন্টের ফাইল রয়ে গেছে', 'একটি অ্যাকাউন্ট মুছে গেছে, কিন্তু তার কিছু ফাইল তিনবারের চেষ্টাতেও মোছা যায়নি। ফাইল রাখার জায়গাটি (স্টোরেজ) ঠিক আছে কি না দেখুন। প্রতিদিনের পরিষ্কারের কাজ পরে আবার চেষ্টা করবে।', 'Files of a deleted account are left', 'An account was deleted, but some of its files could not be deleted after three tries. Check the file storage. The daily clean-up tries again later.'],
+        // To operations: the text of an accept was not handed over, and the person has no notice in the app (review RW8F1, L5).
+        'accounts.deletion_accept_untexted' => ['একটি এসএমএস পাঠানো যায়নি', 'একটি মোছার অনুরোধ গ্রহণের খবর এসএমএসে পাঠানো যায়নি। ব্যক্তিটি হয়তো জানেন না যে অ্যাকাউন্ট বন্ধ আছে আর কত দিন পর্যন্ত তা রাখা যায়। তথ্যের অনুরোধের তালিকা দেখে তাঁকে ফোন করুন।', 'A text could not be sent', 'The text about an accepted deletion could not be sent. The person may not know that the account is switched off, and until when it can be kept. See the list of data requests and call them.'],
+        // The same for a dependant the family removed: they cannot cancel it themselves (review RW8D1, M4).
+        'accounts.removed_deletion_in_progress' => ['একজন সদস্যের তথ্য মোছার অনুরোধ', 'পরিবার থেকে বাদ দেওয়া একজন সদস্যের তথ্য মুছে ফেলার অনুরোধ আমরা দেখছি। রাখতে চাইলে আমাদের জানান।', 'A request to delete a record', 'We are looking at a request to delete the record of a removed family member. To keep it, contact us.'],
+        // To operations: work on such a deletion has started and nobody of the family is left to hear it.
+        'accounts.removed_deletion_untold' => ['মোছার কাজের কথা জানানোর কেউ নেই', 'বাদ দেওয়া একজন সদস্যের তথ্য মোছার কাজ শুরু হয়েছে, কিন্তু জানানোর মতো পরিবারের কোনো ব্যবস্থাপক নেই। তথ্যের অনুরোধের তালিকা দেখুন।', 'A deletion nobody could be told of', 'Work on the deletion of a removed dependant has started, and no manager of the family is left to tell. See the list of data requests.'],
+        'accounts.export_failed' => ['একটি তথ্যের কপি তৈরি হয়নি', 'তিনবার চেষ্টার পরও একটি তথ্যের কপি তৈরি হয়নি। তথ্যের অনুরোধের তালিকা দেখুন।', 'An export failed', 'A data export failed after three tries. See the list of data requests.'],
+        // Decision 37, the support number move: the warning to the owner, and to the staff who may decide that one waits.
+        'accounts.phone_move_requested' => ['আপনার ফোন নম্বর বদলের অনুরোধ এসেছে', 'কেউ আপনার অ্যাকাউন্ট অন্য একটি ফোন নম্বরে নিতে চেয়েছেন। আপনি না হলে এখনই "এটা আমি নই" চাপুন।', 'Someone asked to change your phone number', 'Someone asked to move your account to another phone number. If this was not you, press "This was not me" now.'],
+        'accounts.phone_move_decided' => ['আপনার ফোন নম্বর বদলানো হয়েছে', 'সাপোর্ট যাচাই করে আপনার অ্যাকাউন্ট এই নতুন নম্বরে এনেছে। সব ডিভাইস থেকে সাইন আউট করা হয়েছে। আপনি না চাইলে এখনই সাপোর্টে জানান।', 'Your phone number was changed', 'Support checked your request and moved your account to this new number. Every device was signed out. If you did not ask for this, tell support now.'],
+        'accounts.phone_move_second_claim' => ['একই অ্যাকাউন্টে দুজনের দাবি', 'নম্বর বদলের একটি অনুরোধ অপেক্ষায় আছে, আর এখন অন্য একটি নম্বর থেকেও একই অ্যাকাউন্ট চাওয়া হয়েছে। কেউ একজন মালিক নন। অনুমোদনের আগে দুই পক্ষের সাথে কথা বলুন।', 'Two people claim one account', 'A number move waits, and now another number asked for the same account. One of them is not the owner. Speak to both sides before anybody approves.'],
+        // To every active admin when the wait of a number move is set to less than a day.
+        'accounts.phone_move_wait_short' => ['নম্বর বদলের অপেক্ষা কমানো হয়েছে', 'হারানো নম্বর বদলের আগে অপেক্ষা এখন {{hours}} ঘণ্টা। মালিক এই সময়েই ভুয়া অনুরোধ থামাতে পারেন। আপনারা না চাইলে সেটিংস থেকে আবার বাড়ান।', 'The wait before a number move is shorter', 'A lost-number move now waits {{hours}} hours. This is the time an owner has to stop a false request. If this was not intended, raise it again in the settings.'],
+        'accounts.phone_move_objected' => ['মালিক নম্বর বদল থামিয়েছেন', 'অ্যাকাউন্টের মালিক জানিয়েছেন, নম্বর বদলের অনুরোধটি তাঁর নয়। অনুরোধটি বন্ধ হয়েছে। নতুন অনুরোধ এলে বাড়তি সতর্ক থাকুন।', 'The owner stopped a number move', 'The owner of the account said the number move was not theirs. The request is closed. Take extra care if a new one comes.'],
+        // The way back after a wrong move (decision 37): to the staff who may decide.
+        'accounts.phone_return_received' => ['পুরোনো নম্বরের মালিক অ্যাকাউন্ট ফেরত চান', 'একটি অ্যাকাউন্ট যে নম্বর ছেড়ে গেছে, সেই নম্বর থেকে অ্যাকাউন্টটি ফেরত চাওয়া হয়েছে। অ্যাকাউন্টটি লক করা আছে। তিনি মালিক হতে পারেন, আবার মালিকের পুরোনো ফোন যার হাতে তিনিও হতে পারেন। দুই নম্বরেই ফোন করুন।', 'An account is asked back', 'The holder of a number that an account has left asks for the account back. The account is locked. They may be the owner, or somebody who has the owner\'s old phone. Call both numbers.'],
+        'accounts.phone_return_objected' => ['দুই পক্ষই অ্যাকাউন্ট নিজের বলছেন', 'যে অ্যাকাউন্ট ফেরত চাওয়া হয়েছে, তার এখনকার নম্বর থেকে জানানো হয়েছে যে অ্যাকাউন্টটি তাঁর। অনুরোধটি খোলা আছে এবং আবার যাচাই করতে হবে। দুই পক্ষের সাথেই কথা বলুন।', 'Both sides say the account is theirs', 'An account is asked back, and the number it has now says the account is theirs. The request stays open and must be checked again. Speak to both sides.'],
+        'accounts.phone_move_received' => ['নম্বর বদলের একটি অনুরোধ অপেক্ষায় আছে', 'পুরোনো নম্বর হারানো একজন রোগী অ্যাকাউন্ট নতুন নম্বরে নিতে চেয়েছেন। নম্বর বদলের পাতায় অনুরোধটি যাচাই করুন।', 'A number move waits', 'A patient who lost the old number asked to move the account to a new one. Check the request on the number moves page.'],
+    ];
+
+    /**
+     * The text message of an invitation (plan-WP-08 decision 14), key => [bn body, en body]: it names nobody and holds no
+     * code, so a wrong number learns nothing.
+     *
+     * @var array<string, array{0: string, 1: string}>
+     */
+    public const array ACCOUNTS_SMS = [
+        // CR-28: each fits one text message (a Bangla one holds 70 characters), only `deletion_accepted` may take two.
+        'accounts.deletion_in_progress' => [
+            '{{brand}}: মোছার অনুরোধটি দেখছি। চাইলে এখনও বাতিল করতে পারেন।',
+            '{{brand}}: We are looking at your deletion request. You can still cancel it.',
+        ],
+        'accounts.deletion_accepted' => [
+            '{{brand}}: আপনার অ্যাকাউন্ট বন্ধ। রাখতে {{date}}-এর মধ্যে সাইন ইন করে "রাখুন" চাপুন। এরপর তথ্য স্থায়ীভাবে মুছে যাবে।',
+            '{{brand}}: Your account is switched off. To keep it, sign in by {{date}} and press Keep. After that day your data is deleted for good.',
+        ],
+        'accounts.deletion_last_notice' => [
+            '{{brand}}: {{date}}-এর পর তথ্য মুছবে। রাখতে সাইন ইন করে "রাখুন" চাপুন।',
+            '{{brand}}: After {{date}} your data is deleted for good. To keep your account, sign in by then and press Keep.',
+        ],
+        // The last text of all, sent once after the erasure to the number that is gone from the database by then.
+        'accounts.account_deleted' => [
+            'আপনার {{brand}} অ্যাকাউন্ট মুছে গেছে। আইন যা রাখতে বলে, শুধু তা রাখি।',
+            'Your {{brand}} account is deleted. We keep only what the law asks us to keep.',
+        ],
+        'accounts.deletion_kept' => [
+            '{{brand}}: অ্যাকাউন্ট আবার চালু। আপনি না করে থাকলে আমাদের জানান।',
+            '{{brand}}: Your account is open again. Nothing was deleted. If this was not you, contact us.',
+        ],
+        'accounts.deletion_accept_undone' => [
+            '{{brand}}: অ্যাকাউন্ট আবার চালু। মোছার অনুরোধটি আমরা এখনও দেখছি।',
+            '{{brand}}: The account is open again. We are still looking at the deletion request.',
+        ],
+        'accounts.dependant_deletion_requested' => [
+            '{{brand}}: পরিবারের একজনের তথ্য মোছার অনুরোধ এসেছে। অ্যাপে দেখুন।',
+            '{{brand}}: Someone in your family asked us to delete the record of a member you manage. You can cancel this in My data rights.',
+        ],
+        'accounts.dependant_deletion_accepted' => [
+            '{{brand}}: পরিবারের একজনের তথ্য বন্ধ। {{date}}-এর মধ্যে রাখতে পারেন।',
+            '{{brand}}: The record of a member you manage is switched off. To keep it, open My data rights by {{date}} and press Keep.',
+        ],
+        'accounts.dependant_deletion_last_notice' => [
+            '{{brand}}: পরিবারের একজনের তথ্য {{date}}-এর পর মুছবে। অ্যাপে দেখুন।',
+            '{{brand}}: After {{date}} the record of a family member you manage is deleted for good. To keep it, sign in and press Keep.',
+        ],
+        'accounts.removed_deletion_accepted' => [
+            '{{brand}}: পরিবারের একজনের তথ্য {{date}}-এর পর মুছবে। রাখতে জানান।',
+            '{{brand}}: The record of a removed family member is deleted for good after {{date}}. To keep it, contact us.',
+        ],
+        'accounts.removed_deletion_last_notice' => [
+            '{{brand}}: পরিবারের একজনের তথ্য {{date}}-এর পর মুছবে। রাখতে জানান।',
+            '{{brand}}: The record of a removed family member is deleted for good after {{date}}. To keep it, contact us.',
+        ],
+        'accounts.removed_deletion_in_progress' => [
+            '{{brand}}: পরিবারের একজনের তথ্য মোছার অনুরোধ দেখছি। রাখতে জানান।',
+            '{{brand}}: We are looking at a request to delete the record of a removed family member. To keep it, contact us.',
+        ],
+        'accounts.invitation_received' => [
+            '{{brand}}: আপনার একটি আমন্ত্রণ আছে। দেখতে এই নম্বর দিয়ে সাইন ইন করুন।',
+            'You have an invitation on {{brand}}. Sign in with this number to see it.',
+        ],
+        // To whoever had the text above about an own-account move that was stopped (decision 38). It names nobody either.
+        'accounts.invitation_stopped' => [
+            '{{brand}}: আপনার আমন্ত্রণটি বাতিল হয়েছে। আপনাকে কিছু করতে হবে না।',
+            '{{brand}}: Your invitation was stopped. You do not need to do anything.',
+        ],
+        // plan-WP-08 group D2 (decision 37): to the OLD number, with the single-use objection link. No name, no number.
+        'accounts.phone_move_requested' => [
+            '{{brand}}: কেউ আপনার অ্যাকাউন্ট অন্য একটি নম্বরে নিতে চেয়েছেন। আপনি না হলে এখনই এখানে থামান: {{link}}',
+            '{{brand}}: someone asked to move your account to another number. If this was not you, stop it here now: {{link}}',
+        ],
+        // The way back: to the number the account has NOW. It names no owner: staff do not know yet who that is.
+        'accounts.phone_return_requested' => [
+            '{{brand}}: আপনার অ্যাকাউন্টের আগের একটি নম্বর থেকে অ্যাকাউন্টটি ফেরত চাওয়া হয়েছে। অ্যাকাউন্টটি আপনার হলে এখানে জানান: {{link}}',
+            '{{brand}}: an earlier number of your account asks to have the account back. If the account is yours, tell us here: {{link}}',
+        ],
+        // The way back is approved: to the number given up. No link: it could lock the owner out again.
+        'accounts.phone_return_old_number' => [
+            '{{brand}}: যে অ্যাকাউন্ট এই নম্বর ব্যবহার করছিল, সেটি আগের নম্বরে ফিরে গেছে। প্রশ্ন থাকলে সাপোর্টে যোগাযোগ করুন।',
+            '{{brand}}: the account that used this number went back to its earlier number. Contact support if you have a question.',
+        ],
+        // After the decision: the new number hears yes or no (never which detail did not match), the old one that it is
+        // replaced, with the freeze link of WP-07 (72 hours, once).
+        'accounts.phone_move_decided' => [
+            '{{brand}}: আপনার অ্যাকাউন্ট এখন এই নম্বরে। এই নম্বর দিয়ে সাইন ইন করে নতুন পিন দিন।',
+            '{{brand}}: your account now uses this number. Sign in with this number and choose a new PIN.',
+        ],
+        'accounts.phone_move_refused' => [
+            '{{brand}}: অ্যাকাউন্টটি আপনার কি না আমরা নিশ্চিত হতে পারিনি, তাই এই নম্বরে আনা হয়নি। সাহায্য লাগলে সাপোর্টে যোগাযোগ করুন।',
+            '{{brand}}: we could not confirm that the account is yours, so it was not moved to this number. Contact support if you need help.',
+        ],
+        'accounts.phone_move_old_number' => [
+            '{{brand}}: আপনার অ্যাকাউন্ট আর এই নম্বর ব্যবহার করছে না। আপনি না চাইলে {{hours}} ঘণ্টার মধ্যে এখানে অ্যাকাউন্ট লক করুন: {{link}}',
+            '{{brand}}: your account no longer uses this number. If you did not ask for this, lock the account here within {{hours}} hours: {{link}}',
+        ],
+    ];
+
+    /**
      * The text messages of the staff pages (plan-WP-09 decisions 36 and 54), key => [bn body, en body]. Sent by
      * StaffTexts through the SmsSender to a staff number: the invite, and after a phone change one to the old number and
      * one to the new. Brand first; no code, PIN or phone number; {{hours}} is the 24 hour sign-in window, {{link}} the
@@ -134,7 +308,7 @@ final class NotificationTemplateSeeder extends Seeder
         // number after a phone move, with the single-use freeze link (R12); it also has an in_app row like every key.
         // SECURITY_SMS adds the sms rows of the notices spec/03 sends by SMS (B-V5).
         $security = [];
-        foreach (self::SECURITY as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::SECURITY, ...self::ACCOUNTS] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
                 $security[] = ['key' => $key, 'channel' => 'in_app', 'locale' => $locale, 'title' => $title, 'body' => $body];
                 if ($key === 'security.phone_change_not_me') {
@@ -142,7 +316,7 @@ final class NotificationTemplateSeeder extends Seeder
                 }
             }
         }
-        foreach ([...self::SECURITY_SMS, ...self::STAFF_SMS] as $key => [$bnBody, $enBody]) {
+        foreach ([...self::SECURITY_SMS, ...self::STAFF_SMS, ...self::ACCOUNTS_SMS] as $key => [$bnBody, $enBody]) {
             foreach (['bn' => $bnBody, 'en' => $enBody] as $locale => $body) {
                 $security[] = ['key' => $key, 'channel' => 'sms', 'locale' => $locale, 'title' => null, 'body' => $body];
             }

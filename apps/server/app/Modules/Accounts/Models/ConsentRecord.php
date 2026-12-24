@@ -6,6 +6,7 @@ namespace App\Modules\Accounts\Models;
 
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Factories\Accounts\ConsentRecordFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -17,6 +18,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * TRUNCATE. The current state per person and key is the view consent_current.
  * consult_id is a plain uuid until the consults table exists (WP-04); target_id is polymorphic.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property CarbonImmutable $recorded_at
  */
 #[UseFactory(ConsentRecordFactory::class)]
 final class ConsentRecord extends Model

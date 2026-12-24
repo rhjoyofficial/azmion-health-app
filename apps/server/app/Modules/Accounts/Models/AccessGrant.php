@@ -16,6 +16,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Who may see what of a person (spec/02 access_grants, FR-ACC-10, FR-VLT-04, FR-DPT-02). grantee_id is a users.id
  * or a doctors.id depending on grantee_type, so it has no relation here; the Policy checks it.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property string|null $caregiver_link_id the link a caregiver_link grant belongs to (003030)
  */
 #[UseFactory(AccessGrantFactory::class)]
 final class AccessGrant extends Model

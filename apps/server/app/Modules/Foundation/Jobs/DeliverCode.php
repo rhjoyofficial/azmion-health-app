@@ -132,14 +132,19 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
             ->whereIn('account_kind', $this->surface->accountKinds())
             ->get(['id', 'status']);
         $active = $accounts->firstWhere('status', 'active');
+        $resets = $accounts->first(fn (User $user): bool => in_array($user->status, ['active', 'closed'], true));
 
         return match ($this->purpose) {
             CodePurpose::SignIn => [$accounts->isEmpty() ? CodePurpose::SignUp : CodePurpose::SignIn, $accounts->first()?->id, false],
             CodePurpose::StaffSignIn, CodePurpose::NewDevice => [$active === null ? null : $this->purpose, $active?->id, false],
-            // Patient side: a row for every number (B-N1); only an active patient account gets a code that works.
-            CodePurpose::PinReset => [$this->surface->isPatientSide() ? CodePurpose::PinReset : null, $active?->id, $active === null],
+            // Patient side: a row for every number (B-N1); only a patient account that is active or switched off (plan-WP-08
+            // decision 51: the way back needs the PIN) gets a code that works.
+            CodePurpose::PinReset => [$this->surface->isPatientSide() ? CodePurpose::PinReset : null, $resets?->id, $resets === null],
             CodePurpose::PhoneChangeOld => [...$this->phoneMoveOld($phoneHash), false],
             CodePurpose::PhoneChangeNew => [$this->signedInActive() === null ? null : CodePurpose::PhoneChangeNew, $this->userId, false],
+            // plan-WP-08 decision 37: the guest number move. Always written, for any number, naming no account, so the
+            // answer and its timing never depend on the number.
+            CodePurpose::PhoneMoveNew => [CodePurpose::PhoneMoveNew, null, false],
             default => [null, null, false],
         };
     }

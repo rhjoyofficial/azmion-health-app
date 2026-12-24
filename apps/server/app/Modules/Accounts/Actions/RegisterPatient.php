@@ -53,10 +53,11 @@ final class RegisterPatient
      *                                                                                                                                                           birth_date is Y-m-d
      * @param  array<string, mixed>  $ticks
      * @param  array<string, mixed>  $versions
+     * @param  string  $shownLocale  the language of the texts shown, which is not the language chosen in the form
      *
      * @throws CodeProblem|AuthProblem|ValidationException
      */
-    public function handle(Surface $surface, string $ticket, array $details, array $ticks, array $versions, DeviceInfo $device): SignInResult
+    public function handle(Surface $surface, string $ticket, array $details, array $ticks, array $versions, string $shownLocale, DeviceInfo $device): SignInResult
     {
         if (! $surface->isPatientSide()) {
             throw CodeProblem::purposeNotAllowed();
@@ -69,7 +70,7 @@ final class RegisterPatient
         }
 
         try {
-            return DB::transaction(function () use ($surface, $ticket, $details, $ticks, $versions, $device, $birth): SignInResult {
+            return DB::transaction(function () use ($surface, $ticket, $details, $ticks, $versions, $shownLocale, $device, $birth): SignInResult {
                 $row = $this->tickets->consume($ticket, TicketKind::SignUp, $surface);
                 $phoneHash = (string) $row->getAttribute('phone_hash');
                 $state = $row->getAttribute('state_enc');
@@ -108,7 +109,7 @@ final class RegisterPatient
                 $this->audit->audit('person.created', $person, after: ['own_profile' => true]);
 
                 $result = $this->flow->establish($surface, $user, $device, true);
-                $this->consent->handle($user, (string) $person->getKey(), $ticks, $versions, 'signup', $result->deviceSessionId);
+                $this->consent->handle($user, (string) $person->getKey(), $ticks, $versions, $shownLocale, 'signup', $result->deviceSessionId);
 
                 return $result;
             });

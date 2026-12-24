@@ -24,7 +24,7 @@ pest()->extend(TestCase::class)
 
 // Core kit and module unit tests get the app container (config, Clock binding) but no database.
 pest()->extend(TestCase::class)
-    ->in('Unit/Core', 'Unit/Foundation');
+    ->in('Unit/Core', 'Unit/Foundation', 'Unit/Accounts');
 
 /*
 |--------------------------------------------------------------------------

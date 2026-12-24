@@ -203,7 +203,7 @@
     "auth.renew.body": "Please read what changed and agree again to continue.",
     "auth.renew.what_changed": "What changed",
     "auth.renew.decline_title": "Continue without agreeing?",
-    "auth.renew.decline_body": "Without the required agreement we cannot keep you signed in. Your records stay safe, and you can download or delete them.",
+    "auth.renew.decline_body": "Without the required agreement we cannot keep you signed in. Declining deletes nothing. You can still download your records or ask us to delete them. A deletion you already asked for goes on.",
     "auth.renew.data_rights": "Your data rights",
     "auth.renew.go_back": "Go back",
     "auth.renew.decline_confirm": "Sign me out",

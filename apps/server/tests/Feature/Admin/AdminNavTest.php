@@ -29,6 +29,11 @@ const ADMIN_NAV_FILE = AdminNavTree::FILE;
  */
 const ADMIN_NAV_LEAVES = [
     'home' => ['home', '/admin', ['foundation.menus.read_own']],
+    // WP-08 (plan-WP-08, Files, Web): the patient side of operations, the consent texts and the consent log.
+    'patient-lookup' => ['operations > patient-lookup', '/admin/accounts', ['accounts.patient_lookup']],
+    'phone-moves' => ['operations > phone-moves', '/admin/phone-moves', ['accounts.phone_move.approve']],
+    'data-requests' => ['operations > data-requests', '/admin/data-requests', ['accounts.data_rights.process']],
+    'legal-holds' => ['operations > legal-holds', '/admin/legal-holds', ['foundation.legal_holds.manage']],
     // WP-09 (decision 46): rule data under clinical, the website under content, the rest under settings (AD-35 shows
     // Settings, so helplines and hospitals sit there).
     'medicine-rules' => ['clinical > medicine-rules', '/admin/rule-data/medicine-rules', ['admin.clinical_rules.read']],
@@ -36,6 +41,7 @@ const ADMIN_NAV_LEAVES = [
     'critical-values' => ['clinical > critical-values', '/admin/rule-data/critical-values', ['admin.clinical_rules.read']],
     'pages' => ['content > pages', '/admin/cms/pages', ['admin.web_pages.edit']],
     'blog' => ['content > blog', '/admin/cms/posts', ['admin.web_pages.edit']],
+    'consent-texts' => ['content > consent-texts', '/admin/consent-texts', ['accounts.consent_texts.publish']],
     'settings-all' => ['settings > settings-all', '/admin/settings', [
         'settings.edit', 'settings.edit_clinical', 'settings.edit_medical_lead', 'settings.edit_content',
         'admin.settings.read_money', 'admin.settings.read_history',
@@ -47,6 +53,7 @@ const ADMIN_NAV_LEAVES = [
     'helplines' => ['settings > helplines', '/admin/rule-data/helplines', ['admin.clinical_rules.read']],
     'hospitals' => ['settings > hospitals', '/admin/rule-data/hospitals', ['admin.clinical_rules.read']],
     'brand' => ['settings > brand', '/admin/brand', ['admin.brand.set']],
+    'consent-log' => ['reports > consent-log', '/admin/consent-log', ['accounts.consent_log.read']],
     'security' => ['security', '/admin/settings/security', ['accounts.security.manage_own']],
 ];
 
@@ -297,6 +304,19 @@ it('has the words of the two ported items in both languages, loaded like every o
     app()->setLocale('bn');
     expect(__('admin_nav.home'))->toBe('হোম')
         ->and(__('admin_nav.security'))->toBe('নিরাপত্তা');
+});
+
+it('calls each WP-08 item by the title of its page (plan-WP-08, Files, Web)', function (): void {
+    $titles = [
+        'admin_nav.patient_lookup' => 'accounts.admin.lookup.title', 'admin_nav.data_requests' => 'accounts.admin.requests.title',
+        'admin_nav.legal_holds' => 'accounts.admin.holds.title', 'admin_nav.consent_texts' => 'accounts.admin.texts.title',
+        'admin_nav.consent_log' => 'accounts.admin.log.title', 'admin_nav.phone_moves' => 'accounts.admin.moves.title',
+    ];
+    foreach (['en', 'bn'] as $locale) {
+        foreach ($titles as $item => $title) {
+            expect(trans($item, [], $locale))->toBe(trans($title, [], $locale), "{$item} {$locale}");
+        }
+    }
 });
 
 it('has the words of the WP-09 items in both languages, with the glossary words (plan-WP-09 glossary)', function (): void {

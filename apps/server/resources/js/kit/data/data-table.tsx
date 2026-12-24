@@ -13,6 +13,7 @@ import {
     Download,
     SearchX,
 } from 'lucide-react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
 import { ErrorPage } from '@/kit/feedback/error-page';
@@ -92,6 +93,58 @@ function sortOf(
     }
 
     return sort === `-${key}` ? 'descending' : 'none';
+}
+
+/**
+ * The box around the table. While the table is wider than its place the box scrolls, and then it
+ * can take the keyboard focus (a region with the name of the table); a table that fits is no stop.
+ */
+function ScrollBox({
+    label,
+    children,
+}: {
+    label: string;
+    children: ReactNode;
+}) {
+    const ref = useRef<HTMLDivElement>(null);
+    const [scrolls, setScrolls] = useState(false);
+
+    useLayoutEffect(() => {
+        const box = ref.current;
+
+        if (!box) {
+            return;
+        }
+
+        const measure = () => setScrolls(box.scrollWidth > box.clientWidth + 1);
+        measure();
+
+        if (typeof ResizeObserver === 'undefined') {
+            return;
+        }
+
+        // The place gets narrower (the box), or new rows make the table wider (its child).
+        const observer = new ResizeObserver(measure);
+        observer.observe(box);
+
+        if (box.firstElementChild) {
+            observer.observe(box.firstElementChild);
+        }
+
+        return () => observer.disconnect();
+    }, []);
+
+    return (
+        <div
+            ref={ref}
+            role={scrolls ? 'region' : undefined}
+            aria-label={scrolls ? label : undefined}
+            tabIndex={scrolls ? 0 : undefined}
+            className="overflow-x-auto"
+        >
+            {children}
+        </div>
+    );
 }
 
 export function DataTable<T>({
@@ -355,7 +408,7 @@ export function DataTable<T>({
         );
     } else {
         body = (
-            <div className="overflow-x-auto">
+            <ScrollBox label={caption}>
                 <table
                     aria-busy={list.busy}
                     className="w-full border-collapse text-body"
@@ -492,7 +545,7 @@ export function DataTable<T>({
                         })}
                     </tbody>
                 </table>
-            </div>
+            </ScrollBox>
         );
     }
 

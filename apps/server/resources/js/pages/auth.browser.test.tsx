@@ -260,6 +260,7 @@ function documents(locale: Locale): ConsentDocument[] {
         {
             key: 'signup_required',
             version: 1,
+            locale,
             required: true,
             title: w.required,
             body: [...w.requiredBody],
@@ -268,6 +269,7 @@ function documents(locale: Locale): ConsentDocument[] {
         {
             key: 'signup_optional',
             version: 1,
+            locale,
             required: false,
             title: w.optional,
             body: [...w.optionalBody],

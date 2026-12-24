@@ -150,6 +150,12 @@ describe('the matrix file against spec/03 section 3', function (): void {
             'foundation.users.unlock', 'foundation.second_step.reset', 'accounts.security.manage_own',
             // plan-WP-09 decision 34: named departures, each with its source in the matrix.
             'admin.settings.read_money', 'admin.settings.read_history', 'admin.clinical_rules.read',
+            // plan-WP-08 decision 40 (Interfaces 4): AD-09 patient look-up and legal holds.
+            'accounts.patient_lookup', 'foundation.legal_holds.manage',
+            // plan-WP-08 decision 40 with CR-28: the accept of a deletion.
+            'accounts.deletion.accept',
+            // plan-WP-08 decision 28: the consent log of other people, apart from the own history.
+            'accounts.consent_log.read',
         ]);
         foreach ($extras as $row) {
             expect($row['description'] ?? '')->not->toBe('')
@@ -178,6 +184,22 @@ describe('the matrix file against spec/03 section 3', function (): void {
                 ['admin.settings.read_money', 'admin.settings.read_history', 'admin.clinical_rules.read'],
                 fn (string $key): bool => $byKey[$key]['touches_health_data'] !== false,
             ))->toBe([]);
+    });
+
+    it('lets only an admin accept a deletion, as a permission that touches health data (CR-28, plan-WP-08 decision 40)', function (): void {
+        $row = array_column(permsMatrix(), null, 'key')['accounts.deletion.accept'] ?? null;
+
+        expect($row)->not->toBeNull()
+            ->and(array_keys(array_filter(permsLetters($row), fn (string $l): bool => in_array($l[0], ['A', 'O', 'S', 'R'], true))))->toBe(['ADM'])
+            ->and($row['touches_health_data'])->toBeTrue();
+    });
+
+    it('gives the consent log of other people to operations and admins only, whoever reads the own history (plan-WP-08 decision 28)', function (): void {
+        $row = array_column(permsMatrix(), null, 'key')['accounts.consent_log.read'] ?? null;
+
+        expect($row)->not->toBeNull()
+            ->and(array_filter(permsLetters($row), fn (string $l): bool => in_array($l[0], ['A', 'O', 'S', 'R'], true)))->toBe(['OPS' => 'R', 'ADM' => 'A'])
+            ->and($row['touches_health_data'])->toBeFalse();
     });
 
     it('holds every PermissionKeys constant and every settings edit permission', function (): void {

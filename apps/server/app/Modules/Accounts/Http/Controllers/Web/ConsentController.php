@@ -6,10 +6,12 @@ namespace App\Modules\Accounts\Http\Controllers\Web;
 
 use App\Core\Http\RateLimits;
 use App\Models\User;
+use App\Modules\Accounts\Actions\Consent\AiListeningStatus;
 use App\Modules\Accounts\Actions\ConsentStatus;
 use App\Modules\Accounts\Actions\RecordConsentTicks;
 use App\Modules\Accounts\Http\Requests\ConsentTicksRequest;
 use App\Modules\Accounts\Support\ConsentPages;
+use App\Modules\Accounts\Support\DueDependants;
 use App\Modules\Foundation\Http\AuthPages;
 use App\Modules\Foundation\SignIn\DeviceInfo;
 use App\Modules\Foundation\SignIn\SignInFlow;
@@ -36,14 +38,15 @@ final class ConsentController
         private readonly SignInFlow $flow,
     ) {}
 
-    public function showGate(Request $request): Response|RedirectResponse
+    public function showGate(Request $request, AiListeningStatus $listening): Response|RedirectResponse
     {
         $user = $this->gateUser($request);
         if ($user === null) {
             return AuthPages::restart($request, Surface::PatientWeb);
         }
 
-        return $this->page($request, $user, '/app/sign-in/gates/consent');
+        // Still a guest: every page of the signed-in links leads back to sign-in, and a dependant is nobody's business yet.
+        return $this->page($request, $user, '/app/sign-in/gates/consent', $listening);
     }
 
     public function submitGate(ConsentTicksRequest $request): RedirectResponse
@@ -57,23 +60,28 @@ final class ConsentController
             return AuthPages::restart($request, Surface::PatientWeb, 'consent_required');
         }
         $personId = $this->consent->personId($user) ?? throw new AuthProblem('consent_required', 422);
-        $this->record->handle($user, $personId, $request->ticks(), $request->versions(), 'reconsent', null);
+        $this->record->handle($user, $personId, $request->ticks(), $request->versions(), $request->shownLocale(), 'reconsent', null);
 
         return AuthPages::follow($request, Surface::PatientWeb,
             $this->flow->continueAfterGate(Surface::PatientWeb, $ticket, DeviceInfo::fromRequest($request, Surface::PatientWeb), SignInStep::GateConsent));
     }
 
-    public function showRenew(Request $request): Response|RedirectResponse
+    public function showRenew(Request $request, AiListeningStatus $listening, DueDependants $dependants): Response|RedirectResponse
     {
         $user = $request->user();
         if (! $user instanceof User || $this->consent->isCurrent($user)) {
             return redirect('/app', 303);
         }
 
-        return $this->page($request, $user, '/app/consent/renew');
+        $personId = $this->consent->personId($user);
+
+        // plan-WP-08 decisions 24 and 50: what stays open while the consent waits, and each dependant who is due as well.
+        return $this->page($request, $user, '/app/consent/renew', $listening,
+            links: $personId === null ? null : ['consentHistory' => "/app/people/{$personId}/consents", 'devices' => '/app/settings/devices', 'signOut' => '/sign-out'],
+            dependantsDue: $dependants->all($user));
     }
 
-    public function submitRenew(ConsentTicksRequest $request, SignOut $signOut): RedirectResponse
+    public function submitRenew(ConsentTicksRequest $request, SignOut $signOut, DueDependants $dependants): RedirectResponse
     {
         $user = $request->user();
         if (! $user instanceof User) {
@@ -87,18 +95,28 @@ final class ConsentController
         }
         $personId = $this->consent->personId($user) ?? throw new AuthProblem('consent_required', 422);
         $deviceSessionId = $request->session()->get(SignInFlow::SESSION_DEVICE);
-        $this->record->handle($user, $personId, $request->ticks(), $request->versions(), 'reconsent', is_string($deviceSessionId) ? $deviceSessionId : null);
+        $this->record->handle($user, $personId, $request->ticks(), $request->versions(), $request->shownLocale(), 'reconsent', is_string($deviceSessionId) ? $deviceSessionId : null);
 
-        return redirect('/app', 303);
+        // plan-WP-08 decision 50: a dependant whose consent is due is offered next; it may be left for later.
+        return redirect($dependants->nextUrl($user) ?? '/app', 303);
     }
 
-    private function page(Request $request, User $user, string $submit): Response
+    /**
+     * @param  array{consentHistory: string, devices: string, signOut: string}|null  $links  null for a guest at the gate
+     * @param  list<array{personId: string, name: string, consentUrl: string}>  $dependantsDue
+     */
+    private function page(Request $request, User $user, string $submit, AiListeningStatus $listening, ?array $links = null, array $dependantsDue = []): Response
     {
+        $personId = $this->consent->personId($user);
+
         return AuthPages::render('patient/auth/renew-consent', [
             'documents' => ConsentPages::documents($this->consent->due($user, app()->getLocale()), true),
-            'dataRightsUrl' => '/app/settings/privacy',
+            'dataRightsUrl' => '/app/account/data-rights',
             'problem' => AuthPages::problem($request),
             'actions' => ['submit' => $submit],
+            'aiListeningOff' => $personId !== null && $listening->withdrawnAlone($personId),
+            'links' => $links,
+            'dependantsDue' => $dependantsDue,
         ]);
     }
 

@@ -568,6 +568,18 @@ describe('SetPinScreen', () => {
 });
 
 describe('problemText', () => {
+    it('says a long wait after a PIN reset in hours, rounded up, and a short one in minutes', () => {
+        const words = (minutes: number) =>
+            problemText((key, values) => `${key} ${JSON.stringify(values)}`, {
+                code: 'cooloff_active',
+                minutes,
+            });
+
+        expect(words(1440)).toBe('auth_errors.cooloff_active_hours {"h":24}');
+        expect(words(121)).toBe('auth_errors.cooloff_active_hours {"h":3}');
+        expect(words(120)).toBe('auth_errors.cooloff_active {"m":120}');
+    });
+
     const t = (key: string, values: Record<string, string | number> = {}) =>
         `${key}${JSON.stringify(values)}`;
 

@@ -4,10 +4,50 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts;
 
+use App\Core\Auth\Contracts\ActingForResolver;
+use App\Core\Auth\Contracts\DisplayNamesForKind;
+use App\Core\Auth\Contracts\PickedPerson;
+use App\Core\Auth\Contracts\SentInvitations;
+use App\Core\Auth\Contracts\ShareResolver;
 use App\Core\Auth\Contracts\SignInGates;
+use App\Core\DataRights\PersonDataRegistry;
+use App\Core\People\Contracts\SwitchedOffPeople;
+use App\Core\People\Contracts\WayBack;
+use App\Core\Settings\SettingChanged;
+use App\Core\Settings\SettingsService;
+use App\Modules\Accounts\Actions\Consent\DeletionOfWithdrawal;
+use App\Modules\Accounts\Actions\Consent\DeletionOnWithdrawal;
+use App\Modules\Accounts\Actions\Invitations\EndSentInvitations;
+use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Http\Middleware\EnsureConsentCurrent;
+use App\Modules\Accounts\Http\Middleware\RequireIfMatch;
+use App\Modules\Accounts\Listeners\MoveWaitShortened;
+use App\Modules\Accounts\Models\DataRightsRequest;
+use App\Modules\Accounts\Models\LegalHold;
+use App\Modules\Accounts\Models\PhoneChangeRequest;
+use App\Modules\Accounts\Policies\DataRightsRequestPolicy;
+use App\Modules\Accounts\Policies\LegalHoldPolicy;
+use App\Modules\Accounts\Policies\PhoneChangeRequestPolicy;
+use App\Modules\Accounts\Settings\DeletionWaitWithinSecurityLog;
+use App\Modules\Accounts\Settings\ExportLinkWithinRetention;
 use App\Modules\Accounts\Support\AccountsSignInGates;
+use App\Modules\Accounts\Support\AccountWayBack;
+use App\Modules\Accounts\Support\PatientDisplayNames;
+use App\Modules\Accounts\Support\PersonAccess;
+use App\Modules\Accounts\Support\PersonFacts;
+use App\Modules\Accounts\Support\PersonPicker;
+use App\Modules\Accounts\Support\PrivacyFilter;
+use App\Modules\Accounts\Support\Sections\CaregiverSection;
+use App\Modules\Accounts\Support\Sections\ConsentSection;
+use App\Modules\Accounts\Support\Sections\FamilySection;
+use App\Modules\Accounts\Support\Sections\ProfileSection;
+use App\Modules\Accounts\Support\Sections\RequestsSection;
+use App\Modules\Accounts\Support\Sections\SecuritySection;
+use App\Modules\Accounts\Support\SwitchedOff;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -22,11 +62,51 @@ final class AccountsServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(SignInGates::class, AccountsSignInGates::class);
+        // plan-WP-08 decision 3: one class decides who may touch whose data, memoised for the request only. scoped(),
+        // never singleton(), for PersonAccess and the two Core resolvers it answers, so no answer outlives its request
+        // or job (BasePolicy takes the resolver from the container on every call).
+        $this->app->scoped(PersonAccess::class);
+        $this->app->scoped(ActingForResolver::class, fn (Application $app): PersonAccess => $app->make(PersonAccess::class));
+        $this->app->scoped(ShareResolver::class, fn (Application $app): PersonAccess => $app->make(PersonAccess::class));
+        // plan-WP-08 decision 51 (CR-28): who is switched off, for every module that acts for a person; and decision 3, the
+        // plain facts of a person for the modules that may not use our models.
+        $this->app->bind(SwitchedOffPeople::class, SwitchedOff::class);
+        $this->app->bind(WayBack::class, AccountWayBack::class);
+        $this->app->scoped(PersonFacts::class);
+        // plan-WP-08 decision 2: the picked person of the patient website, for the bar and the home picker only.
+        $this->app->bind(PickedPerson::class, PersonPicker::class);
+        // Review RW8AF, F1: the lock of an account ends the invitations it has sent.
+        $this->app->bind(SentInvitations::class, EndSentInvitations::class);
+        // plan-WP-08 decision 47: an export link never outlives its file; decision 51: the security log covers a deletion's wait.
+        $this->app->tag([ExportLinkWithinRetention::class, DeletionWaitWithinSecurityLog::class], SettingsService::CROSS_CHECKS);
+        // WP-08 group C (consent), plan-WP-08 decision 24: withdrawing the required tick opens a deletion request, or
+        // leaves the open one as it is, in the same transaction; giving it back takes back only what a withdrawal opened.
+        $this->app->bind(DeletionOnWithdrawal::class, DeletionOfWithdrawal::class);
+        // WP-08 group D1 (rights), plan-WP-08 decisions 30 and 31: what the platform holds about a person, part by part.
+        $this->app->tag([
+            CaregiverSection::class, ConsentSection::class, FamilySection::class, ProfileSection::class, RequestsSection::class, SecuritySection::class,
+        ], PersonDataRegistry::SECTIONS);
+
+        // Group B (access), plan-WP-08 decision 45: the names of patient accounts, for Core's display-name contracts.
+        $this->app->singleton(PatientDisplayNames::class);
+        $this->app->tag([PatientDisplayNames::class], DisplayNamesForKind::TAG);
     }
 
     public function boot(): void
     {
         $this->app->make(Router::class)->aliasMiddleware('consent-current', EnsureConsentCurrent::class);
+        // plan-WP-08 decision 8: the 428 of a versioned write sent without If-Match (three API routes only).
+        $this->app->make(Router::class)->aliasMiddleware('if-match', RequireIfMatch::class);
+        // plan-WP-08 decisions 2, 4 and 40: `{person}` is bound only through PersonAccess, under the scope the route names.
+        $this->app->make(Router::class)->aliasMiddleware('person', BindPerson::class);
+
+        // WP-08 group D1 (rights): who reaches a request of the data rights queue (decision 35), and who holds (decision 34).
+        Gate::policy(DataRightsRequest::class, DataRightsRequestPolicy::class);
+        Gate::policy(LegalHold::class, LegalHoldPolicy::class);
+        // Group B (access), plan-WP-08 decision 18: every module's list of a person's items asks this, `->withoutHiddenFor($viewer, $personId)`.
+        PrivacyFilter::registerScope();
+        // Review RW8D2, L-6: a wait of a number move under a day is told to every admin.
+        Event::listen(SettingChanged::class, MoveWaitShortened::class);
 
         if ($this->app->routesAreCached()) {
             return;
@@ -34,5 +114,8 @@ final class AccountsServiceProvider extends ServiceProvider
 
         Route::middleware('web')->group(__DIR__.'/routes/web.php');
         Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/api.php');
+        // plan-WP-08 group D2: the admin pages of the module (web routes; there is no admin API) and the policy of a number move.
+        Gate::policy(PhoneChangeRequest::class, PhoneChangeRequestPolicy::class);
+        Route::middleware('web')->group(__DIR__.'/routes/admin.php');
     }
 }

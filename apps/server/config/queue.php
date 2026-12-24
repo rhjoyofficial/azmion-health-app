@@ -73,6 +73,17 @@ return [
             'after_commit' => false,
         ],
 
+        // The same Redis as `redis`, for the worker of the queue `reports` only (config/horizon.php): an export may take 300
+        // seconds, and a retry_after below that would hand a running export to a second worker (plan-WP-08 decision 30).
+        'redis-reports' => [
+            'driver' => 'redis',
+            'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
+            'queue' => 'reports',
+            'retry_after' => 330,
+            'block_for' => null,
+            'after_commit' => false,
+        ],
+
         'deferred' => [
             'driver' => 'deferred',
         ],

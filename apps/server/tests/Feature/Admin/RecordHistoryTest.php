@@ -34,6 +34,15 @@ const RECORD_HISTORY_ACTIONS = [
         'account.locked', 'account.frozen_by_link', 'account.unlocked', 'account.last_admin_frozen',
         'auth.signed_in', 'pin.changed', 'pin.reset', 'pin.set', 'device_session.signed_out_others',
         'user.two_factor_required_changed', 'support.task_queued',
+        // WP-08: a patient account, and what a look-up writes on the staff account that made it.
+        'account.registered', 'account.signed_out_all', 'identity.nid_limit_hit',
+        'patient_lookup.searched', 'patient_lookup.history_read', 'patient_lookup.alert_sent', 'consent_log.searched',
+    ],
+    'data_rights_requests' => [
+        'data_request.created', 'data_request.assigned', 'data_request.updated', 'data_request.cancelled',
+        'export.retried', 'export.failed', 'export.downloaded', 'export.ended',
+        'deletion.accepted', 'deletion.accept_undone', 'deletion.kept', 'deletion.confirmed_by_person',
+        'deletion.last_notice_sent', 'deletion.last_notice_void', 'deletion.stopped', 'deletion.resumed', 'deletion.erased',
     ],
     'staff_profiles' => ['staff.profile_changed', 'staff.bmdc_changed'],
     'rule_sets' => [
@@ -104,7 +113,7 @@ function recordHistoryAuditedActions(): array
         }
         preg_match_all('/->audit\(\s*([^,]+?),/s', (string) file_get_contents($file->getPathname()), $calls);
         foreach ($calls[1] as $argument) {
-            preg_match_all("/'((?:role|staff|rule_set|area|areas|cms)\.[a-z_]+)'/", $argument, $literals);
+            preg_match_all("/'((?:role|staff|rule_set|area|areas|cms|account|data_request|deletion|export)\.[a-z_]+)'/", $argument, $literals);
             foreach ($literals[1] as $action) {
                 // A CMS picture is written on its file row (decision 42a), not on the entry: not a history subject.
                 if (! str_starts_with($action, 'cms.image_')) {
@@ -121,9 +130,11 @@ function recordHistoryAuditedActions(): array
 
 it('has one history route per record type, each behind the read right of its record (decision 48)', function (): void {
     expect(recordHistoryRouteKeys())->toBe([
+        'admin/accounts/lookups/{lookup}/history' => ['accounts.patient_lookup'],
         'admin/areas/{area}/history' => ['admin.areas.manage'],
         'admin/brand/history' => ['admin.brand.set'],
         'admin/cms/entries/{entry}/history' => ['admin.web_pages.edit'],
+        'admin/data-requests/{req}/history' => ['accounts.data_rights.process'],
         'admin/roles/{adminRole}/history' => ['foundation.roles.manage'],
         'admin/rule-data/critical-values/{set}/history' => ['admin.clinical_rules.read'],
         'admin/rule-data/danger-signs/{set}/history' => ['admin.clinical_rules.read'],
@@ -306,5 +317,5 @@ it('lists every action the code writes on these records, so a new one cannot mis
     $listed = array_merge(...array_values(RECORD_HISTORY_ACTIONS));
 
     expect(array_values(array_diff(recordHistoryAuditedActions(), $listed)))->toBe([])
-        ->and(recordHistoryAuditedActions())->toContain('role.permissions_changed', 'staff.invited', 'area.updated', 'cms.unpublished');
+        ->and(recordHistoryAuditedActions())->toContain('role.permissions_changed', 'staff.invited', 'area.updated', 'cms.unpublished', 'account.registered', 'deletion.accepted');
 });

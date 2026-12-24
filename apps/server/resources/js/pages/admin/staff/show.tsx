@@ -8,14 +8,18 @@
 // When the target holds or ever held ADM the reset and the phone change only send a request: another admin
 // approves it from their own session (the card "Waiting for a second admin", WP-09 security
 // review FIX-1). Every write asks for a reason; the server checks every rule again and refuses
-// one's own account.
+// one's own account. The name and title form and the BMDC form are each one snapshot with the
+// profile version they were filled from (kit/data/versioned-form): every write here keeps the page,
+// so a newer profile may arrive under them.
 import { Link } from '@inertiajs/react';
 import { History, KeyRound, Lock, LockOpen, Phone, Save } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { router } from '@inertiajs/react';
+import type { Page } from '@inertiajs/core';
 import { Button } from '@/kit/actions/button';
 import { keepUnlessStale } from '@/kit/data/stale-write';
+import { ChangedElsewhere, useVersionedForm } from '@/kit/data/versioned-form';
 import { Badge } from '@/kit/display/badge';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
@@ -41,6 +45,30 @@ type Pending =
 
 const emptyPhone: Phone = { value: null, text: '' };
 
+type Profile = StaffShowPageProps['profile'];
+type Names = { displayName: string; title: string };
+
+const namesOf = (profile: Profile) => ({
+    version: profile.version,
+    values: {
+        displayName: profile.displayName,
+        title: profile.title ?? '',
+    },
+});
+const sameNames = (a: Names, b: Names) =>
+    a.displayName.trim() === b.displayName.trim() &&
+    a.title.trim() === b.title.trim();
+
+const bmdcOf = (profile: Profile) => ({
+    version: profile.version,
+    values: profile.bmdcNumber ?? '',
+});
+const sameBmdc = (a: string, b: string) => a.trim() === b.trim();
+
+/** The profile of the page a write came back with. */
+const profileOf = (page: Page): Profile =>
+    (page.props as unknown as StaffShowPageProps).profile;
+
 export default function StaffShow({
     profile,
     roles,
@@ -54,9 +82,10 @@ export default function StaffShow({
     const { t, locale } = useI18n();
     const format = useFormat();
     const { run, dialog } = useAdminRun();
-    const [displayName, setDisplayName] = useState(profile.displayName);
-    const [title, setTitle] = useState(profile.title ?? '');
-    const [bmdc, setBmdc] = useState(profile.bmdcNumber ?? '');
+    const names = useVersionedForm(namesOf(profile), sameNames);
+    const { displayName, title } = names.typed;
+    const bmdcForm = useVersionedForm(bmdcOf(profile), sameBmdc);
+    const bmdc = bmdcForm.typed;
     const [phoneOpen, setPhoneOpen] = useState(false);
     const [phone, setPhone] = useState<Phone>(emptyPhone);
     const [phoneAgain, setPhoneAgain] = useState<Phone>(emptyPhone);
@@ -105,12 +134,17 @@ export default function StaffShow({
                     data: {
                         displayName: displayName.trim(),
                         title: title.trim(),
-                        version: profile.version,
+                        // The version these values were typed on, never a newer one.
+                        version: names.version,
                         reason,
                     },
                     preserveScroll: true,
                     preserveState: keepUnlessStale,
                     ...callbacks,
+                    onSuccess: (page) => {
+                        close();
+                        names.saved(namesOf(profileOf(page)), names.typed);
+                    },
                 });
 
                 return;
@@ -121,11 +155,17 @@ export default function StaffShow({
                         url: actions.setBmdc ?? '',
                         data: {
                             bmdcNumber: bmdc.trim(),
-                            version: profile.version,
+                            version: bmdcForm.version,
                             reason,
                         },
                     },
-                    callbacks,
+                    {
+                        ...callbacks,
+                        onSuccess: (page) => {
+                            close();
+                            bmdcForm.saved(bmdcOf(profileOf(page)), bmdc);
+                        },
+                    },
                 );
 
                 return;
@@ -332,6 +372,9 @@ export default function StaffShow({
                         ) : null
                     }
                 >
+                    {names.outdated ? (
+                        <ChangedElsewhere onReload={names.refill} />
+                    ) : null}
                     <FormField label={t('admin_staff.field.name')}>
                         {(control) => (
                             <TextInput
@@ -339,7 +382,10 @@ export default function StaffShow({
                                 maxLength={80}
                                 value={displayName}
                                 onChange={(event) =>
-                                    setDisplayName(event.target.value)
+                                    names.setTyped((current) => ({
+                                        ...current,
+                                        displayName: event.target.value,
+                                    }))
                                 }
                             />
                         )}
@@ -351,7 +397,10 @@ export default function StaffShow({
                                 maxLength={80}
                                 value={title}
                                 onChange={(event) =>
-                                    setTitle(event.target.value)
+                                    names.setTyped((current) => ({
+                                        ...current,
+                                        title: event.target.value,
+                                    }))
                                 }
                             />
                         )}
@@ -359,11 +408,7 @@ export default function StaffShow({
                     <Button
                         icon={Save}
                         className="self-start"
-                        disabled={
-                            displayName.trim() === '' ||
-                            (displayName === profile.displayName &&
-                                title === (profile.title ?? ''))
-                        }
+                        disabled={displayName.trim() === '' || !names.touched}
                         onClick={() => setPending({ kind: 'profile' })}
                     >
                         {t('admin_staff.profile.save')}
@@ -522,6 +567,9 @@ export default function StaffShow({
                 ) : null}
                 {actions.setBmdc ? (
                     <AdminCard title={t('admin_staff.bmdc.title')}>
+                        {bmdcForm.outdated ? (
+                            <ChangedElsewhere onReload={bmdcForm.refill} />
+                        ) : null}
                         <FormField
                             label={t('admin_staff.bmdc.title')}
                             hint={t('admin_staff.bmdc.hint')}
@@ -533,7 +581,7 @@ export default function StaffShow({
                                     autoCapitalize="characters"
                                     value={bmdc}
                                     onChange={(event) =>
-                                        setBmdc(
+                                        bmdcForm.setTyped(
                                             event.target.value.toUpperCase(),
                                         )
                                     }
@@ -543,7 +591,7 @@ export default function StaffShow({
                         <Button
                             icon={Save}
                             className="self-start"
-                            disabled={bmdc === (profile.bmdcNumber ?? '')}
+                            disabled={!bmdcForm.touched}
                             onClick={() => setPending({ kind: 'bmdc' })}
                         >
                             {t('admin_staff.bmdc.save')}

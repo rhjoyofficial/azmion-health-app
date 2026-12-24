@@ -56,7 +56,7 @@ function codesLimitSetting(string $key, mixed $value): void
     app(SettingsService::class)->forget([$key]);
 }
 
-it('registers all 15 limiters (spec/03 8.3 and media), each read from its rate_limits setting', function (string $name, array $expected): void {
+it('registers all 19 limiters (spec/03 8.3, media and the four of WP-08), each read from its rate_limits setting', function (string $name, array $expected): void {
     $limits = codesLimitsFor($name, codesLimitRequest(headers: ['X-Device-Id' => 'install-1'], input: ['phone' => '01712345678']));
 
     expect(array_map(fn (Limit $l): array => [$l->maxAttempts, $l->decaySeconds], $limits))->toBe($expected);
@@ -76,7 +76,22 @@ it('registers all 15 limiters (spec/03 8.3 and media), each read from its rate_l
     'webhooks' => ['webhooks', [[300, 60]]],
     'exports' => ['exports', [[5, 86400]]],
     'media (pictures, per IP; plan-WP-09 decision 28)' => ['media', [[1200, 60]]],
+    // plan-WP-08 decision 41: per inviter, per account and per staff user (the caller key).
+    'invites (per inviter; plan-WP-08)' => ['invites', [[10, 86400]]],
+    'nid_save (per account; plan-WP-08)' => ['nid_save', [[3, 86400]]],
+    'patient_lookup (per staff user; plan-WP-08)' => ['patient_lookup', [[30, 3600]]],
+    // invite_sms is an object counted only by hitPhone in the Action; a route that named it would fail closed.
+    'invite_sms (no route carries it: one try a minute; plan-WP-08)' => ['invite_sms', [[1, 60]]],
 ]);
+
+it('counts invitation SMS per invitee phone through hitPhone, apart from the sign-in code budget (plan-WP-08 decision 14)', function (): void {
+    $hash = BlindIndex::of(BlindIndex::PHONE, '+8801712345678');
+
+    expect(RateLimits::hitPhone('invite_sms', 'per_phone', $hash))->toBeNull()
+        ->and(RateLimits::hitPhone('invite_sms', 'per_phone', $hash))->toBeInt()->toBeGreaterThan(3600)->toBeLessThanOrEqual(86400)
+        ->and(RateLimits::hitPhone('otp_send', 'per_phone', $hash))->toBeNull()
+        ->and(RateLimits::hitPhone('invite_sms', 'per_phone', BlindIndex::of(BlindIndex::PHONE, '+8801812345678')))->toBeNull();
+});
 
 it('reads the per-IP count of the sign-in limiters from their own per_ip member, never the per-account one (B-A5)', function (string $name, string $main, array $mainPair): void {
     $request = codesLimitRequest('203.0.113.7', ['phone' => '01712345678', 'ticket' => codesLimitTicket('a')]);
@@ -100,8 +115,9 @@ it('reads the per-IP count of the sign-in limiters from their own per_ip member,
     'two_factor' => ['two_factor', 'per_account', [5, 5]],
 ]);
 
-it('names exactly the 15 limiters of the settings catalogue', function (): void {
-    expect(RateLimits::LIMITERS)->toHaveCount(15)
+it('names exactly the 19 limiters of the settings catalogue', function (): void {
+    // plan-WP-08 decision 41: invites, invite_sms, nid_save and patient_lookup take the 15 of main to 19.
+    expect(RateLimits::LIMITERS)->toHaveCount(19)
         ->and(RateLimits::LIMITERS)->toBe(RateLimitShape::LIMITERS);
 });
 

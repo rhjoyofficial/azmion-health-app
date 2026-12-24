@@ -80,3 +80,15 @@ it('the link page is no-store and the token reaches no audit row and no prop but
         ->and($answer->viewData('page')['props']['actions']['confirm'])->toBe("/freeze/{$token}");
     expect(User::query()->find($user->id)?->status)->toBe('active');
 });
+
+it('sends no referrer with any of its three answers, as the token is in the address (review RW8D2, L-3)', function (): void {
+    [, $token] = freezeLinkAfterMove();
+
+    $answers = ['confirm' => $this->get("/freeze/{$token}"), 'done' => $this->post("/freeze/{$token}"), 'invalid' => $this->post("/freeze/{$token}"), 'gone' => $this->get("/freeze/{$token}")];
+
+    foreach ($answers as $answer) {
+        $answer->assertOk()->assertHeader('Referrer-Policy', 'no-referrer');
+    }
+    expect(array_map(fn ($answer) => $answer->viewData('page')['props']['state'], $answers))
+        ->toBe(['confirm' => 'confirm', 'done' => 'done', 'invalid' => 'invalid', 'gone' => 'invalid']);
+});

@@ -7,6 +7,10 @@
 // apps: text nodes only. Delete image (decision 44, WP-09 step 4 F-C2): only for a picture the
 // server sent a link for (`imageDeleteUrls`, or the `deleteUrl` of an upload on this page), with a
 // reason; a refusal (image_in_use) stays in the dialog, a picture taken back shows words.
+// Every write here keeps the page, so a newer version (someone else's, or one made by Restore) can
+// arrive under the editor. The text with the version it is based on, and the order with the row
+// version, are therefore one snapshot each (kit/data/versioned-form). A long text is not thrown
+// away when it is outdated: it stays to be copied, and saving waits until the fresh values are loaded.
 import { Link, router, usePage } from '@inertiajs/react';
 import { History, ImageOff, Save } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -14,6 +18,8 @@ import { Button } from '@/kit/actions/button';
 import { CmsBlockEditor } from '@/kit/content/cms-block-editor';
 import type { CmsImageBlock } from '@/kit/content/cms-block-editor';
 import { CmsBlocks } from '@/kit/content/cms-blocks';
+import { ChangedElsewhere, useVersionedForm } from '@/kit/data/versioned-form';
+import type { Versioned } from '@/kit/data/versioned-form';
 import { Badge } from '@/kit/display/badge';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
@@ -30,6 +36,45 @@ import type { CmsBlock, CmsEditPageProps, CmsKind } from '@/types/admin-pages';
 const ORDERED_KINDS: CmsKind[] = ['service', 'faq', 'legal'];
 
 const REASON = { minLength: 1, maxLength: 500 };
+
+type CmsText = {
+    title: string;
+    summary: string;
+    blocks: CmsBlock[];
+    seoTitle: string;
+    seoDescription: string;
+};
+
+/** The text of the newest version with its number: what the editor starts from. */
+function textOf(draft: CmsEditPageProps['draft']): Versioned<CmsText> {
+    return {
+        version: draft.versionNo,
+        values: {
+            title: draft.title,
+            summary: draft.summary ?? '',
+            blocks: draft.blocks,
+            seoTitle: draft.seo.title ?? '',
+            seoDescription: draft.seo.description ?? '',
+        },
+    };
+}
+
+/** Without the display link of a picture: the server makes it anew and never stores it. */
+const storedBlocks = (blocks: CmsBlock[]) =>
+    JSON.stringify(
+        blocks.map((block) =>
+            block.type === 'image' ? { ...block, url: null } : block,
+        ),
+    );
+
+const sameText = (a: CmsText, b: CmsText) =>
+    a.title.trim() === b.title.trim() &&
+    a.summary.trim() === b.summary.trim() &&
+    a.seoTitle.trim() === b.seoTitle.trim() &&
+    a.seoDescription.trim() === b.seoDescription.trim() &&
+    storedBlocks(a.blocks) === storedBlocks(b.blocks);
+
+const sameOrder = (a: string, b: string) => a.trim() === b.trim();
 
 export default function CmsEdit({
     entry,
@@ -49,15 +94,16 @@ export default function CmsEdit({
     const previewId = useId();
     const scheduleId = useId();
 
-    const [title, setTitle] = useState(draft.title);
-    const [summary, setSummary] = useState(draft.summary ?? '');
-    const [blocks, setBlocks] = useState<CmsBlock[]>(draft.blocks);
-    const [seoTitle, setSeoTitle] = useState(draft.seo.title ?? '');
-    const [seoDescription, setSeoDescription] = useState(
-        draft.seo.description ?? '',
-    );
+    const text = useVersionedForm(textOf(draft), sameText);
+    const { title, summary, blocks, seoTitle, seoDescription } = text.typed;
+    const setText = (change: Partial<CmsText>) =>
+        text.setTyped((current) => ({ ...current, ...change }));
     const [scheduleAt, setScheduleAt] = useState('');
-    const [sort, setSort] = useState(String(entry.sort));
+    const order = useVersionedForm(
+        { version: entry.version, values: String(entry.sort) },
+        sameOrder,
+    );
+    const sort = order.typed;
     const [busy, setBusy] = useState(false);
     const [legalDialog, setLegalDialog] = useState(false);
     // Delete links of pictures uploaded on this page, and the pictures taken back since it loaded.
@@ -97,9 +143,20 @@ export default function CmsEdit({
                             ? null
                             : seoDescription.trim(),
                 },
-                basedOnVersion: draft.versionNo,
+                // The version this text was typed on, never a newer one.
+                basedOnVersion: text.version,
             },
-            { preserveScroll: true, ...busyOptions },
+            {
+                preserveScroll: true,
+                ...busyOptions,
+                onSuccess: (page) =>
+                    text.saved(
+                        textOf(
+                            (page.props as unknown as CmsEditPageProps).draft,
+                        ),
+                        text.typed,
+                    ),
+            },
         );
     };
 
@@ -158,13 +215,14 @@ export default function CmsEdit({
             {
                 onSuccess: () => {
                     setTakenBack((current) => new Set(current).add(fileId));
-                    setBlocks((current) =>
-                        current.map((block) =>
+                    text.setTyped((current) => ({
+                        ...current,
+                        blocks: current.blocks.map((block) =>
                             block.type === 'image' && block.fileId === fileId
                                 ? { ...block, url: null }
                                 : block,
                         ),
-                    );
+                    }));
                     setToDelete(null);
                 },
                 onError: (errors) =>
@@ -241,6 +299,9 @@ export default function CmsEdit({
                             n: draft.versionNo,
                         })}
                     >
+                        {text.outdated ? (
+                            <ChangedElsewhere onReload={text.refill} />
+                        ) : null}
                         <FormField
                             label={t('admin_cms.edit.title')}
                             error={pageErrors.title}
@@ -253,7 +314,7 @@ export default function CmsEdit({
                                     lang={entry.locale}
                                     value={title}
                                     onChange={(event) =>
-                                        setTitle(event.target.value)
+                                        setText({ title: event.target.value })
                                     }
                                 />
                             )}
@@ -271,14 +332,14 @@ export default function CmsEdit({
                                     lang={entry.locale}
                                     value={summary}
                                     onChange={(event) =>
-                                        setSummary(event.target.value)
+                                        setText({ summary: event.target.value })
                                     }
                                 />
                             )}
                         </FormField>
                         <CmsBlockEditor
                             blocks={blocks}
-                            onChange={setBlocks}
+                            onChange={(next) => setText({ blocks: next })}
                             uploadUrl={actions.uploadImage}
                             onImageUploaded={(fileId, deleteUrl) =>
                                 setUploadedDeletes((current) => ({
@@ -298,7 +359,9 @@ export default function CmsEdit({
                                     maxLength={70}
                                     value={seoTitle}
                                     onChange={(event) =>
-                                        setSeoTitle(event.target.value)
+                                        setText({
+                                            seoTitle: event.target.value,
+                                        })
                                     }
                                 />
                             )}
@@ -314,7 +377,9 @@ export default function CmsEdit({
                                     maxLength={160}
                                     value={seoDescription}
                                     onChange={(event) =>
-                                        setSeoDescription(event.target.value)
+                                        setText({
+                                            seoDescription: event.target.value,
+                                        })
                                     }
                                 />
                             )}
@@ -323,7 +388,7 @@ export default function CmsEdit({
                             icon={Save}
                             className="self-start"
                             loading={busy}
-                            disabled={title.trim() === ''}
+                            disabled={title.trim() === '' || text.outdated}
                             onClick={saveDraft}
                         >
                             {t('admin_cms.save_draft')}
@@ -489,6 +554,9 @@ export default function CmsEdit({
 
                     {ORDERED_KINDS.includes(entry.kind) ? (
                         <AdminCard title={t('admin_cms.order.label')}>
+                            {order.outdated ? (
+                                <ChangedElsewhere onReload={order.refill} />
+                            ) : null}
                             <FormField
                                 label={t('admin_cms.order.label')}
                                 hint={t('admin_cms.order.help')}
@@ -505,7 +573,7 @@ export default function CmsEdit({
                                         maxLength={4}
                                         value={sort}
                                         onChange={(event) =>
-                                            setSort(event.target.value)
+                                            order.setTyped(event.target.value)
                                         }
                                     />
                                 )}
@@ -513,15 +581,35 @@ export default function CmsEdit({
                             <Button
                                 variant="secondary"
                                 className="self-start"
-                                disabled={!sortValid}
+                                disabled={!sortValid || order.outdated}
                                 onClick={() =>
                                     router.visit(actions.order, {
                                         method: 'patch',
                                         data: {
                                             sort: sortValue,
-                                            version: entry.version,
+                                            version: order.version,
                                         },
                                         preserveScroll: true,
+                                        // The text beside it is not saved by this: keep it, also
+                                        // after a stale answer (both forms are versioned).
+                                        preserveState: true,
+                                        onSuccess: (page) => {
+                                            const stored = (
+                                                page.props as Partial<CmsEditPageProps>
+                                            ).entry;
+
+                                            if (stored) {
+                                                order.saved(
+                                                    {
+                                                        version: stored.version,
+                                                        values: String(
+                                                            stored.sort,
+                                                        ),
+                                                    },
+                                                    sort,
+                                                );
+                                            }
+                                        },
                                     })
                                 }
                             >

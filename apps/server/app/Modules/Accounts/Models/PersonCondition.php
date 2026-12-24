@@ -49,4 +49,13 @@ final class PersonCondition extends Model
     {
         return $this->belongsTo(User::class, 'recorded_by');
     }
+
+    /**
+     * Written by a person or their family, not in a consult (plan-WP-08 decision 9). The table has no `source` column:
+     * a row of a consult, or of a doctor's or staff login, is the clinical record's and read-only on patient screens.
+     */
+    public function isFromPatient(): bool
+    {
+        return $this->consult_id === null && $this->recorder?->account_kind === 'patient';
+    }
 }

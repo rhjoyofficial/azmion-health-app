@@ -218,7 +218,8 @@ describe('auth_events (decision 12, R26)', function (): void {
     it('accepts every security event', function (string $event): void {
         schemaAccepts(fn () => signInEvent(['event' => $event, 'factor' => null]));
     })->with(['pin_failed', 'totp_failed', 'recovery_failed', 'pin_locked', 'pin_reset', 'two_step_off', 'two_step_on',
-        'new_device', 'device_revoked', 'phone_changed', 'account_locked', 'code_voided', 'pin_ok', 'second_step_ok']);
+        'new_device', 'device_revoked', 'phone_changed', 'account_locked', 'code_voided', 'pin_ok', 'second_step_ok',
+        'frozen_by_link', 'frozen_by_admin', 'number_returned']);
 
     it('refuses unknown events and factors', function (): void {
         schemaRefuses(fn () => signInEvent(['event' => 'login_failed']), 'auth_events_event_check');

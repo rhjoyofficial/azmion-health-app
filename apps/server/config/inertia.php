@@ -24,6 +24,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Browser history
+    |--------------------------------------------------------------------------
+    |
+    | Inertia keeps the props of every page in the history of the browser. They
+    | are stored encrypted, and a sign-out or the sign-in page throws the key
+    | away, so the Back button on a shared PC shows nothing (WP-08, RW8E2 H3).
+    | The browser can only do this over https or on localhost.
+    |
+    */
+
+    'history' => [
+        'encrypt' => true,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Pages
     |--------------------------------------------------------------------------
     |

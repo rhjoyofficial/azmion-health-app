@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Foundation\Actions;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Auth\Contracts\SentInvitations;
 use App\Models\User;
 use App\Modules\Foundation\Support\ActiveAdmins;
 use App\Modules\Foundation\Support\AuthProblem;
@@ -33,6 +34,7 @@ final class LockAccount
         private readonly DeviceSessionRevoker $revoker,
         private readonly AuditLogger $audit,
         private readonly ConsumeTicket $tickets,
+        private readonly SentInvitations $invitations,
     ) {}
 
     /** @throws AuthProblem not_found, cannot_lock_self, last_admin */
@@ -114,12 +116,15 @@ final class LockAccount
 
     private function lockNow(User $target, string $reason, ?string $by, string $action): null
     {
+        // `closed_at` stays as it is: an account that waits for its deletion is still that after the unlock (CR-28).
         $before = (string) DB::table('users')->where('id', $target->id)->value('status');
         DB::update("UPDATE users SET status = 'locked', updated_at = now() WHERE id = ?", [$target->id]);
         // Every open ticket that acts on the account is spent with the lock (round 5 follow-up): a forgot-PIN or sign-in
         // ticket won before it must not act after it, nor after an unlock. The freeze link stays (ConsumeTicket::voidAll).
         // The tickets before the device rows: the lock order of ConfirmPhoneChange.
         $this->tickets->voidAll($target->id);
+        // And every invitation it has sent: one from a stolen phone must not wait for the unlock (WP-08 review RW8AF, F1).
+        $this->invitations->endAll($target->id, SentInvitations::ACCOUNT_LOCKED);
         $revoked = $this->revoker->revokeAll($target->id, null, $by);
         $this->lock->event($target->id, 'account_locked', null);
         $this->audit->audit($action, $target, ['status' => $before], ['status' => 'locked', 'devices_signed_out_count' => count($revoked)], $reason);

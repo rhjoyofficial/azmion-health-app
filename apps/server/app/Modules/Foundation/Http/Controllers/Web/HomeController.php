@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Foundation\Http\Controllers\Web;
 
+use App\Core\Auth\Contracts\PickedPerson;
 use App\Core\Ui\SharedUiProps;
 use App\Models\User;
 use App\Modules\Foundation\Models\Role;
@@ -15,9 +16,15 @@ use Inertia\Response;
 /** The surface homes (plan-WP-07 route table): placeholders until their WPs, AD-03 role picker on the admin home. */
 final class HomeController
 {
-    public function patient(): Response
+    public function patient(Request $request): Response
     {
-        return Inertia::render('patient/home', ['comingIn' => (string) __('auth.home.signed_in')]);
+        $user = $request->user();
+
+        return Inertia::render('patient/home', [
+            'comingIn' => (string) __('auth.home.signed_in'),
+            // plan-WP-08 decision 2 (PA-17): bound by Accounts, which this module may not name.
+            'picker' => $user instanceof User && app()->bound(PickedPerson::class) ? app(PickedPerson::class)->picker($request, $user) : null,
+        ]);
     }
 
     public function console(): Response

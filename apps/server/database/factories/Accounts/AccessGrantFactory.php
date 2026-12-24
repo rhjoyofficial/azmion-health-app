@@ -30,6 +30,8 @@ final class AccessGrantFactory extends Factory
             'scope' => 'profile',
             'valid_from' => CarbonImmutable::now(),
             'granted_by' => User::factory(),
+            // plan-WP-08 decision 17: a doctor grantee is a doctor share; a user grantee a family share unless stated.
+            'source' => fn (array $attributes): string => $attributes['grantee_type'] === 'doctor' ? 'doctor_share' : 'family_share',
         ];
     }
 

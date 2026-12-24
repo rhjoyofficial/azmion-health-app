@@ -51,6 +51,51 @@ describe('Button', () => {
         expect(click).not.toHaveBeenCalled();
     });
 
+    it('keeps its own name while it is busy, so a screen reader still says which button it is', async () => {
+        const { container, rerender } = renderKit(
+            <Button icon={Plus}>Save</Button>,
+        );
+        const button = screen.getByRole('button', { name: 'Save' });
+
+        rerender(
+            <Button icon={Plus} loading>
+                Save
+            </Button>,
+        );
+
+        expect(screen.getByRole('button', { name: 'Save' })).toBe(button);
+        expect(button).toHaveAttribute('aria-busy', 'true');
+        await expectNoAxeViolations(container);
+
+        rerender(<Button icon={Plus}>Save</Button>);
+
+        expect(screen.getByRole('button', { name: 'Save' })).toBe(button);
+    });
+
+    it('keeps the name its user gave it (aria-label) while it is busy', () => {
+        renderKit(
+            <Button loading aria-label="Save the profile">
+                Save
+            </Button>,
+        );
+
+        expect(
+            screen.getByRole('button', { name: 'Save the profile' }),
+        ).toHaveAttribute('aria-busy', 'true');
+    });
+
+    it('two busy buttons each keep their own name', () => {
+        renderKit(
+            <>
+                <Button loading>Save</Button>
+                <Button loading>Send</Button>
+            </>,
+        );
+
+        expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+    });
+
     it('small size is the dense variant', () => {
         renderKit(<Button size="sm">Edit</Button>);
 

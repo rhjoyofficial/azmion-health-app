@@ -735,12 +735,611 @@ export type CmsImageUploadAnswer = {
     deleteUrl: string;
 };
 
+// ---------------------------------------------------------------- Accounts (WP-08; plan-WP-08 step 1, the lead)
+// The nine WP-08 admin pages (plan-WP-08 Files, Web; Interfaces 7). The rules at the top of this file hold.
+// Health data stands on one page only: `admin/data-rights/show` (AD-23) carries the blood group of a correction
+// (`correction.bloodGroup`) and what the patient wrote (`request.details`, which may name an allergy or a condition);
+// opening it writes an access_logs row (decision 35). No other page here carries any.
+// Every write takes a written reason. When a write needs a fresh step-up, the server answers the Inertia visit with a
+// 303 back to the page and the problem step_up_required flashed (shared prop `problem`), and the shared admin prompts
+// open the dialog (403 step_up_required is the answer to a JSON caller only).
+// ASSUMPTION (accepted 22 Dec): that is why these pages carry no `write` rules of their own.
+
+/** A patient relationship (plan-WP-08 decision 13). */
+export type FamilyRelationship =
+    | 'son'
+    | 'daughter'
+    | 'father'
+    | 'mother'
+    | 'grandparent'
+    | 'grandchild'
+    | 'spouse'
+    | 'sibling'
+    | 'other';
+
+/** One family group of a looked-up account, read-only (decision 36, R26): names, roles, relationships, dates. */
+export type LookedUpFamily = {
+    groupId: string;
+    name: string;
+    members: {
+        /** The id the staff forms ask for (a legal hold, the consent log), shown as text to copy. */
+        personId: string;
+        name: string;
+        role: 'holder' | 'adult' | 'dependant';
+        relationship: FamilyRelationship | null;
+        joinedAt: IsoTime;
+    }[];
+};
+
+/**
+ * The one patient account an exact phone found (decision 36). The search reads patient accounts only: a number held by
+ * a doctor, partner or staff account, or by nobody, answers exactly like no match.
+ */
+/**
+ * What the lock of an account is. `staff`: staff locked it, and an unlock only opens it. `left_number`: it is locked for the
+ * holder of a number it left (decision 37, the way back), by the link that number got after the move or by an admin. Say
+ * this beside the unlock button: unlocking says that the number the account has NOW is the owner's, it ends the way back, and
+ * the next sign-in needs a new PIN.
+ */
+export type AccountLock = {
+    for: 'staff' | 'left_number';
+    /** Null for `staff`, and when the event is no longer kept. */
+    by: 'link' | 'admin' | null;
+    at: IsoTime | null;
+};
+
+export type LookedUpAccount = {
+    userId: string;
+    /** The person of this login, never the user id: what the staff forms ask for, shown as text to copy. */
+    personId: string;
+    name: string;
+    phoneMasked: string;
+    kind: 'patient';
+    status: 'active' | 'locked' | 'closed' | 'erased';
+    createdAt: IsoTime;
+    lastSignInAt: IsoTime | null;
+    /**
+     * A switched-off account (CR-28): the last day on which the person may come back, the same moment as
+     * `switchedOff.eraseAfter` on the data request and as the day the patient reads. That day itself still counts, up to
+     * 23:59:59 in Dhaka; after it the record is erased. Null while no accepted deletion waits. Optional until F1 sends it.
+     */
+    switchedOffUntil?: IsoTime | null;
+    deviceCount: number;
+    openDataRequests: number;
+    /** Empty for an account that is in no group. */
+    families: LookedUpFamily[];
+    /**
+     * The dependants removed from the families this person manages, latest first; empty when there is none. AD-23 opens
+     * a request for one of them by `personId` (decision 49).
+     */
+    removedDependants: {
+        personId: string;
+        name: string;
+        /** The time of the removal; the page shows its day. */
+        removedOn: IsoTime;
+    }[];
+    /**
+     * The search was for a number this account left, not for the one it has (decision 37): when it left it; null when the
+     * account holds the number that was searched.
+     */
+    leftNumberAt: IsoTime | null;
+    /** How it left: a move two staff decided, or one with a code to both numbers; null with `leftNumberAt`. */
+    leftNumberBy: 'support' | 'both_codes' | null;
+    /** Null unless `status` is locked. */
+    lock: AccountLock | null;
+    actions: {
+        /** POST { reason } (foundation.users.lock); null when already locked or without the key. */
+        lock: string | null;
+        /** POST { reason } (foundation.users.unlock, ADM); null unless locked, or without the key. */
+        unlock: string | null;
+        /**
+         * POST { reason } (ADM): locks the account for the holder of the number that was searched, who may then ask for it
+         * back on the lost-number page. Null unless `leftNumberAt` is set, and when it is locked that way already.
+         */
+        lockForReturn: string | null;
+        /** POST { reason }: every device signed out. */
+        signOutAll: string;
+        /**
+         * GET the record history page (type `account`), under the id of this look-up and never under a user id: it
+         * works only while the look-up lives, counts against `patient_lookup` and is logged like it (decision 36).
+         */
+        history: string;
+    };
+};
+
+/**
+ * component `admin/accounts/lookup`: AD-09 (accounts.patient_lookup; exact phone only). GET /admin/accounts is the empty
+ * form; the search is a POST that leads to GET /admin/accounts/lookups/{lookup}, a short-lived server-side id that holds
+ * no phone. The phone and the reason never sit in a URL (decision 36).
+ */
+export type AccountLookupPageProps = {
+    /**
+     * A search was made (phone and reason given); with `account` null it found no patient account, and the page says
+     * the same words whoever else may hold the number.
+     */
+    searched: boolean;
+    /**
+     * Null before a search and when nothing matched. ASSUMPTION (accepted 22 Dec): the typed phone and reason are not
+     * sent back (the field starts empty again); the masked phone of the result is shown instead.
+     */
+    account: LookedUpAccount | null;
+    actions: {
+        /** POST { phone, reason } (reason 10 to 300), never a GET: leads to this page with the result. */
+        search: string;
+        /** GET the queue of open number moves (AD-09 only links to it, decision 36); null without accounts.phone_move.approve. */
+        phoneMoves: string | null;
+    };
+};
+
+/** What became of the other requests for the same account in the last 90 days (decision 37). */
+export type EarlierMoves = {
+    /** The owner stopped so many of them. */
+    objected: number;
+    /** Staff refused so many of them. */
+    refused: number;
+    lastObjectedAt: IsoTime | null;
+};
+
+/** One open support number move in the queue (decision 37). */
+export type PhoneMoveRow = {
+    requestId: string;
+    /** Mark a true row: the holder of a number the account LEFT asks for it back (see PhoneMovePageProps). */
+    returns: boolean;
+    accountName: string;
+    /** The account's number (the old one), masked. */
+    oldPhoneMasked: string;
+    newPhoneMasked: string;
+    status: 'pending' | 'verified';
+    nameMatched: boolean;
+    birthDateMatched: boolean;
+    /** Mark a row whose counts are not 0: this request is not the first for the account. */
+    earlier: EarlierMoves;
+    /** Mark a row above 0: so often another number asked for the same account meanwhile. */
+    otherClaims: number;
+    createdAt: IsoTime;
+    url: string;
+};
+
+/** component `admin/accounts/phone-moves`: GET /admin/phone-moves (accounts.phone_move.approve), pending and verified, oldest first. */
+export type PhoneMovesPageProps = {
+    moves: Paginated<PhoneMoveRow>;
+};
+
+/** One evidence image of a move: served only to staff working the request, each view logged (decision 37). */
+export type PhoneMoveEvidence = {
+    evidenceId: string;
+    kind: 'nid_photo' | 'birth_certificate';
+    /** GET /admin/phone-moves/{req}/evidence/{evidence}. */
+    url: string;
+};
+
+/**
+ * One change in the account's families since the move that a way back undoes, which the approval does NOT undo: "Ask the owner
+ * about these on the phone." `holder_given`: the family was handed to {name}, who was in it before. `dependant_removed`: {name}
+ * was removed from it, and can be restored for a limited time. `family_left`: the account is no longer in it (`name` is null).
+ */
+export type ChangedSinceMove = {
+    what: 'holder_given' | 'dependant_removed' | 'family_left';
+    familyName: string;
+    name: string | null;
+    at: IsoTime;
+};
+
+/**
+ * The move a way back undoes. Say above it, in these words: "This account moved away from this number on {leftAt}, by
+ * {support | both codes}. The link sent to this number locked it on {lockedAt}. The holder of this SIM may be the owner, or
+ * somebody who has the owner's old phone." With `lockedBy` admin the second sentence is "An admin locked it on {lockedAt}
+ * after somebody asked by this number."
+ */
+export type FirstMove = {
+    /** The oldest first; show it before the decision and after it, titled "Changed since the move". */
+    changedSince: ChangedSinceMove[];
+    leftAt: IsoTime | null;
+    leftBy: 'support' | 'both_codes';
+    /** Null for both when the event is no longer kept: leave that sentence out. */
+    lockedAt: IsoTime | null;
+    lockedBy: 'link' | 'admin' | null;
+    /** What was checked then; all null for a move with both codes, which nobody checked. */
+    nameMatched: boolean | null;
+    birthDateMatched: boolean | null;
+    checkedByName: string | null;
+    /** The viewer is that checker: they may neither check nor approve the way back. */
+    viewerChecked: boolean;
+    checkNote: string | null;
+    oldNumberAnswer: 'knows' | 'does_not_know' | 'no_answer' | null;
+    approvedByName: string | null;
+    /** Kept while the account is locked for this number: show them beside the photos of the way back. */
+    evidence: PhoneMoveEvidence[];
+};
+
+/** component `admin/accounts/phone-move`: GET /admin/phone-moves/{req} (two different people decide, decision 37). */
+export type PhoneMovePageProps = {
+    move: {
+        requestId: string;
+        /**
+         * The way back after a wrong move: the holder of a number the account left (`newPhoneMasked`) asks for it back from the
+         * number it has now (`oldPhoneMasked`). The account is locked meanwhile, and the approval opens it. Both numbers are
+         * called and both answers written: here `old_number_answer` does_not_know saves the check. When it stays unclear,
+         * nobody approves.
+         */
+        returns: boolean;
+        /** Set exactly when `returns` is true. */
+        firstMove: FirstMove | null;
+        accountName: string;
+        /** The account's number while the move is open; null once it is closed. */
+        oldPhoneMasked: string | null;
+        /** `new_phone_enc` is cleared at completion or refusal, so null then. */
+        newPhoneMasked: string | null;
+        status: 'pending' | 'verified' | 'completed' | 'rejected';
+        nameMatched: boolean;
+        birthDateMatched: boolean;
+        earlier: EarlierMoves;
+        /** How often this number asked for this account: a second try only adds a photo (three at most), the first matches stay. */
+        tries: number;
+        /** How often ANOTHER number asked for this account while the request waits: one of them is not the owner. */
+        otherClaims: number;
+        /** How often this number asked for ANOTHER account while the request waits; those opened nothing. */
+        otherAccounts: number;
+        /** Only an admin may approve: the owner stopped another request in the last 30 days, or otherClaims is not 0. */
+        needsAdmin: boolean;
+        /**
+         * The owner said "This was not me" (the request is then rejected); null otherwise. With `returns` it is not rejected: the
+         * number of now objected, and the page says "Both sides say the account is theirs."
+         */
+        objectedAt: IsoTime | null;
+        createdAt: IsoTime;
+        /** When the warning was sent to the old number; null when none could be sent: say so, nobody can approve until then. */
+        ownerWarnedAt: IsoTime | null;
+        /** The earliest time of an approval, ownerWarnedAt and the wait the request was opened with; null once closed and while the owner was not warned. */
+        approvableAt: IsoTime | null;
+        /** A request nobody decided closes itself at this time, 14 days after it was made; null once closed. */
+        closesAt: IsoTime | null;
+        checkedByName: string | null;
+        /** The time of the check, to the microsecond: send it back unchanged as `checked_at` of the approval. */
+        checkedAt: IsoTime | null;
+        checkNote: string | null;
+        /** The checker called the new number by video and the face matched the photo; null before a check. */
+        faceMatched: boolean | null;
+        /**
+         * What the person on the old number said when staff called; null before a call. `does_not_know` stands on a pending
+         * request: that call refused the check, and the next one who opens the request must read it first.
+         */
+        oldNumberAnswer: 'knows' | 'does_not_know' | 'no_answer' | null;
+        approvedByName: string | null;
+        approvedAt: IsoTime | null;
+        completedAt: IsoTime | null;
+        evidence: PhoneMoveEvidence[];
+    };
+    /** This admin checked the move, so the approval is not theirs to give. */
+    viewerIsChecker: boolean;
+    actions: {
+        /**
+         * POST, answers JSON { old, new }: both full numbers, for the calls. Each press is written down; show them until the
+         * page is left and keep them nowhere. Null once closed. 409 phone_move_account_changed when the account moved on.
+         */
+        numbers: string | null;
+        /** POST (no body): sends the warning to the old number; only while none was sent, null otherwise. 503 phone_move_text_not_sent. */
+        warn: string | null;
+        /**
+         * POST { note, reason, face_matched, old_number_answer }: pending only; null otherwise. `old_number_answer` is
+         * knows, does_not_know or no_answer. `face_matched` must be true, except with does_not_know on a move that is no way
+         * back: that answer is kept without it, and answers 409 phone_move_owner_does_not_know. There `note` is left out
+         * too; it is required (10 to 500) with every other answer, and on a way back with each one.
+         */
+        check: string | null;
+        /**
+         * POST { reason, checked_at }: verified only, from approvableAt on, fresh step-up, never the checker; null otherwise.
+         * A way back also needs foundation.users.unlock (403 phone_move_needs_unlock).
+         * `checked_at` is move.checkedAt as this page got it: 409 phone_move_changed when the request was checked again since.
+         */
+        approve: string | null;
+        /** POST { reason }: pending or verified; null once closed. */
+        refuse: string | null;
+        back: string;
+    };
+};
+
+export type DataRequestTypeCode = 'export' | 'correction' | 'deletion';
+
+export type DataRequestStatusCode =
+    | 'received'
+    | 'in_progress'
+    | 'waiting_patient'
+    | 'switched_off'
+    | 'done'
+    | 'refused'
+    | 'cancelled';
+
+export type DataRequestOriginCode =
+    | 'request'
+    | 'consent_withdrawal'
+    | 'operations';
+
+/** One row of the AD-23 queue (decision 35), sorted by `due_at`. */
+export type AdminDataRequestRow = {
+    requestId: string;
+    personName: string;
+    type: DataRequestTypeCode;
+    status: DataRequestStatusCode;
+    origin: DataRequestOriginCode;
+    assignedToName: string | null;
+    createdAt: IsoTime;
+    dueAt: IsoTime;
+    overdue: boolean;
+    url: string;
+};
+
+/** component `admin/data-rights/index`: AD-23, GET /admin/data-requests (OPS, ADM; DOC and ML see only requests assigned to them). */
+export type DataRequestsPageProps = {
+    requests: Paginated<AdminDataRequestRow>;
+    filters: {
+        status: string | null;
+        type: string | null;
+        overdue: boolean;
+        mine: boolean;
+    };
+    actions: {
+        /**
+         * POST { person_id, type, reason } (reason 10 to 300): a request for a dependant removed longer
+         * ago than the restore window (decision 49), `origin = 'operations'`; null for DOC and ML.
+         */
+        openForRemoved: string | null;
+    };
+};
+
+/** component `admin/data-rights/show`: GET /admin/data-requests/{req}. Opening it writes an access_logs row (the details are decrypted). */
+export type DataRequestPageProps = {
+    request: {
+        requestId: string;
+        type: DataRequestTypeCode;
+        status: DataRequestStatusCode;
+        origin: DataRequestOriginCode;
+        requester: { name: string; phoneMasked: string };
+        person: { personId: string; name: string };
+        /** What the patient wrote (a correction), decrypted for this reader; null when none. */
+        details: string | null;
+        outcome: string | null;
+        assignedToName: string | null;
+        createdAt: IsoTime;
+        dueAt: IsoTime;
+        overdue: boolean;
+        closedAt: IsoTime | null;
+        /**
+         * An accepted deletion (CR-28): set exactly while `status` is `switched_off`. `stopped`: why the end is held
+         * up, as a sentence and never the raw word.
+         */
+        switchedOff?: {
+            acceptedAt: IsoTime;
+            eraseAfter: IsoTime;
+            lastNoticeAt: IsoTime | null;
+            stopped: { at: IsoTime; reason: string } | null;
+        } | null;
+        /** An export: the state of its file (decision 30); null for other types. */
+        export: {
+            status: 'queued' | 'running' | 'ready' | 'failed' | 'expired';
+            expiresAt: IsoTime | null;
+        } | null;
+    };
+    /**
+     * A correction of a profile field: the person's fields operations may fix through UpdateProfile
+     * (decision 32), with the row version; null for other types and for a clinical item (assigned to
+     * its doctor). ASSUMPTION (accepted 22 Dec): the upazila is not offered here (the patient fixes the area).
+     */
+    correction: {
+        version: string;
+        name: string;
+        birthDate: string | null;
+        sex: 'female' | 'male' | 'other' | 'unknown';
+        preferredLanguage: 'bn' | 'en';
+        bloodGroup: string | null;
+    } | null;
+    /** The statuses this reader may move the request to from here (decision 35). */
+    nextStatuses: ('in_progress' | 'waiting_patient' | 'done' | 'refused')[];
+    // ASSUMPTION: the accept is an Inertia write through useAdminRun, like every WP-09 write (binding note 10); a
+    // refusal (409 erasure_blocked) comes back to this page as a validation error under `acceptDeletion`: the message,
+    // then one line per blocking data type (the RuleDataController pattern), so the list is not a page prop.
+    actions: {
+        /** PATCH { status, note, outcome, correction fields with version }; null once closed. */
+        update: string | null;
+        /** PATCH { assign: 'me' } on the same route (ASSUMPTION (accepted 22 Dec): the plan names no route of its own); null when assigned to this reader. */
+        assignToMe: string | null;
+        /**
+         * Decision 33, CR-28. POST { typed }: the last 3 digits of `phoneMasked`, or for origin `operations`
+         * the last 4 characters of the request id. Admins, fresh step-up, a deletion received or in progress; null
+         * otherwise. A refusal comes back under `acceptDeletion`: the message, then one sentence a reason. Optional until F1.
+         */
+        acceptDeletion?: string | null;
+        /** POST { reason } (10 to 300; "no name or number"): admins, fresh step-up, while switched off; null otherwise. Optional until F1. */
+        undoAccept?: string | null;
+        /** PATCH { retry_export: true } (ASSUMPTION (accepted 22 Dec): the plan names no route of its own): an export that failed or ended without a file, while the one who asked still may; null otherwise. */
+        retryExport: string | null;
+        /** GET the record history page (type `data_request`). */
+        history: string;
+        back: string;
+    };
+};
+
+export type ConsentAudience = 'patient' | 'doctor' | 'invitee' | 'partner';
+
+export type ConsentPurposeCode =
+    | 'terms'
+    | 'privacy'
+    | 'recording'
+    | 'ai_listening'
+    | 'improvement'
+    | 'offers'
+    | 'consult'
+    | 'sharing';
+
+/** One version of a consent text key, both languages (decision 25). */
+export type ConsentTextVersionRow = {
+    version: number;
+    status: 'draft' | 'published' | 'retired';
+    publishedAt: IsoTime | null;
+    /** GET the edit page of this version (a draft edits; a published or retired version reads). */
+    url: string;
+};
+
+/** One key and its versions, newest first. */
+export type ConsentTextKeyRow = {
+    key: string;
+    audience: ConsentAudience;
+    signupTick: 1 | 2 | null;
+    required: boolean;
+    purposes: ConsentPurposeCode[];
+    versions: ConsentTextVersionRow[];
+};
+
+/** component `admin/consent-texts/index`: AD-36, GET /admin/consent-texts (ADM, accounts.consent_texts.publish). */
+export type ConsentTextsPageProps = {
+    /** Every key of every audience. ASSUMPTION (accepted 22 Dec): a small fixed set, so one list without server pages. */
+    keys: ConsentTextKeyRow[];
+    actions: {
+        /** POST { key, purposes, title, body, reason }: a new draft version of a key, a pair in bn and en. */
+        create: string;
+    };
+};
+
+/** One language of a consent text version. */
+export type ConsentTextLanguage = {
+    documentId: string;
+    /** ETag of this row, like AreaNode.version. Saving the other language leaves it alone; new purposes change both. */
+    version: string;
+    title: string;
+    /** The whole text as stored (1 to 50,000 characters). */
+    body: string;
+    /**
+     * PUT /admin/consent-texts/{doc} { title, body, purposes, reason, version }, `version` from this language; null unless
+     * draft. A stale one writes nothing: 409 `stale_write`, and the form's page is visited again with fresh props.
+     */
+    updateUrl: string | null;
+};
+
+/**
+ * component `admin/consent-texts/edit`: GET /admin/consent-texts/{key}/{version} (ASSUMPTION (accepted 22 Dec): the plan
+ * names the PUT on {doc} and the publish on {key}/{version}, not this GET). One version, both languages.
+ */
+export type ConsentTextEditPageProps = {
+    /** The key of the text. Not `key`: React keeps that name for itself and never hands it to a page. */
+    textKey: string;
+    /** The version number of the text (1, 2, ...); not the row version. */
+    version: number;
+    /**
+     * The version of the two drafts together, another one after a save of either language; null unless draft. The publish
+     * sends it as the field `version`; a stale one publishes nothing (409 `stale_write`, the page is visited again).
+     */
+    draftVersion: string | null;
+    status: 'draft' | 'published' | 'retired';
+    audience: ConsentAudience;
+    signupTick: 1 | 2 | null;
+    required: boolean;
+    purposes: ConsentPurposeCode[];
+    /** The purposes of the latest earlier version: a later version may add a purpose, never drop one (the version guard). */
+    lockedPurposes: ConsentPurposeCode[];
+    texts: { bn: ConsentTextLanguage; en: ConsentTextLanguage };
+    actions: {
+        /** POST /admin/consent-texts/{key}/{version}/publish { reason, version: props.draftVersion }, fresh step-up: a draft whose two languages are written, each with its own title and text; null otherwise. */
+        publish: string | null;
+        back: string;
+    };
+};
+
+/** One consent row in the log (decision 28), newest first. */
+export type ConsentLogRow = {
+    id: string;
+    documentKey: string;
+    version: number;
+    locale: 'bn' | 'en';
+    /** A row about one purpose (the AI listening switch) names it; null for a whole-text row. */
+    purpose: ConsentPurposeCode | null;
+    /** `not_given`: a no by somebody who had never given this text; `withdrawn`: a no after a yes. */
+    action: 'given' | 'withdrawn' | 'not_given';
+    method:
+        | 'in_app_tick'
+        | 'caregiver_on_behalf'
+        | 'doctor_verbal'
+        | 'patient_otp';
+    context: string;
+    givenByName: string;
+    recordedAt: IsoTime;
+};
+
+/**
+ * component `admin/consent-log`: AD-57 (ADM any person; OPS only with a written reason, decision 28). GET
+ * /admin/consent-log is the empty form; the search is a POST that leads to GET /admin/consent-log/searches/{search}, a
+ * short-lived server-side id that holds no phone; the key and date filters and the pages are the query of that URL.
+ */
+export type ConsentLogPageProps = {
+    /**
+     * The person id of the result and the other filters. ASSUMPTION (accepted 22 Dec): the typed phone is not sent back;
+     * the person found by it is shown in `person`. `personId` is null while `person` is.
+     */
+    filters: {
+        personId: string | null;
+        key: string | null;
+        from: string | null;
+        to: string | null;
+    };
+    /** Every key a consent text has, in name order: the choices of the key filter (it matches a whole key). */
+    textKeys: string[];
+    /** OPS must write a reason (10 to 300) before the person or any row shows; false for ADM. */
+    needsReason: boolean;
+    /**
+     * Null until a person is found (by exact phone or person id) and, for OPS, a reason given: the same gate as
+     * `records`, so a phone never turns into a name without a reason. A search that finds nobody comes back through
+     * the shared `errors` in the one no-match sentence of AD-09.
+     */
+    person: { personId: string; name: string } | null;
+    /** Null until a person is found and, for OPS, a reason given. */
+    records: Paginated<ConsentLogRow> | null;
+    actions: {
+        /**
+         * POST { phone or person_id, reason }, never a GET: writes the access log row and counts against
+         * `patient_lookup`, like AD-09.
+         */
+        search: string;
+    };
+};
+
+/** One legal hold (decision 34): on a person or on a consult, exactly one. */
+export type LegalHoldRow = {
+    holdId: string;
+    /** `label`: the person's display name; for a consult, the name of the consult's person. */
+    subject: { type: 'person' | 'consult'; id: string; label: string };
+    reason: string;
+    placedByName: string;
+    placedAt: IsoTime;
+    releasedByName: string | null;
+    releasedAt: IsoTime | null;
+    releaseReason: string | null;
+    /** Another hold is live on the same person (on them or on a consult of theirs): releasing this one does not free them. */
+    otherHoldRemains: boolean;
+    /** DELETE { reason }, fresh step-up; null once released. Every active admin is told (lead decision O7). */
+    releaseUrl: string | null;
+};
+
+/** component `admin/legal-holds`: GET /admin/legal-holds (ADM, foundation.legal_holds.manage), live holds first. */
+export type LegalHoldsPageProps = {
+    holds: Paginated<LegalHoldRow>;
+    actions: {
+        /** POST { person_id or consult_id, reason (20 characters or more) }, fresh step-up. */
+        place: string;
+    };
+};
+
 // ---------------------------------------------------------------- Record history (decision 48; lead, step 4)
 
-/** component `admin/history` (roles, staff, rule data, areas, CMS entries) */
+/** component `admin/history` (roles, staff, rule data, areas, CMS entries; WP-08: data requests, accounts) */
 export type RecordHistoryPageProps = {
     subject: {
-        type: 'role' | 'staff' | 'rule_set' | 'area' | 'cms_entry';
+        type:
+            | 'role'
+            | 'staff'
+            | 'rule_set'
+            | 'area'
+            | 'cms_entry'
+            | 'data_request'
+            | 'account';
         label: string;
     };
     /** Cursor mode, newest first (AuditTrailReader::forModel()). */
@@ -748,7 +1347,7 @@ export type RecordHistoryPageProps = {
     actions: { back: string };
 };
 
-/** Every WP-09 Inertia component and its props: the arbiter for the step-4 wiring test. */
+/** Every WP-09 and WP-08 admin Inertia component and its props: the arbiter for the step-4 wiring tests. */
 export type AdminPageComponents = {
     'admin/settings/index': SettingsIndexPageProps;
     'admin/settings/show': SettingShowPageProps;
@@ -767,4 +1366,14 @@ export type AdminPageComponents = {
     'admin/cms/index': CmsIndexPageProps;
     'admin/cms/edit': CmsEditPageProps;
     'admin/history': RecordHistoryPageProps;
+    // WP-08 (plan-WP-08 Files, Web)
+    'admin/accounts/lookup': AccountLookupPageProps;
+    'admin/accounts/phone-moves': PhoneMovesPageProps;
+    'admin/accounts/phone-move': PhoneMovePageProps;
+    'admin/data-rights/index': DataRequestsPageProps;
+    'admin/data-rights/show': DataRequestPageProps;
+    'admin/consent-texts/index': ConsentTextsPageProps;
+    'admin/consent-texts/edit': ConsentTextEditPageProps;
+    'admin/consent-log': ConsentLogPageProps;
+    'admin/legal-holds': LegalHoldsPageProps;
 };

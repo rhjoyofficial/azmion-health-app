@@ -3,6 +3,7 @@ import type {
     SessionTimeout,
     SharedAuthProblem,
     SharedNotices,
+    SharedPickedPerson,
     SharedStepUp,
 } from '@/types/auth';
 import type { BrandProp, SidebarState, UiPrefs } from '@/types/ui-kit';
@@ -21,6 +22,7 @@ declare module '@inertiajs/core' {
             notices: SharedNotices;
             stepUp: SharedStepUp;
             problem: SharedAuthProblem;
+            pickedPerson: SharedPickedPerson;
         };
     }
 }

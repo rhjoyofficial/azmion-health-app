@@ -32,7 +32,7 @@ export default function RecordHistory({
     const path = activePath(adminNav, url);
     const own = path[path.length - 1];
     const menuKey = own === undefined || own === 'home' ? null : own;
-    // F-4 (plan-WP-09 step 4): every action written on these five records has words in both
+    // F-4 (plan-WP-09 step 4): every action written on these records has words in both
     // languages (RecordHistoryTest checks the server's list); anything else shows its plain code.
     const actionLabel = (action: string): string => {
         const key = `admin_common.action.${action}`;

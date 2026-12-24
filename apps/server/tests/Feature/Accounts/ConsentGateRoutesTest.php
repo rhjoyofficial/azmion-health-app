@@ -34,6 +34,36 @@ const CONSENT_GATE_OPEN = [
     'POST api/v1/me/step-up' => 'the PIN check itself (as on the web)',
     'GET api/v1/me/devices' => 'see where the account is signed in',
     'DELETE api/v1/me/devices/{device}' => 'sign one device out',
+    // WP-08 group C (consent, plan-WP-08 decision 24): what stays reachable while the required consent is not current.
+    'POST app/people/{person}/consents/{key}/withdraw' => 'withdrawing a tick is a right at any time (spec/03 9.3)',
+    'POST api/v1/me/consents/{consent}/withdraw' => 'as on the web, the own person',
+    'POST api/v1/profiles/{person}/consents/{consent}/withdraw' => 'as on the web, a dependant',
+    'PUT app/people/{person}/ai-listening' => 'turning AI listening off is a right at any time (CR-07)',
+    'PUT api/v1/profiles/{person}/ai-listening' => 'as on the web',
+    'GET app/people/{person}/consents' => 'read what was agreed to, and withdraw from there',
+    'GET app/consent-texts/{doc}' => 'read a text named in the consent history',
+    'GET api/v1/me/consents' => 'as on the web, the own person',
+    'GET api/v1/profiles/{person}/consents' => 'as on the web, a dependant',
+    'GET app/people/{person}/consents/renew' => 'the page that shows the new text for a dependant',
+    'POST app/people/{person}/consents/renew' => 'accept the new text for a dependant',
+    'POST api/v1/me/consents' => 'accept the new text on the app: the only way out of the gate there',
+    'POST api/v1/profiles/{person}/consents' => 'as on the web, a dependant',
+    // WP-08 group D1 (rights), plan-WP-08 decision 24: the data rights stay reachable after a tick-1 withdrawal.
+    'GET app/account/data-rights' => 'My data rights: the page the re-consent page links to',
+    'POST app/people/{person}/data-requests' => 'ask for an export, a correction or a deletion',
+    'POST app/data-requests/{req}/cancel' => 'stop a request, a deletion above all',
+    'POST app/data-requests/{req}/keep' => 'keep the record of a child (as a cancel: protecting a child is never blocked, decision 51)',
+    'POST api/v1/data-requests/{req}/keep' => 'as on the web',
+    'POST api/v1/me/data-requests' => 'ask for an export, a correction or a deletion (own person)',
+    'GET api/v1/me/data-requests' => 'the own requests',
+    'POST api/v1/profiles/{person}/data-requests' => 'ask for a dependant',
+    'GET api/v1/profiles/{person}/data-requests' => 'the requests of a dependant',
+    'POST api/v1/me/data-requests/{req}/cancel' => 'stop a request, a deletion above all',
+    'GET app/data-requests/{req}/download' => 'take the export home',
+    'GET api/v1/me/data-requests/{req}/download' => 'take the export home',
+    // WP-08 group D2 (decision 37): the owner stops a take-over of the account; it changes nothing else.
+    'POST app/phone-moves/{move}/object' => 'stop a move of the account to another number (plan-WP-08 decision 24)',
+    'POST api/v1/me/phone-change-requests/{move}/object' => 'stop a move of the account to another number (as on the web)',
 ];
 
 /** Signed-in routes no patient account can pass, so the patient gate has nothing to hold there. */
@@ -203,7 +233,7 @@ it('the listed app (API) routes stay open for that patient: see devices, check t
 it('accepting the new text opens the gated routes again', function (): void {
     [$user, , $version] = consentGateDuePatient('web');
 
-    $this->post('/app/consent/renew', ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => $version]])->assertRedirect();
+    $this->post('/app/consent/renew', ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => $version], 'shownLocale' => 'bn'])->assertRedirect();
 
     expect($user->refresh()->consent_check_due)->toBeFalse();
     $this->get('/app/settings/security')->assertOk();

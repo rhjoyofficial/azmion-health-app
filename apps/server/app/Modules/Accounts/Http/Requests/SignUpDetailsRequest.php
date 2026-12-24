@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Http\Requests;
 
+use App\Core\Areas\AreaTree;
 use App\Core\Http\ProblemValidation;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 /**
  * Sign-up details (decision 36): name 1 to 100, birth date (web: DD/MM/YYYY as typed; API: YYYY-MM-DD), sex, an
  * upazila that exists (level upazila; outside coverage is allowed, RL-15), language, the PIN twice (its rules are
- * PinPolicy's, in SetPin). The API also carries the ticks and versions.
+ * PinPolicy's, in SetPin). The API also carries the ticks, the versions and the language of the texts shown;
+ * the website keeps them from the tick page.
  */
 final class SignUpDetailsRequest extends FormRequest
 {
@@ -27,7 +29,12 @@ final class SignUpDetailsRequest extends FormRequest
             'birth_date' => ['required', 'string', $api ? 'date_format:Y-m-d' : 'date_format:d/m/Y'],
             'sex' => ['required', 'string', 'in:female,male,other'],
             'district_id' => ['sometimes', 'nullable', 'uuid'],
-            'upazila_id' => ['required', 'uuid', Rule::exists('areas', 'id')->where('level', 'upazila')],
+            // An upazila that exists, read through Core's AreaTree (plan-WP-08 step 1, plan-WP-09 decision 24).
+            'upazila_id' => ['required', 'uuid', function (string $attribute, mixed $value, Closure $fail): void {
+                if (! is_string($value) || app(AreaTree::class)->findUpazila($value) === null) {
+                    $fail('validation.exists')->translate();
+                }
+            }],
             'language' => ['required', 'string', 'in:bn,en'],
             'pin' => ['required', 'string', 'max:12'],
             'pin_confirmation' => ['required', 'string', 'max:12'],
@@ -36,6 +43,7 @@ final class SignUpDetailsRequest extends FormRequest
             'ticks.*' => ['boolean'],
             'versions' => [$api ? 'required' : 'prohibited', 'array:signup_required,signup_optional'],
             'versions.*' => ['integer', 'min:1'],
+            ShownLocale::FIELD => $api ? ShownLocale::rules() : ['prohibited'],
         ];
     }
 

@@ -4,13 +4,15 @@
 // driven by the definition (decision 9). A change is checked first (the preview saves nothing:
 // effect note, cross-check problems, warnings), then confirmed with old and new value and a
 // reason (AD-33), then saved through the step-up aware sender. Problems block the save; warnings
-// never do (decision 8). Every write sends the level's version (decision 4). Brand keys are
+// never do (decision 8). Every write sends the level's version (decision 4): the one the typed value
+// stands on (kit/data/versioned-form), so a value another admin set meanwhile is never lost. Brand keys are
 // changed on AD-38 only and cannot be scheduled, nor can `system.sample_mode` (decision 10).
 import { Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { buttonVariants } from '@/kit/actions/button';
 import { Button } from '@/kit/actions/button';
 import { requestJson } from '@/kit/admin/request-json';
+import { ChangedElsewhere, useVersionedForm } from '@/kit/data/versioned-form';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { Checkbox } from '@/kit/forms/checkbox';
@@ -38,6 +40,9 @@ import type {
 
 const BRAND_PAGE = '/admin/brand';
 
+const sameValue = (a: SettingValue, b: SettingValue) =>
+    JSON.stringify(a) === JSON.stringify(b);
+
 export default function SettingShow({
     definition,
     canEdit,
@@ -62,9 +67,6 @@ export default function SettingShow({
         actions.save !== null &&
         actions.preview !== null;
 
-    const [value, setValue] = useState<SettingValue>(
-        prefill !== undefined ? prefill : (global.value ?? definition.default),
-    );
     const [choice, setChoice] = useState<ScopeChoice>({
         scope: 'global',
         scopeId: null,
@@ -95,7 +97,22 @@ export default function SettingShow({
               );
 
     const chosenLevel = levelOf(choice.scope, choice.scopeId);
-    const expectedVersion = chosenLevel?.expectedVersion ?? 0;
+    /** The value of a target and the version of its level; a level nobody set yet has version 0. */
+    const recordOf = ({ scope, scopeId }: ScopeChoice) => {
+        const level = levelOf(scope, scopeId);
+        const own = level && !level.isCleared ? level.value : null;
+
+        return {
+            version: level?.expectedVersion ?? 0,
+            values: own ?? global.value ?? definition.default,
+        };
+    };
+    const form = useVersionedForm<SettingValue>(
+        recordOf(choice),
+        sameValue,
+        prefill,
+    );
+    const value = form.typed;
     const oldValue =
         chosenLevel && !chosenLevel.isCleared
             ? chosenLevel.value
@@ -107,7 +124,7 @@ export default function SettingShow({
         scope: choice.scope,
         scopeId: choice.scopeId,
         effectiveFrom,
-        expectedVersion,
+        expectedVersion: form.version,
     });
 
     const check = async () => {
@@ -401,16 +418,20 @@ export default function SettingShow({
                                     value={choice}
                                     onChange={(next) => {
                                         setChoice(next);
+                                        form.rebase(recordOf(next));
                                         setErrors({});
                                     }}
                                     error={errors.scopeId ?? errors.scope}
                                 />
                             ) : null}
+                            {form.outdated ? (
+                                <ChangedElsewhere onReload={form.refill} />
+                            ) : null}
                             <SettingEditor
                                 definition={definition}
                                 value={value}
                                 onChange={(next) => {
-                                    setValue(next);
+                                    form.setTyped(next);
                                     setProblems([]);
                                 }}
                                 error={errors.value}
@@ -497,6 +518,7 @@ export default function SettingShow({
                             <Button
                                 type="submit"
                                 className="self-start"
+                                disabled={form.outdated}
                                 loading={checking}
                             >
                                 {t('admin_settings.check')}

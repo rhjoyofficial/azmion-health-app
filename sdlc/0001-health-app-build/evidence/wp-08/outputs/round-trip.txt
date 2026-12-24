@@ -1,0 +1,78 @@
+slot.sh: waiting for a light slot (free memory 9958 MB)
+ Container dorodi-app-run-dcw-1130597-1798087031 Creating 
+ Container dorodi-app-run-dcw-1130597-1798087031 Created 
+11
+$ php artisan migrate:fresh
+  2026_12_18_002060_user_row_lock_without_key_lock ............... 1.93ms DONE
+  2026_12_19_009100_create_staff_approvals_table ................ 17.18ms DONE
+  2026_12_21_009110_add_role_grant_to_staff_approvals ............ 3.05ms DONE
+exit 0
+schema, main: 7105 lines f7a06dd5481711a2faacea8a5a8ec382
+$ php artisan migrate:fresh --seed
+  Database\Seeders\Foundation\PermissionCatalogueSeeder .......... 392 ms DONE  
+  Database\Seeders\Accounts\ConsentDocumentSeeder .................... RUNNING  
+  Database\Seeders\Accounts\ConsentDocumentSeeder .................. 4 ms DONE  
+exit 0
+schema, new: 7345 lines c7fafec517b2010e81b444ccb5f08604
+rows, fresh and seeded: users=1 persons=0 family_groups=0 family_members=0 caregiver_links=0 access_grants=0 consent_documents=10 consent_records=0 data_rights_requests=0 account_invitations=0 legal_holds=0 migrations=94 
+$ php artisan sample:seed
+| users                   | 81   |
++-------------------------+------+
+Test logins: storage/app/private/sample/logins.md
+exit 0
+rows, with the sample: users=82 persons=69 family_groups=11 family_members=43 caregiver_links=2 access_grants=0 consent_documents=10 consent_records=6 data_rights_requests=0 account_invitations=0 legal_holds=0 migrations=94 
+$ php artisan migrate:rollback --step=11
+   INFO  Rolling back migrations.  
+  2026_12_22_003090_add_deletion_wait ........................... 11.31ms DONE
+  2026_12_22_003080_add_phone_move_support ....................... 9.81ms DONE
+  2026_12_22_003070_create_legal_holds_table ..................... 6.57ms DONE
+  2026_12_22_003060_add_data_rights_guards ....................... 3.04ms DONE
+  2026_12_22_003055_guard_consent_documents_row_version .......... 2.47ms DONE
+  2026_12_22_003050_add_consent_guards ........................... 3.75ms DONE
+  2026_12_22_003040_add_users_ui_chosen .......................... 2.75ms DONE
+  2026_12_22_003030_add_access_grant_guards ...................... 4.70ms DONE
+  2026_12_22_003020_add_caregiver_link_window .................... 3.49ms DONE
+  2026_12_22_003010_add_family_guards ............................ 7.90ms DONE
+  2026_12_22_003000_create_account_invitations_table ............. 6.45ms DONE
+exit 0
+schema, back: 7105 lines f7a06dd5481711a2faacea8a5a8ec382
+rows, after the way back: users=82 persons=69 family_groups=11 family_members=43 caregiver_links=2 access_grants=0 consent_documents=10 consent_records=6 data_rights_requests=0 account_invitations=no table legal_holds=no table migrations=83 
+$ php artisan migrate
+   INFO  Running migrations.  
+  2026_12_22_003000_create_account_invitations_table ............ 12.26ms DONE
+  2026_12_22_003010_add_family_guards ........................... 13.86ms DONE
+  2026_12_22_003020_add_caregiver_link_window .................... 5.45ms DONE
+  2026_12_22_003030_add_access_grant_guards ...................... 9.56ms DONE
+  2026_12_22_003040_add_users_ui_chosen .......................... 4.30ms DONE
+  2026_12_22_003050_add_consent_guards ........................... 4.65ms DONE
+  2026_12_22_003055_guard_consent_documents_row_version .......... 5.02ms DONE
+  2026_12_22_003060_add_data_rights_guards ....................... 4.06ms DONE
+  2026_12_22_003070_create_legal_holds_table .................... 10.15ms DONE
+  2026_12_22_003080_add_phone_move_support ...................... 16.99ms DONE
+  2026_12_22_003090_add_deletion_wait ........................... 11.87ms DONE
+exit 0
+schema, again: 7345 lines c7fafec517b2010e81b444ccb5f08604
+rows, after the way up again: users=82 persons=69 family_groups=11 family_members=43 caregiver_links=2 access_grants=0 consent_documents=10 consent_records=6 data_rights_requests=0 account_invitations=0 legal_holds=0 migrations=94 
+$ php artisan sample:seed
+Sample seed finished (run 01a2a657-3825-7b5c-8367-49f264153724, seed version wp09-1).
+No row was written or removed: no sample part is registered, or the sample set is already in place.
+Test logins: storage/app/private/sample/logins.md
+exit 0
+rows, sample again: users=82 persons=69 family_groups=11 family_members=43 caregiver_links=2 access_grants=0 consent_documents=10 consent_records=6 data_rights_requests=0 account_invitations=0 legal_holds=0 migrations=94 
+$ php artisan migrate:rollback --step=10
+  2026_12_22_003030_add_access_grant_guards ...................... 4.30ms DONE
+  2026_12_22_003020_add_caregiver_link_window .................... 3.47ms DONE
+  2026_12_22_003010_add_family_guards ............................ 8.16ms DONE
+exit 0
+rows, after a rollback of ten: users=82 persons=69 family_groups=11 family_members=43 caregiver_links=2 access_grants=0 consent_documents=10 consent_records=6 data_rights_requests=0 account_invitations=0 legal_holds=no table migrations=84 
+$ php artisan migrate
+  2026_12_22_003070_create_legal_holds_table .................... 12.22ms DONE
+  2026_12_22_003080_add_phone_move_support ...................... 20.84ms DONE
+  2026_12_22_003090_add_deletion_wait ........................... 10.30ms DONE
+exit 0
+schema, last: 7345 lines c7fafec517b2010e81b444ccb5f08604
+main against back:
+diff exit 0
+new against again:
+diff exit 0
+new against last: diff exit 0

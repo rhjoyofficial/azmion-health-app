@@ -19,6 +19,8 @@ const permissions = [
     'admin.clinical_rules.read',
     'admin.areas.manage',
     'admin.web_pages.edit',
+    'accounts.data_rights.process',
+    'accounts.patient_lookup',
 ];
 
 type Subject = RecordHistoryPageProps['subject']['type'];
@@ -38,6 +40,16 @@ const cases: [Subject, string, string | null][] = [
     ],
     ['area', '/admin/areas/u1/history', 'admin_nav.areas'],
     ['cms_entry', '/admin/cms/entries/p3/history', null],
+    [
+        'data_request',
+        '/admin/data-requests/r1/history',
+        'admin_nav.data_requests',
+    ],
+    [
+        'account',
+        '/admin/accounts/lookups/l1/history',
+        'admin_nav.patient_lookup',
+    ],
 ];
 
 describe('record history page, the menu (D5c)', () => {
