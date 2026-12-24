@@ -226,6 +226,29 @@ describe('the signs a lab value lives on', () => {
         },
     );
 
+    it('stand on fresh white paper: what was painted before with the font of the computer is gone', async () => {
+        const pdf = await openPdf(
+            buildPdf({
+                pages: [
+                    '/G gs 0 g 0 0 100 100 re f BT /N 40 Tf 10 300 Td (7) Tj ET',
+                ],
+                resources:
+                    '/Font << /N 10 0 R >> /ExtGState << /G << /ca 0.5 >> >>',
+                objects: plainFont('Tahoma'),
+                mediaBox: '[0 0 300 600]',
+            }),
+            { maxPages: 1, signal },
+        );
+        const { canvas } = await pdf.draw(1, { longSide: 600, signal });
+        pdf.close();
+        const at = (x: number, y: number) =>
+            canvas.getContext('2d')!.getImageData(x, y, 1, 1).data[0]!;
+
+        // Half black on white is 127. Painted twice upon itself it would be 63.
+        expect(Math.abs(at(50, 550) - 127)).toBeLessThan(3);
+        expect(at(200, 200)).toBe(255);
+    });
+
     it('would notice another sign', async () => {
         const less = await drawSign('<', 'ArialMT');
 
