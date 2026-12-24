@@ -79,6 +79,7 @@ it('has a key and a limiter before every route of the module, and the person whe
         'api.bookings.show' => 'can:booking.intake.read throttle:api',
         'api.bookings.store' => 'can:booking.consults.book throttle:booking_write',
         'api.bookings.voice-notes.show' => 'can:booking.intake.read throttle:api',
+        'api.bookings.voice-notes.sound' => 'can:booking.intake.read throttle:api',
         'api.bookings.voice-notes.store' => 'can:booking.intake.fill throttle:upload',
         'api.danger-checks.store' => 'throttle:danger_check',
         'api.doctors.slots' => 'throttle:public',

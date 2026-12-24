@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Tests\Support\BookingFixtures;
 use Tests\Support\ConsentFixtures;
 use Tests\Support\FlowsFixtures;
+use Tests\Support\PeopleFixtures;
 
 uses(RefreshDatabase::class);
 
@@ -111,3 +112,13 @@ it('tells the person and the caregiver on the list of links why the form is clos
         ->and($page($old)['caringFor'][0]['formClosed'])->toBeTrue()
         ->and($page($payer)['caringFor'][0]['formClosed'])->toBeFalse();
 });
+
+it('tells the person on the page of the link, whatever is ticked', function (int $text, bool $closed): void {
+    $caregiver = BookingFixtures::caregiver($this->person, ['payments'], $text);
+    $link = CaregiverLink::query()->where('caregiver_user_id', $caregiver->id)->sole();
+    PeopleFixtures::web($this->user);
+
+    [, $props] = PeopleFixtures::page("/app/caregiver-links/{$link->id}");
+
+    expect($props['link']['formClosed'])->toBe($closed);
+})->with(['the first text' => [1, true], 'the second text' => [2, false]]);

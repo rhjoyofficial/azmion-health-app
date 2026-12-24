@@ -257,14 +257,14 @@ it('keeps one draft version open for a key: a second one is refused', function (
 it('edits one language of a draft; the purposes belong to the version, so both languages take them', function (): void {
     AccessFixtures::actor(['ADM']);
     $drafts = ctpDrafts($this, 'family_membership', ['sharing']);
-    $page = ctpPage($this, '/admin/consent-texts/caregiver_link/2', 'admin/consent-texts/edit');
+    $page = ctpPage($this, '/admin/consent-texts/family_membership/2', 'admin/consent-texts/edit');
     expect($page['lockedPurposes'])->toBe(['sharing'])
         ->and($page['texts']['en']['documentId'])->toBe($drafts['en']->id)
         // A new pair holds the same words twice: nothing to publish yet.
         ->and($page['actions']['publish'])->toBeNull();
 
     ctpSend($this, 'put', (string) parse_url($page['texts']['en']['updateUrl'], PHP_URL_PATH),
-        ['title' => 'English title', 'body' => 'English text', 'purposes' => ['consult', 'sharing'], 'reason' => 'Clearer words', 'version' => $page['texts']['en']['version'] ?? null], '/admin/consent-texts/caregiver_link/2')
+        ['title' => 'English title', 'body' => 'English text', 'purposes' => ['consult', 'sharing'], 'reason' => 'Clearer words', 'version' => $page['texts']['en']['version'] ?? null], '/admin/consent-texts/family_membership/2')
         ->assertSessionHasNoErrors()->assertStatus(303);
 
     $en = $drafts['en']->refresh();
@@ -276,7 +276,7 @@ it('edits one language of a draft; the purposes belong to the version, so both l
         ->and(AccessFixtures::audits('consent_text.updated'))->toHaveCount(1)
         ->and(AccessFixtures::audits('consent_text.updated')[0]->reason)->toBe('Clearer words');
 
-    expect(ctpPage($this, '/admin/consent-texts/caregiver_link/2', 'admin/consent-texts/edit')['actions']['publish'])->toEndWith('/admin/consent-texts/caregiver_link/2/publish');
+    expect(ctpPage($this, '/admin/consent-texts/family_membership/2', 'admin/consent-texts/edit')['actions']['publish'])->toEndWith('/admin/consent-texts/family_membership/2/publish');
 
     // A purpose this draft gained may go again; one the version before it holds never does.
     $put = fn (array $purposes): TestResponse => ctpEdit($this, $en, ['purposes' => $purposes, 'reason' => 'Purposes']);
@@ -483,7 +483,7 @@ it('names the key of the text `textKey` on the edit page: React keeps `key` for 
     AccessFixtures::actor(['ADM']);
     ctpDrafts($this, 'family_membership', ['sharing']);
 
-    $response = $this->withHeaders(SettingsFixtures::inertia())->get('/admin/consent-texts/caregiver_link/2')->assertOk();
+    $response = $this->withHeaders(SettingsFixtures::inertia())->get('/admin/consent-texts/family_membership/2')->assertOk();
 
     expect($response->json('props.textKey'))->toBe('family_membership')->and($response->json('props.key'))->toBeNull();
 });

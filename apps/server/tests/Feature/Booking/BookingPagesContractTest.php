@@ -49,7 +49,6 @@ const WP12A_FIELDS = [
     'DangerSignRow' => ['id' => 'string', 'labelBn' => 'string', 'labelEn' => 'string'],
     'DangerList' => ['version' => 'string', 'signs' => 'DangerSignRow[]'],
     'FreeTime' => ['id' => 'string', 'startsAt' => 'string', 'endsAt' => 'string', 'modes' => 'BookingMode[]'],
-    'PricedTime' => ['id' => 'string', 'startsAt' => 'string', 'endsAt' => 'string', 'modes' => 'BookingMode[]', 'prices' => 'ConsultPrices'],
     'FreeDay' => ['day' => 'string', 'free' => 'number'],
     'BookedDoctor' => [
         'name' => 'string | null',
@@ -80,7 +79,14 @@ const WP12A_FIELDS = [
         'options' => 'IntakeOption[]',
     ],
     'IntakeAnswer' => ['question' => 'string', 'answer' => 'string'],
-    'IntakeStep' => ['questions' => 'IntakeQuestion[]', 'answers' => 'IntakeAnswer[]', 'version' => 'string | null', 'saveUrl' => 'string | null'],
+    'EarlierWords' => ['answers' => 'IntakeAnswer[]', 'writtenAt' => 'string'],
+    'IntakeStep' => [
+        'questions' => 'IntakeQuestion[]',
+        'answers' => 'IntakeAnswer[]',
+        'version' => 'string | null',
+        'saveUrl' => 'string | null',
+        'earlier' => 'EarlierWords | null',
+    ],
     'VoiceNote' => ['url' => 'string', 'seconds' => 'number', 'recordedAt' => 'string'],
     'VoiceStep' => [
         'note' => 'VoiceNote | null',
@@ -111,6 +117,7 @@ const WP12A_FIELDS = [
         'outsideText' => 'string | null',
         'profileUrl' => 'string | null',
         'consentUrl' => 'string | null',
+        'consentWaits' => 'string | null',
         'dangerList' => 'DangerList | null',
         'clearUntil' => 'string | null',
         'checkUrl' => 'string',
@@ -139,6 +146,7 @@ const WP12A_FIELDS = [
         'emergencyUrl' => 'string',
     ],
     'ConsultPrices' => ['video' => 'number | null', 'audio' => 'number | null'],
+    'PricedTime' => ['id' => 'string', 'startsAt' => 'string', 'endsAt' => 'string', 'modes' => 'BookingMode[]', 'prices' => 'ConsultPrices'],
     'BookingTimesPage' => [
         'actingFor' => 'string | null',
         'doctor' => 'DoctorCardData',
@@ -332,7 +340,7 @@ const WP12A_WORDS = ['BookingStatus' => BookingStatus::class, 'RefundReason' => 
 const WP12A_SIDE_ONLY = ['RefundLine', 'CancelRules', 'ActedBy', 'OtherReaders', 'BookingRowOwn', 'MoveOffer', 'CancelOffer', 'PayStep'];
 
 /** The types that hold what the patient wrote or said, or lead to it. */
-const WP12A_HEALTH = ['IntakeAnswer', 'IntakeStep', 'VoiceNote', 'VoiceStep', 'BookingOwnPart', 'ConsoleBookingPage', 'DangerList'];
+const WP12A_HEALTH = ['IntakeAnswer', 'EarlierWords', 'IntakeStep', 'VoiceNote', 'VoiceStep', 'BookingOwnPart', 'ConsoleBookingPage', 'DangerList'];
 
 it('has the pages that were reviewed and no other', function (): void {
     expect(BookingPagesContract::components())->toBe(WP12A_PAGES);
@@ -406,4 +414,13 @@ it('gives the doctor of a booking nothing in the app that the console does not s
 
 it('fits what the door to the emergency numbers gives', function (): void {
     expect(BookingPagesContract::typeMismatches('HelpNow', app(EmergencyHelp::class)->handle()))->toBe([]);
+});
+
+it('has the words that go with the contract, in both languages', function (): void {
+    foreach (['en' => 'still here', 'bn' => 'এখানেই আছে'] as $locale => $kept) {
+        app()->setLocale($locale);
+        // The refusal of an old form goes back to the form, and what was typed stays.
+        expect(__('booking_errors.stale_write'))->toContain($kept)
+            ->and(__('booking.consent_waits'))->not->toBe('booking.consent_waits');
+    }
 });

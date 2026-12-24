@@ -26,6 +26,7 @@ function menu(permissions: string[]) {
 
 const shifts = w('en', 'roster.my.title');
 const security = w('en', 'auth.security.title');
+const consults = w('en', 'nav.console.consults');
 
 it('shows an applicant the security page, and no duty shifts', () => {
     const entries = menu([]);
@@ -36,4 +37,12 @@ it('shows an applicant the security page, and no duty shifts', () => {
 
 it('shows the shifts to a doctor with a duty role', () => {
     expect(menu(['doctors.duty_status.set_own'])).toContain(shifts);
+});
+
+it('shows the booked consults to a doctor who may read them, and to nobody else', () => {
+    expect(menu(['booking.intake.read'])).toContain(consults);
+});
+
+it('hides the booked consults from an applicant', () => {
+    expect(menu([])).not.toContain(consults);
 });
