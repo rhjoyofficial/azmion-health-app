@@ -1,7 +1,7 @@
 # Plan: WP-15 Notifications, reminders, support, complaints, reviews with admin approval, helplines
 
 - Change id: 0001-health-app-build, WP-15 (reads build-readiness.md; requirements.md FR-NTF-01 to 08, FR-BKG-06, FR-DPT-09, BR-09, BR-10, BR-12, CR-16 to CR-20, CR-28, CR-36; spec/01 to spec/08; plan-WP-04, 05, 07 to 11, 18; plan-WP-12, 13, 16, 23 on their own branches; the repo CLAUDE.md; the code at f0a44c75)
-- Status: DRAFT 2 (25 Dec 2026), review R1 folded (table at the end). The guards were tried on a database of their own. Next: the same reviewer reads the changed places, then Joy's answers to the three questions, then "accept plan"
+- Status: DRAFT 3 (25 Dec 2026), reviews R1 and R2 folded (tables at the end). The guards were tried on a database of their own. Next: the lead reads the lines changed after R2, then Joy's answers to the three questions, then "accept plan"
 - Branches: `wp/15a-messages`, `wp/15b-support`, `wp/15c-reviews`, each cut from `main` after the one before is merged. 15a needs WP-12a on `main`; 15c is only of use to real people after WP-17
 - Size: build-readiness says M. Measured here it is **L**, so **three pull requests**:
   - **15a, what we send:** one way out for SMS and mail, each thing once, limits, quiet hours, reminders, the notice centre, message texts, message log, the end of old rows
@@ -17,7 +17,7 @@
 
 **Nothing about illness on a lock screen.** In many families one phone belongs to everybody. So an SMS and the subject of a mail say the time and "open the app", never an illness, a medicine, a test, a kind of doctor, or a name.
 
-**A limit on what SMS can cost,** for each day, in six shares, so a flood in one never empties another. Bangla costs more: one SMS holds 160 English letters, but only 70 as soon as one letter is Bangla. The page for the texts counts the parts while you type.
+**A limit on what SMS can cost,** for each day, in seven shares, so a flood in one never empties another. Bangla costs more: one SMS holds 160 English letters, but only 70 as soon as one letter is Bangla. The page for the texts counts the parts while you type.
 
 **No SMS service is chosen yet.** Everything is built against a practice service that behaves like a real one. When you choose one, one class and one contract are added. Until then no SMS reaches any phone.
 
@@ -59,7 +59,7 @@
 
 ## What other plans promise to WP-15, or wait for from it
 
-Every sentence found in the plans, one row each. "Here" says where this plan answers it. Line numbers: plans 12, 13, 16 and 23 on their own branches (a627877c, 8304d4d5, 9227a62a, 6f443d15), all others in this folder at f0a44c75.
+Every sentence found in the plans, one row each. "Here" says where this plan answers it. Line numbers: plans 12, 13, 16 and 23 on their own branches (a627877c, 1af83519, 2acfba6f, 6f443d15), all others in this folder at f0a44c75.
 
 | # | Who says it | What | Here |
 |---|---|---|---|
@@ -139,7 +139,7 @@ The full draft stands in `H:/WORK/AZMION/wp08-scratch/p15/repair.sql`, the way b
 
 **015000, `message_logs` becomes the one way out (15a).**
 
-- NEW columns: `pot` (six, decision 6), `circle` (who is asked again when it leaves: `login`, `side`, `payer`, `critical`, `number`), `user_id`, `person_id`, `about_type` + `about_id` (what it is about, for "still true"), `once_key`, `notification_id` + `notification_at` (no FK, `notifications` is partitioned), `template_version`, `parts`, `attempts`, `again_after_unknown` (0 or 1), `due_at`, `valid_until`, `claimed_at`, `sent_at`, `delivered_at`, `reason`
+- NEW columns: `pot` (seven, decision 6), `circle` (who is asked again when it leaves: `login`, `side`, `side_payments`, `payer`, `critical`, `number`), `user_id`, `person_id`, `about_type` + `about_id` (what it is about, for "still true"), `once_key`, `notification_id` + `notification_at` (no FK, `notifications` is partitioned), `template_version`, `parts`, `attempts`, `again_after_unknown` (0 or 1), `due_at`, `valid_until`, `claimed_at`, `sent_at`, `delivered_at`, `reason`, `must_arrive`, `followed_up_at` (decision 7)
 - NEW service `practice` for SMS. The channels stay `sms` and `email`; WP-30 adds `push`
 - States: `queued`, `waiting` (needs `due_at`), `sending` (needs `claimed_at`), `logged`, `sent`, `delivered` (with its time), `failed` and `skipped` (with a reason), `unknown`
 - `to_hash`, `to_masked` may be empty while a row waits (the number is read when it leaves); `body_enc` may be empty (codes, erased people)
@@ -155,15 +155,17 @@ The full draft stands in `H:/WORK/AZMION/wp08-scratch/p15/repair.sql`, the way b
 - **The alarm, the same three columns on chats, complaints and contact messages:** `urgent_at`, `urgent_seen_at`, `urgent_seen_by`; a CHECK: "seen" is never older than the danger word
 - `support_tasks`: four more kinds (`critical_alert`, `locked_out`, `undelivered`, `danger_message`); NEW `user_id`; a task names a person, a login or a contact message; `source_type`, `source_id` with UNIQUE (`kind`, `source_type`, `source_id`); `done_at`, `done_by`; no end without a word about what happened
 - NEW `contact_messages`: `number` (`MSG-2026-000012`, from a sequence), topic, name, phone or mail (one is needed), words (all encrypted), phone as a hash, `video_id`, state, handler, due date; "done" and "spam" need a word
-- **One question before anything of a case is deleted, `support_case_may_go()`:** the door `dorodi.support_retention` is open, the case ended more than a year ago, and no legal hold stands on the person, on the consult, or on the person of the login that filed it. The door of the sample reset opens only for a sample login. The guard of the parent row and the guard of each line (`support_messages`, `complaint_events`, `complaint_statements`) ask the same question; UPDATE of a line is refused always
+- **One question before anything of a case is deleted, `support_case_may_go()`:** the door `dorodi.support_retention` is open, the case ended more than a year ago, and no legal hold stands on the person, on the consult, on the person of the login that filed it, or on whoever has the phone number of the sender (contact page). A contact message that is no complaint asks about the hold too. The door of the sample reset opens only for a sample login. The guard of the parent row and the guard of each line (`support_messages`, `complaint_events`, `complaint_statements`) ask the same question; UPDATE of a line is refused always
 - `otp_codes` takes the purpose `alarm_phone` (decision 34)
 
 **015025, complaints (15b).**
 
 - `complaint_number_seq`; `about_doctor_id`, `about_user_id`, `contact_message_id` (UNIQUE), `clinical`, `resolved_at`, `reopened_count`, `late_told_at`; topic `staff_conduct`; an answer is needed to end
-- `complaints_guard`: a new one starts as `open`; what was filed never changes; the steps; the date changes only with a reopening, and each reopening is counted; **the handler is not the one it is about and not the one who filed it, also not with another login on the same number**
-- `complaint_events.changed`: the names of the fields a line stands for. **Asked at commit:** the newest line names the state the complaint is in; topic, "clinical", date, the person it is about, handler and answer have changed only with a line of the same transaction that names them; an answer is kept in its line; "clinical" goes back to no only by a medical lead or an admin. The one it is about writes no line
-- `contact_messages_guard`: what was written never changes. A complaint there ends as a real complaint, or as spam by an admin; it leaves only by retention
+- `complaints_guard`: a new one starts as `open`; what was filed never changes; the steps; the date changes only with a reopening, and each reopening is counted; **the handler is not a party:** not the one it is about, not the doctor of its consult or booking (also when no field was filled in), not the one who filed it; each also not with another login on the same number
+- The same guard fills `about_doctor_id` from the consult or booking at filing, unless this doctor is the one who files. **A consult or booking that was missing can be added once:** only by the medical lead or an admin, with its line, only a visit of the same person; then the field is filled and the handler is asked again
+- From the contact page only an admin or the medical lead opens a complaint, and `description_enc` must be the kept words, letter for letter
+- `complaint_events.changed`: the names of the fields a line stands for. **Asked at commit:** the newest line names the state the complaint is in; topic, "clinical", date, the person it is about, handler and answer have changed only with a line of the same transaction that names them; an answer is kept in its line; "clinical" goes back to no only by a medical lead or an admin. A party writes no line; only whoever filed it writes lines that the person sees, about the state and the new date (accept, reopen)
+- `contact_messages_guard`: what was written never changes. A complaint there ends as a real complaint, or as spam by an admin; only an admin or the medical lead takes it; it leaves only by retention
 - NEW `complaint_statements`: one question, one answer, then frozen
 
 **015030, reviews (15c).**
@@ -194,17 +196,18 @@ The full draft stands in `H:/WORK/AZMION/wp08-scratch/p15/repair.sql`, the way b
 | Q15 | Reviews that wait; those the monthly count has not seen | `reviews_pending_index`, exists; NEW `reviews_uncounted_index` |
 | Q16 | Contact messages by time; how many from this phone today | NEW `(status, due_at)`; `(phone_hash, created_at DESC)` |
 | Q17 | Which consults were closed half an hour ago? ("How was your consult?") | NEW `consults_closed_at_index`, only closed ones |
+| Q18 | Which messages that must arrive ended without a task yet? (every minute, 7) | NEW `message_logs_follow_up_index`, only those rows |
 
 ### Tried on a real database
 
-On 24 and 25 Dec, database `dorodi_test_p15` (PostgreSQL 18.7, all 102 migrations of f0a44c75), scripts and outputs in `wp08-scratch/p15` (`trial2.txt` draft 1, `trial4.txt` and `trial5.txt` draft 2):
+On 24 and 25 Dec 2026, database `dorodi_test_p15` (PostgreSQL 18.7, all 102 migrations of f0a44c75), scripts and outputs in `wp08-scratch/p15` (draft 1: `trial2.txt`; the draft as it stands here: `trial6.txt`):
 
-- **As built today:** 19 tries, 13 accepted, among them the holes this plan closes. **With draft 2:** 102 tries, all as expected: each good row goes in, each bad one is refused, by the guard we meant.
+- **As built today:** 19 tries, 13 accepted, among them the holes this plan closes. **With this draft:** 141 tries, all as expected, 34 of them for A3, B1, B2, B4 and B5 of review R2: each good row goes in, each bad one is refused, by the guard we meant.
 - **There and back:** up, down, up on empty new tables gives the same schema each time.
-- **Two real connections, READ COMMITTED:** N1, N2, N3, N4, and of N8 "one gives the case to a colleague while another writes that it is about that colleague". M12 was a real circle: with the task inside the taking step both wait for each other; with the task after the commit nobody waits.
-- **M7, with one real `sample:reset` on 69 sample people, an open complaint and an open chat:** with draft 1 the reset fails at the chat; with draft 2 it runs, a second seed runs, and a real complaint is refused at the same door.
+- **Two real connections, READ COMMITTED:** N1 to N4, N14, N15, and of N8 "one gives the case to a colleague while another writes that it is about that colleague". M12 was a real circle: with the task inside the taking step both wait for each other; with the task after the commit nobody waits.
+- **M7, with one real `sample:reset` on 69 sample people, an open complaint and an open chat:** with draft 1 the reset fails at the chat; with this draft it runs, a second seed runs, and a real complaint is refused at the same door.
 - **The 28 SMS texts of today:** in Bangla 13 fit into one part, 8 need two, 7 need three; in English 22 and 6. 15a shortens those of three parts where nothing important is lost.
-- **Not run:** REPEATABLE READ; the races N5 to N7, N9 to N13 except M12's circle; the way back with rows; the PHP step that encrypts old review words; the speed of any index except Q1 and Q2 (150,000 messages, under 0.1 ms). No test suite of the repository was run: there is no code.
+- **Not run:** REPEATABLE READ; the races N5 to N7, N9 to N13 except M12's circle; the way back with rows; the PHP step that encrypts old review words; the speed of any index except Q1, Q2 and Q18 (150,000 messages, under 0.1 ms). No test suite of the repository was run: there is no code.
 
 ### The way back
 
@@ -235,17 +238,17 @@ Start: 100 consults a day (spec/02 section 19). About 0.5 million notices and 0.
 ### One way out (15a)
 
 1. **Every SMS and mail is first a row in `message_logs`, then it is sent.** The row is the order, the state and the proof in one. The Notifier writes the notice and its rows in one transaction; a job is told after the commit. If that job is lost (the server stops between the two), `messages:run` finds the row within a minute. The word "sent" is written only when a service took the message.
-   - The nine files that call `SmsSender` themselves (F2) change to `Outbox::sms(...)`: a row, a job, no waiting in the web request. **Where the next step depends on the answer they use `Outbox::smsNow()`:** the same row, but the caller waits and gets the state. Only `sent` counts as handed over; `unknown`, `skipped` and `failed` do not. All of these run in a job. The table "The 28 SMS of today" names each one.
+   - The nine files that call `SmsSender` themselves (F2) change to `Outbox::sms(...)`: a row, a job, no waiting in the web request. **Where the next step depends on the answer they use `Outbox::smsNow()`:** the same row, but the caller waits and gets the state. Only `sent` counts as handed over; `unknown`, `skipped` and `failed` do not. All of these run in a job. The table "The 28 SMS of today" names each one. **Who tries again:** the row, once (2). The job of the next run first looks for its last row of this text for the same case: `sent` in the meantime: it writes `owner_warned_at` or `last_notice_at` with that time and sends nothing; still open: it waits; else it writes a new row. The key of these texts names the run.
    - `LogChannel` becomes the practice channel: allowed only in `local` and `testing`. Elsewhere, without a real service, the row ends as `skipped` with the reason `no_service`. Never "sent".
 2. **Sent once: take, send, write.** Three steps, and no database lock while the service is asked:
    - *Take:* `UPDATE message_logs SET status = 'sending' ... WHERE id = ? AND status IN ('queued','waiting')`, with all the questions of decisions 5 to 13 in the same short transaction. One worker wins; the other gets no row.
    - *Send:* at most 5 seconds to connect, 15 in all; the job may run 40 seconds, the queue waits 90. The number of our row goes along as our reference, so the service can recognise a second try, if it knows how.
    - *Write:* a clear "no" (wrong number, no credit, no connection made) is tried again after 30 seconds, 2 and 10 minutes, or ends as `failed`. **Silence after we sent it is `unknown`:** time over, connection broken, answer unreadable, error 5xx.
-   - A worker that dies leaves `sending`. After 2 minutes (**`urgent` and `critical`: after 45 seconds**, by a second job that is told when the row is taken) we ask the service by our reference, if it can answer that. Else the row becomes `unknown`.
-   - **`unknown` is not sent again.** Exception, held by the database: the pots `urgent` and `critical`, once, counted in a column of its own.
+   - A worker that dies leaves `sending`. After 2 minutes (**`urgent`, `critical` and `night_alarm`: after 45 seconds**, by a second job that is told when the row is taken) we ask the service by our reference, if it can answer that. Else the row becomes `unknown`.
+   - **`unknown` is not sent again.** Exception, held by the database: the pots `urgent`, `critical` and `night_alarm`, once, counted in a column of its own.
    - **A code that ends as `unknown` is kept.** `DeliverCode` does not run again, because a second run makes a new code and voids the one that may be on its way. After a clear "no" it runs again as today.
 3. **The same event told twice makes one notice.** NEW table `notice_keys`: who sends names a key (`booking.confirmed:{booking}:{start}:{login}`). It is written in the same transaction as the notice; if it is there already, nothing happens. For reminders and everything that comes from an event it is a must; a test reads the listeners.
-   - **One key per step:** the Notifier adds the channel to the key, so an SMS that comes later than its notice is not swallowed by it. `Notifier::notify()` gets `once:`, `validUntil:`, `notBefore:` (holds the SMS, never the notice in the app) and `about:` (type and id, for 13).
+   - **One key per step:** the Notifier adds the channel to the key, so an SMS that comes later than its notice is not swallowed by it. `Notifier::notify()` gets `once:`, `validUntil:`, `notBefore:` (holds the SMS, never the notice in the app; its job starts at that second, not with the minute job) and `about:` (type and id, for 13).
    - **The key is freed** when the message ends as "not true any more" (13), in the same transaction. So a consult that is moved away and back gets its reminder.
 4. **The door for an SMS service.** Contract `Core\Notify\Sms\SmsGateway`: `send(SmsMessage $m): SmsAnswer` (accepted with a number, refused with a word, unknown), `ask(string $ourReference): ?SmsAnswer`, `name()`. `SmsSender` stays the only class that uses it.
    - `SMS_GATEWAY=off` (default), `practice`, later the name of a real one. `practice` works only in `local` and `testing` with sample mode on; elsewhere the application refuses to start with it. The guard for sample numbers stays in front of all of them.
@@ -253,22 +256,34 @@ Start: 100 consults a day (spec/02 section 19). About 0.5 million notices and 0.
    - **Delivery reports** come with the real service: each one signs them differently. Here are only the states (`delivered`, and `failed` after `sent`).
 5. **How long a text is.** `SmsLength` counts as the standard does: all letters in the GSM alphabet: 160 in one part, else 153 per part (`^ { } [ ] ~ \ | €` count two and are never cut in half). One letter outside it, so any Bangla letter, and the whole text counts as 70, else 67 per part, in UTF-16 units: an emoji counts two. The number is stored in the row; if the service reports another one, that one counts.
    - Every published text of the pots `normal` and `critical` must fit into **one** part with the longest values it can get. Publishing a longer one needs a tick "this costs N parts". A test holds our own texts to it.
-6. **Six pots, each with its own ceiling per Dhaka day** (`sms.daily_parts`). One UPDATE with the ceiling in its WHERE takes the parts, so two workers cannot pass it together. **One pot never takes from another.**
+6. **Seven pots, each with its own ceiling per Dhaka day** (`sms.daily_parts`). One UPDATE with the ceiling in its WHERE takes the parts, so two workers cannot pass it together. **One pot never takes from another. `code_staff` only alarms and never refuses.**
 
    | Pot | Parts a day | For |
    |---|---|---|
-   | `code_staff` | 300 | codes for doctors, staff and partners |
-   | `code_known` | 2,000 | codes for numbers that have an account |
+   | `code_staff` | 300, then an alarm | codes for logins of doctors, staff and partners |
+   | `code_known` | 2,000 | codes for numbers with a patient login |
    | `code_new` | 700 | codes for all other numbers |
    | `critical` | 200 | a dangerous value, nothing else |
-   | `urgent` | 500 | "your doctor is calling", warnings about the account, money that leaves the wallet, the alarm at night |
+   | `urgent` | 500 | "your doctor is calling", warnings about the account, money that leaves the wallet |
+   | `night_alarm` | 100 | the alarm for danger words (34), nothing else |
    | `normal` | 2,000 | everything else |
 
-   - Full: `critical`, `urgent` and `normal` end as `skipped`, reason `day_limit`; the notice in the app is there. Staff are told once a day per pot, at 80 % and at the end; when `critical` or `code_staff` is full, all admins at once.
-   - **Codes.** The job looks up which pot a number belongs to, as it looks up the account today. **The page never shows it:** as soon as `code_known` or `code_new` is at 80 %, the code page says the same sentence to every number: "Many people are asking for codes just now. If none comes in 5 minutes, please try again tomorrow or call us. In danger call 999." Said only to some numbers, it would show who has an account. From 80 % of `code_new` on an unknown number gets at most one code an hour.
-   - **Per login** (`sms.per_person`): `normal` at most 5 SMS an hour and 12 a day; `urgent` counted for itself, 10 an hour. **`critical` is not counted at all** (plan-18 sends one per alert). Codes have their own limits (`rate_limits.otp_send`). Two workers at the same moment can make it one more; that is accepted, the pot is exact.
+   Which code takes from which pot (`CodePurpose`, by the login that `DeliverCode` finds on the asked side):
+
+   | Code | Pot |
+   |---|---|
+   | `staff_sign_in`, `alarm_phone`; `new_device`, `phone_change_old`, `phone_change_new` of a doctor, staff or partner login | `code_staff` |
+   | `sign_in`, `pin_reset`; `new_device`, `phone_change_old`, `phone_change_new` of a patient login | `code_known` |
+   | `sign_up`, **`doctor_sign_up`**, `phone_move_new` | `code_new` |
+   | `caregiver_invite`, `consent_proof`, `assist_session` | `code_known` if the number has an active patient login, else `code_new` |
+
+   - Full: `critical`, `urgent`, `night_alarm` and `normal` end as `skipped`, reason `day_limit`; the notice in the app is there. Staff are told once a day per pot, at 80 % and at the end; when `critical`, `code_staff` or `night_alarm` is full, all admins at once.
+   - **At most 10 codes a day for one number** (NEW `rate_limits.otp_number_day`), all purposes together, counted like the 5 an hour of today: on every request, before anything is read about the number. This is also the ceiling of what `code_staff` can cost.
+   - **A device that was signed in with this login before has its own count,** for the hour and for the day, and an empty `code_known` does not refuse it. So a stranger who types a doctor's number all day does not shut this doctor out. The proof is the trust token of WP-07 (`StartDeviceSession.php` l.87), never `X-Device-Id`, which anybody can invent. What stays: on a new device, or one that was signed out from the list of devices, the doctor waits until midnight. Such a number is shown to the admins.
+   - **The code page never shows which pot a number belongs to:** as soon as `code_known` or `code_new` is at 80 %, the code page says the same sentence to every number: "Many people are asking for codes just now. If none comes in 5 minutes, please try again tomorrow or call us. In danger call 999." Said only to some numbers, it would show who has an account. From 80 % of `code_new` on an unknown number gets at most one code an hour.
+   - **Per login** (`sms.per_person`): `normal` at most 5 SMS an hour and 12 a day; `urgent` counted for itself, 10 an hour. **`critical` and `night_alarm` are not counted at all** (plan-18 sends one per alert). Codes have their own limits (`rate_limits.otp_send`). Two workers at the same moment can make it one more; that is accepted, the pot is exact.
 7. **A message that could not be delivered is not forgotten.** For the notices marked "must arrive" a task `undelivered` opens in the support inbox, one per notice, **but only for these reasons: `no_service`, `day_limit`, `person_limit`, `too_late`, `failed`, `unknown`.** Not when we did not want to send any more (person switched off, right taken away, sample, not true any more). The receiver is asked once more when the task opens and when somebody takes it: a caregiver who was removed is not called.
-   - The task is opened **after** the commit of the message, by the minute job, never inside the taking step (circle of locks, race N13).
+   - The task is opened **after** the commit of the message, by the minute job (it finds the rows by `must_arrive` and marks them with `followed_up_at`), never inside the taking step (circle of locks, race N13).
    - For a booking the office's call list of WP-12 shows it as well. `valid_until`: a message that is too late is not sent (`too_late`). A reminder ends at the start of the consult, "your doctor is calling" after 2 minutes.
 
 **The 28 SMS of today** (`accounts.` = A, `security.` = S; none of them is held by `notifications.quiet_hours` except the two invitations):
@@ -286,19 +301,19 @@ Start: 100 consults a day (spec/02 section 19). About 0.5 million notices and 0.
 | S `new_sign_in`, `pin_locked`, `phone_changed`, `own_second_step_reset`, `phone_change_not_me` (5) | the login; the last one the old number | `urgent` | no | yes |
 | `staff.invite`, `staff.phone_changed_old`, `staff.phone_changed_new` (3) | the staff number | `urgent` | no | does not happen |
 
-The first five rows also pass `EndMessagesOf` (9) and the limit per login, and an empty pot does not stop them: they are counted, not refused. There are few of them. The sign-in code is no template; it stands in decision 6.
+The first five rows also pass `EndMessagesOf` (9), the limit per login and an empty pot: they are counted, not refused. If no service takes them, the state says so and the step that needs `sent` waits. There are few of them. The sign-in code is no template; it stands in decision 6.
 
 ### Who gets it, and what it says (15a)
 
 8. **Who is asked at the moment of writing, never remembered.** For a person: `PersonSide::userIds($personId, 'bookings')` of WP-12: the own login, else the managers of the family, and the caregivers who hold that scope now. `Shared` is a no.
-   - A dangerous value has its own circle, that of plan-18 l.244: `Families::managersOfId()` and the caregiver who entered the value, while their link is live. Money goes to the login that paid, nobody else (plan-13).
+   - A dangerous value has its own circle, that of plan-18 l.244: `Families::managersOfId()` and the caregiver who entered the value, while their link is live. Money goes to the login that paid, nobody else; **debts of the person** go to `PersonSide` with the scope `payments`, not `bookings` (plan-13 l.418, circle `side_payments`).
    - In the app: all of them. **By SMS: one login only:** the person's own login first, else the one who booked, if they are still on that list, else the first manager. "Must arrive" and the ring go to all.
-9. **Asked once more when it leaves,** in the taking step of decision 2: is the login closed or erased, is the person switched off (`SwitchedOffPeople`), **is this login still in the same circle** (Core contract `MayStillHear`; the column `circle` says which question: `side` asks `PersonSide` again, `critical` the circle of plan-18, `payer` "is this the login that paid", `login` and `number` nothing more), is it sample data, is the reason still true (13). Any "no" ends the row as `skipped` with a word.
+9. **Asked once more when it leaves,** in the taking step of decision 2: is the login closed or erased, is the person switched off (`SwitchedOffPeople`), **is this login still in the same circle** (Core contract `MayStillHear`; the column `circle` says which question: `side` asks `PersonSide` again with the scope `bookings`, `side_payments` with `payments`, `critical` the circle of plan-18, `payer` "is this the login that paid", `login` and `number` nothing more), is it sample data, is the reason still true (13). Any "no" ends the row as `skipped` with a word.
    - Not `PersonAccess::basis()`: it also says yes to somebody with whom a grown child only shares some papers.
    - Exceptions: `security.` always goes; `accounts.` about a child goes to its parents; and the rows marked "yes" in the table above.
    - What stays: between this question and the service lie some seconds. Not solved.
    - When an account is switched off or erased, `EndMessagesOf` sets its open rows to `skipped` in the same transaction, except the rows marked "yes". At an erasure the rows without a number are deleted; in the others the text and the login are emptied, and the masked number stays until its 30 days are over, as plan-08 decided.
-10. **What a text may say.** SMS and the subject and body of a mail use only these values: brand, date, time, minutes, a code, a link, a sum of money (mail only). **Not allowed there:** the doctor's name (a name leads to the speciality in one search), the speciality, the patient's name (it tells a shared phone whose consult it is), a medicine, a test, the title of a paper, words or the number of a complaint or a chat.
+10. **What a text may say.** SMS and the subject and body of a mail use only these values: brand, date, time, minutes, a code, a link, a sum of money (mail only), how many messages wait (staff only). **Not allowed there:** the doctor's name (a name leads to the speciality in one search), the speciality, the patient's name (it tells a shared phone whose consult it is), a medicine, a test, the title of a paper, words or the number of a complaint or a chat.
     - The list stands in code per channel (`NoticeRules`), and publishing a text with another value is refused with the reason. In addition the editor refuses fixed words: every speciality name in both languages, every generic medicine name of our list, and a list of words such as "test", "result", "pregnan". An admin reads it as well (19).
     - Links lead to the page behind the login (`OutboundUrl`), never with a token, except the freeze and the objection link of WP-07 and WP-08.
     - **No offers.** WP-15 has no key for advertising. A test fails when a key begins with `offer.` and its sender does not ask `ConsentStatus::allows()`.
@@ -319,7 +334,7 @@ The first five rows also pass `EndMessagesOf` (9) and the limit per login, and a
 | Answer from support, other steps of a complaint, "How was your consult?" | | | | |
 | Doctors: new booking, moved, cancelled, shift | only if it starts within 24 hours | yes | normal | no |
 | Staff: pot nearly empty, late complaint, late task | | yes | | |
-| Staff: danger word | to the numbers of decision 34 | yes | urgent | no |
+| Staff: danger word | to the numbers of decision 34 | yes | night_alarm | no |
 
 11. **Quiet hours, 23:00 to 07:00 in Dhaka** (`notifications.quiet_hours`), decided when the message leaves, not when it is written. Held means `waiting` until the end of the quiet time; if `valid_until` is before that, it does not go. The notice in the app is there at once. All times are Asia/Dhaka, dates DD/MM/YYYY, digits Latin (BR-12). The code uses the time zone's name, not "+6".
 
@@ -329,7 +344,7 @@ The first five rows also pass `EndMessagesOf` (9) and the limit per login, and a
     - Key: booking + **start time** + mark + login. Moved to another time: a new key, so a new reminder. Passed to another doctor at the same time: no second one.
     - The window looks back 15 minutes (5 for the last mark), so a scheduler that stood still catches up; later than that a wrong "in one hour" would go out.
     - A booking made after the mark gets no reminder for that mark. Instant consults ("a doctor now") get none.
-13. **Still true when it leaves?** Contract `StillTrue` per `about_type`; the owner of the thing binds it. A booking: still confirmed, still the start time the text was written for. **A ring: still ringing, nobody answered or declined** (WP-16 binds it), so nobody gets "your doctor is calling" while they talk. "No" ends the row as `skipped`, `not_true_any_more`, and frees the key (3). The reminder ten minutes before is the "join soon" of plan-16, with the link to the waiting room.
+13. **Still true when it leaves?** Contract `StillTrue` per `about_type`; the owner of the thing binds it. A booking: still confirmed, still the start time the text was written for. **A ring: the doctor still waits in the open room, and the patient has neither come in nor declined** (WP-16 binds it). Not the 45 seconds of the bell (`calls.ring_seconds`): a second try after a stopped worker comes after 60 to 75 seconds and must still go out. "No" ends the row as `skipped`, `not_true_any_more`, and frees the key (3). The reminder ten minutes before is the "join soon" of plan-16, with the link to the waiting room.
 14. **Cancelled in the last 6 hours, no money back (CR-36):** the reminder a day before says so in one neutral line inside the app, so nobody can say they did not know.
 15. **The clock for everything else** (medicines, snooze): `reminders:run`, every minute, takes due rows of `scheduled_notifications` in batches of 500 with `FOR UPDATE SKIP LOCKED`, asks the owner of the thing through `ReminderSource::stillWanted(refId, userId)`, and hands them to the Notifier. Snooze makes a new row after `reminders.snooze_minutes`, at most 10 times. Who set the time of a medicine reminder wants it at night too: quiet hours do not hold it. WP-17 brings the first real source; here a test source stands in its place.
 
@@ -349,7 +364,7 @@ The first five rows also pass `EndMessagesOf` (9) and the limit per login, and a
     - What staff write is read by a person outside: links only from a fixed list of our pages. Closed by itself 7 days after our last answer (`support.auto_close_days`).
 22. **Danger words, day and night.** Each message (chat, call-back note, complaint, contact page) is compared with the danger phrases that the medical lead has published (`danger_signs.ai_trigger_phrases_bn`, `_en`; NFC, small letters, without joiners). A hit never blocks the message. In the same answer the page shows the red emergency block with 999, the helplines and "nearest hospitals"; the row gets `urgent_at` and stands on top; the alarm of decision 34 goes out.
     - **The page never says that somebody was alarmed.** Above every field stands, before the first letter is typed: "We are not an emergency service. In danger call 999. We read messages from 09:00 to 21:00."
-    - **Every hit counts for itself:** a second message "now he does not breathe" empties "seen" and rings again. A complaint marked "about my treatment", whose words operations may not read, alarms the medical lead and the admins too.
+    - **Every hit counts for itself:** a second message "now he does not breathe" empties "seen" and rings again. A complaint marked "about my treatment" and a complaint of the contact page, whose words operations may not read, alarm the medical lead and the admins too, except one who is a party (30).
     - A word list misses things ("he does not wake up" in a dialect). That is why the line and the button 999 are always there. If no list is published, nothing is compared and the health page turns red.
 23. **One work list for operations** (`support_tasks`, AD-18): care calls after a doctor's emergency action, call-backs, refund questions, critical alerts, undelivered messages, people who are locked out, danger messages nobody looked at. `OpenSupportTask` with a source (`type`, `id`): the same source twice gives one task. A task names a person, a login (doctors, staff and partners have no person) or a contact message. Each has a time by which it is due; done or "not reached" needs a word about what happened; "not reached" makes the next try after 30 minutes, three times, then an admin sees it.
     - **Call-back:** a thread of the kind `call_back` with its task. The person picks a time inside our hours, today or the next two days. The call shows our number only when `brand.support_phone` is set.
@@ -359,22 +374,23 @@ The first five rows also pass `EndMessagesOf` (9) and the limit per login, and a
 
 ### Complaints (15b)
 
-26. **Filing.** Signed in: topic, words, if wanted one of the own consults, bookings or payments. The number `CMP-2026-000012` comes from a sequence. The answer is due after `complaints.resolve_days` (7), end of that day in Dhaka, written on the complaint, so a later change of the setting does not move it. First answer within `support.first_reply_hours` (24). Everybody may file who may use the app, doctors too. At most 5 a day per login.
+26. **Filing.** Signed in: topic, words, if wanted one of the own consults, bookings or payments. The number `CMP-2026-000012` comes from a sequence. The answer is due after `complaints.resolve_days` (7), end of that day in Dhaka, written on the complaint, so a later change of the setting does not move it. First answer within `support.first_reply_hours` (24). If a consult or booking is named, the server writes its doctor into "about whom" in the same step. Everybody may file who may use the app, doctors too, also somebody who is a party: **whoever files never handles it and never reads the side of the staff,** but always their own words, our answers, and may accept or reopen. At most 5 a day per login.
 27. **States.** The database has six, people see three: "received" (`open`), "in review" (`acknowledged`, `investigating`, `escalated`), "closed" with our answer (`resolved`, `closed`). `resolved`: our answer is out; the person says "good" or "not solved", or 14 days pass (`complaints.reopen_days`), then it is `closed`. Reopening goes back to `investigating`, with a new date; the third time an admin has to take it.
     - **Every step, and every change of topic, "clinical", date, handler, answer or of the one it is about, has its line in the history, or the database refuses the commit.** What was filed never changes. Each answer stays in its line. Lines are for the person or for staff only; the default is "staff only".
-    - Late: red in the list, a notice to the handler one day before, to the admins on the day after. Never closed by itself without an answer.
+    - Late: red in the list, a notice to the handler one day before, to the admins on the day after, **never to a party** (30). If nobody is left, the health page shows how many, without a number or a name. Never closed by itself without an answer.
     - Money: the page has a button that leads to finance's refund request of WP-13 with the reason `complaint`. No taka moves here.
+    - **The consult is found out later:** the medical lead or an admin adds it once, with a line. A wrong one cannot be taken back, so the page shows the visit and asks again. From then on it counts as if it had been named at filing: about whom, who may handle, recordings, share.
     - "Hand over to incident" sets `escalated` and sends `ComplaintBecameIncident(complaintId)`; WP-24 makes the incident.
 28. **What an open complaint about a consult holds.**
     - *Recordings:* WP-15 binds `RecordingBasis`: "yes" for the person who handles it, and only if it is about the consult (`doctor_conduct`, `prescription`, `privacy`, `no_show`, `other`), never for a payment question. Until it is closed the recording is not deleted (plan-16 l.287). The person who files is told so on the form.
-    - *The doctor's share* (spec/01 RT-44): WP-15 binds `EarningHolds::of(bookingId)` of WP-13: "yes" from the filing until our answer is out (`resolved`), for every topic, found by the booking or its consult. After a reopening it waits again, if it was not paid out yet. The doctor's page shows only sums, "ready" and "still waiting" (plan-13 decision 37); who asks gets the answer from finance.
+    - *The doctor's share* (spec/01 RT-44): WP-15 binds `EarningHolds::of(bookingId)` of WP-13: "yes" from the filing until our answer is out (`resolved`), for every topic, found by the booking or its consult. **Only until the release, 7 days after the consult:** what is `2110` by then is not held any more, neither by a late complaint nor by a reopening; finance settles that by a correction (plan-13 l.374). A complaint filed by the doctor of the consult holds nothing. The doctor's page shows only sums, "ready" and "still waiting" (plan-13 decision 37); who asks gets the answer from finance.
 29. **The doctor's side.** Staff write a **question** to the doctor, a text of its own; the complaint itself is never shown (`complaint_statements`). The doctor sees: a question, a date by which to answer, a text field. If the question cannot be answered without knowing the consult, only the medical lead or an admin may tick "name the visit", with a warning: from the visit the doctor knows the patient. (Question 3)
     - **What this cannot hide:** on a day with one or two consults a doctor can often guess from the question alone. The page tells the writer how many consults the doctor had that day.
     - The doctor sees no sign of a complaint in the patient's record or booking, and none of our lists for doctors counts them. An admin sees the count per doctor.
     - Fair to the doctor: nothing is decided about their work before they were asked and had 3 days; the page asks the handler to confirm it.
 30. **Who reads a complaint.** Operations: all, except the kinds below. The shift supervisor: those of their own shift. The medical lead: those marked "clinical". The mark is set by the person who files ("it is about my treatment") or by staff; **from then on operations see number, topic, state and date, but not the words.** The permission table says operations see everything; we are stricter here (spec change).
     - `staff_conduct` and `privacy`: admins only.
-    - **Whoever it is about neither lists, nor reads, nor handles it;** the same for handling by the one who filed. Asked by login, by the login of the doctor, **and by the number:** a supervisor is a doctor, and a medical lead may have a doctor login on the same phone. The policy asks it for every list, page and search (`ComplaintParties`), the database for the handler and every line.
+    - **A party neither lists, nor reads, nor handles it on the side of the staff.** Party is: the one it is about, **the doctor of its consult or booking from the first second, whether or not a field was filled in,** and the one who filed. Asked by login **and by the number:** a supervisor is a doctor, and a medical lead may have a doctor login on the same phone. The policy asks it for every list, page, search, notice and for the list of decision 31 (`ComplaintParties`), the database for the handler and every line.
     - A complaint about the only admin has no reader: launch gate, a second one is named.
 31. **What we can show the regulator:** number, topic, date, first answer, end, days, reopened or not, without a name, as a list from the admin page. The BMDC guideline asks for "a proper mechanism ... to address any queries or grievances" (7.5).
 
@@ -382,7 +398,8 @@ The first five rows also pass `EndMessagesOf` (9) and the limit per login, and a
 
 32. **Contact page** `/{locale}/contact` (`site.contact`), no login: topic (question; complaint; "I am shown in a video and do not want it", with the video; my data; other), name, phone or mail, words up to 2,000 letters. For a complaint about an own consult it leads to the login first, and still takes the words if they do not want to.
     - It answers everybody with the same sentence and the number `MSG-...`. **It sends nothing to the number typed**, or somebody could have us pay for SMS to strangers. A person of ours calls back.
-    - **"Make it a complaint"** opens a real one: own number `CMP-`, date, history, all guards. For the topic "complaint" it is the only way to "done", and "spam" needs an admin; for the others it can be used. The staff member who presses is the one who files, and may handle it; whoever has the number of the writer may not. The writer hears the answer by a call or a mail, and the line of the history says when.
+    - **Topic "complaint": only admins and the medical lead see the words, the name and the phone,** also after it became a real one. Operations see that one waits: number, topic, date. We cannot know whom it is about, so nobody else reads it. If operations find a complaint under another topic, they hand it to the admins with one button.
+    - **"Make it a complaint"** (admin or medical lead) opens a real one: own number `CMP-`, date, history, all guards. The kept words are taken over letter for letter; "about whom" is a question of its own: a doctor, one of our people, nobody named. All other admins get a notice, also of "spam". For the topic "complaint" it is the only way to "done", and "spam" needs an admin; for the others it can be used. Whoever presses counts as the one who files, and may handle it; whoever has the number of the writer may not. The writer hears the answer by a call or a mail, and the line of the history says when; **no notice and no SMS for the one who files goes out,** it would reach our own staff.
     - Limits: 5 an hour per address, 3 a day per phone number (as a hash), a field that people do not see and machines fill in. No outside "are you human" service.
     - "Shown in a video" goes to the top of the list and opens `/admin/videos/{video}` of WP-23. Topic "my data": nothing is told or deleted before the caller is checked (WP-08's page does that).
     - The support phone comes into the footer when `brand.support_phone` is set. Rows end after a year (`retention.contact_messages.days`), **complaints and what became one after 5.**
@@ -391,9 +408,10 @@ The first five rows also pass `EndMessagesOf` (9) and the limit per login, and a
 ### The night (15b)
 
 34. **Who is woken by a danger word.** `support.alarm_phones`: 0 to 5 numbers with a name, on a page of its own, admins only with a fresh second step. A number counts only after a code that was sent to it has been typed there; the general settings page shows the list and cannot change it. **Empty list = nobody is woken,** and this page and the health page say so in red. They also say when a number belongs to a staff login that is closed.
-    - The text, one part, in the language of the staff: "{brand}: a message with a danger word is waiting. Open the support list." No name, no words. Pot `urgent`; key: the message, so two messages ring twice.
-    - **One typing person must not empty the pot:** per login one round in 10 minutes, the contact page as a whole one round in 10 minutes. What comes between stands on top of the list, and the next round goes out as soon as the 10 minutes are over.
-    - Not seen after 15 minutes: one more round. **In the morning:** what nobody has seen becomes a task `danger_message`, due at the start of the opening hours (by day: in 15 minutes); when it is late, the admins get a notice.
+    - The text, one part, in the language of the staff: "{brand}: {count} messages with a danger word are waiting. Open the support list." No name, no words. A pot of its own, `night_alarm`: 100 a day, which is 20 rounds to five phones.
+    - **One brake for the whole house: one round in 10 minutes,** whoever wrote and through whichever door. One row of `notice_keys` (`alarm.round`) decides who starts it, in a job after the commit (race N14). The key of each SMS is round and phone, so all five get it, nobody twice. What comes between stands on top of the list and is counted in the next round.
+    - **Anybody can set it off, also as a joke.** When half of the pot is gone, only one round an hour goes out, so 20 rounds last for more than 11 hours, the whole night.
+    - Not seen after 15 minutes: one more round, under the same brake. **In the morning:** what nobody has seen becomes a task `danger_message`, due at the start of the opening hours (by day: in 15 minutes); when it is late, the admins get a notice.
 
 ### Reviews (15c)
 
@@ -407,7 +425,7 @@ The first five rows also pass `EndMessagesOf` (9) and the limit per login, and a
     - Neither the author nor the doctor decides about it, also not with a staff login on the same number.
 37. **The doctor** sees the same as the public, no more: no name, no hint that one is waiting. No way to ask a patient for one or to answer one. The doctor's own words about the consult (DA-50) are a note for operations and the medical lead after approval, never public (G13).
 38. **What is shown** when the switch `reviews.ratings_enabled` is on (default off, DR-17), on WB-05 and in the API: the average with one decimal, the number, and published words without a date. **Below `reviews.min_to_show` (5) reviews: nothing at all.**
-    - **The number changes once a month, on the first, and only when 3 or more (`reviews.group_size`) have come or gone since the last time.** Words appear with the same step. Otherwise a doctor could read each new star from the change. The sums stand in `doctor_ratings`; `CountReviewsJob` is the only writer. WP-19 may fill `doctor_daily_stats` for charts, but not for a day or a week in the doctor's sight.
+    - **The number changes once a month, on the first, and only when 3 or more (`reviews.group_size`) have come or gone since the last time.** Words appear with the same step. Otherwise a doctor could read each new star from the change. The sums stand in `doctor_ratings`; `CountReviewsJob` is the only writer. Come = approved and never counted (`counted_at` empty); gone = `reviews` of the table minus the counted ones that are approved now. So a review that went is counted as gone once, and one that was approved again comes back with the next step. WP-19 may fill `doctor_daily_stats` for charts, but not for a day or a week in the doctor's sight.
 39. **When a review goes.** The patient can take it back at any time: the words disappear at once, the stars leave the sum with the next step of decision 38. Account switched off (60 days): the words disappear, and are back when the person comes back. Erased: the words are deleted, the stars stay as a number that leads to a tombstone.
 
 ### Shared
@@ -424,13 +442,13 @@ The first five rows also pass `EndMessagesOf` (9) and the limit per login, and a
     | `contact_messages` without a complaint | 365 days after the end | **WP-15** |
     | complaints, contact messages behind them, support threads, tasks, reviews | 5 years after the end | **WP-25**, through `SupportRetentionDoor` |
 
-    - **Legal hold.** Rows with a person ask `LegalHolds` for the person; rows with only a login ask for the person of that login; rows with only a phone hash (contact page) for the person whose login has that number. Where none of the three leads to a person, no hold can name the row, and it ends.
+    - **Legal hold.** Rows with a person ask `LegalHolds` for the person; rows with only a login ask for the person of that login; everything from the contact page, also the complaint made of it, for the person whose login has the number of the sender. Where none of the three leads to a person, no hold can name the row, and it ends.
     - `SupportRetentionDoor` is the one class that may open the flag `dorodi.support_retention`. It asks `LegalHolds` first; the database asks again (`support_case_may_go`). An architecture test like `DoctorDoorsTest` holds it.
     - The two monthly tables lose rows by day, not whole months: with months a 30 day rule would mean up to 61 days. A month that is empty and over is then dropped (NEW `Partitions::dropEmptyBefore`; it refuses a month with a row in it).
-41. **New settings (11)**, all with check, unit and text in both languages: `sms.daily_parts`, `sms.per_person`, `complaints.reopen_days` (14), `support.open_hours` (09:00 to 21:00), `support.auto_close_days` (7), `support.alarm_phones` (empty; marked sensitive, so the audit log shows no number), `reviews.min_to_show` (5, from 3 to 50), `reviews.group_size` (3, from 3 to 20), `retention.contact_messages.days` (365), `rate_limits.support_write` (20 in 60 minutes), `rate_limits.contact` (5 in 60 minutes, per address). The names of the two limiters go into `RateLimitShape::LIMITERS`.
+41. **New settings (12)**, all with check, unit and text in both languages: `sms.daily_parts`, `sms.per_person`, `complaints.reopen_days` (14), `support.open_hours` (09:00 to 21:00), `support.auto_close_days` (7), `support.alarm_phones` (empty; marked sensitive, so the audit log shows no number), `reviews.min_to_show` (5, from 3 to 50), `reviews.group_size` (3, from 3 to 20), `retention.contact_messages.days` (365), `rate_limits.support_write` (20 in 60 minutes), `rate_limits.contact` (5 in 60 minutes, per address), `rate_limits.otp_number_day` (10 in 24 hours, per number). The names of the three limiters go into `RateLimitShape::LIMITERS`.
 42. **New permissions (3):** `support.templates.publish` (ADM), `support.message_log.read` (OPS, ADM), `support.complaints.answer_own` (DOC and DUT, own questions). The others of module M09 stand in the matrix (`database/data/permission-matrix.php` l.693 to 758). A complaint and a chat are marked `touches_health_data` from now on.
 43. **Data rights.** `SupportSection` answers the eight rows of the person-data map that name WP-15 (`database/data/person-data-map.php` l.112 to 119) and adds rows for the new tables and columns. Export: complaints with the lines for the person, chats, reviews; not our notes for staff, and not the doctor's answer (it is about the doctor). Erasure: planned notices and open messages go; complaints, chats and tasks stay for their years with a tombstone; the words of reviews go. An open complaint does not stop an erasure, but the person is told before (blocker `open_complaint` only warns).
-44. **Queues.** `critical` (from WP-18b or 12b, whoever is first; else ours) for codes and the pots `critical` and `urgent`; NEW `messages` with a supervisor of its own for `normal`, so reminders never stand before a payment job. Minute jobs run in the scheduler and only hand out work. Health page: oldest row in `queued` older than 5 minutes, any `unknown` in the last hour above 20, a pot at 80 %, the danger list missing, no alarm number.
+44. **Queues.** `critical` (from WP-18b or 12b, whoever is first; else ours) for codes and the pots `critical`, `urgent` and `night_alarm`; NEW `messages` with a supervisor of its own for `normal`, so reminders never stand before a payment job. Minute jobs run in the scheduler and only hand out work. Health page: oldest row in `queued` older than 5 minutes, any `unknown` in the last hour above 20, a pot at 80 %, the danger list missing, no alarm number, late complaints that nobody may read (27).
 
 ## Threat model
 
@@ -439,22 +457,22 @@ The first five rows also pass `EndMessagesOf` (9) and the limit per login, and a
 | T1 | An SMS on the family's phone tells an illness, a speciality, a doctor, whose consult it is, or that somebody complained | the fixed list of values per channel (10) | `WhatWeSendTest`: every published text of every key, filled with speaking values, is searched for each of them; a planted bad text is refused |
 | T2 | A caregiver who was removed, a parent whose child has an own login now, or somebody with whom papers are shared, still gets messages | the same circle is asked when written and again when it leaves (8, 9) | `ReceiverTest`: removed between writing and sending; own login since; scope `bookings` taken away; `Shared` |
 | T3 | A switched-off or erased person is written to; or the one message they must get is swallowed | same questions; the table of the 28 SMS | `SwitchedOffTest`; `DeletionTextsTest`: accept, last notice, end, for an adult with an own login; race N5 |
-| T4 | A loop, or an angry user of our code page, sends thousands of SMS, or shuts everybody out | six pots, limits per login, one key per event (3, 6) | `PotTest`: a listener that fires 10,000 times; `CodesKeepGoingTest`: 700 unknown numbers, then a patient, a doctor and an admin sign in |
+| T4 | A loop, or an angry user of our code page, sends thousands of SMS, or shuts everybody out | seven pots, limits per login and per number, a count of its own for a known device, one key per event (3, 6) | `PotTest`: a listener that fires 10,000 times; `CodesKeepGoingTest`: one day long 700 unknown numbers, 12 numbers of doctors, 400 of patients and those of all admins are typed by strangers; then another doctor and another admin sign in, and each flooded doctor, patient and admin from their own device; `doctor_sign_up` takes nothing from `code_staff` |
 | T5 | The code page tells who has an account, by its words when a pot is empty | one sentence for every number (6) | `EnumerationTest`: same answer for known and unknown with each pot empty |
 | T6 | Our own limits silence a dangerous value | own pot, no limit per login (6) | `CriticalAlwaysGoesTest`: five SMS sent, `urgent` and `normal` empty, the critical one goes |
-| T7 | A number is moved to a stranger although its owner was never warned | `owner_warned_at` only by `sent` (1) | `OwnerWarnedTest`: pot empty, service silent, service refuses: the move cannot be approved |
+| T7 | A number is moved to a stranger although its owner was never warned | `owner_warned_at` only by `sent` (1) | `OwnerWarnedTest`: no service, service silent, service refuses: the move cannot be approved; pot empty: the warning goes out all the same; a late "sent" is found by the next run and not sent twice |
 | T8 | Somebody uses the contact page to make us pay SMS to strangers | the page sends nothing to the number (32) | `ContactSendsNothingTest` |
 | T9 | Staff read codes or freeze links in the message log | texts are not shown; codes are not stored (18) | `MessageLogTest`: page, API and table searched for the code |
 | T10 | Somebody reads other people's chats, complaints, notices | own ones only; the right on the person is asked every time (21); 404 for all others | `SupportIdorTest`: every route x stranger, other adult of the family, former caregiver who filed, mother of a child with an own login, doctor, partner, finance |
 | T11 | A support worker looks around out of curiosity | access log row per opening; masked number; no way to the health records | `SupportAccessLogTest` |
 | T12 | The doctor learns who complained and makes the patient feel it | the complaint is never shown; a question of its own; no sign in the patient's record or in the money (28, 29). **Not stopped: guessing on a quiet day** | `DoctorNeverSeesTest`: every console page and API answer of the doctor, also the earnings page, is searched for the number, the words, the name |
-| T13 | A supervisor, the medical lead or a support worker reads or handles a complaint about themselves | policy and database, by login and by number (30) | `NoOwnJudgeTest`: supervisor of that shift; medical lead with a doctor login; support worker; list, page, search |
+| T13 | A supervisor, the medical lead or a support worker reads or handles a complaint about themselves | policy and database, by login and by number, the doctor of the consult from the first second (30); the contact page only for admins and the medical lead (32). **Not stopped: an admin reads there what is about them** | `NoOwnJudgeTest`: filed a second ago, nobody has touched it, supervisor = doctor of the consult: not in the list, 404; consult added later; medical lead with a doctor login; support worker; list, page, search, late notice |
 | T14 | A complaint is made to disappear: words, date, topic changed, one line deleted, "spam" on the contact page | guards, lines at commit, one question before every delete, legal hold (27, 32, 40) | `Wp15SchemaTest`, `RetentionDoorTest` |
-| T15 | A sick person writes "chest pain" at night and waits for us | the red block in the same answer, the line above the field, 999 on every page, SMS to our people, the task in the morning (22, 34) | `DangerWordsTest`: all phrases, both languages, mixed spelling; list missing; second hit after "seen". `NightAlarmTest`: no number, five numbers, never seen, 100 hits in a minute |
+| T15 | A sick person writes "chest pain" at night and waits for us | the red block in the same answer, the line above the field, 999 on every page, SMS to our people, the task in the morning (22, 34) | `DangerWordsTest`: all phrases, both languages, mixed spelling; list missing; second hit after "seen". `NightAlarmTest`: no number, five numbers (all five get it), never seen, 100 hits in a minute; **24 hours of danger words from the contact page and five logins: the last round is not before 11 hours, and the SMS of a ring and of a changed payout account still go out** |
 | T16 | An alarm number belongs to somebody who has left, or a stranger enters one | decision 34 | `AlarmPhonesTest` |
 | T17 | A hostile text: script in a chat, a formula in a list that is exported | shown as text only; exports quote every cell; no HTML in mail | `HostileWordsTest` |
 | T18 | A review for a consult that never was; a second one; one by the doctor or their friends | guard in the database (35). **Not stopped: a friend who really books and pays.** Fraud marks of WP-25 may see many first consults from one device | `ReviewGuardTest` |
-| T19 | A doctor presses a patient for stars or works out who gave them; staff polish the picture | the number moves once a month by three or more; nobody can change words; waiting, refused and taken down are shown to admins (36 to 38) | `ReviewModerationTest`; `RatingStepTest`: a doctor who reads the page every day for 60 days cannot name one star |
+| T19 | A doctor presses a patient for stars or works out who gave them; staff polish the picture | the number moves once a month by three or more; nobody can change words; waiting, refused and taken down are shown to admins (36 to 38). **Not stopped: three equal ones, all with one star or all with five, can be read from the sum** | `ReviewModerationTest`; `RatingStepTest`: a doctor who reads the page every day for 60 days learns only sums of three or more; one that went is counted as gone once |
 | T20 | A patient publishes their own illness | a person reads before publishing; "stars only"; marked words | `ReviewModerationTest` |
 | T21 | A content editor writes a link to a foreign page into an SMS text | only `{{link}}`, filled by us; an address typed in the text is refused | `TemplateRulesTest` |
 | T22 | Contact page flooded | limits, hidden field, 2,000 letters, no files (32) | `ContactFloodTest` |
@@ -497,6 +515,8 @@ WP-12's and WP-13's orders stay (person, login, slots, seat, booking, queue entr
 | N11 | the patient answers the ring while its SMS is taken | no SMS once "answered" is committed |
 | N12 | the look after 45 seconds against the worker that just came back | no second send; the late answer still moves `unknown` to `sent` |
 | N13 | a "must arrive" message ends as `skipped` while its person is being switched off | nobody waits for the other (task after the commit) |
+| N14 | two danger words at once, through two doors | one round |
+| N15 | the consult is added while a colleague gives the case to its doctor | one of the two is refused |
 
 ## Routes: who may call each one (deny by default)
 
@@ -532,9 +552,9 @@ Web routes of patients carry the middleware of WP-08 and WP-12. "PIN" = step-up.
 |---|---|---|
 | GET `/admin/support`, `/admin/support/threads/{thread}`; POST `/{thread}/take`, `/messages`, `/close`, `/seen`; POST `/{thread}/number` (shows the number, audited) | `support.chat.answer` | |
 | GET `/admin/support/tasks`; POST `/{task}/take`, `/outcome` | `support.call_tasks.work` | |
-| GET `/admin/support/contact`, `/{message}`; POST `/{message}/take`, `/seen`, `/complaint`, `/done`, `/spam` | `support.chat.answer`; `/spam` on a complaint: admin | |
+| GET `/admin/support/contact`, `/{message}`; POST `/{message}/take`, `/seen`, `/hand-over`, `/complaint`, `/done`, `/spam` | `support.chat.answer`; topic "complaint" and `/complaint`: only admin and medical lead, the medical lead sees nothing else here; `/spam` on a complaint: admin | |
 | GET `/admin/support/alarm-phones`; POST the same (sends the code), `/confirm`; DELETE `/{place}` | `settings.edit` | yes |
-| GET `/admin/complaints`, `/{complaint}`; POST `/{complaint}/take`, `/seen`, `/notes`, `/topic`, `/reply`, `/clinical`, `/ask-doctor`, `/resolve`, `/escalate`; GET `/admin/complaints/list` (without names) | `support.complaints.handle` and the policy of decision 30 | |
+| GET `/admin/complaints`, `/{complaint}`; POST `/{complaint}/take`, `/seen`, `/notes`, `/topic`, `/visit` (adds the consult, once), `/reply`, `/clinical`, `/ask-doctor`, `/resolve`, `/escalate`; GET `/admin/complaints/list` (without names) | `support.complaints.handle` and the policy of decision 30 | |
 | GET `/admin/reviews`; POST `/{review}/publish`, `/publish-stars`, `/refuse`, `/take-down` (15c) | `support.reviews.moderate` | |
 | GET `/admin/message-texts`, `/{text}`; POST draft | `support.templates.edit` | |
 | POST `/admin/message-texts/{text}/publish`, `/restore` | `support.templates.publish` | yes |
@@ -552,7 +572,7 @@ Web routes of patients carry the middleware of WP-08 and WP-12. "PIN" = step-up.
   - `Actions/Complaints/{FileComplaint,MoveComplaint,ReplyToComplaint,AskDoctor,AnswerQuestion,AcceptAnswer,ReopenComplaint}.php`
   - `Actions/Reviews/{GiveReview,TakeBackReview,PublishReview,RefuseReview,GiveFeedback}.php`, `Support/{PublicReviews,RatingOf}.php`
   - `Support/{DangerWords,StaffAlarm,CaseNumber,OpenHours,ComplaintParties,SupportRetentionDoor,ComplaintRecordingBasis,ComplaintEarningHolds}.php`, `Reminders/{BookingReminders,StillConfirmed}.php`, `Jobs/{AskForReviewsJob,CountReviewsJob,ComplaintClockJob,AlarmClockJob,CloseQuietThreadsJob}.php`, `Listeners/*`, `Policies/*`, `DataRights/SupportSection.php`, `Http/*`, `routes/{web,console,admin,api,site}.php`; `README.md`, `SupportServiceProvider.php` MODIFIED
-- MODIFIED, the nine senders of F2 with `RequestCode.php` (asks for the state of the pots), `SendDeletionNoticeJob.php`, `WarnMoveOwner.php`; `Accounts/Support/StillMayHear.php` NEW (binds the Core contract); `Foundation/Support/CodePurpose.php` (`alarm_phone`)
+- MODIFIED, the nine senders of F2 with `RequestCode.php` (state of the pots, count per number, known device), `DeliverCode.php` (pot by purpose), `Core/Http/RateLimits.php`, `SendDeletionNoticeJob.php`, `WarnMoveOwner.php`; `Accounts/Support/StillMayHear.php` NEW (binds the Core contract); `Foundation/Support/CodePurpose.php` (`alarm_phone`)
 - `app/Modules/Web/Support/SiteLinks.php`, `tests/Feature/Web/SiteLinksTest.php` MODIFIED (the contact line moves to "landed")
 - `resources/js/pages/shared/notices/*`, `pages/patient/{support,complaints,reviews}/*`, `pages/console/{support,complaints,questions}/*`, `pages/admin/{support,complaints,reviews,message-texts,message-log,alarm-phones}/*`, `pages/website/{contact,emergency}.tsx`; `resources/js/kit/{notices/bell,support/not-emergency,reviews/stars}.tsx` with tests and gallery entries
 - `config/sms.php` (names of environment variables only), `.env.example` MODIFIED; words `lang/json/{notices,support,complaints,reviews,contact,emergency,message_texts}/{bn,en}.json`
@@ -584,7 +604,7 @@ Web routes of patients carry the middleware of WP-08 and WP-12. "PIN" = step-up.
 
 **3. Stitching, browser, verify, pull request** (lead). Bangla and phone width first.
 
-**4. 15b:** lead: 015020 and 015025, F10, F11, F14, `OpenSupportTask`, `DangerWords`, the policies, N8 to N10. Then D `chat` (`dorodi_test_wp15b_d`): chat, call-back, tasks, admin inbox, the alarm. E `complaints` (`dorodi_test_wp15b_e`): file, handle, doctor's question, recordings, the doctor's share. F `public` (`dorodi_test_wp15b_f`): contact with "make it a complaint", emergency, footer. Last G `rights-sample` (`dorodi_test_wp15b_g`).
+**4. 15b:** lead: 015020 and 015025, F10, F11, F14, `OpenSupportTask`, `DangerWords`, the policies, N8 to N10, N14, N15. Then D `chat` (`dorodi_test_wp15b_d`): chat, call-back, tasks, admin inbox, the alarm. E `complaints` (`dorodi_test_wp15b_e`): file, handle, doctor's question, recordings, the doctor's share. F `public` (`dorodi_test_wp15b_f`): contact with "make it a complaint", emergency, footer. Last G `rights-sample` (`dorodi_test_wp15b_g`).
 
 **5. 15c** (can wait without harm to safety)**:** lead: 015030, N7, `ReviewGuardTest`. Then H `reviews` (`dorodi_test_wp15c_h`): give, approve, doctor's words, public list and number, data rights.
 
@@ -597,7 +617,7 @@ Rules for every group: as in plan-WP-12 (red commit first, `slot.sh`, `Clock`, n
 | Check | Command |
 |---|---|
 | Each new rule refuses one bad row and lets one good row through; F6, F10 to F14 red on the old schema; up, down, up with rows | `PHP tests/Feature/Schema/Wp15SchemaTest.php` |
-| **The worker dies at every point:** before the take, after it, after the send, before the write, after it. Never two for `normal`, at most two for `urgent` and `critical`, no row stays in `queued` or `sending`. A ring: the second try leaves within its 2 minutes, also after a clear "no" | `PHP tests/Feature/Notify/KilledWorkerTest.php` |
+| **The worker dies at every point:** before the take, after it, after the send, before the write, after it. Never two for `normal`, at most two for `urgent`, `critical` and `night_alarm`, no row stays in `queued` or `sending`. A ring, with the real 45 seconds of the bell: the second try leaves within its 2 minutes, also after a clear "no" | `PHP tests/Feature/Notify/KilledWorkerTest.php` |
 | Every answer of the service: yes, no, late, broken line, number wrong; a code with `unknown` still works | `PHP tests/Feature/Notify/SendTest.php` |
 | No row is locked while a service is asked | `PHP tests/Feature/Notify/NoCallInTransactionTest.php` |
 | Letters and parts: 160, 161, 153 x 2, 70, 71, 67 x 2, `€` on the edge, an emoji on the edge, Bangla with joiners | `PHP tests/Unit/Core/Notify/SmsLengthTest.php` |
@@ -607,9 +627,9 @@ Rules for every group: as in plan-WP-12 (red commit first, `slot.sh`, `Clock`, n
 | Reminders: each mark once; moved earlier, later, away and back; cancelled; passed; booked after the mark; the scheduler stood still for 14 and for 16 minutes; bookings across midnight | `PHP tests/Feature/Support/BookingRemindersTest.php` |
 | Who gets it: own login, two parents, caregiver with and without the scope, child since 16, payer, sample person; a task only for the six reasons | `PHP tests/Feature/Support/{ReceiverTest,SwitchedOffTest,UndeliveredTest}.php tests/Feature/Notify/SampleNeverSentTest.php` |
 | What we send: all texts, both languages, all channels | `PHP tests/Feature/Notify/WhatWeSendTest.php` |
-| N1 to N13 | `PHP tests/Feature/Schema/Concurrency/Wp15RaceTest.php` |
+| N1 to N15 | `PHP tests/Feature/Schema/Concurrency/Wp15RaceTest.php` |
 | Chat, danger words, the night, tasks (also for a doctor), contact, emergency | `PHP tests/Feature/Support/{Chat,Alarm,Tasks,Contact}` |
-| Complaints: every step and every forbidden one, late, reopened three times, clinical, own judge, from the contact page, doctor sees nothing, the share waits and comes | `PHP tests/Feature/Support/Complaints` |
+| Complaints: every step and every forbidden one, late, reopened three times, clinical, own judge, a party who files, the consult added later, from the contact page, doctor sees nothing, the share waits and comes, not after the release | `PHP tests/Feature/Support/Complaints` |
 | Reviews: guard, approval, stars only, too few, the monthly step, switch off, switched-off author, erased author, rounding | `PHP tests/Feature/Support/Reviews` |
 | Old rows end, held people's rows stay, nothing younger goes, an empty month is dropped, a full one is refused | `PHP tests/Feature/Support/{EndOldTest,RetentionDoorTest}.php` |
 | `sample:seed`, `sample:reset`, `sample:seed` with open complaints and chats | `PHP tests/Feature/Sample/SampleDataTest.php` |
@@ -634,7 +654,7 @@ Existing tests that change, by the lead, each with its reason, in `tests/Feature
 1. **No SMS service means no launch,** and until the phone app exists SMS is the only thing that reaches a person outside the page. The choice takes weeks: papers, sender name (3 to 7 working days by the providers' own words), a licence check. BTRC cancelled licences of such companies in 2025 and 2026 by press reports. Guard: choose early, and a second one.
 2. **`unknown` loses messages on purpose** if a service often answers late. Guard: the count on the health page; for "must arrive" a task.
 3. **The danger list is as good as its words,** and no doctor has signed it yet. **An SMS at night can be slept through.** Launch gates.
-4. **An attack can still empty the pot of unknown numbers:** nobody new can sign up until midnight. Everybody with an account can sign in.
+4. **An attack can still empty the pot of unknown numbers:** nobody new can sign up until midnight. With many known numbers of patients also `code_known`: then patients come in only from a device they have used before. Doctors and staff always come in, except one whose own number was typed 10 times that day, on a new device.
 5. **Three plans we stand on are not code** (WP-12, 13, 16). If `PersonSide`, `UpcomingBookings` or `EarningHolds` look different in the end, we change at one place each.
 
 ## Where the documents disagree, and what this plan follows
@@ -662,7 +682,7 @@ Existing tests that change, by the lead, each with its reason, in `tests/Feature
 
 ## Spec changes this plan carries
 
-spec/02: the columns and tables of "Database first", retention of `message_logs` in the growth table, `UNIQUE` of `scheduled_notifications`, `reviews`, `doctor_ratings`. spec/03: M09 (who reads clinical complaints, who publishes texts, three permissions). spec/04: FL-20 (three buttons, the monthly step), FL-21 and FL-22 (no files, the doctor's question, the line about the night, "make it a complaint"). spec/05: section M09 as in "Routes". spec/08: 11 settings in, one text corrected.
+spec/02: the columns and tables of "Database first", retention of `message_logs` in the growth table, `UNIQUE` of `scheduled_notifications`, `reviews`, `doctor_ratings`. spec/03: M09 (who reads clinical complaints, who publishes texts, three permissions). spec/04: FL-20 (three buttons, the monthly step), FL-21 and FL-22 (no files, the doctor's question, the line about the night, "make it a complaint"). spec/05: section M09 as in "Routes". spec/08: 12 settings in, one text corrected.
 
 ## Interfaces: what the next packages may rely on
 
@@ -670,8 +690,8 @@ What they promise us stands in the table of promises. Here only what is new for 
 
 - **Everybody who sends:** `Notifier::notify($user, $key, $values, link:, personId:, once:, validUntil:, notBefore:, about:)`. Add your key to `NoticeRules` (channels, pot, circle, quiet hours, must arrive) and your texts to the seeder; the tests tell you what is missing. No package calls an SMS or push service itself.
 - **WP-12:** we read from `UpcomingBookings` the id, person, start, state and time of confirmation; its notices get `once:`.
-- **WP-13:** adds its keys to `NoticeRules`, circle `payer`; the two notices about money that leaves in the pot `urgent`.
-- **WP-16:** the ring is **one call** for its two steps: `notify(..., 'call.ringing', once: ring id, validUntil: +2 min, notBefore: +30 s, about: ring)` writes the notice now and the SMS as a waiting row, each with its own key. WP-16 binds `StillTrue` for a ring and writes `call_rings.sms_at` when our event `MessageSent(about)` comes, not before.
+- **WP-13:** adds its keys to `NoticeRules`, circle `payer`, for debts of the person `side_payments`; the two notices about money that leaves in the pot `urgent`.
+- **WP-16:** the ring is **one call** for its two steps: `notify(..., 'call.ringing', once: ring id, validUntil: +2 min, notBefore: +30 s, about: ring)` writes the notice now and the SMS as a waiting row, each with its own key. WP-16 binds `StillTrue` for a ring with the words of decision 13 and writes `call_rings.sms_at` when our event `MessageSent(about)` comes, not before.
 - **WP-17:** closes the consult (reviews begin to work); brings `ReminderSource` for medicines.
 - **WP-18b:** its SMS and its notice go through the Notifier with the pot and the circle `critical`; we listen to `CriticalAlertEscalated`.
 - **WP-19:** `OpenSupportTask::for('care_call', source, person, due)`; the page for questions to the doctor is in the console already.
@@ -694,7 +714,7 @@ Three. If you say "default", we take the answer marked so.
    - (a) Nobody of ours reads between 21:00 and 09:00. But a danger word sends an SMS to up to five phones of your people, which you name. If none of them looks, it is the first task in the morning. The patient is never told that somebody was woken, because we cannot promise that somebody wakes up.
    - (b) One person is on duty all night and reads everything.
    - (c) No message can be written at night. The page shows only 999 and the hospitals.
-   - **Default: (a).** It needs phone numbers from you: **without them nobody is woken.** (b) costs a night shift; you can change to it on the day the shift exists. With (c) somebody who is locked out or has a payment problem at 23:00 cannot tell us, and the sick person is not helped more than with (a).
+   - **Default: (a).** It needs phone numbers from you: **without them nobody is woken.** And nobody is woken until you have chosen an SMS company. (b) costs a night shift; you can change to it on the day the shift exists. With (c) somebody who is locked out or has a payment problem at 23:00 cannot tell us, and the sick person is not helped more than with (a).
 3. **What does a doctor hear when a patient complains about them?**
    - (a) A question from us in our own words, without the name and without saying that a patient complained. Only the medical lead or an admin can add which visit it is about, if it cannot be cleared up without that.
    - (b) The complaint with the patient's name, at once.
@@ -703,22 +723,23 @@ Three. If you say "default", we take the answer marked so.
 
 **Told to you. Say no if you disagree:**
 
-- T1. If a server stops in the middle of sending, nobody can know whether the SMS arrived. We do not send it again. Only "your doctor is calling", a dangerous value and warnings about the account are tried once more.
+- T1. If a server stops in the middle of sending, nobody can know whether the SMS arrived. We do not send it again. Only "your doctor is calling", a dangerous value, the alarm for a danger word, and warnings about the account or money that leaves it are tried once more.
 - T2. An SMS never names the doctor or the patient. A mother of three reads "your consult is today at 17:30" and opens the app to see whose it is.
-- T3. SMS have a limit for each day, in six shares: 2,000 normal ones, 500 urgent ones, 200 for dangerous values, and sign-in codes: 300 for doctors and staff, 2,000 for people with an account, 700 for new numbers. You can change them. When a share for codes is empty, nobody of that group can sign in until midnight, because every sign-in begins with a code; whoever is signed in stays so. Somebody could empty the share for new numbers on purpose. Then nobody new can join that day, but your doctors and patients still come in.
+- T3. SMS have a limit for each day, in seven shares: 2,000 normal ones, 500 urgent ones, 200 for dangerous values, 100 for the alarm at night, and sign-in codes: 2,000 for patients, 700 for new numbers, and for doctors and staff no end, only a warning to the admins from 300 on. You can change them. Every sign-in begins with a code. Somebody could empty a share for codes on purpose: then nobody new can join until midnight, or patients can sign in only on a phone or computer they have used before. Whoever is signed in stays so. One number gets at most 10 codes a day; a device that was signed in before has its own count. So a stranger cannot shut a doctor out, except on a new device, until midnight.
 - T4. No pictures or papers in the support chat. Papers belong in the health records, which support people cannot open.
 - T5. Support people read what was typed to them, not the health records. Each time one of them opens a chat, it is written down.
 - T6. A complaint gets a first word within 24 hours and an answer within 7 days.
-- T7. If a complaint is marked "about my treatment", only the medical lead and admins read the words. Nobody can read or handle a complaint about themselves. **So you need two admins:** a complaint about the only one could be read by nobody.
-- T8. While a complaint about a consult is open, the doctor's share for that consult waits. The doctor sees only sums, "ready" and "still waiting", not which consult. On a quiet day they may still guess.
+- T7. If a complaint is marked "about my treatment", only the medical lead and admins read the words. Nobody can read or handle a complaint about themselves, as soon as we know whom it is about; for the doctor of the consult that is from the first second. On the contact page we cannot know whom it is about, so only admins and the medical lead read it. **You need two admins:** a complaint about the only one could be read by nobody.
+- T8. While a complaint about a consult is open, the doctor's share for that consult waits, but only in the first 7 days after the consult. After that the share is released, and if we decide for the patient, finance settles it with the doctor by a correction. If the doctor files the complaint, nothing waits. The doctor sees only sums, "ready" and "still waiting", not which consult. On a quiet day they may still guess.
 - T9. Complaints and chats are kept for 5 years, notices and notes from the contact page for one year, the list of sent messages for 30 days.
 - T10. Your people cannot change a review. They publish it, publish only the stars, or refuse it with a reason. A page for admins shows what waits and what was refused, and by whom.
-- T11. A doctor with fewer than 5 published reviews shows no stars. The number changes at most once a month, and only when at least 3 reviews came or went, so a doctor cannot work out who gave which stars.
+- T11. A doctor with fewer than 5 published reviews shows no stars. The number changes at most once a month, and only when at least 3 reviews came or went, so a doctor can hardly work out who gave which stars.
 - T12. When somebody deletes their account, the words of their reviews go and the stars stay in the average.
 - T13. We ask for a review once, half an hour after the consult was closed, only in the app. No reward for one, ever.
 - T14. A content editor can write a message text; only an admin can publish it.
 - T15. No push messages to browsers. Push comes with the phone app.
 - T16. You need an account at an SMS company before real patients can book. That takes weeks (papers, name of the sender). Look for two companies, not one.
+- T17. Anybody can set off the alarm for danger words, also as a bad joke, even without an account. Your people's phones may ring for nothing: at most once in 10 minutes, and after ten times only once an hour.
 
 ## Not checked
 
@@ -731,7 +752,8 @@ Three. If you say "default", we take the answer marked so.
 ## Gate
 
 - [x] Review R1 in a fresh context, all 32 findings folded (table below)
-- [ ] The same reviewer reads the changed places
+- [x] Review R2 by the same reader, all 17 findings folded (second table)
+- [ ] The lead reads the lines changed after R2
 - [ ] Joy: questions 1 to 3, and a look at "Told to you"
 - [ ] Joy: "accept plan"
 - [ ] WP-12a on `main` (for 15a), WP-10 on `main` (for 15b)
@@ -739,7 +761,7 @@ Three. If you say "default", we take the answer marked so.
 Before real patients (not before the build):
 
 - [ ] An SMS service with a contract, a registered sender name, a delivery test on all four networks, and its class behind the door
-- [ ] At least one alarm number confirmed, and one test at night
+- [ ] At least one alarm number of an admin or the medical lead confirmed (operations cannot read every complaint), and one test at night
 - [ ] The danger list signed by the medical lead, with Bangla in both ways of writing
 - [ ] All message texts read by somebody whose mother tongue is Bangla, on a locked phone
 - [ ] People for support and complaints named, with hours that match the page, **and a second admin**
@@ -783,3 +805,23 @@ Numbers are decisions unless they say more.
 | L8 two admins | 30, Gate, Told T7 |
 | L9, L10 schema details | 015020, 015025 |
 | Size | taken out: browser push, choices per person, price, delivery reports, app versions with the store addresses |
+
+## Review R2
+
+| Finding | Folded in |
+|---|---|
+| A1 doctors and staff shut out by typing their numbers | 6 (table of purposes, 10 a day, known device), Risk 4, T4, Told T3 |
+| A2 the night alarm empties the pot | 6, 34, race N14, T15, Told T17 |
+| A3 the doctor reads it before a field is filled | 26, 30, 015025, T13; tried |
+| B1 complaint on the contact page | 32, 015025, Told T7; tried |
+| B2 a party files | 26, 28, 30, 015025; tried |
+| B3 second try of the ring | 13, `KilledWorkerTest` |
+| B4 consult found out later | 27, 015025, race N15; tried |
+| B5 hold and contact page | 40, 015020; tried |
+| B6 share after the release; scope of money | 28, Told T8; 8, 9, 015000 |
+| C1, C2 | 1; table after 7, T7 |
+| C3, C4 | 38, T19, Told T11 |
+| C5 | 27, 30, 31 |
+| C6 | 7, Q18; tried |
+| C7 | 32 |
+| C8 | done in plan-16 (2acfba6f) |
