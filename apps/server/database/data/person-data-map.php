@@ -165,7 +165,9 @@ return [
         'duty_shift_swap_requests.decided_by', 'duty_shift_swap_requests.requested_by', 'duty_shifts.cancelled_by', 'duty_shifts.created_by',
         'duty_shifts.published_by', 'duty_status_events.changed_by', 'emergency_accesses.reviewed_by', 'emergency_accesses.user_id',
         'export_jobs.requested_by', 'fee_schedules.created_by', 'files.uploaded_by', 'fraud_signals.reviewed_by',
-        'health_video_reports.handled_by', 'health_videos.reviewed_by', 'health_videos.unpublished_by',
+        // Staff and doctors who acted on a video (plan-WP-23 decision 30). A doctor's promises are exported with the videos.
+        'health_video_reports.handled_by', 'health_video_reviews.reviewer_id', 'health_video_runs.ended_by',
+        'health_video_statements.user_id', 'health_video_uploads.user_id', 'health_videos.reviewed_by', 'health_videos.unpublished_by',
         'health_videos.uploaded_by', 'incident_events.by_user_id', 'incidents.investigator_id', 'incidents.reported_by',
         'intake_forms.submitted_by', 'journal_entries.created_by', 'legal_holds.placed_by', 'legal_holds.released_by',
         'medication_reminders.paused_by', 'medicine_import_batches.imported_by', 'notification_templates.edited_by',

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Education\Models;
 
+use App\Core\Audit\AuditField;
+use App\Core\Audit\DeclaresAuditFields;
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -17,14 +19,19 @@ use Illuminate\Support\Str;
 
 /**
  * A general health video by a doctor or by the company (spec/02 health_videos, CR-11, FR-EDU-02 to 05). Not a health
- * record. What the database refuses (plan-WP-05 decision 13, R24):
- * - a row born in any status but `draft`, and any move outside the status machine (draft > processing > in_review |
- *   published | failed; in_review > published | rejected; published > unpublished; unpublished > in_review, or
- *   published for a company video; rejected > draft; failed > processing); a company video is never reviewed;
- * - `published` unless both renditions (standard and low_data) are ready;
- * - a reviewer who is the uploader; leaving review without a reviewer and a review time not before the submission;
- * - `is_public` on a video that is not published, or on a doctor's video nobody reviewed (plan-WP-10 decision 24);
- * - a change of publisher or uploader; a new source file outside draft and failed; deleting a published video.
+ * record. What the database refuses (migration 023000; the table of plan-WP-23 "States of a video"):
+ * - a row born in any status but `draft`, and any move outside the table (Support\VideoStates holds the same table for PHP);
+ * - a state after `processing` without a film; a new film anywhere but once in `processing`; leaving a film behind but on the
+ *   way to `draft` ("another film"), which empties the film, its length, the cover and the subtitles;
+ * - `ready`, `in_review` or `published` unless both renditions (standard and low_data) are ready, and any change of them there;
+ * - a change of title, text, topic, language, cover, subtitles or speech of a doctor's video in `in_review` and `published`;
+ * - a reviewer who is the uploader; leaving review without a reviewer; a review that stays on the row of a video on its way;
+ * - `published` without a review for a video that staff took off or sent back last (health_video_waits_for_person());
+ * - `is_public` on a video that is not published, on a doctor's video nobody reviewed or whose doctor said no, and on one with
+ *   speech and no subtitles;
+ * - a change of publisher or uploader; deleting a published video; deleting one with a promise or a review (RESTRICT).
+ * The version of the row (RowVersion) does not move for play_count, public_allowed and is_public: write those three with the
+ * query builder and leave updated_at alone.
  * The publisher line (name, BMDC) is read from the Doctors module at show time, never copied here.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
  *
@@ -37,8 +44,14 @@ use Illuminate\Support\Str;
  * @property string $title
  * @property string|null $description
  * @property string|null $cover_file_id
- * @property string $source_file_id
+ * @property string|null $source_file_id
  * @property int|null $duration_seconds
+ * @property string|null $caption_file_id
+ * @property bool $has_speech
+ * @property bool $public_allowed
+ * @property string|null $fail_code
+ * @property CarbonImmutable|null $source_removed_at
+ * @property CarbonImmutable|null $files_removed_at
  * @property string $status
  * @property CarbonImmutable|null $submitted_at
  * @property CarbonImmutable|null $reviewed_at
@@ -55,7 +68,7 @@ use Illuminate\Support\Str;
  * @property CarbonImmutable $updated_at
  */
 #[UseFactory(HealthVideoFactory::class)]
-final class HealthVideo extends Model
+final class HealthVideo extends Model implements DeclaresAuditFields
 {
     /** @use HasFactory<HealthVideoFactory> */
     use HasFactory, ModuleRecord;
@@ -73,6 +86,21 @@ final class HealthVideo extends Model
         return (string) Str::uuid();
     }
 
+    /**
+     * The words somebody typed stay out of the audit in plain: a title can name an illness.
+     *
+     * @return array<string, AuditField>
+     */
+    public function auditFields(): array
+    {
+        return [
+            'language' => AuditField::Clear,
+            'fail_code' => AuditField::Clear,
+            'public_allowed' => AuditField::Clear,
+            'duration_seconds' => AuditField::Clear,
+        ];
+    }
+
     /** @return array<string, string> */
     protected function casts(): array
     {
@@ -81,6 +109,10 @@ final class HealthVideo extends Model
             'play_count' => 'integer',
             'is_public' => 'boolean',
             'is_sample' => 'boolean',
+            'has_speech' => 'boolean',
+            'public_allowed' => 'boolean',
+            'source_removed_at' => 'immutable_datetime',
+            'files_removed_at' => 'immutable_datetime',
             'submitted_at' => 'immutable_datetime',
             'reviewed_at' => 'immutable_datetime',
             'published_at' => 'immutable_datetime',
@@ -100,6 +132,30 @@ final class HealthVideo extends Model
     public function renditions(): HasMany
     {
         return $this->hasMany(HealthVideoRendition::class, 'video_id');
+    }
+
+    /** @return HasMany<HealthVideoUpload, $this> */
+    public function uploads(): HasMany
+    {
+        return $this->hasMany(HealthVideoUpload::class, 'video_id');
+    }
+
+    /** @return HasMany<HealthVideoRun, $this> */
+    public function runs(): HasMany
+    {
+        return $this->hasMany(HealthVideoRun::class, 'video_id');
+    }
+
+    /** @return HasMany<HealthVideoStatement, $this> */
+    public function statements(): HasMany
+    {
+        return $this->hasMany(HealthVideoStatement::class, 'video_id');
+    }
+
+    /** @return HasMany<HealthVideoReview, $this> */
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(HealthVideoReview::class, 'video_id');
     }
 
     /** @return HasMany<HealthVideoReport, $this> */
