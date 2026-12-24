@@ -66,7 +66,8 @@ it('answers 404 to a doctor for the video of another doctor, a company video and
 it('answers 404 or 403 to a content editor for the video of a doctor, on every route that is not reading', function (): void {
     $video = VideoFixtures::video(VideoFixtures::doctor(), 'ready');
     VideoFixtures::onAdmin('CE');
-    $reading = ['GET admin/videos/{video}', 'GET admin/videos/{video}/history', 'GET admin/media/video-covers/{video}/{width}'];
+    // Of a video that was not sent there is only the page that says it is there (decision 32).
+    $reading = ['GET admin/videos/{video}'];
     // No key at all: the route itself says no, the same for every id.
     $noKey = ['POST admin/videos/{video}/review'];
 

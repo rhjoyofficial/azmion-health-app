@@ -45,7 +45,7 @@ function videoPolicyMay(User $user, HealthVideo $video): array
 it('gives the doctor of the video the own one and nothing of others', function (): void {
     $other = VideoFixtures::video(VideoFixtures::doctor(), 'ready');
 
-    expect(videoPolicyMay($this->own, $this->video))->toBe(['viewOwn', 'changeOwn'])
+    expect(videoPolicyMay($this->own, $this->video))->toBe(['viewOwn', 'watchOwn', 'changeOwn'])
         ->and(videoPolicyMay($this->own, $other))->toBe([])
         ->and(videoPolicyMay($this->own, $this->company))->toBe([]);
 });
@@ -53,7 +53,7 @@ it('gives the doctor of the video the own one and nothing of others', function (
 it('lets a suspended doctor look and take off, but not change or send', function (): void {
     DB::table('doctors')->where('id', $this->doctor->id)->update(['status' => 'suspended', 'is_bookable' => false]);
 
-    expect(videoPolicyMay($this->own, $this->video))->toBe(['viewOwn'])
+    expect(videoPolicyMay($this->own, $this->video))->toBe(['viewOwn', 'watchOwn'])
         ->and(VideoFixtures::refusal(fn () => $this->rows->assertMayPublish($this->own)))->toBe('doctor_suspended');
 });
 
@@ -72,9 +72,10 @@ it('gives each member of staff what the role has', function (string $role, array
     expect(videoPolicyMay($user, $this->video))->toBe($doctors)
         ->and(videoPolicyMay($user, $this->company))->toBe($companys);
 })->with([
-    'the medical lead' => ['ML', ['view', 'moderate', 'decide', 'watch'], ['view', 'changeCompany', 'moderate', 'watch']],
-    'an admin' => ['ADM', ['view', 'moderate', 'decide', 'watch'], ['view', 'changeCompany', 'moderate', 'watch']],
-    'a content editor' => ['CE', ['view'], ['view', 'changeCompany', 'moderate', 'watch']],
+    // No history of a doctor's video: until the Doctors module answers, everybody may be the doctor (EverybodyIsTheDoctor).
+    'the medical lead' => ['ML', ['view', 'readContent', 'seeCover', 'moderate', 'decide', 'watch'], ['view', 'readContent', 'readHistory', 'seeCover', 'changeCompany', 'moderate', 'watch']],
+    'an admin' => ['ADM', ['view', 'readContent', 'seeCover', 'moderate', 'decide', 'watch'], ['view', 'readContent', 'readHistory', 'seeCover', 'changeCompany', 'moderate', 'watch']],
+    'a content editor' => ['CE', ['view', 'readContent'], ['view', 'readContent', 'readHistory', 'seeCover', 'changeCompany', 'moderate', 'watch']],
     'operations' => ['OPS', [], []],
 ]);
 

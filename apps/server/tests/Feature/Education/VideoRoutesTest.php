@@ -49,6 +49,7 @@ const VIDEO_ADMIN_ROUTES = [
     'GET admin/videos/{video}/history' => ['can:education.reports.read', 'throttle:api'],
     'POST admin/videos' => ['can:education.company_videos.upload', 'throttle:api', Idempotency::class],
     'PATCH admin/videos/{video}' => ['can:education.company_videos.upload', 'throttle:api'],
+    'DELETE admin/videos/{video}' => ['can:education.company_videos.upload', 'throttle:api'],
     'POST admin/videos/{video}/upload' => ['can:education.company_videos.upload', 'throttle:upload'],
     'GET admin/videos/{video}/upload' => ['can:education.company_videos.upload', 'throttle:api'],
     'PUT admin/videos/{video}/upload/{number}' => ['can:education.company_videos.upload', 'throttle:video_upload'],
