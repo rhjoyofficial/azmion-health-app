@@ -53,5 +53,6 @@ Plan-WP-18 decision 21: a search word can name an illness, so it is never in the
 - The box shows `list.word` (it changes after Back, so a box with its own text follows it, as `SearchFilter` in `filter-bar.tsx` does) and calls `list.search(text)`. An emptied box sends no header. `list.searchError` holds the server's words about it (`errors.search`).
 - Every filter, "Load more", `retry` and Back sends the word again. After Back the list is always asked once more: the history keeps the rows of a search but not its word, so without that an empty box could stand over found rows.
 - A reload, and opening the list by a link, start with an empty box and the whole list.
+- The word belongs to the signed-in person (`auth.user.id`): the first page of somebody else, or of nobody, ends every remembered word, also without a page load. Two adults can share one phone.
 - After another write on the same page, call `list.retry()`: the server's answer to that write knows nothing of the word.
 - A search that is not an Inertia list (a JSON GET) spreads `searchHeaders(word)` from `kit/data` into its request.

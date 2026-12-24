@@ -18,6 +18,7 @@ import {
     rememberedWord,
     rememberWord,
     searchHeaders,
+    viewerOf,
 } from './list-search';
 
 type VisitCallbacks = {
@@ -60,11 +61,12 @@ export function useListVisit(
     } | null>(null);
     const searching = options.search === true;
     const memory = `${prop} ${state.path}`;
+    const viewer = viewerOf(page.props);
     const [word, setWord] = useState('');
     const [shownWord, setShownWord] = useState('');
     // What this list was left with: used only when Back brought the person here.
     const [leftWith] = useState(() =>
-        searching ? rememberedWord(memory) : '',
+        searching ? rememberedWord(viewer, memory) : '',
     );
 
     const callbacks: VisitCallbacks = {
@@ -105,7 +107,7 @@ export function useListVisit(
     const search = (typed: string) => {
         const next = cleanWord(typed);
         setWord(next);
-        rememberWord(memory, next);
+        rememberWord(viewer, memory, next);
         // As for a filter: a new word starts on the first page.
         ask(nextListState(state, { filters: {} }), next);
     };
@@ -121,11 +123,11 @@ export function useListVisit(
     const back = useEffectEvent(() => {
         setWord(leftWith);
         setShownWord(leftWith);
-        rememberWord(memory, leftWith);
+        rememberWord(viewer, memory, leftWith);
         ask(state, leftWith);
     });
     const opened = useEffectEvent(() => {
-        rememberWord(memory, '');
+        rememberWord(viewer, memory, '');
 
         if (cameBackToDocument()) {
             ask(state, '');
