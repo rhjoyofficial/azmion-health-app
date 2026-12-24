@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\Files\Models\StoredFile;
 use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Booking\Models\Booking;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Prescriptions\Models\PrescriptionItem;
 use App\Modules\Services\Models\InsuranceClaim;
@@ -92,7 +93,9 @@ it('waits while something stands against it, and goes when that is over', functi
         fn (PrescriptionItem $row) => DB::table('prescription_items')->where('id', $row->id)->update(['prior_evidence_vault_item_id' => null]),
     ],
     'a consult it belongs to' => [
-        fn (VaultItem $item) => DB::table('vault_items')->where('id', $item->id)->update(['consult_id' => Consult::factory()->create()->id]),
+        fn (VaultItem $item) => DB::table('vault_items')->where('id', $item->id)->update([
+            'consult_id' => Consult::factory()->create(['booking_id' => Booking::factory()->create(['person_id' => $item->person_id])->id])->id,
+        ]),
         fn (int $rows, VaultItem $item) => DB::table('vault_items')->where('id', $item->id)->update(['consult_id' => null]),
     ],
 ]);
