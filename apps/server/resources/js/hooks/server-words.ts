@@ -2,6 +2,9 @@
 // who shows them imports this file, and the toast is not carried along (kit/feedback/toast-region.tsx).
 import type { FlashToast } from '@/types/ui';
 
+/** Told to the window when a page says a toast before the region is there (toast-region.tsx then loads it). */
+export const EARLY_TOAST = 'dorodi:early-toast';
+
 export type ServerWords = {
     tone: 'neutral' | 'success' | 'error';
     message: string;

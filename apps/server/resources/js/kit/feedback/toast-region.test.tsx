@@ -1,11 +1,21 @@
 // The toast region as KitRoot has it: loaded, not carried (NFR-03). A page of the website loads it with the first
 // thing the server says, and nothing the server says meanwhile is lost or said twice.
+import type { ReactNode } from 'react';
 import { router } from '@inertiajs/react';
 import { act, configure, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
+import { useLayoutEffect } from 'react';
+import {
+    afterEach,
+    beforeAll,
+    beforeEach,
+    expect,
+    it,
+    vi,
+} from 'vite-plus/test';
 
 // The region is read from the disk again in every test.
 configure({ asyncUtilTimeout: 20_000 });
+vi.setConfig({ testTimeout: 30_000 });
 
 // The router methods are vi.fn() mocks (kit/test/setup.ts): no `this` to lose.
 // oxlint-disable-next-line typescript/unbound-method
@@ -33,13 +43,37 @@ const refused = (status: number) =>
     });
 const region = () => screen.queryByRole('region', { name: /Notifications/ });
 
+/** Says the flash of the first page as Inertia does: after the first render, before the effects of the page. */
+function FirstFlash() {
+    useLayoutEffect(() => {
+        const detail = { flash: { toast: { type: 'error', message: 'No.' } } };
+        listeners
+            .get('flash')
+            ?.forEach((listen) => listen(new CustomEvent('flash', { detail })));
+    }, []);
+
+    return null;
+}
+
 /** A fresh copy each time, with its own words: a region that is loaded once stays loaded. */
-async function show(atOnce: boolean) {
+async function show(atOnce: boolean, beside: ReactNode = null) {
     vi.resetModules();
     const { renderKit } = await import('@/kit/test/render');
     const { ToastRegion } = await import('./toast-region');
-    renderKit(<ToastRegion atOnce={atOnce} />);
+    renderKit(
+        <>
+            <ToastRegion atOnce={atOnce} />
+            {beside}
+        </>,
+    );
 }
+
+// The first read of the modules from the disk is slow on a busy PC and belongs to no case.
+beforeAll(async () => {
+    await import('@/kit/test/render');
+    await import('./toast-region');
+    await import('./toast');
+}, 120_000);
 
 beforeEach(() => {
     listeners.clear();
@@ -115,4 +149,48 @@ it('says the words plainly when the region cannot load', async () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
         'Too many tries. Wait a minute.',
     );
+});
+
+it.each([true, false])(
+    'hears the flash of the first page, work area: %s',
+    async (atOnce) => {
+        await show(atOnce, <FirstFlash />);
+
+        expect(await screen.findAllByText('No.')).toHaveLength(1);
+    },
+);
+
+it('keeps what a page itself says before the region is there', async () => {
+    await show(false);
+    const { toast } = await import('./toast');
+    act(() => {
+        toast.error('Not saved.');
+        toast.dismiss(toast.show('Taken back at once.'));
+    });
+
+    expect(await screen.findAllByText('Not saved.')).toHaveLength(1);
+    expect(screen.queryByText('Taken back at once.')).toBeNull();
+});
+
+it('tries again after it could not load, and shows every word meanwhile', async () => {
+    let connected = false;
+    vi.doMock('./toast', async (importOriginal) => {
+        if (!connected) {
+            throw new Error('no connection');
+        }
+
+        return importOriginal();
+    });
+    await show(false);
+
+    flash('success', 'Saved.');
+    refused(429);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Saved.');
+    expect(alert).toHaveTextContent('Too many tries. Wait a minute.');
+
+    connected = true;
+    await waitFor(() => expect(region()).toBeInTheDocument());
+    expect(await screen.findAllByText('Saved.')).toHaveLength(1);
+    expect(screen.queryByRole('alert')).toBeNull();
 });
