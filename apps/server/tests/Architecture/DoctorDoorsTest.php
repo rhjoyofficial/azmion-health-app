@@ -25,6 +25,8 @@ const DOCTOR_DOOR_GUARDS = [
     'database/migrations/2026_12_22_011020_create_fee_offers_and_fee_guard.php',
     // slots_taken_delete_guard: a taken slot of a sample doctor goes with sample:reset only.
     'database/migrations/2026_12_22_011030_extend_schedule_tables.php',
+    // booking_history_guard: the history and the moves of a booking of a sample PERSON go with sample:reset only.
+    'database/migrations/2026_12_24_012000_extend_bookings.php',
 ];
 
 /** @return list<string> the server files that hold this text, relative to apps/server */

@@ -6,6 +6,8 @@ use App\Core\Database\RowVersion;
 use App\Core\Ids\SystemActor;
 use App\Models\User;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\Booking\Models\BookingMove;
+use App\Modules\Booking\Models\BookingStatusHistory;
 use App\Modules\Booking\Models\IntakeForm;
 use App\Modules\Booking\Models\IntakeFormTemplate;
 use App\Modules\Booking\Models\VoiceNote;
@@ -366,6 +368,94 @@ it('has the indexes of the real queries, and not the one they replace', function
         'bookings_refund_due_index' => '(refund_decided_at) WHERE ((refund_decided_at IS NOT NULL) AND (refund_settled_at IS NULL))',
         'slots_unkept_index' => "(starts_at) WHERE ((status = ANY (ARRAY['held'::text, 'booked'::text])) AND (release_to <> 'open'::text))",
     ]);
+});
+
+describe('the reset of sample data', function (): void {
+    /** A booking of a real or a sample person, with a sample or a real doctor, that has history and one move. */
+    function wp12a_moved(bool $samplePerson, bool $sampleDoctor = false): array
+    {
+        $booking = wp12a_booking();
+        DB::table('persons')->where('id', $booking->person_id)->update(['is_sample' => $samplePerson]);
+        DB::table('doctors')->where('id', $booking->doctor_id)->update(['is_sample' => $sampleDoctor]);
+
+        return [$booking->id, [
+            'booking_status_history' => BookingStatusHistory::factory()->create(['booking_id' => $booking->id])->id,
+            'booking_moves' => BookingMove::factory()->create(['booking_id' => $booking->id])->id,
+        ]];
+    }
+
+    /** Runs $write with the flag the reset sets; what is refused is rolled back, and the flag with it. */
+    function wp12a_reset(Closure $write, string $value = 'on'): mixed
+    {
+        return DB::transaction(function () use ($write, $value): mixed {
+            DB::select("SELECT set_config('dorodi.sample_reset', ?, true)", [$value]);
+            $answer = $write();
+            DB::select("SELECT set_config('dorodi.sample_reset', '', true)");
+
+            return $answer;
+        });
+    }
+
+    it('lets the history and the moves of a sample person go, and of nobody else', function (string $table): void {
+        [, $sample] = wp12a_moved(samplePerson: true);
+        [, $real] = wp12a_moved(samplePerson: false);
+        [, $realWithSampleDoctor] = wp12a_moved(samplePerson: false, sampleDoctor: true);
+        $delete = fn (array $ids): int => DB::table($table)->where('id', $ids[$table])->delete();
+        $no = "append-only table {$table}: ";
+
+        schemaRefuses(fn () => $delete($sample), $no.'DELETE refused');
+        schemaRefuses(fn () => wp12a_reset(fn (): int => $delete($sample), 'yes'), $no.'DELETE refused');
+        schemaRefuses(fn () => wp12a_reset(fn (): int => $delete($real)), $no.'DELETE refused');
+        schemaRefuses(fn () => wp12a_reset(fn (): int => $delete($realWithSampleDoctor)), $no.'DELETE refused');
+        schemaRefuses(fn () => wp12a_reset(fn (): int => DB::table($table)->where('id', $sample[$table])->update(['created_at' => '2026-01-01 00:00+00'])), $no.'UPDATE refused');
+        schemaRefuses(fn () => wp12a_reset(fn (): bool => DB::statement("TRUNCATE {$table}")), $no.'TRUNCATE refused');
+        expect(wp12a_reset(fn (): int => $delete($sample)))->toBe(1)
+            ->and(DB::table($table)->whereIn('id', [$real[$table], $realWithSampleDoctor[$table]])->count())->toBe(2);
+    })->with(['booking_status_history', 'booking_moves']);
+
+    it('asks for the children first: the cascade of a deleted booking finds no person and is refused', function (): void {
+        [$bookingId, $children] = wp12a_moved(samplePerson: true);
+        wp12a_write(Booking::query()->findOrFail($bookingId), ['status' => 'cancelled']);
+        DB::table('slots')->where('booking_id', $bookingId)->update(['status' => 'open', 'booking_id' => null]);
+
+        schemaRefuses(fn () => wp12a_reset(fn (): int => DB::table('bookings')->where('id', $bookingId)->delete()), 'DELETE refused');
+        expect(wp12a_reset(function () use ($bookingId, $children): int {
+            foreach (array_keys($children) as $table) {
+                DB::table($table)->where('booking_id', $bookingId)->delete();
+            }
+
+            return DB::table('bookings')->where('id', $bookingId)->delete();
+        }))->toBe(1);
+    });
+
+    it('forgets the flag with the end of the transaction', function (): void {
+        config(['database.connections.wp12a_second' => config('database.connections.'.config('database.default'))]);
+        $second = DB::connection('wp12a_second');
+        $flag = "SELECT coalesce(current_setting('dorodi.sample_reset', true), '')";
+
+        $inside = $second->transaction(function () use ($second, $flag): string {
+            $second->select("SELECT set_config('dorodi.sample_reset', 'on', true)");
+
+            return (string) $second->scalar($flag);
+        });
+        $after = (string) $second->scalar($flag);
+        DB::purge('wp12a_second');
+
+        expect([$inside, $after])->toBe(['on', '']);
+    });
+
+    it('puts the guard of WP-03 back on the way down', function (): void {
+        $guards = fn (): array => DB::table('pg_trigger')->whereRaw("tgname IN ('booking_status_history_append_only', 'booking_moves_append_only')")
+            ->join('pg_proc', 'pg_proc.oid', '=', 'pg_trigger.tgfoid')->orderBy('tgname')->pluck('proname', 'tgname')->all();
+        $new = ['booking_moves_append_only' => 'booking_history_guard', 'booking_status_history_append_only' => 'booking_history_guard'];
+
+        expect($guards())->toBe($new);
+        wp12a_down();
+        expect($guards())->toBe(['booking_status_history_append_only' => 'core_refuse_change'])
+            ->and(wp12a_function('booking_history_guard'))->toBe('');
+        wp12a_up();
+        expect($guards())->toBe($new);
+    });
 });
 
 describe('the migrations with rows in the tables', function (): void {
