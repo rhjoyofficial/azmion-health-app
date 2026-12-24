@@ -20,8 +20,9 @@ use stdClass;
  * booked time in those hours. Asked under the doctor's calendar lock when a seat is given, when the shift changes and at
  * publish.
  *
- * Operations read the whole reason and the times. A supervisor is a colleague: they learn only that this doctor cannot be
- * chosen, never about a registration, a status or an hour of another plan.
+ * Operations read the whole reason and the times. A supervisor is a colleague: they learn that this doctor has another shift
+ * (`shift_overlap`) or patients (`slot_clash`) in the hours of this shift, without a time, a place or a name, and for every
+ * other reason only that the doctor cannot be chosen: never about a registration or a status (privacy review M4).
  */
 final class SeatRules
 {
