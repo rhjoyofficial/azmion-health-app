@@ -49,6 +49,12 @@ final class Slot extends Model
         return $this->belongsTo(Doctor::class, 'doctor_id');
     }
 
+    /** @return BelongsTo<Speciality, $this> */
+    public function speciality(): BelongsTo
+    {
+        return $this->belongsTo(Speciality::class, 'speciality_id');
+    }
+
     /** @return BelongsTo<ScheduleTemplate, $this> */
     public function generatedFromTemplate(): BelongsTo
     {

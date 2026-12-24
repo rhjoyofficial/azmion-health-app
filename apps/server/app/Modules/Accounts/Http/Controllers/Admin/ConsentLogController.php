@@ -91,8 +91,9 @@ final class ConsentLogController
                 'from' => self::filter($request, 'from'),
                 'to' => self::filter($request, 'to'),
             ],
-            // A small fixed set: the choices of the key filter, which matches a whole key.
-            'textKeys' => ConsentDocument::query()->distinct()->orderBy('key')->pluck('key')->all(),
+            // A small fixed set: the choices of the key filter, which matches a whole key. The texts for doctors are in no
+            // record of a person (doctor_consent_records), so they are no choice here.
+            'textKeys' => ConsentDocument::query()->where('audience', 'patient')->distinct()->orderBy('key')->pluck('key')->all(),
             'needsReason' => $this->reader->needsReason(self::staff($request)),
             'person' => $lookup === null || $person === null ? null : ['personId' => $person->id, 'name' => (string) $person->display_name],
             'records' => $lookup === null || $person === null ? null : $this->records($request, $person),

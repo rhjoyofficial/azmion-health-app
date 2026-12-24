@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Doctors\Models;
 
+use App\Core\Audit\AuditField;
+use App\Core\Audit\DeclaresAuditFields;
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
 use Database\Factories\Doctors\DoctorApprovalReviewFactory;
@@ -18,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
  */
 #[UseFactory(DoctorApprovalReviewFactory::class)]
-final class DoctorApprovalReview extends Model
+final class DoctorApprovalReview extends Model implements DeclaresAuditFields
 {
     /** @use HasFactory<DoctorApprovalReviewFactory> */
     use HasFactory, ModuleRecord;
@@ -29,6 +31,15 @@ final class DoctorApprovalReview extends Model
 
     // Append-only: no updated_at column.
     public const UPDATED_AT = null;
+
+    /** @return array<string, AuditField> */
+    public function auditFields(): array
+    {
+        return [
+            'decision' => AuditField::Clear,
+            'checklist' => AuditField::Personal,
+        ];
+    }
 
     /** @return array<string, string> */
     protected function casts(): array

@@ -119,5 +119,8 @@
     "nav.demo.state.error": "Error",
     "nav.demo.state.partial": "Partial",
     "nav.demo.state.offline": "Offline",
-    "nav.sidebar.drawer_description": "The main menu of this page."
+    "nav.sidebar.drawer_description": "The main menu of this page.",
+    "nav.console.application": "My application",
+    "nav.console.shifts": "My shifts",
+    "nav.console.credentials": "Credentials"
 }

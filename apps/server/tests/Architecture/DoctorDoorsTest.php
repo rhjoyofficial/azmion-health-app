@@ -1,0 +1,94 @@
+<?php
+
+declare(strict_types=1);
+
+use Tests\Architecture\Support\SourceScan;
+
+/*
+ * The doors of the frozen doctor tables (plan-WP-11 decision 49, lead decision R6 point 5). A row that nobody may delete
+ * can be deleted only while a flag of the running transaction is set, and each flag has ONE writer. The migrations name
+ * the flags because the guards read them. A file that is not built yet may be missing from the list of names found; a
+ * file that is not on the list may never appear.
+ */
+
+const DOCTOR_DOORS = [
+    // Erasing an application (group 3b).
+    'dorodi.doctor_erase' => ['app/Modules/Doctors/Actions/Review/EraseDoctorApplication.php'],
+    // The working data of a doctor who left (group 3b).
+    'dorodi.doctor_left' => ['app/Modules/Doctors/Support/LeftDoctorData.php'],
+    // sample:reset.
+    'dorodi.sample_reset' => ['app/Core/Sample/SampleRunner.php'],
+];
+
+const DOCTOR_DOOR_GUARDS = [
+    'database/migrations/2026_12_22_011000_extend_doctor_tables.php',
+    'database/migrations/2026_12_22_011020_create_fee_offers_and_fee_guard.php',
+    // slots_taken_delete_guard: a taken slot of a sample doctor goes with sample:reset only.
+    'database/migrations/2026_12_22_011030_extend_schedule_tables.php',
+];
+
+/** @return list<string> the server files that hold this text, relative to apps/server */
+function wp11kb_files_with(string $text): array
+{
+    $root = strlen(dirname(__DIR__, 2)) + 1;
+    $found = [];
+    foreach (SourceScan::serverFiles(['app', 'database', 'routes', 'config']) as $path) {
+        if (str_contains((string) file_get_contents($path), $text)) {
+            $found[] = str_replace('\\', '/', substr($path, $root));
+        }
+    }
+
+    return $found;
+}
+
+test('a door of the doctor tables is opened by its one writer and read by the guards only', function (string $flag, array $writers): void {
+    $found = wp11kb_files_with($flag);
+
+    expect(array_values(array_diff($found, $writers, DOCTOR_DOOR_GUARDS)))->toBe([], "{$flag} is named by a file that may not open it")
+        ->and(array_intersect($found, DOCTOR_DOOR_GUARDS))->not->toBe([], "{$flag}: no guard reads it");
+})->with(array_map(fn (string $flag, array $writers): array => [$flag, $writers], array_keys(DOCTOR_DOORS), DOCTOR_DOORS));
+
+test('no other door exists: every flag of ours that a guard reads is on the list', function (): void {
+    $read = [];
+    foreach (DOCTOR_DOOR_GUARDS as $file) {
+        preg_match_all("/current_setting\\('(dorodi\\.[a-z_]+)'/", (string) file_get_contents(dirname(__DIR__, 2).'/'.$file), $names);
+        $read = [...$read, ...$names[1]];
+    }
+
+    expect(array_values(array_unique($read)))->toEqualCanonicalizing(array_keys(DOCTOR_DOORS));
+});
+
+test('the runner of the sample reset is the one that opens its door', function (): void {
+    expect(wp11kb_files_with('dorodi.sample_reset'))->toContain('app/Core/Sample/SampleRunner.php');
+});
+
+/** @return list<string> the places in $code that write `credentials_valid_until`: an array key, a property, a SET */
+function wp11kb_validity_writes(string $code): array
+{
+    preg_match_all('/[\'"]credentials_valid_until[\'"]\s*=>\s*(?!AuditField::|[\'"]immutable_date[\'"])\S+|->credentials_valid_until\s*=(?![=>])|\bset\b[^;]*?\bcredentials_valid_until\s*=/i', $code, $found);
+
+    return $found[0];
+}
+
+test('the end of a registration on the doctor is written by its trigger alone (R10 (h))', function (): void {
+    $writers = [];
+    foreach (SourceScan::serverFiles(['app', 'database/sample', 'database/seeders', 'routes']) as $path) {
+        if (wp11kb_validity_writes((string) file_get_contents($path)) !== []) {
+            $writers[] = basename($path);
+        }
+    }
+
+    expect($writers)->toBe([]);
+});
+
+test('the scan for that rule sees each way of writing and no reading', function (string $code, bool $isWrite): void {
+    expect(wp11kb_validity_writes($code) !== [])->toBe($isWrite);
+})->with([
+    ["\$doctor->update(['credentials_valid_until' => \$end]);", true],
+    ['$doctor->credentials_valid_until = $end;', true],
+    ["DB::update('UPDATE doctors SET is_hidden = true, credentials_valid_until = ? WHERE id = ?');", true],
+    ["'credentials_valid_until' => 'immutable_date',", false],
+    ["'credentials_valid_until' => AuditField::Clear,", false],
+    ["->where('credentials_valid_until', '>=', \$today)", false],
+    ['if ($doctor->credentials_valid_until === null) {', false],
+]);

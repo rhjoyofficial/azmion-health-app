@@ -157,5 +157,12 @@
     "vault_pages.failed.share_hint": "Please look at My shares before you try again.",
     "vault_pages.failed.open": "The next page did not open",
     "vault_pages.failed.open_hint": "Please try again.",
-    "vault_pages.show.body": "Everyone who may see this kind of record of {name} will be able to see it again."
+    "vault_pages.show.body": "Everyone who may see this kind of record of {name} will be able to see it again.",
+    "vault_pages.pdf.broken": "This PDF cannot be opened. It is damaged or not a usual PDF. Take photos of the pages instead.",
+    "vault_pages.pdf.locked": "This PDF is locked with a password. Unlock it first, or take photos of the pages.",
+    "vault_pages.pdf.not_loaded": "The PDF could not be opened now. Check your connection and try again, or take photos of the pages.",
+    "vault_pages.pdf.page_letters": "The letters on page {page} are not in this PDF, so they could come out wrong. Nothing was added. Take photos of the pages instead, or ask the lab for a PDF with its fonts inside.",
+    "vault_pages.pdf.page_lost": "Page {page} cannot be shown whole. Nothing was added. Take photos of the pages instead.",
+    "vault_pages.pdf.too_large": "This PDF is larger than {mb} MB. Take photos of the pages instead.",
+    "vault_pages.pdf.too_many_pages": "This PDF has too many pages. One paper can have at most {max}. Take photos of the pages that matter."
 }

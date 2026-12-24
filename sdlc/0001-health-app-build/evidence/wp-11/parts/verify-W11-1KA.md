@@ -1,0 +1,115 @@
+# verify W11-1KA (Core and Foundation pieces of WP-11)
+
+## New Bangla strings, for a native read (32)
+
+- `settings_catalogue.rate_limits.doctor_registration.label`
+  - bn: প্রতি আইপি থেকে ডাক্তার নিবন্ধনের আবেদন
+  - en: Doctor applications per IP
+- `settings_catalogue.rate_limits.doctor_registration.description`
+  - bn: একটি আইপি ঠিকানা থেকে ডাক্তার নিবন্ধনের কতগুলো নতুন আবেদন শুরু করা যাবে: কত মিনিটে কতবার।
+  - en: How many new doctor applications one IP address may start: a count per number of minutes.
+- `settings_catalogue.doctors.registration_open.label`
+  - bn: ডাক্তার নিবন্ধন খোলা
+  - en: Doctor registration is open
+- `settings_catalogue.doctors.registration_open.description`
+  - bn: ডাক্তাররা ওয়েবসাইট থেকে নিবন্ধনের নতুন আবেদন শুরু করতে পারবেন। বন্ধ করলে নতুন আবেদন নেওয়া হয় না; আগে শুরু করা আবেদন চলতে থাকে।
+  - en: Doctors may start a new application on the public sign-up page. Off closes the page; applications already started go on.
+- `settings_catalogue.doctors.reapply_after_days.label`
+  - bn: আবার আবেদনের আগে অপেক্ষা
+  - en: Wait before applying again
+- `settings_catalogue.doctors.reapply_after_days.description`
+  - bn: আবেদন বাতিল হওয়ার কত দিন পর ডাক্তার আবার আবেদন পাঠাতে পারবেন। 0 মানে সঙ্গে সঙ্গে।
+  - en: Days after a rejection before the doctor may send the application again. 0 means at once.
+- `settings_catalogue.doctors.draft_keep_days.label`
+  - bn: অসম্পূর্ণ আবেদন রাখার সময়
+  - en: Unfinished application kept for
+- `settings_catalogue.doctors.draft_keep_days.description`
+  - bn: খসড়া আবেদন, বা আরও তথ্যের অপেক্ষায় থাকা আবেদন, শেষ পরিবর্তনের পর কত দিন রাখা হয়। এরপর মুছে ফেলা হয়।
+  - en: Days an application that was not sent, or waits for more information, is kept after its last change. Then it is erased.
+- `settings_catalogue.doctors.max_specialities.label`
+  - bn: একজন ডাক্তারের বিশেষত্বের সংখ্যা
+  - en: Specialities per doctor
+- `settings_catalogue.doctors.max_specialities.description`
+  - bn: একজন ডাক্তারের সবচেয়ে বেশি কতটি বিশেষত্ব থাকতে পারে।
+  - en: Most specialities one doctor may have.
+- `settings_catalogue.doctors.document_max_mb.label`
+  - bn: ডাক্তারের নথির সর্বোচ্চ আকার
+  - en: Largest doctor document
+- `settings_catalogue.doctors.document_max_mb.description`
+  - bn: ডাক্তার নথি হিসেবে সবচেয়ে বড় কত MB-এর PDF আপলোড করতে পারবেন।
+  - en: Largest PDF a doctor may upload as a document, in MB.
+- `settings_catalogue.doctors.document_max_pages.label`
+  - bn: ডাক্তারের নথির পৃষ্ঠার সংখ্যা
+  - en: Pages in a doctor document
+- `settings_catalogue.doctors.document_max_pages.description`
+  - bn: ডাক্তারের একটি PDF নথিতে সবচেয়ে বেশি কত পৃষ্ঠা থাকতে পারে।
+  - en: Most pages a PDF document of a doctor may have.
+- `settings_catalogue.doctors.own_document_open_hours.label`
+  - bn: নিজের নথি খোলার সময়
+  - en: Doctor may open an own document for
+- `settings_catalogue.doctors.own_document_open_hours.description`
+  - bn: আপলোডের পর কত ঘণ্টা ডাক্তার নিজের PDF নথি খুলে দেখতে পারবেন। 0 মানে কখনোই নয়।
+  - en: Hours after upload that a doctor may open an own PDF document. 0 means never.
+- `settings_catalogue.doctors.approval.second_approver.label`
+  - bn: ডাক্তারের জন্য দ্বিতীয় অনুমোদনকারী
+  - en: Second approver for a doctor
+- `settings_catalogue.doctors.approval.second_approver.description`
+  - bn: ডাক্তার অনুমোদনে আরেকজন আলাদা অনুমোদনকারী লাগবে। বদলাতে স্টেপ-আপ লাগে।
+  - en: A doctor approval needs a second, different approver. Change needs step-up.
+- `settings_catalogue.doctors.account_recovery.second_admin_hours.label`
+  - bn: ডাক্তারের অ্যাকাউন্ট উদ্ধারে দ্বিতীয় অ্যাডমিন
+  - en: Second admin for a doctor's account recovery
+- `settings_catalogue.doctors.account_recovery.second_admin_hours.description`
+  - bn: কত ঘণ্টার মধ্যে একই ডাক্তারের নম্বর বদল ও পিন রিসেট দুজন আলাদা অ্যাডমিনকে করতে হবে। বদলাতে স্টেপ-আপ লাগে।
+  - en: Hours in which a number change and a PIN reset of one doctor account need two different admins. Change needs step-up.
+- `settings_catalogue.retention.doctor_applications.rejected_days.label`
+  - bn: বাতিল হওয়া ডাক্তার আবেদন রাখার সময়
+  - en: Rejected doctor application retention
+- `settings_catalogue.retention.doctor_applications.rejected_days.description`
+  - bn: বাতিল হওয়া ডাক্তার নিবন্ধনের আবেদন ও তার নথি কত দিন রাখা হয়। এরপর মুছে ফেলা হয়।
+  - en: Days a rejected doctor application and its documents are kept. Then they are erased.
+- `settings_catalogue.retention.doctor_applications.max_keep_years.label`
+  - bn: বাতিল হওয়া আবেদন রাখার সর্বোচ্চ সময়
+  - en: Longest keeping of a rejected application
+- `settings_catalogue.retention.doctor_applications.max_keep_years.description`
+  - bn: একজন অ্যাডমিন বাতিল হওয়া একটি ডাক্তার আবেদন সবচেয়ে বেশি কত বছর রাখতে পারবেন।
+  - en: Longest time, in years, an admin may keep one rejected doctor application.
+- `settings_catalogue.payments.fee.min_taka.label`
+  - bn: সর্বনিম্ন পরামর্শ ফি
+  - en: Smallest consultation fee
+- `settings_catalogue.payments.fee.min_taka.description`
+  - bn: পরামর্শ ফি সবচেয়ে কম কত হতে পারে, পূর্ণ টাকায়। সর্বোচ্চ ফির বেশি হতে পারে না। বদলাতে স্টেপ-আপ লাগে।
+  - en: Smallest consultation fee, in whole taka. Never above the largest fee. Change needs step-up.
+- `settings_catalogue.payments.fee.max_taka.label`
+  - bn: সর্বোচ্চ পরামর্শ ফি
+  - en: Largest consultation fee
+- `settings_catalogue.payments.fee.max_taka.description`
+  - bn: পরামর্শ ফি সবচেয়ে বেশি কত হতে পারে, পূর্ণ টাকায়। সর্বনিম্ন ফির কম হতে পারে না। বদলাতে স্টেপ-আপ লাগে।
+  - en: Largest consultation fee, in whole taka. Never below the smallest fee. Change needs step-up.
+- `settings_catalogue.shifts.max_hours.label`
+  - bn: শিফটের সর্বোচ্চ দৈর্ঘ্য
+  - en: Longest duty shift
+- `settings_catalogue.shifts.max_hours.description`
+  - bn: একটি ডিউটি শিফট সবচেয়ে বেশি কত ঘণ্টার হতে পারে।
+  - en: Longest duty shift, in hours.
+- `permissions.doctors.duty_status.set_own`
+  - bn: নিজের ডিউটির অবস্থা বদলানো (ডিউটিতে, অল্প বিরতি, বন্ধ)
+  - en: Set own duty status (on duty, short break, off)
+- `permissions.doctors.shift_swaps.request_own`
+  - bn: নিজের শিফট বদলের অনুরোধ করা বা ফিরিয়ে নেওয়া
+  - en: Ask to swap an own duty shift, or take a request back
+
+## Text for app/Core/README.md (the file is not in this row, so it is not written)
+
+- **PdfPageCount** (`Files/PdfPageCount`): `PdfPageCount::of($stream): int`, the pages of a hostile PDF, counted in PdfActiveContent's own pass. Throws the FileRefused of that pass first, then `pdf_unreadable` for anything it cannot decide. Stricter than `check()` in one point: any `/OpenAction` is active content. The caller compares the number with `doctors.document_max_pages` and rewinds the stream.
+- **FileStore::link()** takes an optional last argument `$notAfter`: a fixed end of the right to open. It can only shorten the link; when it has come, `FileUnavailable` is thrown.
+- **ObjectPath::doctorCredential($doctorId)** (vault bucket, no owner person) and **doctorPhoto($doctorId)** (public media).
+- **SurfaceLanding** (`Auth/Contracts/SurfaceLanding`, tag `SurfaceLanding::TAG`): another first page than the surface home for an account a module knows. The answer is a path below `/app/`, `/console/` or `/admin/`.
+- The limiter `doctor_registration` (3 a day per IP) joins `RateLimits::LIMITERS`: 16 now.
+
+## Pair 6: migration 2026_12_22_011060_take_doctor_approval_from_operations (9a743f7d red, d1e0cb3d code)
+
+- Red: 9 failed, the migration file is missing (out/W11-1KA-g-red.txt). Green: 9 passed, 54 assertions (out/W11-1KA-g-green.txt).
+- Shown by test: OPS loses both keys, every other grant of OPS and of every other role stays; a copy of OPS keeps its own and is named in the terminal; the version of the role moves; one audit row with no actor (shown as "system"); a cached OPS user is answered no; a second run and the seeder after it change nothing; nothing at all on a new or unseeded database; down gives back only what up took, and nothing an admin decided later.
+- Matrix against origin/main: these two OPS cells are the only letters lost. WP-08 only adds keys, the 10/11 base equals main, WP-10 has no branch yet.
+- Counts for the plan: WP-11 has eight migrations with 011090, seven without it; `migrate:rollback --step=8` and `--step=7`.
