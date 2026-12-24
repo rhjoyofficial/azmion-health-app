@@ -127,6 +127,65 @@ it('does not bring back a share that is over, and knows only the shares of this 
     expect(ShareFixtures::live($this->person))->toBe([]);
 });
 
+/** Makes the share longer so many times, an hour apart, always under its newest id. */
+function setLonger(int $times): void
+{
+    for ($i = 1; $i <= $times; $i++) {
+        test()->clock->advance('1 hour');
+        setExtend(ShareFixtures::live(test()->person)[0]->id, ['hours' => $i === 1 ? 72 : 168])->assertOk();
+    }
+}
+
+it('stops the share from a page that is older than the extension: stop means over', function (int $times, string $surface): void {
+    $paper = VaultFixtures::item($this->person);
+    VaultFixtures::shareWithDoctor($paper, $this->doctorId, CarbonImmutable::now()->addDays(3));
+    setLonger($times);
+    $read = "/console/shared-records/{$this->person->id}/items/{$this->item->id}";
+    ShareFixtures::console($this->doctor, $read)->assertOk();
+
+    $stop = fn () => $surface === 'web'
+        ? ShareFixtures::send($this->user, 'delete', ShareFixtures::url($this->person, "/{$this->grant}"))->assertStatus(303)->assertRedirect(ShareFixtures::url($this->person))
+        : ShareFixtures::app($this->user, 'DELETE', "/profiles/{$this->person->id}/shares/{$this->grant}")->assertNoContent();
+    $stop();
+
+    ShareFixtures::console($this->doctor, $read)->assertNotFound();
+    // The other paper of the same doctor stays, and a second tap does no harm.
+    expect(array_map(fn ($share) => $share->itemId, ShareFixtures::live($this->person)))->toBe([$paper->id]);
+    $stop();
+    expect(ShareFixtures::live($this->person))->toHaveCount(1)
+        ->and(DB::table('audit_logs')->where('action', 'access_grant.revoked')->where('reason', 'stopped')->count())->toBe(1);
+})->with(['one extension' => 1, 'two in a row' => 2])->with(['web', 'app']);
+
+it('does not extend from a page that is older than the extension: it says the end has changed, and to when', function (int $times, string $endsAt, string $shown): void {
+    setLonger($times);
+    $live = ShareFixtures::live($this->person)[0];
+
+    $answer = setExtend($this->grant, ['hours' => 720])->assertStatus(409)->assertJsonPath('code', 'share_end_changed')->assertJsonPath('ends_at', $endsAt);
+    expect($answer->json('title'))->toContain($shown);
+    ShareFixtures::send($this->user, 'post', ShareFixtures::url($this->person, "/{$this->grant}/extend"), ['hours' => 720])
+        ->assertStatus(303)->assertSessionHasErrors('form');
+    expect((string) session('errors')->first('form'))->toContain($shown)
+        ->and(ShareFixtures::live($this->person))->toEqual([$live]);
+})->with([
+    // The page shows Dhaka time, six hours ahead.
+    'one extension' => [1, '2027-01-18T09:00:00+00:00', '18/01/2027 3:00 pm'],
+    'two in a row' => [2, '2027-01-22T10:00:00+00:00', '22/01/2027 4:00 pm'],
+]);
+
+it('keeps the old ids of a share of somebody else unknown, and says "ended" when the longer share is over too', function (): void {
+    [$stranger, $elsewhere] = PeopleFixtures::patient('Kamal Hossain');
+    $theirs = VaultFixtures::shareWithDoctor(VaultFixtures::item($elsewhere, ['uploaded_by' => $stranger->id]), $this->doctorId);
+    ShareFixtures::app($stranger, 'POST', "/profiles/{$elsewhere->id}/shares/{$theirs}/extend", ['hours' => 72])->assertOk();
+
+    setExtend($theirs, ['hours' => 168])->assertNotFound();
+    ShareFixtures::app($this->user, 'DELETE', "/profiles/{$this->person->id}/shares/{$theirs}")->assertNotFound();
+    expect(ShareFixtures::live($elsewhere))->toHaveCount(1);
+
+    setLonger(1);
+    $this->clock->advance('4 days');
+    setExtend($this->grant, ['hours' => 72])->assertStatus(409)->assertJsonPath('code', 'share_ended');
+});
+
 it('makes no share longer with a doctor who may not be chosen any more', function (): void {
     DB::table('doctors')->where('id', $this->doctorId)->update(['status' => 'suspended', 'is_bookable' => false]);
 

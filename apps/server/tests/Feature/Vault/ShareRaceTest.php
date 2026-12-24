@@ -224,6 +224,34 @@ it('a stop against an extension, in both orders: the share is over, though the e
     expect($answers)->toBe(['ok', $stopFirst ? 'share_ended' : 'ok'])->and(shareRaceLive())->toBe([]);
 })->with(['the stop is first' => [true], 'the extension is first' => [false]])->with(SHARE_RACE_LEVELS);
 
+it('a stop from an old page against the next extension, in both orders: nothing is open at the end', function (bool $stopFirst, string $isolation): void {
+    $old = shareRaceShared();
+    $extend = fn (string $grant, int $hours) => app(ExtendShare::class)->handle($this->user, $this->personId, $grant, ShareEnd::inHours($hours));
+    shareRaceCommitted(fn () => $extend($old, 72));
+    app()->forgetScopedInstances();
+    $now = shareRaceLive()[0]->id;
+    $stop = fn () => app(StopShare::class)->handle($this->user, $this->personId, $old);
+    $longer = fn () => $extend($now, 168);
+
+    $answers = $stopFirst ? shareRaceSecondWaits($isolation, $stop, $longer) : shareRaceSecondWaits($isolation, $longer, $stop);
+
+    expect($now)->not->toBe($old)
+        ->and($answers)->toBe(['ok', $stopFirst ? 'share_ended' : 'ok'])
+        ->and(shareRaceLive())->toBe([]);
+})->with(['the stop is first' => [true], 'the extension is first' => [false]])->with(SHARE_RACE_LEVELS);
+
+it('two extensions of one share at once: the second hears that the end has changed', function (string $isolation): void {
+    $grant = shareRaceShared();
+    $extend = fn (int $hours): Closure => fn () => app(ExtendShare::class)->handle($this->user, $this->personId, $grant, ShareEnd::inHours($hours));
+
+    $answers = shareRaceSecondWaits($isolation, $extend(72), $extend(168));
+
+    $live = shareRaceLive();
+    expect($answers)->toBe(['ok', 'share_end_changed'])
+        ->and($live)->toHaveCount(1)
+        ->and($live[0]->endsAt->equalTo(CarbonImmutable::now()->addHours(72)))->toBeTrue();
+})->with(SHARE_RACE_LEVELS);
+
 it('two shares of one paper with one doctor at once: one share, with the later end', function (string $isolation): void {
     $answers = shareRaceSecondWaits($isolation, shareRaceShare(24), shareRaceShare(72));
 
