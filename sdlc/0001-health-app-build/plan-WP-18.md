@@ -892,8 +892,8 @@ Before the build:
 - [x] The lead's line check of the R3 fold, 22 Dec 2026: every added sentence read against the check; nothing to correct. The five choices the editor made while folding are confirmed
 - [x] Joy: Q1 to Q7 answered, 22 Dec 2026: "1. b, 2. no need for PIN, 3. default, 4. default, 5. default, 6. default, 7. request comes to us, when from admin accept, it got deactivated, if user 60 days not try or do not want then thier info be deleted parmanently."
 - [x] Joy: accept plan, with the change request on uploads (CR-34), 22 Dec 2026: "2. accept"
-- [ ] Lead: `config/horizon.php` on main reads every named queue, with its architecture test (`reports` comes with WP-08, next line)
-- [ ] WP-08: the seven pieces of "must exist" (hide event; loud refusal of the export, built in 2df80b2, not merged; `ErasureReport::files`; the switched-off account of CR-28 with `isOff` and `SwitchedOff`; `Families::managersOfId`; `PersonFacts::forDuty`, needed from 18b on; the queue `reports` with its worker)
+- [x] Lead: `config/horizon.php` on main reads every named queue, with its architecture test (`reports` comes with WP-08, next line)
+- [x] WP-08: the seven pieces of "must exist" (hide event; loud refusal of the export, built in 2df80b2, not merged; `ErasureReport::files`; the switched-off account of CR-28 with `isOff` and `SwitchedOff`; `Families::managersOfId`; `PersonFacts::forDuty`, needed from 18b on; the queue `reports` with its worker)
 
 Before launch (18b is built and merged, but not live for real patients):
 
