@@ -124,7 +124,8 @@ describe('the cancel', function (): void {
         $stand = OfficeFixtures::standInCancel();
         $answer = OfficeFixtures::post("{$this->url}/cancel", ($this->send)([$field => $value]), $this->url);
 
-        expect($answer->status())->toBe(303)->and(array_keys(PeopleFixtures::errors($answer)))->toBe([$field])->and($stand->asked)->toBe([]);
+        $answer->assertRedirect(url($this->url));
+        expect(array_keys(PeopleFixtures::errors($answer)))->toBe([$field])->and($stand->asked)->toBe([]);
     })->with([
         'no reason' => ['reason', ''], 'nine letters' => ['reason', '   ninechar '], 'too long' => ['reason', str_repeat('a', 501)], 'a list as reason' => ['reason', ['x']],
         'no choice' => ['gives', null], 'another choice' => ['gives', 'half'], 'a share above all' => ['share_bp', 10001], 'a share below nothing' => ['share_bp', -1], 'no version' => ['version', null],
