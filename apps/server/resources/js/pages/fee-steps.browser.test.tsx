@@ -94,7 +94,10 @@ describe.each(looks)('$width wide, $locale', ({ width, locale }) => {
     };
 
     /** The open sheet or question fits, passes axe, and its last button can be pressed without a scroll. */
-    const expectSound = async (role: 'dialog' | 'alertdialog', last: string) => {
+    const expectSound = async (
+        role: 'dialog' | 'alertdialog',
+        last: string,
+    ) => {
         const box = await screen.findByRole(role);
         expectFits(width);
         await expectNoAxeViolationsAll();
