@@ -29,6 +29,8 @@ const sent: Sent[] = [];
 /** Set by a test: the next answer is this failure instead of a page. */
 let failure: 'offline' | 500 | null = null;
 let said: string[] = [];
+/** Whose session the server answers for; null = nobody is signed in. */
+let viewer: string | null = 'a';
 
 /** The rows the server finds: their ids say whether a word was asked, never the word itself. */
 function answer(word: string | undefined, cursor: string | null) {
@@ -48,7 +50,11 @@ function answer(word: string | undefined, cursor: string | null) {
 function page(component: string, url: string, props: object = {}) {
     return {
         component,
-        props: { errors: {}, ...props },
+        props: {
+            errors: {},
+            auth: { user: viewer === null ? null : { id: viewer } },
+            ...props,
+        },
         url,
         version: null,
         clearHistory: false,
@@ -199,6 +205,7 @@ beforeEach(async () => {
 
 afterEach(() => {
     failure = null;
+    viewer = 'a';
 });
 
 it('a search and its next page leave no trace outside the header', async () => {
@@ -278,5 +285,37 @@ it.each(['offline', 500] as const)(
             encodeURIComponent(WORD),
         ]);
         expectNoTrace();
+    },
+);
+
+// One phone, two adults who may both open this list, and no page load in between. The history of
+// the first one is still readable here (no encryption in this file), so only the memory is tested.
+it.each([
+    ['signs out and the other one signs in', [null, 'b']],
+    ['makes way for the other one at once', ['b']],
+    ['signs out and comes back', [null, 'a']],
+] as const)(
+    'somebody searches, %s: Back shows no word and sends none',
+    async (_, sessions) => {
+        press('search');
+        await waitFor(() => expect(text('rows')).toBe(first));
+
+        for (const [step, session] of sessions.entries()) {
+            viewer = session;
+            router.visit(`/session/${step}`);
+            await waitFor(() =>
+                expect(window.location.pathname).toBe(`/session/${step}`),
+            );
+        }
+
+        await waitFor(() =>
+            expect(document.getElementById('paper')).not.toBeNull(),
+        );
+        sent.length = 0;
+        window.history.go(-sessions.length);
+        await waitFor(() => expect(sent).toHaveLength(1));
+        expect(sent[0]).not.toHaveProperty('word');
+        await waitFor(() => expect(text('rows')).toBe('all-first'));
+        expect(text('word')).toBe('');
     },
 );
