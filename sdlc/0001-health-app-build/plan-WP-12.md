@@ -481,6 +481,7 @@ Patient web routes carry `auth`, `device-session`, `surface:app`, `idle`, `conse
 
 | Route | Permission | Input checked | Limiter | Writes |
 |---|---|---|---|---|
+| GET `/app/book`, `/app/bookings` (added 25 Dec, the patient menu) | `booking.consults.book`, `booking.bookings.change` | none | `api` | none; send on to the chosen person when the viewer may book for them, else to the own person |
 | GET `/app/book/{doctor}` (`app.book.doctor`) | `booking.doctors.search` | uuid | `api` | none; sends on to the chosen person's page |
 | GET P`/book` | `booking.consults.book` | doctor (optional) | `api` | none: is this area covered, danger check, then doctors |
 | POST P`/danger-checks` | `booking.danger_check.answer` | list version, ids (at most 50, all known) | `danger_check` (NEW) | check row, audit; 429 with 999 and the helplines |
