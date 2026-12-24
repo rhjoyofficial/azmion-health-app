@@ -99,11 +99,15 @@ final class Booking extends Model implements DeclaresAuditFields
         ];
     }
 
-    /** @return array<string, AuditField> cancel_reason is text a person typed: it stays a hash, as every undeclared text does */
+    /**
+     * danger_check says only why the way was open (a clear check, or no list to ask from), never a sign.
+     *
+     * @return array<string, AuditField> cancel_reason is text a person typed: it stays a hash, as every undeclared text does
+     */
     public function auditFields(): array
     {
         return array_fill_keys([
-            'number', 'mode', 'label', 'acting_for', 'scheduled_start', 'pay_by', 'rules', 'doctor_out_since', 'refund_reason', 'refund_to',
+            'number', 'mode', 'label', 'acting_for', 'scheduled_start', 'pay_by', 'rules', 'doctor_out_since', 'refund_reason', 'refund_to', 'danger_check',
         ], AuditField::Clear);
     }
 

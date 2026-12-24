@@ -4,6 +4,7 @@ use App\Core\CoreServiceProvider;
 use App\Modules\Accounts\AccountsServiceProvider;
 use App\Modules\Admin\AdminServiceProvider;
 use App\Modules\AI\AIServiceProvider;
+use App\Modules\Booking\BookingServiceProvider;
 use App\Modules\Doctors\DoctorsServiceProvider;
 use App\Modules\Education\EducationServiceProvider;
 use App\Modules\Foundation\FactorsServiceProvider;
@@ -28,6 +29,7 @@ return [
     AdminServiceProvider::class,
     WebServiceProvider::class,
     DoctorsServiceProvider::class,
+    BookingServiceProvider::class,
     PaymentsServiceProvider::class,
     PrescriptionsServiceProvider::class,
     SupportServiceProvider::class,

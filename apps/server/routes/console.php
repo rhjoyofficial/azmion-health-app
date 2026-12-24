@@ -14,6 +14,7 @@ use App\Modules\Accounts\Jobs\PruneExportsJob;
 use App\Modules\Accounts\Jobs\PurgePhoneMoveEvidenceJob;
 use App\Modules\Accounts\Jobs\RunDueDeletionsJob;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
+use App\Modules\Booking\Jobs\ReleaseUnpaidBookingsJob;
 use App\Modules\Doctors\Jobs\ExpireCredentialsJob;
 use App\Modules\Doctors\Jobs\GenerateSlotsJob;
 use App\Modules\Doctors\Jobs\PruneDoctorDraftsJob;
@@ -82,6 +83,9 @@ Schedule::job(new PruneRejectedApplicationsJob)->dailyAt('03:50')->timezone('Asi
 // made good before the morning; the reminders go out at eight.
 Schedule::job(new ExpireCredentialsJob)->hourlyAt(5)->timezone('Asia/Dhaka')->withoutOverlapping();
 Schedule::job(new WarnCredentialsJob)->dailyAt('08:00')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// Bookings (plan-WP-12 decision 23): a time that was held and not paid goes back on sale.
+Schedule::job(new ReleaseUnpaidBookingsJob)->everyMinute()->withoutOverlapping();
 
 // The duty roster (plan-WP-11 decision 44): starts and closes published shifts. Who is on duty is read by the clock, never from this.
 Schedule::job(new ShiftTickJob)->everyMinute()->withoutOverlapping();

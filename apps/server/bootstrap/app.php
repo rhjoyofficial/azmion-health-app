@@ -71,6 +71,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'totp_code', 'recovery_code', 'ticket', 'trust_token',
             'substance', 'generic_name', 'reaction', 'severity', 'condition', 'onset_date', 'status', 'blood_group',
             'old_phone', 'details', 'note', 'outcome', 'reason', 'name', 'birth_date',
+            // The form before a consult and the ticked danger signs (plan-WP-12, privacy reading L8).
+            'answers', 'signs',
         ]);
 
         $exceptions->shouldRenderJsonWhen(

@@ -12,6 +12,7 @@ info:
         not_found (404: not there, or not yours to see), method_not_allowed (405, with Allow),
         payload_too_large (413), validation_failed (422, with errors), too_many_attempts (429, with Retry-After),
         server_error (500), service_unavailable (503), request_refused (any other 4xx).
+        Fields may be added to an answer at any time; a client ignores a field it does not know.
         A signed-in patient who has not yet accepted a newly published required consent text gets
         consent_required (403) on every signed-in path except /auth/logout, /me/step-up and /me/devices;
         the app signs in again and accepts the text at the consent gate (/auth/gates/consent).
@@ -286,6 +287,655 @@ paths:
                                             $ref: '#/components/schemas/DoctorProfile',
                                         }
                 '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /doctors/{id}/slots:
+        get:
+            operationId: listFreeSlots
+            summary: 'The free times of one doctor, soonest first.'
+            description: 'Only times that can be booked now. At most 31 days; without from and to the next 7 days. An empty list for a doctor who is not listed.'
+            tags: [Bookings]
+            security: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - {
+                      name: 'from',
+                      in: query,
+                      description: 'The first day in Bangladesh.',
+                      schema: { type: string, format: date },
+                  }
+                - {
+                      name: 'to',
+                      in: query,
+                      description: 'The last day in Bangladesh.',
+                      schema: { type: string, format: date },
+                  }
+                - {
+                      name: 'mode',
+                      in: query,
+                      schema: { type: string, enum: [video, audio] },
+                  }
+            responses:
+                '200':
+                    description: The free times.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            type: array,
+                                            items:
+                                                {
+                                                    $ref: '#/components/schemas/FreeSlot',
+                                                },
+                                        }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /emergency-help:
+        get:
+            operationId: getEmergencyHelp
+            summary: 'Who to call and where to go: 999, the helplines and the hospitals of one upazila.'
+            description: 'Works everywhere, covered or not.'
+            tags: [Bookings]
+            security: []
+            parameters:
+                - {
+                      name: 'upazila',
+                      in: query,
+                      schema: { type: string, format: uuid },
+                  }
+            responses:
+                '200':
+                    description: The numbers.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/EmergencyHelp',
+                                        }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /danger-checks:
+        post:
+            operationId: answerDangerCheck
+            summary: 'Answer the danger signs before a booking.'
+            description: 'For everybody. The answer of a guest is judged and not stored. Signed in, person_id names for whom (the own person without it) and a clear answer gives the check_id a booking needs. Problem danger_list_changed (409): the list was replaced, and danger_list holds the new one. The 429 brings help too.'
+            tags: [Bookings]
+            security: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [version, signs]
+                            properties:
+                                version: { type: string, format: uuid }
+                                signs:
+                                    type: array
+                                    maxItems: 50
+                                    items: { type: string, format: uuid }
+                                    description: The ids of the ticked signs; empty for none.
+                                person_id:
+                                    { type: [string, 'null'], format: uuid }
+                                upazila:
+                                    { type: [string, 'null'], format: uuid }
+            responses:
+                '200':
+                    description: Go on, or get help first.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/DangerAnswer',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /bookings:
+        get:
+            operationId: listBookings
+            summary: 'The consults of a person, page by page.'
+            description: 'Coming ones soonest first, past ones newest first. A row carries no version: open the booking (its ETag) before you change it.'
+            tags: [Bookings]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: 'filter[person_id]',
+                      in: query,
+                      description: 'Without it the own person.',
+                      schema: { type: string, format: uuid },
+                  }
+                - {
+                      name: 'filter[tab]',
+                      in: query,
+                      schema:
+                          {
+                              type: string,
+                              enum: [upcoming, past],
+                              default: upcoming,
+                          },
+                  }
+                - {
+                      name: 'limit',
+                      in: query,
+                      schema:
+                          {
+                              type: integer,
+                              minimum: 1,
+                              maximum: 48,
+                              default: 20,
+                          },
+                  }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200':
+                    description: One page of bookings.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data, meta, links]
+                                properties:
+                                    data:
+                                        {
+                                            type: array,
+                                            items:
+                                                {
+                                                    $ref: '#/components/schemas/Booking',
+                                                },
+                                        }
+                                    meta:
+                                        {
+                                            $ref: '#/components/schemas/CursorMeta',
+                                        }
+                                    links:
+                                        {
+                                            $ref: '#/components/schemas/CursorLinks',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+        post:
+            operationId: bookConsult
+            summary: 'Hold a free time for a person until it is paid.'
+            description: 'Problems: payments_not_open, consent_due, too_many_unpaid (with reason and limit), time_clash, slot_taken (with free_slots) and price_changed (with fee_taka) (409); outside_coverage and danger_check_due (422). Only a scheduled consult is sold here. A price of 0 is confirmed at once.'
+            tags: [Bookings]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [slot_id, mode, fee_shown_taka]
+                            properties:
+                                slot_id: { type: string, format: uuid }
+                                mode: { type: string, enum: [video, audio] }
+                                fee_shown_taka: { type: integer, minimum: 0 }
+                                danger_check_id:
+                                    { type: [string, 'null'], format: uuid }
+                                person_id:
+                                    type: [string, 'null']
+                                    format: uuid
+                                    description: Without it the own person.
+            responses:
+                '201':
+                    description: The time is held.
+                    headers:
+                        ETag: { $ref: '#/components/headers/RowVersion' }
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/HeldBooking',
+                                        }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /bookings/{booking}:
+        get:
+            operationId: getBooking
+            summary: 'One booking.'
+            description: 'For the side of the patient and somebody it was shared with (Booking), and for the doctor of the booking (DoctorBooking). Only the side gets the ETag: nobody else writes.'
+            tags: [Bookings]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/BookingId' }
+            responses:
+                '200':
+                    description: The booking.
+                    headers:
+                        ETag: { $ref: '#/components/headers/RowVersion' }
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            oneOf:
+                                                [
+                                                    {
+                                                        $ref: '#/components/schemas/Booking',
+                                                    },
+                                                    {
+                                                        $ref: '#/components/schemas/DoctorBooking',
+                                                    },
+                                                ],
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /bookings/{booking}/reschedule:
+        post:
+            operationId: moveBooking
+            summary: 'Move a confirmed booking to another free time of the same doctor.'
+            description: 'Problems: too_late_to_move, no_moves_left, slot_taken, time_clash and not_open_any_more (409); stale_write (412).'
+            tags: [Bookings]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/BookingId' }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+                - { $ref: '#/components/parameters/IfMatch' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [slot_id]
+                            properties:
+                                slot_id: { type: string, format: uuid }
+            responses:
+                '200':
+                    description: The booking at its new time.
+                    headers:
+                        ETag: { $ref: '#/components/headers/RowVersion' }
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/HeldBooking',
+                                        }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '412': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '428': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /bookings/{booking}/cancel:
+        post:
+            operationId: cancelBooking
+            summary: 'Cancel a booking before its start.'
+            description: 'share_bp is the share that was shown (cancel_share_bp of the booking), null for an unpaid one. Problems: share_changed, too_late_to_cancel and not_open_any_more (409); stale_write (412).'
+            tags: [Bookings]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/BookingId' }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+                - { $ref: '#/components/parameters/IfMatch' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [share_bp]
+                            properties:
+                                share_bp:
+                                    {
+                                        type: [integer, 'null'],
+                                        minimum: 0,
+                                        maximum: 10000,
+                                    }
+                                refund_to:
+                                    {
+                                        type: [string, 'null'],
+                                        enum: [original_method, wallet, null],
+                                    }
+            responses:
+                '200':
+                    description: The booking is cancelled.
+                    headers:
+                        ETag: { $ref: '#/components/headers/RowVersion' }
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/HeldBooking',
+                                        }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '412': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '428': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /bookings/{booking}/intake:
+        get:
+            operationId: getIntake
+            summary: 'The form before the consult, with its questions and its recording.'
+            description: 'For the side of the patient and the doctor of the booking.'
+            tags: [Bookings]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/BookingId' }
+            responses:
+                '200':
+                    description: The form.
+                    headers:
+                        ETag: { $ref: '#/components/headers/RowVersion' }
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        { $ref: '#/components/schemas/Intake' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+        put:
+            operationId: saveIntake
+            summary: 'Save the form as a whole.'
+            description: 'If-Match is the ETag of the last read, also before the first save. Problems: intake_closed (409), stale_write (412).'
+            tags: [Bookings]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/BookingId' }
+                - { $ref: '#/components/parameters/IfMatch' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [answers]
+                            properties:
+                                answers:
+                                    type: array
+                                    maxItems: 50
+                                    items:
+                                        {
+                                            $ref: '#/components/schemas/IntakeAnswer',
+                                        }
+            responses:
+                '200':
+                    description: The form as it stands now.
+                    headers:
+                        ETag: { $ref: '#/components/headers/RowVersion' }
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        { $ref: '#/components/schemas/Intake' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '412': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '428': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /bookings/{booking}/voice-notes:
+        post:
+            operationId: addVoiceNote
+            summary: 'Add the recording of a booking; a new one takes the place of the old one.'
+            description: 'Problems: voice_not_sound, voice_too_long and voice_too_big (422); intake_closed (409).'
+            tags: [Bookings]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/BookingId' }
+            requestBody:
+                required: true
+                content:
+                    multipart/form-data:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [recording]
+                            properties:
+                                recording: { type: string, format: binary }
+            responses:
+                '201':
+                    description: The recording is kept.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/VoiceNote',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '413': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /bookings/{booking}/voice-notes/{note}:
+        get:
+            operationId: getVoiceNote
+            summary: 'The recording, with a link that plays it for a few minutes.'
+            description: 'For the side of the patient and the doctor of the booking.'
+            tags: [Bookings]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/BookingId' }
+                - {
+                      name: note,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+            responses:
+                '200':
+                    description: The recording.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/VoiceNote',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /bookings/{booking}/consent:
+        post:
+            operationId: giveConsultConsent
+            summary: 'Say yes to the consult of a booking.'
+            description: 'The person or a manager of the family; a caregiver only with the scope consult_on_behalf, else 404. Problems: consent_text_changed and consult_already_begun (409).'
+            tags: [Bookings]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/BookingId' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [consent, version, shown_locale]
+                            properties:
+                                consent: { type: boolean, const: true }
+                                version: { type: integer, minimum: 1 }
+                                shown_locale:
+                                    { $ref: '#/components/schemas/ShownLocale' }
+            responses:
+                '201':
+                    description: The yes is stored.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            type: object,
+                                            additionalProperties: false,
+                                            required: [consent_record_id],
+                                            properties:
+                                                {
+                                                    consent_record_id:
+                                                        {
+                                                            type: string,
+                                                            format: uuid,
+                                                        },
+                                                },
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /bookings/{booking}/pay:
+        post:
+            operationId: practicePay
+            summary: 'Practice payment, on test systems only.'
+            description: 'Until real payments exist. Problems: payments_not_open and practice_failed (409). A caregiver needs the scope payments as well.'
+            tags: [Bookings]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/BookingId' }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [practice]
+                            properties:
+                                practice: { type: string, enum: [paid, failed] }
+            responses:
+                '200':
+                    description: What the payment did.
+                    headers:
+                        ETag: { $ref: '#/components/headers/RowVersion' }
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            type: object,
+                                            additionalProperties: false,
+                                            required: [answer, booking],
+                                            properties:
+                                                {
+                                                    answer:
+                                                        {
+                                                            type: string,
+                                                            enum:
+                                                                [
+                                                                    confirmed,
+                                                                    already,
+                                                                    retaken,
+                                                                    too_late,
+                                                                    cancelled_before,
+                                                                ],
+                                                        },
+                                                    booking:
+                                                        {
+                                                            $ref: '#/components/schemas/HeldBooking',
+                                                        },
+                                                },
+                                        }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
     /doctor/me/schedule:
         get:
@@ -2611,6 +3261,13 @@ components:
             schema:
                 type: string
                 format: uuid
+        BookingId:
+            name: booking
+            in: path
+            required: true
+            schema:
+                type: string
+                format: uuid
         IfMatch:
             name: If-Match
             in: header
@@ -2718,6 +3375,10 @@ components:
                             pin: { type: string }
                             pin_confirmation: { type: string }
     headers:
+        RowVersion:
+            description: The version of the row; send it back as If-Match.
+            schema:
+                type: string
         CalendarVersion:
             description: The version of the calendar; send it back as If-Match when the plan is saved.
             schema: { type: string }
@@ -3575,6 +4236,285 @@ components:
                         - type: 'null'
                 speciality_id: { type: [string, 'null'], format: uuid }
                 can_remove: { type: boolean }
+        FreeSlot:
+            type: object
+            additionalProperties: false
+            required: [id, starts_at, ends_at, modes]
+            properties:
+                id: { type: string, format: uuid }
+                starts_at: { type: string, format: date-time }
+                ends_at: { type: string, format: date-time }
+                modes:
+                    {
+                        type: array,
+                        items: { type: string, enum: [video, audio] },
+                    }
+        HeldBooking:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    id,
+                    number,
+                    person_id,
+                    status,
+                    scheduled_start,
+                    pay_by,
+                    fee_taka,
+                    consult_id,
+                ]
+            properties:
+                id: { type: string, format: uuid }
+                number: { type: string }
+                person_id: { type: string, format: uuid }
+                status:
+                    {
+                        type: string,
+                        enum:
+                            [
+                                pending_payment,
+                                confirmed,
+                                in_queue,
+                                assigned,
+                                in_call,
+                                completed,
+                                cancelled,
+                                rescheduled,
+                                no_show_patient,
+                                no_show_doctor,
+                                expired,
+                            ],
+                    }
+                scheduled_start: { type: [string, 'null'], format: date-time }
+                pay_by: { type: [string, 'null'], format: date-time }
+                fee_taka: { type: integer }
+                consult_id: { type: [string, 'null'], format: uuid }
+        BookedDoctor:
+            type: object
+            additionalProperties: false
+            required: [id, name, title, bmdc_number]
+            properties:
+                id: { type: string, format: uuid }
+                name: { type: [string, 'null'] }
+                title: { type: [string, 'null'] }
+                bmdc_number: { type: [string, 'null'] }
+        Booking:
+            type: object
+            additionalProperties: false
+            description: 'pay_by, cancel_share_bp and refund_taka are absent for somebody the bookings were only shared with.'
+            required:
+                [
+                    id,
+                    number,
+                    person_id,
+                    doctor,
+                    scheduled_start,
+                    scheduled_end,
+                    mode,
+                    label,
+                    status,
+                    doctor_cannot_come,
+                    fee_taka,
+                ]
+            properties:
+                id: { type: string, format: uuid }
+                number: { type: string }
+                person_id: { type: string, format: uuid }
+                doctor:
+                    {
+                        oneOf:
+                            [
+                                { $ref: '#/components/schemas/BookedDoctor' },
+                                { type: 'null' },
+                            ],
+                    }
+                scheduled_start: { type: [string, 'null'], format: date-time }
+                scheduled_end: { type: [string, 'null'], format: date-time }
+                mode: { type: string, enum: [video, audio] }
+                label:
+                    { type: string, enum: [first, follow_up, bmdc_follow_up] }
+                status:
+                    {
+                        type: string,
+                        enum:
+                            [
+                                pending_payment,
+                                confirmed,
+                                in_queue,
+                                assigned,
+                                in_call,
+                                completed,
+                                cancelled,
+                                rescheduled,
+                                no_show_patient,
+                                no_show_doctor,
+                                expired,
+                            ],
+                    }
+                pay_by: { type: [string, 'null'], format: date-time }
+                doctor_cannot_come: { type: boolean }
+                fee_taka: { type: integer }
+                cancel_share_bp: { type: [integer, 'null'] }
+                refund_taka: { type: [integer, 'null'] }
+        DoctorBooking:
+            type: object
+            additionalProperties: false
+            description: 'What the doctor of the booking gets: no money, no booking number, no id of the person.'
+            required: [id, scheduled_start, scheduled_end, mode, label, status]
+            properties:
+                id: { type: string, format: uuid }
+                scheduled_start: { type: [string, 'null'], format: date-time }
+                scheduled_end: { type: [string, 'null'], format: date-time }
+                mode: { type: string, enum: [video, audio] }
+                label:
+                    { type: string, enum: [first, follow_up, bmdc_follow_up] }
+                status:
+                    {
+                        type: string,
+                        enum:
+                            [
+                                pending_payment,
+                                confirmed,
+                                in_queue,
+                                assigned,
+                                in_call,
+                                completed,
+                                cancelled,
+                                rescheduled,
+                                no_show_patient,
+                                no_show_doctor,
+                                expired,
+                            ],
+                    }
+        EmergencyHelpline:
+            type: object
+            additionalProperties: false
+            required: [name_bn, name_en, number, available]
+            properties:
+                name_bn: { type: string }
+                name_en: { type: string }
+                number: { type: string }
+                available: { type: [string, 'null'] }
+        EmergencyHospital:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    name_bn,
+                    name_en,
+                    kind,
+                    phone,
+                    address,
+                    has_emergency,
+                    lat,
+                    lng,
+                ]
+            properties:
+                name_bn: { type: string }
+                name_en: { type: string }
+                kind: { type: string }
+                phone: { type: [string, 'null'] }
+                address: { type: [string, 'null'] }
+                has_emergency: { type: boolean }
+                lat: { type: [string, 'null'] }
+                lng: { type: [string, 'null'] }
+        EmergencyHelp:
+            type: object
+            additionalProperties: false
+            required: [number, helplines, hospitals]
+            properties:
+                number: { type: string }
+                helplines:
+                    {
+                        type: array,
+                        items:
+                            { $ref: '#/components/schemas/EmergencyHelpline' },
+                    }
+                hospitals:
+                    {
+                        type: array,
+                        items:
+                            { $ref: '#/components/schemas/EmergencyHospital' },
+                    }
+        DangerAnswer:
+            type: object
+            additionalProperties: false
+            required: [result, check_id, valid_until, help]
+            properties:
+                result: { type: string, enum: [clear, emergency] }
+                check_id: { type: [string, 'null'], format: uuid }
+                valid_until: { type: [string, 'null'], format: date-time }
+                help:
+                    {
+                        oneOf:
+                            [
+                                { $ref: '#/components/schemas/EmergencyHelp' },
+                                { type: 'null' },
+                            ],
+                    }
+        IntakeAnswer:
+            type: object
+            additionalProperties: false
+            required: [question, answer]
+            properties:
+                question: { type: string }
+                answer: { type: string, maxLength: 2000 }
+        IntakeOption:
+            type: object
+            additionalProperties: false
+            required: [id, label_bn, label_en]
+            properties:
+                id: { type: string }
+                label_bn: { type: string }
+                label_en: { type: string }
+        IntakeQuestion:
+            type: object
+            additionalProperties: false
+            required: [id, type, label_bn, label_en, required, options]
+            properties:
+                id: { type: string }
+                type: { type: string, enum: [text, long_text, choice] }
+                label_bn: { type: string }
+                label_en: { type: string }
+                required: { type: boolean }
+                options:
+                    {
+                        type: array,
+                        items: { $ref: '#/components/schemas/IntakeOption' },
+                    }
+        VoiceNote:
+            type: object
+            additionalProperties: false
+            required: [id, url, seconds, recorded_at]
+            properties:
+                id: { type: string, format: uuid }
+                url: { type: string }
+                seconds: { type: integer }
+                recorded_at: { type: string, format: date-time }
+        Intake:
+            type: object
+            additionalProperties: false
+            required: [questions, answers, editable, voice_note]
+            properties:
+                questions:
+                    {
+                        type: array,
+                        items: { $ref: '#/components/schemas/IntakeQuestion' },
+                    }
+                answers:
+                    {
+                        type: array,
+                        items: { $ref: '#/components/schemas/IntakeAnswer' },
+                    }
+                editable: { type: boolean }
+                voice_note:
+                    {
+                        oneOf:
+                            [
+                                { $ref: '#/components/schemas/VoiceNote' },
+                                { type: 'null' },
+                            ],
+                    }
         DutySwitch:
             type: object
             additionalProperties: false

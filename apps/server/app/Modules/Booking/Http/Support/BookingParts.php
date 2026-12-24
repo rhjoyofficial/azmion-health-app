@@ -1,0 +1,251 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Booking\Http\Support;
+
+use App\Core\Settings\SettingsService;
+use App\Core\Time\Clock;
+use App\Core\Ui\Words;
+use App\Models\User;
+use App\Modules\Accounts\Actions\Consent\GiveConsultConsent;
+use App\Modules\Accounts\Support\PersonAccess;
+use App\Modules\Accounts\Support\PersonBasis;
+use App\Modules\Accounts\Support\PersonNames;
+use App\Modules\Accounts\Support\PersonSide;
+use App\Modules\Accounts\Support\Scope;
+use App\Modules\Booking\Contracts\PaymentDoor;
+use App\Modules\Booking\Models\Booking;
+use App\Modules\Booking\Models\BookingMove;
+use App\Modules\Booking\Support\BookingAccess;
+use App\Modules\Booking\Support\RefundRule;
+use App\Modules\Booking\Support\RefundShare;
+use App\Modules\Booking\Support\RuleSnapshot;
+use App\Modules\Calls\Actions\NameConsent;
+use App\Modules\Calls\Support\ConsultFacts;
+use App\Modules\Doctors\Support\BookedWith;
+use App\Modules\Doctors\Support\CannotCome;
+use Illuminate\Support\Facades\App;
+use LogicException;
+
+/**
+ * The parts of a page of WP-12a that more than one group shows (`types/booking-pages.d.ts`), so that no group waits for
+ * another: the facts of a booking, its rules, what is owed back, its earlier times, and the offers to cancel, to say yes and to
+ * pay. It asks nobody for a permission: the controller has asked BookingAccess before.
+ */
+final class BookingParts
+{
+    public function __construct(
+        private readonly BookedWith $with,
+        private readonly CannotCome $cannotCome,
+        private readonly ConsultFacts $consults,
+        private readonly NameConsent $nameConsent,
+        private readonly GiveConsultConsent $consent,
+        private readonly PersonAccess $people,
+        private readonly PersonSide $side,
+        private readonly PersonNames $names,
+        private readonly BookingAccess $access,
+        private readonly PaymentDoor $payments,
+        private readonly SettingsService $settings,
+        private readonly Clock $clock,
+    ) {}
+
+    /** @return array<string, mixed> BookingFacts */
+    public function facts(Booking $booking): array
+    {
+        return $this->factsOf([$booking])[$booking->id];
+    }
+
+    /**
+     * @param  list<Booking>  $bookings  one page of a list: three reads for all of them
+     * @return array<string, array<string, mixed>> BookingFacts by booking id
+     */
+    public function factsOf(array $bookings): array
+    {
+        $ids = fn (string $column): array => array_values(array_unique(array_filter(array_map(fn (Booking $one): ?string => $one->getAttribute($column), $bookings))));
+        $doctors = $this->with->doctors($ids('doctor_id'));
+        $specialities = $this->with->specialities($ids('speciality_id'), App::getLocale());
+        $ends = $this->with->ends($ids('slot_id'));
+        $nobody = ['name' => null, 'title' => null, 'photoSmallUrl' => null, 'bmdcNumber' => null];
+
+        $facts = [];
+        foreach ($bookings as $booking) {
+            $facts[$booking->id] = [
+                'number' => $booking->number,
+                'doctor' => [...($doctors[$booking->doctor_id] ?? $nobody), 'speciality' => $specialities[$booking->speciality_id] ?? null],
+                'startsAt' => $booking->scheduled_start?->toIso8601ZuluString(),
+                'endsAt' => ($ends[$booking->slot_id] ?? null)?->toIso8601ZuluString(),
+                'mode' => $booking->mode,
+                'label' => $booking->label,
+                'status' => $booking->status,
+                'feeTaka' => $booking->fee_taka,
+            ];
+        }
+
+        return $facts;
+    }
+
+    /** Only a confirmed booking can lose its doctor: before that nothing was paid, after that it is over. */
+    public function doctorCannotCome(Booking $booking): bool
+    {
+        return $booking->status === 'confirmed' && $booking->slot_id !== null && $this->cannotCome->is($booking->slot_id);
+    }
+
+    /** @return array{fullRefundHours: int, lateRefundBp: int, lastHours: int, maxMoves: int} CancelRules */
+    public function rules(Booking $booking): array
+    {
+        $rules = RuleSnapshot::of($booking);
+
+        return ['fullRefundHours' => $rules->fullRefundHours, 'lateRefundBp' => $rules->lateRefundBp, 'lastHours' => $rules->lastHours, 'maxMoves' => $rules->maxMoves];
+    }
+
+    /** @return array<string, mixed>|null RefundLine, for the side (in `own`) and the office. Never for a reader */
+    public function refund(Booking $booking): ?array
+    {
+        if ($booking->refund_bp === null || $booking->refund_reason === null || $booking->refund_decided_at === null) {
+            return null;
+        }
+
+        return [
+            'taka' => RefundShare::takaOf($booking->fee_taka, $booking->refund_bp),
+            'shareBp' => $booking->refund_bp,
+            'reason' => $booking->refund_reason,
+            'decidedAt' => $booking->refund_decided_at->toIso8601ZuluString(),
+            'to' => $booking->refund_to,
+        ];
+    }
+
+    /** @return list<array{from: string, to: string, movedAt: string, doctorCouldNotCome: bool}> EarlierTime, oldest first */
+    public function earlier(Booking $booking): array
+    {
+        return array_values($booking->moves()->orderBy('moved_at')->orderBy('id')->get()->map(fn (BookingMove $move): array => [
+            'from' => $move->from_start->toIso8601ZuluString(),
+            'to' => $move->to_start->toIso8601ZuluString(),
+            'movedAt' => $move->moved_at->toIso8601ZuluString(),
+            'doctorCouldNotCome' => $move->cause === 'doctor_out',
+        ])->all());
+    }
+
+    /**
+     * What the patient's side gets back when it cancels now, said before the button (decisions 29 and 30).
+     *
+     * @return array{url: string, shareBp: int|null, shareTaka: int|null, asksRefundTo: bool}|null CancelOffer; null once it has
+     *                                                                                             started or is over
+     */
+    public function cancelOffer(Booking $booking): ?array
+    {
+        $start = $booking->scheduled_start;
+        $now = $this->clock->now();
+        if (! in_array($booking->status, ['pending_payment', 'confirmed'], true) || $start === null || $now->greaterThanOrEqualTo($start)) {
+            return null;
+        }
+        $share = $booking->status === 'confirmed'
+            ? RefundRule::patientCancels($booking, $booking->moves()->get(), $now, $this->doctorCannotCome($booking)) : null;
+
+        return [
+            'url' => self::address('cancel', $booking),
+            'shareBp' => $share?->bp,
+            'shareTaka' => $share?->taka($booking),
+            'asksRefundTo' => ($share?->taka($booking) ?? 0) > 0 && $this->settings->enum('refunds.destination') === 'patient_choice',
+        ];
+    }
+
+    /** @return array{state: string, text: array{version: int, locale: string, title: string, body: string}|null, giveUrl: string|null} ConsentStep */
+    public function consent(User $viewer, Booking $booking): array
+    {
+        $consult = $this->consults->of($booking->id) ?? throw new LogicException("booking {$booking->id} has no consult");
+        $mayTick = $this->consent->methodFor($viewer, $booking->person_id) !== null;
+        $text = $mayTick ? $this->consent->text(App::getLocale()) : null;
+        $state = match (true) {
+            $consult['consentRecordId'] !== null => 'given',
+            $mayTick => 'due',
+            default => 'later',
+        };
+        $canGive = $state === 'due' && $text !== null && $this->nameConsent->canStill($consult['id'], $booking->person_id);
+
+        return [
+            'state' => $state,
+            'text' => $text === null ? null : ['version' => $text->version, 'locale' => $text->locale, 'title' => $text->title, 'body' => $text->body],
+            'giveUrl' => $canGive ? self::address('consent', $booking) : null,
+        ];
+    }
+
+    /** @return array{kind: string, url: string|null} PayStep; the address is null for a caregiver without the scope `payments` */
+    public function pay(User $viewer, Booking $booking): array
+    {
+        $step = $this->payments->next($booking->id);
+        $mayPay = in_array($this->people->basis($viewer, $booking->person_id, Scope::Payments), [PersonBasis::Own, PersonBasis::FamilyManager, PersonBasis::Caregiver], true);
+
+        return ['kind' => $step->kind, 'url' => $mayPay ? ($step->url ?? self::address('pay', $booking)) : null];
+    }
+
+    /** @return array{who: string, name: string|null} ActedBy */
+    public function bookedBy(User $viewer, Booking $booking): array
+    {
+        return $this->actedBy($viewer, $booking, $booking->booked_by_user_id);
+    }
+
+    /** @return array{who: string, name: string|null}|null ActedBy of the last move; null when it was never moved */
+    public function movedBy(User $viewer, Booking $booking): ?array
+    {
+        $move = $booking->moves()->orderByDesc('moved_at')->orderByDesc('id')->first();
+
+        return $move === null ? null : $this->actedBy($viewer, $booking, $move->moved_by);
+    }
+
+    /** @return array{who: string, name: string|null}|null ActedBy; null when it is not cancelled */
+    public function cancelledBy(User $viewer, Booking $booking): ?array
+    {
+        return $booking->status === 'cancelled' ? $this->actedBy($viewer, $booking, $booking->cancelled_by) : null;
+    }
+
+    /**
+     * Who else reads the form and hears the recording because they may book for the person. Only the person and a manager of the
+     * family are told: a caregiver does not learn who the other caregivers are.
+     *
+     * @return array{names: list<string>, personName: string|null}|null OtherReaders; null when there is nobody
+     */
+    public function readers(User $viewer, Booking $booking): ?array
+    {
+        if (! in_array($this->people->basis($viewer, $booking->person_id, Scope::Bookings), [PersonBasis::Own, PersonBasis::FamilyManager], true)) {
+            return null;
+        }
+        $others = User::query()->whereIn('id', array_diff($this->side->userIds($booking->person_id, Scope::Bookings), [$viewer->id]))->orderBy('id')->get()
+            ->reject(fn (User $one): bool => $this->access->isHiddenFrom($one, $booking));
+        if ($others->isEmpty()) {
+            return null;
+        }
+        $names = $this->names->ofLogins($others->modelKeys());
+
+        return [
+            'names' => array_values($others->map(fn (User $one): string => $names[$one->id] ?? Words::get('booking.readers.nameless'))->all()),
+            'personName' => $this->names->ofPerson($booking->person_id),
+        ];
+    }
+
+    /** @return array{who: string, name: string|null} */
+    private function actedBy(User $viewer, Booking $booking, ?string $userId): array
+    {
+        $who = match (true) {
+            $userId === null => 'system',
+            $userId === $viewer->id => 'viewer',
+            User::query()->whereKey($userId)->where('account_kind', 'staff')->exists() => 'office',
+            $this->names->isLoginOf($userId, $booking->person_id) => 'patient',
+            default => 'helper',
+        };
+
+        return ['who' => $who, 'name' => in_array($who, ['patient', 'helper'], true) ? ($this->names->ofLogins([(string) $userId])[$userId] ?? null) : null];
+    }
+
+    /** 999 one tap away (BR-10): on the pages that lead to a paid booking. */
+    public function emergencyUrl(string $personId): string
+    {
+        return "/app/people/{$personId}/emergency";
+    }
+
+    /** The address of one thing to do with a booking (routes/web-bookings.php). */
+    private static function address(string $what, Booking $booking): string
+    {
+        return "/app/people/{$booking->person_id}/bookings/{$booking->id}/{$what}";
+    }
+}

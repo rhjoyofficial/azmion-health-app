@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Accounts\Support;
+
+use App\Modules\Accounts\Models\Person;
+
+/**
+ * The names people gave themselves, for a page that says who did something. Null or no entry when there is none: never a masked
+ * phone in its place. It asks nobody's right: the caller has asked who may see the page.
+ */
+final class PersonNames
+{
+    /**
+     * @param  array<array-key, string>  $userIds
+     * @return array<string, string> by login
+     */
+    public function ofLogins(array $userIds): array
+    {
+        return Person::query()->whereIn('user_id', array_values($userIds))->whereNotNull('display_name')->pluck('display_name', 'user_id')->all();
+    }
+
+    public function ofPerson(string $personId): ?string
+    {
+        return Person::query()->whereKey($personId)->value('display_name');
+    }
+
+    public function isLoginOf(string $userId, string $personId): bool
+    {
+        return Person::query()->whereKey($personId)->where('user_id', $userId)->exists();
+    }
+}

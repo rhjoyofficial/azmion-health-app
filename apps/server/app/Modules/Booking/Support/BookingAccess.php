@@ -1,0 +1,200 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Booking\Support;
+
+use App\Core\Settings\SettingsService;
+use App\Core\Time\Clock;
+use App\Models\User;
+use App\Modules\Accounts\Support\HiddenItemType;
+use App\Modules\Accounts\Support\PersonAccess;
+use App\Modules\Accounts\Support\PersonBasis;
+use App\Modules\Accounts\Support\PersonGuard;
+use App\Modules\Accounts\Support\PrivacyFilter;
+use App\Modules\Accounts\Support\Scope;
+use App\Modules\Booking\Enums\BookingStatus;
+use App\Modules\Booking\Models\Booking;
+use App\Modules\Calls\Support\ConsultFacts;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+/**
+ * Who may do what with a booking (plan-WP-12 decisions 2, 5 and 6): the one class that decides, asked by every Action and by
+ * BookingPolicy. Every no is a 404 with the same body as an id that does not exist.
+ *
+ * - the patient's side (side()): the person, a manager of the family for a dependant, a caregiver with the scope `bookings`;
+ * - a reader (reader()) may also be somebody the bookings were only shared with: they read the booking and never write, and
+ *   they never see the form, the voice note or the ticked signs;
+ * - a consult the person hid from a viewer (plan-WP-08 decision 18) does not exist for them: not in a list, and its page, form,
+ *   recording and every write are the 404 of an unknown id, also for the caregiver who booked it;
+ * - a reader sees only what was confirmed at least once, never a time that was held and not paid;
+ * - the doctor of the booking, only in the states of doctorMayRead(), asked again at every read, also behind a signed link.
+ */
+final class BookingAccess
+{
+    public function __construct(
+        private readonly PersonGuard $guard,
+        private readonly PersonAccess $people,
+        private readonly PrivacyFilter $hidden,
+        private readonly ConsultFacts $consults,
+        private readonly SettingsService $settings,
+        private readonly Clock $clock,
+    ) {}
+
+    /** May this viewer read the bookings of the person? The basis, or 404. */
+    public function reader(User $viewer, string $personId): PersonBasis
+    {
+        return $this->guard->authorize($viewer, $personId, Scope::Bookings);
+    }
+
+    /** Does this login act for the person: book, move, cancel, fill in? The basis, or 404. Never by a share. */
+    public function side(User $viewer, string $personId): PersonBasis
+    {
+        $basis = $this->reader($viewer, $personId);
+
+        return $basis === PersonBasis::Shared ? throw new NotFoundHttpException : $basis;
+    }
+
+    /** The question of side() as yes or no: a plain read that binds the request to nobody, for a list or a notice. */
+    public function isSide(User $viewer, string $personId): bool
+    {
+        return in_array($this->people->basis($viewer, $personId, Scope::Bookings), [PersonBasis::Own, PersonBasis::FamilyManager, PersonBasis::Caregiver], true);
+    }
+
+    /** A booking is read through its person: the id of somebody else's booking is not found, and neither is a hidden one. */
+    public function find(User $viewer, string $personId, string $bookingId): Booking
+    {
+        $booking = Str::isUuid($bookingId) ? Booking::query()->whereKey($bookingId)->where('person_id', $personId)->first() : null;
+
+        return $booking !== null && $this->sees($viewer, $booking) ? $booking : throw new NotFoundHttpException;
+    }
+
+    /** One booking: does this viewer, who may read the bookings of the person, see this one too? */
+    public function sees(User $viewer, Booking $booking): bool
+    {
+        $basis = $this->people->basis($viewer, $booking->person_id, Scope::Bookings);
+
+        return $basis !== null && ! $this->isHiddenFrom($viewer, $booking)
+            && ($basis !== PersonBasis::Shared || self::onceConfirmed(Booking::query()->whereKey($booking->id))->exists());
+    }
+
+    /**
+     * The bookings of a person as this viewer may see them, for a list. The controller has asked reader() before.
+     *
+     * @return Builder<Booking>
+     */
+    public function visible(User $viewer, string $personId): Builder
+    {
+        $bookings = Booking::query()->where('person_id', $personId);
+        $hidden = $this->consults->bookingIdsOf($this->hidden->hiddenIds($viewer, $personId, HiddenItemType::Consult->value));
+
+        return ($this->people->basis($viewer, $personId, Scope::Bookings) === PersonBasis::Shared ? self::onceConfirmed($bookings) : $bookings)
+            ->when($hidden !== [], fn (Builder $query): Builder => $query->whereNotIn('id', $hidden));
+    }
+
+    public function isHiddenFrom(User $viewer, Booking $booking): bool
+    {
+        $consult = $this->consults->of($booking->id);
+
+        return $consult !== null && $this->hidden->hides($viewer, $booking->person_id, HiddenItemType::Consult->value, $consult['id']);
+    }
+
+    /**
+     * The upazila where the person lives, for the hospitals of the emergency page (decision 9): the side sees it, but a caregiver
+     * only with the scope `act_for` (plan-WP-08 decision 48). Null: 999 and the helplines, and the picker stands open.
+     */
+    public function homeArea(User $viewer, string $personId): ?string
+    {
+        $scope = $this->people->basis($viewer, $personId, Scope::Bookings) === PersonBasis::Caregiver ? Scope::ActFor : Scope::Bookings;
+        if (! in_array($this->people->basis($viewer, $personId, $scope), [PersonBasis::Own, PersonBasis::FamilyManager, PersonBasis::Caregiver], true)) {
+            return null;
+        }
+        $id = DB::table('persons')->where('id', $personId)->value('upazila_id');
+
+        return is_string($id) ? $id : null;
+    }
+
+    /** The app names the booking alone: its person is found, then asked for. A no and an unknown id are the same 404. */
+    public function openAsReader(User $viewer, string $bookingId): Booking
+    {
+        $booking = $this->byId($bookingId);
+        $this->reader($viewer, $booking->person_id);
+
+        return $this->find($viewer, $booking->person_id, $booking->id);
+    }
+
+    /** The same for a write: never by a share. */
+    public function openAsSide(User $viewer, string $bookingId): Booking
+    {
+        $booking = $this->byId($bookingId);
+        $this->side($viewer, $booking->person_id);
+
+        return $this->find($viewer, $booking->person_id, $booking->id);
+    }
+
+    /** The same for a payment: a caregiver needs the scope `payments` as well. */
+    public function openAsPayer(User $viewer, string $bookingId): Booking
+    {
+        $booking = $this->openAsSide($viewer, $bookingId);
+        if ($this->guard->authorize($viewer, $booking->person_id, Scope::Payments) === PersonBasis::Shared) {
+            throw new NotFoundHttpException;
+        }
+
+        return $booking;
+    }
+
+    /** The viewer's own person: what the app means when it names nobody. */
+    public function ownPersonId(User $viewer): string
+    {
+        $id = DB::table('persons')->where('user_id', $viewer->id)->value('id');
+
+        return is_string($id) ? $id : throw new NotFoundHttpException;
+    }
+
+    /**
+     * What was confirmed at least once. Only a booking that ended without a consult needs its history read.
+     *
+     * @param  Builder<Booking>  $bookings
+     * @return Builder<Booking>
+     */
+    private static function onceConfirmed(Builder $bookings): Builder
+    {
+        return $bookings->where(fn (Builder $either) => $either->whereNotIn('bookings.status', ['pending_payment', 'expired', 'cancelled'])
+            ->orWhereExists(fn ($step) => $step->selectRaw('1')->from('booking_status_history as step')
+                ->whereColumn('step.booking_id', 'bookings.id')->where('step.to_status', BookingStatus::Confirmed->value)));
+    }
+
+    private function byId(string $bookingId): Booking
+    {
+        return (Str::isUuid($bookingId) ? Booking::query()->find($bookingId) : null) ?? throw new NotFoundHttpException;
+    }
+
+    /**
+     * Does this doctor read the booking, its form and its voice note now (decision 6, RL-01, RL-07)? Yes while the consult is to
+     * come or runs, and after it until `access.consult_window_days` after it was closed (one nobody closed counts from its
+     * start). No for an unpaid or expired one, and no from the moment it is cancelled, missed, back in the line or given to
+     * another doctor: a patient who cancels because this doctor should not know is obeyed at once.
+     */
+    public function doctorMayRead(string $doctorId, Booking $booking): bool
+    {
+        if ($booking->doctor_id !== $doctorId) {
+            return false;
+        }
+
+        return match (BookingStatus::from($booking->status)) {
+            BookingStatus::Confirmed, BookingStatus::Assigned, BookingStatus::InCall => true,
+            BookingStatus::Completed => $this->insideWindow($booking),
+            default => false,
+        };
+    }
+
+    private function insideWindow(Booking $booking): bool
+    {
+        $from = $this->consults->of($booking->id)['closedAt'] ?? $booking->scheduled_start ?? $booking->created_at;
+
+        return $this->clock->now()->lessThanOrEqualTo($from->addDays($this->settings->int('access.consult_window_days')));
+    }
+}
