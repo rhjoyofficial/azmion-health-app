@@ -2,13 +2,18 @@
 // so they must be props the server may really send: every state the plan names is there, and nothing
 // a reader may not see has crept into an example. Their types are checked by `tsc`.
 import { describe, expect, it } from 'vite-plus/test';
-import { vaultPageStates } from './vault-pages';
+import {
+    personalWords,
+    titleProblems,
+    uploadOpened,
+    vaultPageStates,
+} from './vault-pages';
 
 const all = ['full', 'empty', 'loading', 'error', 'noRight', 'expired'];
 
 /** The states each page can be in (plan-WP-18 and spec/06 WB-25: F, E, L, X, P, and an end that has passed). */
 const wanted: Record<keyof typeof vaultPageStates, string[]> = {
-    'patient/vault/index': [...all, 'caregiver', 'familyAdult'],
+    'patient/vault/index': [...all, 'caregiver', 'familyAdult', 'badSearch'],
     'patient/vault/item': [
         ...all,
         'caregiver',
@@ -126,9 +131,20 @@ describe('fixture props of the vault pages', () => {
         }
     });
 
+    it('names the search field of a refused search, and has no word of it in an address', () => {
+        const { badSearch } = vaultPageStates['patient/vault/index'];
+        expect(Object.keys(badSearch.errors)).toEqual(['search']);
+
+        for (const { found } of examples) {
+            for (const { path, value } of found) {
+                expect(String(value), path).not.toMatch(/[?&](q|search)=/);
+            }
+        }
+    });
+
     it('has addresses that only the routes of the plan could give', () => {
         const routes = [
-            /^\/app\/people\/[\w-]+\/vault(\?.*)?$/,
+            /^\/app\/people\/[\w-]+\/vault(\/timeline|\/shares\/new)?(\?cursor=[\w-]+)?$/,
             /^\/app\/people\/[\w-]+\/vault\/(add|timeline|items|uploads|shares)$/,
             /^\/app\/people\/[\w-]+\/vault\/items\/[\w-]+$/,
             /^\/app\/people\/[\w-]+\/vault\/shares\/(new(\?item=[\w-]+)?|doctors)$/,
@@ -139,6 +155,9 @@ describe('fixture props of the vault pages', () => {
             /^\/console\/shared-records(\/[\w-]+(\/items\/[\w-]+)?)?$/,
             /^\/app\/step-up$/,
         ];
+        expect(uploadOpened.pagesUrl).toBe(
+            '/app/people/p1/vault/uploads/up1/pages',
+        );
         const wrong = examples.flatMap(({ found }) =>
             found
                 .filter(
@@ -151,5 +170,42 @@ describe('fixture props of the vault pages', () => {
         );
 
         expect(wrong).toEqual([]);
+    });
+
+    it('knows every name and title that stands in the props of a page', () => {
+        expect(
+            personalWords(
+                vaultPageStates['patient/vault/shares'].full.props,
+            ).toSorted(),
+        ).toEqual([
+            'Blood test',
+            'Dr. Anwar Hossain',
+            'Dr. Selina Akter',
+            'Rahima Begum',
+            'X-ray of the left hand',
+        ]);
+        expect(
+            personalWords(vaultPageStates['patient/vault/item'].full.props),
+        ).toEqual(expect.arrayContaining(['Blood test', 'Rahima Begum']));
+    });
+
+    it('refuses a document title that is empty, that changes, or that holds a name or a title', () => {
+        const { full, hidden } = vaultPageStates['patient/vault/item'];
+        const fixed = [
+            { state: 'full', props: full.props, title: 'A paper' },
+            { state: 'hidden', props: hidden.props, title: 'A paper' },
+        ];
+        expect(titleProblems(fixed)).toEqual([]);
+        expect(titleProblems([{ ...fixed[0], title: '' }])).toEqual([
+            'full: no document title',
+        ]);
+        expect(
+            titleProblems([{ ...fixed[0], title: 'BLOOD TEST, 3 pages' }]),
+        ).toEqual(['full: the document title holds "Blood test"']);
+        expect(
+            titleProblems([fixed[0], { ...fixed[1], title: 'Hidden paper' }]),
+        ).toEqual([
+            'hidden: the document title is not the same in every state',
+        ]);
     });
 });
