@@ -1017,28 +1017,6 @@ export type ApiDoctorBooking = {
     status: BookingStatus;
 };
 
-/** One upazila (schema EmergencyArea). */
-export type ApiArea = {
-    /** Why: goes into ?upazila=. Who: everybody. Basis: D9. */
-    id: string;
-    /** Why: its name. Who: everybody. Basis: FR-NTF-08. */
-    name_bn: string;
-    /** Why: its name. Who: everybody. Basis: FR-NTF-08. */
-    name_en: string;
-};
-
-/** One district with every upazila of it, covered or not (schema EmergencyAreaDistrict). */
-export type ApiAreaDistrict = {
-    /** Why: names it. Who: everybody. Basis: D9. */
-    id: string;
-    /** Why: its name. Who: everybody. Basis: FR-NTF-08. */
-    name_bn: string;
-    /** Why: its name. Who: everybody. Basis: FR-NTF-08. */
-    name_en: string;
-    /** Why: the second step of the picker. Who: everybody. Basis: FR-NTF-08. */
-    upazilas: ApiArea[];
-};
-
 /** Who to call (schema EmergencyHelpline). */
 export type ApiHelpline = {
     /** Why: the name. Who: everybody. Basis: FR-NTF-07. */
@@ -1069,6 +1047,28 @@ export type ApiHospital = {
     lat: string | null;
     /** Why: maps. Who: everybody. Basis: FR-NTF-08. */
     lng: string | null;
+};
+
+/** One upazila (schema EmergencyArea). */
+export type ApiArea = {
+    /** Why: goes into ?upazila=. Who: everybody. Basis: D9. */
+    id: string;
+    /** Why: its name. Who: everybody. Basis: FR-NTF-08. */
+    name_bn: string;
+    /** Why: its name. Who: everybody. Basis: FR-NTF-08. */
+    name_en: string;
+};
+
+/** One district with every upazila of it, covered or not (schema EmergencyAreaDistrict). */
+export type ApiAreaDistrict = {
+    /** Why: names it. Who: everybody. Basis: D9. */
+    id: string;
+    /** Why: its name. Who: everybody. Basis: FR-NTF-08. */
+    name_bn: string;
+    /** Why: its name. Who: everybody. Basis: FR-NTF-08. */
+    name_en: string;
+    /** Why: the second step of the picker. Who: everybody. Basis: FR-NTF-08. */
+    upazilas: ApiArea[];
 };
 
 /** Schema EmergencyHelp. */
