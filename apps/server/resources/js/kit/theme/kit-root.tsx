@@ -10,7 +10,7 @@ import { loadMessages } from '@/kit/i18n/messages';
 import { wordSurfaceOf } from '@/kit/i18n/surfaces';
 import type { WordSurface } from '@/kit/i18n/surfaces';
 import type { Locale } from '@/types/ui-kit';
-import { KitToaster } from '@/kit/feedback/toast';
+import { ToastRegion } from '@/kit/feedback/toast-region';
 import { BrandThemeProvider } from './brand-theme';
 
 type Words = {
@@ -179,7 +179,7 @@ export function KitRoot({ children }: { children: ReactNode }) {
                     <WordsFailedNotice locale={prefs.locale} />
                 ) : null}
                 {children}
-                <KitToaster />
+                <ToastRegion atOnce={surface !== 'site'} />
             </I18nProvider>
         </BrandThemeProvider>
     );

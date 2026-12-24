@@ -5,13 +5,16 @@
 // shows: put the error inline too (field error, Alert or StateBlock).
 import { Check, Info, TriangleAlert } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { useEffect } from 'react';
 import { toast as sonner } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
+import type { ServerWords } from '@/hooks/server-words';
 import { useFlashToast } from '@/hooks/use-flash-toast';
 import { useLimitToast } from '@/hooks/use-limit-toast';
 import { Icon } from '@/kit/icons/icon';
 import { useI18n } from '@/kit/i18n/i18n';
 import { cn } from '@/lib/utils';
+import type { ToastRegionProps } from './toast-region';
 
 export type ToastTone = 'neutral' | 'success' | 'error';
 
@@ -100,9 +103,13 @@ export const toast = {
     dismiss: (id?: string | number) => sonner.dismiss(id),
 };
 
+export function sayAsToast({ tone, message }: ServerWords): void {
+    open(tone, message);
+}
+
 /**
  * The toast region with its name in the page language. KitRoot mounts it once (it needs the
- * I18nProvider); server flashes (`Inertia::flash('toast', ...)`) and used-up limits show through it.
+ * I18nProvider), through toast-region.tsx, which loads this file; server flashes (`Inertia::flash('toast', ...)`) and used-up limits show through it.
  */
 export function KitToaster() {
     const { t } = useI18n();
@@ -111,4 +118,14 @@ export function KitToaster() {
     useLimitToast();
 
     return <Toaster containerAriaLabel={t('feedback.toast.region')} />;
+}
+
+/** The region as toast-region.tsx loads it: first it says what waited for it. */
+export function WaitingToaster({ takeOver }: ToastRegionProps) {
+    useEffect(() => {
+        // After the effects of KitToaster, a child, so Sonner already listens.
+        takeOver().forEach(sayAsToast);
+    }, [takeOver]);
+
+    return <KitToaster />;
 }
