@@ -74,13 +74,13 @@ final class DoctorShares
     }
 
     /**
-     * What is shared with doctors now, by doctor and end.
+     * What is shared with doctors now, the soonest end first, then by the doctor's name.
      *
      * @return list<DoctorShare>
      */
     public function live(string $personId): array
     {
-        return $this->list($personId, 'over_at > ?', [$this->clock->now()], 'd.full_name, shown.grantee_id, over_at, shown.id');
+        return $this->list($personId, 'over_at > ?', [$this->clock->now()], 'over_at, d.full_name, shown.id');
     }
 
     /**
@@ -166,7 +166,7 @@ final class DoctorShares
         }
         $gap = self::EXTENDED_WITHIN_SECONDS;
         $present = SwitchedOff::presentSql('by_person');
-        /** @var list<object{id: string, grantee_id: string, full_name: ?string, scope: string, item_id: ?string, granted_by: string, display_name: ?string, started_at: string, valid_until: string, over_at: string}> $rows */
+        /** @var list<object{id: string, grantee_id: string, full_name: ?string, title: ?string, bmdc_number: ?string, scope: string, item_id: ?string, granted_by: string, display_name: ?string, started_at: string, valid_until: string, over_at: string}> $rows */
         $rows = DB::select(<<<SQL
             WITH share AS (
                 SELECT g.*, least(g.revoked_at, g.valid_until) AS over_at,
@@ -180,7 +180,7 @@ final class DoctorShares
                 SELECT DISTINCT ON (grantee_id, scope, item_id, run_no) run.*, min(valid_from) OVER (PARTITION BY grantee_id, scope, item_id, run_no) AS started_at
                 FROM run ORDER BY grantee_id, scope, item_id, run_no, valid_from DESC, id DESC
             )
-            SELECT shown.id, shown.grantee_id, d.full_name, shown.scope, shown.item_id, shown.granted_by, by_person.display_name,
+            SELECT shown.id, shown.grantee_id, d.full_name, d.title, d.bmdc_number, shown.scope, shown.item_id, shown.granted_by, by_person.display_name,
                 shown.started_at, shown.valid_until, shown.over_at
             FROM shown
             LEFT JOIN doctors d ON d.id = shown.grantee_id
@@ -194,7 +194,9 @@ final class DoctorShares
         return array_map(fn (object $row): DoctorShare => new DoctorShare(
             $row->id,
             $row->grantee_id,
+            $row->title,
             $row->full_name,
+            $row->bmdc_number,
             $row->scope,
             $row->item_id,
             $row->granted_by,
