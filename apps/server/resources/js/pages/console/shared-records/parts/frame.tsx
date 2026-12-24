@@ -6,21 +6,17 @@
 // never holds a name or the title of a paper.
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, CalendarX2, Lock } from 'lucide-react';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
-import type { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import type { Refusal } from './share-check';
 
-// The menu item comes with the menu file of the console (its own owner, plan-WP-18 "Shared files").
-// Until then the key marks nothing, and "Today" is not shown as the open page.
+/** The frame of the three pages: the console, with "Shared with me" marked in its menu. */
 export const CONSOLE = {
     surface: 'console',
-    activeKey: 'shared-records' as ComponentProps<
-        typeof AuthWorkArea
-    >['activeKey'],
+    activeKey: 'shared-records',
 } as const;
 
 export type Way = { href: string; label: string };
