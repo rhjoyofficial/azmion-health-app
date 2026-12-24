@@ -24,6 +24,8 @@ use Illuminate\Auth\Access\Response;
  */
 final class DutyShiftPolicy extends BasePolicy
 {
+    public const string OWN_REQUEST = 'own_record';
+
     public function __construct(
         private readonly Clock $clock,
         private readonly NotSelfRule $self,
@@ -65,7 +67,8 @@ final class DutyShiftPolicy extends BasePolicy
             return Response::deny();
         }
 
-        return $subject instanceof DutyShiftSwapRequest && $this->isOwnRequest($user, $subject) ? Response::deny() : Response::allow();
+        // The code lets the form say why, as the seat Actions do (SwapDecisionRequest).
+        return $subject instanceof DutyShiftSwapRequest && $this->isOwnRequest($user, $subject) ? Response::deny(code: self::OWN_REQUEST) : Response::allow();
     }
 
     /** An own seat on a published shift that has not started; the Action asks again under the lock of the shift. */

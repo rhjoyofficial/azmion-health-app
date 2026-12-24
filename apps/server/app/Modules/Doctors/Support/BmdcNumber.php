@@ -23,6 +23,14 @@ final readonly class BmdcNumber
         return preg_match('/\A[A-Z0-9-]{3,20}\z/', $value) === 1 && self::fold($value) !== '' ? new self($value) : null;
     }
 
+    /** Why tryFrom() took nothing: `bmdc_has_space` when it is a number but for the spaces in it, else `bmdc_not_valid`. */
+    public static function whyNot(string $typed): string
+    {
+        $closed = (string) preg_replace('/\s+/u', '', trim($typed));
+
+        return $closed !== trim($typed) && self::tryFrom($closed) !== null ? 'bmdc_has_space' : 'bmdc_not_valid';
+    }
+
     /** The number as `doctors.bmdc_number_key` and the staff reader compare it: letters and digits only. */
     public function key(): string
     {

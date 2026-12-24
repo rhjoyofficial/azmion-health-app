@@ -4,6 +4,7 @@
 // What the person edits is ONE snapshot: the version, the plan it was read with, the day and the blocks. They change
 // together or not at all, so a save can never carry a new version with old values: a plan that somebody else changed
 // meanwhile is refused by the server instead of written over.
+import { usePage } from '@inertiajs/react';
 import { CalendarPlus, Plus } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -83,6 +84,8 @@ export function ScheduleEditor({
     run?: RunAction;
 }) {
     const { t, locale, digits } = useI18n();
+    // The save was refused because the plan changed elsewhere: the page is the new one already, and what was typed is gone.
+    const isStale = usePage().props.errors?.stale_write !== undefined;
     const [snapshot, setSnapshot] = useState(() =>
         snapshotOf(plan, plan.effectiveFrom.first),
     );
@@ -271,11 +274,16 @@ export function ScheduleEditor({
 
     return (
         <div className="flex flex-col gap-6">
+            {isStale ? (
+                <Alert tone="danger" title={t('schedule.stale.title')} announce>
+                    {t('schedule.stale.body')}
+                </Alert>
+            ) : null}
             {plan.keptConsults.length > 0 ? (
                 <Alert
                     tone="warning"
                     title={t('schedule.kept.title', {
-                        n: plan.keptConsults.length,
+                        count: plan.keptConsults.length,
                     })}
                 >
                     <p>{t('schedule.kept.note')}</p>
@@ -382,7 +390,7 @@ export function ScheduleEditor({
                                                               {t(
                                                                   'schedule.block.consults',
                                                                   {
-                                                                      n: consultsIn(
+                                                                      count: consultsIn(
                                                                           block,
                                                                       ),
                                                                       minutes:
@@ -516,9 +524,13 @@ export function ScheduleEditor({
                         role="status"
                         className="text-caption-regular text-text-secondary"
                     >
-                        {isChanged
-                            ? t('schedule.save.not_saved')
-                            : t('schedule.save.nothing')}
+                        {t(
+                            isChanged
+                                ? 'schedule.save.not_saved'
+                                : isStale
+                                  ? 'schedule.stale.status'
+                                  : 'schedule.save.nothing',
+                        )}
                     </p>
                 </div>
             </Card>

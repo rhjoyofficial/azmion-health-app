@@ -123,8 +123,8 @@ final class RosterView
     }
 
     /**
-     * Who may be named for a seat: holds the role, approved, registration in date. Never narrowed by other shifts or
-     * bookings, because that would tell them.
+     * Who may be named for a seat: holds the role, approved, registration in date today. Never narrowed by the shift, by
+     * other shifts or by bookings, because that would tell when a registration ends, or where a colleague is.
      *
      * @param  list<MemberRole>  $roles
      * @return list<array{doctorId: string, name: string, roles: list<string>}> by name

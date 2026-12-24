@@ -25,7 +25,7 @@ export function SlotPreview({ answer }: { answer: SchedulePreviewAnswer }) {
                 <Alert
                     tone="warning"
                     title={t('schedule.preview.kept', {
-                        n: keptConsults.length,
+                        count: keptConsults.length,
                     })}
                 >
                     <p>{t('schedule.kept.note')}</p>

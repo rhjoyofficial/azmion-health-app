@@ -1,16 +1,21 @@
 import { useAppearance } from '@/hooks/use-appearance';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { Toaster as Sonner, type ToasterProps } from 'sonner';
 
 // Toast 52:1247 (plan-WP-06 decision 26, R21): Neutral, Success, Error on the kit tokens; one
 // polite live region; no Alt+T hotkey (hotkey={[]}). A toast is never the only place an error shows.
 function Toaster({ ...props }: ToasterProps) {
     const { resolvedAppearance } = useAppearance();
+    const isMobile = useIsMobile();
 
     return (
         <Sonner
             theme={resolvedAppearance}
             className="toaster group"
-            position="bottom-center"
+            // On a phone the main button of a form stands at the bottom: the toast goes under the bar of the page.
+            position={isMobile ? 'top-center' : 'bottom-center'}
+            offset={isMobile ? { top: 72 } : undefined}
+            mobileOffset={{ top: 72 }}
             hotkey={[]}
             toastOptions={{
                 classNames: {

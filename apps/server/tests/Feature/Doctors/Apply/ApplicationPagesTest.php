@@ -139,7 +139,9 @@ it('stays shut when nobody wrote the rejection down', function (): void {
     ApplyFixtures::signIn($doctor);
 
     expect(ApplyFixtures::props('/console/application', 'console/application/status')['reapplyFrom'])->toBeNull();
-    ApplyFixtures::submit()->assertNotFound();
+    ApplyFixtures::submit()->assertStatus(303);
+    expect(ApplyFixtures::errors())->toBe(['form' => ApplyFixtures::words('application_not_open')])
+        ->and($doctor->refresh()->status)->toBe('rejected');
 });
 
 it('shows an approved, a suspended and a doctor who left where they stand', function (string $status, bool $start): void {

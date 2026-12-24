@@ -16,6 +16,11 @@ export const STATUS_TONE: Record<DoctorStatus, BadgeTone> = {
     left: 'neutral',
 };
 
+/** Sent and not decided: a reviewer still comes, or is there. */
+export function isWaiting(status: DoctorStatus): boolean {
+    return status === 'applied' || status === 'under_review';
+}
+
 /** Approved once: only then do the marks and the registration say anything (R9, H2). */
 export function wasApproved(status: DoctorStatus): boolean {
     return ['approved', 'suspended', 'left'].includes(status);
