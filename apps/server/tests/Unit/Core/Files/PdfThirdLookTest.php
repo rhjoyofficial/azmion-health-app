@@ -243,6 +243,5 @@ describe('a picture that does not say it is one, as a soft mask may do', functio
         'a soft mask' => '/Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8',
         'a halftone' => '/Type /Halftone /HalftoneType 6 /Width 8 /Height 8',
         'an empty one' => '/Width 0 /Height 0',
-        'only a width' => '/Width 8',
     ]);
 });

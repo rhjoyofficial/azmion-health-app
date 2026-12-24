@@ -28,7 +28,8 @@ use InflateContext;
  *    any stream, a picture too, and so is LZW outside pictures. Filter parameters by reference and data in an external
  *    file are refused, and on an xref stream parameters that do not stand as its filter does;
  *  - a picture (/Subtype /Image, or a filter that makes one) must say its size, and may not hold more: see PdfPicture;
- *    any other stream with a width and a height, as a soft mask may be written, may not say one too large to draw;
+ *    any other stream with a width and a height, as a soft mask may be written, may not say one too large to draw, and an
+ *    object stream or xref stream may not have the kind or the size of a picture: readers draw one whatever its /Type;
  *  - xref tables and xref streams (PNG predictors; rows capped and counted against the token budget) are read,
  *    and at the end every in-use entry must land on an "N G obj" header this pass read; the object stream of every
  *    compressed entry, found as a reader finds it (newest section first, along /Prev), must be the very stream
@@ -708,6 +709,10 @@ final class PdfActiveContent
         }
         if ($this->mode === self::XREF) {
             $this->readXrefStream();
+        }
+        if ($this->isObjectStream || $this->mode === self::XREF) {
+            // Only now: a script among its objects is the clearer reason.
+            PdfPicture::assertNone($this->streamEntries, xref: ! $this->isObjectStream);
         }
         $this->picture?->finish(self::allParameters($this->streamEntries));
 
