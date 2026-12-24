@@ -30,7 +30,7 @@ export const evidenceDir = join(evidenceRoot, 'wp-06');
  * The work packages whose browser tests write evidence (WP-07: the sign-in screenshot rounds;
  * WP-09: the admin screenshot rounds).
  */
-const EVIDENCE_FOLDERS = ['wp-06', 'wp-07', 'wp-09'] as const;
+const EVIDENCE_FOLDERS = ['wp-06', 'wp-07', 'wp-09', 'wp-18'] as const;
 
 type EvidenceFolder = (typeof EVIDENCE_FOLDERS)[number];
 
