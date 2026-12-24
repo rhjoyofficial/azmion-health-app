@@ -58,8 +58,8 @@ it('writes one line for each live share: the doctor, the end date and how many p
 
     expect(xdsLines($locale))->toBe($says);
 })->with([
-    'english' => ['en', ['Anwar Hossain · until · 2027-01-18 · papers · 1', 'Farhana Haque · until · 2027-01-16 · papers · 1', 'Farhana Haque · until · 2027-01-22 · papers · 2']],
-    'bangla' => ['bn', ['Anwar Hossain · শেষ · 2027-01-18 · কাগজ · 1', 'Farhana Haque · শেষ · 2027-01-16 · কাগজ · 1', 'Farhana Haque · শেষ · 2027-01-22 · কাগজ · 2']],
+    'english' => ['en', ['Farhana Haque · until · 2027-01-16 · papers · 1', 'Anwar Hossain · until · 2027-01-18 · papers · 1', 'Farhana Haque · until · 2027-01-22 · papers · 2']],
+    'bangla' => ['bn', ['Farhana Haque · শেষ · 2027-01-16 · কাগজ · 1', 'Anwar Hossain · শেষ · 2027-01-18 · কাগজ · 1', 'Farhana Haque · শেষ · 2027-01-22 · কাগজ · 2']],
 ]);
 
 it('writes no share that has ended, and none of another person', function (): void {

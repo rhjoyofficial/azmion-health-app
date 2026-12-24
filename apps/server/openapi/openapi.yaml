@@ -2174,12 +2174,11 @@ paths:
                 - name: filter[to]
                   in: query
                   schema: { type: string, format: date }
-                - { $ref: '#/components/parameters/TitleSearch' }
+                - { $ref: '#/components/parameters/VaultSearch' }
                 - { $ref: '#/components/parameters/Limit' }
                 - { $ref: '#/components/parameters/Cursor' }
             responses:
-                '200':
-                    description: 'One page of papers.'
+                '200': { $ref: '#/components/responses/VaultItems' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2223,8 +2222,7 @@ paths:
                                     }
                                 occurred_on: { type: string, format: date }
             responses:
-                '201':
-                    description: 'The new paper; duplicate_of when it looks the same as another one.'
+                '201': { $ref: '#/components/responses/VaultPaper' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2241,8 +2239,7 @@ paths:
                 - { $ref: '#/components/parameters/Limit' }
                 - { $ref: '#/components/parameters/Cursor' }
             responses:
-                '200':
-                    description: 'One page of events.'
+                '200': { $ref: '#/components/responses/TimelineEntries' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2254,15 +2251,11 @@ paths:
             tags: [Vault shares]
             security:
                 - bearer: []
-            parameters:
-                - { $ref: '#/components/parameters/Cursor' }
             responses:
-                '200':
-                    description: 'The shares.'
+                '200': { $ref: '#/components/responses/VaultShares' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
-                '422': { $ref: '#/components/responses/Problem' }
         post:
             operationId: createOwnShare
             summary: 'Share chosen papers with one doctor until an end time. No step-up.'
@@ -2301,8 +2294,7 @@ paths:
                                         description: An end of their own; send this or hours.,
                                     }
             responses:
-                '201':
-                    description: 'The shares that now live.'
+                '201': { $ref: '#/components/responses/VaultShares' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2330,12 +2322,11 @@ paths:
                 - name: filter[to]
                   in: query
                   schema: { type: string, format: date }
-                - { $ref: '#/components/parameters/TitleSearch' }
+                - { $ref: '#/components/parameters/VaultSearch' }
                 - { $ref: '#/components/parameters/Limit' }
                 - { $ref: '#/components/parameters/Cursor' }
             responses:
-                '200':
-                    description: 'One page of papers.'
+                '200': { $ref: '#/components/responses/VaultItems' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2380,8 +2371,7 @@ paths:
                                     }
                                 occurred_on: { type: string, format: date }
             responses:
-                '201':
-                    description: 'The new paper; duplicate_of when it looks the same as another one.'
+                '201': { $ref: '#/components/responses/VaultPaper' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2399,8 +2389,7 @@ paths:
                 - { $ref: '#/components/parameters/Limit' }
                 - { $ref: '#/components/parameters/Cursor' }
             responses:
-                '200':
-                    description: 'One page of events.'
+                '200': { $ref: '#/components/responses/TimelineEntries' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2414,14 +2403,11 @@ paths:
                 - bearer: []
             parameters:
                 - { $ref: '#/components/parameters/Id' }
-                - { $ref: '#/components/parameters/Cursor' }
             responses:
-                '200':
-                    description: 'The shares.'
+                '200': { $ref: '#/components/responses/VaultShares' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
-                '422': { $ref: '#/components/responses/Problem' }
         post:
             operationId: createProfileShare
             summary: 'Share chosen papers with one doctor until an end time. No step-up.'
@@ -2461,8 +2447,7 @@ paths:
                                         description: An end of their own; send this or hours.,
                                     }
             responses:
-                '201':
-                    description: 'The shares that now live.'
+                '201': { $ref: '#/components/responses/VaultShares' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2482,8 +2467,7 @@ paths:
                   required: true
                   schema: { type: string, format: uuid }
             responses:
-                '200':
-                    description: 'The paper, with its ETag.'
+                '200': { $ref: '#/components/responses/VaultPaper' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2529,8 +2513,7 @@ paths:
                                     }
                                 occurred_on: { type: string, format: date }
             responses:
-                '200':
-                    description: 'The paper.'
+                '200': { $ref: '#/components/responses/VaultPaperChanged' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2573,8 +2556,7 @@ paths:
                   required: true
                   schema: { type: string, format: uuid }
             responses:
-                '200':
-                    description: 'The links, in reading order.'
+                '200': { $ref: '#/components/responses/VaultItemPages' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2600,8 +2582,7 @@ paths:
                                 from_pdf: { type: boolean }
                                 original_bytes: { type: integer, minimum: 1 }
             responses:
-                '201':
-                    description: 'The open upload.'
+                '201': { $ref: '#/components/responses/UploadOpened' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2632,8 +2613,7 @@ paths:
                                 page_no: { type: integer, minimum: 1 }
                                 file: { type: string, format: binary }
             responses:
-                '200':
-                    description: 'The page is kept.'
+                '200': { $ref: '#/components/responses/UploadPageKept' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2666,8 +2646,7 @@ paths:
                             properties:
                                 file: { type: string, format: binary }
             responses:
-                '200':
-                    description: 'The original is kept.'
+                '200': { $ref: '#/components/responses/UploadOriginalKept' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2729,8 +2708,7 @@ paths:
                                         description: An end of their own; send this or hours.,
                                     }
             responses:
-                '200':
-                    description: 'The share with its new end.'
+                '200': { $ref: '#/components/responses/VaultShareExtended' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2797,8 +2775,7 @@ paths:
                 - { $ref: '#/components/parameters/Limit' }
                 - { $ref: '#/components/parameters/Cursor' }
             responses:
-                '200':
-                    description: 'One page of patients.'
+                '200': { $ref: '#/components/responses/SharedPeople' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2812,12 +2789,14 @@ paths:
                 - bearer: []
             parameters:
                 - { $ref: '#/components/parameters/Id' }
+                - { $ref: '#/components/parameters/Limit' }
+                - { $ref: '#/components/parameters/Cursor' }
             responses:
-                '200':
-                    description: 'The papers.'
+                '200': { $ref: '#/components/responses/SharedItems' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
     /doctor/shared-with-me/{id}/items/{itemId}:
         get:
             operationId: getSharedItem
@@ -2832,8 +2811,7 @@ paths:
                   required: true
                   schema: { type: string, format: uuid }
             responses:
-                '200':
-                    description: 'The paper.'
+                '200': { $ref: '#/components/responses/OpenSharedItem' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2887,14 +2865,20 @@ components:
             description: next_cursor of the page before.
             schema:
                 type: string
-        TitleSearch:
+        VaultSearch:
             name: X-Dorodi-Search
             in: header
-            description: >
-                A word of the title, 2 to 60 characters, as percent-encoded UTF-8. A header and never the address,
-                because a title is health data and an address is kept in logs. Send it again with each next page.
+            required: false
+            description: >-
+                A search word (the title of a paper, the name of a doctor), percent-encoded UTF-8, 2 to 60 characters after
+                decoding. It is never in the address, because it can name an illness. next_cursor and links.next do not carry
+                it: send the header again with every page, or the next page is one of the whole list. The answer does not
+                repeat it. A word that is too short, too long or cannot be decoded is a 422 on the field search, without the
+                word.
             schema:
                 type: string
+                minLength: 2
+                maxLength: 720
         TextLocale:
             name: locale
             in: query
@@ -3250,6 +3234,146 @@ components:
                                 type: array
                                 items:
                                     { $ref: '#/components/schemas/HiddenItem' }
+        VaultItems:
+            description: 'One page of papers, the newest first.'
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [data, meta, links]
+                        properties:
+                            data:
+                                type: array
+                                items:
+                                    { $ref: '#/components/schemas/VaultItem' }
+                            meta: { $ref: '#/components/schemas/CursorMeta' }
+                            links: { $ref: '#/components/schemas/CursorLinks' }
+        VaultPaper:
+            description: 'The paper; its ETag for the own side only. The own side gets VaultItemOwn, a caregiver or an adult with a family share gets VaultItem.'
+            headers:
+                ETag:
+                    description: 'The version to send back as If-Match. For the own side only: any other reader gets no such header, because it would tell them of a change.'
+                    schema:
+                        type: string
+            content:
+                application/json:
+                    schema:
+                        oneOf:
+                            - { $ref: '#/components/schemas/VaultItem' }
+                            - { $ref: '#/components/schemas/VaultItemOwn' }
+        VaultPaperChanged:
+            description: 'The changed paper, for the own side, which alone may change it.'
+            headers:
+                ETag:
+                    description: 'The new version to send back as If-Match.'
+                    schema:
+                        type: string
+            content:
+                application/json:
+                    schema: { $ref: '#/components/schemas/VaultItemOwn' }
+        VaultItemPages:
+            description: 'The pages of one paper as signed links, in reading order.'
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [data]
+                        properties:
+                            data:
+                                type: array
+                                items:
+                                    {
+                                        $ref: '#/components/schemas/VaultItemPage',
+                                    }
+        TimelineEntries:
+            description: 'One page of events, the newest first.'
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [data, meta, links]
+                        properties:
+                            data:
+                                type: array
+                                items:
+                                    {
+                                        $ref: '#/components/schemas/TimelineEntry',
+                                    }
+                            meta: { $ref: '#/components/schemas/CursorMeta' }
+                            links: { $ref: '#/components/schemas/CursorLinks' }
+        VaultShares:
+            description: 'The shares, one row for a paper and a doctor: the live ones by their end, the soonest first, then the ended ones, the newest end first. A new share answers with the rows it made.'
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [data]
+                        properties:
+                            data:
+                                type: array
+                                items:
+                                    { $ref: '#/components/schemas/VaultShare' }
+        VaultShareExtended:
+            description: 'The share with its new end and a new id: the old one was stopped in the same moment.'
+            content:
+                application/json:
+                    schema: { $ref: '#/components/schemas/VaultShare' }
+        UploadOpened:
+            description: 'The open upload.'
+            content:
+                application/json:
+                    schema: { $ref: '#/components/schemas/UploadOpened' }
+        UploadPageKept:
+            description: 'The page is kept.'
+            content:
+                application/json:
+                    schema: { $ref: '#/components/schemas/UploadPageKept' }
+        UploadOriginalKept:
+            description: 'The original PDF is kept.'
+            content:
+                application/json:
+                    schema: { $ref: '#/components/schemas/UploadOriginalKept' }
+        SharedPeople:
+            description: 'One page of patients with a live share to this doctor.'
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [data, meta, links]
+                        properties:
+                            data:
+                                type: array
+                                items:
+                                    {
+                                        $ref: '#/components/schemas/SharedPerson',
+                                    }
+                            meta: { $ref: '#/components/schemas/CursorMeta' }
+                            links: { $ref: '#/components/schemas/CursorLinks' }
+        SharedItems:
+            description: 'One page of the papers this patient shares with this doctor now.'
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [data, meta, links]
+                        properties:
+                            data:
+                                type: array
+                                items:
+                                    { $ref: '#/components/schemas/SharedItem' }
+                            meta: { $ref: '#/components/schemas/CursorMeta' }
+                            links: { $ref: '#/components/schemas/CursorLinks' }
+        OpenSharedItem:
+            description: 'One shared paper with signed links to its pages.'
+            content:
+                application/json:
+                    schema: { $ref: '#/components/schemas/OpenSharedItem' }
         HiddenItem:
             description: The hidden item.
             content:
@@ -3938,6 +4062,359 @@ components:
                         expires_at:
                             { type: [string, 'null'], format: date-time }
                         downloads_left: { type: integer }
+        VaultItem:
+            description: >-
+                A paper in the health records of a person, for every reader of the patient app (VaultItemResource): each row
+                of a list, and one opened paper for a caregiver or an adult with a family share. It comes with no ETag, because
+                the version tells of a change and only the own side may change a paper. A paper that is hidden from the
+                reader, and for these two one that was not made by an upload, is left out of the list and a 404 when asked
+                for. Order of the list: occurred_on, then id, the newest first. The names map one to one to FHIR
+                DocumentReference, named with each field. A doctor gets SharedItem and OpenSharedItem instead.
+            type: object
+            additionalProperties: false
+            required: [id, kind, title, occurred_on, page_count]
+            properties:
+                id:
+                    description: 'The address of the paper, and its name in a share. Who: every reader. FHIR identifier.'
+                    type: string
+                    format: uuid
+                kind:
+                    description: 'What the paper is. Who: every reader. FHIR type.'
+                    type: string
+                    enum:
+                        [
+                            report,
+                            image,
+                            prescription,
+                            consult_note,
+                            lab_result,
+                            discharge,
+                            other,
+                        ]
+                title:
+                    description: 'What the person called it. Who: every reader. FHIR description.'
+                    type: string
+                occurred_on:
+                    description: 'The day on the paper. Who: every reader. FHIR context.period.start.'
+                    type: string
+                    format: date
+                page_count:
+                    description: 'How many pictures. Who: every reader. FHIR: the number of content entries.'
+                    type: integer
+                pages:
+                    description: 'The pictures as signed links; only when one paper is asked for or was just added, never in a list. Who: every reader. FHIR content.attachment.'
+                    type: array
+                    items: { $ref: '#/components/schemas/VaultItemPage' }
+                may_download:
+                    description: 'Whether the app shows Download; only when one paper is asked for or was just added. Who: every reader; false for an adult with a family share. Not in FHIR.'
+                    type: boolean
+        VaultItemOwn:
+            description: >-
+                One opened or just added paper, for the own side only: the person or a manager of their family. The ETag for
+                If-Match comes with this answer and with no other. A second POST of the same upload asks the right to the
+                paper again: hidden from the caller or deleted since is a 404.
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    id,
+                    kind,
+                    title,
+                    occurred_on,
+                    page_count,
+                    pages,
+                    may_download,
+                    source,
+                    uploaded_by,
+                    original,
+                    duplicate_of,
+                    hidden_rule_id,
+                ]
+            properties:
+                id:
+                    description: 'The address of the paper, and its name in a share. Who: the own side. FHIR identifier.'
+                    type: string
+                    format: uuid
+                kind:
+                    description: 'What the paper is. Who: the own side. FHIR type.'
+                    type: string
+                    enum:
+                        [
+                            report,
+                            image,
+                            prescription,
+                            consult_note,
+                            lab_result,
+                            discharge,
+                            other,
+                        ]
+                title:
+                    description: 'What the person called it. Who: the own side. FHIR description.'
+                    type: string
+                occurred_on:
+                    description: 'The day on the paper. Who: the own side. FHIR context.period.start.'
+                    type: string
+                    format: date
+                page_count:
+                    description: 'How many pictures. Who: the own side. FHIR: the number of content entries.'
+                    type: integer
+                pages:
+                    description: 'The pictures as signed links. Who: the own side. FHIR content.attachment.'
+                    type: array
+                    items: { $ref: '#/components/schemas/VaultItemPage' }
+                may_download:
+                    description: 'Always true here. Who: the own side. Not in FHIR.'
+                    type: boolean
+                source:
+                    description: 'Only an upload can be edited or deleted. Who: the own side. FHIR author, when it is not a person.'
+                    type: string
+                    enum: [upload, consult, system, partner_lab, ocr]
+                uploaded_by:
+                    description: 'The display name, null when no display-name resolver has a name for that login, never a masked phone. Who: the own side. FHIR author.'
+                    type: [string, 'null']
+                original:
+                    description: 'The kept original PDF, null when the paper was not added as one. Who: the own side. FHIR content.attachment.'
+                    type: [object, 'null']
+                    additionalProperties: false
+                    required: [url]
+                    properties:
+                        url:
+                            description: 'A signed link, null when the original was not kept. Who: the own side. FHIR content.attachment.url.'
+                            type: [string, 'null']
+                duplicate_of:
+                    description: 'Another paper with the same first page, or null. Who: the own side. Not in FHIR.'
+                    type: [object, 'null']
+                    additionalProperties: false
+                    required: [id, title]
+                    properties:
+                        id:
+                            description: 'The other paper. Who: the own side.'
+                            type: string
+                            format: uuid
+                        title:
+                            description: 'Its title. Who: the own side.'
+                            type: string
+                hidden_rule_id:
+                    description: 'The rule that hides it from everyone but the own side (Show again names it), or null. Who: the own side. Not in FHIR.'
+                    type: [string, 'null']
+                    format: uuid
+        VaultItemPage:
+            description: One picture of a paper, for the patient app and for a doctor.
+            type: object
+            additionalProperties: false
+            required: [page, width, height, url]
+            properties:
+                page:
+                    description: 'Its place, from 1. Who: every reader.'
+                    type: integer
+                width:
+                    description: 'In pixels, to keep its place while it loads. Who: every reader.'
+                    type: integer
+                height:
+                    description: 'In pixels. Who: every reader.'
+                    type: integer
+                url:
+                    description: 'A signed link that lives files.url_minutes. Who: every reader. FHIR content.attachment.url.'
+                    type: string
+        VaultShare:
+            description: >-
+                One paper shared with one doctor (ShareResource). For the own side only: every other reader gets a 404. Order:
+                live shares by ends_at, the soonest first; ended ones by ended_at, the newest first.
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    id,
+                    doctor_name,
+                    doctor_number,
+                    item_title,
+                    shared_by,
+                    started_at,
+                    ends_at,
+                ]
+            properties:
+                id:
+                    description: 'Extend and stop name it. Who: the own side.'
+                    type: string
+                    format: uuid
+                doctor_name:
+                    description: 'With the title in front, null when that doctor is gone. Who: the own side.'
+                    type: [string, 'null']
+                doctor_number:
+                    description: 'The register number, tells two doctors of one name apart; null when that doctor is gone. Who: the own side.'
+                    type: [string, 'null']
+                item_title:
+                    description: 'Null when the paper was deleted since or cannot be named. Who: the own side.'
+                    type: [string, 'null']
+                shared_by:
+                    description: 'The display name of who shared, null when that person is gone, never a masked phone. Who: the own side.'
+                    type: [string, 'null']
+                started_at:
+                    description: 'The first day, also of a share that was extended. Who: the own side.'
+                    type: string
+                    format: date-time
+                ends_at:
+                    description: 'The end as it was given. Who: the own side.'
+                    type: string
+                    format: date-time
+                ended_at:
+                    description: 'The real end, the stop or the last moment; absent while the share is live. Who: the own side.'
+                    type: string
+                    format: date-time
+        TimelineEntry:
+            description: >-
+                One event of the timeline. Order: the time of the event, then id, the newest first. An event that the reader may not see is left out without a word.
+            type: object
+            additionalProperties: false
+            required: [kind, title, occurred_on, item_id]
+            properties:
+                kind:
+                    description: 'The icon and its word; an upload of any kind is a report. Who: every reader, each event by the scope it needs.'
+                    type: string
+                    enum:
+                        [
+                            consult,
+                            prescription,
+                            report,
+                            lab_order,
+                            observation,
+                            vaccination,
+                            note,
+                        ]
+                title:
+                    description: 'The title of the paper or a fixed word, never free text of a doctor. Who: every reader.'
+                    type: string
+                occurred_on:
+                    description: 'The day in Dhaka. Who: every reader.'
+                    type: string
+                    format: date
+                item_id:
+                    description: 'The paper it opens, null for an event that is not a paper. Who: every reader.'
+                    type: [string, 'null']
+                    format: uuid
+        UploadOpened:
+            description: An open upload, for the login that opened it and nobody else.
+            type: object
+            additionalProperties: false
+            required: [id, target_bytes]
+            properties:
+                id:
+                    description: 'The pages, the original PDF, giving up and the new paper name it. Who: the login that opened it.'
+                    type: string
+                    format: uuid
+                target_bytes:
+                    description: 'The largest page this upload takes; it stays the same until the upload ends. Who: the login that opened it.'
+                    type: integer
+        UploadPageKept:
+            description: 'One page has arrived; the same answer for a first and a second POST. Nothing about the stored file.'
+            type: object
+            additionalProperties: false
+            required: [page]
+            properties:
+                page:
+                    description: 'Its place, as it was sent. Who: the login that opened the upload.'
+                    type: integer
+        UploadOriginalKept:
+            description: >-
+                The original PDF is kept; the same answer for a first and a second POST. One that was not kept is a refusal
+                (pdf_not_kept). No id, no size and no link, because a caregiver never gets the original back.
+            type: object
+            additionalProperties: false
+            required: [kept]
+            properties:
+                kept:
+                    description: 'Always true. Who: the login that opened the upload.'
+                    type: boolean
+                    enum: [true]
+        SharedPerson:
+            description: >-
+                One patient with a live share to this doctor. Order: ends_at, the soonest first, then id. The answers to a doctor have no field that may be absent or
+                null, so none of them differs because a paper was hidden or came from a PDF.
+            type: object
+            additionalProperties: false
+            required: [id, name, item_count, ends_at]
+            properties:
+                id:
+                    description: "The address of this patient's shared papers. Who: the doctor of the share."
+                    type: string
+                    format: uuid
+                name:
+                    description: 'The display name and nothing else about the person. Who: the doctor of the share.'
+                    type: string
+                item_count:
+                    description: 'How many papers this doctor can open now; no other is counted. Who: the doctor of the share.'
+                    type: integer
+                ends_at:
+                    description: 'The last end of these shares. Who: the doctor of the share.'
+                    type: string
+                    format: date-time
+        SharedItem:
+            description: 'One shared paper in the list for the doctor; nothing says that there are others. Order: occurred_on, then id, the newest first.'
+            type: object
+            additionalProperties: false
+            required: [id, kind, title, occurred_on, page_count]
+            properties:
+                id:
+                    description: 'The address of the paper. Who: the doctor of the share. FHIR identifier.'
+                    type: string
+                    format: uuid
+                kind:
+                    description: 'What the paper is. Who: the doctor of the share. FHIR type.'
+                    type: string
+                    enum:
+                        [
+                            report,
+                            image,
+                            prescription,
+                            consult_note,
+                            lab_result,
+                            discharge,
+                            other,
+                        ]
+                title:
+                    description: 'Which paper to open. Who: the doctor of the share. FHIR description.'
+                    type: string
+                occurred_on:
+                    description: 'How old the paper is. Who: the doctor of the share. FHIR context.period.start.'
+                    type: string
+                    format: date
+                page_count:
+                    description: 'How many pictures. Who: the doctor of the share.'
+                    type: integer
+        OpenSharedItem:
+            description: One shared paper, opened by the doctor. Pictures only.
+            type: object
+            additionalProperties: false
+            required: [id, kind, title, occurred_on, pages]
+            properties:
+                id:
+                    description: 'The address of the paper. Who: the doctor of the share. FHIR identifier.'
+                    type: string
+                    format: uuid
+                kind:
+                    description: 'What the paper is. Who: the doctor of the share. FHIR type.'
+                    type: string
+                    enum:
+                        [
+                            report,
+                            image,
+                            prescription,
+                            consult_note,
+                            lab_result,
+                            discharge,
+                            other,
+                        ]
+                title:
+                    description: 'Which paper to open. Who: the doctor of the share. FHIR description.'
+                    type: string
+                occurred_on:
+                    description: 'How old the paper is. Who: the doctor of the share. FHIR context.period.start.'
+                    type: string
+                    format: date
+                pages:
+                    description: 'The pictures as signed links. Who: the doctor of the share. FHIR content.attachment.'
+                    type: array
+                    items: { $ref: '#/components/schemas/VaultItemPage' }
         Problem:
             description: RFC 9457 problem details (spec/05 1.4), code from lang/json/auth_errors.
             type: object

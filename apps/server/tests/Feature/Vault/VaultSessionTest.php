@@ -19,3 +19,16 @@ it('keeps no title, date or kind of a paper after a refused change', function ()
     expect(session('_old_input'))->toBe(['version' => 'v1'])
         ->and(json_encode(session()->all()))->not->toContain('HIV');
 });
+
+it('keeps no search word after a refused search, should a builder ever merge it into the request (props review R2, N2)', function (): void {
+    Route::get('vault-session-probe', function (): array {
+        request()->merge(['search' => 'HIV']);
+
+        return request()->validate(['search' => 'min:20']);
+    })->middleware('web');
+
+    $this->get('vault-session-probe')->assertSessionHasErrors('search');
+
+    expect(session('_old_input'))->toBeEmpty()
+        ->and(json_encode(session('_old_input')))->not->toContain('HIV');
+});
