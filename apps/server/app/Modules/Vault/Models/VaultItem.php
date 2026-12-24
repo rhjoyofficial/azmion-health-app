@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * One document in a person's health record vault (spec/02 vault_items, FR-VLT-02, 04, 06; FHIR DocumentReference).
- * person_id (Accounts), file_id (Core files), consult_id (Calls), prescription_version_id (Prescriptions) and
+ * person_id (Accounts), file_id and original_file_id (Core files), consult_id (Calls), prescription_version_id (Prescriptions) and
  * service_order_id (WP-05) point at other modules: uuid attributes, not relations (module rule).
  * Plain model: no business rule here; the module's Actions own the rules.
  */
@@ -36,6 +36,7 @@ final class VaultItem extends Model
         return [
             'occurred_on' => 'immutable_date',
             'deleted_at' => 'immutable_datetime',
+            'purged_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
@@ -45,6 +46,12 @@ final class VaultItem extends Model
     public function uploader(): BelongsTo
     {
         return $this->belongsTo(User::class, 'uploaded_by');
+    }
+
+    /** @return HasMany<VaultItemPage, $this> The stored pictures, in reading order. */
+    public function pages(): HasMany
+    {
+        return $this->hasMany(VaultItemPage::class, 'vault_item_id')->orderBy('page_no');
     }
 
     /** @return HasMany<Observation, $this> */
