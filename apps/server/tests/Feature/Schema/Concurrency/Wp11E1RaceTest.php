@@ -8,6 +8,7 @@ use App\Core\Http\StaleWrite;
 use App\Core\Time\DhakaTime;
 use App\Core\Time\TestClock;
 use App\Models\User;
+use App\Modules\Doctors\Actions\Review\TakeWorkAway;
 use App\Modules\Doctors\Actions\Roster\AddShiftMember;
 use App\Modules\Doctors\Actions\Roster\CopyRosterWeek;
 use App\Modules\Doctors\Actions\Roster\PublishShift;
@@ -25,11 +26,13 @@ use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Doctors\Models\DutyShiftMember;
 use App\Modules\Doctors\Support\DoctorsOnDuty;
 use App\Modules\Doctors\Support\DutyAvailabilityPort;
+use App\Modules\Foundation\Models\UserRole;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Database\Seeders\Foundation\PermissionCatalogueSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\CalendarFixtures;
+use Tests\Support\ReviewFixtures;
 use Tests\Support\RosterFixtures;
 
 /*
@@ -397,6 +400,27 @@ it('a doctor is taken off the shift while going on duty: the seat is gone or end
         ->and($left?->availability)->toBe($removeFirst ? null : 'off')
         ->and($left?->checked_out_at !== null)->toBe(! $removeFirst);
 })->with(WP11E1R_LEVELS)->with(['taken off first' => true, 'the switch first' => false]);
+
+it('the two last duty doctors of a shift go at the same moment: operations are told once', function (string $level, bool $takenOff): void {
+    [$one, $other, $shift] = wp11e1r_committed(function (): array {
+        UserRole::factory()->code('OPS')->create(['user_id' => $this->ops->id]);
+        ReviewFixtures::templates('staff.duty_seat_empty');
+        [$one, $other] = [RosterFixtures::doctor(['DUT'], 'One'), RosterFixtures::doctor(['DUT'], 'Other')];
+
+        return [$one, $other, RosterFixtures::live($this->boss, [$one, $other], '2027-01-19 08:00', '2027-01-19 12:00')];
+    });
+    $version = wp11e1r_version($shift);
+    $suspend = fn (Doctor $doctor) => DB::transaction(function () use ($doctor): void {
+        DB::table('doctors')->where('id', $doctor->id)->update(['status' => 'suspended', 'is_bookable' => false]);
+        app(TakeWorkAway::class)->handle($doctor->id, 'suspended', true);
+    }, 3);
+    $answer = wp11e1r_race($level, fn () => $suspend($one), fn () => $takenOff
+        ? app(RemoveShiftMember::class)->handle(RosterFixtures::login($this->boss), $shift, RosterFixtures::seat($shift, $other), $version, 'Ill')
+        : $suspend($other));
+
+    expect($answer)->toBe(['waited' => true, 'value' => null, 'error' => null])
+        ->and(wp11e1r_on(fn (): int => DB::table('notifications')->where('user_id', $this->ops->id)->where('template_key', 'staff.duty_seat_empty')->count()))->toBe(1);
+})->with(WP11E1R_LEVELS)->with(['both suspended' => false, 'one suspended, one taken off by the supervisor' => true]);
 
 it('two copies of one week at the same time: every shift once', function (string $level): void {
     $copy = fn (): int => app(CopyRosterWeek::class)->handle($this->ops, '2027-01-11', '2027-01-18', 'Same again')['made'];
