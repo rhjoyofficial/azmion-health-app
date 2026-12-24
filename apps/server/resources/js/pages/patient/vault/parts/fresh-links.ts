@@ -5,8 +5,16 @@
 import { router } from '@inertiajs/react';
 import type { Page } from '@inertiajs/core';
 import { useEffect, useRef, useState } from 'react';
+import type { VaultItemPageProps } from '@/types/vault-pages';
 
-type Links = 'pages' | 'own';
+/**
+ * What one answer must bring together. `own` holds the version of the paper: with the old name beside a new
+ * version, a save would write the old words over the new ones and the server could not refuse it.
+ */
+const together = {
+    pages: ['pages'],
+    own: ['own', 'title', 'kind', 'occurredOn'],
+} satisfies Record<string, (keyof VaultItemPageProps)[]>;
 
 export function useFreshLinks(
     /** The props with the links: a new object means new links. */
@@ -24,14 +32,14 @@ export function useFreshLinks(
     }, [links]);
 
     const refresh = (
-        only: Links,
+        only: keyof typeof together,
         then?: (page: Page) => void,
         /** The request is over, however it ended. */
         ended?: () => void,
     ) => {
         setFailed(false);
         router.reload({
-            only: [only],
+            only: together[only],
             onStart: () => setBusy(true),
             onFinish: () => {
                 setBusy(false);

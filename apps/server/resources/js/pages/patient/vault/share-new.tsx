@@ -17,7 +17,6 @@ import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { Checkbox } from '@/kit/forms/checkbox';
 import { FieldError } from '@/kit/forms/form-field';
-import { formatDateTime } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import type {
     ShareableDoctorRow,
@@ -26,8 +25,10 @@ import type {
 } from '@/types/vault-pages';
 import { DoctorSearch } from './parts/doctor-search';
 import { VaultFrame } from './parts/frame';
+import { useMoment } from './parts/moment';
 import { usePaperLine } from './parts/paper';
 import { ShareEndField, endOf, noEnd, useEndProblem } from './parts/share-end';
+import { leaveSharedWord } from './parts/shared-word';
 
 const ALLOWED = { filters: [], sorts: [] };
 const HOUR = 60 * 60 * 1000;
@@ -35,11 +36,12 @@ const HOUR = 60 * 60 * 1000;
 type Problems = { papers?: string; doctor?: string; end?: string };
 
 export default function VaultShareNew(props: VaultShareNewPageProps) {
-    const { t, digits } = useI18n();
+    const { t } = useI18n();
     const { chosen, maxItems } = props;
     const run = usePlainRun();
     const errors = usePageErrors();
     const paperLine = usePaperLine();
+    const moment = useMoment();
     const endProblem = useEndProblem();
     const list = useCursorList<ShareableItemRow>('items', props.items, ALLOWED);
     const [papers, setPapers] = useState<ShareableItemRow[]>(
@@ -101,6 +103,12 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
                 },
             },
             {
+                onSuccess: ({ component }) => {
+                    // Another page (sign in again) says nothing about the papers.
+                    if (component === 'patient/vault/shares') {
+                        leaveSharedWord();
+                    }
+                },
                 // The words of a refusal stand in the form or at the top of the page.
                 onError: () => setEndsAt(null),
                 onFinish: () => setBusy(false),
@@ -244,7 +252,7 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
                         ? t('vault_pages.share.confirm_body', {
                               doctor: doctor.name,
                               number: doctor.bmdcNumber,
-                              date: formatDateTime(endsAt, { digits }),
+                              date: moment(endsAt),
                           })
                         : undefined
                 }

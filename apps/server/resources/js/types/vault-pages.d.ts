@@ -241,7 +241,8 @@ export type VaultItemOwnSide = {
 
 /**
  * GET /app/people/{person}/vault/items/{item}. A paper that is hidden from the reader, or deleted, is a 404. For fresh links
- * the page reloads `pages` alone; for the original PDF the own side reloads `own`.
+ * the page reloads `pages` alone; for the original PDF the own side reloads `own` with title, kind and occurredOn: the
+ * version in `own` and the words it stands for come from one answer.
  */
 export type VaultItemPageProps = {
     /** Why: whose paper this is. Who: readers. Basis: D21. */

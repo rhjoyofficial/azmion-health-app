@@ -3,9 +3,10 @@
 // 30 days after its end. Own side only; everybody else gets a 404.
 import { Link } from '@inertiajs/react';
 import { CalendarClock, Share2 } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import {
     AccountCard,
+    useIntoView,
     usePlainRun,
     wrapButton,
 } from '@/kit/accounts/account-page';
@@ -14,7 +15,7 @@ import { Button } from '@/kit/actions/button';
 import { Alert } from '@/kit/feedback/alert';
 import { Sheet } from '@/kit/feedback/sheet';
 import { StateBlock } from '@/kit/feedback/state-block';
-import { formatDate, formatDateTime } from '@/kit/i18n/format';
+import { formatDate } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import type {
@@ -25,6 +26,7 @@ import type {
     VaultSharesPageProps,
 } from '@/types/vault-pages';
 import { VaultFrame } from './parts/frame';
+import { useMoment } from './parts/moment';
 import {
     ShareEndField,
     endChoices,
@@ -32,6 +34,7 @@ import {
     noEnd,
     useEndProblem,
 } from './parts/share-end';
+import { takeSharedWord } from './parts/shared-word';
 
 function DoctorName({
     name,
@@ -70,7 +73,8 @@ function ExtendForm({
     onDone: () => void;
     onRefused: () => void;
 }) {
-    const { t, digits } = useI18n();
+    const { t } = useI18n();
+    const moment = useMoment();
     const run = usePlainRun();
     const problemOf = useEndProblem();
     const [end, setEnd] = useState(noEnd);
@@ -117,7 +121,7 @@ function ExtendForm({
         >
             <p className="text-body text-text-secondary">
                 {t('vault_pages.shares.until', {
-                    date: formatDateTime(endsAt, { digits }),
+                    date: moment(endsAt),
                 })}
             </p>
             {possible ? (
@@ -162,6 +166,7 @@ function LiveShare({
     onExtend: (paper: LiveSharePaper) => void;
 }) {
     const { t, digits } = useI18n();
+    const moment = useMoment();
     const id = useId();
 
     return (
@@ -169,7 +174,7 @@ function LiveShare({
             <DoctorName name={row.doctorName} number={row.doctorNumber} />
             <p className="text-body text-text-primary">
                 {t('vault_pages.shares.until', {
-                    date: formatDateTime(row.endsAt, { digits }),
+                    date: moment(row.endsAt),
                 })}
             </p>
             <ul
@@ -241,7 +246,8 @@ function LiveShare({
 }
 
 function EndedShare({ row }: { row: EndedShareRow }) {
-    const { t, digits } = useI18n();
+    const { t } = useI18n();
+    const moment = useMoment();
 
     return (
         <li className="flex min-w-0 flex-col gap-1 border-t border-border-default pt-4 first:border-t-0 first:pt-0">
@@ -265,8 +271,8 @@ function EndedShare({ row }: { row: EndedShareRow }) {
             ) : null}
             <p className="text-caption-regular text-text-secondary">
                 {t('vault_pages.shares.from_to', {
-                    start: formatDateTime(row.startedAt, { digits }),
-                    end: formatDateTime(row.endedAt, { digits }),
+                    start: moment(row.startedAt),
+                    end: moment(row.endedAt),
                 })}
             </p>
         </li>
@@ -277,7 +283,11 @@ export default function VaultShares(props: VaultSharesPageProps) {
     const { t } = useI18n();
     const run = usePlainRun();
     const [stopping, setStopping] = useState<string | null>(null);
-    const [done, setDone] = useState<'stopped' | 'extended' | null>(null);
+    const [done, setDone] = useState<'shared' | 'stopped' | 'extended' | null>(
+        null,
+    );
+    const donePlace = useIntoView(done);
+    useEffect(() => takeSharedWord(() => setDone('shared')), []);
     const [extending, setExtending] = useState<{
         paper: LiveSharePaper;
         endsAt: string;
@@ -311,11 +321,13 @@ export default function VaultShares(props: VaultSharesPageProps) {
                 </Link>
             </Button>
             {done ? (
-                <Alert
-                    tone="success"
-                    announce
-                    title={t(`vault_pages.shares.${done}`)}
-                />
+                <div ref={donePlace}>
+                    <Alert
+                        tone="success"
+                        announce
+                        title={t(`vault_pages.shares.${done}`)}
+                    />
+                </div>
             ) : null}
             <section className="flex flex-col gap-3">
                 <h2 className="text-h2 text-text-primary">

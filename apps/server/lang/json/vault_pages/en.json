@@ -120,6 +120,7 @@
     "vault_pages.shares.longest": "This share already has the longest time.",
     "vault_pages.shares.stop": "Stop sharing",
     "vault_pages.shares.stop_all": "Stop everything for this doctor",
+    "vault_pages.shares.shared": "The papers are shared.",
     "vault_pages.shares.stopped": "The sharing has stopped.",
     "vault_pages.shares.extended": "The share has a new end.",
     "vault_pages.shares.ended": "Ended in the last 30 days",

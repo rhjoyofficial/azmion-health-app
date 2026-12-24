@@ -6,9 +6,9 @@ import { todayInDhaka } from '@/kit/forms/calendar';
 import { DateInput } from '@/kit/forms/date-input';
 import { FormField } from '@/kit/forms/form-field';
 import { RadioGroup } from '@/kit/forms/radio-group';
-import { formatDateTime } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { ShareWindow } from '@/types/vault-pages';
+import { useMoment } from './moment';
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -94,7 +94,8 @@ export function ShareEndField({
     onChange: (value: ShareEnd) => void;
     error?: string;
 }) {
-    const { t, digits } = useI18n();
+    const { t } = useI18n();
+    const moment = useMoment();
     // The choices stay as they were when the form was opened, not one by one while it is read.
     const [{ hours, days }] = useState(() => endChoices(shareWindow, after));
     const chosen = endOf(value);
@@ -153,7 +154,7 @@ export function ShareEndField({
             <p role="status" className="text-body text-text-primary">
                 {chosen
                     ? t('vault_pages.end.ends', {
-                          date: formatDateTime(chosen.at, { digits }),
+                          date: moment(chosen.at),
                       })
                     : ''}
             </p>
