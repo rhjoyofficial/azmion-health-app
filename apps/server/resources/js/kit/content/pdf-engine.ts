@@ -1,6 +1,7 @@
 // The drawing part of the PDF viewer (plan-WP-11 R13) and of the upload of a patient (plan-WP-18 decision 7,
-// lib/pdf-pages.ts): the only way to open somebody's PDF. Only this file and pdf-letters.ts beside it know pdf.js. It is
-// loaded when a document is opened, never with a page: both callers import it on demand.
+// lib/pdf-pages.ts): the only way to open somebody's PDF. Only this file and, beside it, pdf-letters.ts and
+// pdf-reader.ts (the worker) know pdf.js. It is loaded when a document is opened, never with a page: both callers
+// import it on demand.
 //
 // The bytes come from strangers. What keeps them harmless:
 // - pdf.js reads them in a worker of our own build, one worker per document, ended with it. There is no
@@ -20,7 +21,6 @@ import {
     getDocument,
 } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { DocumentInitParameters } from 'pdfjs-dist/types/src/display/api';
-import PdfReader from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker';
 import {
     VISIBLE,
     isOrders,
@@ -29,6 +29,7 @@ import {
     watchLetters,
 } from './pdf-letters';
 import type { Orders, Pen } from './pdf-letters';
+import PdfReader from './pdf-reader?worker';
 
 /** `letters` comes only from a caller that asked for `onlyCertainLetters`. */
 export type PdfProblem = 'locked' | 'too_many_pages' | 'broken' | 'letters';
@@ -334,7 +335,10 @@ function watchForHoles(port: Worker) {
     port.addEventListener('message', ({ data }: MessageEvent) => {
         const { action, stream, streamId, data: sent, chunk } = data ?? {};
 
-        if (stream === STREAM_ERROR) {
+        if (data?.isLoss === true) {
+            // From pdf-reader.ts, which hears it as a warning without a page.
+            isDocumentLost = true;
+        } else if (stream === STREAM_ERROR) {
             lose(pageOfStream.get(streamId));
         } else if (action === 'obj' && sent?.[2] === 'Image' && !sent[3]) {
             lose(pageOfProxy.get(sent[1]));
@@ -443,7 +447,8 @@ export async function openPdf(
     // The package's own types say that a port is always empty; its code and its documents take a Worker.
     const worker = new PDFWorker({
         port,
-        verbosity: VerbosityLevel.ERRORS,
+        // How loud the worker is: pdf-reader.ts needs its warnings. The page itself stays quiet, see below.
+        verbosity: VerbosityLevel.WARNINGS,
     } as unknown as ConstructorParameters<typeof PDFWorker>[0]);
     const options: DocumentInitParameters = {
         data: bytes,
