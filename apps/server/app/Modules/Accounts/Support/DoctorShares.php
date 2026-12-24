@@ -95,22 +95,52 @@ final class DoctorShares
         return $this->list($personId, 'over_at <= ? AND over_at > ?', [$now, $now->subDays(self::ENDED_DAYS)], 'over_at DESC, shown.id');
     }
 
+    /**
+     * What has become of the share that had this id: the live share of the same doctor and item, or the last one that ended,
+     * however long ago; null when this person never had such a share. "Extend" gives a share a new id, and a page that is still
+     * open holds the old one.
+     */
+    public function standing(string $personId, string $grantId): ?DoctorShare
+    {
+        $asked = self::asked($personId, $grantId);
+
+        return $asked === null ? null : $this->list(
+            $personId,
+            'shown.grantee_id = ? AND shown.scope = ? AND shown.item_id IS NOT DISTINCT FROM ?',
+            [$asked->grantee_id, $asked->scope, $asked->item_id],
+            'over_at DESC, shown.id DESC',
+        )[0] ?? null;
+    }
+
+    /**
+     * Ends whatever is live of the doctor and item of the share that had this id: a stop from an old page is a stop.
+     *
+     * @return int|null how many; null when this person never had such a share
+     */
+    public function endStanding(string $personId, string $grantId, ?string $reason = null): ?int
+    {
+        $asked = self::asked($personId, $grantId);
+
+        return $asked === null ? null
+            : $this->end($personId, ['grantee_id' => $asked->grantee_id, 'scope' => $asked->scope, 'item_id' => $asked->item_id], $reason);
+    }
+
     /** Ends every live share of one item. @return int how many */
     public function endOfItem(string $personId, string $itemId, ?string $reason = null): int
     {
-        return $this->end($personId, 'item_id', $itemId, $reason);
+        return Str::isUuid($itemId) ? $this->end($personId, ['item_id' => $itemId], $reason) : 0;
     }
 
     /** Ends every live share with one doctor, whatever was shared. @return int how many */
     public function endOfDoctor(string $personId, string $doctorId, ?string $reason = null): int
     {
-        return $this->end($personId, 'grantee_id', $doctorId, $reason);
+        return Str::isUuid($doctorId) ? $this->end($personId, ['grantee_id' => $doctorId], $reason) : 0;
     }
 
     /** Ends one live share (DoctorShare::$id); false when this person has no such share. */
     public function endOne(string $personId, string $grantId, ?string $reason = null): bool
     {
-        return $this->end($personId, 'id', $grantId, $reason) === 1;
+        return Str::isUuid($grantId) && $this->end($personId, ['id' => $grantId], $reason) === 1;
     }
 
     /** The access-log row of a page that lists what a person shared: its subject is the person, whose model only we may hold. */
@@ -119,14 +149,26 @@ final class DoctorShares
         $this->log->log($personId, Person::query()->select('id')->findOrFail($personId), $basis);
     }
 
-    /** One that starts later counts too: a stop leaves nothing that opens by itself. One that has run out stays as it ended. */
-    private function end(string $personId, string $column, string $id, ?string $reason): int
+    /** The doctor share of this person that has or had this id, live or over. */
+    private static function asked(string $personId, string $grantId): ?AccessGrant
     {
-        if (! Str::isUuid($personId) || ! Str::isUuid($id)) {
+        return Str::isUuid($personId) && Str::isUuid($grantId)
+            ? AccessGrant::query()->where('person_id', $personId)->where('source', 'doctor_share')->whereKey($grantId)->first()
+            : null;
+    }
+
+    /**
+     * One that starts later counts too: a stop leaves nothing that opens by itself. One that has run out stays as it ended.
+     *
+     * @param  array<string, string|null>  $which  columns and their values
+     */
+    private function end(string $personId, array $which, ?string $reason): int
+    {
+        if (! Str::isUuid($personId)) {
             return 0;
         }
 
-        return DB::transaction(fn (): int => AccessGrant::query()->where('person_id', $personId)->where('source', 'doctor_share')->where($column, $id)
+        return DB::transaction(fn (): int => AccessGrant::query()->where('person_id', $personId)->where('source', 'doctor_share')->where($which)
             ->whereNull('revoked_at')->where('valid_until', '>', $this->clock->now()->format(self::TIME))->orderBy('id')->get()
             ->filter(fn (AccessGrant $grant): bool => $this->revoke->handle(null, $grant, $reason))->count());
     }
@@ -154,12 +196,12 @@ final class DoctorShares
      * and the newest row speaks for the run. So the row that "Extend" replaced is never shown as ended, and the list never
      * says that a doctor saw a paper for a shorter time than they did.
      *
-     * @param  literal-string  $which  a condition on over_at, the real end
-     * @param  list<CarbonImmutable>  $times  its values
+     * @param  literal-string  $which  a condition on over_at, the real end, or on a column of `shown`
+     * @param  list<CarbonImmutable|string|null>  $values  its values
      * @param  literal-string  $order
      * @return list<DoctorShare>
      */
-    private function list(string $personId, string $which, array $times, string $order): array
+    private function list(string $personId, string $which, array $values, string $order): array
     {
         if (! Str::isUuid($personId)) {
             return [];
@@ -186,7 +228,7 @@ final class DoctorShares
             LEFT JOIN doctors d ON d.id = shown.grantee_id
             LEFT JOIN persons by_person ON by_person.user_id = shown.granted_by AND {$present}
             WHERE {$which} ORDER BY {$order}
-            SQL, [$personId, ...array_map(fn (CarbonImmutable $time): string => $time->format(self::TIME), $times)]);
+            SQL, [$personId, ...array_map(fn (CarbonImmutable|string|null $value): ?string => $value instanceof CarbonImmutable ? $value->format(self::TIME) : $value, $values)]);
 
         $now = $this->clock->now();
         $time = fn (string $at): CarbonImmutable => CarbonImmutable::parse($at)->utc();

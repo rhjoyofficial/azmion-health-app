@@ -9,7 +9,8 @@ namespace App\Modules\Vault\Contracts;
  * App\Core\Directory\PublicDoctorDirectory, whose default knows no doctor. Until WP-10 or WP-11 binds this contract to
  * it, TableDoctorDirectory answers from the table `doctors`.
  *
- * Only an approved doctor is ever in an answer, and sample doctors only while sample mode is on.
+ * Only an approved doctor is ever in an answer. While sample mode is on these are the sample doctors and no real one, while it
+ * is off the real ones and no sample: a sample paper never goes to a real doctor.
  */
 interface ShareableDoctors
 {

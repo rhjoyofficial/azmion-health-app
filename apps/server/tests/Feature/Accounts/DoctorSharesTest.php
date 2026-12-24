@@ -180,6 +180,61 @@ it('ends one share by its id once, and only a doctor share of this person', func
         ->and($this->shares->endOne($this->person->id, $grant->id))->toBeFalse();
 });
 
+it('knows a share under an id it had before: the live share of the same doctor and paper, or the last one that ended', function (): void {
+    $paper = strtolower((string) Str::uuid7());
+    $first = dshShare($this->doctor, $paper);
+    dshShare($this->doctor);
+    dshShare(Doctor::factory()->create(), $paper);
+    $replace = function (AccessGrant $old) use ($paper): AccessGrant {
+        $this->clock->advance('1 day');
+        app(RevokeAccess::class)->handle($this->user, $old, 'extended');
+
+        return dshShare($this->doctor, $paper);
+    };
+    $second = $replace($first);
+    $third = $replace($second);
+    [$adult, $stranger] = PeopleFixtures::patient('Other One');
+    $elsewhere = dshShare($this->doctor, $paper, person: $stranger, by: $adult);
+    $family = AccessGrant::factory()->create(['person_id' => $this->person->id, 'grantee_id' => $adult->id, 'granted_by' => $this->user->id]);
+    $standing = fn (string $id): ?DoctorShare => $this->shares->standing($this->person->id, $id);
+
+    foreach ([$first->id, strtoupper($second->id), $third->id] as $id) {
+        expect($standing($id)?->id)->toBe($third->id)->and($standing($id)?->endedAt)->toBeNull();
+    }
+    foreach ([$elsewhere->id, $family->id, (string) Str::uuid7(), 'not-an-id'] as $id) {
+        expect($standing($id))->toBeNull();
+    }
+
+    // Long after its end too: longer than "My shares" shows it.
+    $this->shares->endOne($this->person->id, $third->id);
+    $overAt = $this->clock->now();
+    $this->clock->advance('40 days');
+    expect($standing($first->id)?->id)->toBe($third->id)
+        ->and($standing($first->id)?->endedAt?->equalTo($overAt))->toBeTrue();
+});
+
+it('ends by an id the share had before whatever is live of the same doctor and paper, and nothing else', function (): void {
+    $paper = strtolower((string) Str::uuid7());
+    $old = dshShare($this->doctor, $paper);
+    $this->clock->advance('1 day');
+    app(RevokeAccess::class)->handle($this->user, $old, 'extended');
+    $live = dshShare($this->doctor, $paper);
+    $otherPaper = dshShare($this->doctor);
+    $otherDoctor = dshShare(Doctor::factory()->create(), $paper);
+    $whole = AccessGrant::factory()->doctorShare()->create(['person_id' => $this->person->id, 'grantee_id' => $this->doctor->id, 'granted_by' => $this->user->id, 'valid_from' => $this->clock->now(), 'valid_until' => $this->clock->now()->addDays(3)]);
+    [$adult, $stranger] = PeopleFixtures::patient('Other One');
+    $elsewhere = dshShare($this->doctor, $paper, person: $stranger, by: $adult);
+
+    expect($this->shares->endStanding($this->person->id, $elsewhere->id))->toBeNull()
+        ->and($this->shares->endStanding($this->person->id, 'not-an-id'))->toBeNull()
+        ->and($this->shares->endStanding($this->person->id, $old->id, 'stopped'))->toBe(1)
+        ->and(array_map(dshIsLive(...), [$live, $otherPaper, $otherDoctor, $whole, $elsewhere]))->toBe([false, true, true, true, true])
+        ->and($this->shares->endStanding($this->person->id, $old->id, 'stopped'))->toBe(0)
+        // A share that is not of one paper is a share of its own.
+        ->and($this->shares->endStanding($this->person->id, $whole->id))->toBe(1)
+        ->and(array_map(dshIsLive(...), [$otherPaper, $otherDoctor, $whole]))->toBe([true, true, false]);
+});
+
 it('keeps the microseconds of the end, so a share stopped in its first second does not end before it began', function (): void {
     $this->clock->advance('400 milliseconds');
     $grant = dshShare($this->doctor);
