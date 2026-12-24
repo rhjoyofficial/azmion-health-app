@@ -13,7 +13,7 @@ use Tests\Support\VaultPagesContract;
 /* "My shares" (plan-WP-18 decision 41): what doctors can open now, and what ended in the last 30 days, for the own side only. */
 
 beforeEach(function (): void {
-    $this->clock = VaultFixtures::boot();
+    $this->clock = ShareFixtures::boot();
     [$this->user, $this->person] = PeopleFixtures::patient('Rahima Begum');
     [, $this->doctorId] = VaultFixtures::doctor();
     ShareFixtures::named($this->doctorId, 'Farhana Haque', ['title' => 'Prof. Dr.', 'bmdc_number' => 'SAMPLE-1001']);

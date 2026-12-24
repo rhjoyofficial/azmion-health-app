@@ -21,7 +21,7 @@ use Tests\Support\VaultPagesContract;
  */
 
 beforeEach(function (): void {
-    $this->clock = VaultFixtures::boot();
+    $this->clock = ShareFixtures::boot();
     [$this->user, $this->person] = PeopleFixtures::patient('Rahima Begum');
     [$this->doctor, $this->doctorId] = VaultFixtures::doctor();
     $this->item = ShareFixtures::pictured($this->person, $this->user, 'Blood test');

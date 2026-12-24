@@ -19,7 +19,7 @@ use Tests\Support\VaultFixtures;
  */
 
 beforeEach(function (): void {
-    $this->clock = VaultFixtures::boot();
+    $this->clock = ShareFixtures::boot();
     [$this->user, $this->person] = PeopleFixtures::patient('Rahima Begum');
     [$this->doctor, $this->doctorId] = VaultFixtures::doctor();
     $this->item = VaultFixtures::item($this->person);

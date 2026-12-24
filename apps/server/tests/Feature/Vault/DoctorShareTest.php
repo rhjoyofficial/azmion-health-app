@@ -31,7 +31,7 @@ use Tests\Support\VaultFixtures;
  */
 
 beforeEach(function (): void {
-    $this->clock = VaultFixtures::boot();
+    $this->clock = ShareFixtures::boot();
     [$this->user, $this->person] = PeopleFixtures::patient('Rahima Begum');
     $this->item = VaultFixtures::item($this->person, ['title' => 'Blood test of March']);
     [$this->doctor, $this->doctorId] = VaultFixtures::doctor();
@@ -272,7 +272,8 @@ it('shares once for one key of the app, however often it is sent', function (): 
     $first = ShareFixtures::app($this->user, 'POST', '/me/shares', $body, $key)->assertCreated()->json('data');
     $again = ShareFixtures::app($this->user, 'POST', '/me/shares', $body, $key)->assertCreated()->json('data');
 
-    expect($again)->toBe($first)->and(ShareFixtures::noticed('vault.share.started'))->toHaveCount(1);
+    // The kept answer comes back with its fields in another order.
+    expect($again)->toEqual($first)->and(ShareFixtures::noticed('vault.share.started'))->toHaveCount(1);
 });
 
 it('keeps nothing of a refused form in the session', function (): void {

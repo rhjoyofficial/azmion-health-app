@@ -16,7 +16,7 @@ use Tests\Support\VaultPagesContract;
 /* The form of a share (plan-WP-18 decisions 39 and 40): the papers and the doctors that can be chosen, and the private search word. */
 
 beforeEach(function (): void {
-    $this->clock = VaultFixtures::boot();
+    $this->clock = ShareFixtures::boot();
     [$this->user, $this->person] = PeopleFixtures::patient('Rahima Begum');
     [$this->doctor, $this->doctorId] = VaultFixtures::doctor();
     ShareFixtures::named($this->doctorId, 'Farhana Haque', ['title' => 'Dr.', 'bmdc_number' => 'SAMPLE-1001']);
@@ -100,10 +100,11 @@ it('finds a name however its letters were typed: য় as one sign or as two', 
 });
 
 it('offers no doctor who is not approved, whose login is not active or who is not of this mode', function (Closure $change): void {
-    expect(sftNames('Farhana'))->toHaveCount(1);
+    $found = fn (): int => count(app(ShareableDoctors::class)->search('Farhana', 20));
+    expect($found())->toBe(1);
     $change->call($this);
 
-    expect(sftNames('Farhana'))->toBe([])
+    expect($found())->toBe(0)
         ->and(app(ShareableDoctors::class)->find($this->doctorId))->toBeNull();
 })->with([
     'applied' => [fn () => ShareFixtures::named($this->doctorId, 'Farhana Haque', ['status' => 'applied', 'is_bookable' => false])],

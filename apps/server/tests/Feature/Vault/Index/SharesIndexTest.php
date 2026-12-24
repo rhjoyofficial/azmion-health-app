@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Vault\Contracts\ShareableDoctors;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\IndexPlan;
@@ -15,7 +16,7 @@ use Tests\Support\VaultFixtures;
  */
 
 beforeEach(function (): void {
-    VaultFixtures::boot();
+    ShareFixtures::boot();
     [$this->user, $this->person] = PeopleFixtures::patient();
     [$this->doctor, $this->doctorId] = VaultFixtures::doctor();
     $this->item = VaultFixtures::item($this->person);
@@ -64,6 +65,8 @@ it('reads the papers of the share form from the index of the list', function ():
 });
 
 it('finds a doctor by a part of the name from the word index', function (): void {
+    // With a handful of doctors any way is as good: enough of them, so that the planner has a reason to choose.
+    Doctor::factory()->count(300)->create(['full_name' => 'Karim Ali']);
     $plan = sixPlan('/ilike/i', fn () => app(ShareableDoctors::class)->search('Farhana', 20));
 
     expect($plan)->toContain('doctors_full_name_trgm_index');

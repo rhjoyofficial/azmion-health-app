@@ -7,6 +7,7 @@ namespace Tests\Support;
 use App\Core\Files\FileStore;
 use App\Core\Files\ObjectPath;
 use App\Core\Notify\Models\Notification;
+use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\DoctorShare;
@@ -22,6 +23,14 @@ use Illuminate\Testing\TestResponse;
 /** What the share tests of the vault do on the website, on the console and in the two apps (WP-18a, shares). */
 final class ShareFixtures
 {
+    /** As VaultFixtures::boot(). The React pages of the shares are built by another group: here their props are what counts. */
+    public static function boot(): TestClock
+    {
+        test()->withoutVite();
+
+        return VaultFixtures::boot();
+    }
+
     /** The address of "My shares" of this person, or of something below it. */
     public static function url(Person $person, string $below = ''): string
     {
