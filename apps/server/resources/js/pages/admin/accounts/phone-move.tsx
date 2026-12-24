@@ -780,6 +780,7 @@ export default function PhoneMove({
                 reasonRequired={{
                     ...REASON,
                     label: t('admin_common.reason.label'),
+                    hint: t('admin_common.reason.hint_no_name'),
                 }}
                 busy={busy !== null}
                 onConfirm={decide}

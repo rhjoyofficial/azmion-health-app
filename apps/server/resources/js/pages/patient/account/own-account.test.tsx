@@ -31,6 +31,7 @@ function pageWith(problem: { code: string } | null): Page {
 const props: OwnAccountPageProps = {
     person: { personId: 'p4', name: 'Farid Ahmed' },
     ownAccountAge: 18,
+    waitDays: 0,
     pending: null,
     stepUp,
     problem: null,
@@ -47,6 +48,7 @@ const waiting: OwnAccountPageProps = {
         phoneMasked: '********432',
         startedBy: 'Karim Uddin',
         startedAt: '2026-12-20T04:00:00Z',
+        acceptFrom: null,
         expiresAt: '2026-12-27T04:00:00Z',
         cancelUrl: '/app/people/p4/own-account/i7',
     },

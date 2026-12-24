@@ -245,11 +245,13 @@ const changeLink = {
     },
 };
 const invitations = {
+    stay: null,
     invitations: [
         {
             invitationId: 'i1',
             kind: 'family_adult' as const,
             expiresAt: '2026-12-27T04:00:00Z',
+            acceptFrom: null,
             codeLength: null,
             documents: [],
             turnsOnTwoStep: false,
@@ -260,6 +262,7 @@ const invitations = {
             invitationId: 'i2',
             kind: 'family_adult' as const,
             expiresAt: '2026-12-27T04:00:00Z',
+            acceptFrom: null,
             codeLength: null,
             documents: [],
             turnsOnTwoStep: false,
@@ -492,6 +495,7 @@ const dialogs: Send[] = [
                     phoneMasked: '********432',
                     startedBy: 'Karim Uddin',
                     startedAt: '2026-12-20T04:00:00Z',
+                    acceptFrom: null,
                     expiresAt: '2026-12-27T04:00:00Z',
                     cancelUrl: '/app/people/p2/own-account/i7',
                 }}

@@ -75,6 +75,9 @@ declare(strict_types=1);
  *   stop a move of their account to another number.
  * - NEW by CR-28 (228 become 229): data_rights.deletion_wait_days (60, 14 to 90, class role): how long a person can come
  *   back after an accepted deletion. The floor of 14 stands in the database too (migration 003090).
+ * - NEW by plan-WP-08 decision 38 (229 become 230; lead, 23 Dec 2026): accounts.own_account_wait_days (3, 0 to 14, class
+ *   role): how long the other managers of a dependant may stop the hand-over of the record to an own account.
+ *
  *
  * Named departures of plan-WP-11 (decision 53; the last block of this file):
  * - NEW rate_limits.doctor_registration [10, 1440] per IP: the limiter of the public doctor sign-up (decision 5, R7);
@@ -650,6 +653,14 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Days an invitation to join a family group, to help as a caregiver or to move to an own login stays open (plan-WP-08).',
+    ],
+    [
+        'key' => 'accounts.own_account_wait_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 3,
+        'min' => 0, 'max' => 14, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
+        'description' => 'Days an own-account move waits before the young person can accept it, when another manager could object (plan-WP-08).',
     ],
     [
         'key' => 'accounts.patient_lookup_daily_alert', 'spec_row' => null, 'type' => 'int',

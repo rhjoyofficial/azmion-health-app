@@ -6,20 +6,27 @@ namespace App\Modules\Accounts\Http\Requests;
 
 use App\Core\Http\ProblemValidation;
 use App\Core\Time\DigitStyle;
+use App\Modules\Accounts\Support\AccountPages;
+use App\Modules\Accounts\Support\ReceivedInvitations;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /** Accepting an invitation (plan-WP-08 decision 14): six digits, Latin or Bangla, and the ticks of the kind that has a text. */
 final class AcceptInvitationRequest extends FormRequest
 {
     use ProblemValidation;
 
+    private ?string $kind = null;
+
     /** @return array<string, mixed> */
     public function rules(): array
     {
         return [
-            'code' => ['required', 'string', 'digits:6'],
+            // An own-account move has no code (decision 38); an id that is not this account's is the Action's 404, not a missing code.
+            'code' => [Rule::requiredIf(! in_array($this->kind(), [null, 'own_account'], true)), 'nullable', 'string', 'digits:6'],
             'ticks' => ['sometimes', 'nullable', 'array'],
             'versions' => ['sometimes', 'nullable', 'array'],
+            ShownLocale::FIELD => ShownLocale::withVersions(),
         ];
     }
 
@@ -29,6 +36,12 @@ final class AcceptInvitationRequest extends FormRequest
         if (is_string($code)) {
             $this->merge(['code' => trim(DigitStyle::Latin->apply($code))]);
         }
+    }
+
+    /** The kind of the invitation in the address, when it is to the number of this account. */
+    public function kind(): ?string
+    {
+        return $this->kind ??= app(ReceivedInvitations::class)->kindOf(AccountPages::user($this), strtolower((string) $this->route('invitation')));
     }
 
     public function code(): string

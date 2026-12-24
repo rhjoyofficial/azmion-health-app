@@ -6,6 +6,7 @@ namespace App\Modules\Accounts\Http\Requests;
 
 use App\Modules\Accounts\Actions\ConsentStatus;
 use Closure;
+use Illuminate\Http\Request;
 
 /**
  * The field `shownLocale`: the language of the sign-up texts the page or the app showed, sent back beside `versions`
@@ -25,5 +26,24 @@ final class ShownLocale
                 $fail('validation.in')->translate();
             }
         }];
+    }
+
+    /**
+     * For a form that carries a consent only sometimes, or on a text that is not one of the sign-up: whoever sends the
+     * version of a text says in which language it was read. A language without that text is the Action's refusal.
+     *
+     * @return list<mixed>
+     */
+    public static function withVersions(): array
+    {
+        return ['bail', 'nullable', 'required_with:versions', 'string', 'in:bn,en'];
+    }
+
+    /** What such a form sent; null when it carries no consent. */
+    public static function of(Request $request): ?string
+    {
+        $shown = $request->input(self::FIELD);
+
+        return is_string($shown) ? $shown : null;
     }
 }

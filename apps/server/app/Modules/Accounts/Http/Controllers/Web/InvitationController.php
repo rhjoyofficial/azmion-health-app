@@ -8,11 +8,14 @@ use App\Modules\Accounts\Actions\Family\InviteFamilyAdult;
 use App\Modules\Accounts\Actions\Invitations\AcceptInvitation;
 use App\Modules\Accounts\Actions\Invitations\CancelInvitation;
 use App\Modules\Accounts\Actions\Invitations\DeclineInvitation;
+use App\Modules\Accounts\Actions\Moves\AcceptOwnAccountMove;
 use App\Modules\Accounts\Http\Requests\AcceptInvitationRequest;
 use App\Modules\Accounts\Http\Requests\InviteAdultRequest;
+use App\Modules\Accounts\Http\Requests\ShownLocale;
 use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Accounts\Support\FamilyLists;
 use App\Modules\Accounts\Support\IssuedCode;
+use App\Modules\Accounts\Support\Moves\StayOffer;
 use App\Modules\Accounts\Support\ReceivedInvitations;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -58,13 +61,19 @@ final class InvitationController
     {
         return AccountPages::render('invitations', [
             'invitations' => $received->forPage(AccountPages::user($request)),
+            'stay' => StayOffer::of(AccountPages::user($request))?->forPage(),
             'actions' => ['back' => '/app/family'],
         ]);
     }
 
-    public function accept(AcceptInvitationRequest $request, AcceptInvitation $accept): RedirectResponse
+    public function accept(AcceptInvitationRequest $request, AcceptInvitation $accept, AcceptOwnAccountMove $move): RedirectResponse
     {
-        $invitation = $accept->handle(AccountPages::user($request), strtolower((string) $request->route('invitation')), $request->code(), $request->ticks(), $request->versions());
+        if ($request->kind() === 'own_account') {
+            $move->handle(AccountPages::user($request), strtolower((string) $request->route('invitation')), $request->ticks(), $request->versions(), (string) ShownLocale::of($request));
+
+            return redirect()->to('/app/family/stay', 303);
+        }
+        $invitation = $accept->handle(AccountPages::user($request), strtolower((string) $request->route('invitation')), $request->code(), $request->ticks(), $request->versions(), shownLocale: ShownLocale::of($request));
 
         return redirect()->to($invitation->kind === 'caregiver' ? '/app/caregivers' : '/app/family', 303);
     }

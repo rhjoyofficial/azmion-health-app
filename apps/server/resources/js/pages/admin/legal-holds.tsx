@@ -339,6 +339,7 @@ export default function LegalHolds({ holds, actions }: LegalHoldsPageProps) {
                 reasonRequired={{
                     ...RELEASE_REASON,
                     label: t('admin_common.reason.label'),
+                    hint: t('admin_common.reason.hint_no_name'),
                 }}
                 busy={busy}
                 onConfirm={release}

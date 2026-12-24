@@ -54,6 +54,115 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/HealthReport'
+    /meta/app-config:
+        get:
+            operationId: appConfig
+            summary: What every app reads before sign-in - brand, languages, versions, public switches.
+            tags: [Public]
+            security: []
+            responses:
+                '200':
+                    description: The settings.
+                    headers:
+                        ETag:
+                            description: Send it back as If-None-Match; the same body then answers 304.
+                            schema:
+                                type: string
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/AppConfig'
+                '304':
+                    description: The app already holds this body.
+                '429': { $ref: '#/components/responses/Problem' }
+    /cms/pages/{slug}:
+        get:
+            operationId: publicPage
+            summary: A live page of the website - page, FAQ, legal text or service.
+            tags: [Public]
+            security: []
+            parameters:
+                - name: slug
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+                      pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+                - $ref: '#/components/parameters/TextLocale'
+            responses:
+                '200':
+                    description: The page.
+                    headers:
+                        ETag:
+                            description: Send it back as If-None-Match; the same body then answers 304.
+                            schema:
+                                type: string
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PublicText'
+                '304':
+                    description: The app already holds this body.
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /cms/posts:
+        get:
+            operationId: publicPosts
+            summary: The live posts of the website, newest first.
+            tags: [Public]
+            security: []
+            parameters:
+                - $ref: '#/components/parameters/TextLocale'
+                - $ref: '#/components/parameters/Cursor'
+                - $ref: '#/components/parameters/Limit'
+            responses:
+                '200':
+                    description: One page of posts.
+                    headers:
+                        ETag:
+                            description: Send it back as If-None-Match; the same body then answers 304.
+                            schema:
+                                type: string
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PublicPosts'
+                '304':
+                    description: The app already holds this body.
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /cms/posts/{slug}:
+        get:
+            operationId: publicPost
+            summary: A live post of the website.
+            tags: [Public]
+            security: []
+            parameters:
+                - name: slug
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+                      pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+                - $ref: '#/components/parameters/TextLocale'
+            responses:
+                '200':
+                    description: The post.
+                    headers:
+                        ETag:
+                            description: Send it back as If-None-Match; the same body then answers 304.
+                            schema:
+                                type: string
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PublicText'
+                '304':
+                    description: The app already holds this body.
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
     /auth/otp/request:
         post:
             operationId: requestCode
@@ -646,7 +755,7 @@ paths:
         post:
             operationId: moveToOwnAccount
             summary: Step-up. A family manager invites a dependant at the own-account age to take over the own record.
-            description: 'Problems: step_up_required (403), cooloff_active (409), own_account_move_refused (409).'
+            description: 'Problems: step_up_required (403), cooloff_active (409), own_account_move_refused (409), already_invited (409), invite_self (422).'
             tags: [Profiles]
             security: [{ bearer: [] }]
             parameters:
@@ -667,11 +776,1333 @@ paths:
                                 phone: { type: string }
                                 confirmed: { type: boolean, enum: [true] }
             responses:
-                '201': { description: The invitation is sent. }
+                '201':
+                    description: The invitation is sent. accept_from is null when it can be accepted at once.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                required:
+                                    [id, phone_masked, accept_from, expires_at]
+                                properties:
+                                    id: { type: string, format: uuid }
+                                    phone_masked: { type: string }
+                                    accept_from:
+                                        {
+                                            type: [string, 'null'],
+                                            format: date-time,
+                                        }
+                                    expires_at:
+                                        { type: string, format: date-time }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
                 '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /me:
+        get:
+            operationId: getMe
+            summary: The signed-in account with the own profile.
+            description: The ETag is the version of the own profile.
+            tags: [Me]
+            security:
+                - bearer: []
+            responses:
+                '200': { $ref: '#/components/responses/Me' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+    /me/profile:
+        patch:
+            operationId: updateMyProfile
+            summary: Change the own profile.
+            description: 'Only the fields that are sent change. Problems: precondition_required (428, no If-Match), stale_write (412), field_not_allowed (422).'
+            tags: [Me]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/IfMatch' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            properties:
+                                name:
+                                    type: string
+                                    maxLength: 100
+                                birth_date:
+                                    type: string
+                                    format: date
+                                sex:
+                                    type: string
+                                    enum: [female, male, other]
+                                upazila_id:
+                                    type: string
+                                    format: uuid
+                                preferred_language:
+                                    type: string
+                                    enum: [bn, en]
+                                blood_group:
+                                    type: [string, 'null']
+                                    enum: [A+, A-, B+, B-, AB+, AB-, O+, O-]
+                                declaration:
+                                    description: The adult dependant agreed (needed at or over the own-account age).
+                                    type: boolean
+                                versions:
+                                    type: object
+                                    additionalProperties:
+                                        type: integer
+                                shownLocale:
+                                    { $ref: '#/components/schemas/ShownLocale' }
+            responses:
+                '200': { $ref: '#/components/responses/Profile' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '412': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '428': { $ref: '#/components/responses/Problem' }
+    /me/preferences:
+        patch:
+            operationId: updateMyPreferences
+            summary: 'Language, digits, large text and low data of the account.'
+            tags: [Me]
+            security:
+                - bearer: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            properties:
+                                locale:
+                                    type: string
+                                    enum: [bn, en]
+                                digits:
+                                    type: string
+                                    enum: [latin, bangla]
+                                large_text:
+                                    type: boolean
+                                low_data_mode:
+                                    type: boolean
+            responses:
+                '200':
+                    description: What the account keeps now; chosen names the ones the person picked.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required:
+                                    [
+                                        locale,
+                                        digits,
+                                        low_data_mode,
+                                        large_text,
+                                        chosen,
+                                    ]
+                                properties:
+                                    locale:
+                                        type: [string, 'null']
+                                    digits:
+                                        type: [string, 'null']
+                                    low_data_mode:
+                                        type: [boolean, 'null']
+                                    large_text:
+                                        type: [boolean, 'null']
+                                    chosen:
+                                        type: array
+                                        items:
+                                            type: string
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /me/access-log:
+        get:
+            operationId: getMyAccessLog
+            summary: Who opened my records.
+            tags: [Me]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Limit' }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200': { $ref: '#/components/responses/AccessLog' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /me/consents:
+        get:
+            operationId: getMyConsents
+            summary: 'My consents, the newest first.'
+            tags: [Consents]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Limit' }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200': { $ref: '#/components/responses/Consents' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+        post:
+            operationId: giveMyConsents
+            summary: Give the sign-up ticks again.
+            description: 'The problem consent_text_changed (409) means a newer text was published: read it again. Stays open while consent_required stands.'
+            tags: [Consents]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody: { $ref: '#/components/requestBodies/ConsentTicks' }
+            responses:
+                '201': { $ref: '#/components/responses/ConsentsWritten' }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /me/consents/{consentId}/withdraw:
+        post:
+            operationId: withdrawMyConsent
+            summary: Withdraw the sign-up tick this row is about.
+            description: 'The required tick asks a step-up and opens a deletion request; the optional one asks nothing. Problems: step_up_required (403), cooloff_active (409).'
+            tags: [Consents]
+            security:
+                - bearer: []
+            parameters:
+                - name: consentId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+                      format: uuid
+            responses:
+                '200': { $ref: '#/components/responses/Consent' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+    /me/data-requests:
+        get:
+            operationId: getMyDataRequests
+            summary: 'My data requests, the newest first.'
+            tags: [Data rights]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Limit' }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200': { $ref: '#/components/responses/DataRequests' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+        post:
+            operationId: makeMyDataRequest
+            summary: 'Ask for an export, a correction or a deletion of my data.'
+            description: '200 with the open request when one of that kind is open already. An export and a deletion ask a step-up. Problems: idempotency_key_required (400), step_up_required (403), cooloff_active (409).'
+            tags: [Data rights]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody: { $ref: '#/components/requestBodies/DataRequest' }
+            responses:
+                '200': { $ref: '#/components/responses/DataRequest' }
+                '201': { $ref: '#/components/responses/DataRequest' }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /me/data-requests/{id}/cancel:
+        post:
+            operationId: cancelMyDataRequest
+            summary: Stop a data request I made.
+            description: 'Problems: data_request_closed (409).'
+            tags: [Data rights]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            responses:
+                '200': { $ref: '#/components/responses/DataRequest' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+    /me/data-requests/{id}/download:
+        get:
+            operationId: downloadMyExport
+            summary: 'Step-up. The export itself, a zip file.'
+            description: 'Problems: step_up_required (403), cooloff_active (409), export_not_ready (409). A file that is gone answers a problem too.'
+            tags: [Data rights]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            responses:
+                '200':
+                    description: The zip file. There is no link to it.
+                    content:
+                        application/zip:
+                            schema:
+                                type: string
+                                format: binary
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '410': { $ref: '#/components/responses/Problem' }
+    /me/phone-change-requests/{id}/object:
+        post:
+            operationId: objectToNumberMove
+            summary: Stop a move of my account to another number.
+            description: 'No step-up: it protects the account.'
+            tags: [Lost number]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            responses:
+                '204':
+                    description: Stopped.
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+    /profiles:
+        get:
+            operationId: getProfiles
+            summary: 'The people I may act for: me first, then by name.'
+            tags: [Profiles]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Limit' }
+                - { $ref: '#/components/parameters/Page' }
+            responses:
+                '200': { $ref: '#/components/responses/Profiles' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+        post:
+            operationId: addDependant
+            summary: Add a dependant with the consent I give for them.
+            description: 'Without family_id a first family is made with them. Problems: consent_tick_required (422), declaration_required (422), consent_text_changed (409), family_full (409).'
+            tags: [Profiles]
+            security:
+                - bearer: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required:
+                                [
+                                    name,
+                                    birth_date,
+                                    sex,
+                                    upazila_id,
+                                    preferred_language,
+                                    relationship,
+                                    ticks,
+                                    versions,
+                                    shownLocale,
+                                ]
+                            properties:
+                                name:
+                                    type: string
+                                    maxLength: 100
+                                birth_date:
+                                    type: string
+                                    format: date
+                                sex:
+                                    type: string
+                                    enum: [female, male, other]
+                                upazila_id:
+                                    type: string
+                                    format: uuid
+                                preferred_language:
+                                    type: string
+                                    enum: [bn, en]
+                                blood_group:
+                                    type: [string, 'null']
+                                    enum: [A+, A-, B+, B-, AB+, AB-, O+, O-]
+                                relationship:
+                                    {
+                                        $ref: '#/components/schemas/Relationship',
+                                    }
+                                ticks:
+                                    type: object
+                                    additionalProperties:
+                                        type: boolean
+                                versions:
+                                    type: object
+                                    additionalProperties:
+                                        type: integer
+                                shownLocale:
+                                    { $ref: '#/components/schemas/ShownLocale' }
+                                declaration:
+                                    description: The adult dependant agreed (needed at or over the own-account age).
+                                    type: boolean
+                                family_id:
+                                    type: [string, 'null']
+                                    format: uuid
+            responses:
+                '201': { $ref: '#/components/responses/AddedProfile' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /profiles/{id}:
+        get:
+            operationId: getProfile
+            summary: 'One profile, only the fields the caller may read.'
+            tags: [Profiles]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            responses:
+                '200': { $ref: '#/components/responses/Profile' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+        patch:
+            operationId: updateProfile
+            summary: Change the profile of a person I manage or act for.
+            description: 'Problems: precondition_required (428), stale_write (412), field_not_allowed (422), declaration_required (422), consent_text_changed (409).'
+            tags: [Profiles]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - { $ref: '#/components/parameters/IfMatch' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            properties:
+                                name:
+                                    type: string
+                                    maxLength: 100
+                                birth_date:
+                                    type: string
+                                    format: date
+                                sex:
+                                    type: string
+                                    enum: [female, male, other]
+                                upazila_id:
+                                    type: string
+                                    format: uuid
+                                preferred_language:
+                                    type: string
+                                    enum: [bn, en]
+                                blood_group:
+                                    type: [string, 'null']
+                                    enum: [A+, A-, B+, B-, AB+, AB-, O+, O-]
+                                declaration:
+                                    description: The adult dependant agreed (needed at or over the own-account age).
+                                    type: boolean
+                                versions:
+                                    type: object
+                                    additionalProperties:
+                                        type: integer
+                                shownLocale:
+                                    { $ref: '#/components/schemas/ShownLocale' }
+            responses:
+                '200': { $ref: '#/components/responses/Profile' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '412': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '428': { $ref: '#/components/responses/Problem' }
+        delete:
+            operationId: removeDependant
+            summary: Step-up. Remove a dependant from the family.
+            description: 'Problems: step_up_required (403), cooloff_active (409).'
+            tags: [Profiles]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            requestBody:
+                required: false
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            properties:
+                                reason:
+                                    type: [string, 'null']
+                                    enum:
+                                        [
+                                            added_by_mistake,
+                                            no_longer_managed,
+                                            other,
+                                        ]
+            responses:
+                '204':
+                    description: Removed; it can be undone for a while.
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /profiles/{id}/restore:
+        post:
+            operationId: restoreDependant
+            summary: Undo the removal of a dependant.
+            description: 'Problems: family_full (409).'
+            tags: [Profiles]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            responses:
+                '200':
+                    description: Back in the family.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [id, name]
+                                properties:
+                                    id:
+                                        type: string
+                                        format: uuid
+                                    name:
+                                        type: string
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+    /profiles/{id}/caregiver-links:
+        post:
+            operationId: inviteCaregiver
+            summary: Step-up. Invite a caregiver by phone number.
+            description: 'Problems: step_up_required (403), cooloff_active (409), invite_self (422), already_linked (409), consent_text_changed (409), too_many_attempts (429).'
+            tags: [Caregivers]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required:
+                                [
+                                    phone,
+                                    confirmed,
+                                    scopes,
+                                    end_preset_days,
+                                    versions,
+                                    shownLocale,
+                                ]
+                            properties:
+                                phone:
+                                    type: string
+                                confirmed:
+                                    type: boolean
+                                    enum: [true]
+                                scopes:
+                                    type: array
+                                    items:
+                                        type: string
+                                        enum:
+                                            [
+                                                profile,
+                                                bookings,
+                                                consults,
+                                                consult_on_behalf,
+                                                prescriptions,
+                                                vault_all,
+                                                payments,
+                                                recordings,
+                                                act_for,
+                                            ]
+                                end_preset_days:
+                                    type: [integer, 'null']
+                                versions:
+                                    type: object
+                                    additionalProperties:
+                                        type: integer
+                                shownLocale:
+                                    { $ref: '#/components/schemas/ShownLocale' }
+            responses:
+                '201': { $ref: '#/components/responses/IssuedInvitation' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /profiles/{id}/consents:
+        get:
+            operationId: getProfileConsents
+            summary: 'The consents of a person I manage, the newest first.'
+            tags: [Consents]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - { $ref: '#/components/parameters/Limit' }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200': { $ref: '#/components/responses/Consents' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+        post:
+            operationId: giveProfileConsents
+            summary: Give the sign-up ticks for a dependant.
+            description: 'The problem consent_text_changed (409) means a newer text was published: read it again.'
+            tags: [Consents]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody: { $ref: '#/components/requestBodies/ConsentTicks' }
+            responses:
+                '201': { $ref: '#/components/responses/ConsentsWritten' }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /profiles/{id}/consents/{consentId}/withdraw:
+        post:
+            operationId: withdrawProfileConsent
+            summary: Withdraw a sign-up tick of a dependant.
+            description: As for the own person.
+            tags: [Consents]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - name: consentId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+                      format: uuid
+            responses:
+                '200': { $ref: '#/components/responses/Consent' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+    /profiles/{id}/ai-listening:
+        put:
+            operationId: setAiListening
+            summary: 'Turn AI listening off or on, at once.'
+            description: 'No step-up. Problems: consent_text_changed (409).'
+            tags: [Consents]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [enabled]
+                            properties:
+                                enabled:
+                                    type: boolean
+            responses:
+                '200':
+                    description: What holds now.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [enabled]
+                                properties:
+                                    enabled:
+                                        type: boolean
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /profiles/{id}/sharing:
+        get:
+            operationId: getSharing
+            summary: Who sees what of this person.
+            description: The ETag is the version of the whole set.
+            tags: [Sharing]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            responses:
+                '200': { $ref: '#/components/responses/Sharing' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+        put:
+            operationId: setSharing
+            summary: Replace what the other adults of the family see.
+            description: 'To share more asks a step-up; to share less asks nothing. Problems: precondition_required (428), stale_write (412), step_up_required (403), cooloff_active (409).'
+            tags: [Sharing]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - { $ref: '#/components/parameters/IfMatch' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [grants]
+                            properties:
+                                grants:
+                                    description: User id of the adult to the scopes they get. An adult who is not named gets nothing.
+                                    type: object
+                                    additionalProperties:
+                                        type: array
+                                        items:
+                                            type: string
+                                            enum:
+                                                [
+                                                    profile,
+                                                    bookings,
+                                                    consults,
+                                                    consult_on_behalf,
+                                                    prescriptions,
+                                                    vault_all,
+                                                    payments,
+                                                    recordings,
+                                                    act_for,
+                                                ]
+            responses:
+                '200': { $ref: '#/components/responses/Sharing' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '412': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '428': { $ref: '#/components/responses/Problem' }
+    /profiles/{id}/hidden-items:
+        post:
+            operationId: hideItem
+            summary: 'Hide one item, from everyone or from one person.'
+            description: '200 when it was hidden already. No step-up.'
+            tags: [Sharing]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [item_type, item_id]
+                            properties:
+                                item_type:
+                                    type: string
+                                    enum:
+                                        [
+                                            vault_item,
+                                            prescription,
+                                            consult,
+                                            observation,
+                                        ]
+                                item_id:
+                                    type: string
+                                    format: uuid
+                                hidden_from_user_id:
+                                    type: [string, 'null']
+                                    format: uuid
+            responses:
+                '200': { $ref: '#/components/responses/HiddenItem' }
+                '201': { $ref: '#/components/responses/HiddenItem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /profiles/{id}/hidden-items/{hiddenId}:
+        delete:
+            operationId: showItemAgain
+            summary: Step-up. Show a hidden item again.
+            description: 'Problems: step_up_required (403), cooloff_active (409).'
+            tags: [Sharing]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - name: hiddenId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+                      format: uuid
+            responses:
+                '204':
+                    description: Shown again.
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+    /profiles/{id}/access-log:
+        get:
+            operationId: getProfileAccessLog
+            summary: Who opened the records of a person I manage.
+            tags: [Sharing]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - { $ref: '#/components/parameters/Limit' }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200': { $ref: '#/components/responses/AccessLog' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /profiles/{id}/data-requests:
+        get:
+            operationId: getProfileDataRequests
+            summary: The data requests for a person I manage.
+            tags: [Data rights]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - { $ref: '#/components/parameters/Limit' }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200': { $ref: '#/components/responses/DataRequests' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+        post:
+            operationId: makeProfileDataRequest
+            summary: 'Ask for an export, a correction or a deletion for a dependant.'
+            description: As for the own person.
+            tags: [Data rights]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody: { $ref: '#/components/requestBodies/DataRequest' }
+            responses:
+                '200': { $ref: '#/components/responses/DataRequest' }
+                '201': { $ref: '#/components/responses/DataRequest' }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /families:
+        post:
+            operationId: createFamily
+            summary: Make a family I hold.
+            description: 'Problems: already_holds_family (409).'
+            tags: [Family]
+            security:
+                - bearer: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [name]
+                            properties:
+                                name:
+                                    type: string
+            responses:
+                '201':
+                    description: The new family.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [id, name, max_members]
+                                properties:
+                                    id:
+                                        type: string
+                                        format: uuid
+                                    name:
+                                        type: string
+                                    max_members:
+                                        type: integer
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /families/mine:
+        get:
+            operationId: getMyFamilies
+            summary: 'The families I am an adult of, with their members.'
+            tags: [Family]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Limit' }
+                - { $ref: '#/components/parameters/Page' }
+            responses:
+                '200': { $ref: '#/components/responses/Families' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /families/{id}/members/{memberId}:
+        delete:
+            operationId: removeFamilyMember
+            summary: 'Leave the family (my own row) or, as the holder, remove another adult.'
+            description: 'Problems: last_adult_with_dependants (409), holder_must_transfer (409), deletion_waiting (409), own_account_move_waiting (409).'
+            tags: [Family]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - name: memberId
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+                      format: uuid
+            responses:
+                '204':
+                    description: Done.
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+    /families/{id}/holder:
+        post:
+            operationId: handFamilyOver
+            summary: Step-up. Make another adult the holder.
+            description: 'Problems: step_up_required (403), cooloff_active (409).'
+            tags: [Family]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [member_id]
+                            properties:
+                                member_id:
+                                    type: string
+                                    format: uuid
+            responses:
+                '200':
+                    description: The new holder.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [id, holder_member_id]
+                                properties:
+                                    id:
+                                        type: string
+                                        format: uuid
+                                    holder_member_id:
+                                        type: string
+                                        format: uuid
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /families/{id}/invitations:
+        post:
+            operationId: inviteAdult
+            summary: Step-up. Invite an adult into the family by phone number.
+            description: 'Problems: step_up_required (403), cooloff_active (409), invite_self (422), already_member (409), family_full (409), too_many_attempts (429).'
+            tags: [Family]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [phone, confirmed, relationship]
+                            properties:
+                                phone:
+                                    type: string
+                                confirmed:
+                                    type: boolean
+                                    enum: [true]
+                                relationship:
+                                    {
+                                        $ref: '#/components/schemas/Relationship',
+                                    }
+            responses:
+                '201': { $ref: '#/components/responses/IssuedInvitation' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /family-invitations/{id}/accept:
+        post:
+            operationId: acceptFamilyInvitation
+            summary: Join a family with the code its holder told me.
+            description: 'Problems: invite_code_wrong (422, left), invitation_void (409), invitation_ended (409), consent_tick_required (422), consent_text_changed (409).'
+            tags: [Family]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [code, ticks, versions, shownLocale]
+                            properties:
+                                code:
+                                    type: string
+                                    pattern: '^[0-9]{6}$'
+                                ticks:
+                                    type: object
+                                    additionalProperties:
+                                        type: boolean
+                                versions:
+                                    type: object
+                                    additionalProperties:
+                                        type: integer
+                                shownLocale:
+                                    { $ref: '#/components/schemas/ShownLocale' }
+            responses:
+                '200':
+                    description: Joined.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [id, status, family_id]
+                                properties:
+                                    id:
+                                        type: string
+                                        format: uuid
+                                    status:
+                                        type: string
+                                        enum: [accepted]
+                                    family_id:
+                                        type: string
+                                        format: uuid
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /family-invitations/{id}/decline:
+        post:
+            operationId: declineFamilyInvitation
+            summary: Say no to a family invitation.
+            description: 'Problems: invitation_ended (409).'
+            tags: [Family]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            responses:
+                '200':
+                    description: Declined.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [id, status]
+                                properties:
+                                    id:
+                                        type: string
+                                        format: uuid
+                                    status:
+                                        type: string
+                                        enum: [declined]
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+    /caregiver-links/{id}:
+        patch:
+            operationId: changeCaregiverLink
+            summary: 'Change what a caregiver may do, and until when.'
+            description: 'To give more, or a later end, asks a step-up; to give less asks nothing. Problems: step_up_required (403), cooloff_active (409).'
+            tags: [Caregivers]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [scopes]
+                            properties:
+                                scopes:
+                                    type: array
+                                    items:
+                                        type: string
+                                        enum:
+                                            [
+                                                profile,
+                                                bookings,
+                                                consults,
+                                                consult_on_behalf,
+                                                prescriptions,
+                                                vault_all,
+                                                payments,
+                                                recordings,
+                                                act_for,
+                                            ]
+                                end_preset_days:
+                                    type: [integer, 'null']
+            responses:
+                '200': { $ref: '#/components/responses/CaregiverLink' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+        delete:
+            operationId: endCaregiverLink
+            summary: 'End a caregiver link, from either side, at once.'
+            description: No step-up.
+            tags: [Caregivers]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            responses:
+                '204':
+                    description: Ended.
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+    /caregiver-links/{id}/accept:
+        post:
+            operationId: acceptCaregiverLink
+            summary: Become a caregiver with the code I was told.
+            description: 'The id is the one of the invitation. Problems: invite_code_wrong (422, left), invitation_void (409), invitation_ended (409), already_linked (409).'
+            tags: [Caregivers]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [code]
+                            properties:
+                                code:
+                                    type: string
+                                    pattern: '^[0-9]{6}$'
+            responses:
+                '200': { $ref: '#/components/responses/CaregiverLink' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /phone-change-requests/code:
+        post:
+            operationId: requestNumberMoveCode
+            summary: 'Lost number, step 1: a code to the new number.'
+            description: 'Public, limiter otp_send. Problems: phone_invalid (422), sms_unavailable (503).'
+            tags: [Lost number]
+            security: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [phone]
+                            properties:
+                                phone:
+                                    type: string
+            responses:
+                '202':
+                    description: Asked (the same answer for every phone).
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [sent, code_valid_minutes]
+                                properties:
+                                    sent:
+                                        type: boolean
+                                    code_valid_minutes:
+                                        type: integer
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+                '503': { $ref: '#/components/responses/Problem' }
+    /phone-change-requests/verify:
+        post:
+            operationId: verifyNumberMoveCode
+            summary: 'Lost number, step 2: the code of the new number.'
+            description: 'Public, limiter otp_verify. Problems: code_invalid (422).'
+            tags: [Lost number]
+            security: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [phone, code]
+                            properties:
+                                phone:
+                                    type: string
+                                code:
+                                    type: string
+                                    pattern: '^[0-9]{6}$'
+            responses:
+                '200':
+                    description: The ticket for the request.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [ticket, ticket_expires_at]
+                                properties:
+                                    ticket:
+                                        type: string
+                                    ticket_expires_at:
+                                        type: [string, 'null']
+                                        format: date-time
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /phone-change-requests:
+        post:
+            operationId: requestNumberMove
+            summary: 'Lost number, step 3: ask us to move the account.'
+            description: 'Public, limiter upload. Problems: ticket_invalid (422), evidence_refused (422).'
+            tags: [Lost number]
+            security: []
+            requestBody:
+                required: true
+                content:
+                    multipart/form-data:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required:
+                                [
+                                    ticket,
+                                    old_phone,
+                                    name,
+                                    birth_date,
+                                    evidence_kind,
+                                    evidence,
+                                ]
+                            properties:
+                                ticket:
+                                    type: string
+                                old_phone:
+                                    type: string
+                                name:
+                                    type: string
+                                    maxLength: 100
+                                birth_date:
+                                    type: string
+                                    format: date
+                                evidence_kind:
+                                    type: string
+                                    enum: [nid_photo, birth_certificate]
+                                evidence:
+                                    description: 'A photo, JPEG or PNG.'
+                                    type: string
+                                    format: binary
+            responses:
+                '202':
+                    description: Received (the same answer whether or not the old number has an account).
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [received, message]
+                                properties:
+                                    received:
+                                        type: boolean
+                                    message:
+                                        type: string
+                '409': { $ref: '#/components/responses/Problem' }
+                '413': { $ref: '#/components/responses/Problem' }
                 '422': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
     /admin/users/{id}/lock:
@@ -731,7 +2162,85 @@ components:
         bearer:
             type: http
             scheme: bearer
+    parameters:
+        Id:
+            name: id
+            in: path
+            required: true
+            schema:
+                type: string
+                format: uuid
+        IfMatch:
+            name: If-Match
+            in: header
+            required: true
+            description: The ETag of the last read.
+            schema:
+                type: string
+        IdempotencyKey:
+            name: Idempotency-Key
+            in: header
+            required: true
+            description: 'A new uuid for each request, the same one for a repeat.'
+            schema:
+                type: string
+                format: uuid
+        Limit:
+            name: limit
+            in: query
+            schema:
+                type: integer
+                minimum: 1
+        Page:
+            name: page
+            in: query
+            schema:
+                type: integer
+                minimum: 1
+        Cursor:
+            name: cursor
+            in: query
+            description: next_cursor of the page before.
+            schema:
+                type: string
+        TextLocale:
+            name: locale
+            in: query
+            description: The language of the text; without it the default language of patients.
+            schema:
+                type: string
+                enum: [bn, en]
     requestBodies:
+        ConsentTicks:
+            required: true
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [ticks, versions, shownLocale]
+                        properties:
+                            ticks: { $ref: '#/components/schemas/ConsentTicks' }
+                            versions:
+                                { $ref: '#/components/schemas/ConsentVersions' }
+                            shownLocale:
+                                { $ref: '#/components/schemas/ShownLocale' }
+        DataRequest:
+            required: true
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [type]
+                        properties:
+                            type:
+                                type: string
+                                enum: [export, correction, deletion]
+                            details:
+                                type: [string, 'null']
+                                maxLength: 1000
+                                description: What is wrong; needed for a correction.
         CodeVerify:
             required: true
             content:
@@ -784,11 +2293,308 @@ components:
             description: One data rights request.
             content:
                 application/json:
+                    schema: { $ref: '#/components/schemas/DataRequest' }
+        Me:
+            description: The account.
+            headers:
+                ETag:
+                    description: The version to send back as If-Match.
+                    schema:
+                        type: string
+            content:
+                application/json:
                     schema:
                         type: object
+                        additionalProperties: false
+                        required: [id, account_kind, roles, profile]
+                        properties:
+                            id:
+                                type: string
+                                format: uuid
+                            account_kind:
+                                type: string
+                                enum: [patient]
+                            roles:
+                                type: array
+                                items:
+                                    type: string
+                            profile: { $ref: '#/components/schemas/Profile' }
+        Profile:
+            description: The profile.
+            headers:
+                ETag:
+                    description: The version to send back as If-Match.
+                    schema:
+                        type: string
+            content:
+                application/json:
+                    schema: { $ref: '#/components/schemas/Profile' }
+        AddedProfile:
+            description: The new dependant and the family they are in.
+            headers:
+                ETag:
+                    description: The version to send back as If-Match.
+                    schema:
+                        type: string
+            content:
+                application/json:
+                    schema:
+                        allOf:
+                            - { $ref: '#/components/schemas/Profile' }
+                            - type: object
+                              required: [family_id]
+                              properties:
+                                  family_id:
+                                      type: string
+                                      format: uuid
+        Profiles:
+            description: 'The people, a page at a time.'
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [data, meta, links]
+                        properties:
+                            data:
+                                type: array
+                                items:
+                                    { $ref: '#/components/schemas/ProfileRow' }
+                            meta: { $ref: '#/components/schemas/PageMeta' }
+                            links: { $ref: '#/components/schemas/PageLinks' }
+        Families:
+            description: 'The families, a page at a time.'
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [data, meta, links]
+                        properties:
+                            data:
+                                type: array
+                                items: { $ref: '#/components/schemas/Family' }
+                            meta: { $ref: '#/components/schemas/PageMeta' }
+                            links: { $ref: '#/components/schemas/PageLinks' }
+        IssuedInvitation:
+            description: Sent. The SMS names nobody.
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [id, phone_masked, expires_at, code]
+                        properties:
+                            id:
+                                type: string
+                                format: uuid
+                            phone_masked:
+                                type: string
+                            expires_at:
+                                type: string
+                                format: date-time
+                            code:
+                                description: 'Shown once: the inviter tells it to the invited person.'
+                                type: string
+                                pattern: '^[0-9]{6}$'
+        CaregiverLink:
+            description: The link.
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [id, profile_id, status, scopes, valid_until]
+                        properties:
+                            id:
+                                type: string
+                                format: uuid
+                            profile_id:
+                                type: string
+                                format: uuid
+                            status:
+                                type: string
+                                enum: [active]
+                            scopes:
+                                type: array
+                                items:
+                                    type: string
+                                    enum:
+                                        [
+                                            profile,
+                                            bookings,
+                                            consults,
+                                            consult_on_behalf,
+                                            prescriptions,
+                                            vault_all,
+                                            payments,
+                                            recordings,
+                                            act_for,
+                                        ]
+                            valid_until:
+                                type: [string, 'null']
+                                format: date-time
+        Consent:
+            description: The row that holds now.
+            content:
+                application/json:
+                    schema: { $ref: '#/components/schemas/ConsentRow' }
+        ConsentsWritten:
+            description: The rows that were written.
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
                         required: [data]
                         properties:
-                            data: { $ref: '#/components/schemas/DataRequest' }
+                            data:
+                                type: array
+                                items:
+                                    { $ref: '#/components/schemas/ConsentRow' }
+        Consents:
+            description: 'The consents, by cursor.'
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [data, meta, links]
+                        properties:
+                            data:
+                                type: array
+                                items:
+                                    { $ref: '#/components/schemas/ConsentRow' }
+                            meta: { $ref: '#/components/schemas/CursorMeta' }
+                            links: { $ref: '#/components/schemas/CursorLinks' }
+        Sharing:
+            description: What is shared.
+            headers:
+                ETag:
+                    description: The version to send back as If-Match.
+                    schema:
+                        type: string
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [person_id, grantees, caregivers, hidden]
+                        properties:
+                            person_id:
+                                type: string
+                                format: uuid
+                            grantees:
+                                type: array
+                                items:
+                                    type: object
+                                    additionalProperties: false
+                                    required: [user_id, name, in_use, scopes]
+                                    properties:
+                                        user_id:
+                                            type: string
+                                            format: uuid
+                                        name:
+                                            type: string
+                                        in_use:
+                                            type: boolean
+                                        scopes:
+                                            type: array
+                                            items:
+                                                type: string
+                                                enum:
+                                                    [
+                                                        profile,
+                                                        bookings,
+                                                        consults,
+                                                        consult_on_behalf,
+                                                        prescriptions,
+                                                        vault_all,
+                                                        payments,
+                                                        recordings,
+                                                        act_for,
+                                                    ]
+                            caregivers:
+                                type: array
+                                items:
+                                    type: object
+                                    additionalProperties: false
+                                    required:
+                                        [
+                                            link_id,
+                                            name,
+                                            in_use,
+                                            scopes,
+                                            valid_until,
+                                        ]
+                                    properties:
+                                        link_id:
+                                            type: string
+                                            format: uuid
+                                        name:
+                                            type: string
+                                        in_use:
+                                            type: boolean
+                                        scopes:
+                                            type: array
+                                            items:
+                                                type: string
+                                                enum:
+                                                    [
+                                                        profile,
+                                                        bookings,
+                                                        consults,
+                                                        consult_on_behalf,
+                                                        prescriptions,
+                                                        vault_all,
+                                                        payments,
+                                                        recordings,
+                                                        act_for,
+                                                    ]
+                                        valid_until:
+                                            type: [string, 'null']
+                                            format: date-time
+                            hidden:
+                                type: array
+                                items:
+                                    { $ref: '#/components/schemas/HiddenItem' }
+        HiddenItem:
+            description: The hidden item.
+            content:
+                application/json:
+                    schema: { $ref: '#/components/schemas/HiddenItem' }
+        AccessLog:
+            description: 'Who looked, the newest first, by cursor.'
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [data, meta, links]
+                        properties:
+                            data:
+                                type: array
+                                items:
+                                    {
+                                        $ref: '#/components/schemas/AccessLogRow',
+                                    }
+                            meta: { $ref: '#/components/schemas/CursorMeta' }
+                            links: { $ref: '#/components/schemas/CursorLinks' }
+        DataRequests:
+            description: 'The requests, the newest first, by cursor.'
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [data, meta, links]
+                        properties:
+                            data:
+                                type: array
+                                items:
+                                    { $ref: '#/components/schemas/DataRequest' }
+                            meta: { $ref: '#/components/schemas/CursorMeta' }
+                            links: { $ref: '#/components/schemas/CursorLinks' }
         RecoveryCodes:
             description: Recovery codes, shown once.
             content:
@@ -805,6 +2611,581 @@ components:
                                         type: array
                                         items: { type: string }
     schemas:
+        AppConfig:
+            type: object
+            additionalProperties: false
+            required: [brand, lang, app, app_lock, switches]
+            properties:
+                brand:
+                    type: object
+                    additionalProperties: false
+                    required:
+                        [
+                            name_en,
+                            name_bn,
+                            logo_url,
+                            colour_tokens,
+                            support_phone,
+                            brand_version,
+                        ]
+                    properties:
+                        name_en: { type: string }
+                        name_bn: { type: string }
+                        logo_url: { type: [string, 'null'] }
+                        colour_tokens:
+                            description: Token name to colour, each #RRGGBB.
+                            type: object
+                            additionalProperties:
+                                { type: string, pattern: '^#[0-9A-Fa-f]{6}$' }
+                        support_phone: { type: string }
+                        brand_version: { type: integer }
+                lang:
+                    type: object
+                    additionalProperties: false
+                    required:
+                        [
+                            enabled,
+                            patient_default,
+                            staff_default,
+                            digits,
+                            number_grouping,
+                        ]
+                    properties:
+                        enabled:
+                            type: array
+                            items: { type: string, enum: [bn, en] }
+                        patient_default: { type: string, enum: [bn, en] }
+                        staff_default: { type: string, enum: [bn, en] }
+                        digits: { type: string, enum: [latin, bangla] }
+                        number_grouping:
+                            { type: string, enum: [lakh, international] }
+                app:
+                    type: object
+                    additionalProperties: false
+                    required: [min_version, latest]
+                    properties:
+                        min_version:
+                            description: App (patient, doctor), then platform (android, ios), to the lowest version allowed.
+                            type: object
+                            additionalProperties:
+                                type: object
+                                additionalProperties: { type: string }
+                        latest:
+                            description: App (patient_app, doctor_app), then platform (android, ios); empty while no version is stored.
+                            type: object
+                            additionalProperties:
+                                type: object
+                                additionalProperties:
+                                    type: object
+                                    additionalProperties: false
+                                    required:
+                                        [
+                                            latest_version,
+                                            min_supported_version,
+                                            store_url,
+                                        ]
+                                    properties:
+                                        latest_version: { type: string }
+                                        min_supported_version: { type: string }
+                                        store_url: { type: [string, 'null'] }
+                app_lock:
+                    type: object
+                    additionalProperties: false
+                    required: [background_seconds]
+                    properties:
+                        background_seconds: { type: integer }
+                switches:
+                    type: object
+                    additionalProperties: false
+                    required:
+                        [ai_indicator, reviews_ratings_enabled, videos_enabled]
+                    properties:
+                        ai_indicator: { type: boolean }
+                        reviews_ratings_enabled: { type: boolean }
+                        videos_enabled: { type: boolean }
+        PublicSpans:
+            description: Pieces of one text; only a piece with an address is a link.
+            type: array
+            items:
+                type: object
+                additionalProperties: false
+                required: [text]
+                properties:
+                    text: { type: string }
+                    marks:
+                        type: array
+                        items: { type: string, enum: [bold, italic] }
+                    href: { type: string }
+        PublicBlock:
+            oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [type, level, text]
+                  properties:
+                      type: { type: string, enum: [heading] }
+                      level: { type: integer, enum: [2, 3] }
+                      text: { type: string }
+                - type: object
+                  additionalProperties: false
+                  required: [type, spans]
+                  properties:
+                      type: { type: string, enum: [paragraph] }
+                      spans: { $ref: '#/components/schemas/PublicSpans' }
+                - type: object
+                  additionalProperties: false
+                  required: [type, ordered, items]
+                  properties:
+                      type: { type: string, enum: [list] }
+                      ordered: { type: boolean }
+                      items:
+                          {
+                              type: array,
+                              items:
+                                  { $ref: '#/components/schemas/PublicSpans' },
+                          }
+                - type: object
+                  additionalProperties: false
+                  required: [type, question, answer]
+                  properties:
+                      type: { type: string, enum: [faq] }
+                      question: { type: string }
+                      answer: { $ref: '#/components/schemas/PublicSpans' }
+                - type: object
+                  additionalProperties: false
+                  required: [type, tone, spans]
+                  properties:
+                      type: { type: string, enum: [callout] }
+                      tone: { type: string, enum: [info, warning] }
+                      spans: { $ref: '#/components/schemas/PublicSpans' }
+                - type: object
+                  additionalProperties: false
+                  required: [type, url, alt, caption]
+                  properties:
+                      type: { type: string, enum: [image] }
+                      url: { type: string }
+                      alt: { type: string }
+                      caption: { type: [string, 'null'] }
+                - type: object
+                  additionalProperties: false
+                  required: [type, label, href]
+                  properties:
+                      type: { type: string, enum: [button] }
+                      label: { type: string }
+                      href: { type: string }
+                - type: object
+                  additionalProperties: false
+                  required: [type]
+                  properties:
+                      type: { type: string, enum: [divider] }
+        PublicText:
+            description: A live text of the website. A legal text that is still a draft says so in `draft`.
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    kind,
+                    slug,
+                    locale,
+                    title,
+                    summary,
+                    blocks,
+                    seo,
+                    draft,
+                    live_at,
+                    changed_at,
+                ]
+            properties:
+                kind: { type: string, enum: [page, legal, faq, service, post] }
+                slug: { type: string }
+                locale: { type: string, enum: [bn, en] }
+                title: { type: string }
+                summary: { type: [string, 'null'] }
+                blocks:
+                    type: array
+                    items: { $ref: '#/components/schemas/PublicBlock' }
+                seo:
+                    type: object
+                    additionalProperties: false
+                    required: [title, description]
+                    properties:
+                        title: { type: [string, 'null'] }
+                        description: { type: [string, 'null'] }
+                draft: { type: boolean }
+                live_at: { type: string, format: date-time }
+                changed_at: { type: string, format: date-time }
+        PublicPosts:
+            type: object
+            additionalProperties: false
+            required: [data, next_cursor, has_more]
+            properties:
+                data:
+                    type: array
+                    items:
+                        type: object
+                        additionalProperties: false
+                        required:
+                            [slug, locale, title, summary, live_at, changed_at]
+                        properties:
+                            slug: { type: string }
+                            locale: { type: string, enum: [bn, en] }
+                            title: { type: string }
+                            summary: { type: [string, 'null'] }
+                            live_at: { type: string, format: date-time }
+                            changed_at: { type: string, format: date-time }
+                next_cursor: { type: [string, 'null'] }
+                has_more: { type: boolean }
+        ShownLocale:
+            description: 'The language of the texts the app showed, sent back beside their versions.'
+            type: string
+            enum: [bn, en]
+        Relationship:
+            type: string
+            enum:
+                [
+                    son,
+                    daughter,
+                    father,
+                    mother,
+                    grandparent,
+                    grandchild,
+                    spouse,
+                    sibling,
+                    other,
+                ]
+        Profile:
+            description: Only the fields the caller may read are there (a caregiver sees fewer).
+            type: object
+            required: [id]
+            properties:
+                id:
+                    type: string
+                    format: uuid
+                name:
+                    type: string
+                age:
+                    type: integer
+                sex:
+                    type: string
+                    enum: [female, male, other]
+                birth_date:
+                    type: string
+                    format: date
+                preferred_language:
+                    type: string
+                    enum: [bn, en]
+                upazila_id:
+                    type: [string, 'null']
+                    format: uuid
+                blood_group:
+                    type: [string, 'null']
+                allergies:
+                    type: array
+                    items:
+                        type: object
+                        additionalProperties: false
+                        required:
+                            [
+                                id,
+                                substance,
+                                generic_name,
+                                reaction,
+                                severity,
+                                source,
+                            ]
+                        properties:
+                            id:
+                                type: string
+                                format: uuid
+                            substance:
+                                type: string
+                            generic_name:
+                                type: [string, 'null']
+                            reaction:
+                                type: [string, 'null']
+                            severity:
+                                type: string
+                            source:
+                                type: string
+                conditions:
+                    type: array
+                    items:
+                        type: object
+                        additionalProperties: false
+                        required: [id, condition, onset_date, status, source]
+                        properties:
+                            id:
+                                type: string
+                                format: uuid
+                            condition:
+                                type: string
+                            onset_date:
+                                type: [string, 'null']
+                                format: date
+                            status:
+                                type: string
+                            source:
+                                type: string
+                                enum: [patient, doctor]
+                nid_masked:
+                    type: [string, 'null']
+                address:
+                    type: [string, 'null']
+                completeness_pct:
+                    type: integer
+                missing_fields:
+                    type: array
+                    items:
+                        type: string
+                family_id:
+                    type: string
+                    format: uuid
+        ProfileRow:
+            type: object
+            additionalProperties: false
+            required: [id, name, basis, scopes]
+            properties:
+                id:
+                    type: string
+                    format: uuid
+                name:
+                    type: string
+                basis:
+                    type: string
+                    enum: [own, family_manager, caregiver]
+                scopes:
+                    type: array
+                    items:
+                        type: string
+        Family:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    id,
+                    name,
+                    role,
+                    can_manage_dependants,
+                    max_members,
+                    member_count,
+                    members,
+                ]
+            properties:
+                id:
+                    type: string
+                    format: uuid
+                name:
+                    type: string
+                role:
+                    type: string
+                    enum: [holder, adult]
+                can_manage_dependants:
+                    type: boolean
+                max_members:
+                    type: integer
+                member_count:
+                    description: With the invitations that wait.
+                    type: integer
+                members:
+                    type: array
+                    items:
+                        type: object
+                        additionalProperties: false
+                        required:
+                            [
+                                id,
+                                person_id,
+                                name,
+                                role,
+                                relationship,
+                                joined_at,
+                                in_use,
+                            ]
+                        properties:
+                            id:
+                                type: string
+                                format: uuid
+                            person_id:
+                                type: string
+                                format: uuid
+                            name:
+                                type: string
+                            role:
+                                type: string
+                                enum: [holder, adult, dependant]
+                            relationship:
+                                type: [string, 'null']
+                            joined_at:
+                                type: string
+                                format: date-time
+                            in_use:
+                                type: boolean
+        ConsentRow:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    id,
+                    document_key,
+                    version,
+                    locale,
+                    purposes,
+                    purpose,
+                    action,
+                    method,
+                    context,
+                    given_by,
+                    recorded_at,
+                    document_id,
+                ]
+            properties:
+                id:
+                    type: string
+                    format: uuid
+                document_key:
+                    type: string
+                version:
+                    type: integer
+                locale:
+                    type: string
+                    enum: [bn, en]
+                purposes:
+                    type: array
+                    items:
+                        type: string
+                purpose:
+                    type: [string, 'null']
+                action:
+                    type: string
+                    enum: [given, withdrawn]
+                method:
+                    type: string
+                    enum:
+                        [
+                            in_app_tick,
+                            caregiver_on_behalf,
+                            doctor_verbal,
+                            patient_otp,
+                        ]
+                context:
+                    type: string
+                given_by:
+                    type: object
+                    additionalProperties: false
+                    required: [kind, name]
+                    properties:
+                        kind:
+                            type: string
+                            enum: [self, guardian, caregiver]
+                        name:
+                            type: string
+                recorded_at:
+                    type: string
+                    format: date-time
+                document_id:
+                    type: string
+                    format: uuid
+        HiddenItem:
+            type: object
+            additionalProperties: false
+            required: [id, item_type, item_id, hidden_from, hidden_at]
+            properties:
+                id:
+                    type: string
+                    format: uuid
+                item_type:
+                    type: string
+                    enum: [vault_item, prescription, consult, observation]
+                item_id:
+                    type: string
+                    format: uuid
+                hidden_from:
+                    type: [object, 'null']
+                    additionalProperties: false
+                    required: [id, name]
+                    properties:
+                        id:
+                            type: string
+                            format: uuid
+                        name:
+                            type: string
+                hidden_at:
+                    type: string
+                    format: date-time
+        AccessLogRow:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    id,
+                    occurred_at,
+                    person_id,
+                    viewer_label,
+                    viewer_role,
+                    basis,
+                    reviewed_at,
+                ]
+            properties:
+                id:
+                    type: string
+                occurred_at:
+                    type: string
+                    format: date-time
+                person_id:
+                    type: string
+                    format: uuid
+                viewer_label:
+                    type: [string, 'null']
+                viewer_role:
+                    type: string
+                basis:
+                    type: string
+                reviewed_at:
+                    type: [string, 'null']
+                    format: date-time
+        PageMeta:
+            type: object
+            additionalProperties: false
+            required: [page, limit, total, last_page]
+            properties:
+                page:
+                    type: integer
+                limit:
+                    type: integer
+                total:
+                    type: integer
+                last_page:
+                    type: integer
+        PageLinks:
+            type: object
+            additionalProperties: false
+            required: [first, prev, next, last]
+            properties:
+                first:
+                    type: string
+                prev:
+                    type: [string, 'null']
+                next:
+                    type: [string, 'null']
+                last:
+                    type: string
+        CursorMeta:
+            type: object
+            additionalProperties: false
+            required: [limit, has_more, next_cursor]
+            properties:
+                limit:
+                    type: integer
+                has_more:
+                    type: boolean
+                next_cursor:
+                    type: [string, 'null']
+        CursorLinks:
+            type: object
+            additionalProperties: false
+            required: [next]
+            properties:
+                next:
+                    type: [string, 'null']
         DataRequest:
             type: object
             additionalProperties: false

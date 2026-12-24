@@ -546,7 +546,7 @@ describe('family page', () => {
 
         expect(
             screen.getByText(
-                'You are the last adult. Add another adult or move the dependants first.',
+                'Nobody else in this family can look after the dependants now. Before you leave, add another adult or remove the dependants.',
             ),
         ).toBeVisible();
         expect(

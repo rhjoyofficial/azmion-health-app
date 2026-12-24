@@ -13,9 +13,11 @@ use App\Modules\Accounts\Actions\Profile\UpdateProfile;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Http\Requests\IdentityRequest;
 use App\Modules\Accounts\Http\Requests\ProfileRequest;
+use App\Modules\Accounts\Http\Requests\ShownLocale;
 use App\Modules\Accounts\Http\Resources\PersonResource;
 use App\Modules\Accounts\Models\PersonIdentity;
 use App\Modules\Accounts\Support\AccountPages;
+use App\Modules\Accounts\Support\BirthDate;
 use App\Modules\Accounts\Support\ConsentPages;
 use App\Modules\Accounts\Support\ConsentRows;
 use App\Modules\Accounts\Support\PeopleLists;
@@ -61,14 +63,15 @@ final class ProfileController
         ]);
     }
 
-    public function show(Request $request, PersonResource $resource, PersonAccess $access, PeopleLists $lists, ConsentRows $consent): Response
+    public function show(Request $request, PersonResource $resource, PersonAccess $access, PeopleLists $lists, ConsentRows $consent, BirthDate $age): Response
     {
         $viewer = AccountPages::user($request);
         $person = BindPerson::person($request);
         $base = "/app/people/{$person->id}";
         $view = $resource->forPage($viewer, $person);
         $editable = $access->editableFields($viewer, $person->id);
-        $manages = $access->basis($viewer, $person->id, Scope::Manage) !== null;
+        $basis = $access->basis($viewer, $person->id, Scope::Manage);
+        $manages = $basis !== null;
         $membership = $lists->commonMembership($viewer, $person);
 
         return AccountPages::render('family-member', [
@@ -89,7 +92,8 @@ final class ProfileController
                 'addCondition' => $manages ? "{$base}/conditions" : null,
                 'sharing' => $manages ? "{$base}/sharing" : null,
                 'consents' => $manages ? "{$base}/consents" : null,
-                'ownAccount' => null,
+                // PA-92 (decision 38): a dependant at the age, for a manager of the family.
+                'ownAccount' => $basis === PersonBasis::FamilyManager && $person->birth_date !== null && $age->hasOwnAccountAge($person->birth_date) ? "{$base}/own-account" : null,
                 'corrections' => $manages ? "/app/account/data-rights?person={$person->id}" : null,
                 'back' => $membership === null ? '/app/caregivers' : '/app/family',
             ],
@@ -98,7 +102,7 @@ final class ProfileController
 
     public function update(ProfileRequest $request, UpdateProfile $update): RedirectResponse
     {
-        $update->handle(AccountPages::user($request), BindPerson::person($request)->id, $request->fields(), ETag::sent($request), $request->versions(), $request->declared());
+        $update->handle(AccountPages::user($request), BindPerson::person($request)->id, $request->fields(), ETag::sent($request), $request->versions(), $request->declared(), ShownLocale::of($request));
 
         return back(303);
     }

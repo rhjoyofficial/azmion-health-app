@@ -12,6 +12,8 @@ import { useI18n } from '@/kit/i18n/i18n';
 export type ConsentTextLike = {
     key: string;
     version: number;
+    /** The language of these words. */
+    locale: string;
     required: boolean;
     title: string;
     body: string[];
@@ -108,7 +110,10 @@ export function useConsentTicks(
     };
 }
 
-/** The tick payload: { ticks: { key: boolean }, versions: { key: number } }, the versions shown. */
+/**
+ * The tick payload: { ticks: { key: boolean }, versions: { key: number }, shownLocale }: the versions shown and the
+ * language the server says the texts are in, never the toggle of the page. No text, no language.
+ */
 export function consentTextPayload(
     texts: ConsentTextLike[],
     ticks: Record<string, boolean>,
@@ -120,5 +125,6 @@ export function consentTextPayload(
         versions: Object.fromEntries(
             texts.map((text) => [text.key, text.version]),
         ),
+        ...(texts[0] === undefined ? {} : { shownLocale: texts[0].locale }),
     };
 }

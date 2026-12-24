@@ -158,6 +158,7 @@ export default function AddDependant(props: AddDependantPageProps) {
                                           props.declaration.version,
                                   }
                                 : consent.versions,
+                            shownLocale: consent.shownLocale,
                             declaration: needsDeclaration && declared,
                         },
                     });

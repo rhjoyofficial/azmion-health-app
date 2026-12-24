@@ -49,6 +49,7 @@ const CATALOGUE_DEPARTURES = [
     'auth.admin_grant_cooldown_hours' => 'owner decision B, item 8 (21 Dec): hours a sole admin who locked an admin or removed ADM waits before granting admin power alone',
     // plan-WP-08 decision 47 (by CR): the six account settings that are not limiters.
     'accounts.invite_valid_days' => 'plan-WP-08 decisions 14 and 47: days an invitation stays open',
+    'accounts.own_account_wait_days' => 'plan-WP-08 decision 38 (lead, 23 Dec 2026): days another manager may object before an own-account move can be accepted',
     'caregiver.link_end_presets_days' => 'plan-WP-08 decisions 21 and 47: the end dates a patient may pick for a caregiver link',
     'data_rights.export_link_hours' => 'plan-WP-08 decisions 30 and 47: hours an export download link works',
     'data_rights.export_max_downloads' => 'plan-WP-08 decisions 30 and 47: downloads one export allows',
@@ -206,6 +207,8 @@ const CATALOGUE_STEP_UP_ROLE = [
     'accounts.phone_move_wait_hours',
     // CR-28: how long a person can come back after an accepted deletion.
     'data_rights.deletion_wait_days',
+    // Decision 38: the days another manager has to stop the hand-over of a child's record; a hijacked session could end them.
+    'accounts.own_account_wait_days',
 ];
 
 /** Rows the sweep flags that are neither money nor role, each with its reason (class none). */
@@ -330,7 +333,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 245 definitions with unique keys and every field', function (): void {
+it('holds 246 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -349,8 +352,8 @@ it('holds 245 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(245)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(245)
+    expect($rows)->toHaveCount(246)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(246)
         ->and($problems)->toBe([]);
 });
 
@@ -477,16 +480,17 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(245)
+        ->and(count(catalogueRows()))->toBe(246)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
         ->and(collect(catalogueRows())->countBy('step_up_class')->sortKeys()->all())
         // plan-WP-08 decision 47: ten new rows, four of them role (O2): none 139 to 145, role 30 to 34.
         // CR-33: accounts.phone_move_wait_hours joins, class role (34 to 35). CR-28: data_rights.deletion_wait_days (35 to 36).
+        // plan-WP-08 decision 38 (lead, 23 Dec 2026): accounts.own_account_wait_days (36 to 37).
         // plan-WP-11 decision 53: 15 rows join, two of class money, two of class role, eleven of class none.
         // The two joined, counted from the file.
-        ->toBe(['brand' => 5, 'money' => 44, 'none' => 157, 'role' => 38, 'spec' => 1]);
+        ->toBe(['brand' => 5, 'money' => 44, 'none' => 157, 'role' => 39, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -518,7 +522,7 @@ it('sweeps the whole catalogue for money and role settings: each needs step-up o
     }
 
     expect($problems)->toBe([])
-        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(88); // CR-33: accounts.phone_move_wait_hours; CR-28: data_rights.deletion_wait_days
+        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(89); // CR-33: accounts.phone_move_wait_hours; CR-28: data_rights.deletion_wait_days; decision 38: accounts.own_account_wait_days
 });
 
 it('keeps the departure rows as decided (J1)', function (): void {
@@ -668,7 +672,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 245 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 246 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -717,7 +721,7 @@ it('seeds exactly the 245 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(245)
+    expect($stored)->toHaveCount(246)
         ->and($problems)->toBe([]);
 });
 
@@ -791,9 +795,10 @@ it('passes every registered save check (cross-setting and format) on the full se
 
     // 23: BrandLogoFile joins (AdminServiceProvider, plan-WP-09 decision 25); its default null passes.
     // 24: ExportLinkWithinRetention joins (AccountsServiceProvider, plan-WP-08 decision 47); 24 hours within 7 days.
-    // 27: the fee range, the days free times are made ahead and the wait after a rejection (DoctorsServiceProvider,
+    // 25: DeletionWaitWithinSecurityLog joins (AccountsServiceProvider, plan-WP-08 decision 51); 60 days within 90.
+    // 28: the fee range, the days free times are made ahead and the wait after a rejection (DoctorsServiceProvider,
     // plan-WP-11 decision 53 and R7 (5)).
-    expect($checks)->toBe(27)
+    expect($checks)->toBe(28)
         ->and($problems)->toBe([]);
 });
 

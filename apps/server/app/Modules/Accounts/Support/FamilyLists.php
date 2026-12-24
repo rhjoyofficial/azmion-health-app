@@ -10,6 +10,7 @@ use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Models\User;
+use App\Modules\Accounts\Actions\ConsentStatus;
 use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\FamilyGroup;
@@ -31,6 +32,7 @@ final class FamilyLists
 
     public function __construct(
         private readonly PeopleLists $people,
+        private readonly ConsentStatus $consent,
         private readonly SettingsService $settings,
         private readonly Clock $clock,
     ) {}
@@ -58,9 +60,14 @@ final class FamilyLists
         // Only a dependant can be kept from here: a switched-off adult keeps the own account at the sign-in gate.
         $waits = SwitchedOff::requestsOf(array_values($members->flatten(1)
             ->filter(fn (object $row): bool => data_get($row, 'is_off') && data_get($row, 'member_role') === 'dependant')->pluck('person_id')->unique()->all()));
+        $managed = $groups->filter(fn (FamilyGroup $group): bool => (bool) $group->getAttribute('my_manages'))->pluck('id')->all();
+        // Whose consent is due (decision 50), asked once for the page and only for the dependants this viewer manages.
+        $due = array_flip($this->consent->dueAmong(array_values($members->only($managed)->flatten(1)
+            ->filter(fn (object $row): bool => data_get($row, 'member_role') === 'dependant' && ! data_get($row, 'is_off'))
+            ->map(fn (object $row): string => (string) data_get($row, 'person_id'))->unique()->all())));
 
         return array_values($groups->map(fn (FamilyGroup $group): array => $this->view(
-            $group, $members->get($group->id, collect()), $openable, $waits, $pending->get($group->id, collect()), $removed->get($group->id, collect()),
+            $group, $members->get($group->id, collect()), $openable, $waits, $due, $pending->get($group->id, collect()), $removed->get($group->id, collect()),
         ))->all());
     }
 
@@ -124,7 +131,7 @@ final class FamilyLists
         return DB::table('family_members as m')->join('persons as p', 'p.id', '=', 'm.person_id')
             ->whereIn('m.family_group_id', $groupIds)->whereNull('m.left_at')
             ->orderByRaw("array_position(ARRAY['holder','adult','dependant'], m.member_role)")->orderBy('p.display_name')->orderBy('m.id')
-            ->get(['m.id', 'm.family_group_id', 'm.person_id', 'm.member_role', 'm.relationship', 'm.joined_at', 'p.display_name', DB::raw(SwitchedOff::sql('p.id').' AS is_off')])
+            ->get(['m.id', 'm.family_group_id', 'm.person_id', 'm.member_role', 'm.relationship', 'm.joined_at', 'p.display_name', 'p.own_account_offer_at', DB::raw(SwitchedOff::sql('p.id').' AS is_off')])
             ->groupBy('family_group_id');
     }
 
@@ -164,11 +171,12 @@ final class FamilyLists
      * @param  Collection<int, \stdClass>  $members
      * @param  array<string, int>  $openable
      * @param  array<string, DataRightsRequest>  $waits
+     * @param  array<string, int>  $due
      * @param  Collection<int, AccountInvitation>  $pending
      * @param  Collection<int, \stdClass>  $removed
      * @return array<string, mixed>
      */
-    private function view(FamilyGroup $group, Collection $members, array $openable, array $waits, Collection $pending, Collection $removed): array
+    private function view(FamilyGroup $group, Collection $members, array $openable, array $waits, array $due, Collection $pending, Collection $removed): array
     {
         $holds = $group->getAttribute('my_role') === 'holder';
         $manages = (bool) $group->getAttribute('my_manages');
@@ -187,7 +195,7 @@ final class FamilyLists
             'canManageDependants' => $manages,
             'maxMembers' => $group->max_members_snapshot,
             'memberCount' => $count,
-            'members' => array_values($members->map(fn (object $row): array => $this->member($row, $base, $myId, $holds, $manages, $openable, $waits))->all()),
+            'members' => array_values($members->map(fn (object $row): array => $this->member($row, $base, $myId, $holds, $manages, $openable, $waits, $due))->all()),
             'pendingInvitations' => $holds ? array_values($pending->map(fn (AccountInvitation $row): array => self::sentInvitation($row))->all()) : [],
             'removed' => $manages ? array_values($removed->map(fn (object $row): array => $this->removedRow($row, $base))->all()) : [],
             'lastAdultWithDependants' => $lastAdult,
@@ -202,9 +210,10 @@ final class FamilyLists
     /**
      * @param  array<string, int>  $openable
      * @param  array<string, DataRightsRequest>  $waits
+     * @param  array<string, int>  $due
      * @return array<string, mixed>
      */
-    private function member(object $row, string $base, string $myId, bool $holds, bool $manages, array $openable, array $waits): array
+    private function member(object $row, string $base, string $myId, bool $holds, bool $manages, array $openable, array $waits, array $due): array
     {
         $id = (string) data_get($row, 'id');
         $personId = (string) data_get($row, 'person_id');
@@ -213,7 +222,8 @@ final class FamilyLists
         // The row stays, with the name and "Not in use now": no link, and no reason (decision 51).
         $off = (bool) data_get($row, 'is_off');
         $wait = $manages ? ($waits[$personId] ?? null) : null;
-        $waiting = DependantOffers::of($personId, $role === 'dependant' && $manages && ! $off);
+        $waiting = DependantOffers::of($personId, viewerManages: $role === 'dependant' && $manages && ! $off, consentDue: isset($due[$personId]),
+            ownAccountOffered: data_get($row, 'own_account_offer_at') !== null);
 
         return [
             'memberId' => $id,

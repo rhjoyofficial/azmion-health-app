@@ -28,6 +28,7 @@ use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\TestClock;
 use App\Models\User;
+use App\Modules\Accounts\Settings\DeletionWaitWithinSecurityLog;
 use App\Modules\Accounts\Settings\ExportLinkWithinRetention;
 use App\Modules\AI\Settings\AdapterIsActiveVendor;
 use App\Modules\Doctors\Models\Doctor;
@@ -88,7 +89,7 @@ it('registers the spec/08 section 4 checks and the format checks in the Core pro
         DocumentNumberPrefixes::class, ConfidenceBandsOrdered::class, RateLimitShape::class,
         // AccountsServiceProvider (plan-WP-08 decision 47), then AIServiceProvider and EducationServiceProvider, after
         // the Core provider (bootstrap/providers.php).
-        ExportLinkWithinRetention::class, AdapterIsActiveVendor::class, LowDataBelowStandard::class,
+        ExportLinkWithinRetention::class, DeletionWaitWithinSecurityLog::class, AdapterIsActiveVendor::class, LowDataBelowStandard::class,
         // AdminServiceProvider: brand.logo_file names a live uploaded logo (plan-WP-09 decision 25).
         BrandLogoFile::class,
         // DoctorsServiceProvider: the fee range, the days free times are made ahead (plan-WP-11 decision 53) and the wait
@@ -112,6 +113,18 @@ it('keeps the key lists of the checks equal to the catalogue (a new helper, limi
     expect($want(TriageOnWhileHelpersOn::HELPERS))->toBe($want($helpers))
         ->and($want((new RateLimitShape)->keys()))->toBe($want($limiters))
         ->and($want((new AdapterIsActiveVendor)->keys()))->toBe($want($adapters));
+});
+
+// plan-WP-08 decision 51: whether the last notice of a deletion still counts is read from the security log (a number changed, a
+// login locked), and the wait of 60 days is longer than the shortest log an admin may choose (30 days).
+it('keeps the security log at least as long as an accepted deletion waits, from either side', function (): void {
+    crossCheckRefused('retention.auth_events.days', 59, 'would delete the security log (59 days) before an accepted deletion ends (60 days)');
+    crossCheckSave('retention.auth_events.days', 60);
+    crossCheckRefused('data_rights.deletion_wait_days', 61, 'would delete the security log (60 days) before an accepted deletion ends (61 days)');
+    crossCheckSave('data_rights.deletion_wait_days', 30);
+    crossCheckSave('retention.auth_events.days', 30);
+
+    expect($this->settings->int('retention.auth_events.days'))->toBe(30);
 });
 
 // Check 1. The ranges keep it true today (replay at most 30 days, retention at least 1 year); it stays so a later

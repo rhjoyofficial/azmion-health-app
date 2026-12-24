@@ -25,7 +25,7 @@ use Illuminate\Testing\TestResponse;
 final class PeopleFixtures
 {
     /** The shared props (HandleInertiaRequests), left out of page() unless the page's own contract names the key. */
-    private const array SHARED = ['errors', 'notices', 'brand', 'prefs', 'auth', 'sampleMode', 'sessionTimeout', 'sidebar', 'stepUp', 'problem'];
+    private const array SHARED = ['errors', 'notices', 'brand', 'prefs', 'auth', 'sampleMode', 'sessionTimeout', 'sidebar', 'stepUp', 'problem', 'pickedPerson'];
 
     /**
      * A signed-up patient with an own profile and the current sign-up consent.
@@ -102,7 +102,7 @@ final class PeopleFixtures
     {
         app()->forgetScopedInstances();
 
-        return test()->{$method}($url, $data, ['X-Inertia' => 'true', 'X-Requested-With' => 'XMLHttpRequest', 'referer' => url($from)]);
+        return test()->{$method}($url, self::shown($data), ['X-Inertia' => 'true', 'X-Requested-With' => 'XMLHttpRequest', 'referer' => url($from)]);
     }
 
     /** A full visit of a page of the patient website, as a new request (nothing memoised from the one before). */
@@ -142,7 +142,19 @@ final class PeopleFixtures
         app('auth')->forgetGuards();
         app()->forgetScopedInstances();
 
-        return test()->json($method, $url, $data, $headers);
+        return test()->json($method, $url, self::shown($data), $headers);
+    }
+
+    /**
+     * What a page or the app does with every consent it sends: beside `versions` stands the language of the text it showed.
+     * A test about that language writes the field itself (null: it is missing).
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private static function shown(array $data): array
+    {
+        return is_array($data['versions'] ?? null) && $data['versions'] !== [] ? $data + ['shownLocale' => 'bn'] : $data;
     }
 
     /** The headers of an app call of $user (a finished app sign-in), English answers. @return array<string, string> */

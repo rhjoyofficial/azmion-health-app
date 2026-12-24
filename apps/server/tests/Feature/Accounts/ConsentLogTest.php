@@ -22,8 +22,8 @@ use Tests\Support\SettingsFixtures;
  * plan-WP-08 decision 28: AD-57, the consent log. An admin reads any person's consent history; operations only with a
  * written reason, and until it is given the page shows neither the person nor a row (review RW8S3, L2). The search is a
  * POST with an exact phone (patient accounts only) or a person id; it is logged, counted with AD-09 and leads (303) to
- * GET /admin/consent-log/searches/{search}, whose address holds no phone and no reason. Everybody who holds the key for
- * their OWN history alone (letter O) is refused here.
+ * GET /admin/consent-log/searches/{search}, whose address holds no phone and no reason. It has a key of its own: whoever
+ * may read only their OWN history (another key) is refused here and has no menu item for it.
  */
 
 const CONSENT_LOG_REASON = 'The patient asked what they agreed to';
@@ -81,7 +81,7 @@ it('has the three AD-57 routes, each signed in on the admin surface, behind the 
 
     expect(array_keys($found))->toBe(['GET admin/consent-log', 'GET admin/consent-log/searches/{search}', 'POST admin/consent-log/search']);
     foreach ($found as $name => $middleware) {
-        expect($middleware)->toContain('web', 'auth', 'device-session', 'surface:admin', 'idle', 'can:accounts.consent_history.read',
+        expect($middleware)->toContain('web', 'auth', 'device-session', 'surface:admin', 'idle', 'can:accounts.consent_log.read',
             str_starts_with($name, 'POST') ? 'throttle:patient_lookup' : 'throttle:api');
     }
 });

@@ -95,6 +95,7 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'patient/account/invitations',
         'patient/account/invite-adult',
         'patient/account/own-account',
+        'patient/account/own-account-stay',
         'patient/account/preferences',
         'patient/account/profile',
         'patient/account/sharing',

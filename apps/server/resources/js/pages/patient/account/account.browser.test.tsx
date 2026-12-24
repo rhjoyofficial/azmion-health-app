@@ -367,11 +367,13 @@ const inviteAdult: InviteAdultPageProps = {
 };
 
 const invitations: InvitationsPageProps = {
+    stay: null,
     invitations: [
         {
             invitationId: 'i1',
             kind: 'family_adult',
             expiresAt: '2026-12-27T08:00:00Z',
+            acceptFrom: null,
             codeLength: 6,
             documents: [text('family_membership')],
             turnsOnTwoStep: false,
@@ -382,6 +384,7 @@ const invitations: InvitationsPageProps = {
             invitationId: 'i2',
             kind: 'caregiver',
             expiresAt: '2026-12-27T08:00:00Z',
+            acceptFrom: null,
             codeLength: 6,
             documents: [],
             turnsOnTwoStep: true,
@@ -392,6 +395,7 @@ const invitations: InvitationsPageProps = {
             invitationId: 'i3',
             kind: 'own_account',
             expiresAt: '2026-12-27T08:00:00Z',
+            acceptFrom: null,
             codeLength: null,
             documents: [
                 {
@@ -410,11 +414,13 @@ const invitations: InvitationsPageProps = {
 const ownAccount: OwnAccountPageProps = {
     person: child,
     ownAccountAge: 16,
+    waitDays: 0,
     pending: {
         invitationId: 'i5',
         phoneMasked: '********678',
         startedBy: elder.name,
         startedAt: '2026-12-20T08:00:00Z',
+        acceptFrom: null,
         expiresAt: '2026-12-27T08:00:00Z',
         cancelUrl: '/app/invitations/i5',
     },

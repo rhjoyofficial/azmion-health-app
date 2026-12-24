@@ -65,15 +65,23 @@ const SAMPLE_DATA_TABLES = [
  */
 const SAMPLE_DATA_MENUS = [
     'PAT' => null, 'FAD' => null, 'CG' => null, 'DOC' => null, 'DUT' => null, 'SUP' => null,
+    // The consent log has a key of its own (accounts.consent_log.read): operations and admins only (plan-WP-08 decision 28).
     'HW' => ['home', 'security'],
     'PU' => ['home', 'security'],
-    'OPS' => ['home', 'doctors', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values', 'staff', 'areas', 'helplines', 'hospitals', 'security'],
+    'OPS' => [
+        'home', 'patient-lookup', 'phone-moves', 'data-requests', 'doctors', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values',
+        'staff', 'areas', 'helplines', 'hospitals', 'consent-log', 'security',
+    ],
     'FIN' => ['home', 'settings-all', 'security'],
     'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'settings-all', 'helplines', 'hospitals', 'security'],
-    'ML' => ['home', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values', 'settings-all', 'helplines', 'hospitals', 'security'],
+    'ML' => [
+        'home', 'data-requests', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-rules', 'danger-signs',
+        'critical-values', 'settings-all', 'helplines', 'hospitals', 'security',
+    ],
     'ADM' => [
-        'home', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-rules', 'danger-signs',
-        'critical-values', 'pages', 'blog', 'settings-all', 'roles', 'staff', 'staff-approvals', 'areas', 'helplines', 'hospitals', 'brand', 'security',
+        'home', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'doctor-applications', 'doctors', 'specialities', 'duty-roster',
+        'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'consent-texts', 'settings-all', 'roles', 'staff',
+        'staff-approvals', 'areas', 'helplines', 'hospitals', 'brand', 'consent-log', 'security',
     ],
     'APR' => ['home', 'settings-all', 'security'],
 ];

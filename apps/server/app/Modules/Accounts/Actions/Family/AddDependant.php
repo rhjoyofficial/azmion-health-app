@@ -7,6 +7,7 @@ namespace App\Modules\Accounts\Actions\Family;
 use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Accounts\Actions\Consent\RecordConsent;
 use App\Modules\Accounts\Actions\ConsentStatus;
 use App\Modules\Accounts\Actions\Profile\ComputeCompleteness;
 use App\Modules\Accounts\Models\FamilyMember;
@@ -38,6 +39,7 @@ final class AddDependant
         private readonly BirthDate $birthDate,
         private readonly ComputeCompleteness $completeness,
         private readonly ConsentRows $consent,
+        private readonly RecordConsent $record,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
     ) {}
@@ -47,9 +49,10 @@ final class AddDependant
      * @param  array<string, string|null>  $fields  column => value of the profile fields, checked by the Form Request; birth_date is Y-m-d
      * @param  array<array-key, mixed>  $ticks
      * @param  array<array-key, mixed>  $versions
+     * @param  string|null  $shownLocale  the language of the texts the form showed; null: the one of the request
      * @return array{person: Person, groupId: string}
      */
-    public function handle(User $actor, ?string $groupId, array $fields, Relationship $relationship, array $ticks, array $versions, bool $declared): array
+    public function handle(User $actor, ?string $groupId, array $fields, Relationship $relationship, array $ticks, array $versions, bool $declared, ?string $shownLocale = null): array
     {
         $birth = CarbonImmutable::parse((string) $fields['birth_date'], 'UTC');
         $this->birthDate->assertPossible($birth);
@@ -61,12 +64,12 @@ final class AddDependant
         // One id for every attempt: a request acts for one person only, so a retry must not make another one (review L2).
         $personId = (string) Str::uuid7();
 
-        return DB::transaction(function () use ($actor, $groupId, $personId, $fields, $relationship, $ticks, $versions, $declared, $needsDeclaration): array {
-            $documents = $this->consent->current(...ConsentStatus::SIGN_UP_KEYS);
+        return DB::transaction(function () use ($actor, $groupId, $personId, $fields, $relationship, $ticks, $versions, $declared, $needsDeclaration, $shownLocale): array {
+            $texts = $this->consent->held($shownLocale, ...ConsentStatus::SIGN_UP_KEYS, ...($needsDeclaration ? [self::DECLARATION] : []));
+            $documents = $texts->except(self::DECLARATION);
             $this->consent->assertTicked($documents, $ticks, $versions);
-            $declaration = null;
-            if ($needsDeclaration) {
-                $declaration = $this->consent->current(self::DECLARATION)->firstOrFail();
+            $declaration = $texts->get(self::DECLARATION);
+            if ($declaration !== null) {
                 if (! $declared) {
                     throw new AccountsProblem('declaration_required', 422, 'declaration');
                 }
@@ -92,10 +95,10 @@ final class AddDependant
             $this->audit->audit('person.created', $person, after: ['own_profile' => false]);
             $this->audit->audit('family_member.added', $member, after: ['member_role' => 'dependant', 'relationship' => $relationship->value]);
             foreach ($documents as $key => $doc) {
-                $this->consent->write($actor, $person->id, $doc, ($ticks[$key] ?? null) === true ? 'given' : 'withdrawn', 'dependant');
+                $this->record->handle($person->id, $doc, ($ticks[$key] ?? null) === true ? 'given' : 'withdrawn', 'in_app_tick', 'dependant', $actor);
             }
             if ($declaration !== null) {
-                $this->consent->write($actor, $person->id, $declaration, 'given', 'dependant');
+                $this->record->handle($person->id, $declaration, 'given', 'in_app_tick', 'dependant', $actor);
             }
             $this->families->syncRoles($groupId);
 

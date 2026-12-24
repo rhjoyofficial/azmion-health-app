@@ -264,6 +264,7 @@ export const inviteAdultProps: InviteAdultPageProps = {
 export const ownAccountProps: OwnAccountPageProps = {
     person: nusrat,
     ownAccountAge: 18,
+    waitDays: 0,
     pending: null,
     stepUp,
     problem: null,

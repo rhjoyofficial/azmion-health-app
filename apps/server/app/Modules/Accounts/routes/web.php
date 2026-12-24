@@ -18,6 +18,7 @@ use App\Modules\Accounts\Http\Controllers\Web\LostNumberController;
 use App\Modules\Accounts\Http\Controllers\Web\NumberMoveObjectionController;
 use App\Modules\Accounts\Http\Controllers\Web\OwnAccountController;
 use App\Modules\Accounts\Http\Controllers\Web\PhoneMoveController;
+use App\Modules\Accounts\Http\Controllers\Web\PickPersonController;
 use App\Modules\Accounts\Http\Controllers\Web\PreferencesController;
 use App\Modules\Accounts\Http\Controllers\Web\ProfileController;
 use App\Modules\Accounts\Http\Controllers\Web\SharingController;
@@ -76,6 +77,8 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
         Route::get('account', [ProfileController::class, 'own'])->middleware([$profile, 'throttle:api', 'person:profile'])->name('account');
         Route::get('account/preferences', [PreferencesController::class, 'show'])->middleware([$profile, 'throttle:api', 'person:profile'])->name('account.preferences');
         Route::get('people/{person}', [ProfileController::class, 'show'])->middleware([$profile, 'throttle:api', 'person:profile'])->name('people.show');
+        // Decision 2: for the picker and the bar only; the pick opens nothing.
+        Route::post('people/{person}/pick', PickPersonController::class)->middleware([$profile, 'throttle:api', 'person:profile'])->name('people.pick');
         Route::put('people/{person}/profile', [ProfileController::class, 'update'])->middleware([$profile, 'throttle:api', 'person:manage,act_for'])->name('people.profile');
         // The NID tries are counted inside SaveIdentity (`nid_save`): an address alone is no try (decision 7).
         Route::put('people/{person}/identity', [ProfileController::class, 'saveIdentity'])->middleware([$profile, 'throttle:api', 'person:manage', 'step_up'])->name('people.identity');
@@ -107,6 +110,9 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
             Route::get('invitations', [InvitationController::class, 'index'])->name('invitations');
             Route::post('invitations/{invitation}/accept', [InvitationController::class, 'accept'])->name('invitations.accept');
             Route::post('invitations/{invitation}/decline', [InvitationController::class, 'decline'])->name('invitations.decline');
+            // Decision 38, the end of an own-account move: 404 without an open offer (StayOffer).
+            Route::get('family/stay', [OwnAccountController::class, 'stay'])->name('family.stay');
+            Route::post('family/stay', [OwnAccountController::class, 'join'])->name('family.stay.join');
         });
         Route::middleware(['can:'.AccountPermissions::CAREGIVERS])->whereUuid(['link', 'invitation'])->group(function (): void {
             Route::get('caregivers', [CaregiverController::class, 'index'])->middleware('throttle:api')->name('caregivers');
@@ -132,6 +138,8 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
         Route::middleware(['can:'.AccountPermissions::DEPENDANTS, 'throttle:api', 'person:manage'])->group(function (): void {
             Route::get('people/{person}/own-account', [OwnAccountController::class, 'show'])->name('people.own-account');
             Route::post('people/{person}/own-account', [OwnAccountController::class, 'start'])->middleware('step_up')->name('people.own-account.start');
+            // Any manager stops it, without a step-up (decision 38).
+            Route::delete('people/{person}/own-account/{invitation}', [OwnAccountController::class, 'cancel'])->whereUuid('invitation')->name('people.own-account.cancel');
         });
     });
 

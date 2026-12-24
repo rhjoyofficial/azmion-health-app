@@ -122,7 +122,8 @@ it('holds the hand-written lists to the counts of decision 7 and to the catalogu
         ->and($catalogue)->toContain('accounts.invite_valid_days', 'caregiver.link_end_presets_days',
             'data_rights.export_link_hours', 'data_rights.export_max_downloads', 'rate_limits.invites',
             'rate_limits.invite_sms', 'rate_limits.nid_save', 'rate_limits.patient_lookup',
-            'accounts.patient_lookup_daily_alert', 'accounts.dependant_restore_days', 'data_rights.deletion_wait_days');
+            'accounts.patient_lookup_daily_alert', 'accounts.dependant_restore_days', 'data_rights.deletion_wait_days',
+            'accounts.own_account_wait_days');
 });
 
 it('answers every definition for every sample login exactly as the hand-written table says', function (string $login): void {

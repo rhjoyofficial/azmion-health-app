@@ -189,6 +189,7 @@ describe('add dependant page', () => {
             relationship: 'daughter',
             ticks: { signup_required: true, signup_optional: false },
             versions: { signup_required: 4, signup_optional: 2 },
+            shownLocale: 'en',
             declaration: false,
         });
     });
@@ -241,6 +242,7 @@ describe('add dependant page', () => {
                 signup_optional: 2,
                 dependant_permission: 3,
             },
+            shownLocale: 'en',
             declaration: true,
         });
     });

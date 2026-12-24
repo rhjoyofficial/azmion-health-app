@@ -4,35 +4,48 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Support;
 
-use App\Core\Audit\AuditContext;
-use App\Core\Audit\AuditLogger;
-use App\Core\Time\Clock;
-use App\Models\User;
 use App\Modules\Accounts\Models\ConsentDocument;
-use App\Modules\Accounts\Models\ConsentRecord;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The consent rows families, invitations and caregiver links write (plan-WP-08 decisions 13, 14, 21, 22, 26, 27), in ONE
- * place. STAND-IN: decision 23's single writer `Consent\RecordConsent` is group C's; the lead points write() at it in
- * step 4. The row is the one RecordConsentTicks writes (WP-07): method in_app_tick, the document shown, the device.
+ * Which text families, invitations and caregiver links ask about (plan-WP-08 decisions 13, 14, 21, 22, 26, 27), and whether
+ * what a form sends fits it. It reads only: every row is written by `Actions\Consent\RecordConsent` (decision 23), on the
+ * text held() gives.
  */
 final class ConsentRows
 {
-    public function __construct(
-        private readonly AuditContext $context,
-        private readonly AuditLogger $audit,
-        private readonly Clock $clock,
-    ) {}
-
     /**
      * The latest published patient text of each key, in the page's language (the other one when this has none), in the
-     * order of $keys.
+     * order of $keys: what a page shows.
      *
      * @return Collection<string, ConsentDocument>
      */
     public function current(string ...$keys): Collection
+    {
+        return $this->latest($keys, null);
+    }
+
+    /**
+     * The same texts to write a consent on, inside the caller's transaction and after its person lock. Nobody publishes or
+     * retires one of them until the commit: the shared lock of ConsentStatus::hold(), on the same rows in the same order.
+     *
+     * @param  string|null  $shown  the language the page showed (`shownLocale`): exactly this text, never the other language,
+     *                              whose words the person did not read; null when no text was shown (the end of a link)
+     * @return Collection<string, ConsentDocument>
+     */
+    public function held(?string $shown, string ...$keys): Collection
+    {
+        DB::table('consent_documents')->whereIn('key', $keys)->orderBy('id')->sharedLock()->pluck('id');
+
+        return $this->latest($keys, $shown);
+    }
+
+    /**
+     * @param  array<array-key, string>  $keys
+     * @return Collection<string, ConsentDocument>
+     */
+    private function latest(array $keys, ?string $shown): Collection
     {
         $rows = ConsentDocument::query()->whereIn('key', $keys)->where('audience', 'patient')->where('status', 'published')
             ->orderByDesc('version')->get()->toBase();
@@ -40,7 +53,7 @@ final class ConsentRows
         foreach ($keys as $key) {
             $ofKey = $rows->where('key', $key);
             $latest = $ofKey->where('version', $ofKey->max('version'));
-            $doc = $latest->firstWhere('locale', app()->getLocale()) ?? $latest->first();
+            $doc = $shown === null ? $latest->firstWhere('locale', app()->getLocale()) ?? $latest->first() : $latest->firstWhere('locale', $shown);
             // No published text: nothing can be agreed to, so the caller's save must fail, not pass without a row.
             $current->put($key, $doc ?? throw new AccountsProblem('consent_text_changed', 409, 'versions'));
         }
@@ -80,51 +93,5 @@ final class ConsentRows
         if (! is_numeric($shown) || (int) $shown !== $doc->version) {
             throw new AccountsProblem('consent_text_changed', 409, 'versions');
         }
-    }
-
-    /**
-     * The consent given for an invitation, once more for the caregiver link that came of it (decision 21): the same text,
-     * giver and device as the row it repeats, so that the row of the link and its later withdrawal are one pair. The
-     * caregiver who accepts gives no consent here.
-     */
-    public function carryToLink(string $invitationId, string $linkId): void
-    {
-        $given = ConsentRecord::query()->where('target_type', 'account_invitation')->where('target_id', $invitationId)->where('action', 'given')->first();
-        if ($given === null) {
-            return;
-        }
-        $document = ConsentDocument::query()->findOrFail($given->consent_document_id);
-        $record = new ConsentRecord;
-        $record->forceFill([
-            ...$given->only(['person_id', 'given_by_user_id', 'method', 'purpose', 'consent_document_id', 'action', 'context', 'device_session_id']),
-            'target_type' => 'caregiver_link',
-            'target_id' => $linkId,
-            'recorded_at' => $this->clock->now(),
-        ])->save();
-        $this->audit->audit('consent.recorded', $record, after: ['key' => $document->key, 'version' => $document->version, 'action' => 'given', 'context' => 'caregiver_link']);
-    }
-
-    /**
-     * @param  'given'|'withdrawn'  $action
-     * @param  'dependant'|'family'|'caregiver_link'  $context
-     * @param  'account_invitation'|'caregiver_link'|null  $targetType  what the consent is for (decision 21), with its id
-     */
-    public function write(User $givenBy, string $personId, ConsentDocument $doc, string $action, string $context, ?string $targetType = null, ?string $targetId = null): void
-    {
-        $record = new ConsentRecord;
-        $record->forceFill([
-            'person_id' => $personId,
-            'given_by_user_id' => $givenBy->id,
-            'method' => 'in_app_tick',
-            'purpose' => null,
-            'consent_document_id' => $doc->getKey(),
-            'action' => $action,
-            'context' => $context,
-            'target_type' => $targetType,
-            'target_id' => $targetId,
-            'device_session_id' => $this->context->deviceSessionId(),
-            'recorded_at' => $this->clock->now(),
-        ])->save();
-        $this->audit->audit('consent.recorded', $record, after: ['key' => $doc->key, 'version' => $doc->version, 'action' => $action, 'context' => $context]);
     }
 }

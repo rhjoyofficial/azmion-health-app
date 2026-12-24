@@ -373,6 +373,7 @@ describe('the words of the move to an own account, in Bangla', () => {
                     phoneMasked: '********432',
                     startedBy: 'Karim Uddin',
                     startedAt: '2026-12-20T04:00:00Z',
+                    acceptFrom: null,
                     expiresAt: '2026-12-27T04:00:00Z',
                     cancelUrl: '/app/people/p2/own-account/i7',
                 }}

@@ -217,6 +217,8 @@ export default function FamilyMember(props: FamilyMemberPageProps) {
                                                           props.declaration
                                                               .version,
                                                   },
+                                                  shownLocale:
+                                                      props.declaration.locale,
                                               }
                                             : {}),
                                     },

@@ -547,13 +547,15 @@ export type ReceivedInvitationRow = {
     invitationId: string;
     kind: 'family_adult' | 'caregiver' | 'own_account';
     expiresAt: string;
+    /** own_account while the other managers may object (`accounts.own_account_wait_days`); null: it can be accepted now. */
+    acceptFrom: string | null;
     /** 6 for family_adult and caregiver (the code passed by voice); null for own_account (decision 38). */
     codeLength: 6 | null;
     /** family_membership (family_adult); the two sign-up texts (own_account); none for caregiver. */
     documents: AccountConsentText[];
     /** caregiver: "Accepting turns on two-step sign-in for your account" (decision 4). */
     turnsOnTwoStep: boolean;
-    /** POST { code, ticks, versions }. */
+    /** POST { code, ticks, versions, shownLocale } (shownLocale only with `documents`); own_account: code null. */
     acceptUrl: string;
     /** POST. */
     declineUrl: string;
@@ -562,6 +564,8 @@ export type ReceivedInvitationRow = {
 /** PA-89 Accept invitation: GET /app/invitations (only invitations whose phone is the viewer's). */
 export type InvitationsPageProps = {
     invitations: ReceivedInvitationRow[];
+    /** After an own-account move: the offer to stay in the family as an adult, while it is open (GET own-account-stay). */
+    stay: { familyName: string; until: string; url: string } | null;
     actions: {
         /** GET PA-86, the page that links here. */
         back: string;
@@ -572,12 +576,16 @@ export type InvitationsPageProps = {
 export type OwnAccountPageProps = {
     person: PersonRef;
     ownAccountAge: number;
+    /** The days a move started now waits before it can be accepted; 0 when nobody else manages the dependant. */
+    waitDays: number;
     /** The one pending move of this dependant (decision 14); null when none. */
     pending: {
         invitationId: string;
         phoneMasked: string;
         startedBy: string;
         startedAt: string;
+        /** null: it can be accepted at once. */
+        acceptFrom: string | null;
         expiresAt: string;
         /** DELETE: any managing adult may cancel it. */
         cancelUrl: string;
@@ -588,6 +596,21 @@ export type OwnAccountPageProps = {
         /** POST { phone, confirmed: true }: step-up and cool-off; null while a move is pending. */
         start: string | null;
         /** "Keep as is for now" goes back (the 30-day re-offer is a UI constant, decision 38). */
+        back: string;
+    };
+};
+
+/** After the accept of PA-92: GET /app/family/stay (the young person, while the offer is open). */
+export type OwnAccountStayPageProps = {
+    familyName: string;
+    /** The last moment to choose. */
+    until: string;
+    /** family_membership. */
+    documents: AccountConsentText[];
+    actions: {
+        /** POST { ticks, versions, shownLocale }; it leads to the sharing page. */
+        stay: string;
+        /** GET PA-86, "Not now". */
         back: string;
     };
 };
@@ -939,6 +962,8 @@ export type DataRightsPageProps = {
          * when there is none. Optional until F1 sends it.
          */
         soleManagerOf?: string[];
+        /** On the own person only: they hold a family whose other adults cannot take it over, so it must be handed over first. */
+        handOverFirst?: boolean;
     })[];
     /** `data_rights.deletion_wait_days`, for the {days} sentences. Optional until F1 sends it. */
     deletionWaitDays?: number;
@@ -1047,6 +1072,7 @@ export type AccountsPageComponents = {
     'patient/account/consent-renew-person': ConsentRenewPersonPageProps;
     'patient/account/data-rights': DataRightsPageProps;
     'patient/account/own-account': OwnAccountPageProps;
+    'patient/account/own-account-stay': OwnAccountStayPageProps;
     'patient/account/preferences': PreferencesPageProps;
     'patient/auth/lost-number': LostNumberPageProps;
     'patient/auth/keep-account': KeepAccountPageProps;

@@ -500,6 +500,8 @@
     "settings_catalogue.auth.admin_grant_cooldown_hours.description": "Hours after an admin locks an admin account or takes admin power away during which that admin cannot give admin power alone, when no other admin can approve.",
     "settings_catalogue.accounts.invite_valid_days.label": "Invitation valid days",
     "settings_catalogue.accounts.invite_valid_days.description": "Days an invitation to a family, a caregiver link or an own login stays open.",
+    "settings_catalogue.accounts.own_account_wait_days.label": "Wait before an own-account move",
+    "settings_catalogue.accounts.own_account_wait_days.description": "Days before a young person can accept their record, when another adult of the family could object. 0 means no wait.",
     "settings_catalogue.accounts.patient_lookup_daily_alert.label": "Daily look-up alert",
     "settings_catalogue.accounts.patient_lookup_daily_alert.description": "Patient look-ups by one staff user in a day above which every admin is told.",
     "settings_catalogue.accounts.phone_move_wait_hours.label": "Wait before a lost-number move",

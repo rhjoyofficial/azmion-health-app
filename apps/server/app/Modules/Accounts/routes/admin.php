@@ -31,15 +31,15 @@ Route::prefix('admin/consent-texts')->middleware(['auth', 'device-session', 'sur
         Route::post('{key}/{version}/publish', [ConsentTextController::class, 'publish'])->middleware([$texts, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('publish');
     });
 
-// WP-08 group C (consent): AD-57, the consent log (decision 28). The key alone is not enough here (many hold it for their
-// own history): Support\ConsentLogReader lets in admins and, with a written reason, operations.
+// WP-08 group C (consent): AD-57, the consent log (decision 28), with a key of its own: the one for the own history opens
+// nothing here. Support\ConsentLogReader asks operations for a written reason.
 Route::prefix('admin/consent-log')->middleware(['auth', 'device-session', 'surface:admin', 'idle'])->name('admin.consent-log.')
     ->where(['search' => '[A-Za-z0-9]{1,64}'])->group(function (): void {
-        $history = 'can:'.ConsentPermissions::HISTORY;
+        $log = 'can:'.ConsentPermissions::LOG;
 
-        Route::get('/', [ConsentLogController::class, 'index'])->middleware([$history, 'throttle:api'])->defaults('surface', 'admin')->name('index');
-        Route::post('search', [ConsentLogController::class, 'search'])->middleware([$history, 'throttle:patient_lookup'])->defaults('surface', 'admin')->name('search');
-        Route::get('searches/{search}', [ConsentLogController::class, 'show'])->middleware([$history, 'throttle:api'])->defaults('surface', 'admin')->name('searches.show');
+        Route::get('/', [ConsentLogController::class, 'index'])->middleware([$log, 'throttle:api'])->defaults('surface', 'admin')->name('index');
+        Route::post('search', [ConsentLogController::class, 'search'])->middleware([$log, 'throttle:patient_lookup'])->defaults('surface', 'admin')->name('search');
+        Route::get('searches/{search}', [ConsentLogController::class, 'show'])->middleware([$log, 'throttle:api'])->defaults('surface', 'admin')->name('searches.show');
     });
 
 // WP-08 group D1 (rights): AD-23, the data rights queue (decision 35). {req} is read by the controller: 404 for a request

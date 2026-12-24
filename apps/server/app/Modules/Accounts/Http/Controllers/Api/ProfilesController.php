@@ -15,6 +15,7 @@ use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Http\Requests\DependantRequest;
 use App\Modules\Accounts\Http\Requests\ProfileRequest;
 use App\Modules\Accounts\Http\Requests\RemoveDependantRequest;
+use App\Modules\Accounts\Http\Requests\ShownLocale;
 use App\Modules\Accounts\Http\Resources\PersonResource;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountPages;
@@ -57,7 +58,7 @@ final class ProfilesController
     {
         $user = AccountPages::user($request);
         $person = BindPerson::person($request);
-        $update->handle($user, $person->id, $request->fields(), ETag::sent($request), $request->versions(), $request->declared());
+        $update->handle($user, $person->id, $request->fields(), ETag::sent($request), $request->versions(), $request->declared(), ShownLocale::of($request));
 
         return $this->answer($person->refresh(), $resource->forApi($user, $person));
     }
@@ -68,7 +69,7 @@ final class ProfilesController
         $user = AccountPages::user($request);
         $groupId = $request->input('family_id');
         $added = $add->handle($user, is_string($groupId) ? strtolower($groupId) : null, $request->fields(), $request->relationship(),
-            $request->ticks(), $request->versions(), $request->declared());
+            $request->ticks(), $request->versions(), $request->declared(), ShownLocale::of($request));
 
         return $this->answer($added['person']->refresh(), [...$resource->forApi($user, $added['person']), 'family_id' => $added['groupId']])->setStatusCode(201);
     }

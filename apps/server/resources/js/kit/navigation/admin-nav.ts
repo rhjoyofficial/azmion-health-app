@@ -40,6 +40,31 @@ export const adminNav: NavNode[] = [
         labelKey: 'admin_nav.operations',
         icon: Users,
         children: [
+            // WP-08: the patient side of operations (AD-09, the moves of a lost number, AD-23, legal holds).
+            {
+                key: 'patient-lookup',
+                labelKey: 'admin_nav.patient_lookup',
+                href: '/admin/accounts',
+                permissions: ['accounts.patient_lookup'],
+            },
+            {
+                key: 'phone-moves',
+                labelKey: 'admin_nav.phone_moves',
+                href: '/admin/phone-moves',
+                permissions: ['accounts.phone_move.approve'],
+            },
+            {
+                key: 'data-requests',
+                labelKey: 'admin_nav.data_requests',
+                href: '/admin/data-requests',
+                permissions: ['accounts.data_rights.process'],
+            },
+            {
+                key: 'legal-holds',
+                labelKey: 'admin_nav.legal_holds',
+                href: '/admin/legal-holds',
+                permissions: ['foundation.legal_holds.manage'],
+            },
             // WP-11 group B: the applications (AD-10) and the doctors (AD-12; any key that opens one of its tabs).
             {
                 key: 'doctor-applications',
@@ -136,6 +161,13 @@ export const adminNav: NavNode[] = [
                 href: '/admin/cms/posts',
                 permissions: ['admin.web_pages.edit'],
             },
+            // WP-08: the consent texts and their versions (AD-36).
+            {
+                key: 'consent-texts',
+                labelKey: 'admin_nav.consent_texts',
+                href: '/admin/consent-texts',
+                permissions: ['accounts.consent_texts.publish'],
+            },
         ],
     },
     {
@@ -207,7 +239,15 @@ export const adminNav: NavNode[] = [
         key: 'reports',
         labelKey: 'admin_nav.reports',
         icon: ChartColumn,
-        children: [],
+        children: [
+            // WP-08: the consent log (AD-57).
+            {
+                key: 'consent-log',
+                labelKey: 'admin_nav.consent_log',
+                href: '/admin/consent-log',
+                permissions: ['accounts.consent_log.read'],
+            },
+        ],
     },
     {
         key: 'security',
