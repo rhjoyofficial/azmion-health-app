@@ -6,6 +6,7 @@ namespace App\Modules\Vault\Models;
 
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Factories\Vault\VaultItemFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -19,6 +20,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * person_id (Accounts), file_id and original_file_id (Core files), consult_id (Calls), prescription_version_id (Prescriptions) and
  * service_order_id (WP-05) point at other modules: uuid attributes, not relations (module rule).
  * Plain model: no business rule here; the module's Actions own the rules.
+ *
+ * @property string|null $original_file_id the kept original PDF (018000)
+ * @property CarbonImmutable|null $purged_at title and files are gone (018000)
  */
 #[UseFactory(VaultItemFactory::class)]
 final class VaultItem extends Model

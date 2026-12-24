@@ -16,6 +16,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * confirmed, then to the item too, and to the item alone when the session is cleaned up.
  * file_id points at Core files: uuid attribute, not a relation (module rule).
  * Plain model: no business rule here; the module's Actions own the rules.
+ *
+ * @property string|null $upload_session_id
+ * @property string|null $vault_item_id
+ * @property int $page_no
+ * @property string $file_id
+ * @property int $width_px
+ * @property int $height_px
  */
 #[UseFactory(VaultItemPageFactory::class)]
 final class VaultItemPage extends Model
