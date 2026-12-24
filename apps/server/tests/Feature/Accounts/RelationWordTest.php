@@ -2,11 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Core\DataRights\ExportBundle;
 use App\Models\User;
 use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\PeopleLists;
+use App\Modules\Accounts\Support\Sections\FamilySection;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
@@ -114,4 +117,29 @@ it('keeps the word of the parent for a young person who moved to an own account 
     PeopleFixtures::form('post', '/app/family/stay', ['ticks' => ['family_membership' => true], 'versions' => ['family_membership' => 1]], '/app/family/stay')->assertSessionHasNoErrors();
 
     expect(relPage($holder)['Farid'])->toBe('son')->and(relPage($young)['Farid'])->toBeNull();
+});
+
+it('says the same in the list of people to pick', function (): void {
+    [$rahima, , $kamal, , $selina] = relFamily();
+    $picked = fn (User $viewer): array => collect(app(PeopleLists::class)->pickable($viewer->refresh()))->firstWhere('personId', $selina->id);
+
+    expect($picked($rahima))->toMatchArray(['kind' => 'dependant', 'relationship' => 'mother'])
+        ->and($picked($kamal))->toMatchArray(['kind' => 'dependant', 'relationship' => null]);
+});
+
+it('says the same about the others in the copy of the data, and keeps what is stored about the person', function (): void {
+    [, $own, , $his, $selina] = relFamily();
+    $copy = function (Person $person): array {
+        app(FamilySection::class)->export($person->id, $bundle = new ExportBundle);
+
+        return json_decode((string) json_encode($bundle->sections()[FamilySection::KEY]), true);
+    };
+    $related = fn (array $part): array => collect($part['resources'])->mapWithKeys(fn (array $row): array => [$row['name'][0]['text'] => $row['relationship'][0]['text']])->sortKeys()->all();
+
+    expect($related($copy($own)))->toBe(['Kamal Hossain' => 'family: adult, spouse', 'Selina Parvin' => 'family: dependant, mother'])
+        ->and($related($copy($his)))->toBe(['Rahima Begum' => 'family: holder', 'Selina Parvin' => 'family: dependant'])
+        ->and($related($copy($selina)))->toBe(['Kamal Hossain' => 'family: adult', 'Rahima Begum' => 'family: holder'])
+        // The line about the own place in the family still says how they are written down there.
+        ->and(json_encode($copy($his)))->toContain('spouse')
+        ->and(substr_count((string) json_encode($copy($his)), 'mother'))->toBe(0);
 });
