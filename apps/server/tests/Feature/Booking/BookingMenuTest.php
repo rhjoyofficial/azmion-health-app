@@ -36,24 +36,25 @@ it('leads to the child or the cared-for person who is picked', function (): void
     $child = BookingFixtures::child($this->person);
     PeopleFixtures::sync($this->person);
     PeopleFixtures::web($this->user);
-    PeopleFixtures::form('post', "/app/people/{$child->id}/pick")->assertSessionHasNoErrors();
+    PeopleFixtures::form('post', "/app/people/{$child->id}/pick")->assertStatus(303)->assertSessionHasNoErrors();
 
     ($this->leadsTo)($child->id);
 });
 
 it('leads to the own bookings when the picked person has not given the booking to this caregiver, or has ended the link', function (): void {
-    $payer = BookingFixtures::caregiver($this->person, ['payments']);
+    $payer = BookingFixtures::caregiver($this->person, ['profile', 'payments']);
     $own = Person::query()->where('user_id', $payer->id)->value('id');
     PeopleFixtures::web($payer);
-    PeopleFixtures::form('post', "/app/people/{$this->person->id}/pick")->assertSessionHasNoErrors();
+    PeopleFixtures::form('post', "/app/people/{$this->person->id}/pick")->assertStatus(303)->assertSessionHasNoErrors();
     ($this->leadsTo)($own);
 
-    $booker = BookingFixtures::caregiver($this->person, ['bookings']);
+    $booker = BookingFixtures::caregiver($this->person, ['profile', 'bookings']);
     $theirs = Person::query()->where('user_id', $booker->id)->value('id');
     PeopleFixtures::web($booker);
-    PeopleFixtures::form('post', "/app/people/{$this->person->id}/pick")->assertSessionHasNoErrors();
+    PeopleFixtures::form('post', "/app/people/{$this->person->id}/pick")->assertStatus(303)->assertSessionHasNoErrors();
     ($this->leadsTo)($this->person->id);
-    CaregiverLink::query()->where('caregiver_user_id', $booker->id)->update(['valid_until' => $this->clock->now()->subMinute()]);
+    CaregiverLink::query()->where('caregiver_user_id', $booker->id)->update(['valid_until' => $this->clock->now()->addMinute()]);
+    $this->clock->advance('2 minutes');
     ($this->leadsTo)($theirs);
 });
 
