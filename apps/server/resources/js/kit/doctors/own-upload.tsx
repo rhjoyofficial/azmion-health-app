@@ -4,7 +4,11 @@
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
 import { DateInput } from '@/kit/forms/date-input';
-import { DEFAULT_ACCEPT, FileUpload } from '@/kit/forms/file-upload';
+import {
+    DEFAULT_ACCEPT,
+    FileUpload,
+    UploadRefused,
+} from '@/kit/forms/file-upload';
 import type { UploadFn } from '@/kit/forms/file-upload';
 import { FormField } from '@/kit/forms/form-field';
 import type { FieldResult } from '@/kit/forms/parsed-field';
@@ -23,8 +27,12 @@ const PICTURES = ['image/jpeg', 'image/png'];
 
 type Extra = Record<string, string>;
 
-/** One visit per file. `errors` are the words of the last refusal; a new try clears them. */
+/**
+ * One visit per file. `errors` are the words of the last refusal; a new try clears them. The card is headed by the same words:
+ * "check the network" stands there only when the network was the trouble.
+ */
 export function useFileSend(url: string) {
+    const { t } = useI18n();
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [busy, setBusy] = useState(false);
 
@@ -35,7 +43,8 @@ export function useFileSend(url: string) {
                 const values = extra();
 
                 if (values === null) {
-                    reject(new Error('incomplete'));
+                    // The field says what is missing; the file itself is fine.
+                    reject(new UploadRefused(t('forms.file.not_sent'), true));
 
                     return;
                 }
@@ -67,22 +76,38 @@ export function useFileSend(url: string) {
                         onSuccess: () => resolve(),
                         onError: (found) => {
                             // The words of a list stand on `files` or on `files.0`.
-                            setErrors(
-                                Object.fromEntries(
-                                    Object.entries(found).map(
-                                        ([name, words]) => [
-                                            name.split('.')[0],
-                                            words,
-                                        ],
-                                    ),
+                            const words = Object.fromEntries(
+                                Object.entries(found).map(([name, text]) => [
+                                    name.split('.')[0],
+                                    text,
+                                ]),
+                            );
+                            const aboutFile = words[field];
+                            setErrors(words);
+                            // Of the reasons about the file only this one passes by itself. With another field put right, the
+                            // same file can go again.
+                            reject(
+                                new UploadRefused(
+                                    aboutFile ??
+                                        Object.values(words)[0] ??
+                                        t('forms.file.not_sent'),
+                                    aboutFile === undefined ||
+                                        aboutFile ===
+                                            t('doctors.problem.upload_running'),
                                 ),
                             );
-                            reject(new Error('refused'));
                         },
+                        onNetworkError: () => reject(new Error('network')),
                         onCancel: () => reject(new Error('cancelled')),
                         onFinish: () => {
                             setBusy(false);
-                            reject(new Error('no answer'));
+                            // No answer of the ones above: the server failed, or there were too many tries.
+                            reject(
+                                new UploadRefused(
+                                    t('forms.file.not_sent'),
+                                    true,
+                                ),
+                            );
                         },
                     },
                 );
