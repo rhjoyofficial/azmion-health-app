@@ -169,6 +169,7 @@ export function DeviceList({
                     <Button
                         variant="secondary"
                         size="sm"
+                        className="max-w-full py-1.5 whitespace-normal"
                         onClick={() => setOthersOpen(true)}
                     >
                         {t('auth.sign_out_others')}
