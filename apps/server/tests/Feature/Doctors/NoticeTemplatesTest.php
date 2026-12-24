@@ -32,6 +32,7 @@ const WP11W12_NOTICES = [
     'doctor.document_missing' => [], 'doctor.profile_change_decided' => [], 'doctor.duty_roles_changed' => ['date'],
     'doctor.shift_swap_asked' => ['date', 'time'], 'doctor.shift_swap_answered' => ['date', 'time'], 'doctor.shift_swap_decided' => ['date', 'time'], 'doctor.shift_swap_closed' => ['date', 'time'],
     'staff.doctor_application_waiting' => [], 'staff.fee_offer_waiting' => [], 'staff.shift_swap_waiting' => ['date', 'time'],
+    'staff.duty_seat_empty' => ['date', 'time'],
     'staff.doctor_application_not_erased' => [], 'staff.doctor_expiry_failed' => [],
     'security.doctor_approved' => [], 'security.doctor_recovery_paired' => [], 'security.own_second_step_reset' => [],
     // Of WP-07, sent by the change of a number and the reset of a PIN too. The link is the one that locks the account.

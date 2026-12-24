@@ -126,25 +126,42 @@ final class PdfPicture
     }
 
     /**
-     * A stream that has a width and a height and does not say it is a picture, or says it only by reference: named as a soft
-     * mask it is drawn all the same, and the viewer makes room for the size it says. Other streams with a size (a halftone)
-     * have a small one, so only the size is judged.
+     * A stream that has a width or a height and does not say it is a picture, or says it only by reference: named as a soft
+     * mask it is drawn all the same, and the viewer makes room for the size it says. Where one side is missing it takes that
+     * of the picture with the mask, which is not known here: refused. Other streams with a size (a halftone) have both and
+     * a small one, so only the size is judged.
      *
      * @param  array<string, list<string>>  $entries
      */
     public static function assertSize(array $entries): void
     {
-        if ((! isset($entries['Width']) && ! isset($entries['W'])) || (! isset($entries['Height']) && ! isset($entries['H']))) {
+        if (array_intersect_key($entries, array_flip(['Width', 'Height', 'W', 'H'])) === []) {
             return;
         }
         if (isset($entries['W']) || isset($entries['H'])) {
             throw self::refusal('a short key that readers understand in different ways');
         }
-        if ($entries['Width'] === ['0'] && $entries['Height'] === ['0']) {
+        [$width, $height] = [$entries['Width'] ?? null, $entries['Height'] ?? null];
+        if ($width === ['0'] && $height === ['0']) {
             return;
         }
-        if (self::side($entries['Width']) > intdiv(self::MAX_BYTES, self::side($entries['Height']))) {
+        if (self::side($width) > intdiv(self::MAX_BYTES, self::side($height))) {
             throw FileRefused::pdfPictureTooLarge();
+        }
+    }
+
+    /**
+     * An object stream or an xref stream that says it is a picture as well. The viewer (pdf.js 6.5.438) goes by /Subtype,
+     * or takes any stream named as a mask, and looks at no /Type. No program writes these keys there but /W, which every
+     * xref stream has: a list, so no width to the viewer, which gives such a mask the width of its picture.
+     *
+     * @param  array<string, list<string>>  $entries
+     */
+    public static function assertNone(array $entries, bool $xref): void
+    {
+        $keys = ['Width', 'Height', ...($xref ? array_diff(self::SHORT_KEYS, ['W']) : self::SHORT_KEYS)];
+        if (($entries['Subtype'] ?? null) === ['/Image'] || array_intersect_key($entries, array_flip($keys)) !== []) {
+            throw FileRefused::pdfUnreadable('a stream that holds objects and is a picture too');
         }
     }
 

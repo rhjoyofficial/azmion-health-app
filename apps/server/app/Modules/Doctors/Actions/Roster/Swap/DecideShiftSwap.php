@@ -17,6 +17,7 @@ use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Doctors\Models\DutyShiftMember;
 use App\Modules\Doctors\Models\DutyShiftSwapRequest;
 use App\Modules\Doctors\Support\DoctorProblem;
+use App\Modules\Doctors\Support\NotSelfRule;
 use App\Modules\Doctors\Support\SeatRules;
 use App\Modules\Doctors\Support\ShiftDesk;
 use App\Modules\Doctors\Support\ShiftLock;
@@ -27,9 +28,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Operations, or the supervisor of the shift, decide a swap request, never an own one (plan-WP-11 decision 45). A yes puts
- * the colleague into the seat in one transaction: a seat given up always gets somebody else (Joy, CR-32), so an open request
- * needs a colleague named here, and a request that names one waits for that colleague's yes.
+ * Operations, or the supervisor of the shift, decide a swap request, never an own one (plan-WP-11 decision 45): not one about
+ * the seat they give away, and not one that gives them the seat (403 `own_record`). A yes puts the colleague into the seat in
+ * one transaction: a seat given up always gets somebody else (Joy, CR-32), so an open request needs a colleague named here,
+ * and a request that names one waits for that colleague's yes.
  *
  * Lock order (decision 31): both calendars, the shift row, the request, the seat. Everything that was true when the page was
  * opened is asked again after those locks: the start of the shift, who may decide, the request, and the new doctor.
@@ -40,6 +42,7 @@ final class DecideShiftSwap
         private readonly ShiftDesk $desk,
         private readonly SwapRequests $requests,
         private readonly SeatRules $rules,
+        private readonly NotSelfRule $self,
         private readonly ShiftSeats $seats,
         private readonly Clock $clock,
         private readonly AuditLogger $audit,
@@ -68,7 +71,7 @@ final class DecideShiftSwap
     {
         $request = DutyShiftSwapRequest::query()->findOrFail($requestId);
         $shift = $this->requests->coming($request->duty_shift_id);
-        $this->assertMayDecide($actor, $shift, $request);
+        $this->assertMayDecide($actor, $shift, $request, $request->to_doctor_id);
         $this->assertSeen($request, $version);
         $this->decide($request, $actor, SwapStatus::Declined, null, $reason);
         SwapNotices::send(SwapNotices::DECIDED, $shift, $request->requested_by, $request->colleague?->user_id);
@@ -88,7 +91,7 @@ final class DecideShiftSwap
 
         $members = ShiftLock::takeForSwap($request->duty_shift_id, $from, $to);
         $shift = $this->requests->coming($request->duty_shift_id);
-        $this->assertMayDecide($actor, $shift, $request);
+        $this->assertMayDecide($actor, $shift, $request, $to);
         $this->assertSeen($request, $version);
         // The request first: once it is approved, the seat that goes closes nothing (ShiftSeats::vacate).
         $this->decide($request, $actor, SwapStatus::Approved, $to, $reason);
@@ -116,10 +119,16 @@ final class DecideShiftSwap
         return $request->refresh();
     }
 
-    /** Again under the lock of the shift: a supervisor who was replaced a moment ago decides nothing any more. */
-    private function assertMayDecide(User $actor, DutyShift $shift, DutyShiftSwapRequest $request): void
+    /**
+     * Again under the lock of the shift: a supervisor who was replaced a moment ago decides nothing any more. The policy
+     * looks at the side that gives the seat away; $to is the doctor who would get it.
+     */
+    private function assertMayDecide(User $actor, DutyShift $shift, DutyShiftSwapRequest $request, ?string $to): void
     {
         Gate::forUser($actor)->authorize('manageMembers', [$shift, $request]);
+        if ($to !== null) {
+            $this->self->assertNotSelf($actor, $to);
+        }
     }
 
     /**

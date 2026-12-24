@@ -5,11 +5,16 @@ declare(strict_types=1);
 namespace App\Modules\Doctors\Support;
 
 use App\Core\Notify\NotificationLink;
+use App\Core\Time\DateFormat;
+use App\Core\Time\DhakaTime;
+use App\Modules\Doctors\Models\DutyShift;
 use Illuminate\Support\Facades\DB;
 
 /** Something of this module needs a pair of eyes: one notice in the app to every active operations and admin login. */
 final class OperationsNotices
 {
+    private const string SEAT_EMPTY = 'staff.duty_seat_empty';
+
     private const string NOT_ERASED = 'staff.doctor_application_not_erased';
 
     private const string FILES_LEFT = 'accounts.erased_files_left';
@@ -39,8 +44,21 @@ final class OperationsNotices
     /** An application is erased and a file of it is still in the storage after every try. */
     public static function filesLeft(): void
     {
+        self::sendAfterCommit(self::FILES_LEFT);
+    }
+
+    /** This published shift has nobody who can work for a seat (EmptySeats): its day and time only, never who or why. */
+    public static function seatEmpty(DutyShift $shift): void
+    {
+        $from = DhakaTime::toDhaka($shift->starts_at);
+        self::sendAfterCommit(self::SEAT_EMPTY, ['date' => DateFormat::date($from), 'time' => DateFormat::time($from)]);
+    }
+
+    /** @param  array<string, string>  $values */
+    private static function sendAfterCommit(string $key, array $values = []): void
+    {
         foreach (self::staff() as $userId) {
-            DoctorNotices::sendAfterCommit($userId, self::FILES_LEFT);
+            DoctorNotices::sendAfterCommit($userId, $key, $values);
         }
     }
 

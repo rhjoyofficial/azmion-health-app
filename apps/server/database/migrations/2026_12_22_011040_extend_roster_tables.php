@@ -19,6 +19,9 @@ use Illuminate\Support\Facades\Schema;
  *   the duty_shifts row (a real write of the seat's trigger; it fires by name before WP-03's overlap guard, so that one
  *   reads the settled times too). A change of availability does not run it, so a duty status flip never waits for a
  *   roster edit.
+ * - a seat with checked_out_at was ended while the shift ran, and holds the doctor no longer: neither this guard nor
+ *   slots_shift_window_guard counts it. duty_shift_members_reopen_guard asks both questions of a new seat again (another
+ *   shift, a held or booked slot) when a planner opens such a seat.
  * - duty_shifts_publish_overlap_guard: WP-03's own check for held and booked slots, run again when a shift becomes live.
  * - duty_shifts_supervisor_guard: a live shift has a supervisor when the transaction ends (deferred, so a swap is delete
  *   then insert). In a RefreshDatabase test it runs only after SET CONSTRAINTS ALL IMMEDIATE.
@@ -163,7 +166,7 @@ return new class extends Migration
                     ON CONFLICT (doctor_id) DO UPDATE SET updated_at = doctor_calendars.updated_at;
                 SELECT other.id INTO clash_id
                   FROM duty_shifts mine
-                  JOIN duty_shift_members seat ON seat.doctor_id = p_doctor_id AND seat.duty_shift_id <> mine.id
+                  JOIN duty_shift_members seat ON seat.doctor_id = p_doctor_id AND seat.duty_shift_id <> mine.id AND seat.checked_out_at IS NULL
                   JOIN duty_shifts other ON other.id = seat.duty_shift_id
                  WHERE mine.id = p_shift_id AND mine.status <> 'cancelled' AND other.status <> 'cancelled'
                    AND tstzrange(other.starts_at, other.ends_at) && tstzrange(mine.starts_at, mine.ends_at)
@@ -196,6 +199,16 @@ return new class extends Migration
                 AFTER INSERT OR UPDATE OF duty_shift_id, doctor_id ON duty_shift_members
                 NOT DEFERRABLE
                 FOR EACH ROW EXECUTE FUNCTION duty_shift_members_one_place_guard();
+            CREATE CONSTRAINT TRIGGER duty_shift_members_reopen_guard
+                AFTER UPDATE OF checked_out_at ON duty_shift_members
+                NOT DEFERRABLE
+                FOR EACH ROW WHEN (OLD.checked_out_at IS NOT NULL AND NEW.checked_out_at IS NULL)
+                EXECUTE FUNCTION duty_shift_members_one_place_guard();
+            CREATE CONSTRAINT TRIGGER duty_shift_members_reopen_overlap_guard
+                AFTER UPDATE OF checked_out_at ON duty_shift_members
+                NOT DEFERRABLE
+                FOR EACH ROW WHEN (OLD.checked_out_at IS NOT NULL AND NEW.checked_out_at IS NULL)
+                EXECUTE FUNCTION duty_shift_members_overlap_guard();
             -- New times, or a cancelled shift brought back.
             CREATE CONSTRAINT TRIGGER duty_shifts_one_place_guard
                 AFTER UPDATE OF starts_at, ends_at, status ON duty_shifts
@@ -251,7 +264,7 @@ return new class extends Migration
                 END IF;
                 SELECT s.id INTO shift_id
                   FROM duty_shift_members m JOIN duty_shifts s ON s.id = m.duty_shift_id
-                 WHERE m.doctor_id = NEW.doctor_id AND s.published_at IS NOT NULL AND s.status IN ('planned','active')
+                 WHERE m.doctor_id = NEW.doctor_id AND m.checked_out_at IS NULL AND s.published_at IS NOT NULL AND s.status IN ('planned','active')
                    AND tstzrange(s.starts_at, s.ends_at) && tstzrange(NEW.starts_at, NEW.ends_at)
                  LIMIT 1;
                 IF shift_id IS NOT NULL THEN
@@ -292,6 +305,8 @@ return new class extends Migration
             DROP TRIGGER duty_shifts_supervisor_guard ON duty_shifts;
             DROP FUNCTION duty_shifts_supervisor_guard();
             DROP TRIGGER duty_shifts_one_place_guard ON duty_shifts;
+            DROP TRIGGER duty_shift_members_reopen_overlap_guard ON duty_shift_members;
+            DROP TRIGGER duty_shift_members_reopen_guard ON duty_shift_members;
             DROP TRIGGER duty_shift_members_one_place_guard ON duty_shift_members;
             DROP FUNCTION duty_shift_members_one_place_guard();
             DROP FUNCTION duty_shift_one_place_refuse(uuid, uuid);
