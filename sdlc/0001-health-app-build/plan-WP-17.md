@@ -3,7 +3,7 @@
 - Change id: 0001-health-app-build, WP-17 (reads build-readiness.md line 107; requirements.md FR-RX-01 to 14, FR-DPT-03, FR-BKG-13, BR-02, BR-03, BR-05, BR-13, DR-11, DR-19, DR-20, DR-22, CR-03, CR-06, CR-14; spec/02 to 06 and 08; plan-WP-16.md)
 - Status: first version, 25 Dec 2026. **Not reviewed. Waits for the lead, then for Joy: three questions.** No code.
 - Code read: `origin/wp/11-r4-join`, paths under `apps/server`; the vault on `origin/wp/18a-vault`. WP-12, 13, 15 and 16 are plans today, not code.
-- Tried on 25 Dec 2026: the database part on a database of our own (up, broken on purpose, back, up again), and the paper in a locked container with made-up text (see "Measured").
+- Tried on 25 Dec 2026: the database part of 17a on a database of our own (up, broken on purpose, back, up again), and the paper in a locked container with made-up text (see "Measured").
 - Branch for the build: `wp/17-prescriptions`, after WP-16a is on `main`.
 - Size: L. **Two pull requests: 17a write, check, sign, change, cancel; 17b the paper, the QR page, the patient's side, reminders.** 17a alone is for practice only: signing is locked on a real website until 17b is there (8).
 
@@ -127,7 +127,7 @@ Layers of build-readiness: database (PostgreSQL guards), domain (Actions in `app
 
 ## Database first
 
-Two migrations in 17a, one in 17b. All were tried (see "Measured"). All can go back **as long as no prescription is signed**; after that the way back refuses, because signed words would be lost.
+Two migrations in 17a, one in 17b. The two of 17a were tried (see "Measured"); the small one of 17b was not. They can go back **as long as no prescription is signed**; after that the way back refuses, because signed words would be lost.
 
 **`017000_medicine_contents.php` (17a)**
 
@@ -171,7 +171,7 @@ The last trigger is the net under the program: a morphine line cannot be signed 
 
 ### Writing
 
-1. **One living prescription per consult.** It is made with the first saved word. After a cancel the doctor may write a new one with a new number. Numbers may have holes; that is said in the README.
+1. **One living prescription per consult.** It is made with the first saved word; its number comes from the setting `documents.number_prefix`. After a cancel the doctor may write a new one with a new number. Numbers may have holes; that is said in the README.
 2. **It saves itself.** Two seconds after the last key the page sends the whole draft with the row version it knows (`RowVersion`, `ETag`). No answer: the bar "Not saved since 14:02", again after 2, 5, 10 and then every 15 seconds, and a warning when the window is closed. The unsaved words stay in the memory of the page only. They are not written into the browser's storage: on a shared chamber computer that would be a patient's illness in the open.
 3. **Two windows.** The second save gets 409 and shows "Changed in another window at 14:03", with both texts side by side. Nothing is mixed by the program.
 4. **A medicine comes from the list, or is written by its contents.** Not on the list: the doctor picks the contents from the list of contents and types the brand. The check then works as for every other medicine, and the paper says "typed by the doctor". A content that is not on our list cannot be written; the page offers "Ask for this medicine", and the medical lead gets it on a list. Free text without contents would walk past every check: nobody would stop DIAZEPAM. (Question 3.)
@@ -303,7 +303,7 @@ Every write takes the row version or an idempotency key. A route without a line 
 | Route | Right and rule | Input | Limit | Leaves |
 |---|---|---|---|---|
 | GET `/console/consults/{consult}/prescription` | `prescriptions.drafts.edit`, own consult | none | `api` | access log |
-| PUT, same address | same; consult `in_progress`, `interrupted` or `ended` | whole draft, version | 60 a minute | rows |
+| PUT, same address | same; consult `in_progress`, `interrupted` or `ended`, or `closed` while a change is open (26) | whole draft, version | 60 a minute | rows |
 | POST `.../prescription/preview` | same | version | `api` | nothing; answers words, warnings, `wordsHash` |
 | POST `/console/prescriptions/{prescription}/sign` | `prescriptions.prescriptions.sign`, own consult, decision 21 | `wordsHash`, key | 10 a minute | audit |
 | POST `/console/consults/{consult}/close` | `doctor_portal.consults.close`, own consult | reason, key | 10 a minute | audit |
@@ -461,7 +461,7 @@ ASSUMPTION for the sums: 100 prescriptions a day at the start, 3 lines each, 40 
 
 **The database part,** on `dorodi_test_p17` with PostgreSQL 18.7 and all 102 migrations of this branch:
 - Up, back, up. After the way back the schema was the same, line for line (`pg_dump -s` before and after).
-- 18 wrong rows and steps, all refused: two living prescriptions for one consult, marks all zero, 0.3 of a tablet, "when needed" without a highest number, "weekly" without a day, no duration, two durations, spoons, an unread warning, a line without content, **codeine inside a mixture**, signing without a seal, changing signed words, changing the contents of a signed line, half a cancel, waking up a cancelled version. The way back with a signed row: refused.
+- 22 wrong rows and steps, all refused, among them: two living prescriptions for one consult, marks all zero, 0.3 of a tablet, "when needed" without a highest number, "weekly" without a day, no duration, two durations, spoons, an unread warning, a line without content, **codeine inside a mixture**, signing without the three facts, changing signed words, changing the contents of a signed line, half a cancel, waking up a cancelled version. The way back with a signed row: refused. The CHECK on the seal (none on a draft, all five parts and 64 bytes when signed) was tried afterwards on a bare table of its own.
 - **A hole found and closed.** The first form of the signing trigger looked only for forbidden contents. A content that became forbidden in the same second was missed and the prescription was signed. Now the trigger first locks every content of the version, then looks. Same race again: refused. It must be built in this form (race R4).
 - Two taps on two connections: the second changed 0 rows.
 - Search in 30,000 made-up medicines: 30 ms straight after the import, 0.3 ms for four letters and 4 ms for two after `VACUUM ANALYZE`. So `PublishMedicines` runs `VACUUM ANALYZE medicines` after the switch, outside the transaction.
@@ -479,6 +479,7 @@ Narcotics Control Act 2018 (act 1276) with its schedule, and Act 101 of 2026 (ac
 
 ## Not checked
 
+- The small migration of 17b (`017020`).
 - The BMDC paper itself: today only through our research R5. A newer version was looked for and not found.
 - The gazettes that changed the narcotics schedule after 2018.
 - Printing on a cheap printer and scanning the QR with real phones (step 0). Its size is a calculation: about 60 letters, 30 mm.
