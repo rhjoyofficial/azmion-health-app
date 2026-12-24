@@ -24,6 +24,8 @@ use App\Modules\Doctors\Http\Support\Review\ReviewAnswer;
 use App\Modules\Doctors\Http\Support\Review\ReviewWords;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\CredentialChoice;
+use App\Modules\Doctors\Support\DoctorRows;
+use App\Modules\Foundation\Support\PermissionKeys;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -39,8 +41,8 @@ final class DoctorController
             'doctors' => $list->page($request, ReviewAnswer::reader($request))->toArray(),
             'filters' => DoctorsList::filters($request),
             'specialities' => ReviewWords::specialityChoices(),
-            // The look-up by an exact number is a route of the lead's round 3 (R11); its address is added with it.
-            'findByPhone' => null,
+            'findByPhone' => DoctorRows::staffHolds(ReviewAnswer::reader($request), PermissionKeys::SECOND_STEP_RESET)
+                ? ReviewWords::write('/admin/doctors/find', stepUp: false) : null,
         ]);
     }
 

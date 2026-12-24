@@ -254,6 +254,7 @@ describe('the page', function (): void {
             'signInPhoneMasked' => '*******111',
             'contactPhone' => '+8801755555555',
             'recovery' => ['phoneChangedAt' => null, 'phoneChangedBy' => null, 'secondStepResetAt' => null, 'secondStepResetBy' => null],
+            'lock' => null,
             'phoneVersion' => Recovery::version($this->doctor, RecoveryStep::Phone),
             'secondStepVersion' => Recovery::version($this->doctor, RecoveryStep::SecondStep),
             'changePhone' => ['url' => url("{$this->url}/phone"), 'stepUp' => true],

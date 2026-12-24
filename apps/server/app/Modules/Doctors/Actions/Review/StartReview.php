@@ -36,6 +36,7 @@ final class StartReview
 
         DB::transaction(function () use ($reviewer, $doctorId, $version): void {
             ETag::check('doctors', $doctorId, $version);
+            $this->guard->stillHolds($reviewer, PermissionKeys::DOCTOR_APPLICATIONS_DECIDE);
             $doctor = Doctor::query()->whereNull('erased_at')->where('status', '<>', DoctorStatus::Draft->value)->findOrFail($doctorId);
             $this->notSelf->assertNotSelf($reviewer, $doctorId);
             if ($doctor->status !== DoctorStatus::Applied->value) {

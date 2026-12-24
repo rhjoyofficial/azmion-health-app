@@ -41,6 +41,7 @@ const doctor: DoctorShowPageProps = {
             secondStepResetAt: null,
             secondStepResetBy: null,
         },
+        lock: null,
         phoneVersion: 'W/"p1"',
         secondStepVersion: 'W/"s1"',
         changePhone: { url: '/admin/doctors/d-1/phone', stepUp: true },
