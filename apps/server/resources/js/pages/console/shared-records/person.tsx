@@ -23,12 +23,7 @@ export default function SharedPerson({
     if (refusal) {
         return (
             <AuthWorkArea {...CONSOLE} title={tab}>
-                <SharingOver
-                    refusal={refusal}
-                    what="person"
-                    tab={tab}
-                    back={back}
-                />
+                <SharingOver refusal={refusal} tab={tab} />
             </AuthWorkArea>
         );
     }

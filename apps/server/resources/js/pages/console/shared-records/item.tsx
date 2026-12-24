@@ -50,23 +50,12 @@ export default function SharedItem({
     const tab = t('console_vault.paper.tab');
     const back = { href: backUrl, label: t('console_vault.paper.back') };
 
-    if (nothingLeft) {
-        return (
-            <AuthWorkArea {...CONSOLE} title={tab}>
-                <SharingOver refusal="ended" what="person" tab={tab} />
-            </AuthWorkArea>
-        );
-    }
+    const refusal = nothingLeft ? 'ended' : check.refusal;
 
-    if (check.refusal) {
+    if (refusal) {
         return (
             <AuthWorkArea {...CONSOLE} title={tab}>
-                <SharingOver
-                    refusal={check.refusal}
-                    what="paper"
-                    tab={tab}
-                    back={back}
-                />
+                <SharingOver refusal={refusal} tab={tab} />
             </AuthWorkArea>
         );
     }

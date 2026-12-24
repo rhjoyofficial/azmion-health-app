@@ -23,7 +23,7 @@ export default function SharedRecordsIndex({
     if (refusal) {
         return (
             <AuthWorkArea {...CONSOLE} title={title}>
-                <SharingOver refusal={refusal} what="person" tab={title} />
+                <SharingOver refusal={refusal} tab={title} />
             </AuthWorkArea>
         );
     }

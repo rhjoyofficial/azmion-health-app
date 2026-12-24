@@ -5,13 +5,14 @@
 // gets ONE fixed word for each page (`tab`): it stays in the history of a clinic computer, so it
 // never holds a name or the title of a paper.
 import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft, CalendarX2, Lock } from 'lucide-react';
+import { ArrowLeft, Lock } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
+import { index } from '@/routes/console/shared-records';
 import type { Refusal } from './share-check';
 
 /** The frame of the three pages: the console, with "Shared with me" marked in its menu. */
@@ -55,7 +56,7 @@ export function SharedColumn({
     );
 }
 
-/** One block in place of the whole page: what the doctor cannot see now, and why. */
+/** One block in place of the whole page: what the doctor cannot see now. */
 export function InPlace({
     tab,
     icon,
@@ -87,18 +88,17 @@ export function InPlace({
     );
 }
 
-/** The whole page once the server has said no: nothing of the patient is left on it. */
+/**
+ * The whole page once the server has said no: nothing of the patient is left on it. A 404 has many
+ * causes and the server does not tell which, so the words name none, and the way leads to the list
+ * and not to the patient, whose page may be closed too.
+ */
 export function SharingOver({
     refusal,
-    what,
     tab,
-    back,
 }: {
     refusal: Refusal;
-    what: 'paper' | 'person';
     tab: string;
-    /** Left out where nothing is left behind it. */
-    back?: Way;
 }) {
     const { t } = useI18n();
     const ended = refusal === 'ended';
@@ -106,26 +106,28 @@ export function SharingOver({
     return (
         <InPlace
             tab={tab}
-            icon={ended ? CalendarX2 : Lock}
+            icon={Lock}
             title={t(
                 ended
-                    ? `console_vault.ended.${what}`
+                    ? 'console_vault.ended.title'
                     : 'feedback.error_page.403.title',
             )}
             message={t(
                 ended
-                    ? `console_vault.ended.${what}_hint`
+                    ? 'console_vault.ended.hint'
                     : 'feedback.error_page.403.message',
             )}
             action={
-                ended && back ? (
+                ended ? (
                     <Button
                         asChild
                         variant="secondary"
                         // Large text on a small phone: the words wrap inside the card.
                         className="max-w-full py-2 text-balance whitespace-normal"
                     >
-                        <Link href={back.href}>{back.label}</Link>
+                        <Link href={index.url()}>
+                            {t('console_vault.papers.back')}
+                        </Link>
                     </Button>
                 ) : null
             }

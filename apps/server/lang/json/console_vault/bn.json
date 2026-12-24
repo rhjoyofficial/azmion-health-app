@@ -9,8 +9,8 @@
     "console_vault.people.empty_hint": "কোনো রোগী আপনার সাথে কাগজ শেয়ার করলে এখানে পাবেন।",
     "console_vault.people.closed": "এই মুহূর্তে আপনি শেয়ার করা কাগজ দেখতে পারছেন না",
     "console_vault.people.closed_hint": "আপনার অ্যাকাউন্ট আবার চালু হলে এগুলো এখানেই পাবেন।",
-    "console_vault.people.lost": "এই শেয়ার শেষ হয়ে গেছে",
-    "console_vault.people.lost_hint": "এই রোগীর কাগজ আর খোলা যাবে না।",
+    "console_vault.people.lost": "এই রোগীর কাগজ আপনি আর খুলতে পারবেন না",
+    "console_vault.people.lost_hint": "এখন আপনার সাথে যা শেয়ার করা আছে, তা তালিকায় দেখা যাচ্ছে।",
     "console_vault.papers.title": "{name}-এর কাগজ",
     "console_vault.papers.tab": "একজন রোগীর কাগজ",
     "console_vault.papers.intro": "আপনি কখন এই কাগজ খোলেন, রোগী তা দেখতে পান।",
@@ -49,8 +49,6 @@
     "console_vault.viewer.broken_hint": "ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।",
     "console_vault.viewer.unsure": "কাগজটি এখনো আপনার সাথে শেয়ার করা আছে কি না, তা জানা যায়নি",
     "console_vault.viewer.unsure_hint": "ইন্টারনেট সংযোগ দেখুন। আমরা বারবার চেষ্টা করছি।",
-    "console_vault.ended.paper": "এই কাগজটি আপনি আর খুলতে পারবেন না",
-    "console_vault.ended.paper_hint": "শেয়ারের সময় শেষ হয়েছে, অথবা রোগী শেয়ার বন্ধ করেছেন। কাগজটি এখনো দরকার হলে রোগীকে আবার শেয়ার করতে বলুন।",
-    "console_vault.ended.person": "এই রোগী এখন আপনার সাথে কিছু শেয়ার করছেন না",
-    "console_vault.ended.person_hint": "শেয়ারের সময় শেষ হয়েছে, অথবা রোগী শেয়ার বন্ধ করেছেন। কাগজগুলো এখনো দরকার হলে রোগীকে আবার শেয়ার করতে বলুন।"
+    "console_vault.ended.title": "এটি আপনি আর খুলতে পারবেন না",
+    "console_vault.ended.hint": "এখন আপনার সাথে কী শেয়ার করা আছে, তা দেখতে তালিকায় ফিরে যান।"
 }
