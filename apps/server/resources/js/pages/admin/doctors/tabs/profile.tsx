@@ -39,6 +39,9 @@ type FormProps = {
     onClose: () => void;
 };
 
+/** A button that breaks its words into lines before it runs past a narrow page. */
+const LONG_WORDS = 'h-auto min-h-touch max-w-full py-2 whitespace-normal';
+
 export default function ProfileTab({ data, page }: DoctorTabProps<'profile'>) {
     const { t } = useI18n();
     const { run, dialog } = useAdminRun();
@@ -66,18 +69,21 @@ export default function ProfileTab({ data, page }: DoctorTabProps<'profile'>) {
                         <>
                             <Button
                                 variant="secondary"
+                                className={LONG_WORDS}
                                 onClick={() => setOpen('identity')}
                             >
                                 {t('doctors_admin.profile.edit')}
                             </Button>
                             <Button
                                 variant="secondary"
+                                className={LONG_WORDS}
                                 onClick={() => setOpen('specialities')}
                             >
                                 {t('doctors_admin.profile.specialities.edit')}
                             </Button>
                             <Button
                                 variant="secondary"
+                                className={LONG_WORDS}
                                 onClick={() => setOpen('bmdc')}
                             >
                                 {t('doctors_admin.profile.bmdc.edit')}
@@ -398,7 +404,7 @@ function IdentityForm({ data, page, onClose }: FormProps) {
             description={t('doctors_admin.profile.edit.hint')}
             footer={<SaveButton isBusy={isBusy} onClick={send} />}
         >
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-4 px-4 pt-1 pb-2">
                 <RestOfErrors errors={errors} shown={shown} />
                 <FormField
                     label={t('doctors_admin.identity.name')}
@@ -625,7 +631,7 @@ function SpecialitiesForm({ data, page, onClose }: FormProps) {
             })}
             footer={<SaveButton isBusy={isBusy} onClick={send} />}
         >
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-4 px-4 pt-1 pb-2">
                 <RestOfErrors errors={errors} shown={['primary', 'reason']} />
                 <fieldset className="flex flex-col gap-3">
                     <legend className="mb-2 text-label text-text-primary">

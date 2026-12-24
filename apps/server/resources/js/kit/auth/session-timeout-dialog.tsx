@@ -166,13 +166,13 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: House,
             href: '/console',
         },
-        // WP-11: every doctor sees it until the console menu of WP-19 asks for a key; a doctor
-        // without a duty role gets the 404 of the page.
+        // WP-11: the key of the duty roles. The page is a 404 to an applicant and to a doctor without one.
         {
             key: 'shifts',
             labelKey: 'roster.my.title',
             icon: CalendarClock,
             href: '/console/shifts',
+            permission: 'doctors.duty_status.set_own',
         },
         {
             // No key: an applicant has no role, and the page answers 404 to a login without an application.

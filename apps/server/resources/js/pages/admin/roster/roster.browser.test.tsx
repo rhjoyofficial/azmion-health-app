@@ -8,6 +8,7 @@ import { AdminPage } from '@/kit/layouts/admin-page';
 import { expectNoAxeViolationsAll } from '@/kit/test/browser-setup';
 import { expectFits, shoot } from '@/kit/test/browser-shots';
 import { w } from '@/kit/test/lang-words';
+import { expectFitsNarrow, renderNarrow } from '@/kit/test/narrow';
 import DutyTab from '@/pages/admin/doctors/tabs/duty';
 import ConsoleShifts from '@/pages/console/shifts/index';
 import type { DoctorShowPageProps } from '@/types/doctors-pages';
@@ -123,3 +124,22 @@ describe('the forms of AD-14 on a phone', () => {
         },
     );
 });
+
+describe.each(['bn', 'en'] as const)(
+    '360 wide with large text, %s',
+    (locale) => {
+        it.each(Object.entries(pages))('%s', async (_name, { url, node }) => {
+            await renderNarrow(node, {
+                locale,
+                url,
+                props: {
+                    auth: {
+                        user: { id: 'u', name: 'Dr. Karim Uddin' },
+                        permissions: ['doctors.roster.manage'],
+                    },
+                },
+            });
+            await expectFitsNarrow();
+        });
+    },
+);

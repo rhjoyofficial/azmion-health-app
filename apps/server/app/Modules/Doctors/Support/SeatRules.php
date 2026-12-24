@@ -37,8 +37,7 @@ final class SeatRules
         if ($doctor === null || $doctor->status !== DoctorStatus::Approved->value || $doctor->erased_at !== null) {
             return new SeatRefusal($doctorId, SeatRefusal::NOT_APPROVED);
         }
-        // A shift that ends at midnight has its last day before that midnight.
-        $lastDay = DhakaTime::date($endsAt->subMicrosecond());
+        $lastDay = self::lastDay($endsAt);
         if ($doctor->credentials_valid_until === null || (string) $doctor->credentials_valid_until < $lastDay) {
             return new SeatRefusal($doctorId, SeatRefusal::CREDENTIALS_END);
         }
@@ -85,6 +84,12 @@ final class SeatRules
         $aboutTimes = in_array($refusal->reason, [SeatRefusal::SHIFT_OVERLAP, SeatRefusal::SLOT_CLASH], true);
 
         return new DoctorProblem($aboutTimes ? $refusal->reason : 'doctor_not_available', 422, 'doctor_id', 'roster');
+    }
+
+    /** The Dhaka day a registration has to last to. A shift that ends at midnight has its last day before that midnight. */
+    public static function lastDay(CarbonImmutable $endsAt): string
+    {
+        return DhakaTime::date($endsAt->subMicrosecond());
     }
 
     /** An active grant of the role this seat asks for. */

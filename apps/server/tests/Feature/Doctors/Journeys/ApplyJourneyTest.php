@@ -75,7 +75,8 @@ it('takes an applicant from the phone number to the first free time a patient se
     $key = (string) Str::uuid();
     ApplyFixtures::submit($form['consent']['version'], key: $key)->assertStatus(303);
     ApplyFixtures::submit($form['consent']['version'], key: $key)->assertStatus(303);
-    expect(ApplyFixtures::submit($form['consent']['version'])->getStatusCode())->toBeGreaterThanOrEqual(400);
+    ApplyFixtures::submit($form['consent']['version'])->assertStatus(303);
+    expect(ApplyFixtures::errors())->toBe(['form' => ApplyFixtures::words('application_not_open')]);
     $status = Journey::open('/console/application', 'console/application/status');
     expect($status['status'])->toBe('applied')
         ->and($status['actions']['start'])->toBeNull()
