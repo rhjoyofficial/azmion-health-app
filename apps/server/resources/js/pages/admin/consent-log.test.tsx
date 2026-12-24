@@ -291,6 +291,14 @@ describe('consent log', () => {
 
         expect(screen.getAllByText('Not given').length).toBeGreaterThan(0);
         expect(screen.queryByText('Withdrawn')).toBeNull();
+        // Nobody gave it, so no row names a way it was given or a giver; the place and the day of the answer stay.
+        const table = within(screen.getByRole('table'));
+        expect(table.queryByText('Ticked in the app')).toBeNull();
+        expect(table.queryByText('By a caregiver, on behalf')).toBeNull();
+        expect(table.queryByText('Amina Begum')).toBeNull();
+        expect(table.queryByText('Karim Uddin')).toBeNull();
+        expect(table.getAllByText('None')).toHaveLength(2);
+        expect(table.getByText(/20\/12\/2026/)).toBeInTheDocument();
     });
 
     it('a row says what, the version and language, how, by whom and when', () => {

@@ -93,7 +93,7 @@ final class CmsController
 
     public function legalDraft(LegalDraftRequest $request, SetLegalDraft $flag, string $entry): RedirectResponse
     {
-        $flag->handle($this->entry($request, $entry)->id, $request->set(), $request->reason());
+        $flag->handle($this->entry($request, $entry)->id, $request->set(), $request->reason(), $request->version());
 
         return $this->done($request->set() ? 'admin_cms.toast.legal_set' : 'admin_cms.toast.legal_cleared');
     }

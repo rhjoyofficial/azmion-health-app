@@ -81,7 +81,7 @@ it('lists staff and partner accounts only, with names, masked phones, roles and 
         ->and($props['actions']['invite'])->toBe(url('/admin/staff'))
         ->and($props['actions']['lock'][$ops->id])->toBe(url("/admin/staff/{$ops->id}/lock"))
         ->and(collect($props['roleOptions'])->pluck('code')->all())->toContain('OPS', 'FIN', 'CE', 'ML', 'APR', 'HW', 'ADM')
-        ->and(collect($props['roleOptions'])->pluck('code')->all())->not->toContain('PAT', 'DOC', 'PU')
+        ->and(collect($props['roleOptions'])->pluck('code')->all())->not->toContain('PAT')->not->toContain('DOC')->not->toContain('PU')
         ->and(collect($props['roleOptions'])->firstWhere('code', 'ADM')['needsEnrolment'])->toBeTrue()
         ->and(collect($props['roleOptions'])->firstWhere('code', 'OPS')['needsEnrolment'])->toBeFalse();
 });

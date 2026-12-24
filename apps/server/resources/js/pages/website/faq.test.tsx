@@ -111,3 +111,21 @@ it('no question at all: the empty state, without a search', () => {
     ).toBeVisible();
     expect(screen.queryByRole('searchbox')).toBeNull();
 });
+
+it('the place of the number stands in the page before there is a number, so a screen reader hears the first one', async () => {
+    const user = userEvent.setup();
+    showSitePage(Faq, 'faq');
+    const place = main().getByRole('status');
+
+    // Not taken out of the page while it is empty: a region that comes together with its words is not read.
+    expect(place).toBeEmptyDOMElement();
+    expect(place.className).not.toMatch(/hidden/);
+
+    await user.type(search(), 'network');
+    expect(main().getByRole('status')).toBe(place);
+    expect(place).toHaveTextContent('question found');
+
+    await user.type(search(), 'zzz');
+    expect(main().getByRole('status')).toBe(place);
+    expect(place).toHaveTextContent('No question matches these words');
+});

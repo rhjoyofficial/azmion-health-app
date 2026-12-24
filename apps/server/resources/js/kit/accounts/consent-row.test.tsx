@@ -130,6 +130,11 @@ describe('ConsentRow', () => {
 
         expect(screen.getByText('Not given')).toBeVisible();
         expect(screen.queryByText('Withdrawn')).toBeNull();
+        // Nobody gave it, so no way it was given and no giver stand there; the day of the answer does.
+        expect(screen.queryByText('Ticked in the app')).toBeNull();
+        expect(screen.queryByText('Given by')).toBeNull();
+        expect(screen.queryByText('Rahima Begum')).toBeNull();
+        expect(screen.getByText(/04\/12\/2026/)).toBeVisible();
     });
 
     it('shows the key itself for a text of a later module', () => {

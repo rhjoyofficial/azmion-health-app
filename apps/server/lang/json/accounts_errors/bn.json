@@ -37,7 +37,7 @@
     "accounts_errors.hold_subject_erased": "এই ব্যক্তির তথ্য আগেই মুছে ফেলা হয়েছে। আটকে রাখার কিছু নেই।",
     "accounts_errors.hold_subject_unknown": "এই আইডিতে কিছু পাওয়া যায়নি।",
     "accounts_errors.holder_must_transfer": "আপনি এই পরিবারের দায়িত্বে আছেন। আগে অন্য একজন প্রাপ্তবয়স্ক সদস্যকে দায়িত্ব দিন, তারপর পরিবার ছাড়ুন।",
-    "accounts_errors.invitation_ended": "এই আমন্ত্রণ আর খোলা নেই। নতুন আমন্ত্রণ পাঠাতে বলুন।",
+    "accounts_errors.invitation_ended": "এই আমন্ত্রণ আর খোলা নেই। এখনও দরকার হলে নতুন আমন্ত্রণ পাঠাতে হবে।",
     "accounts_errors.invitation_void": "অনেকবার ভুল কোড দেওয়া হয়েছে, তাই আমন্ত্রণটি বাতিল। নতুন আমন্ত্রণ পাঠাতে বলুন।",
     "accounts_errors.invite_code_wrong": "কোডটি মেলেনি। আর {left} বার চেষ্টা করা যাবে।",
     "accounts_errors.invite_self": "এটি আপনার নিজের নম্বর। অন্য মানুষটির নম্বর দিন।",

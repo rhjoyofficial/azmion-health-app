@@ -279,6 +279,7 @@ describe('what the reading rests on', () => {
 // A key in a variable. The reading sees the key where it is written, not where t() gets it. So each such t() is
 // listed with the file its keys are written in: the same file, a file the page has in hand, or the server.
 const SAME_FILE: Record<string, string[]> = {
+    'kit/accounts/consent-row.tsx': ['word'],
     'kit/admin/staff-invite-form.tsx': ['pair'],
     'kit/auth/code-step.tsx': [
         'key',

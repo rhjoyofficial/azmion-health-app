@@ -89,7 +89,7 @@ it('says only that it cannot be erased yet when a patient with this number is on
 
     expect(ApplyFixtures::errors())->toBe(['form' => ApplyFixtures::words('not_erased_yet')])
         ->and(__('doctors.problem.not_erased_yet', [], 'en'))->toBe('Your application cannot be erased yet. Nothing was deleted. Please contact us.')
-        ->and(__('doctors.problem.not_erased_yet', [], 'bn'))->not->toContain('রোগী', 'আটক')
+        ->and(__('doctors.problem.not_erased_yet', [], 'bn'))->not->toContain('রোগী')->not->toContain('আটক')
         ->and(Erasing::isErased($doctor))->toBeFalse()
         ->and(auth('web')->check())->toBeTrue();
 });

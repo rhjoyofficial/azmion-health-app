@@ -111,14 +111,32 @@ export default function Faq({ site, seo, topics }: SiteFaqPageProps) {
                                     ))}
                                 </div>
                             ) : null}
-                            <p
+                            {/* Always in the page, also while it says nothing: a region that comes together
+                                with its words is not read out. Empty, it takes no room. */}
+                            <div
                                 role="status"
-                                className="text-body text-text-secondary empty:hidden"
+                                className="text-body text-text-secondary empty:-mt-4"
                             >
                                 {narrowed && count > 0
                                     ? t('site.faq.found', { count })
                                     : null}
-                            </p>
+                                {count === 0 ? (
+                                    <StateBlock
+                                        kind="empty"
+                                        icon={SearchX}
+                                        title={t('site.faq.no_match_title')}
+                                        message={t('site.faq.no_match_message')}
+                                        action={
+                                            <Button
+                                                variant="secondary"
+                                                onClick={showAll}
+                                            >
+                                                {t('site.faq.show_all')}
+                                            </Button>
+                                        }
+                                    />
+                                ) : null}
+                            </div>
                         </search>
                         {found.map((group, order) => (
                             <section
@@ -134,24 +152,6 @@ export default function Faq({ site, seo, topics }: SiteFaqPageProps) {
                                 />
                             </section>
                         ))}
-                        {count === 0 ? (
-                            <div role="status">
-                                <StateBlock
-                                    kind="empty"
-                                    icon={SearchX}
-                                    title={t('site.faq.no_match_title')}
-                                    message={t('site.faq.no_match_message')}
-                                    action={
-                                        <Button
-                                            variant="secondary"
-                                            onClick={showAll}
-                                        >
-                                            {t('site.faq.show_all')}
-                                        </Button>
-                                    }
-                                />
-                            </div>
-                        ) : null}
                     </>
                 )}
             </Band>

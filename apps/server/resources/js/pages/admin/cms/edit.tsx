@@ -25,6 +25,7 @@ import type { Versioned } from '@/kit/data/versioned-form';
 import { Badge } from '@/kit/display/badge';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
+import { ErrorSummary } from '@/kit/forms/error-summary';
 import { fieldBox } from '@/kit/forms/field-styles';
 import { FilterChip } from '@/kit/forms/filter-chip';
 import { FieldError, FormField } from '@/kit/forms/form-field';
@@ -260,6 +261,7 @@ export default function CmsEdit({
     const { run, dialog } = useAdminRun();
     const previewId = useId();
     const scheduleId = useId();
+    const saveFirstId = useId();
 
     const text = useVersionedForm(textOf(draft), sameText);
     const { title, summary, blocks, seoTitle, seoDescription } = text.typed;
@@ -287,6 +289,13 @@ export default function CmsEdit({
     const newest =
         versions.find((version) => version.versionNo === draft.versionNo) ??
         versions[0];
+    // What goes online is the newest saved version. With typing on top of it the screen shows another
+    // text, so every publish waits for the save.
+    const unsaved = text.touched;
+    const cannotPublish = {
+        disabled: !newest || busy || unsaved,
+        'aria-describedby': unsaved ? saveFirstId : undefined,
+    };
     const language = t(`common.language.${entry.locale}`);
     const sortValue = Number(sort);
     const sortValid =
@@ -342,9 +351,9 @@ export default function CmsEdit({
         );
     };
 
-    const errorList = Object.entries(pageErrors).filter(
-        ([field]) => field !== 'stale_write',
-    );
+    // The stale answer has its own alert; everything else stands in the summary, without links: the
+    // fields make their own ids, and most reasons are about the version or a block.
+    const { stale_write: staleWords, ...refusals } = pageErrors;
 
     const deleteUrlOf = (fileId: string): string | null =>
         takenBack.has(fileId)
@@ -445,18 +454,17 @@ export default function CmsEdit({
                 ) : null}
             </nav>
 
-            {pageErrors.stale_write ? (
-                <Alert tone="danger" title={pageErrors.stale_write} announce />
+            {staleWords ? (
+                <Alert tone="danger" title={staleWords} announce />
             ) : null}
-            {errorList.length > 0 ? (
-                <Alert tone="danger" title={t('admin_cms.edit.errors')}>
-                    <ul className="list-disc ps-5">
-                        {errorList.map(([field, message]) => (
-                            <li key={field}>{message}</li>
-                        ))}
-                    </ul>
-                </Alert>
-            ) : null}
+            <ErrorSummary
+                errors={refusals}
+                fieldIds={Object.fromEntries(
+                    Object.keys(refusals).map((field) => [field, null]),
+                )}
+                // Every answer of the server brings its own errors.
+                focusKey={props.errors}
+            />
 
             <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                 <div className="flex min-w-0 flex-col gap-6">
@@ -606,9 +614,17 @@ export default function CmsEdit({
                                 })}
                             </p>
                         ) : null}
+                        {unsaved ? (
+                            <p
+                                id={saveFirstId}
+                                className="text-body text-text-warning"
+                            >
+                                {t('admin_cms.publish.save_first')}
+                            </p>
+                        ) : null}
                         <div className="flex flex-wrap gap-3">
                             <Button
-                                disabled={!newest || busy}
+                                {...cannotPublish}
                                 onClick={() => publish({})}
                             >
                                 {t('admin_cms.publish.now')}
@@ -655,7 +671,10 @@ export default function CmsEdit({
                             <Button
                                 variant="secondary"
                                 className="self-start"
-                                disabled={!newest || scheduleAt === '' || busy}
+                                {...cannotPublish}
+                                disabled={
+                                    cannotPublish.disabled || scheduleAt === ''
+                                }
                                 onClick={() =>
                                     publish({
                                         scheduledFor: scheduleAt.replace(
@@ -676,7 +695,7 @@ export default function CmsEdit({
                                 <Button
                                     variant="secondary"
                                     className="self-start"
-                                    disabled={!newest || busy}
+                                    {...cannotPublish}
                                     onClick={() => publish({ asFinal: true })}
                                 >
                                     {t('admin_cms.publish.as_final')}
@@ -698,7 +717,16 @@ export default function CmsEdit({
                                     {t('admin_cms.legal_draft')}
                                 </Badge>
                             ) : null}
-                            {entry.isLegalDraft && canClearLegalDraft ? (
+                            {entry.isLegalDraft &&
+                            canClearLegalDraft &&
+                            entry.scheduledVersionNo !== null ? (
+                                <p className="text-body text-text-secondary">
+                                    {t('admin_cms.error.schedule_waiting')}
+                                </p>
+                            ) : null}
+                            {entry.isLegalDraft &&
+                            canClearLegalDraft &&
+                            entry.scheduledVersionNo === null ? (
                                 <Button
                                     variant="secondary"
                                     className="self-start"
@@ -902,10 +930,17 @@ export default function CmsEdit({
                         {
                             method: 'post',
                             url: actions.legalDraft,
-                            data: { set: !entry.isLegalDraft, reason },
+                            // The row version of the page: no text is called final that came after it.
+                            data: {
+                                set: !entry.isLegalDraft,
+                                reason,
+                                version: entry.version,
+                            },
                         },
                         {
                             onSuccess: () => setLegalDialog(false),
+                            // The page behind it says why, and shows what changed: that is read first.
+                            onError: () => setLegalDialog(false),
                             onDeferred: () => setLegalDialog(false),
                         },
                     );

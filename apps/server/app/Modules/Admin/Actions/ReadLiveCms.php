@@ -99,7 +99,10 @@ final class ReadLiveCms
      */
     public function posts(string $locale, ?string $after, int $limit, ?string $topicSlug = null, bool $withImage = false): array
     {
-        [$sql, $bindings] = $this->liveSql(['post'], $locale, self::CARD.($withImage ? self::FIRST_IMAGE : ''));
+        // The rows of the page are chosen first, from the entries alone; only their texts are opened then. An entry always has
+        // the version it names (a foreign key), so opening them later loses no row.
+        [$entries, $bindings] = $this->liveEntries(['post'], $locale);
+        $sql = "SELECT l.* FROM ({$entries}) l WHERE l.live_version_id IS NOT NULL";
         if ($topicSlug !== null) {
             $sql .= <<<'SQL'
                  AND l.id IN (
@@ -108,10 +111,13 @@ final class ReadLiveCms
                 SQL;
             $bindings[] = $topicSlug;
         }
-        $order = ' ORDER BY l.live_at DESC, l.slug DESC LIMIT ?';
+        $order = ' ORDER BY l.live_at DESC, l.slug DESC';
+        $columns = self::CARD.($withImage ? self::FIRST_IMAGE : '');
+        $open = "SELECT {$columns} FROM (";
+        $join = "{$order} LIMIT ?) l JOIN cms_entry_versions v ON v.id = l.live_version_id AND v.entry_id = l.id";
 
         if ($after === null) {
-            $rows = DB::select($sql.$order, [...$bindings, $limit + 1]);
+            $rows = DB::select($open.$sql.$join.$order, [...$bindings, $limit + 1]);
         } else {
             if (strlen($after) > CreateCmsEntry::SLUG_MAX || preg_match(CreateCmsEntry::SLUG_PATTERN, $after) !== 1) {
                 throw self::staleCursor();
@@ -121,7 +127,7 @@ final class ReadLiveCms
             $rows = DB::select(<<<SQL
                 SELECT older.*
                   FROM ({$mark} AND l.slug = ?) mark
-                  LEFT JOIN LATERAL ({$sql} AND (l.live_at, l.slug) < (mark.live_at, mark.slug){$order}) older ON true
+                  LEFT JOIN LATERAL ({$open}{$sql} AND (l.live_at, l.slug) < (mark.live_at, mark.slug){$join}) older ON true
                  ORDER BY older.live_at DESC, older.slug DESC
                 SQL, [...$markBindings, $after, ...$bindings, $limit + 1]);
             if ($rows === []) {
@@ -314,22 +320,36 @@ final class ReadLiveCms
      */
     private function liveSql(array $kinds, ?string $locale, string $columns = self::FULL): array
     {
+        [$entries, $bindings] = $this->liveEntries($kinds, $locale);
+        $sql = <<<SQL
+            SELECT {$columns}
+              FROM ({$entries}) l
+              JOIN cms_entry_versions v ON v.id = l.live_version_id AND v.entry_id = l.id
+             WHERE l.live_version_id IS NOT NULL
+            SQL;
+
+        return [$sql, $bindings];
+    }
+
+    /**
+     * The one rule of what is live: each entry with its live version and since when, both null while nothing is live.
+     *
+     * @param  list<string>  $kinds
+     * @return array{literal-string, list<mixed>}
+     */
+    private function liveEntries(array $kinds, ?string $locale): array
+    {
         $now = $this->clock->now()->format('Y-m-d H:i:s.uP');
         $marks = implode(', ', array_fill(0, count($kinds), '?'));
         $language = $locale === null ? '' : ' AND e.locale = ?';
         $sql = <<<SQL
-            SELECT {$columns}
-              FROM (
-                SELECT e.id, e.kind, e.slug, e.locale, e.is_legal_draft, e.sort,
-                       CASE WHEN e.scheduled_for <= ?::timestamptz THEN e.scheduled_version_id
-                            WHEN e.status = 'published' THEN e.published_version_id END AS live_version_id,
-                       CASE WHEN e.scheduled_for <= ?::timestamptz THEN e.scheduled_for
-                            WHEN e.status = 'published' THEN e.published_at END AS live_at
-                  FROM cms_entries e
-                 WHERE e.kind IN ({$marks}){$language} AND e.status <> 'archived'
-              ) l
-              JOIN cms_entry_versions v ON v.id = l.live_version_id AND v.entry_id = l.id
-             WHERE l.live_version_id IS NOT NULL
+            SELECT e.id, e.kind, e.slug, e.locale, e.is_legal_draft, e.sort,
+                   CASE WHEN e.scheduled_for <= ?::timestamptz THEN e.scheduled_version_id
+                        WHEN e.status = 'published' THEN e.published_version_id END AS live_version_id,
+                   CASE WHEN e.scheduled_for <= ?::timestamptz THEN e.scheduled_for
+                        WHEN e.status = 'published' THEN e.published_at END AS live_at
+              FROM cms_entries e
+             WHERE e.kind IN ({$marks}){$language} AND e.status <> 'archived'
             SQL;
 
         return [$sql, [$now, $now, ...$kinds, ...($locale === null ? [] : [$locale])]];

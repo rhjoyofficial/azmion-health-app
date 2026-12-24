@@ -290,7 +290,6 @@
     "doctors_admin.action.doctor.bmdc_corrected": "বিএমডিসি নম্বর ঠিক করা হয়েছে",
     "doctors_admin.action.doctor.phone_changed": "সাইন ইনের ফোন বদলেছে",
     "doctors_admin.action.doctor.second_step_reset": "পিন রিসেট",
-    "doctors_admin.action.doctor.looked_up": "ফোন নম্বর দিয়ে খোঁজা হয়েছে",
     "doctors_admin.action.doctor.duty_roles_changed": "ডিউটির দায়িত্ব বদলেছে",
     "doctors_admin.field.status": "অবস্থা",
     "doctors_admin.field.is_hidden": "তালিকায় লুকানো",

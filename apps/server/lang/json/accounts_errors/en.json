@@ -37,7 +37,7 @@
     "accounts_errors.hold_subject_erased": "This person is already erased. There is nothing left to hold.",
     "accounts_errors.hold_subject_unknown": "Nothing was found under this id.",
     "accounts_errors.holder_must_transfer": "You hold this family. Hand it to another adult first, then leave.",
-    "accounts_errors.invitation_ended": "This invitation is no longer open. Ask for a new one.",
+    "accounts_errors.invitation_ended": "This invitation is no longer open. If it is still needed, a new one must be sent.",
     "accounts_errors.invitation_void": "Too many wrong codes, so this invitation was stopped. Ask for a new one.",
     "accounts_errors.invite_code_wrong": "This code is not right. You have {left} tries left.",
     "accounts_errors.invite_self": "This is your own number. Enter the other person's number.",

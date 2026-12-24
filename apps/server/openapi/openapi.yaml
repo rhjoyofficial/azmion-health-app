@@ -3204,7 +3204,7 @@ components:
                   required: [type, url, alt, caption]
                   properties:
                       type: { type: string, enum: [image] }
-                      url: { type: string }
+                      url: { type: [string, 'null'] } # null: the picture was taken back; `alt` is then empty, `caption` null
                       alt: { type: string }
                       caption: { type: [string, 'null'] }
                 - type: object

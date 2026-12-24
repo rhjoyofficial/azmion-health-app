@@ -109,7 +109,7 @@ it('names the other language only where the same address is live there', functio
 it('describes the consent page in words of its own, not with its title', function (): void {
     $html = siteSeoHtml('/en/legal/consent');
 
-    expect(siteSeoOne($html, '//meta[@name="description"]', 'content'))->toBe('Patients agree to these texts when they open an account.');
+    expect(siteSeoOne($html, '//meta[@name="description"]', 'content'))->toBe('Patients are asked to agree to each text when it is needed: when they open an account, join a family, add a caregiver or look after an adult dependant.');
 });
 
 it('shows a link preview a PNG of 1200 by 630 where a page has no picture', function (): void {

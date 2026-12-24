@@ -39,6 +39,8 @@ use InvalidArgumentException;
  * - `$limit` is 1 to 48 (MIN_LIMIT, MAX_LIMIT). Another number is a mistake in the caller: InvalidArgumentException.
  * - `$cursor` comes from the address a visitor typed. A crafted or stale cursor makes list() either return the
  *   first page or throw App\Core\Http\InvalidListQuery. It never raises anything else (never a 500).
+ * - A cursor is made of the signs A-Z, a-z, 0-9, `-` and `_`, never more than MAX_CURSOR of them: a caller may refuse
+ *   everything else before it asks, and must refuse nothing that fits.
  *
  * FILTERS (list; DoctorFilters, every value validated by the caller before it arrives)
  * - `q` is plain text matched against the name AS A LITERAL: `%`, `_` and the escape character are escaped, never
@@ -67,6 +69,9 @@ interface PublicDoctorDirectory
     public const int MIN_LIMIT = 1;
 
     public const int MAX_LIMIT = 48;
+
+    /** The most signs of a cursor. It holds the name of a doctor, up to 120 signs of any script. */
+    public const int MAX_CURSOR = 2_000;
 
     /**
      * One page of public doctors in the contract's order.

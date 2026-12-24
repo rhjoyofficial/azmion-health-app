@@ -139,6 +139,17 @@ export function problemText(
         return t('auth.problem.locked_later');
     }
 
+    // A day's wait reads "24 hours", not "1440 minutes"; AuthProblem::title() has the same rule.
+    if (
+        code === 'cooloff_active' &&
+        typeof minutes === 'number' &&
+        minutes > 120
+    ) {
+        return t('auth_errors.cooloff_active_hours', {
+            h: Math.ceil(minutes / 60),
+        });
+    }
+
     const key = `auth_errors.${code}`;
     const text = t(key, { m: minutes ?? '', ...values });
 

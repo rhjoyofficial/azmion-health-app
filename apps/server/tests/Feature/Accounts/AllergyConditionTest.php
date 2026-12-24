@@ -10,6 +10,7 @@ use App\Modules\Booking\Models\Booking;
 use App\Modules\Calls\Models\Consult;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Support\AccessFixtures;
 use Tests\Support\ActingFor;
 use Tests\Support\FactorsFixtures;
@@ -146,7 +147,7 @@ it('keeps the rows of a doctor read-only: no link on the page, 409 on a change',
         ->and(DB::table($table)->where('id', $id)->where('recorded_by', $doctor->id)->count())->toBe(1);
 })->with(['allergies', 'conditions'])->with(['put', 'delete']);
 
-it('answers 404 to the own person id with a stranger\'s row id', function (string $kind, string $method): void {
+it('answers the own person id with a stranger\'s row id like an id nobody has, back on the own record, and changes nothing', function (string $kind, string $method): void {
     [$user, $person] = PeopleFixtures::patient();
     [$other, $stranger] = PeopleFixtures::patient('Stranger');
     $id = alcRow($kind, $stranger, $other);
@@ -154,8 +155,15 @@ it('answers 404 to the own person id with a stranger\'s row id', function (strin
     [$path, $form, $table] = alcKind($kind);
     $before = DB::table($table)->where('id', $id)->first();
 
-    PeopleFixtures::form($method, "/app/people/{$person->id}/{$path}/{$id}", $form)->assertNotFound();
-    expect(DB::table($table)->where('id', $id)->first())->toEqual($before);
+    $answers = array_map(function (string $row) use ($method, $person, $path, $form): array {
+        $answer = PeopleFixtures::form($method, "/app/people/{$person->id}/{$path}/{$row}", $form);
+
+        return [$answer->status(), $answer->headers->get('Location'), PeopleFixtures::errors($answer)];
+    }, [$id, (string) Str::uuid7()]);
+
+    expect($answers[0])->toBe($answers[1])
+        ->and($answers[0])->toBe([303, url("/app/people/{$person->id}"), ['form' => __('accounts_errors.list_changed')]])
+        ->and(DB::table($table)->where('id', $id)->first())->toEqual($before);
 })->with(['allergies', 'conditions'])->with(['put', 'delete']);
 
 it('lets a family manager write for a dependant and audits who was acted for', function (string $kind): void {

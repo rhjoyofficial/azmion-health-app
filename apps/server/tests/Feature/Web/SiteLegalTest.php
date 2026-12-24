@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Accounts\Models\ConsentDocument;
 use App\Modules\Accounts\Support\ConsentPages;
 use App\Modules\Admin\Models\CmsEntry;
+use Database\Seeders\Accounts\ConsentDocumentSeeder;
 use Tests\Support\CmsFixtures;
 use Tests\Support\SettingsFixtures;
 use Tests\Support\SiteFixtures;
@@ -97,6 +98,30 @@ it('shows the texts of the sign-up page as that page does', function (): void {
     expect([$shown['title'], $shown['version'], $shown['paragraphs'], $shown['isDraft']])
         ->toBe([$signUp['title'], $signUp['version'], $signUp['body'], $signUp['isDraft']]);
 });
+
+it('says of every seeded text when a patient is asked for it, in both languages', function (string $locale, array $moments): void {
+    $this->seed(ConsentDocumentSeeder::class);
+    $texts = ConsentDocument::query()->where(['audience' => 'patient', 'status' => 'published', 'locale' => $locale])->pluck('title', 'key')->all();
+
+    // A new kind of patient text needs its moment in the sentence, and here.
+    expect(array_keys($texts))->toEqualCanonicalizing(array_keys($moments))
+        ->and(SiteFixturesCms::props("/{$locale}/legal")['consent']['titles'])->toEqualCanonicalizing(array_values($texts));
+
+    $sentence = __('site.legal.consent_intro', locale: $locale);
+    foreach ($moments as $moment) {
+        expect($sentence)->toContain($moment);
+    }
+    expect(SiteFixturesCms::props("/{$locale}/legal/consent")['seo']['description'])->toBe($sentence);
+})->with([
+    'bn' => ['bn', [
+        'signup_required' => 'অ্যাকাউন্ট খোলা', 'signup_optional' => 'অ্যাকাউন্ট খোলা', 'family_membership' => 'পরিবারে যোগ দেওয়া',
+        'caregiver_link' => 'দেখাশোনাকারী যুক্ত করা', 'dependant_permission' => 'প্রাপ্তবয়স্ক নির্ভরশীল',
+    ]],
+    'en' => ['en', [
+        'signup_required' => 'open an account', 'signup_optional' => 'open an account', 'family_membership' => 'join a family',
+        'caregiver_link' => 'add a caregiver', 'dependant_permission' => 'adult dependant',
+    ]],
+]);
 
 // ----- a legal text -----
 
