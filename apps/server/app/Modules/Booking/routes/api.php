@@ -21,6 +21,7 @@ use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 Route::middleware('auth-page')->name('api.')->group(function (): void {
     Route::get('doctors/{id}/slots', [PublicBookingController::class, 'slots'])->middleware('throttle:public')->name('doctors.slots');
     Route::get('emergency-help', [PublicBookingController::class, 'emergencyHelp'])->middleware('throttle:public')->name('emergency-help');
+    Route::get('emergency-help/areas', [PublicBookingController::class, 'areas'])->middleware('throttle:public')->name('emergency-help.areas');
     Route::post('danger-checks', [DangerCheckController::class, 'store'])->middleware('throttle:danger_check')->name('danger-checks.store');
 });
 

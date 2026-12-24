@@ -455,10 +455,14 @@ export type EarlierTime = {
  * 429 (`danger_check`), 500 and no connection: the page shows `help`, which it already holds.
  */
 export type BookingStartPage = {
+    /** Why: the bar "acting for", from the person in the address and never from the picked one (BookingParts::actingFor()); null for the own person and a reader: pass the null on to the layout. Who: side; reader. Basis: FR-ACC-04. */
+    actingFor: string | null;
     /** Why: "booking opens soon" before anything is picked. Who: side. Basis: D23. */
     bookingOpen: boolean;
     /** Why: "we do not serve this area yet" before anything is picked. Who: side. Basis: D13, G20. */
     coverage: Coverage;
+    /** Why: the words of the setting `coverage.outside_text` in the language of the page; null while the area is covered. Who: side. Basis: D13, PA-20. */
+    outsideText: string | null;
     /** Why: puts the area right; null for a viewer who may not change the profile. Who: side. Basis: FR-ACC-02. */
     profileUrl: string | null;
     /** Why: the sign-up text of this person must be accepted first; null when it is current. Who: side. Basis: FR-ACC-06. */
@@ -497,6 +501,8 @@ export type HelpPlace = {
  * there is no way into a booking (D8). Nothing here says what was ticked.
  */
 export type BookingEmergencyPage = {
+    /** Why: the bar "acting for", from the person in the address and never from the picked one (BookingParts::actingFor()); null for the own person and a reader: pass the null on to the layout. Who: side; reader. Basis: FR-ACC-04. */
+    actingFor: string | null;
     /** Why: 999 and the helplines, always, first and at once; the hospitals of the place, none without one. Who: side. Basis: D9. */
     help: HelpNow;
     /**
@@ -537,6 +543,8 @@ export type SpecialityChoice = {
  * can tell the field or the word from it. Type, language and free day may stand in the address.
  */
 export type BookingDoctorsPage = {
+    /** Why: the bar "acting for", from the person in the address and never from the picked one (BookingParts::actingFor()); null for the own person and a reader: pass the null on to the layout. Who: side; reader. Basis: FR-ACC-04. */
+    actingFor: string | null;
     /** Why: the doctors on the list now. Who: side. Basis: FR-BKG-01. */
     doctors: BookingListPage<BookableDoctor>;
     /** Why: the filter. Who: side. Basis: FR-BKG-01. */
@@ -549,12 +557,29 @@ export type BookingDoctorsPage = {
     emergencyUrl: string;
 };
 
-/** What this doctor asks for a scheduled consult, by type; null = not sold. */
+/** What a scheduled consult at this time costs, by type; null = not sold. */
 export type ConsultPrices = {
     /** Why: the price beside the choice, sent back as `fee_shown_taka`. Who: side. Basis: D18. */
     video: number | null;
     /** Why: the same. Who: side. Basis: D18. */
     audio: number | null;
+};
+
+/**
+ * One time that can be sold now, with its own price: a doctor with two fields of medicine has two prices, and the time says which
+ * field it is for. A type without a price is not in `modes`; a time without a type is not in the list.
+ */
+export type PricedTime = {
+    /** Why: the booking names it. Who: side. Basis: D12. */
+    id: string;
+    /** Why: the time. Who: side. Basis: D12. */
+    startsAt: string;
+    /** Why: how long it takes. Who: side. Basis: D12. */
+    endsAt: string;
+    /** Why: video, audio or both. Who: side. Basis: FR-BKG-02. */
+    modes: BookingMode[];
+    /** Why: the price beside the choice. Who: side. Basis: D18. */
+    prices: ConsultPrices;
 };
 
 /**
@@ -565,6 +590,8 @@ export type ConsultPrices = {
  * `too_many_unpaid`, `payments_not_open`).
  */
 export type BookingTimesPage = {
+    /** Why: the bar "acting for", from the person in the address and never from the picked one (BookingParts::actingFor()); null for the own person and a reader: pass the null on to the layout. Who: side; reader. Basis: FR-ACC-04. */
+    actingFor: string | null;
     /** Why: whom this is about. Who: side. Basis: FR-BKG-02. */
     doctor: DoctorCardData;
     /** Why: the day that is shown. Who: side. Basis: D12. */
@@ -572,9 +599,7 @@ export type BookingTimesPage = {
     /** Why: the days of the picker, up to `booking.max_days_ahead`. Who: side. Basis: D12. */
     days: FreeDay[];
     /** Why: the free times of that day. Who: side. Basis: D12. */
-    times: FreeTime[];
-    /** Why: the price. Who: side. Basis: D18. */
-    prices: ConsultPrices;
+    times: PricedTime[];
     /** Why: "we keep the time for 10 minutes". Who: side. Basis: D16. */
     holdMinutes: number;
     /** Why: books; null while booking is not open, the area is not covered or the check is due. Who: side. Basis: D13. */
@@ -593,6 +618,8 @@ export type BookingTimesPage = {
 
 /** patient/booking/steps: GET P/bookings/{booking} while the booking waits for its payment. For the side only: a reader gets `show`. */
 export type BookingStepsPage = {
+    /** Why: the bar "acting for", from the person in the address and never from the picked one (BookingParts::actingFor()); null for the own person and a reader: pass the null on to the layout. Who: side; reader. Basis: FR-ACC-04. */
+    actingFor: string | null;
     /** Why: what is being paid for. Who: side. Basis: FR-BKG-02. */
     booking: BookingFacts;
     /** Why: the clock runs to this moment. Who: side. Basis: D16. */
@@ -601,10 +628,12 @@ export type BookingStepsPage = {
     serverNow: string;
     /** Why: one line above form and recorder when somebody else can read them; null when nobody can or the viewer is a caregiver. Who: side. Basis: D6. */
     readers: OtherReaders | null;
-    /** Why: tell the doctor why. Who: side. Basis: D27. */
-    intake: IntakeStep;
-    /** Why: or say it. Who: side. Basis: D24. */
-    voice: VoiceStep;
+    /** Why: tell the doctor why; null when `formClosed` says why not. Who: side. Basis: D27. */
+    intake: IntakeStep | null;
+    /** Why: or say it; null when `formClosed` says why not. Who: side. Basis: D24. */
+    voice: VoiceStep | null;
+    /** Why: why form and recording are closed to a caregiver with an older agreement, and what to do (BookingParts::formClosed()); null when they are open. Who: side. Basis: D6. */
+    formClosed: string | null;
     /** Why: the rules before paying, as they stand on this booking. Who: side. Basis: D29. */
     rules: CancelRules;
     /** Why: the yes to the consult. Who: side. Basis: D25. */
@@ -641,6 +670,8 @@ export type BookingRow = {
 
 /** patient/booking/list. Coming: soonest first. Past: newest first. The tab is ?tab= of the page. */
 export type BookingListViewPage = {
+    /** Why: the bar "acting for", from the person in the address and never from the picked one (BookingParts::actingFor()); null for the own person and a reader: pass the null on to the layout. Who: side; reader. Basis: FR-ACC-04. */
+    actingFor: string | null;
     /** Why: which tab is shown. Who: side; reader. Basis: route table. */
     tab: BookingTab;
     /** Why: the consults. Who: side; reader. Basis: FR-BKG-02. */
@@ -669,10 +700,12 @@ export type BookingOwnPart = {
     rules: CancelRules;
     /** Why: one line above form and recorder when somebody else can read them; null when nobody can or the viewer is a caregiver. Who: side. Basis: D6. */
     readers: OtherReaders | null;
-    /** Why: read or change the form; null for a booking that ended before it had one. Who: side. Basis: D27. */
+    /** Why: read or change the form; null for a booking that ended before it had one, and when `formClosed` says why. Who: side. Basis: D27. */
     intake: IntakeStep | null;
-    /** Why: hear or change the recording; null for a booking that ended without one. Who: side. Basis: D24. */
+    /** Why: hear or change the recording; null for a booking that ended without one, and when `formClosed` says why. Who: side. Basis: D24. */
     voice: VoiceStep | null;
+    /** Why: why form and recording are closed to a caregiver with an older agreement, and what to do (BookingParts::formClosed()); null when they are open. Who: side. Basis: D6. */
+    formClosed: string | null;
     /** Why: the yes; null when the booking ended before it was given. Who: side. Basis: D25. */
     consent: ConsentStep | null;
     /** Why: "book again" after a cancel, a lost time or an old consult; null while this one is to come. Who: side. Basis: D22. */
@@ -681,6 +714,8 @@ export type BookingOwnPart = {
 
 /** patient/booking/show. */
 export type BookingShowPage = {
+    /** Why: the bar "acting for", from the person in the address and never from the picked one (BookingParts::actingFor()); null for the own person and a reader: pass the null on to the layout. Who: side; reader. Basis: FR-ACC-04. */
+    actingFor: string | null;
     /** Why: the consult. Who: side; reader. Basis: FR-BKG-02. */
     booking: BookingFacts;
     /** Why: "your doctor cannot come": two buttons, or the plain fact for a reader. Asked now, not read from the mark. Who: side; reader. Basis: D31. */
@@ -862,6 +897,7 @@ export type OfficeBookingPage = {
 //
 //   GET  /doctors/{id}/slots?from=&to=&mode=     { data: ApiFreeSlot[] }                 guest; at most 31 days
 //   GET  /emergency-help?upazila=                { data: ApiEmergencyHelp }              guest
+//   GET  /emergency-help/areas                   { data: ApiAreaDistrict[] }             guest: names only
 //   POST /danger-checks { version, signs[], person_id?, upazila? }  { data: ApiDangerAnswer }  guest: nothing is stored
 //   POST /bookings { slot_id, mode, fee_shown_taka, danger_check_id?, person_id? }  201 { data: ApiHeldBooking }      built
 //   GET  /bookings?filter[person_id]=&filter[tab]=&cursor=   { data: ApiBooking[], meta, links }
@@ -965,6 +1001,28 @@ export type ApiDoctorBooking = {
     label: BookingLabel;
     /** Why: its state. Who: doctor. Basis: D6. */
     status: BookingStatus;
+};
+
+/** One upazila (schema EmergencyArea). */
+export type ApiArea = {
+    /** Why: goes into ?upazila=. Who: everybody. Basis: D9. */
+    id: string;
+    /** Why: its name. Who: everybody. Basis: FR-NTF-08. */
+    name_bn: string;
+    /** Why: its name. Who: everybody. Basis: FR-NTF-08. */
+    name_en: string;
+};
+
+/** One district with every upazila of it, covered or not (schema EmergencyAreaDistrict). */
+export type ApiAreaDistrict = {
+    /** Why: names it. Who: everybody. Basis: D9. */
+    id: string;
+    /** Why: its name. Who: everybody. Basis: FR-NTF-08. */
+    name_bn: string;
+    /** Why: its name. Who: everybody. Basis: FR-NTF-08. */
+    name_en: string;
+    /** Why: the second step of the picker. Who: everybody. Basis: FR-NTF-08. */
+    upazilas: ApiArea[];
 };
 
 /** Who to call (schema EmergencyHelpline). */

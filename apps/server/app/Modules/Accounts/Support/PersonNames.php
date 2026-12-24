@@ -26,8 +26,12 @@ final class PersonNames
         return Person::query()->whereKey($personId)->value('display_name');
     }
 
-    public function isLoginOf(string $userId, string $personId): bool
+    /**
+     * @param  array<array-key, string>  $personIds
+     * @return array<string, string> the own login of each person who has one, by person
+     */
+    public function loginsOf(array $personIds): array
     {
-        return Person::query()->whereKey($personId)->where('user_id', $userId)->exists();
+        return Person::query()->whereIn('id', array_values(array_unique($personIds)))->whereNotNull('user_id')->pluck('user_id', 'id')->all();
     }
 }

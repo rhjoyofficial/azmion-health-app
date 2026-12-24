@@ -363,6 +363,29 @@ paths:
                                         }
                 '422': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
+    /emergency-help/areas:
+        get:
+            operationId: listEmergencyAreas
+            summary: 'Every district with its upazilas, to pick a place for the emergency help.'
+            tags: [Bookings]
+            security: []
+            responses:
+                '200':
+                    description: The districts.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        type: array
+                                        items:
+                                            {
+                                                $ref: '#/components/schemas/EmergencyAreaDistrict',
+                                            }
+                '429': { $ref: '#/components/responses/Problem' }
     /danger-checks:
         post:
             operationId: answerDangerCheck
@@ -4418,6 +4441,25 @@ components:
                 has_emergency: { type: boolean }
                 lat: { type: [string, 'null'] }
                 lng: { type: [string, 'null'] }
+        EmergencyArea:
+            type: object
+            additionalProperties: false
+            required: [id, name_bn, name_en]
+            properties:
+                id: { type: string, format: uuid }
+                name_bn: { type: string }
+                name_en: { type: string }
+        EmergencyAreaDistrict:
+            type: object
+            additionalProperties: false
+            required: [id, name_bn, name_en, upazilas]
+            properties:
+                id: { type: string, format: uuid }
+                name_bn: { type: string }
+                name_en: { type: string }
+                upazilas:
+                    type: array
+                    items: { $ref: '#/components/schemas/EmergencyArea' }
         EmergencyHelp:
             type: object
             additionalProperties: false
