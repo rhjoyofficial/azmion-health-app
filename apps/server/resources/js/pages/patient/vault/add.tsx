@@ -42,6 +42,12 @@ type Work =
     | { doing: 'sending'; page: number }
     | { doing: 'saving' };
 
+/** The list with `count` entries from `at` on taken out and `more` in their place. */
+const splice = <T,>(list: T[], at: number, count: number, more: T[] = []) => [
+    ...list.slice(0, at),
+    ...more,
+    ...list.slice(at + count),
+];
 const sizeOf = (files: Blob[]) =>
     files.reduce((sum, { size }) => sum + size, 0);
 
@@ -267,8 +273,8 @@ export default function VaultAdd({
         const place = at === undefined ? now.pages.length : at - 1;
         const without = at === undefined ? 0 : 1;
         setPaper({
-            pages: now.pages.toSpliced(place, without, ...pages),
-            files: now.files.toSpliced(place, without, ...files),
+            pages: splice(now.pages, place, without, pages),
+            files: splice(now.files, place, without, files),
             fromPdf: false,
         });
         setOpen(place + 1);
@@ -292,8 +298,8 @@ export default function VaultAdd({
         if (paper) {
             setPaper({
                 ...paper,
-                pages: paper.pages.toSpliced(open - 1, 1),
-                files: paper.files.toSpliced(open - 1, 1),
+                pages: splice(paper.pages, open - 1, 1),
+                files: splice(paper.files, open - 1, 1),
             });
             setOpen(Math.min(open, paper.pages.length - 1));
         }
@@ -367,10 +373,10 @@ export default function VaultAdd({
                 return;
             }
 
-            const { words, page, refused } =
+            const { words, page, refused, offline } =
                 error instanceof UploadBroke
                     ? error
-                    : new UploadBroke(null, null, false);
+                    : new UploadBroke(null, null, false, false);
 
             if (page !== null) {
                 setOpen(page);
@@ -388,7 +394,7 @@ export default function VaultAdd({
                           ),
                 hint: refused
                     ? (words ?? t('vault_pages.photo.unreadable'))
-                    : `${words ?? t('vault_pages.failed.offline')} ${t('vault_pages.add.go_on')}`,
+                    : `${words ?? t(offline ? 'vault_pages.failed.offline' : 'vault_pages.failed.server')} ${t('vault_pages.add.go_on')}`,
             });
             setWork(null);
         }

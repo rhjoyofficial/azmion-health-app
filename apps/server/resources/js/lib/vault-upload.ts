@@ -21,12 +21,14 @@ export type PaperToSend = {
 
 export class UploadBroke extends Error {
     constructor(
-        /** The words of the server; null = there was no answer. */
+        /** The words of the server for the person; null = it gave none. */
         readonly words: string | null,
         /** The page that did not arrive; null = the upload could not be opened. */
         readonly page: number | null,
         /** This picture will never be taken: the person must replace it. */
         readonly refused: boolean,
+        /** The line was dead; false = there was an answer, perhaps without words for the person. */
+        readonly offline: boolean,
     ) {
         super('upload broke');
         this.name = 'UploadBroke';
@@ -104,7 +106,13 @@ export class VaultUpload {
     private opened: UploadOpened | null = null;
     private count = 0;
     private originalAnswered = false;
-    private readonly arrived = new Map<number, Blob>();
+    private readonly arrived = new Set<number>();
+    /**
+     * Every picture whose sending was tried. Without an answer nobody knows whether it arrived, and a page number that
+     * has arrived keeps its picture on the server: the person would confirm one picture and store another.
+     */
+    private readonly tried = new Map<number, Blob>();
+    private triedOriginal: Blob | null = null;
 
     constructor(private readonly openUrl: string) {}
 
@@ -134,6 +142,7 @@ export class VaultUpload {
         }
 
         if (paper.original && originalUrl && !this.originalAnswered) {
+            this.triedOriginal = paper.original;
             const result = await post<UploadOriginalKept>(
                 originalUrl,
                 fileBody(paper.original, 'original.pdf'),
@@ -151,7 +160,9 @@ export class VaultUpload {
     forget(): void {
         this.opened = null;
         this.originalAnswered = false;
+        this.triedOriginal = null;
         this.arrived.clear();
+        this.tried.clear();
     }
 
     /** The person gives up. If this request is lost, the server clears the upload after a day. */
@@ -163,12 +174,13 @@ export class VaultUpload {
         this.forget();
     }
 
-    /** The same paper as before, but for pages that have not arrived yet. */
-    private isStill({ pages }: PaperToSend): boolean {
+    /** The same paper as before, but for pages that were never sent, or that the server refused. */
+    private isStill({ pages, original }: PaperToSend): boolean {
         return (
             this.opened !== null &&
             this.count === pages.length &&
-            [...this.arrived].every(([page, sent]) => pages[page - 1] === sent)
+            (this.triedOriginal === null || this.triedOriginal === original) &&
+            [...this.tried].every(([page, sent]) => pages[page - 1] === sent)
         );
     }
 
@@ -186,7 +198,12 @@ export class VaultUpload {
         );
 
         if (!result.ok) {
-            throw new UploadBroke(wordsOf(result), null, false);
+            throw new UploadBroke(
+                wordsOf(result),
+                null,
+                false,
+                result.status === 0,
+            );
         }
 
         this.opened = result.data;
@@ -201,6 +218,7 @@ export class VaultUpload {
         picture: Blob,
         signal: AbortSignal,
     ): Promise<void> {
+        this.tried.set(page, picture);
         const result = await post<UploadPageKept>(
             url,
             fileBody(picture, 'page.jpg', page),
@@ -209,18 +227,27 @@ export class VaultUpload {
         );
 
         if (result.ok) {
-            this.arrived.set(page, picture);
+            this.arrived.add(page);
 
             return;
         }
 
         const thisPageOnly = THIS_PAGE_ONLY.includes(result.code ?? '');
 
+        if (thisPageOnly) {
+            this.tried.delete(page);
+        }
+
         // Any other "no" about a file or an upload that is gone ends this upload on the server too.
         if (!thisPageOnly && [404, 409, 422].includes(result.status)) {
             this.forget();
         }
 
-        throw new UploadBroke(wordsOf(result), page, result.status === 422);
+        throw new UploadBroke(
+            wordsOf(result),
+            page,
+            result.status === 422,
+            result.status === 0,
+        );
     }
 }

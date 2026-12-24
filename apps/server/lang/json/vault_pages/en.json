@@ -202,6 +202,6 @@
     "vault_pages.photo.unreadable": "This phone cannot open this photo. Choose a JPG or PNG, take a smaller photo, or take a screenshot of it.",
     "vault_pages.photo.too_small": "This picture is too small to read. Take it again, closer to the paper.",
     "vault_pages.photo.stays_large": "This photo cannot be made small enough without becoming hard to read. Take it closer, or in parts.",
-    "vault_pages.failed.add": "The paper is not added yet",
-    "vault_pages.failed.add_hint": "Press “Confirm and upload” again. Pages that have arrived are not sent again."
+    "vault_pages.failed.add": "We cannot say whether the paper was added",
+    "vault_pages.failed.add_hint": "Press “Confirm and upload” again without a change: it is never added twice."
 }
