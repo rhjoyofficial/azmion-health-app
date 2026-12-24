@@ -41,7 +41,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // name; the four others leave as the vault code that reads them lands.
 // plan-WP-18 decision 7: AddOriginalPdf reads vault.pdf_original_max_mb: 175 to 174.
 // plan-WP-18 group A: OpenUpload reads uploads.target_kb, OpenUploadRequest vault.item_max_pages: 174 to 172.
-const SETTINGS_NOT_READ_YET_MAX = 172;
+// plan-WP-18 group D: ShareItemsWithDoctor reads vault.share_max_items, ShareEnd the two windows of a share: 172 to 169.
+const SETTINGS_NOT_READ_YET_MAX = 169;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -94,13 +95,12 @@ const SETTINGS_NOT_READ_YET = [
     'rx.list_a_min_video_seconds', 'rx.paper_size', 'rx.sign_session_max_hours',
     'support.first_reply_hours', 'tokens.default_earn_per_taka',
     'tokens.expiry_days', 'tokens.max_redeem_bp', 'tokens.per_taka',
-    'vault.ocr', 'vault.share_window_presets',
+    'vault.ocr',
     'videos.disclaimer_text', 'videos.doctor_needs_approval', 'videos.enabled', 'videos.low_data_kbps',
     'videos.max_minutes', 'videos.max_upload_mb', 'videos.standard_max_height',
     // plan-WP-08 decision 47: new definitions, by CR.
     'rate_limits.invites', 'rate_limits.invite_sms', 'rate_limits.nid_save', 'rate_limits.patient_lookup',
     // plan-WP-18 decision 48: new definitions, by CR.
-    'vault.share_max_items', 'vault.share_custom_max_hours',
     'rate_limits.upload_pages', 'rate_limits.vault_files',
     // plan-WP-11 decision 53: the 15 rows of the Doctors work, read by its later rounds.
     'rate_limits.doctor_registration',
