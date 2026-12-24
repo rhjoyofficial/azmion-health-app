@@ -7,6 +7,7 @@ namespace App\Modules\Admin\Actions;
 use App\Core\Audit\AuditLogger;
 use App\Core\Auth\Contracts\StepUpGate;
 use App\Core\Content\CmsBlocks;
+use App\Core\Http\StaleWrite;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Core\Ui\Words;
@@ -29,6 +30,9 @@ use Illuminate\Validation\ValidationException;
  * reader serves it from its minute and PromoteScheduledCms folds it in later. The time is in the future (checked by
  * the request and again here).
  *
+ * Only the newest version goes online: the page always offers that one, so an older one comes from a page that somebody
+ * else's save has overtaken, and it is refused as stale_write. An old text comes back through "Restore", as a new version.
+ *
  * Legal texts (decision 43): the flag is a column of the entry, so a publish of a legal entry sets it again in the same
  * UPDATE, unless the publisher asks "Publish as final" (`asFinal`), which needs `settings.edit` (ADM) and a fresh
  * step-up; then a publish now clears it, and a schedule leaves it as it is. A schedule by anyone else sets it at once.
@@ -46,6 +50,7 @@ final class PublishCmsVersion
 
     /**
      * @throws ValidationException on `versionId` or `scheduledFor`
+     * @throws StaleWrite when a newer version was saved
      * @throws CmsRefused image_deleted
      * @throws AuthorizationException when asFinal is asked without settings.edit
      * @throws AuthProblem step_up_required when asFinal is asked without a fresh step-up
@@ -72,6 +77,9 @@ final class PublishCmsVersion
             $version = CmsEntryVersion::query()->where('entry_id', $entry->id)->whereKey(strtolower($versionId))->first();
             if ($version === null) {
                 throw ValidationException::withMessages(['versionId' => [Words::get('admin_cms.error.version_unknown')]]);
+            }
+            if (CmsEntryVersion::query()->where('entry_id', $entry->id)->where('version', '>', $version->version)->exists()) {
+                throw new StaleWrite;
             }
             $this->checkPictures($version);
 

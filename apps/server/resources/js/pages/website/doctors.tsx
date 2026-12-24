@@ -15,6 +15,7 @@ import { SampleDataRibbon } from '@/kit/navigation/bars';
 import { DoctorFilters, doctorQuery } from '@/site/doctor-filters';
 import type { DoctorQuery, ListVisit } from '@/site/doctor-filters';
 import { doctorCardLink } from '@/site/doctor-strip';
+import { useListFocus } from '@/site/list-focus';
 import { SiteShell } from '@/site/site-shell';
 import type { SiteDoctorsPageProps } from '@/types/site-pages';
 
@@ -34,6 +35,12 @@ export default function Doctors({
     nextCursor,
 }: SiteDoctorsPageProps) {
     const { t } = useI18n();
+    const {
+        target,
+        asked: listAsked,
+        cancelled,
+        failed,
+    } = useListFocus<HTMLHeadingElement>();
     const [state, setState] = useState<{
         phase: 'ready' | 'loading' | 'failed';
         query: DoctorQuery;
@@ -41,13 +48,18 @@ export default function Doctors({
     const visit = (query: DoctorQuery): ListVisit => {
         const fail = (): false => {
             setState({ phase: 'failed', query });
+            failed();
 
             // The page has its own words; the box of Inertia stays closed.
             return false;
         };
 
         return {
-            onStart: () => setState({ phase: 'loading', query }),
+            onStart: () => {
+                listAsked();
+                setState({ phase: 'loading', query });
+            },
+            onCancel: cancelled,
             onHttpException: fail,
             onNetworkError: fail,
             onFinish: () =>
@@ -73,8 +85,10 @@ export default function Doctors({
         >
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <h2
+                    ref={target}
                     id="doctor-list-heading"
-                    className="text-h2 text-text-primary"
+                    tabIndex={-1}
+                    className="text-h2 text-text-primary outline-none"
                 >
                     {t('site.doctors.list_heading')}
                 </h2>

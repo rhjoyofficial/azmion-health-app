@@ -122,19 +122,19 @@ it('lets a publish now during a due schedule win: the job run after it changes n
     $v1 = CmsFixtures::newest($entry);
     CmsFixtures::publish($entry, $v1);
     $v2 = CmsFixtures::version($entry, ['title' => 'Two']);
+    CmsFixtures::schedule($entry, $v2, '2027-01-15 05:00:00+00');
+    expect(cmsScheduleLive('winter-cough'))->toBe('Two');
     $v3 = CmsFixtures::version($entry, ['title' => 'Three']);
-    CmsFixtures::schedule($entry, $v3, '2027-01-15 05:00:00+00');
-    expect(cmsScheduleLive('winter-cough'))->toBe('Three');
 
-    $this->post("/admin/cms/entries/{$entry->id}/publish", ['versionId' => $v2->id])->assertStatus(303);
+    $this->post("/admin/cms/entries/{$entry->id}/publish", ['versionId' => $v3->id])->assertStatus(303);
     $afterPublish = CmsFixtures::row($entry);
     dispatch_sync(new PromoteScheduledCms);
 
-    expect($afterPublish->published_version_id)->toBe($v2->id)
+    expect($afterPublish->published_version_id)->toBe($v3->id)
         ->and($afterPublish->scheduled_version_id)->toBeNull()
         ->and($afterPublish->scheduled_for)->toBeNull()
         ->and(CmsFixtures::row($entry))->toEqual($afterPublish)
-        ->and(cmsScheduleLive('winter-cough'))->toBe('Two')
+        ->and(cmsScheduleLive('winter-cough'))->toBe('Three')
         ->and(DB::table('audit_logs')->where('action', 'cms.schedule_folded')->count())->toBe(0);
 });
 
@@ -237,3 +237,18 @@ it('runs the promote job every minute', function (): void {
     expect($events)->toHaveCount(1)
         ->and($events->first()->expression)->toBe('* * * * *');
 });
+
+it('refuses to publish a version from an older page once a newer one is saved, and changes nothing', function (array $when): void {
+    $entry = CmsFixtures::entry('post', 'winter-cough');
+    $old = CmsFixtures::newest($entry);
+    $new = CmsFixtures::version($entry, ['title' => 'Newer']);
+    CmsFixtures::publish($entry, $new);
+    $before = CmsFixtures::row($entry);
+
+    $this->postJson("/admin/cms/entries/{$entry->id}/publish", ['versionId' => $old->id, ...$when])
+        ->assertStatus(409)->assertJsonPath('code', 'stale_write');
+
+    expect(CmsFixtures::row($entry))->toEqual($before)
+        ->and(cmsScheduleLive('winter-cough'))->toBe('Newer')
+        ->and(DB::table('audit_logs')->where('subject_id', $entry->id)->whereIn('action', ['cms.published', 'cms.scheduled'])->count())->toBe(0);
+})->with(['now' => [[]], 'at a time' => [['scheduledFor' => '2027-01-15 13:00']]]);

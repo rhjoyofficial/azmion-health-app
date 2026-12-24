@@ -738,7 +738,7 @@ export type CmsEditPageProps = {
         /** POST { versionId, scheduledFor?, asFinal? }. */
         publish: string;
         unpublish: string;
-        /** POST { set: boolean, reason }. */
+        /** POST { set: boolean, reason, version }: a clear is refused without the version of the page. */
         legalDraft: string | null;
         /** PATCH { sort, version } (no reason, decision 42a). */
         order: string;

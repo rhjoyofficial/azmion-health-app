@@ -274,7 +274,11 @@ describe('cms editor', () => {
 
         expect(post).toHaveBeenCalledWith(
             '/admin/cms/entries/e5/legal-draft',
-            { set: false, reason: 'Checked by the admin' },
+            {
+                set: false,
+                reason: 'Checked by the admin',
+                version: 'W/"e5-1"',
+            },
             expect.any(Object),
         );
     });
