@@ -85,7 +85,8 @@ return [
             'backups' => env('FILES_BUCKET_BACKUPS', 'dorodi-backups'),
             'health-videos' => env('FILES_BUCKET_HEALTH_VIDEOS', 'dorodi-health-videos'),
         ],
-        // Pictures of uploads redrawn at the same time, all servers together: each one holds a PHP worker and about 36 MiB.
+        // Uploads worked on at the same time, all servers together: pictures redrawn (about 36 MiB each) and original PDFs
+        // checked (about 19 MiB for a scan of 10 MB, more for a hostile file). Each one holds a PHP worker.
         'reencode_parallel' => (int) env('FILES_REENCODE_PARALLEL', 2),
     ],
 
