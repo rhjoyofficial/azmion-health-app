@@ -52,7 +52,7 @@ Your three questions stand near the end, each with a default. Under them stands 
 |---|---|
 | Coupons, tokens, loyalty, perks (FR-PAY-12, FR-BNC-*). The price lines and the posting rules leave the places for them | WP-14 |
 | SMS, push and mail about money | WP-15. Here: the notice inside the app |
-| The end of the consult; "not enough service" (FR-CALL-04) | WP-16, through the door `RefundDoor` with the reasons `call_not_enough` and `consent_refused` |
+| The end of the consult; "not enough service" (FR-CALL-04) | WP-16, through the door `RefundDoor` with the reasons `call_not_enough` and `consent_refused`. A third word, `call_not_started` (no call came about, WP-16 "Every end" row 4: all back), this package adds to `refunds_reason_code_check` and to its table of rules |
 | The doctor's button "pass on" and the page that moves the booking | WP-19. It calls `PassMoney` (Interfaces) |
 | Packages, plans, partner orders, doctor chat as things to buy | WP-20 (chat), WP-22. They implement `CheckoutPurpose` |
 | Reports, exports as a file, the reminder that a batch is due | WP-24. Here: plain working pages for finance |
