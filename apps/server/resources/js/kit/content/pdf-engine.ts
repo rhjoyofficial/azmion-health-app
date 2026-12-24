@@ -13,6 +13,7 @@
 // - What cannot be drawn whole is an error, never a page with a hole in it: somebody decides on it.
 import {
     AnnotationMode,
+    OPS,
     PDFWorker,
     VerbosityLevel,
     getDocument,
@@ -140,9 +141,30 @@ class OwnHelperFiles {
 /** The kind of a message of pdf.js that ends a stream with an error. */
 const STREAM_ERROR = 5;
 
+type Orders = { fnArray: number[]; argsArray: unknown[][] };
+
+/** The fonts that these drawing orders take up, by the names pdf.js gave them. */
+function fontsNamedIn({ fnArray, argsArray }: Orders): unknown[] {
+    return fnArray.flatMap((order, index) => {
+        if (order === OPS.setFont) {
+            return [argsArray[index]![0]];
+        }
+        if (order === OPS.setGState) {
+            const changes = argsArray[index]![0] as [string, unknown][];
+
+            return changes
+                .filter(([name]) => name === 'Font')
+                .map(([, font]) => (font as [string, number])[0]);
+        }
+
+        return [];
+    });
+}
+
 /**
  * Listens to what the worker says beside pdf.js, which goes on when a part of a page is lost: it draws the rest and calls
- * the page done. A lost part is either an error in the middle of the drawing orders or a picture sent as nothing.
+ * the page done. A lost part is an error in the middle of the drawing orders, a picture sent as nothing, or words in a font
+ * that cannot be read: pdf.js leaves their place empty.
  *
  * A loss belongs to its page for as long as the document is open. pdf.js keeps the orders of a drawing that was stopped,
  * so the next drawing of that page may hear of no loss again; and a loss may arrive while another page is drawn. Both
@@ -153,6 +175,8 @@ function watchForHoles(port: Worker) {
     const lostPages = new Set<number>();
     const pageOfStream = new Map<unknown, number>();
     const pageOfProxy = new Map<unknown, number>();
+    // A font is sent once, so every page that names it later is held against this list.
+    const brokenFonts = new Set<unknown>();
     // Also for a picture that several pages share: it is sent once, so after that no page is trusted.
     let isDocumentLost = false;
 
@@ -184,7 +208,7 @@ function watchForHoles(port: Worker) {
     };
 
     port.addEventListener('message', ({ data }: MessageEvent) => {
-        const { action, stream, streamId, data: sent } = data ?? {};
+        const { action, stream, streamId, data: sent, chunk } = data ?? {};
 
         if (stream === STREAM_ERROR) {
             lose(pageOfStream.get(streamId));
@@ -196,6 +220,17 @@ function watchForHoles(port: Worker) {
             !sent[2]
         ) {
             isDocumentLost = true;
+        } else if (
+            action === 'commonobj' &&
+            sent?.[1] === 'Font' &&
+            sent[2]?.error
+        ) {
+            brokenFonts.add(sent[0]);
+        } else if (
+            chunk?.fnArray &&
+            fontsNamedIn(chunk).some((font) => brokenFonts.has(font))
+        ) {
+            lose(pageOfStream.get(streamId));
         }
     });
 

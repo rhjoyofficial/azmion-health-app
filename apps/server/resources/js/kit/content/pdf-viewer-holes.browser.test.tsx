@@ -284,3 +284,55 @@ describe('a damaged picture', () => {
         }
     });
 });
+
+describe('a font that is in the file and cannot be read', () => {
+    /** pdf.js leaves its words out, without a word. */
+    const BROKEN_FONT = [
+        '<< /Type /Font /Subtype /TrueType /BaseFont /Report /Encoding /WinAnsiEncoding /FontDescriptor 11 0 R >>',
+        '<< /Type /FontDescriptor /FontName /Report /Flags 32 /FontBBox [0 0 1000 1000] /ItalicAngle 0 /Ascent 900 /Descent -200 /CapHeight 700 /StemV 80 /FontFile2 11 0 R >>',
+    ];
+    const showText = (pages: string[]) => {
+        const url = URL.createObjectURL(
+            new Blob(
+                [
+                    buildPdf({
+                        pages,
+                        resources:
+                            '/Font << /N 10 0 R >> /ExtGState << /G << /Font [10 0 R 40] >> >>',
+                        objects: BROKEN_FONT,
+                    }),
+                ],
+                { type: 'application/octet-stream' },
+            ),
+        );
+        made.push(url);
+
+        return renderKitPage(
+            <PdfViewer url={url} label="Medical degree" maxPages={5} />,
+        );
+    };
+
+    it.each([
+        [
+            'named in the text',
+            `${BLACK_BOX} BT /N 40 Tf 100 400 Td (Hb 11.2) Tj ET`,
+        ],
+        [
+            'named by a drawing state',
+            `${BLACK_BOX} /G gs BT 100 400 Td (Hb 11.2) Tj ET`,
+        ],
+    ])(
+        'makes every page with its words an error, and no other page (%s)',
+        async (_, words) => {
+            await showText([words, BLACK_BOX, words]);
+            await refused(1);
+
+            await press('Next page');
+            await drawn(2, 3);
+
+            await press('Next page');
+            await refused(3);
+            expect(document.querySelector('canvas')).toBeNull();
+        },
+    );
+});
