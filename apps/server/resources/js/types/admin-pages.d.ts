@@ -1388,7 +1388,8 @@ export type RecordHistoryPageProps = {
             | 'area'
             | 'cms_entry'
             | 'data_request'
-            | 'account';
+            | 'account'
+            | 'video';
         label: string;
     };
     /** Cursor mode, newest first (AuditTrailReader::forModel()). */
