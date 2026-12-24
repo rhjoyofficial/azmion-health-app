@@ -1,0 +1,327 @@
+// PA-59, "My shares" (plan-WP-18 decisions 41 and 46, CR-29): who can open what and until when, a stop
+// in one tap, a later end, and the trace of a share that is over.
+import { router } from '@inertiajs/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import {
+    afterEach,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vite-plus/test';
+import { looks, signedIn, useLooks, wear } from '@/kit/test/accounts';
+import { renderKit } from '@/kit/test/render';
+import { expectNoAxeViolations } from '@/kit/test/setup';
+import { vaultPageStates } from '@/kit/test/vault-pages';
+import VaultShares from './shares';
+
+/* oxlint-disable typescript/unbound-method */
+const visit = vi.mocked(router.visit);
+const post = vi.mocked(router.post);
+/* oxlint-enable typescript/unbound-method */
+const states = vaultPageStates['patient/vault/shares'];
+const full = states.full.props;
+const vault = '/app/people/p1/vault';
+
+type Callbacks = {
+    onSuccess: (page: object) => void;
+    onError: (errors: Record<string, string>) => void;
+    onFinish: () => void;
+};
+
+const page = { props: { errors: {} } };
+const live = () => screen.getByRole('list', { name: 'Shared now' });
+
+useLooks();
+
+beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({
+        toFake: ['Date'],
+        now: new Date('2026-12-24T06:00:00Z'),
+    });
+    signedIn({}, `${vault}/shares`);
+});
+
+afterEach(() => {
+    vi.useRealTimers();
+});
+
+describe.each(looks)('my shares, %s, %s', (locale, theme) => {
+    it.each(['full', 'empty', 'expired'] as const)(
+        'has no axe violation: %s',
+        async (name) => {
+            wear(theme);
+
+            const { container } = renderKit(
+                <VaultShares {...states[name].props} />,
+                { locale },
+            );
+
+            await expectNoAxeViolations(container);
+        },
+    );
+});
+
+describe('my shares', () => {
+    it('says which doctor can open which papers, and until when', () => {
+        renderKit(<VaultShares {...full} />);
+
+        expect(
+            screen.getByRole('heading', { level: 1, name: 'My shares' }),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText(/health records of Rahima Begum/),
+        ).toBeVisible();
+        expect(
+            within(live()).getByRole('heading', { name: 'Dr. Anwar Hossain' }),
+        ).toBeInTheDocument();
+        expect(live()).toHaveTextContent('BMDC registration no. SAMPLE-1001');
+        expect(live()).toHaveTextContent('Shared until 27/12/2026 10:00 am');
+        expect(live()).toHaveTextContent('Blood test');
+        expect(live()).toHaveTextContent(
+            'Shared by Rahima Begum on 20/12/2026',
+        );
+        expect(
+            screen.getByRole('link', { name: 'Share with a doctor' }),
+        ).toHaveAttribute('href', `${vault}/shares/new`);
+    });
+
+    it('stops one paper in one tap, without a question', async () => {
+        renderKit(<VaultShares {...full} />);
+
+        const stop = within(live()).getAllByRole('button', {
+            name: 'Stop sharing',
+        });
+
+        expect(stop[1]).toHaveAccessibleDescription('X-ray of the left hand');
+        await userEvent.click(stop[1]);
+
+        const [url, options] = visit.mock.lastCall ?? [];
+
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+        expect(url).toBe(`${vault}/shares/g2`);
+        expect(options).toMatchObject({ method: 'delete' });
+        // A second tap while the first is on its way sends nothing.
+        await userEvent.click(stop[0]);
+        expect(visit).toHaveBeenCalledTimes(1);
+
+        act(() => {
+            const { onSuccess, onFinish } = options as unknown as Callbacks;
+            onSuccess(page);
+            onFinish();
+        });
+        expect(
+            screen
+                .getByText('The sharing has stopped.')
+                .closest('[role=status]'),
+        ).not.toBeNull();
+    });
+
+    it('does not say "stopped" for a stop the server refused', async () => {
+        renderKit(<VaultShares {...full} />);
+        await userEvent.click(
+            within(live()).getAllByRole('button', { name: 'Stop sharing' })[0],
+        );
+        act(() => {
+            const { onSuccess, onFinish } = visit.mock
+                .lastCall![1] as unknown as Callbacks;
+            onSuccess({ props: { problem: { code: 'locked' } } });
+            onFinish();
+        });
+
+        expect(
+            screen.queryByText('The sharing has stopped.'),
+        ).not.toBeInTheDocument();
+    });
+
+    it('stops everything for a doctor, also when the papers have two ends', async () => {
+        const [row] = full.live;
+        const one = { ...row, papers: row.papers.slice(0, 1) };
+        const { unmount } = renderKit(<VaultShares {...full} />);
+        await userEvent.click(
+            screen.getByRole('button', {
+                name: 'Stop everything for this doctor',
+            }),
+        );
+        expect(visit.mock.lastCall?.[0]).toBe(`${vault}/shares/doctors/d1`);
+        unmount();
+
+        // One paper, one end: the stop of the paper says it all.
+        const single = renderKit(<VaultShares {...full} live={[one]} />);
+        expect(
+            screen.queryByRole('button', { name: /Stop everything/ }),
+        ).not.toBeInTheDocument();
+        single.unmount();
+
+        renderKit(
+            <VaultShares
+                {...full}
+                live={[
+                    one,
+                    {
+                        ...row,
+                        endsAt: '2026-12-30T04:00:00Z',
+                        papers: row.papers.slice(1),
+                    },
+                ]}
+            />,
+        );
+        expect(
+            screen.getAllByRole('button', { name: /Stop everything/ }),
+        ).toHaveLength(2);
+    });
+
+    it('gives a share a later end, and offers no earlier one', async () => {
+        renderKit(<VaultShares {...full} />);
+        await userEvent.click(
+            within(live()).getAllByRole('button', { name: 'Extend' })[0],
+        );
+
+        const sheet = within(
+            screen.getByRole('dialog', { name: 'Extend this share' }),
+        );
+
+        // The share ends in 70 hours.
+        expect(
+            sheet
+                .getAllByRole('radio')
+                .map((radio) => radio.id.split('-').at(-1)),
+        ).toEqual(['72', '168', '720', 'day']);
+        await userEvent.click(sheet.getByRole('button', { name: 'Extend' }));
+        expect(sheet.getByText('Choose how long.')).toBeInTheDocument();
+        expect(post).not.toHaveBeenCalled();
+
+        await userEvent.click(sheet.getByRole('radio', { name: '7 days' }));
+        expect(
+            sheet.getByText('Ends on 31/12/2026 12:00 pm'),
+        ).toBeInTheDocument();
+        await userEvent.click(sheet.getByRole('button', { name: 'Extend' }));
+
+        const [url, data, options] = post.mock.lastCall ?? [];
+
+        expect(url).toBe(`${vault}/shares/g1/extend`);
+        expect(data).toEqual({ hours: 168 });
+        act(() => {
+            const { onSuccess, onFinish } = options as unknown as Callbacks;
+            onSuccess(page);
+            onFinish();
+        });
+        await waitFor(() =>
+            expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+        );
+        expect(
+            screen
+                .getByText('The share has a new end.')
+                .closest('[role=status]'),
+        ).not.toBeNull();
+    });
+
+    it('keeps the form open with the words about a refused end', async () => {
+        renderKit(<VaultShares {...full} />);
+        await userEvent.click(
+            within(live()).getAllByRole('button', { name: 'Extend' })[0],
+        );
+        const sheet = within(screen.getByRole('dialog'));
+        await userEvent.click(
+            sheet.getByRole('radio', { name: 'Choose the last day' }),
+        );
+        await userEvent.type(sheet.getByLabelText(/Last day/), '31/12/2026');
+        await userEvent.click(sheet.getByRole('button', { name: 'Extend' }));
+        expect(post.mock.lastCall?.[1]).toEqual({
+            ends_at: '2026-12-31T17:59:00.000Z',
+        });
+        act(() => {
+            const { onError, onFinish } = post.mock
+                .lastCall![2] as unknown as Callbacks;
+            onError({ ends_at: 'This end is too late.' });
+            onFinish();
+        });
+
+        expect(sheet.getByText('This end is too late.')).toBeInTheDocument();
+    });
+
+    it('says that a share has the longest time already', async () => {
+        renderKit(
+            <VaultShares
+                {...full}
+                live={[{ ...full.live[0], endsAt: '2027-01-23T06:00:00Z' }]}
+            />,
+        );
+        await userEvent.click(
+            within(live()).getAllByRole('button', { name: 'Extend' })[0],
+        );
+
+        const sheet = within(screen.getByRole('dialog'));
+
+        expect(
+            sheet.getByText('This share already has the longest time.'),
+        ).toBeInTheDocument();
+        expect(
+            sheet.queryByRole('button', { name: 'Extend' }),
+        ).not.toBeInTheDocument();
+    });
+
+    it('keeps the trace of an ended share, also of a paper that is deleted since', () => {
+        renderKit(<VaultShares {...states.expired.props} />);
+
+        expect(
+            screen.getByText('No doctor can open these papers now'),
+        ).toBeInTheDocument();
+
+        const ended = screen.getByRole('region', {
+            name: 'Ended in the last 30 days',
+        });
+
+        expect(ended).toHaveTextContent('Dr. Selina Akter');
+        expect(ended).toHaveTextContent('X-ray of the left hand');
+        expect(ended).toHaveTextContent('A deleted paper');
+        expect(ended).toHaveTextContent('Shared by Rahima Begum');
+        expect(ended).toHaveTextContent(
+            'From 10/12/2026 10:00 am to 10/12/2026 10:01 am',
+        );
+        expect(within(ended).queryByRole('button')).not.toBeInTheDocument();
+    });
+
+    it('can still stop a share whose doctor, paper or sharer has no name any more', async () => {
+        const [row] = full.live;
+        renderKit(
+            <VaultShares
+                {...full}
+                live={[
+                    {
+                        ...row,
+                        doctorName: null,
+                        doctorNumber: null,
+                        papers: [
+                            {
+                                ...row.papers[0],
+                                title: null,
+                                sharedByName: null,
+                            },
+                        ],
+                    },
+                ]}
+            />,
+        );
+
+        expect(live()).toHaveTextContent('A doctor who is no longer listed');
+        expect(live()).toHaveTextContent('A paper without a name');
+        expect(live()).toHaveTextContent('Shared on 20/12/2026');
+        await userEvent.click(
+            within(live()).getByRole('button', { name: 'Stop sharing' }),
+        );
+        expect(visit).toHaveBeenCalledTimes(1);
+    });
+
+    it('says when nothing was ever shared', () => {
+        renderKit(<VaultShares {...states.empty.props} />);
+
+        expect(
+            screen.getByText('No doctor can open these papers now'),
+        ).toBeInTheDocument();
+        expect(screen.queryByText(/last 30 days/)).not.toBeInTheDocument();
+    });
+});

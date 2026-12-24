@@ -82,6 +82,22 @@ describe('requestJson', () => {
         expect(init.headers).not.toHaveProperty('Content-Type');
     });
 
+    it('sends a search word as the header of the private lists, never in the address', async () => {
+        const fetchMock = answer(200, { data: [] });
+        vi.stubGlobal('fetch', fetchMock);
+
+        await requestJson('/app/doctors', { method: 'GET', search: ' রক্ত ' });
+
+        const [url, init] = fetchMock.mock.calls[0] as unknown as [
+            string,
+            RequestInit,
+        ];
+        expect(url).toBe('/app/doctors');
+        expect(init.headers).toMatchObject({
+            'X-Dorodi-Search': encodeURIComponent('রক্ত'),
+        });
+    });
+
     it('a network failure is status 0', async () => {
         vi.stubGlobal(
             'fetch',
