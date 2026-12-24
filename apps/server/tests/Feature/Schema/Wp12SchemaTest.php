@@ -108,7 +108,11 @@ describe('bookings: what a new booking carries', function (): void {
 
         schemaRefuses(fn () => Booking::factory()->create(['fee_schedule_id' => (string) Str::uuid7()]), 'bookings_fee_schedule_id_foreign');
         schemaAccepts(fn () => Booking::factory()->create(['fee_schedule_id' => $feeId]));
-        schemaRefuses(fn () => DB::table('fee_schedules')->where('id', $feeId)->delete(), 'bookings_fee_schedule_id_foreign');
+        // Past the guard of started prices, which the reset of sample data may pass: the foreign key alone stands there.
+        schemaRefuses(function () use ($feeId): void {
+            DB::statement("SET LOCAL dorodi.sample_reset = 'on'");
+            DB::table('fee_schedules')->where('id', $feeId)->delete();
+        }, 'bookings_fee_schedule_id_foreign');
     });
 
     it('takes a share from nothing to all, and no more', function (string $column, array $more): void {
@@ -144,6 +148,10 @@ describe('bookings: what a new booking carries', function (): void {
         [$first, $second] = [DB::scalar("SELECT nextval('booking_number_seq')"), DB::scalar("SELECT nextval('booking_number_seq')")];
 
         expect($second)->toBe($first + 1);
+    });
+
+    it('lets the sequence go with the table, or a second migrate:fresh would stop on it', function (): void {
+        expect(DB::scalar("SELECT pg_get_serial_sequence('bookings', 'number')"))->toBe('public.booking_number_seq');
     });
 
     it('moves the version of a booking with every change', function (): void {
