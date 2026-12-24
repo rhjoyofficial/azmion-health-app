@@ -12,6 +12,7 @@ use App\Modules\Doctors\Enums\MemberRole;
 use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Doctors\Models\DutyShiftMember;
 use App\Modules\Doctors\Support\DoctorProblem;
+use App\Modules\Doctors\Support\NotSelfRule;
 use App\Modules\Doctors\Support\SeatRules;
 use App\Modules\Doctors\Support\ShiftDesk;
 use App\Modules\Doctors\Support\ShiftLock;
@@ -25,6 +26,9 @@ use Illuminate\Support\Facades\Gate;
  *
  * A shift has one supervisor. A new one takes the place of the old one in the same transaction, so a live shift is never
  * without. A duty doctor of the shift may become its supervisor; a seat that was ended is opened again.
+ *
+ * Planners may put themselves on a shift (somebody must be able to step in at night), but not while a swap or give-up
+ * request is open on it: that would decide the request in their own favour (decision 45, 403 `own_record`).
  */
 final class AddShiftMember
 {
@@ -33,6 +37,7 @@ final class AddShiftMember
         private readonly SeatRules $rules,
         private readonly ShiftSeats $seats,
         private readonly SwapRequests $requests,
+        private readonly NotSelfRule $self,
         private readonly AuditLogger $audit,
     ) {}
 
@@ -58,6 +63,9 @@ final class AddShiftMember
             // Somebody took this doctor off a running shift: only a planner decides that they come back (ShiftSeats).
             if ($ended && Gate::forUser($actor)->denies('manage', $shift)) {
                 throw ShiftDesk::refuse('seat_ended', 409, 'doctor_id');
+            }
+            if ($this->requests->isOpenOn($shift)) {
+                $this->self->assertNotSelf($actor, $doctorId);
             }
             $this->rules->assertFits($actor, $doctorId, $role, $shift->speciality_id, $shift->starts_at, $shift->ends_at, $shift->id);
 

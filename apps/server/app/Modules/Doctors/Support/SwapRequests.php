@@ -56,6 +56,16 @@ final class SwapRequests
     }
 
     /**
+     * Whether a request on this shift still waits for a decision. The caller holds the shift row, which RequestShiftSwap
+     * takes too. By the clock: once the shift has started its requests are over, also when the tick is late.
+     */
+    public function isOpenOn(DutyShift $shift): bool
+    {
+        return $shift->starts_at > $this->clock->now()
+            && DutyShiftSwapRequest::query()->where('duty_shift_id', $shift->id)->where('status', 'open')->exists();
+    }
+
+    /**
      * The hours of the shift or the role of the seat changed: a yes was given for something else, so the named colleague is
      * asked again. The version of every open request moves, so an answer or a decision from the older page is stale. The
      * caller holds the shift row and has saved the change.
