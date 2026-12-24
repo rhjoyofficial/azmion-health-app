@@ -1,6 +1,5 @@
 import { createInertiaApp } from '@inertiajs/react';
 import type { ComponentType } from 'react';
-import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import { currentBrandName } from '@/kit/theme/brand-theme';
 import { wordSurfaceOf } from '@/kit/i18n/surfaces';
@@ -8,11 +7,6 @@ import { KitRoot, preloadMessages } from '@/kit/theme/kit-root';
 import { keepSwitchesOnBack } from '@/kit/theme/switch-cookies';
 import { escapeHtml, siteHead } from '@/site/server-head';
 import type { Locale } from '@/types/ui-kit';
-import { configureEcho } from '@laravel/echo-react';
-
-configureEcho({
-    broadcaster: 'reverb',
-});
 
 type PageModule = { default: ComponentType };
 
@@ -65,9 +59,6 @@ void createInertiaApp({
     // Every page renders its own kit layout inside KitRoot; the starter shell is gone (plan-WP-09 decision 47).
     layout: () => KitRoot,
     strictMode: true,
-    withApp(app) {
-        return <TooltipProvider delayDuration={0}>{app}</TooltipProvider>;
-    },
     progress: {
         color: 'var(--surface-primary)',
     },

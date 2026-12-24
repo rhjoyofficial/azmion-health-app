@@ -24,6 +24,7 @@ import { Sidebar, useSidebar } from '@/components/ui/sidebar';
 import {
     Tooltip,
     TooltipContent,
+    TooltipProvider,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { useFormat } from '@/kit/i18n/hooks';
@@ -257,36 +258,38 @@ function RailItem({
 
     return (
         <li>
-            <Tooltip>
-                <TooltipTrigger asChild>
-                    {node.children ? (
-                        <button
-                            type="button"
-                            aria-label={label}
-                            aria-current={inPath ? 'true' : undefined}
-                            onClick={() => onExpand(node.key)}
-                            className={classes}
-                        >
-                            {glyph}
-                        </button>
-                    ) : (
-                        <Link
-                            href={node.href ?? '#'}
-                            aria-label={label}
-                            aria-current={inPath ? 'page' : undefined}
-                            className={classes}
-                        >
-                            {glyph}
-                        </Link>
-                    )}
-                </TooltipTrigger>
-                <TooltipContent
-                    side="right"
-                    className="px-3 py-2 text-label text-text-on-inverse [--tooltip-bg:var(--color-surface-inverse-deep)]"
-                >
-                    {label}
-                </TooltipContent>
-            </Tooltip>
+            <TooltipProvider delayDuration={0}>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        {node.children ? (
+                            <button
+                                type="button"
+                                aria-label={label}
+                                aria-current={inPath ? 'true' : undefined}
+                                onClick={() => onExpand(node.key)}
+                                className={classes}
+                            >
+                                {glyph}
+                            </button>
+                        ) : (
+                            <Link
+                                href={node.href ?? '#'}
+                                aria-label={label}
+                                aria-current={inPath ? 'page' : undefined}
+                                className={classes}
+                            >
+                                {glyph}
+                            </Link>
+                        )}
+                    </TooltipTrigger>
+                    <TooltipContent
+                        side="right"
+                        className="px-3 py-2 text-label text-text-on-inverse [--tooltip-bg:var(--color-surface-inverse-deep)]"
+                    >
+                        {label}
+                    </TooltipContent>
+                </Tooltip>
+            </TooltipProvider>
         </li>
     );
 }
