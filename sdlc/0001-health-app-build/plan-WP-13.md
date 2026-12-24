@@ -141,7 +141,7 @@ Every time is `timestampTz(..., 6)`, every function `CREATE OR REPLACE`, every C
 
 | Column or rule | Shape | Why |
 |---|---|---|
-| `refunds.reason_code` | + `doctor_unavailable`, `queue_left`, `office_cancel`, `patient_no_show` (plan-WP-12 decision 29), `paid_twice`, `held_refused`, `basket_changed` | |
+| `refunds.reason_code` | + `doctor_unavailable`, `queue_left`, `office_cancel`, `patient_no_show` (plan-WP-12 decision 29), `call_not_started` (plan-WP-16), `paid_twice`, `held_refused`, `basket_changed` | |
 | `gateway_refund_no` | text NULL, UNIQUE, at most 30 characters; needed before `initiated` when cash moves; then frozen | the number the bank knows. Written BEFORE the call |
 | `retry_of_id` | uuid NULL, UNIQUE, FK refunds | a failed try, or one that the patient turned to the wallet before it was sent, has one follower. The debt stays, only the way is new |
 | `debt_entry_id` | uuid NULL, FK, not unique | the entry that made it a debt (P5, P6, P10); several rows may share it. The built `journal_entry_id` (unique) is the entry that ends it (P7, or into the wallet by a follower) |
