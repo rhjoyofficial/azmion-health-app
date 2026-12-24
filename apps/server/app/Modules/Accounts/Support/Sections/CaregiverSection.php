@@ -16,6 +16,8 @@ use App\Modules\Accounts\Actions\Access\RevokeAccess;
 use App\Modules\Accounts\Actions\Support\SyncPatientSideRoles;
 use App\Modules\Accounts\Models\AccessGrant;
 use App\Modules\Accounts\Models\CaregiverLink;
+use App\Modules\Accounts\Support\DoctorShare;
+use App\Modules\Accounts\Support\DoctorShares;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -38,6 +40,7 @@ final class CaregiverSection implements PersonDataSection
         private readonly RevokeAccess $revoke,
         private readonly SyncPatientSideRoles $roles,
         private readonly AuditLogger $audit,
+        private readonly DoctorShares $doctorShares,
     ) {}
 
     public function key(): string
@@ -86,10 +89,14 @@ final class CaregiverSection implements PersonDataSection
             $part->line('shared_with', (string) $rows->first()?->display_name, ...array_map(fn (object $share): array => SectionPart::word('scope.'.$share->scope), $rows->all()));
         }
 
-        // No doctor share is written out yet (the package that lets people give one does it): said, never left out in silence.
-        $withDoctors = DB::table('access_grants')->where('person_id', $personId)->where('grantee_type', 'doctor')->whereNull('revoked_at')
-            ->where(fn ($live) => $live->whereNull('valid_until')->orWhere('valid_until', '>', $this->clock->now()))->exists();
-        $part->line('shared_with_doctors', $withDoctors ? SectionPart::word('not_in_copy') : null);
+        // One line for what the person shared in one go: the same doctor until the same moment.
+        foreach (collect($this->doctorShares->live($personId))->groupBy(fn (DoctorShare $share): string => $share->doctorId.' '.$share->endsAt->getTimestampMs()) as $rows) {
+            $papers = $rows->whereNotNull('itemId')->count();
+            $wider = $rows->whereNull('itemId')->pluck('scope')->sort();
+            $part->line('shared_with_doctors', $rows->first()?->doctorName, SectionPart::word('until'), SectionPart::day($rows->first()?->endsAt),
+                ...($papers > 0 ? [SectionPart::word('papers'), (string) $papers] : []),
+                ...$wider->map(fn (string $scope): array => SectionPart::word('scope.'.$scope))->values()->all());
+        }
 
         $bundle->put(self::KEY, $part->toArray());
     }
