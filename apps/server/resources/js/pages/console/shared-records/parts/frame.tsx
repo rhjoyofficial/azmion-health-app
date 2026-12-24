@@ -1,12 +1,14 @@
-// What the three "Shared with me" pages have in common: the console frame, the way back, the words
-// for a kind of paper, and the block that stands there once a share is over. The tab of the browser
+// What the three "Shared with me" pages have in common: the way back, the column, and the block that
+// stands there once a share is over. Each page mounts AuthWorkArea itself (with CONSOLE): the server's
+// list of pages with the recovery-code notice is checked against the pages that mount it
+// (RecoveryCodeNoticeKeptTest), and a frame hidden in here would not be seen. The tab of the browser
 // gets ONE fixed word for each page (`tab`): it stays in the history of a clinic computer, so it
 // never holds a name or the title of a paper.
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, CalendarX2, Lock } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
-import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
+import type { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
@@ -14,28 +16,28 @@ import type { Refusal } from './share-check';
 
 // The menu item comes with the menu file of the console (its own owner, plan-WP-18 "Shared files").
 // Until then the key marks nothing, and "Today" is not shown as the open page.
-const MENU_KEY = 'shared-records' as ComponentProps<
-    typeof AuthWorkArea
->['activeKey'];
+export const CONSOLE = {
+    surface: 'console',
+    activeKey: 'shared-records' as ComponentProps<
+        typeof AuthWorkArea
+    >['activeKey'],
+} as const;
 
 export type Way = { href: string; label: string };
 
-export function SharedFrame({
-    title,
+export function SharedColumn({
     tab,
     back,
     intro,
     children,
 }: {
-    /** The h1: may name the patient or the paper. */
-    title: string;
     tab: string;
     back?: Way;
     intro?: string;
     children: ReactNode;
 }) {
     return (
-        <AuthWorkArea surface="console" title={title} activeKey={MENU_KEY}>
+        <>
             <Head title={tab} />
             <div className="mx-auto flex w-full max-w-[1200px] min-w-0 flex-col gap-4">
                 {back ? (
@@ -52,7 +54,7 @@ export function SharedFrame({
                 ) : null}
                 {children}
             </div>
-        </AuthWorkArea>
+        </>
     );
 }
 
@@ -73,7 +75,7 @@ export function SharingOver({
     const ended = refusal === 'ended';
 
     return (
-        <SharedFrame title={tab} tab={tab}>
+        <SharedColumn tab={tab}>
             <div
                 role="alert"
                 className="rounded-md border border-border-default bg-surface-card"
@@ -93,13 +95,18 @@ export function SharingOver({
                     )}
                     action={
                         ended && back ? (
-                            <Button asChild variant="secondary">
+                            <Button
+                                asChild
+                                variant="secondary"
+                                // Large text on a small phone: the words wrap inside the card.
+                                className="max-w-full whitespace-normal"
+                            >
                                 <Link href={back.href}>{back.label}</Link>
                             </Button>
                         ) : null
                     }
                 />
             </div>
-        </SharedFrame>
+        </SharedColumn>
     );
 }

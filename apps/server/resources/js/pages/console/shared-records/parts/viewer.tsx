@@ -190,7 +190,7 @@ export function PagesPane({
             aria-label={t('console_vault.viewer.label')}
             // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the pane scrolls both ways; the keyboard must reach it (WCAG 2.1.1)
             tabIndex={0}
-            className="overflow-auto rounded-md border border-border-default bg-surface-sunken p-3 lg:max-h-[calc(100svh-11rem)]"
+            className="min-h-0 overflow-auto rounded-md border border-border-default bg-surface-sunken p-3"
         >
             <div className="flex flex-col gap-4" style={{ width: `${size}%` }}>
                 {pages.map((picture) => {
