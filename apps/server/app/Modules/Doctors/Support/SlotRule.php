@@ -120,6 +120,7 @@ final class SlotRule
             SELECT s.starts_at, s.ends_at
               FROM ask JOIN duty_shift_members m ON m.doctor_id = ask.doctor_id JOIN duty_shifts s ON s.id = m.duty_shift_id
              WHERE s.published_at IS NOT NULL AND s.status IN ('planned','active') AND s.ends_at > ask.now
+               AND m.checked_out_at IS NULL -- an ended seat holds the doctor no longer (ShiftSeats)
         ),
         candidate AS MATERIALIZED (
             SELECT source.rank, source.id, moment.starts_at, moment.starts_at + make_interval(mins => source.slot_minutes) AS ends_at,

@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Modules\Doctors\Actions\Schedule\ReconcileSlots;
 use App\Modules\Doctors\Enums\DutyAvailability;
 use App\Modules\Doctors\Models\DutyShiftMember;
+use App\Modules\Doctors\Support\DutyMove;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
@@ -23,7 +24,7 @@ use LogicException;
  */
 final class TakeWorkAway
 {
-    public function __construct(private readonly Clock $clock, private readonly RecomputeBookability $recompute) {}
+    public function __construct(private readonly Clock $clock, private readonly RecomputeBookability $recompute, private readonly DutyMove $duty) {}
 
     /**
      * Inside the transaction that changed the doctor, after the change; the caller holds the `doctors` row.
@@ -48,7 +49,7 @@ final class TakeWorkAway
             DB::update('UPDATE duty_shift_members SET updated_at = ? WHERE id = ?::uuid', [$now, $seatId]);
             $seat = DutyShiftMember::query()->whereKey($seatId)->first();
             if ($seat !== null && $seat->availability !== DutyAvailability::Off->value) {
-                $seat->transitionTo(DutyAvailability::Off, $cause, $actor);
+                $this->duty->to($seat, DutyAvailability::Off, $cause, $actor);
             }
         }
         ScheduleClash::tell($doctorId, $cause, $changes);

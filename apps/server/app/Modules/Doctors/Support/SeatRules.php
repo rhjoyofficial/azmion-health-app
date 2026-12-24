@@ -53,7 +53,7 @@ final class SeatRules
         $window = [self::moment($startsAt), self::moment($endsAt)];
         $shifts = DB::select(<<<'SQL'
             SELECT s.starts_at, s.ends_at, s.status FROM duty_shift_members m JOIN duty_shifts s ON s.id = m.duty_shift_id
-             WHERE m.doctor_id = ?::uuid AND s.status <> ? AND s.id IS DISTINCT FROM ?::uuid
+             WHERE m.doctor_id = ?::uuid AND m.checked_out_at IS NULL AND s.status <> ? AND s.id IS DISTINCT FROM ?::uuid
                AND tstzrange(s.starts_at, s.ends_at) && tstzrange(?::timestamptz, ?::timestamptz) ORDER BY s.starts_at
             SQL, [$doctorId, ShiftStatus::Cancelled->value, $exceptShiftId, ...$window]);
         if ($shifts !== []) {

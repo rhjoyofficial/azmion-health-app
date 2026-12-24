@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Doctors\Support;
 
-use App\Core\Audit\AuditLogger;
 use App\Modules\Doctors\Enums\DutyAvailability;
-use App\Modules\Doctors\Events\DutyStatusChanged;
 use App\Modules\Doctors\Models\DutyShiftMember;
 use Illuminate\Support\Facades\DB;
 
@@ -17,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class DutyAvailabilityPort
 {
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(private readonly DutyMove $duty) {}
 
     /** The doctor is in a consult: from available only. */
     public function markBusy(string $memberId): bool
@@ -47,13 +45,10 @@ final class DutyAvailabilityPort
             if ($member === null) {
                 return false;
             }
-            $was = DutyAvailability::from($member->availability);
-            if (! in_array($was, $from, true)) {
+            if (! in_array(DutyAvailability::from($member->availability), $from, true)) {
                 return false;
             }
-            $member->transitionTo($to, $reason);
-            $this->audit->audit('duty_status.changed', $member, ['availability' => $was->value], ['availability' => $to->value], $reason);
-            event(new DutyStatusChanged($member->id, $was->value, $to->value));
+            $this->duty->to($member, $to, $reason);
 
             return true;
         }, 3);
