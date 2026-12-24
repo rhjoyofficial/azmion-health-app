@@ -25,7 +25,7 @@ export default function FeesTab({ data, page }: DoctorTabProps<'fees'>) {
 
     return (
         <div className="flex flex-col gap-6">
-            {specialities.length === 0 ? (
+            {specialities.every((item) => !item.isCurrent) ? (
                 <p className="text-body text-text-secondary">
                     {t('fees.doctor.no_speciality')}
                 </p>
@@ -37,6 +37,11 @@ export default function FeesTab({ data, page }: DoctorTabProps<'fees'>) {
                     <AdminCard
                         key={speciality.id}
                         title={name}
+                        description={
+                            speciality.isCurrent
+                                ? undefined
+                                : t('fees.doctor.not_theirs')
+                        }
                         actions={
                             <>
                                 {speciality.isPrimary ? (
@@ -44,7 +49,7 @@ export default function FeesTab({ data, page }: DoctorTabProps<'fees'>) {
                                         {t('fees.doctor.primary')}
                                     </Badge>
                                 ) : null}
-                                {actions.setFee ? (
+                                {actions.setFee && speciality.isCurrent ? (
                                     <Button
                                         size="sm"
                                         variant="secondary"

@@ -75,10 +75,13 @@ final class AddExceptionRequest extends FormRequest
             $values = $this->values();
             $isExtra = $values['kind'] === ExceptionKind::ExtraHours;
             $minutes = (int) $values['starts_at']->diffInMinutes($values['ends_at']);
+            // To the second, as the table asks it: an app may send seconds.
+            $longest = $isExtra ? $values['starts_at']->addHours(self::MAX_EXTRA_HOURS) : $values['starts_at']->addDays(self::MAX_DAYS);
+            $isTooLong = $values['ends_at'] > $longest;
             $problem = match (true) {
                 $minutes <= 0 => Words::get('schedule.error.end_before_start'),
-                ! $isExtra && $minutes > self::MAX_DAYS * 24 * 60 => Words::get('schedule.error.too_long', ['n' => self::MAX_DAYS]),
-                $isExtra && $minutes > self::MAX_EXTRA_HOURS * 60 => Words::get('schedule.error.extra_too_long', ['n' => self::MAX_EXTRA_HOURS]),
+                ! $isExtra && $isTooLong => Words::get('schedule.error.too_long', ['n' => self::MAX_DAYS]),
+                $isExtra && $isTooLong => Words::get('schedule.error.extra_too_long', ['n' => self::MAX_EXTRA_HOURS]),
                 $isExtra && ($values['starts_at']->getTimestamp() % 300 !== 0 || $values['ends_at']->getTimestamp() % 300 !== 0) => Words::get('schedule.error.five_minutes', ['n' => 5, 'time' => '9:05 am']),
                 $isExtra && $minutes % (int) $values['slot_minutes'] !== 0 => Words::get('schedule.error.whole_consults', ['n' => (int) $values['slot_minutes']]),
                 default => null,

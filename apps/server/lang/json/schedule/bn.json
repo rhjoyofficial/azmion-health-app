@@ -83,6 +83,7 @@
     "schedule.block.minutes": "{n} মিনিট",
     "schedule.block.consults": "{n}টি পরামর্শ, প্রতিটি {minutes} মিনিট",
     "schedule.block.primary": "প্রধান বিভাগ: {name}",
+    "schedule.block.switched_off": "এই বিভাগ এখন বন্ধ আছে, তাই রোগীরা এই সময়ে বুক করতে পারবেন না।",
     "schedule.block.change": "ঠিক আছে",
     "schedule.block.remove": "এই সময় বাদ দিন",
     "schedule.block.open": "বদলান",

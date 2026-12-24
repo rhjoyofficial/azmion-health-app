@@ -187,6 +187,7 @@ export const feesTab: NonNullable<DoctorShowPageProps['fees']> = {
             id: 's-heart',
             name: HEART,
             isPrimary: true,
+            isCurrent: true,
             ownFees: [feeRow({ feeTaka: 2500 })],
             specialityFees: [
                 { kind: 'scheduled', mode: 'video', feeTaka: 1500 },

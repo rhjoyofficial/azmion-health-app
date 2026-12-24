@@ -77,6 +77,14 @@ it('shows the plan, the days off and the consults outside the hours, as the cont
         ->and(array_column($props['plan']['specialities'], 'id'))->toBe([CalendarFixtures::primary($this->doctor)]);
 });
 
+it('says which speciality of the doctor is switched off: a block in it gives no times', function (): void {
+    DB::table('doctor_specialities')->insert(['doctor_id' => $this->doctor, 'speciality_id' => $off = CalendarFixtures::speciality(), 'is_primary' => false]);
+    DB::table('specialities')->where('id', $off)->update(['is_active' => false]);
+
+    $plan = wp11d_page($this->get(WP11D_PAGE))['plan'];
+    expect(array_column($plan['specialities'], 'isActive', 'id'))->toBe([CalendarFixtures::primary($this->doctor) => true, $off => false]);
+});
+
 it('shows a note only to the side that wrote it, on the console and on the tab', function (): void {
     $staff = AccessFixtures::staff(['OPS']);
     foreach (['leave' => '17', 'blocked' => '18'] as $kind => $day) {
