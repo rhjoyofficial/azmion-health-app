@@ -42,6 +42,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | DevTools
+    |--------------------------------------------------------------------------
+    |
+    | Off. Left alone, Inertia turns them on where APP_ENV is local: every page
+    | then holds a new id, so its ETag never matches and nothing answers 304
+    | (plan-WP-10 decision 7), and the props of every request are written into
+    | storage/inertia-devtools. No env switch: this array replaces the one of
+    | the package, the list of keys it hides included.
+    |
+    */
+
+    'devtools' => [
+        'enabled' => false,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Pages
     |--------------------------------------------------------------------------
     |
