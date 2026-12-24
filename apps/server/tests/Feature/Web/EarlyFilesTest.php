@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Ui\EarlyFiles;
 use Illuminate\Support\Facades\Vite;
 use Tests\Support\SiteFixtures;
 
@@ -90,9 +91,10 @@ it('adds hints only: the page is otherwise the same, and no script starts from t
 
 it('names the fonts of the language of the page, and none in low data', function (): void {
     earlyFilesBuild('early-files');
-    $siliguri = fn (string $subset): array => array_map(fn (int $weight): string => "hind-siliguri-{$subset}-{$weight}-normal", [400, 600, 700]);
-
-    expect(earlyFilesFonts('/bn'))->toBe([...$siliguri('bengali'), ...$siliguri('latin')])
+    expect(earlyFilesFonts('/bn'))->toBe([
+        'hind-siliguri-bengali-400-normal', 'hind-siliguri-bengali-600-normal', 'hind-siliguri-bengali-700-normal',
+        'hind-siliguri-latin-400-normal', 'hind-siliguri-latin-600-normal',
+    ])
         ->and(earlyFilesFonts('/en'))->toBe(['inter-latin-wght-normal'])
         ->and(earlyFilesFonts('/bn', ['dorodi_low_data' => '1']))->toBe([])
         ->and(earlyFilesFonts('/app/sign-in'))->toBe([]);
@@ -124,7 +126,7 @@ it('carries the nonce of the answer on every hint, once the app has one', functi
     Vite::useCspNonce('test-nonce');
     preg_match_all('#<link rel="(?:modulepreload|preload)"[^>]*>#', (string) $this->get('/bn')->assertOk()->getContent(), $match);
 
-    expect(count($match[0]))->toBeGreaterThanOrEqual(count(earlyFilesExpected('bn')) + 6 + 2)
+    expect(count($match[0]))->toBeGreaterThanOrEqual(count(earlyFilesExpected('bn')) + 5 + 2)
         ->and(array_filter($match[0], fn (string $tag): bool => ! str_contains($tag, 'nonce="test-nonce"')))->toBe([]);
 });
 
@@ -132,4 +134,31 @@ it('names no word file on a page outside the website', function (): void {
     earlyFilesBuild('early-files');
 
     expect(earlyFilesOf('/app/sign-in'))->toBe([]);
+});
+
+it('takes every address from the same place as the stylesheet, so that no file is loaded twice', function (string $before, bool $otherHost): void {
+    earlyFilesBuild('early-files');
+    config(['app.asset_url' => 'https://files.example.test']);
+    if ($otherHost) {
+        Vite::createAssetPathsUsing(fn (string $path): string => "https://files.example.test/{$path}");
+    }
+    $html = (string) $this->get('/bn')->assertOk()->getContent();
+    preg_match('#<link rel="stylesheet"[^>]*href="([^"]*)app-early-files\.css"#', $html, $sheet);
+    preg_match_all('#<link rel="preload" as="font"[^>]*href="([^"]*)hind-#', $html, $fonts);
+    preg_match_all('#<link rel="modulepreload"[^>]*href="([^"]*/)[a-z_]+-bn\.js"#', $html, $words);
+
+    expect($sheet[1])->toBe($before)
+        ->and($fonts[1])->toBe(array_fill(0, 5, $before))
+        ->and($words[1])->toBe(array_fill(0, count(earlyFilesExpected('bn')), $before));
+})->with([
+    'ASSET_URL set, which this app does not follow' => ['/build/assets/', false],
+    'files on another host' => ['https://files.example.test/build/assets/', true],
+]);
+
+it('does not read the list of the build again: Vite holds it', function (): void {
+    earlyFilesBuild('early-files');
+    $first = earlyFilesFonts('/bn');
+    file_put_contents(public_path('build/manifest.json'), '{}');
+
+    expect($first)->toHaveCount(5)->and(EarlyFiles::fonts('bn', false))->toHaveCount(5);
 });
