@@ -158,8 +158,10 @@ it('lets exactly one of two parallel holds take an open slot (the conditional UP
 
 it('keeps one live booking per slot when two bookings race (partial UNIQUE, guard 2)', function (): void {
     $insert = "INSERT INTO bookings (number, person_id, booked_by_user_id, acting_for, kind, mode, label, speciality_id,
-        doctor_id, slot_id, scheduled_start, status, fee_taka)
-        VALUES (?, ?, ?, false, 'scheduled', 'video', 'first', ?, ?, ?, '2030-01-02 10:00+00', 'pending_payment', 500)";
+        doctor_id, slot_id, scheduled_start, status, fee_taka, pay_by)
+        VALUES (?, ?, ?, false, 'scheduled', 'video', 'first', ?, ?, ?, '2030-01-02 10:00+00', 'pending_payment', 500, '2030-01-01 00:10+00')";
+    // A live booking needs a held slot since WP-12 (bookings_slot_guard).
+    raceRowCount($this->a, RACE_HOLD, [$this->ids['slot']]);
     $row = fn (string $number): array => [$number, $this->ids['person'], $this->ids['patient_user'], $this->ids['speciality'],
         $this->ids['doctor'], $this->ids['slot']];
 
@@ -264,11 +266,14 @@ it('refuses voiding a slot when a booking on it committed after the void transac
     $this->a->beginTransaction();
     raceValue($this->a, 'SELECT status FROM slots WHERE id = ?', [$this->ids['slot']]);
 
-    $error = raceTry($this->b, "INSERT INTO bookings (number, person_id, booked_by_user_id, acting_for, kind, mode, label, speciality_id,
+    // The hold and the booking commit together, as WP-12 writes them (bookings_slot_guard).
+    $this->b->beginTransaction();
+    raceRowCount($this->b, RACE_HOLD, [$this->ids['slot']]);
+    raceRowCount($this->b, "INSERT INTO bookings (number, person_id, booked_by_user_id, acting_for, kind, mode, label, speciality_id,
         doctor_id, slot_id, scheduled_start, status, fee_taka)
         VALUES ('BK-2030-900010', ?, ?, false, 'scheduled', 'video', 'first', ?, ?, ?, '2030-01-02 10:00+00', 'confirmed', 500)",
         [$this->ids['person'], $this->ids['patient_user'], $this->ids['speciality'], $this->ids['doctor'], $this->ids['slot']]);
-    expect($error)->toBeNull();
+    $this->b->commit();
 
     $voidError = null;
     try {
@@ -281,17 +286,19 @@ it('refuses voiding a slot when a booking on it committed after the void transac
     $this->a->exec('SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL READ COMMITTED');
 
     expect($voidError)->not->toBeNull()
-        ->and(raceValue($this->a, 'SELECT status FROM slots WHERE id = ?', [$this->ids['slot']]))->toBe('open');
+        ->and(raceValue($this->a, 'SELECT status FROM slots WHERE id = ?', [$this->ids['slot']]))->toBe('held');
 });
 
 it('keeps slots.booking_id naming a booking of that same slot when the slot and the booking change at once', function (string $first): void {
     $book = "INSERT INTO bookings (number, person_id, booked_by_user_id, acting_for, kind, mode, label, speciality_id,
         doctor_id, slot_id, scheduled_start, status, fee_taka)
         VALUES (?, ?, ?, false, 'scheduled', 'video', 'first', ?, ?, ?, '2030-01-02 10:00+00', 'confirmed', 500) RETURNING id";
+    // Both slots are held: a live booking sits on no other since WP-12 (bookings_slot_guard).
+    raceRowCount($this->a, RACE_HOLD, [$this->ids['slot']]);
     $booking = (string) raceValue($this->a, $book, ['BK-2030-900020', $this->ids['person'], $this->ids['patient_user'],
         $this->ids['speciality'], $this->ids['doctor'], $this->ids['slot']]);
-    $other = (string) raceValue($this->a, "INSERT INTO slots (doctor_id, speciality_id, starts_at, ends_at, modes, status)
-        VALUES (?, ?, '2030-01-04 10:00+00', '2030-01-04 10:30+00', '{video}', 'open') RETURNING id", [$this->ids['doctor'], $this->ids['speciality']]);
+    $other = (string) raceValue($this->a, "INSERT INTO slots (doctor_id, speciality_id, starts_at, ends_at, modes, status, hold_expires_at)
+        VALUES (?, ?, '2030-01-04 10:00+00', '2030-01-04 10:30+00', '{video}', 'held', '2030-01-01 00:00+00') RETURNING id", [$this->ids['doctor'], $this->ids['speciality']]);
     $nameIt = "UPDATE slots SET status = 'booked', booking_id = ? WHERE id = ?";
     $moveIt = "UPDATE bookings SET kind = 'follow_up', slot_id = ?, scheduled_start = '2030-01-04 10:00+00' WHERE id = ?";
 

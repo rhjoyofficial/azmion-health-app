@@ -83,6 +83,14 @@ const SPEC_COLUMN_DEPARTURES = [
         'second_step_reset_at' => 'WP-11 50', 'second_step_reset_by' => 'WP-11 50', 'erased_at' => 'WP-11 58',
     ],
     'doctor_credentials' => ['warned_at' => 'WP-11 15'],
+    // plan-WP-12: the end of the hold (decision 16), the price row, our share and the rules as they were shown (18, 28, 29), the
+    // doctor who cannot come (31), what is owed back and where to (22, 29).
+    'bookings' => [
+        'pay_by' => 'WP-12 16', 'fee_schedule_id' => 'WP-12 18', 'platform_fee_bp' => 'WP-12 18', 'rules' => 'WP-12 29',
+        'doctor_out_since' => 'WP-12 31', 'doctor_out_called_at' => 'WP-12 31', 'doctor_out_called_by' => 'WP-12 31',
+        'refund_bp' => 'WP-12 29', 'refund_reason' => 'WP-12 29', 'refund_decided_at' => 'WP-12 29', 'refund_settled_at' => 'WP-12 29',
+        'refund_to' => 'WP-12 29',
+    ],
     'schedule_exceptions' => ['created_by' => 'WP-11 32', 'slot_minutes' => 'WP-11 32', 'modes' => 'WP-11 32', 'speciality_id' => 'WP-11 32'],
     'slots' => ['release_to' => 'WP-11 34', 'speciality_id' => 'WP-11 34'],
     'duty_shifts' => [
