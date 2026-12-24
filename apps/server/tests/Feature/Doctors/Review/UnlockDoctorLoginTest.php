@@ -24,7 +24,7 @@ use Tests\Support\ReviewPages;
 
 /*
  * The way back from the link "this was not me" (plan-WP-11 decision 50): the old number of a doctor locks the login with it,
- * and an admin opens it again after a call-back. Whoever moved the number a short time ago is not the one who may.
+ * and an admin opens it again after a call-back. Whoever moved the number is not the one who may (OwnersAlarmTest).
  */
 
 beforeEach(function (): void {
@@ -86,27 +86,19 @@ it('is written on the login and in the history of the doctor, with who and why',
     expect(array_column($history, 'action'))->toContain('doctor.login_unlocked');
 });
 
-it('is refused to the admin who moved the number, as long as one admin may not do both steps', function (): void {
-    wp11r4_frozen($this->one, $this->doctor);
-    $this->clock->advance('+24 hours')->advance('-1 second');
-    $count = DB::table('audit_logs')->count();
-
-    expect(ReviewFixtures::refusal(fn () => wp11r4_unlock($this->one, $this->doctor)))->toBe(['unlock_other_admin', 409])
-        ->and($this->doctor->user->refresh()->status)->toBe('locked')
-        ->and(DB::table('audit_logs')->count())->toBe($count);
-
-    $this->clock->advance('+2 seconds');
-    wp11r4_unlock($this->one, $this->doctor);
-    expect($this->doctor->user->refresh()->status)->toBe('active');
-});
-
-it('follows the setting of the window, and never less than a day', function (int $hours, string $later): void {
+it('is refused to the admin who moved the number, whatever the window of the two admins says', function (int $hours): void {
     ReviewFixtures::setting('doctors.account_recovery.second_admin_hours', $hours);
     wp11r4_frozen($this->one, $this->doctor);
-    $this->clock->advance($later);
+    $count = DB::table('audit_logs')->count();
 
-    expect(ReviewFixtures::refusal(fn () => wp11r4_unlock($this->one, $this->doctor)))->toBe(['unlock_other_admin', 409]);
-})->with([[48, '+47 hours'], [1, '+23 hours']]);
+    // One second before the window closes, and two seconds later.
+    foreach (['+'.max($hours, 24).' hours -1 second', '+2 seconds'] as $later) {
+        $this->clock->advance($later);
+        expect(ReviewFixtures::refusal(fn () => wp11r4_unlock($this->one, $this->doctor)))->toBe(['unlock_other_admin', 409])
+            ->and($this->doctor->user->refresh()->status)->toBe('locked')
+            ->and(DB::table('audit_logs')->count())->toBe($count);
+    }
+})->with([1, 24, 48]);
 
 it('asks for the key of the unlock, a fresh second step and a reason, and is never for oneself', function (): void {
     wp11r4_frozen($this->one, $this->doctor);
