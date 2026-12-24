@@ -7,6 +7,7 @@ use App\Core\Health\Checks\MailCheck;
 use App\Core\Health\Checks\QueueCheck;
 use App\Core\Health\Checks\RealtimeCheck;
 use App\Core\Health\Checks\StorageCheck;
+use App\Modules\Vault\Support\FileReferencesCheck;
 
 return [
 
@@ -19,6 +20,7 @@ return [
         MailCheck::class,
         RealtimeCheck::class,
         CallServerCheck::class,
+        FileReferencesCheck::class,
     ],
 
     // Each network check gives up after this many seconds.
