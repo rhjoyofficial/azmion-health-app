@@ -137,7 +137,8 @@ final class VideoSample extends SamplePart
             'title' => $video['title'], 'description' => self::DESCRIPTIONS[$video['language']], 'source_file_id' => $source->id,
             'duration_seconds' => $clip['seconds'], 'status' => 'draft', 'is_sample' => true,
         ]);
-        $this->covers->handle($id, self::bytes("{$video['cover']}.png"), SystemActor::ID);
+        $cover = $this->covers->handle($id, self::bytes("{$video['cover']}.png"), SystemActor::ID);
+        DB::table('health_videos')->where('id', $id)->update(['cover_file_id' => $cover->id]);
         foreach (['standard', 'low_data'] as $kind) {
             DB::table('health_video_renditions')->insert([
                 'video_id' => $id, 'kind' => $kind, 'status' => 'ready', 'height' => $clip[$kind]['height'], 'bitrate_kbps' => $clip[$kind]['kbps'],

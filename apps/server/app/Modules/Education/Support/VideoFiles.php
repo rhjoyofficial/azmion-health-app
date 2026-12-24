@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Education\Support;
+
+use App\Core\Files\FileStore;
+use App\Core\Files\Models\StoredFile;
+use App\Modules\Education\Actions\StoreVideoCover;
+use App\Modules\Education\Models\HealthVideo;
+use App\Modules\Education\Models\HealthVideoRendition;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * The files of a health video and their end (plan-WP-23 decisions 10 and 26). The Action first takes the ids out of the rows, then
+ * hands them over here: the store is called after the commit, so a change that is rolled back has lost nothing.
+ */
+final class VideoFiles
+{
+    public function __construct(private readonly FileStore $files) {}
+
+    /**
+     * Everything that belongs to the film the video has now: the original, both versions, the subtitles, the cover and its copies.
+     * Read it BEFORE the rows are emptied ("another film", the deletion of a video that was never sent).
+     *
+     * @return list<string>
+     */
+    public function ofFilm(HealthVideo $video): array
+    {
+        return array_values(array_filter([
+            $video->source_file_id,
+            $video->caption_file_id,
+            ...HealthVideoRendition::query()->where('video_id', $video->id)->whereNotNull('file_id')->pluck('file_id')->all(),
+            ...($video->cover_file_id === null ? [] : StoreVideoCover::fileIds($video->cover_file_id)),
+        ]));
+    }
+
+    /**
+     * @param  array<array-key, string|null>  $fileIds  an id that is empty, unknown or deleted already is passed over
+     * @param  string  $reason  one word for the audit row, never what somebody typed
+     */
+    public function deleteAfterCommit(array $fileIds, string $reason): void
+    {
+        $ids = array_values(array_unique(array_filter($fileIds)));
+        if ($ids === []) {
+            return;
+        }
+        DB::afterCommit(function () use ($ids, $reason): void {
+            foreach (StoredFile::query()->whereIn('id', $ids)->whereNull('deleted_at')->orderBy('id')->get() as $file) {
+                $this->files->delete($file, $reason);
+            }
+        });
+    }
+}

@@ -19,4 +19,7 @@ enum QueueName: string
 
     /** "My data" exports: up to 5 minutes each, read through the connection `redis-reports` (its longer retry_after). */
     case Reports = 'reports';
+
+    /** Films of the health videos: up to 15 minutes a job, one at a time, through the connection `redis-media`. */
+    case Media = 'media';
 }

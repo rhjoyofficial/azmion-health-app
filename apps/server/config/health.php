@@ -7,6 +7,8 @@ use App\Core\Health\Checks\MailCheck;
 use App\Core\Health\Checks\QueueCheck;
 use App\Core\Health\Checks\RealtimeCheck;
 use App\Core\Health\Checks\StorageCheck;
+use App\Modules\Education\Support\FilmCutterCheck;
+use App\Modules\Education\Support\StorageRoomCheck;
 
 return [
 
@@ -19,6 +21,8 @@ return [
         MailCheck::class,
         RealtimeCheck::class,
         CallServerCheck::class,
+        StorageRoomCheck::class,
+        FilmCutterCheck::class,
     ],
 
     // Each network check gives up after this many seconds.

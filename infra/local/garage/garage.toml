@@ -1,5 +1,5 @@
 # Garage 2.6 single node for local work (D-14). Secrets come from infra/local/.env
-# (GARAGE_RPC_SECRET, GARAGE_ADMIN_TOKEN), never from this file.
+# (GARAGE_RPC_SECRET, GARAGE_ADMIN_TOKEN, GARAGE_METRICS_TOKEN), never from this file.
 metadata_dir = "/var/lib/garage/meta"
 data_dir = "/var/lib/garage/data"
 db_engine = "sqlite"
@@ -15,3 +15,5 @@ root_domain = ".s3.garage.localhost"
 
 [admin]
 api_bind_addr = "[::]:3903"
+# The page of numbers answers only with GARAGE_METRICS_TOKEN (plan-WP-23 decision 4).
+metrics_require_token = true

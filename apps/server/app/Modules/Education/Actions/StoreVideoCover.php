@@ -13,7 +13,6 @@ use App\Core\Files\ImageVariants;
 use App\Core\Files\Models\StoredFile;
 use App\Core\Files\ObjectPath;
 use App\Core\Settings\SettingsService;
-use App\Modules\Education\Models\HealthVideo;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -21,8 +20,8 @@ use Illuminate\Support\Facades\DB;
  * pixels), and its small WebP copies, one per width of `site.image_widths`, none above `low_data.image_max_kb`. Only the
  * copies are ever sent, by GET /media/video-covers/{video}/{width}.
  *
- * It asks nobody whether the caller may do this: that is the caller's part. A cover that is replaced keeps its files, which
- * no address reaches any more; WP-23, the first to replace one, removes them.
+ * It stores the files and nothing else (plan-WP-23 decision 10): the caller puts the id on the video, only while the video may be
+ * changed, and hands the fileIds() of the old cover to VideoFiles::deleteAfterCommit().
  */
 final class StoreVideoCover
 {
@@ -42,15 +41,20 @@ final class StoreVideoCover
         $copies = $this->variants->make($picture, $widths, $this->settings->int('low_data.image_max_kb') * 1024);
 
         return DB::transaction(function () use ($videoId, $picture, $copies, $createdBy): StoredFile {
-            $video = HealthVideo::query()->lockForUpdate()->findOrFail($videoId);
-            $cover = $this->files->storeGenerated(ObjectPath::healthVideoCover($video->id), $picture->bytes, $picture->mime, createdBy: $createdBy);
+            $cover = $this->files->storeGenerated(ObjectPath::healthVideoCover($videoId), $picture->bytes, $picture->mime, createdBy: $createdBy);
             foreach ($copies as $copy) {
                 $this->files->storeGenerated(ObjectPath::healthVideoCoverVariant($cover->id, $copy->width), $copy->bytes, ImageVariants::MIME, createdBy: $createdBy);
             }
-            $video->update(['cover_file_id' => $cover->id]);
 
             return $cover;
         });
+    }
+
+    /** @return list<string> the cover as drawn and its live copies: what goes when the cover goes */
+    public static function fileIds(string $coverFileId): array
+    {
+        return [$coverFileId, ...array_values(DB::table('files')->where('bucket', Bucket::PublicMedia->value)->whereNull('deleted_at')
+            ->where('object_key', 'like', "video-cover-variants/{$coverFileId}/%")->pluck('id')->map(fn (mixed $id): string => (string) $id)->all())];
     }
 
     /** The stored copy of this width of a video's live cover, or null. Whether it may be seen is ReadPublicVideos' answer. */

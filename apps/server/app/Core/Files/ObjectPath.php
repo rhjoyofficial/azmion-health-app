@@ -80,6 +80,19 @@ final class ObjectPath
         return new self(Bucket::Staging, 'uploads/'.self::id($userId).'/'.self::id($uploadSessionId).'/{fileId}');
     }
 
+    /**
+     * film-pieces/{uploadId}/{number}/{fileId}: one piece of a health video on its way (plan-WP-23 decision 1). The upload is the
+     * row of health_video_uploads; the pieces go as soon as the film is put together, or when its time is over.
+     */
+    public static function healthVideoPiece(string $uploadId, int $number): self
+    {
+        if ($number < 1) {
+            throw new InvalidArgumentException("the pieces of a film are counted from 1, got {$number}");
+        }
+
+        return new self(Bucket::Staging, 'film-pieces/'.self::id($uploadId)."/{$number}/{fileId}");
+    }
+
     /** cms/{entryId}/{fileId}: website images (public content only). */
     public static function cms(string $entryId): self
     {
@@ -122,6 +135,12 @@ final class ObjectPath
         }
 
         return new self(Bucket::HealthVideos, 'videos/'.self::id($videoId)."/{$kind}/{fileId}.mp4");
+    }
+
+    /** videos/{videoId}/captions/{fileId}.vtt: the subtitles as we wrote them, times and plain text only (plan-WP-23 decision 24). */
+    public static function healthVideoCaptions(string $videoId): self
+    {
+        return new self(Bucket::HealthVideos, 'videos/'.self::id($videoId).'/captions/{fileId}.vtt');
     }
 
     /** video-covers/{videoId}/{fileId}: the cover of a health video as drawn; only its copies are ever sent (decision 24b). */

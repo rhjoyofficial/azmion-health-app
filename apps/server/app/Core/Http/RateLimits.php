@@ -21,7 +21,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * The 14 named rate limiters of spec/03 8.3 (plan-WP-07 decision 29, R3, R18), `media` (plan-WP-09 decision 28), `site` and
- * `site_search` (plan-WP-10 decision 10) and `site_video` (its decision 24a), each read from its `rate_limits.*`
+ * `site_search` (plan-WP-10 decision 10), `site_video` (its decision 24a) and the three `video_*` of plan-WP-23, each read from its `rate_limits.*`
  * setting at every request through SettingsService, so an admin change applies at once. Routes use them as
  * `throttle:<name>`; `RateLimits::register()` must have run (a provider's boot), or Laravel refuses the route.
  *

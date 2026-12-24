@@ -81,6 +81,11 @@ return [
             'connect_seconds' => 2,
             'total_seconds' => 10,
         ],
+        // How much room is left (FreeRoom): Garage's page of numbers, with a token that opens nothing else (plan-WP-23 decision 4).
+        'free_room' => [
+            'metrics_url' => env('GARAGE_METRICS_URL', 'http://garage:3903/metrics'),
+            'token' => env('GARAGE_METRICS_TOKEN'),
+        ],
         'buckets' => [
             'vault' => env('FILES_BUCKET_VAULT', 'dorodi-vault'),
             'clinical-docs' => env('FILES_BUCKET_CLINICAL_DOCS', 'dorodi-clinical-docs'),
@@ -92,6 +97,11 @@ return [
             'backups' => env('FILES_BUCKET_BACKUPS', 'dorodi-backups'),
             'health-videos' => env('FILES_BUCKET_HEALTH_VIDEOS', 'dorodi-health-videos'),
         ],
+    ],
+
+    // The folder PHP and the film cutter share: `in`, `out` and `signs` (plan-WP-23 decision 6, infra/local/compose.yaml).
+    'films' => [
+        'folder' => env('FILM_FOLDER', '/var/films'),
     ],
 
 ];
