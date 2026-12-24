@@ -5,7 +5,7 @@
 // nearest are DC-15 and DC-16.
 import { router } from '@inertiajs/react';
 import type { ReactElement } from 'react';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { page, userEvent } from 'vite-plus/test/browser/context';
 import { renderKitPage } from '@/kit/test/browser-pages';
@@ -65,7 +65,21 @@ function serverSays(how: 'nothing yet' | 'offline' | number) {
     get.mockImplementation((_url, _data, options) => say(options as Options));
 }
 
+/** The doctor pressed a row, and the server answered that it is not there any more. */
+function pressedRowIsGone() {
+    const heard = vi
+        .mocked(router.on)
+        .mock.calls.findLast(([event]) => event === 'httpException');
+
+    act(() => {
+        (heard?.[1] as (event: unknown) => unknown)({
+            detail: { response: { status: 404, headers: {} } },
+        });
+    });
+}
+
 afterEach(() => {
+    vi.mocked(router.on).mockClear();
     reload.mockReset();
     get.mockReset();
 });
@@ -145,6 +159,38 @@ const states: Shot[] = [
         },
     },
     {
+        name: 'list-row-gone',
+        url: shared,
+        render: () => (
+            <SharedRecordsIndex people={listOf(people.people.data.slice(1))} />
+        ),
+        after: async (locale) => {
+            serverSays('nothing yet');
+            pressedRowIsGone();
+            await screen.findByText(w(locale, 'console_vault.people.lost'));
+        },
+    },
+    {
+        name: 'patient-row-gone',
+        url: `${shared}/p2`,
+        render: () => <SharedPerson {...person} />,
+        after: async (locale) => {
+            serverSays('nothing yet');
+            pressedRowIsGone();
+            await screen.findByText(w(locale, 'console_vault.papers.lost'));
+        },
+    },
+    {
+        name: 'patient-ended',
+        url: `${shared}/p2`,
+        render: () => <SharedPerson {...person} />,
+        after: async (locale) => {
+            serverSays(404);
+            pressedRowIsGone();
+            await screen.findByText(w(locale, 'console_vault.ended.person'));
+        },
+    },
+    {
         name: 'paper-empty',
         url: `${shared}/p2/items/i1`,
         render: () => <SharedItem {...paper} pages={[]} />,
@@ -218,6 +264,9 @@ const looks: { locale: Locale; theme: Theme }[] = [
  * grows with it (browser-shots.ts) would never fit, so this shot shows what the doctor sees.
  */
 async function picture(shot: Shot, name: string, width: number) {
+    // The mouse of an earlier test must not colour a row.
+    await userEvent.hover(document.querySelector('h1')!);
+
     if (!shot.name.startsWith('paper') || width < 1024) {
         await shoot(`WP18-${name}.png`, width, 'wp-09');
 
@@ -230,6 +279,34 @@ async function picture(shot: Shot, name: string, width: number) {
         'base64',
         'wp-09',
     );
+}
+
+/** Buttons, links and times stay whole: inside the box they stand in, a time on one line. */
+function expectWhole() {
+    for (const control of document.querySelectorAll('main a, main button')) {
+        let box = control.parentElement;
+
+        while (box && parseFloat(getComputedStyle(box).borderLeftWidth) === 0) {
+            box = box.parentElement;
+        }
+
+        if (box) {
+            const [inner, outer] = [control, box].map((element) =>
+                element.getBoundingClientRect(),
+            );
+            expect(
+                inner.left >= outer.left && inner.right <= outer.right,
+                `"${control.textContent}" sticks out of its box`,
+            ).toBe(true);
+        }
+    }
+
+    for (const time of document.querySelectorAll('main time')) {
+        expect(
+            time.getClientRects(),
+            `"${time.textContent}" is broken over two lines`,
+        ).toHaveLength(1);
+    }
 }
 
 async function open(
@@ -245,6 +322,14 @@ async function open(
     });
     await shot.after?.(options.locale);
     expectFits(width);
+    expectWhole();
+
+    if (shot.name.startsWith('paper') && width >= 1024) {
+        // One scroll, that of the pane: the page itself never moves under the doctor.
+        expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(
+            window.innerHeight,
+        );
+    }
 
     return view;
 }

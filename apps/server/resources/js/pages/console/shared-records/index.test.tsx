@@ -85,7 +85,8 @@ describe('Shared with me', () => {
                 name: 'আমার সাথে শেয়ার করা',
             }),
         ).toBeInTheDocument();
-        expect(screen.getByText('২৭/১২/২০২৬ ১০:০০ am')).toBeInTheDocument();
+        expect(screen.getByText('২৭/১২/২০২৬')).toBeInTheDocument();
+        expect(screen.getByText('১০:০০ am')).toBeInTheDocument();
     });
 
     it('says in plain words that nobody shares papers now', () => {
