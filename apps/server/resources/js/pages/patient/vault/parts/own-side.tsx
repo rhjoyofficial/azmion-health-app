@@ -25,7 +25,6 @@ import type {
     VaultItemOwnSide,
     VaultItemPageProps,
 } from '@/types/vault-pages';
-import { FailedLine } from './failed';
 import { PaperFields, paperBody, paperProblems } from './paper-fields';
 import type { PaperErrors, PaperValues } from './paper-fields';
 
@@ -99,7 +98,6 @@ function ChangeForm({
         >
             <PaperFields values={values} onChange={setValues} errors={errors} />
             <LimitLine sending={busy} />
-            <FailedLine sending={busy} />
             <Button type="submit" block loading={busy}>
                 {t('vault_pages.edit.save')}
             </Button>
@@ -277,7 +275,6 @@ export function OwnSideActions({
                 }}
             >
                 <LimitLine sending={busy} />
-                <FailedLine sending={busy} />
             </ConfirmDialog>
             {dialog}
         </div>

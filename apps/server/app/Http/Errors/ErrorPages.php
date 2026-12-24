@@ -15,7 +15,8 @@ use Inertia\Inertia;
  *
  * - JSON (api/*, expectsJson) keeps Laravel's JSON; a local machine with debug on keeps the
  *   developer page.
- * - 419 (page expired): back to the page with a toast, never the Inertia error modal.
+ * - 419 (page expired): back to the page with a toast, never the Inertia error modal, and with an
+ *   error, so that the page knows that its write was not done.
  * - A partial reload (a list asking only for its rows) keeps the plain status: the list shows the
  *   "no permission" block or its own error in place (kit/data/use-list.ts).
  */
@@ -45,7 +46,9 @@ final class ErrorPages
         if ($status === 419) {
             Inertia::flash('toast', ['type' => 'error', 'message' => __('feedback.error_page.419.message')]);
 
-            return back(303);
+            // Without an error Inertia calls the 303 a success, and the page would say "saved". The key has no
+            // words (kit/data/stale-write.ts): the notice says it, once.
+            return back(303)->withErrors(['expired' => '']);
         }
         if (! in_array($status, self::STATUSES, true) || $request->hasHeader('X-Inertia-Partial-Data')) {
             return null;

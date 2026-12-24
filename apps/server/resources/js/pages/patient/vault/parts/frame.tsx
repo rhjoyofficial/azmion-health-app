@@ -11,11 +11,11 @@ import { useUnclaimedLimit } from '@/kit/accounts/limit-line';
 import { ProblemAlert, usePageErrors } from '@/kit/auth/code-step';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { Alert } from '@/kit/feedback/alert';
+import { FailedNote } from '@/kit/feedback/failed';
+import type { FailedWrite } from '@/kit/feedback/failed';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import type { AuthProblem } from '@/types/auth-pages';
-import { FailedAlert } from './failed';
-import type { FailedWrite } from './failed';
 
 export function VaultFrame({
     title,
@@ -71,7 +71,17 @@ export function VaultFrame({
                 {intro ? (
                     <p className="text-body text-text-secondary">{intro}</p>
                 ) : null}
-                <FailedAlert what={failedWrite} />
+                <FailedNote
+                    what={failedWrite}
+                    look={
+                        backUrl
+                            ? {
+                                  href: backUrl,
+                                  label: backLabel ?? t('vault_pages.back'),
+                              }
+                            : undefined
+                    }
+                />
                 <div ref={refusal} className="flex flex-col gap-4 empty:hidden">
                     <ProblemAlert problem={shown} surface="patient_web" />
                     {refusals.map((words) => (

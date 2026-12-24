@@ -6,7 +6,7 @@ import { router, usePage } from '@inertiajs/react';
 import { CopyPlus, Plus } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Button } from '@/kit/actions/button';
-import { keepUnlessStale } from '@/kit/data/stale-write';
+import { keepUnlessStale, staysInForm } from '@/kit/data/stale-write';
 import {
     TakeOffWords,
     WeekNav,
@@ -91,9 +91,7 @@ export default function Roster(props: RosterPageProps) {
             onSuccess: close,
             // A form stays open and shows its field; everything else is told on the page.
             onError: (found) => {
-                if (
-                    !Object.keys(found).every((key) => formFields.includes(key))
-                ) {
+                if (!staysInForm(found, formFields)) {
                     close();
                 }
             },
@@ -104,7 +102,7 @@ export default function Roster(props: RosterPageProps) {
     const sheet = { busy, errors, onClose: close };
     const row = open !== null && 'row' in open ? open.row : null;
     const pageErrors = Object.entries(errors).filter(
-        ([field]) => !formFields.includes(field),
+        ([field, words]) => words !== '' && !formFields.includes(field),
     );
 
     return (

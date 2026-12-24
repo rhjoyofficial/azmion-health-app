@@ -45,6 +45,20 @@ Shared base of WP-08 and WP-09 (plan-WP-09 decision 53, plan-WP-08 decision 8). 
 - The values of the form and the version it sends are ONE snapshot in state (22 Dec, lost update found in review). A write that keeps the page brings fresh props under a form that still holds the old values; a version read from the props at that moment would send old values as if they were current, and the server could not refuse them. Use `useVersionedForm(fresh, equal)` (`kit/data/versioned-form.tsx`) for every form whose fields live in state: send `form.version`, never `props.version`. An untouched form goes on from the fresh record; one with typing is `outdated`, keeps its own version, and shows `ChangedElsewhere` with the way to the fresh values. Call `form.saved(stored, sent)` in the `onSuccess` of its own save. Its test: rerender with a newer version, save untouched, and the new version must not go out with the old values.
 - The base added no kit component for this. WP-09 step 5 ran it in a real browser with the real Inertia client (`pages/admin-stale-save.browser.test.tsx`, the role page; the server is played by a fake HTTP client, its side is proven by `RolePermissionsTest` and `StaleWriteTest`).
 
+## A write without an answer (`feedback/failed.tsx`)
+
+The line can break after the server did the work. So a write ends in one of three ways, and no page mixes them up:
+
+- **Saved:** `onSuccess`.
+- **Not saved:** a refusal, a used-up limit (429), a page that was open too long (419: a toast, and `onError` with the key `expired`, which has no words). Each says so itself.
+- **We do not know yet:** no answer, a fault of the server (500 and up), or the person went on before the answer came. The frame of every signed-in page (`WorkArea`) listens and says it once: in the open Dialog, ConfirmDialog or Sheet, or else at the top of the page, with a button that opens the page as it is stored now. Never write "not saved" for this case.
+
+A page does nothing for it. Only these need a line of their own:
+
+- A form page whose result stands on another page: give `AccountPage` or `AdminPage` its `back`; the words lead there too.
+- A write with an `Idempotency-Key`: keep the key until an answer comes, send the SAME key again, and put `<FailedNote what="repeat" />` on the page while no answer is there (example: `pages/console/application/form.tsx`).
+- A write that says it in its own place (a file card): return `false` in `onNetworkError` and `onHttpException`, and the page stays silent.
+
 ## A list with a private search word (`X-Dorodi-Search`)
 
 Plan-WP-18 decision 21: a search word can name an illness, so it is never in the address, the history state, the browser storage or an error. `useListVisit` and `useCursorList` (`kit/data/use-list.ts`) send it as the one header they know, `X-Dorodi-Search`; there is no option for any other header, and a list that does not ask for it behaves as before. What a page does:

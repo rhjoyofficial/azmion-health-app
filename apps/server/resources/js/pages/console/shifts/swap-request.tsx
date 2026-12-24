@@ -3,7 +3,7 @@
 import { router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
-import { keepUnlessStale } from '@/kit/data/stale-write';
+import { keepUnlessStale, staysInForm } from '@/kit/data/stale-write';
 import { dhakaDay, useShiftWords } from '@/kit/doctors/shift-parts';
 import { NOTE_MAX } from '@/kit/doctors/swap-parts';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
@@ -173,9 +173,7 @@ function AskSheet({
                 preserveState: keepUnlessStale,
                 onSuccess: onClose,
                 onError: (found) => {
-                    if (
-                        !Object.keys(found).every((key) => FIELDS.includes(key))
-                    ) {
+                    if (!staysInForm(found, FIELDS)) {
                         onClose();
                     }
                 },

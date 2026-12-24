@@ -39,7 +39,7 @@ import SwapRequest from './swap-request';
 export default function ConsoleShifts(props: ShiftsPageProps) {
     const { t } = useI18n();
     const errors = usePage().props.errors ?? {};
-    const problem = Object.values(errors)[0];
+    const problem = Object.values(errors).find((words) => words !== '');
 
     return (
         <AuthWorkArea

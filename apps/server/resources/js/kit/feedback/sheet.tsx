@@ -10,6 +10,7 @@ import { iconButtonVariants } from '@/kit/actions/icon-button';
 import { Icon } from '@/kit/icons/icon';
 import { useI18n } from '@/kit/i18n/i18n';
 import { cn } from '@/lib/utils';
+import { FailedNote } from './failed';
 import { OverlayBody, scrimClass, useReturnFocus } from './overlay-parts';
 
 export type SheetProps = {
@@ -88,6 +89,7 @@ export function Sheet({
                     >
                         {children}
                     </OverlayBody>
+                    <FailedNote place="window" className="px-4 pt-2" />
                     <div className="px-4 pt-2">
                         {footer ?? (
                             <DialogPrimitive.Close asChild>

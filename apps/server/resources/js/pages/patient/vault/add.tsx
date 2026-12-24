@@ -444,7 +444,7 @@ export default function VaultAdd({
                           ),
                 hint: refused
                     ? (words ?? t('vault_pages.photo.unreadable'))
-                    : `${words ?? t(offline ? 'vault_pages.failed.offline' : 'vault_pages.failed.server')} ${t('vault_pages.add.go_on')}`,
+                    : `${words ?? t(offline ? 'feedback.failed.offline' : 'feedback.failed.server')} ${t('vault_pages.add.go_on')}`,
             });
             setWork(null);
         }
@@ -636,7 +636,7 @@ export default function VaultAdd({
                                     >
                                         {why === null
                                             ? null
-                                            : `${t(`vault_pages.failed.${why}`)} `}
+                                            : `${t(`feedback.failed.${why}`)} `}
                                         {t('vault_pages.add.unsure_hint')}
                                     </Alert>
                                 ) : null}

@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
 import { useI18n } from '@/kit/i18n/i18n';
 import { cn } from '@/lib/utils';
+import { FailedNote } from './failed';
 import {
     IconBadge,
     OverlayBody,
@@ -80,6 +81,7 @@ export function Dialog({
                             ) : null}
                         </OverlayBody>
                     ) : null}
+                    <FailedNote place="window" />
                     <DialogPrimitive.Close asChild>
                         <Button ref={closeRef} block>
                             {closeLabel ?? t('feedback.dialog.got_it')}

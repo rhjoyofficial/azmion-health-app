@@ -6,6 +6,22 @@
 // back and starts the page again from its props only when that page says the save was stale.
 import type { Page } from '@inertiajs/core';
 
+/**
+ * The key of a write that was not done because the page was open too long (419, ErrorPages.php). It has no
+ * words: the toast of the server says it. It is an error so that no page takes the answer for a save.
+ */
+const EXPIRED = 'expired';
+
+/** Whether a form can stay open after a refusal: it shows every error itself, or there is none to show. */
+export function staysInForm(
+    errors: Record<string, unknown>,
+    fields: readonly string[],
+): boolean {
+    return Object.keys(errors).every(
+        (key) => key === EXPIRED || fields.includes(key),
+    );
+}
+
 /** The `preserveState` of a write: keep the page, except when it comes back as a stale save. */
 export function keepUnlessStale(page: Page): boolean {
     const errors = (page.props as { errors?: Record<string, unknown> }).errors;

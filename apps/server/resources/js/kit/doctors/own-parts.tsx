@@ -189,8 +189,12 @@ export function useOwnForm() {
         options: {
             headers?: Record<string, string>;
             onSaved?: () => void;
+            /** The server has answered, yes or no; not called when nobody knows. */
+            onAnswer?: () => void;
         } = {},
     ) => {
+        let isReplayed = false;
+
         setSubmits((count) => count + 1);
         router[method](url, data, {
             preserveScroll: true,
@@ -199,10 +203,29 @@ export function useOwnForm() {
             onStart: () => setBusy(true),
             onSuccess: () => {
                 setErrors({});
+                options.onAnswer?.();
                 options.onSaved?.();
             },
-            onError: (found) => setErrors(found),
-            onFinish: () => setBusy(false),
+            onError: (found) => {
+                setErrors(found);
+                options.onAnswer?.();
+            },
+            // The first try had arrived: its kept answer comes back empty, so the page is opened anew.
+            onHttpException: ({ headers }) => {
+                isReplayed = Object.keys(headers).some(
+                    (name) => name.toLowerCase() === 'idempotent-replayed',
+                );
+
+                return isReplayed ? false : undefined;
+            },
+            onFinish: () => {
+                setBusy(false);
+
+                if (isReplayed) {
+                    options.onAnswer?.();
+                    router.visit(window.location.pathname);
+                }
+            },
         });
     };
 

@@ -98,6 +98,9 @@ export function useFileSend(url: string) {
                             );
                         },
                         onNetworkError: () => reject(new Error('network')),
+                        // The card says it (onFinish): not a second time at the top of the page.
+                        onHttpException: ({ status }) =>
+                            status >= 500 ? false : undefined,
                         onCancel: () => reject(new Error('cancelled')),
                         onFinish: () => {
                             setBusy(false);

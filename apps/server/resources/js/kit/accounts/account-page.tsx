@@ -20,6 +20,7 @@ import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { sendAction, useStepUp } from '@/kit/auth/step-up-dialog';
 import type { RunAction } from '@/kit/auth/step-up-dialog';
 import { Alert } from '@/kit/feedback/alert';
+import { FailedNote } from '@/kit/feedback/failed';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import { cn } from '@/lib/utils';
@@ -290,6 +291,7 @@ export function AccountPage({
                 {intro ? (
                     <p className="text-body text-text-secondary">{intro}</p>
                 ) : null}
+                <FailedNote look={back} />
                 <div ref={refusal} className="flex flex-col gap-4 empty:hidden">
                     <ProblemAlert
                         problem={shown ?? null}

@@ -232,7 +232,7 @@ export default function ConsentLog({
     // `list` is the table's own error (a filter the server refused); the table shows that one.
     const shared = strings((props.errors ?? {}) as Record<string, unknown>);
     const problems = Object.entries(sentErrors ?? shared)
-        .filter(([key]) => key !== 'list')
+        .filter(([key, message]) => key !== 'list' && message !== '')
         .map(([, message]) => message);
 
     const columns: Column<ConsentLogRow>[] = [

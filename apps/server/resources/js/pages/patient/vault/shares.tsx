@@ -24,7 +24,6 @@ import type {
     ShareWindow,
     VaultSharesPageProps,
 } from '@/types/vault-pages';
-import { FailedLine } from './parts/failed';
 import { VaultFrame } from './parts/frame';
 import {
     ShareEndField,
@@ -134,7 +133,6 @@ function ExtendForm({
                         error={error}
                     />
                     <LimitLine sending={busy} />
-                    <FailedLine sending={busy} />
                     <Button type="submit" block loading={busy}>
                         {t('vault_pages.shares.extend')}
                     </Button>
