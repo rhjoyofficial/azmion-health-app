@@ -12,7 +12,6 @@ use App\Modules\Vault\Models\UploadSession;
 use App\Modules\Vault\Models\VaultItemPage;
 use App\Modules\Vault\Support\FilesPointedAt;
 use App\Modules\Vault\Support\OneUploadAtATime;
-use App\Modules\Vault\Support\OutsideTransaction;
 use App\Modules\Vault\Support\PersonRow;
 use App\Modules\Vault\Support\StoredPage;
 use App\Modules\Vault\Support\UploadRefused;
@@ -46,7 +45,6 @@ final class AddUploadPage
     /** @throws UploadRefused */
     public function handle(User $actor, string $personId, string $uploadId, int $pageNo, UploadedFile $picture): void
     {
-        OutsideTransaction::required('AddUploadPage');
         $this->access->authorize($actor, $personId, VaultRight::Upload);
         $this->oneAtATime->run($actor->id, function () use ($actor, $personId, $uploadId, $pageNo, $picture): void {
             $upload = UploadSession::query()->where('person_id', $personId)->where('user_id', $actor->id)->findOrFail($uploadId);
