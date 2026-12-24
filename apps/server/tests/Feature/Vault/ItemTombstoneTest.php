@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Schema;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\VaultFixtures;
 
-/* What stays of an upload that is gone (plan-WP-18 decisions 19 and 52), and which buttons a reader sees (decision 4). */
+/* What stays of an upload that is gone (plan-WP-18 decisions 19 and 52), and what a reader may do (decision 4). */
 
 beforeEach(function (): void {
     VaultFixtures::boot();
@@ -48,7 +48,7 @@ it('leaves the old title in no column of the row', function (): void {
     expect(json_encode(DB::table('vault_items')->where('id', $this->item->id)->first(Schema::getColumnListing('vault_items'))))->not->toContain('Blood test');
 });
 
-it('shows each reader the buttons that would work', function (PersonBasis $basis, array $on): void {
+it('gives each reader exactly what they may do', function (PersonBasis $basis, array $on): void {
     expect(array_keys(array_filter(VaultPages::rights($basis))))->toBe($on);
 })->with([
     'own' => [PersonBasis::Own, ['upload', 'change', 'share', 'original', 'download']],
