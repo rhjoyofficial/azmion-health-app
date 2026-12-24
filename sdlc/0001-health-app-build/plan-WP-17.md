@@ -1,34 +1,34 @@
 # Plan: WP-17 Prescriptions (write, check, sign, paper with QR, change, cancel, times of taking)
 
 - Change id: 0001-health-app-build, WP-17 (reads build-readiness.md line 107; requirements.md FR-RX-01 to 14, FR-DPT-03, FR-BKG-13, BR-02, BR-03, BR-05, BR-13, DR-11, DR-19, DR-20, DR-22, CR-03, CR-06, CR-14; spec/02 to 06 and 08; plan-WP-16.md)
-- Status: first version, 25 Dec 2026. **Not reviewed. Waits for the lead, then for Joy: three questions.** No code.
+- Status: second version, 25 Dec 2026. Review R1 (0 blocker, 5 high, 20 medium, 15 low) is folded in, see the table "Review R1" at the end. **Waits for the reviewer's second look, then for Joy: four questions.** No code.
 - Code read: `origin/wp/11-r4-join`, paths under `apps/server`; the vault on `origin/wp/18a-vault`. WP-12, 13, 15 and 16 are plans today, not code.
-- Tried on 25 Dec 2026: the database part of 17a on a database of our own (up, broken on purpose, back, up again), and the paper in a locked container with made-up text (see "Measured").
+- Tried on 25 Dec 2026: the database part of 17a and 17b on a database of our own (up, broken on purpose, back, up again, races), and the paper in a locked container with made-up text (see "Measured").
 - Branch for the build: `wp/17-prescriptions`, after WP-16a is on `main`.
 - Size: L. **Two pull requests: 17a write, check, sign, change, cancel; 17b the paper, the QR page, the patient's side, reminders.** 17a alone is for practice only: signing is locked on a real website until 17b is there (8).
 
 ## What you get at the end (plain words)
 
-**The doctor writes.** After the call, or already during it, the doctor types the diagnosis and looks for a medicine by brand or by content. The list shows both, so two brands that look alike are told apart by what is in them. The doctor taps how many in the morning, at noon and at night, before or after food, for how many days. There are also "every 8 hours", "only when needed, at most 4 a day", "once a week" and "once". Every change is saved by itself. When the line is bad, a bar says "Not saved since 14:02" and the page keeps trying.
+**The doctor writes.** After the call, or already during it, the doctor types the diagnosis and looks for a medicine by brand or by content. The list shows both, so two brands that look alike are told apart by what is in them. The doctor taps how many in the morning, at noon and at night, before or after food, for how many days. There are also "every second day", "on Monday and Thursday", "once a month", "every 8 hours", "only when needed, at most 4 a day" and "once". A course that goes down step by step is written as "then". Every change is saved by itself. When the line is bad, a bar says "Not saved since 14:02" and the page keeps trying.
 
 **The app looks along.** It stops the doctor in few cases, and each stop has a reason:
 - a medicine that may never be written by telemedicine
 - a medicine that needs a video call when there was none
-- a medicine the patient is allergic to, two medicines with the same content, or a pair on the list of dangerous pairs: the doctor can go on, with a written reason
+- a medicine the patient is allergic to (from the profile or told in this call), two medicines with the same content, or a pair on the list of dangerous pairs: the doctor can go on, with a written reason
 
 Everything else is one quiet line. An app that shouts at every medicine is not read any more.
 
-**The app says what it does not know.** It never says "safe". Before signing it shows a box "Not checked by the app": always the dose, and each allergy it could not match with a medicine. It never works out a dose, never proposes a medicine, never changes what the doctor wrote.
+**The app says what it does not know.** It never says "safe". Before signing it shows a box "Not checked by the app": the dose, each allergy it could not match with a medicine, pregnancy, weight, medicines from elsewhere, and what the patient keeps private. It never works out a dose, never proposes a medicine, never changes what the doctor wrote.
 
 **The doctor signs.** One tap, from the login. The page shows exactly the words that will be signed. If something changed in the meantime, in another window or in the rules, nothing is signed and the new version is shown. A double tap signs once. If the line breaks at that moment, the page asks our server afterwards and says "Signed at 14:05" or "Not signed".
 
 **Signed means closed.** Nobody can change a signed prescription, not the doctor, not we. We keep the words themselves, sealed, not only a picture of them. A change is a new version with a reason. The old one stays readable and carries the word "Replaced" or "Cancelled".
 
-**The paper.** One A4 page for a normal prescription, black and white, large letters. Under each medicine stand pictures AND words: morning, noon, night, before or after food, how many days. The end of the list is marked and the medicines are counted, so nobody can add a line by hand.
+**The paper.** One A4 page for a normal prescription, black and white, large letters. Under each medicine stand pictures AND words: the times of the day, a clock with the minutes, before or after food, how many days. The end of the list is marked and the medicines are counted, so nobody can add a line by hand.
 
 **The QR code.** The pharmacy scans it with any phone, without an account. The page says VALID, REPLACED, CANCELLED or NOT FOUND, with the doctor's name, registration number and date. A stranger sees no illness, no medicine and no whole name. (What a pharmacy can see more is Question 2.)
 
-**The patient.** The prescription lies in the health records. The page shows today's medicines with picture and word. The patient can keep the PDF on the phone and show it without internet. A parent sees the prescriptions of the child, a caregiver only when the patient has allowed it. Reminders are made and can be switched off or moved. When the doctor changes or cancels, the patient gets a message and an SMS, and if nobody has opened it after an hour, our office calls.
+**The patient.** The prescription lies in the health records. The page shows today's medicines with picture and word. The patient can keep the PDF on the phone and show it without internet. A parent sees the prescriptions of the child, a caregiver only when the patient has allowed it. What the doctor noted only for the record (for example "pregnant: yes") is on none of these pages. Reminders are made and can be switched off or moved. When the doctor changes or cancels, the patient gets a message and an SMS, and if nobody has opened it after an hour, our office calls.
 
 **What does not come here:** favourites and templates (WP-19), drafts written by the computer (WP-20), sending to a pharmacy and ordering tests (WP-22), reminders that ring when the page is closed (the phone app, WP-30).
 
@@ -46,7 +46,7 @@ Everything else is one quiet line. An app that shouts at every medicine is not r
 | FR-RX-09 tests | the lines are written and signed here; ordering them is WP-22 (38) |
 | FR-RX-10 reminders | 17b, decision 37 |
 | FR-RX-11 follow-up | 17b, decision 38 |
-| FR-RX-12 free report follow-up | 17b, decision 39 |
+| FR-RX-12 free report afterwards | 17b, decision 39: sent, read, answered; no booking |
 | FR-RX-13 pharmacy | WP-22; the door is in "Interfaces" |
 | CR-14 pictures of the times | 17a input, 17b paper and patient page (5, 29, 36) |
 | FR-DPT-03 closing the consult | 17a, decision 24 |
@@ -61,12 +61,16 @@ Layers of build-readiness: database (PostgreSQL guards), domain (Actions in `app
 |---|---|---|
 | A prescription by a doctor registered with BMDC is a written list of medicines, or how to use them | Narcotics Control Act 2018, s.2(27), read on bdlaws.minlaw.gov.bd | read today |
 | Only a doctor may prescribe a narcotic as medicine, and with one prescription it may be bought **once** | same Act, s.12(1), (2) | read today |
-| The first schedule names morphine, codeine, pethidine, ketamine, tramadol, phenobarbital, methylphenidate, diazepam, clonazepam, alprazolam, bromazepam, midazolam, zolpidem and many more, and calls them narcotics or "psychotropic substances" | same Act, first schedule, gazette pages 15051 to 15057: the text of all seven, pages 15055 and 15056 also as pictures | read today |
+| The first schedule names, in **class ka item 4 to 6**, morphine, codeine, pethidine, fentanyl, ketamine, nalbuphine, pentazocine, but also noscapine, papaverine, pholcodine, naloxone and naltrexone; in **class kha item 4** tramadol, phenobarbital, methylphenidate; in **class ga item 3** diazepam, clonazepam, alprazolam, bromazepam, midazolam, zolpidem, and more in each | same Act, first schedule, gazette pages 15051 to 15056, looked at as pictures | read today |
+| Each class also takes in every alkaloid, salt, isomer, analogue or agonist, "under whatever trade name" | same schedule: class ka item 7, class kha item 5, class ga item 4 | read today |
+| Class ka item 8 names chemicals from which such drugs are made: ephedrine, pseudoephedrine, ergometrine, ergotamine, potassium permanganate, hydrochloric acid and others. The explanation on page 15056 calls only ka 4 to 6, kha 4 and 5, ga 3 and 4 "psychotropic", **not** item 8 | same schedule | read today; whether BMDC's ban covers them is for the medical lead |
+| Some names stand there only under a condition: caffeine only in a liquid drink above 0.145 percent. An ordinary headache tablet with caffeine is not meant | same schedule, class kha item 4, page 15055 as a picture; in the copied text the condition was lost | read today |
+| The schedule spells many names in its own way ("Methylphenedate", "Pseudoephedirne", "Noscapaine", "Naltraxone") | same schedule | read today |
 | A mixture that holds one of them counts as one | same Act, s.2(29)(b) | read today |
-| The government can add names by gazette (s.65); tapentadol was added this way | the Act; a newspaper (The Financial Express) for tapentadol | the Act read; the gazettes after 2018 **not found** |
+| The government can add names by gazette **and take names off** (s.65); tapentadol was added this way | the Act; a newspaper (The Financial Express) for tapentadol | the Act read; the gazettes after 2018 **not found** |
 | The change of 16 July 2026 (Act 101 of 2026) touches neither s.12 nor the schedule | its text, looked through for both | read today |
-| BMDC, Telemedicine Guidelines 2020: narcotics and psychotropics are never prescribed by telemedicine | `research/R5`, row 15 | read by our research |
-| The same paper's lists contain some of them: B-1 names clonazepam and diazepam, A names tramadol and zolpidem | `research/R5`, section B | the paper contradicts itself |
+| BMDC, Telemedicine Guidelines 2020: narcotics and psychotropics are never prescribed by telemedicine. It names the "Narcotic Drugs and Psychotropic Substances Act", which is **not** the title of our Act of 2018 | `research/R5`, row 15 | read by our research; that it means our Act is our reading, for the lawyer |
+| The same paper's lists contain at least six of them: list A (allowed in a video call) has tramadol, zolpidem, methylphenidate, phenobarbitone; list B-1 has clonazepam, diazepam | `research/R5`, section B, line 46 | the paper contradicts itself |
 | A diagnosis is needed; names in capitals; directions in Bangla or English as the patient wishes | R5 rows 14, 17 | read by our research |
 | A prescription by e-mail or message is allowed, for any pharmacy | R5 row 16 | read by our research |
 | How long a prescription is good for; how long it must be kept | nothing found (R1) | **unknown: the lawyer** |
@@ -107,13 +111,14 @@ Layers of build-readiness: database (PostgreSQL guards), domain (Actions in `app
 | plan-WP-16, row 18 of its table | "unable to complete" can be the end | closing with a reason (24) |
 | plan-WP-16 l.273 | prescriptions never ask whether the disk has room | kept (30) |
 | plan-WP-13 l.367 to 371 | a small Chromium container behind `Core\Documents\PdfMaker`; WP-17 needs the same | used (28); what a locked container needs is measured |
-| plan-WP-13 l.732, 733 | only WP-17 writes `closed_at`; money counts from `ended_at` | 24 |
-| plan-WP-12 l.53, 599 | one free report follow-up per consult is WP-17's to check | 39 |
+| plan-WP-13 (b5893308) decision 37, l.732 | only WP-17 writes `closed_at`; the doctor's share is released when `ended_at` AND `service_outcome` are there, after 7 days | 24: closing moves no money by itself |
+| plan-WP-12 l.57, 693, decision 19 | `report_followup` is a kind of booking that WP-17 may make | not any more: a report is sent, not booked (39); one line for plan-WP-12 is in "Interfaces" |
 | plan-WP-12 decision 20 | `bmdc_follow_up` is never given until the medical lead says how | 12 |
-| plan-WP-15 l.334 | reminders through `reminders:run`, `ReminderSource::stillWanted` | 37 |
+| plan-WP-15 l.349, decision 15 | reminders through `reminders:run`, `ReminderSource::stillWanted` | 37 |
 | plan-WP-15 l.82 | reviews need a closed consult | 24 |
 | plan-WP-18 l.195 to 205 | `WriteTimelineEntry`, kind `prescription`, scope `prescriptions` | 36 |
 | plan-WP-18 l.693 | WP-17's plan adds `CreateSystemVaultItem` to the Vault | 36; needs the Vault owner's review |
+| plan-WP-18 decision 24, `VaultAccess::OTHERS_SEE` | others see only uploads until WP-17 brings the rule for the papers of a doctor | 36 brings it, in 17b, with the Vault's review |
 | plan-WP-18 l.219 | the person's row is locked first | "Lock order" |
 | plan-WP-08 l.92, 198, 800 | hidden items can be prescriptions; switched-off people; the summary in the export | 36, 34; `PrescriptionSummary` in "Interfaces" |
 | plan-WP-07 l.242 | the guard on signing reads `device_sessions.second_step_at` | 21 |
@@ -122,38 +127,45 @@ Layers of build-readiness: database (PostgreSQL guards), domain (Actions in `app
 | plan-WP-11 l.21, 62, 653 | the block with the doctor's identity; kept 5 years; every doctor Action asks `mayPractise` | 21, 27 |
 | plan-WP-06 l.20, 340 | pictures of the times and the letter sizes of the paper are WP-17's | 29 |
 | plan-WP-05 l.37, 38 | `ai_draft_id` points to a draft of the computer | 19 |
+| `StillSignedIn` (on `wp/11-r4-join`) | asked inside the transaction whether the login still lives | 21, 22 |
 | README of the module | supersede first, then sign; write the dose from the marks; move the pointer | 26, 5, 22 |
 | WP-19, 20, 21, 22, 24, 30, 31 | expect doors | "Interfaces" |
 
 ## Database first
 
-Two migrations in 17a, one in 17b. The two of 17a were tried (see "Measured"); the small one of 17b was not. They can go back **as long as no prescription is signed**; after that the way back refuses, because signed words would be lost.
+Two migrations in 17a, one in 17b. All three were tried together (see "Measured"). They can go back **as long as there is no prescription at all, not even a draft**; the way back counts them and refuses with a sentence, because words would be lost. The way up refuses as well when lines without a unit exist.
 
 **`017000_medicine_contents.php` (17a)**
 
 | Table | What | Guards |
 |---|---|---|
-| `ingredients` NEW | one row per content: `name` (small letters, unique), `never_remote`, `never_remote_source`, `is_sample` | the name has no blanks around it; `never_remote` only together with its source, and the other way round; no row is deleted while something points at it |
-| `medicine_ingredients` NEW | which contents a medicine has, with strength | one row per pair, both foreign keys RESTRICT |
-| `ingredient_groups` NEW | "amoxicillin belongs to penicillins", with the source of that sentence | **empty until the medical lead fills it**; three marked sample rows for practice |
-| `medicines` | guard: a row never changes except `is_active` | a correction is a new row, so an old prescription never points at other words |
+| `ingredients` NEW | one row per content: `name` (small letters, unique), `never_remote`, `never_remote_source`, `law_group` (psychotropic, chemical, under a condition), `decision_id`, `is_sample` | no "+", "/", "," or " and " in a name; a name that contains a forbidden name is refused ("codeine sulphate"); the name never changes, no real row is deleted. **Putting "never" on: one person, at once. Taking it off: only with the yes of a second person** |
+| `ingredient_names` NEW | other names (salt, spelling of the law, Bangla) that point to **one** base content | a name is a content or another name, never both; a new other name of a harmless content needs the second person |
+| `ingredient_decisions` NEW | a question ("new content", "other name", "take off", "into a group", "out of a group"), who asked, who answered, reason, source | the one who asks cannot answer; an answer never changes; one yes serves one change |
+| `medicine_ingredients` NEW | which contents a medicine has, with strength | written once: when `medicines.contents_closed_at` is set, nothing is added, changed or deleted. A correction is a new medicine |
+| `medicine_batch_members` NEW | which medicines a list has | an unchanged medicine keeps its row and stands in both lists; a list goes live only when no rule in force names a medicine that would go |
+| `ingredient_groups` NEW | "amoxicillin belongs to penicillins", with the source of that sentence | in and out only with a second person; **empty until the medical lead fills it**; three marked sample rows for practice |
+| `medicines` | guard: a row never changes except `is_active` and the one closing of its contents | a correction is a new row, so an old prescription never points at other words |
+| `medicine_interactions` | `entered_by`, `confirmed_by`, `ended_by`, `end_confirmed_by` | two different people for every real pair, in and out |
 
-The migration writes one ingredient per different `generic_name` that exists and links it. Names from the law's schedule come from a file, `database/data/never-remote.php`, each with "Narcotics Control Act 2018, first schedule, class and number". They are in every database, practice or real.
+**The first filling.** The migration writes one content per different `generic_name` that exists, looks first among the other names, and links it. It stops with the list of names when a text names several contents ("+", "/", ",", " and ") or when real medicines are there already. Names from the law come from a file, `database/data/never-remote.php`: name, class, item, condition, group and **both spellings**, made from the pictures of the gazette, not from the copied text. They are in every database, practice or real. A name under a condition (caffeine) is in the file but not forbidden; the medical lead decides it.
 
 **`017010_prescription_signing.php` (17a)**
 
 | Table | What | Guards |
 |---|---|---|
-| `prescriptions` | UNIQUE on `consult_id` where the status is not `cancelled` | two windows cannot make two prescriptions |
-| `prescription_items` | `schedule_kind` (`marks`, `every_hours`, `as_needed`, `weekly`, `once`), `dose_unit`, `dose_amount`, `every_hours`, `max_per_day`, `week_day`, `until_next_visit` | one CHECK per kind says which fields it has and which stay empty; marks not all zero; half steps only; "when needed" always has a highest number a day; days OR "until the next visit", never both and never neither |
+| `prescriptions` | UNIQUE on `consult_id` where the status is not `cancelled`; a check at the end of the transaction: the label and the state of the current version say the same | two windows cannot make two prescriptions; a label "cancelled" over a version that is still signed cannot be saved |
+| `prescription_items` | `schedule_kind` (seven kinds, decision 5), `dose_unit`, `dose_amount`, `every_hours`, `step_days`, `week_days` (1 = Monday to 7), `month_day` (1 to 28), `max_per_day`, `until_next_visit`, `continues_item_id` ("then"), `own_words_agree` | one CHECK per kind says which fields it has and which stay empty; not all zero; whole or half pieces **in every kind**, capsules and puffs whole only; "when needed" always has a highest number a day; days OR "until the next visit" |
 | `prescription_item_ingredients` NEW | contents of each line | frozen with the version, by the guard that exists |
-| `prescription_warnings` | `code`, kinds `duplicate` and `not_checked` | a warning above "info" cannot be stored unread |
-| `prescription_versions` | `safety_facts_enc`, `signed_words_enc`, `words_hash`, `check_number_enc`, `seal`, `seal_key_id`, `cancelled_at`, `cancelled_by` | signed: all five of words, hash, number, seal, key; draft: none; cancelled: who and when, written only with the cancel |
-| signing trigger NEW | runs when `signed_at` is set; **locks every content of the version first** (FOR SHARE), then looks | every line has a known content; no content is `never_remote`; there is something to sign |
+| `prescription_warnings` | `code`, kinds `duplicate`, `not_checked` and `words` | a warning above "info" cannot be stored unread |
+| `prescription_versions` | `safety_facts_enc`, `patient_words_enc`, `record_words_enc`, `record_hash`, `check_number_enc`, `seal`, `seal_key_id`, `cancelled_at`, `cancelled_by`. The hash of the patient's part goes into `content_hash`, which is there already | signed: both parts, both hashes, seal and key; draft: none; the check number only when Question 2 is answered with a; cancelled: who and when, written only with the cancel |
+| signing trigger NEW | runs when `signed_at` is set; **locks the login, the doctor and every content first** (FOR SHARE), then looks | the login still lives; the signer is the doctor of the consult, approved, papers valid today in Dhaka; every line has a known content; none is `never_remote`; **the contents of a line are exactly those of its medicine, both ways, and so is its name**; a typed brand does not carry the name of another content or of a brand on the list; "then" follows a line of the same content; there is something to sign |
+| `prescription_private_conflicts` NEW | line, hidden line, read, shown to the doctor | written in the signing, never in the preview and never in the signed words (17) |
+| `consults` | `close_reason_enc`, `closed_by`; the CHECK becomes "checklist done, OR a reason"; every end but `signed` needs a reason | no invented time for a checklist that nobody did (24) |
 
-The last trigger is the net under the program: a morphine line cannot be signed even when somebody forgets the check in the code.
+The signing trigger is the net under the program: a morphine line cannot be signed even when somebody forgets the check in the code, and a line cannot hide what its medicine holds. What it cannot see: a brand typed by hand whose name says nothing, with wrong contents chosen beside it.
 
-**`017020_prescription_patient_side.php` (17b):** `prescription_views (version_id, user_id, first_opened_at)` for "has the patient seen the change"; `medication_reminders` gets `minutes_before` and an index for the running job.
+**`017020_prescription_patient_side.php` (17b):** `prescription_change_watch (version_id, told_at, opened_at, opened_by)` for "has the patient's side seen the change"; `medication_reminders` gets `step_days`, `week_days`, `month_day` and `minutes_before`, at most one of the three patterns; the function `medication_reminder_rings_on(..., day)` that says whether a reminder rings on a day; UNIQUE on `doctor_chats (consult_id)` where the origin is `report_followup`.
 
 **The real questions and their index**
 
@@ -166,38 +178,68 @@ The last trigger is the net under the program: a morphine line cannot be signed 
 | Q5 | what this doctor signed | NEW `prescription_versions_signed_index` |
 | Q6 | signed, but no PDF yet | NEW `prescription_versions_no_pdf_index`, only those rows |
 | Q7 | other running medicines of this person | Q2, then the lines by `prescription_items_version_sort_index` |
+| Q8 | ended, not closed, older than 30 minutes | NEW `consults_unclosed_index`, only those rows |
+| Q9 | a change that nobody has opened | NEW `prescription_change_watch_open_index`, only those rows |
+| Q10 | is this typed brand on the list | NEW `medicines_brand_upper_index` |
 
 ## Decisions
 
 ### Writing
 
-1. **One living prescription per consult.** It is made with the first saved word; its number comes from the setting `documents.number_prefix`. After a cancel the doctor may write a new one with a new number. Numbers may have holes; that is said in the README.
+1. **One living prescription per consult.** It is made with the first saved word; its number comes from the setting `documents.number_prefix`. After a cancel, or when "close without a prescription" was a mistake, **the same doctor may write a new one with a new number**, inside `access.consult_window_days` (14), although the consult is closed. Signing it then leaves `closed_at` and `close_kind` as they are. Numbers may have holes; that is said in the README.
 2. **It saves itself.** Two seconds after the last key the page sends the whole draft with the row version it knows (`RowVersion`, `ETag`). No answer: the bar "Not saved since 14:02", again after 2, 5, 10 and then every 15 seconds, and a warning when the window is closed. The unsaved words stay in the memory of the page only. They are not written into the browser's storage: on a shared chamber computer that would be a patient's illness in the open.
-3. **Two windows.** The second save gets 409 and shows "Changed in another window at 14:03", with both texts side by side. Nothing is mixed by the program.
-4. **A medicine comes from the list, or is written by its contents.** Not on the list: the doctor picks the contents from the list of contents and types the brand. The check then works as for every other medicine, and the paper says "typed by the doctor". A content that is not on our list cannot be written; the page offers "Ask for this medicine", and the medical lead gets it on a list. Free text without contents would walk past every check: nobody would stop DIAZEPAM. (Question 3.)
-5. **How to take it, five kinds.** Marks (morning, noon, night), every N hours, when needed, once a week, once. The page writes the sentence in both languages from the fields, for example "1+0+1, after food, 5 days". The doctor adds words of his or her own, but cannot replace the sentence. A half is printed as "½" and "half"; no "1.0" and no ".5", units are written out (source: ISMP list 2024: a zero behind the comma is read as ten times as much). Spoons do not exist here: liquids are in ml (same source).
-   **Once a week is a kind of its own, with the day of the week,** because a weekly medicine taken daily has killed people (ISMP on methotrexate: 25 deaths in four years, 2004). Which contents may ONLY be weekly is for the medical lead: a rule condition `weekly_only`, NEW, in the closed list.
-6. **How long:** a number of days, or "until the next visit". The second one needs a follow-up date.
-7. **Three facts are asked, because we do not have them.** They are part of the draft, encrypted, and part of the signed words.
-   - **Allergies:** "asked: none", "asked: these", "could not ask". The list from the profile stands beside it with its date and "typed by the patient". No answer: no signing.
-   - **Pregnant or breastfeeding:** yes, no, not known. Asked for women between two ages (settings, the medical lead's). It is never printed.
+3. **Two windows.** The second save gets 409 and shows "Changed in another window at 14:03. Load again. Your words are kept below, to copy." Nothing is mixed by the program.
+4. **A medicine comes from the list, or is written by its contents.** Not on the list: the doctor picks the contents from the list of contents and types the brand. The check then works as for every other medicine, and the paper says "typed by the doctor". A content that is not on our list cannot be written; the page gives the number of our office. Free text without contents would walk past every check. (Question 3.)
+   **A typed brand is compared with every content, every other name and every brand of the list.** Does it name something else than the chosen contents ("DIAZEPAM", content paracetamol), signing stops.
+   **Advice, own words and tests** are searched for forbidden names too, but they do not stop: "stop taking diazepam" is good advice. It is a serious warning (kind `words`): the doctor ticks "I do not prescribe it here", and that goes into the record.
+5. **How to take it, seven kinds, one table.** `DosePlan` is the only function that turns the fields of a line into words, pictures, the line on "Today" and the reminder. Paper, page and reminder ask it and nothing else.
+
+   | Kind | Sentence | Pictures | "Today" | Reminder |
+   |---|---|---|---|---|
+   | `marks` | "1+0+1. 1 tablet in the morning, 1 tablet at night, 30 minutes after food, for 5 days" | sunrise, sun, moon with the number; plate; clock with the minutes | at these times, every day | every day at these times |
+   | `every_days` | "Every 2nd day: 1 tablet in the morning, 15 times in 30 days" | the same, above it a strip of days, every 2nd one filled | on its days; else "Not today. Next: Thursday" | `step_days` |
+   | `weekly` | "Only on Monday and Thursday: 1 tablet in the morning, 8 times in 4 weeks" | the same, above it seven days, two of them filled | as above | `week_days` |
+   | `monthly` | "Once a month, on the 5th: 1 tablet in the morning, 3 times" | the same, above it a calendar sheet with "5" | as above | `month_day` |
+   | `every_hours` | "Every 8 hours: 1 tablet, for 5 days" | clock with "8 hours" and the number | the times, counted from the first dose | only when the hours divide 24 (1, 2, 3, 4, 6, 8, 12, 24) or are 48 or 72 (step of 2 or 3 days). Else none, and the page says "No reminder for this medicine. Every N hours from the last one" |
+   | `as_needed` | "Only when needed: 1 tablet, at most 4 in one day, at least 6 hours between two" | the word "WHEN NEEDED" in a frame, the number, "at most 4" | in a block of its own | none, and the page says so |
+   | `once` | "Once: 1 tablet" | the word "ONCE" in a frame | until it is ticked or the day is over | none, and the page says so |
+
+   - Weeks are asked in weeks, months in months; the sentence prints how many TIMES, never "28 days" for a weekly medicine.
+   - **"1+0+1" stands beside the pictures because every pharmacy in Bangladesh reads it.** A half is written in words: "half a tablet", never "½", "0.5" or "1.0" (ISMP list 2024: a half is written as text, a zero behind the comma is read as ten times as much). Units are written out, liquids are in ml, spoons do not exist here.
+   - **"Then":** a line may continue the line before with the same content ("2 tablets for 5 days, then 1 tablet for 5 days"). This is one course and no double.
+   - **Own words** of the doctor stand under the sentence and cannot replace it. Who adds some ticks "My words do not change the times above", because else picture and words tell two stories.
+   - **A plain upper number per unit** (setting, for example 4 tablets at once) asks "Really 10 tablets at once?". It is no check of the dose.
+   - **Weekly is a kind of its own** because a weekly medicine taken daily has killed people (ISMP on methotrexate: 25 deaths in four years, 2004). Which contents may ONLY be weekly is for the medical lead: a rule condition `weekly_only`, NEW, in the closed list.
+6. **How long:** a number of days, weeks or months, or "until the next visit". The second one needs a follow-up date. How it ends is in 37.
+7. **Three facts are asked, because we do not have them.** They are part of the draft, encrypted, and part of the signed record, not of the patient's words (20).
+   - **Allergies:** "asked: none", "asked: these", "could not ask". The list from the profile stands beside it with its date and "typed by the patient". No answer: no signing. (Question 4.) **What the patient says now is checked at once like the profile (16),** and a button "Add to the profile" stores it there with the source `doctor`; the tap is the doctor's.
+   - **Pregnant or breastfeeding:** yes, no, not known. Asked for women between two ages (settings, the medical lead's). It is never printed and never on a page of the patient's side. **"Not known" counts like "yes" for a warning.**
    - **Weight of a child** under 12 years (setting): kg, and who said it. "Not known" is allowed. It is printed beside the age.
    - **The age,** when the profile has no birth date. BMDC wants the doctor to ask for it.
    The app does **not** work out a dose from the weight. We have no source for doses, and the app stores take a dose calculator only from an approved body (research R2). It shows the weight next to the dose field. That is all.
 
 ### Checking
 
-8. **Signing is locked on a real website until all of this is true:** the active medicine list is not a sample; the active rules were published by two people; the contents list has the law's names; a sealing key is there; 17b is built. `SigningReady` says which one is missing; the health page shows it.
+8. **Signing is locked on a real website until all of this is true:** the active medicine list is not a sample; the active rules were published by two people; the contents list has the law's names; no question about a content is open for a medicine of the active list; a sealing key is there; 17b is built. `SigningReady` says which one is missing; the health page shows it. **`rx.signing_enabled` set to "yes" by hand does not open the lock:** both must say yes.
 9. **One checker, `CheckPrescription`,** without any writing. It runs when the draft is saved, in the preview, and again inside the signing. Only the last one counts. Every rule for every content of the medicine is asked; the strongest answer wins (refuse, warn, allow; spec/08 3.4) and all reasons are shown. **A mixture is checked by each of its contents.** Today a rule for "codeine" does not see "paracetamol + codeine".
-10. **Never by telemedicine: a list in the database, not in the head of a rule editor.** It holds what the first schedule of the Act names, plus tapentadol. It wins over every rule. Why so strict: BMDC forbids narcotics and psychotropics, and the Act says which medicines are that. That BMDC's own list B-1 names two of them is a contradiction that a computer must not settle by itself. (Question 1.) Only the medical lead changes the list, with a reason and a source, and it is written into the audit log. The schedule also names contents that are in ordinary cough and cold medicines (noscapine, pseudoephedrine, pholcodine); they are blocked too until the medical lead has decided.
+10. **Never by telemedicine: a list in the database, not in the head of a rule editor.** It holds what the first schedule of the Act names, with salts and both spellings, plus tapentadol. It wins over every rule. Why so strict: BMDC forbids narcotics and psychotropics, and the Act says which medicines are that. That BMDC's own lists name six of them is a contradiction that a computer must not settle by itself. (Question 1.)
+    - **Adding a name: one clinician, at once. Taking one off: two named clinicians,** held by the database, with reason and source, in the audit log.
+    - **A content nobody knows stops.** A list with an unknown content waits until a second person has said "this is another name of X" or "new, looked at, not in the schedule".
+    - Three groups for the medical lead: **psychotropic or narcotic** (class ka 4 to 7, kha 4 and 5, ga 3 and 4), **chemicals** (ka 8: pseudoephedrine, ephedrine, ergotamine and others), **under a condition** (caffeine). The first two are blocked until the medical lead has decided, the third is not. In the first group stand ordinary cough medicines (noscapine, pholcodine) and two medicines that act against narcotics (naloxone, naltrexone).
+    - **What the patient hears.** Where a content is refused, the doctor gets a ready sentence for the advice: "Do not stop this medicine suddenly. See a doctor in person in the next days." The American FDA warns on all medicines of the diazepam kind that a sudden stop can cause fits that threaten life. The medical lead words it.
 11. **"Needs video"** reads `consults.video_seconds` under the lock of the consult, never the booked kind (RT-32). A change (26) uses the same number: no new call took place.
-12. **First visit or follow-up.** The label comes from the booking. `follow_up` here means "was with this doctor on Dorodi before". BMDC means **a visit in person within six weeks**. That is not the same. So in the sample rules B-1 stays a warning that the doctor must tick, with these words: "BMDC allows this only after a visit in person. Did the patient see you in person?" The answer is part of the signed words. B-2 stays refused without an earlier prescription that the doctor has opened and confirmed (RT-33). The real rules are the medical lead's.
-13. **A medicine without any rule is not "allowed", it is "not sorted".** On a practice machine it warns; on a real website it refuses. The rule set cannot be published while an active content has no rule (`validateForPublish`). The sample rules get one line for every sample content.
+12. **First visit or follow-up.** The label comes from the booking. `follow_up` here means "was with this doctor on Dorodi before". BMDC means **a visit in person within six weeks**. That is not the same. So in the sample rules B-1 stays a warning that the doctor must tick, with these words: "BMDC allows this only after a visit in person. Did the patient see you in person?" The answer is part of the signed record. B-2 stays refused without an earlier prescription that the doctor has opened and confirmed (RT-33). The two B-2 samples of today (clonazepam, alprazolam) become "never", so sertraline becomes the B-2 sample; that is practice data and says nothing about BMDC's list. The real rules are the medical lead's.
+13. **A medicine without any rule is not "allowed", it is "not sorted".** On a practice machine it warns; on a real website it refuses. The rule set cannot be published while an active content has no rule (`validateForPublish`). Rules are written for **contents**: `MedicineRuleEntries::rules()` asks `ingredients`, not the texts of the medicine list, so a content that exists only in mixtures can have a rule. The sample rules get one line for every sample content.
 14. **Names that look alike.** The search shows brand, CONTENT, strength and form in one line, the content larger than the brand. Enter never takes the first hit: a medicine is chosen by tap or arrow key. When two hits have similar names and different contents, they are kept apart with "Not the same medicine". Similarity comes from the trigram index that is there. Search is by English letters; Bangla names are not in our data.
-15. **The list of medicines comes in by a file** (`POST /admin/medicine-imports`): brand, contents with strength, form, maker, DGDA number. First a look at what would change; then one person sends, another publishes (as for rules). The switch is one transaction: the new batch is active, missing medicines become inactive, drafts keep their line and warn "no longer on the list". **Where the file comes from is open:** the DGDA register names no licence, the known medicine websites forbid copying, and commercial data costs money (research R2). See "Told to you".
-16. **Allergies.** Each allergy of the profile is compared with each content, by name and by group (`ingredient_groups`). A hit is serious: go on only with a written reason. **What cannot be matched is named:** "The patient wrote: 'red tablets'. The app cannot check this." The group table is empty at the start, so "penicillin" does not find amoxicillin until the medical lead has filled it. Until then the page says so at every penicillin entry: not matched, please read.
-17. **Pairs and doubles.** The same content twice, in this prescription or in one of Dorodi that still runs: serious. A pair from `medicine_interactions`: the severity in the row. The box says how many pairs our list has: "Checked against 12 pairs" is honest, "no interactions found" is not. Medicines from elsewhere are shown as the patient typed them, never checked.
-18. **How loud.** Three levels. **Stop:** cannot be signed. **Serious:** the line opens, a reason is needed, at least 10 characters. **Quiet:** one line, no tap, except where a rule asks for a tick. Studies find that doctors click away 46 to 96 of 100 warnings; where only the worst ones interrupt, they are read more. So a new kind of "serious" needs the medical lead. A list every month: which warnings were shown, how many were overridden and why.
+15. **The list of medicines comes in by a file and a command, for two people:** `medicines:import {file} --by=`, which shows what would change, and `medicines:publish {batch} --by=` by somebody else. A page for it comes when a real list exists. The file has brand, contents with strength, form, maker, DGDA number; a second file has the pairs, also with two people. The switch is one transaction: the new list is active, **an unchanged medicine keeps its row**, missing ones become inactive, drafts keep their line and warn "no longer on the list". Publishing refuses while a rule names a medicine that would go. **The way back** is the switch to the members of the list before. **Where the file comes from is open:** the DGDA register names no licence, the known medicine websites forbid copying, and commercial data costs money (research R2). See "Told to you".
+16. **Allergies.** Each allergy **of the profile and of the answer of today (7)** is compared with each content, by name, by other names and by group (`ingredient_groups`). A hit is serious: go on only with a written reason. **What cannot be matched is named, from both:** "The patient wrote: 'red tablets'. The app cannot check this." The group table is empty at the start, so "penicillin" does not find amoxicillin until the medical lead has filled it. Until then the page says so at every penicillin entry: not matched, please read.
+17. **Pairs and doubles.** The same content twice, or a pair from `medicine_interactions` (levels `minor`, `moderate`, `major`: quiet, quiet, serious), in this prescription **and against everything of Dorodi that still runs for this person**.
+    - **What the doctor may read anyway** (`PersonAccess` and the hidden items of RL-02) is shown: which medicine, which prescription.
+    - **For something the patient hides, the doctor sees nothing:** no warning, no other answer, no line in the log or in the signed record. Hidden is never sent, not just greyed out (spec/03 RL-02). It is looked at only inside the signing.
+    - **Then the patient is told, at once and before the first dose,** on top of the prescription and as a notice in the app: "This prescription may not go together with a medicine you keep private. Ask your doctor or pharmacist before you take it." With two buttons: "Show it to this doctor" (the doctor gets the name of that one medicine, the hiding itself stays) and "Call us". Only who may see the hidden prescription sees this line; a caregiver from whom it is hidden does not.
+    - **The box carries ALWAYS, hidden or not:** "Medicines the patient keeps private are not shown to you. Ask." The medical lead signs both sentences.
+    - **The box has true numbers:** "Pairs: checked against 12. Pregnancy: rules for 0 of 100 contents. Weight: not checked. Medicines from elsewhere: 2 typed by the patient, not checked." "No interactions found" is never said.
+18. **How loud.** Three levels. **Stop:** cannot be signed. **Serious:** the line opens, a reason is needed, at least 10 characters. **Quiet:** one line, no tap, except where a rule asks for a tick. Studies find that doctors click away 46 to 96 of 100 warnings; where only the worst ones interrupt, they are read more. So a new kind of "serious" needs the medical lead.
 19. **The computer writes no line.** A draft from WP-20 is a list of proposals beside the page. A line gets into the prescription only when the doctor takes it, one by one, and then it is checked like any other. `ai_draft_id` says where it came from.
 
 ### Signing
