@@ -20,7 +20,7 @@ import {
     useAccountRun,
     useBusy,
 } from '@/kit/accounts/account-page';
-import { ScopePicker } from '@/kit/accounts/scope-picker';
+import { ScopePicker, scopeKey } from '@/kit/accounts/scope-picker';
 import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import { usePageErrors } from '@/kit/auth/code-step';
@@ -172,6 +172,7 @@ export default function Sharing(props: SharingPageProps) {
                         {snapshot.grantees.map((grantee) => (
                             <ScopePicker<FamilyShareScope>
                                 key={grantee.userId}
+                                shared
                                 legend={t('accounts.sharing.family.with', {
                                     name: grantee.name,
                                 })}
@@ -261,9 +262,7 @@ export default function Sharing(props: SharingPageProps) {
                                         {caregiver.scopes.map((scope) => (
                                             <li key={scope}>
                                                 <Badge tone="neutral">
-                                                    {t(
-                                                        `accounts.scopes.${scope}`,
-                                                    )}
+                                                    {t(scopeKey(scope))}
                                                 </Badge>
                                             </li>
                                         ))}
@@ -366,9 +365,7 @@ export default function Sharing(props: SharingPageProps) {
                             {t('accounts.sharing.widen.line', {
                                 name: row.name,
                                 what: row.scopes
-                                    .map((scope) =>
-                                        t(`accounts.scopes.${scope}`),
-                                    )
+                                    .map((scope) => t(scopeKey(scope, true)))
                                     .join(', '),
                             })}
                         </li>

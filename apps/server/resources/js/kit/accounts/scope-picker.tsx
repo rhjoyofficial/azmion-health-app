@@ -23,6 +23,16 @@ export function withScopeRules<T extends string>(
         : kept.filter((scope) => scope !== 'consult_on_behalf');
 }
 
+/**
+ * The words of one scope. The same `bookings` is more for a caregiver, who books and reads the form, than
+ * for an adult of the family it is only shared with, who sees the consults (plan-WP-12, privacy reading M1).
+ */
+export function scopeKey(scope: string, shared = false): string {
+    return shared && scope === 'bookings'
+        ? 'accounts.scopes.bookings_shared'
+        : `accounts.scopes.${scope}`;
+}
+
 export function ScopePicker<T extends string>({
     legend,
     hint,
@@ -30,6 +40,7 @@ export function ScopePicker<T extends string>({
     value,
     onChange,
     disabled = false,
+    shared = false,
     error,
     className,
 }: {
@@ -42,6 +53,8 @@ export function ScopePicker<T extends string>({
     onChange: (next: T[]) => void;
     /** Read-only: the ticks show what is given and cannot be changed here. */
     disabled?: boolean;
+    /** The ticks of a family share, not of a caregiver. */
+    shared?: boolean;
     error?: string;
     className?: string;
 }) {
@@ -73,7 +86,7 @@ export function ScopePicker<T extends string>({
                 return (
                     <Checkbox
                         key={scope}
-                        label={t(`accounts.scopes.${scope}`)}
+                        label={t(scopeKey(scope, shared))}
                         hint={
                             needsCalls && !disabled
                                 ? t('accounts.scopes.needs_consults')
