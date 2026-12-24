@@ -42,6 +42,8 @@
     "permissions.doctors.schedule.edit_own": "Edit own schedule, slot length, breaks, leave",
     "permissions.doctors.schedules.edit_any": "Edit another doctor's schedule",
     "permissions.doctors.roster.manage": "Manage the duty roster",
+    "permissions.doctors.duty_status.set_own": "Set own duty status (on duty, short break, off)",
+    "permissions.doctors.shift_swaps.request_own": "Ask to swap an own duty shift, or take a request back",
     "permissions.doctors.specialities.manage": "Manage departments and specialities",
     "permissions.doctors.bank_details.read": "See a doctor's bank and payout details",
     "permissions.booking.doctors.search": "Search and filter doctors",

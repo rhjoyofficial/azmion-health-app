@@ -27,6 +27,9 @@ use InvalidArgumentException;
  * other side of that field (a null next to a hash would tell that a personal field was empty). AuditLogger is the
  * only writer, so the stored shape is the classification. Never read: ip, request id, device session, row hash.
  *
+ * A reader who may see some actions only gets a list of them ($actions); it is asked in the SQL, so a page is never
+ * short. Null means every action, an empty list none.
+ *
  * One query per page: audit_logs_subject_index (subject_type, subject_id, occurred_at DESC) on each partition,
  * keyset (occurred_at, id) for the cursor; actor labels are resolved for the whole page in one call.
  *
@@ -40,10 +43,13 @@ final class AuditTrailReader
 
     public function __construct(private readonly AuditActorLabels $labels) {}
 
-    /** @return Paginated<AuditTrailEntry> */
-    public function forSubject(string $subjectType, string $subjectId, ListQuery $list): Paginated
+    /**
+     * @param  list<string>|null  $actions  only these actions; null = all
+     * @return Paginated<AuditTrailEntry>
+     */
+    public function forSubject(string $subjectType, string $subjectId, ListQuery $list, ?array $actions = null): Paginated
     {
-        return $this->forSubjects([$subjectType], $subjectId, $list);
+        return $this->forSubjects([$subjectType], $subjectId, $list, $actions);
     }
 
     /**
@@ -52,9 +58,10 @@ final class AuditTrailReader
      * audit_logs_subject_index; the pages are merged by the same keyset, newest first.
      *
      * @param  list<string>  $subjectTypes  at least one; an empty list is refused at run time (PHP cannot hold the type)
+     * @param  list<string>|null  $actions  only these actions; null = all
      * @return Paginated<AuditTrailEntry>
      */
-    public function forSubjects(array $subjectTypes, string $subjectId, ListQuery $list): Paginated
+    public function forSubjects(array $subjectTypes, string $subjectId, ListQuery $list, ?array $actions = null): Paginated
     {
         if (! Str::isUuid($subjectId)) {
             throw new InvalidArgumentException('An audit trail subject id must be a uuid.');
@@ -68,7 +75,8 @@ final class AuditTrailReader
             AuditLog::query()
                 ->select(self::COLUMNS)
                 ->whereIn('subject_type', array_values(array_unique($subjectTypes)))
-                ->where('subject_id', strtolower($subjectId)),
+                ->where('subject_id', strtolower($subjectId))
+                ->when($actions !== null, fn ($query) => $query->whereIn('action', $actions ?? [])),
         );
 
         $rows = $page->data;
@@ -98,16 +106,17 @@ final class AuditTrailReader
     /**
      * Same for a loaded model: its table and key.
      *
+     * @param  list<string>|null  $actions  only these actions; null = all
      * @return Paginated<AuditTrailEntry>
      */
-    public function forModel(Model $subject, ListQuery $list): Paginated
+    public function forModel(Model $subject, ListQuery $list, ?array $actions = null): Paginated
     {
         $key = $subject->getKey();
         if (! is_string($key)) {
             throw new InvalidArgumentException('An audit trail subject needs a uuid key.');
         }
 
-        return $this->forSubject($subject->getTable(), $key, $list);
+        return $this->forSubject($subject->getTable(), $key, $list, $actions);
     }
 
     /**

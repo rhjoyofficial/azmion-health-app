@@ -85,8 +85,9 @@ final class RateLimits
             ],
             'hw_lookup' => [self::pair($value['per_user'] ?? null, self::callerKey($request))],
             // By IP only (plan-WP-09 decision 28): the key never asks for the user, which would wake the session guard
-            // and its remember-me cookie on a picture route that has no session.
-            'media' => [self::pair($value, 'ip:'.self::ip($request))],
+            // and its remember-me cookie on a picture route that has no session. The doctor sign-up is the same (plan-WP-11
+            // decision 5): somebody signed in elsewhere must not get a second count of their own.
+            'media', 'doctor_registration' => [self::pair($value, 'ip:'.self::ip($request))],
             default => [self::pair($value, self::callerKey($request))],
         };
 

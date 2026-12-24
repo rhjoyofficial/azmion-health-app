@@ -48,6 +48,15 @@ final class AuditActorReader
         return $rows->count();
     }
 
+    /** The id of the newest row of this action about this record, for a later row that names the one before it. */
+    public function lastId(string $subjectType, string $subjectId, string $action): ?string
+    {
+        $id = AuditLog::query()->toBase()->where('subject_type', $subjectType)->where('subject_id', strtolower($subjectId))->where('action', $action)
+            ->orderByDesc('occurred_at')->orderByDesc('id')->value('id');
+
+        return is_string($id) ? $id : null;
+    }
+
     /**
      * @param  list<string>  $actions
      * @return list<AuditActorRow>

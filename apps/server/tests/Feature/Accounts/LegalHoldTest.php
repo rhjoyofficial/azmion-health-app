@@ -138,8 +138,12 @@ it('is asked by the callers the plan names and by no destruction that is not on 
     sort($askers);
 
     // DeletionChecks: AcceptDeletion, the last notice and RunDeletion. ErasedRecord: once more, before the first row goes.
+    // ErasureHold (WP-11): before an application, or the working data of a doctor who left, goes; the hold may be on a patient
+    // with the same number.
     // OwnAccountRefusals: before the profile of the sign-up becomes a tombstone (AcceptOwnAccountMove).
     // MayDestroy: every path of the vault that destroys something (plan-WP-18 decision 53).
     // The others count or show holds and destroy nothing.
-    expect($askers)->toBe(['DeletionChecks', 'ErasedRecord', 'LegalHoldController', 'MayDestroy', 'OwnAccountRefusals', 'PruneExportsJob', 'PurgePhoneMoveEvidenceJob', 'ReleaseLegalHold']);
+    expect($askers)->toBe([
+        'DeletionChecks', 'ErasedRecord', 'ErasureHold', 'LegalHoldController', 'MayDestroy', 'OwnAccountRefusals', 'PruneExportsJob', 'PurgePhoneMoveEvidenceJob', 'ReleaseLegalHold',
+    ]);
 });

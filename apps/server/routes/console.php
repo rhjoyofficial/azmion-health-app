@@ -14,6 +14,13 @@ use App\Modules\Accounts\Jobs\PruneExportsJob;
 use App\Modules\Accounts\Jobs\PurgePhoneMoveEvidenceJob;
 use App\Modules\Accounts\Jobs\RunDueDeletionsJob;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
+use App\Modules\Doctors\Jobs\ExpireCredentialsJob;
+use App\Modules\Doctors\Jobs\GenerateSlotsJob;
+use App\Modules\Doctors\Jobs\PruneDoctorDraftsJob;
+use App\Modules\Doctors\Jobs\PruneRejectedApplicationsJob;
+use App\Modules\Doctors\Jobs\PruneSlotsJob;
+use App\Modules\Doctors\Jobs\ShiftTickJob;
+use App\Modules\Doctors\Jobs\WarnCredentialsJob;
 use App\Modules\Foundation\Jobs\PruneAuthRecords;
 use App\Modules\Foundation\Jobs\TwoStepRoleGuardJob;
 use Illuminate\Foundation\Inspiring;
@@ -62,6 +69,22 @@ Schedule::job(new PurgePhoneMoveEvidenceJob)->dailyAt('03:45')->timezone('Asia/D
 Schedule::job(new LookAgainAtStoppedDeletionsJob)->dailyAt('10:00')->timezone('Asia/Dhaka')->withoutOverlapping();
 Schedule::job(new RunDueDeletionsJob)->cron('0 10-17 * * *')->timezone('Asia/Dhaka')->withoutOverlapping();
 Schedule::job(new OwnAccountAgeJob)->dailyAt('06:00')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// Bookable times (plan-WP-11 decision 37): the new last day for every doctor, then the old free ones go.
+Schedule::job(new GenerateSlotsJob)->dailyAt('01:00')->timezone('Asia/Dhaka')->withoutOverlapping();
+Schedule::job(new PruneSlotsJob)->dailyAt('02:30')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// Applications nobody finished, and rejected ones (plan-WP-11 decision 11): erased on the day their page names.
+Schedule::job(new PruneDoctorDraftsJob)->dailyAt('03:45')->timezone('Asia/Dhaka')->withoutOverlapping();
+Schedule::job(new PruneRejectedApplicationsJob)->dailyAt('03:50')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// Doctors' documents (plan-WP-11 decision 17): one ends with its last day in Dhaka. Every hour, so a run that failed at midnight is
+// made good before the morning; the reminders go out at eight.
+Schedule::job(new ExpireCredentialsJob)->hourlyAt(5)->timezone('Asia/Dhaka')->withoutOverlapping();
+Schedule::job(new WarnCredentialsJob)->dailyAt('08:00')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// The duty roster (plan-WP-11 decision 44): starts and closes published shifts. Who is on duty is read by the clock, never from this.
+Schedule::job(new ShiftTickJob)->everyMinute()->withoutOverlapping();
 
 // Failed jobs: a payload may hold a number or a text (sealed), and it stays when its person is erased (review W8F2, L9).
 Schedule::command('queue:prune-failed --hours=720')->dailyAt('04:00')->timezone('Asia/Dhaka')->withoutOverlapping();

@@ -8,6 +8,7 @@ use App\Core\Audit\AuditLogger;
 use App\Core\Files\Models\StoredFile;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
+use Carbon\CarbonImmutable;
 use Closure;
 use Generator;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -89,7 +90,43 @@ final class FileStore
         ?string $ownerPersonId = null,
         ?string $uploadedBy = null,
     ): StoredFile {
+        return $this->accept($path, $content, $originalName, $ownerPersonId, $uploadedBy, null)[0];
+    }
+
+    /**
+     * A person's upload that must be a PDF of at most $maxPages pages: the rules of store(), and the pages, counted in the
+     * same reading of the file. PdfPageCount refuses whatever store() refuses in a PDF, and any open action too.
+     *
+     * @param  UploadedFile|string|resource  $content
+     *
+     * @throws FileRefused
+     */
+    public function storePdf(ObjectPath $path, mixed $content, int $maxPages, ?string $uploadedBy = null): StoredPdf
+    {
+        [$file, $pages] = $this->accept($path, $content, null, null, $uploadedBy, $maxPages);
+
+        return new StoredPdf($file, $pages ?? throw new LogicException('a PDF was kept without a count of its pages'));
+    }
+
+    /**
+     * The one check of an upload. With $maxPages only a PDF is taken, and its pages are counted while it is checked.
+     *
+     * @return array{StoredFile, int|null}
+     *
+     * @throws FileRefused
+     */
+    private function accept(
+        ObjectPath $path,
+        mixed $content,
+        ?string $originalName,
+        ?string $ownerPersonId,
+        ?string $uploadedBy,
+        ?int $maxPages,
+    ): array {
         $allowed = $this->settings->list('uploads.allowed_types');
+        if ($maxPages !== null) {
+            $allowed = array_values(array_intersect($allowed, ['application/pdf']));
+        }
         $maxMb = $this->settings->int('uploads.max_original_mb');
 
         if ($content instanceof UploadedFile) {
@@ -106,11 +143,17 @@ final class FileStore
             if ($mime === null || ! in_array($mime, $allowed, true)) {
                 throw FileRefused::type($mime, $allowed);
             }
-            if ($mime === 'application/pdf' && ($refusal = PdfActiveContent::check($intake['stream'])) !== null) {
+            $pages = null;
+            if ($maxPages !== null) {
+                $pages = PdfPageCount::of($intake['stream']);
+                if ($pages > $maxPages) {
+                    throw FileRefused::pdfPages($maxPages);
+                }
+            } elseif ($mime === 'application/pdf' && ($refusal = PdfActiveContent::check($intake['stream'])) !== null) {
                 throw $refusal;
             }
 
-            return $this->keep($path, $intake, $mime, $originalName, $ownerPersonId, $uploadedBy);
+            return [$this->keep($path, $intake, $mime, $originalName, $ownerPersonId, $uploadedBy), $pages];
         } finally {
             fclose($intake['stream']);
         }
@@ -195,15 +238,32 @@ final class FileStore
      * A short-lived signed link to a route of the calling module. That route must take a {file} parameter and
      * answer with serve(). Issue it only after the module's Policy check (and access log where the module needs one).
      *
+     * $notAfter is for a right that ends at a fixed time (plan-WP-11 decision 14). It can only shorten the link: nothing
+     * is served at that time or later, a later time changes nothing, and one that has come gives no link.
+     *
      * @param  array<string, mixed>  $parameters  the route's other parameters
+     *
+     * @throws FileUnavailable the file was deleted, or $notAfter has come
      */
-    public function link(StoredFile $file, string $routeName, array $parameters = []): string
+    public function link(StoredFile $file, string $routeName, array $parameters = [], ?CarbonImmutable $notAfter = null): string
     {
         if ($file->isDeleted()) {
             throw FileUnavailable::deleted($file->id);
         }
 
-        $expires = $this->clock->now()->addMinutes($this->settings->int('files.url_minutes'));
+        $now = $this->clock->now();
+        $expires = $now->addMinutes($this->settings->int('files.url_minutes'));
+        if ($notAfter !== null) {
+            // serve() still answers during the whole second written in the link: the last one it may name ends before
+            // the second $notAfter falls in.
+            $last = $notAfter->getTimestamp() - 1;
+            if ($last < $now->getTimestamp()) {
+                throw FileUnavailable::ended($file->id);
+            }
+            if ($last < $expires->getTimestamp()) {
+                $expires = CarbonImmutable::createFromTimestampUTC($last);
+            }
+        }
 
         return $this->url->temporarySignedRoute($routeName, $expires, ['file' => $file->id] + $parameters);
     }

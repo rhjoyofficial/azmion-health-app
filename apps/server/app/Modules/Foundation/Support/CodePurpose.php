@@ -8,8 +8,8 @@ use App\Modules\Foundation\SignIn\Surface;
 
 /**
  * Why a phone code is sent (RT-50, the `otp_codes.purpose` values). Seven purposes may be asked for on a request;
- * `caregiver_invite` (WP-08), `consent_proof` and `assist_session` (WP-12) are sent only by their server Actions
- * (plan-WP-07 decision 6).
+ * `caregiver_invite` and `phone_move_new` (WP-08), `doctor_sign_up` (WP-11), `consent_proof` and `assist_session` (WP-12)
+ * are sent only by their server Actions (plan-WP-07 decision 6).
  */
 enum CodePurpose: string
 {
@@ -26,6 +26,8 @@ enum CodePurpose: string
     // plan-WP-08 decision 37: the guest's code on the lost-number page. Server-only: sent and checked only through the
     // $serverPurpose argument of RequestCode and VerifyCode, never on the requestable list, a family of its own.
     case PhoneMoveNew = 'phone_move_new';
+    // plan-WP-11 decision 5: the code of the public doctor sign-up. Server-only in the same way.
+    case DoctorSignUp = 'doctor_sign_up';
 
     private const array REQUESTABLE = ['sign_up', 'sign_in', 'staff_sign_in', 'new_device', 'pin_reset', 'phone_change_old', 'phone_change_new'];
 

@@ -28,7 +28,7 @@ use Throwable;
  * idempotency_request_in_progress. Only an answer below 400 is kept: an error (4xx, 5xx, exception) releases the
  * key, so a corrected or later retry runs again instead of replaying a refusal such as "step-up required".
  * Keys live for the setting api.idempotency_hours, measured on the Clock. For JSON routes: a non-JSON body is
- * not kept (the status is).
+ * not kept (the status is). The kept answer is encrypted (IdempotencyKeys).
  *
  * CONTRACT for every IDEM route's handler (it is what makes releasing on error safe; spec/05 1.6 says "same key =
  * first response again", we replay only successes):

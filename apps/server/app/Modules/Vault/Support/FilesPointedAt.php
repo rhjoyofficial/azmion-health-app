@@ -20,8 +20,9 @@ final class FilesPointedAt
     private const array ONE = [
         'call_messages' => ['file_id'],
         'doctor_chat_messages' => ['file_id'],
+        'doctor_credential_files' => ['file_id'],
         'doctor_credentials' => ['file_id'],
-        'doctors' => ['photo_file_id'],
+        'doctors' => ['pending_photo_file_id', 'photo_file_id'],
         'export_jobs' => ['file_id'],
         'health_video_renditions' => ['file_id'],
         'health_videos' => ['cover_file_id', 'source_file_id'],
