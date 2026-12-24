@@ -16,7 +16,8 @@ use Carbon\CarbonImmutable;
 final class ShareResource
 {
     /**
-     * One row for a doctor and an end.
+     * One card for a doctor and an end as the page prints it, to the minute: papers whose shares were made longer one after the
+     * other end seconds apart. Its end is the last of them, so a later end chosen for one paper is later than every one.
      *
      * @param  list<DoctorShare>  $shares  the soonest end first
      * @param  array<string, string>  $titles
@@ -27,7 +28,7 @@ final class ShareResource
         $base = "/app/people/{$personId}/vault/shares";
         $rows = [];
         foreach ($shares as $share) {
-            $key = $share->doctorId.self::key($share->endsAt);
+            $key = $share->doctorId.$share->endsAt->format('|Y-m-d H:i');
             $rows[$key] ??= [
                 'doctorName' => self::doctorName($share->doctorTitle, $share->doctorName),
                 'doctorNumber' => $share->doctorNumber,
@@ -35,6 +36,7 @@ final class ShareResource
                 'papers' => [],
                 'stopAllUrl' => "{$base}/doctors/{$share->doctorId}",
             ];
+            $rows[$key]['endsAt'] = $share->endsAt->toIso8601String();
             $rows[$key]['papers'][] = [
                 'title' => $titles[$share->itemId ?? ''] ?? null,
                 'sharedByName' => $share->sharedByName,
