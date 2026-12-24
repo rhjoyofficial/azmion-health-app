@@ -204,5 +204,9 @@
     "vault_pages.photo.stays_large": "লেখা অস্পষ্ট না করে এই ছবি আর ছোট করা যাচ্ছে না। কাছ থেকে তুলুন, অথবা ভাগ করে কয়েকটি ছবি তুলুন।",
     "vault_pages.add.unsure": "কাগজটি সেভ হয়েছে কি না, এখনো জানা যায়নি",
     "vault_pages.add.unsure_hint": "আরেকবার চাপুন; কিছুই দুবার সেভ হবে না।",
-    "vault_pages.add.look_in_list": "কাগজপত্রে দেখুন"
+    "vault_pages.add.look_in_list": "কাগজপত্রে দেখুন",
+    "vault_pages.add.sending_original": "মূল PDF পাঠানো হচ্ছে",
+    "vault_pages.add.original_lost": "মূল PDF এখনো পৌঁছায়নি",
+    "vault_pages.add.original_lost_hint": "সব পাতা পৌঁছেছে। মূল PDF ছাড়া সেভ করলে এর একটি কপি নিজের কাছে রাখুন।",
+    "vault_pages.add.without_original": "মূল PDF ছাড়াই সেভ করুন"
 }

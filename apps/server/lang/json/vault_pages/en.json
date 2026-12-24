@@ -204,5 +204,9 @@
     "vault_pages.photo.stays_large": "This photo cannot be made small enough without becoming hard to read. Take it closer, or in parts.",
     "vault_pages.add.unsure": "We do not know yet whether the paper was saved",
     "vault_pages.add.unsure_hint": "Press once more; nothing is saved twice.",
-    "vault_pages.add.look_in_list": "Look in the papers"
+    "vault_pages.add.look_in_list": "Look in the papers",
+    "vault_pages.add.sending_original": "Sending the original PDF",
+    "vault_pages.add.original_lost": "The original PDF has not arrived yet",
+    "vault_pages.add.original_lost_hint": "All pages have arrived. If you save without the original, keep your own copy of the PDF.",
+    "vault_pages.add.without_original": "Save without the original"
 }

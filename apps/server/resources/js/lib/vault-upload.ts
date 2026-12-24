@@ -35,6 +35,14 @@ export class UploadBroke extends Error {
     }
 }
 
+/** All pages have arrived, the original PDF has not: the person says whether the paper is made without it. */
+export class OriginalNotArrived extends Error {
+    constructor() {
+        super('original not arrived');
+        this.name = 'OriginalNotArrived';
+    }
+}
+
 /** The server is busy with other pages: the same request works a little later. */
 const BUSY = ['busy_try_again', 'one_upload_at_a_time'];
 /** A refusal of one page; the upload stays open for a better one. */
@@ -49,6 +57,8 @@ export const PAUSES_MS = [2_000, 5_000, 10_000];
 
 const withoutAnswer = ({ status }: JsonFailure) =>
     status === 0 || status >= 500;
+/** Signed out, an old form or a used-up limit: the server never looked at the file. */
+const NOT_LOOKED_AT = [401, 419, 429];
 const wordsOf = ({ errors, code, message }: JsonFailure) =>
     Object.values(errors)[0] ?? (code === null ? null : message);
 
@@ -116,7 +126,7 @@ export class VaultUpload {
 
     constructor(private readonly openUrl: string) {}
 
-    /** Gives the id of the upload when everything has arrived; throws UploadBroke, or the reason of the abort. */
+    /** Gives the id of the upload when everything has arrived; throws UploadBroke, OriginalNotArrived, or the reason of the abort. */
     async send(
         paper: PaperToSend,
         {
@@ -149,11 +159,24 @@ export class VaultUpload {
                 signal,
                 PAUSES_MS,
             );
+
+            if (
+                !result.ok &&
+                (withoutAnswer(result) || NOT_LOOKED_AT.includes(result.status))
+            ) {
+                throw new OriginalNotArrived();
+            }
+
             // Kept or refused, the pages are what counts: the page of the paper says which it was.
-            this.originalAnswered = result.ok || !withoutAnswer(result);
+            this.originalAnswered = true;
         }
 
         return uploadId;
+    }
+
+    /** The person wants the paper without its original PDF: the next `send` does not wait for it. */
+    goWithoutOriginal(): void {
+        this.originalAnswered = true;
     }
 
     /** The upload is over on the server's side: the next `send` starts a new one. */

@@ -20,7 +20,11 @@ import { Progress } from '@/kit/feedback/spinner';
 import { formatBytes } from '@/kit/forms/parse';
 import { useI18n } from '@/kit/i18n/i18n';
 import { PdfPagesRefused } from '@/lib/pdf-pages';
-import { UploadBroke, VaultUpload } from '@/lib/vault-upload';
+import {
+    OriginalNotArrived,
+    UploadBroke,
+    VaultUpload,
+} from '@/lib/vault-upload';
 import type { VaultAddPageProps } from '@/types/vault-pages';
 import { VaultFrame } from './parts/frame';
 import { heldSaves } from './parts/held-save';
@@ -148,11 +152,13 @@ export default function VaultAdd({
         hint: string;
     } | null>(null);
     const [upload] = useState(() => held?.upload ?? new VaultUpload(openUrl));
+    /** All pages are there, the original PDF is not: the person says how to go on. */
+    const [originalLost, setOriginalLost] = useState(false);
     const running = useRef<AbortController | null>(null);
     const heading = useRef<HTMLHeadingElement>(null);
     const problemPlace = useIntoView(problem);
     const waits = held !== null && work === null;
-    const lockPlace = useIntoView(waits);
+    const newsPlace = useIntoView(waits || originalLost);
     const cameBack = useRef(held !== null);
     const picked = paper !== null;
     const photoTypes = rules.accept.filter((type) => type.startsWith('image/'));
@@ -174,6 +180,7 @@ export default function VaultAdd({
         running.current?.abort();
         running.current = controller;
         setProblem(null);
+        setOriginalLost(false);
         setWork(first);
 
         return controller.signal;
@@ -181,6 +188,7 @@ export default function VaultAdd({
     const stop = () => {
         running.current?.abort();
         upload.abandon();
+        setOriginalLost(false);
         setWork(null);
     };
 
@@ -408,6 +416,13 @@ export default function VaultAdd({
                 return;
             }
 
+            if (error instanceof OriginalNotArrived) {
+                setOriginalLost(true);
+                setWork(null);
+
+                return;
+            }
+
             const { words, page, refused, offline } =
                 error instanceof UploadBroke
                     ? error
@@ -451,7 +466,9 @@ export default function VaultAdd({
                       page: work.page,
                       pages: total,
                   })
-                : t('vault_pages.add.saving');
+                : work.doing === 'sending' && paper?.fromPdf
+                  ? t('vault_pages.add.sending_original')
+                  : t('vault_pages.add.saving');
     const progress =
         work?.doing === 'reading' && work.pages !== null
             ? ((work.page - 1) / work.pages) * 100
@@ -610,7 +627,7 @@ export default function VaultAdd({
                                 errors={errors}
                                 disabled={work !== null || held !== null}
                             />
-                            <div ref={lockPlace} className="empty:hidden">
+                            <div ref={newsPlace} className="empty:hidden">
                                 {waits ? (
                                     <Alert
                                         tone="danger"
@@ -621,6 +638,19 @@ export default function VaultAdd({
                                             ? null
                                             : `${t(`vault_pages.failed.${why}`)} `}
                                         {t('vault_pages.add.unsure_hint')}
+                                    </Alert>
+                                ) : null}
+                                {originalLost ? (
+                                    <Alert
+                                        tone="danger"
+                                        announce
+                                        title={t(
+                                            'vault_pages.add.original_lost',
+                                        )}
+                                    >
+                                        {t(
+                                            'vault_pages.add.original_lost_hint',
+                                        )}
                                     </Alert>
                                 ) : null}
                             </div>
@@ -650,11 +680,27 @@ export default function VaultAdd({
                                 <div className="flex flex-wrap gap-3">
                                     <Button
                                         type="submit"
-                                        icon={Upload}
+                                        icon={originalLost ? RefreshCw : Upload}
                                         className={wrapButton}
                                     >
-                                        {t('vault_pages.add.confirm')}
+                                        {originalLost
+                                            ? t('common.actions.retry')
+                                            : t('vault_pages.add.confirm')}
                                     </Button>
+                                    {originalLost ? (
+                                        <Button
+                                            variant="secondary"
+                                            className={wrapButton}
+                                            onClick={() => {
+                                                upload.goWithoutOriginal();
+                                                void send(paper);
+                                            }}
+                                        >
+                                            {t(
+                                                'vault_pages.add.without_original',
+                                            )}
+                                        </Button>
+                                    ) : null}
                                     <Button
                                         asChild
                                         variant="ghost"
