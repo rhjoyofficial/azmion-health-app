@@ -2,6 +2,7 @@
 import { screen } from '@testing-library/react';
 import { expect, it } from 'vite-plus/test';
 import { setAdminPage } from '@/kit/test/admin';
+import { doctorPage } from '@/kit/test/fee-fixtures';
 import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import type { DoctorHistoryTab } from '@/types/doctors-pages';
@@ -36,9 +37,12 @@ const data = (supervisor: [boolean, boolean]) =>
 
 it.each(['en', 'bn'] as const)('names both roles, %s', (locale) => {
     setAdminPage('/admin/doctors/d-1?tab=history');
-    const { container } = renderKit(<HistoryTab data={data([true, false])} />, {
-        locale,
-    });
+    const { container } = renderKit(
+        <HistoryTab page={doctorPage()} data={data([true, false])} />,
+        {
+            locale,
+        },
+    );
 
     expect(
         screen.getByText(w(locale, 'roster.role.duty_doctor')),
@@ -51,7 +55,7 @@ it.each(['en', 'bn'] as const)('names both roles, %s', (locale) => {
 
 it('leaves out the role that stayed as it was', () => {
     setAdminPage('/admin/doctors/d-1?tab=history');
-    renderKit(<HistoryTab data={data([false, false])} />);
+    renderKit(<HistoryTab page={doctorPage()} data={data([false, false])} />);
 
     expect(
         screen.getByText(w('en', 'roster.role.duty_doctor')),
