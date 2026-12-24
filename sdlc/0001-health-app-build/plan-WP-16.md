@@ -146,7 +146,7 @@
 | "Waits for the office" | NEW `consults_no_outcome_index (ended_at) WHERE status = 'ended' AND service_outcome IS NULL` |
 | Open questions whose clock has run out | NEW `call_sessions_decide_index (decide_until) WHERE decide_until IS NOT NULL AND decided_at IS NULL` |
 | A hole inside a judged window | NEW `call_look_gaps_session_started_index (call_session_id, started_at)` |
-| Rings to end or to send as SMS | the partial UNIQUE of `call_rings` |
+| Rings to end | the partial UNIQUE of `call_rings` |
 | Chat of a consult | `call_messages_consult_sent_index` |
 | Numbers of a consult | `call_quality_stats_consult_minute_index` |
 | Tracks to seal or to clean | the partial index of 016010 |
@@ -470,7 +470,7 @@ Patient pages carry `auth`, `device-session`, `surface:app`, `idle`, `consent-cu
 
 **Live channels** (spec/05 section 5): `private-consults.{consult_id}` with `consult.state_changed`, `.ring`, `.ring_declined`, `.message_created`, `.file_shared`, `.recording_started`; ids and states only. Who may listen = `MayEnter`, plus the doctor. `.doctor` stays for WP-20.
 
-**Notices:** "your doctor is calling" (in-app at once, SMS after 30 seconds: two steps, each with its own key; the SMS goes out only when the ring is still open), "the doctor is gone, we hold your time", "your recording is ready", "request approved, refused". No word about illness or speciality. The reminder "join soon", 10 minutes before, is sent by WP-15 (its decision D10), not by us.
+**Notices:** "your doctor is calling" (in-app at once, SMS after 30 seconds: ONE `notify()` call with `notBefore`, WP-15 keeps the two apart; the SMS goes out only while the doctor still waits), "the doctor is gone, we hold your time", "your recording is ready", "request approved, refused". No word about illness or speciality. The reminder "join soon", 10 minutes before, is sent by WP-15 (its decision 13), not by us.
 
 ## Files that change, and their one owner
 
@@ -489,7 +489,7 @@ All NEW unless marked. Module path `app/Modules/Calls/`.
 | `settings-catalogue.php`, `permission-matrix.php` (no new key), `person-data-map.php`, `RateLimits.php`, `QueueName.php`, `routes/{console,channels}.php`, `NotificationTemplateSeeder`, `ConsentDocumentSeeder` (`invitee_call`, draft), words `lang/json/{call,call_errors,recording,quality}` file names, `calls-pages.d.ts` | lead, step 1 of each half |
 | **A `room`** `Actions/Room/{AskToken,OpenGate,EndCall,Leave,TakeOver}.php`, `Jobs/{LookAtRoomJob,LookAtRoomsJob}.php`, `Http/Controllers/{TokenController,LiveKitHookController}.php`, `Support/CallTablePresence.php` (binds `CallPresence`) | A |
 | **B `patient-page`** `resources/js/kit/call/{room,devices,people-strip,network-bar,ring,ended}.tsx` and their hooks, `pages/patient/calls/{call,code}.tsx`, `Http/Controllers/Patient/*`, words `call` | B |
-| **C `doctor-page`** `pages/console/calls/{call,enough}.tsx`, `kit/call/{checklist,doctor-bar}.tsx`, `Actions/{Ring,Checklist,Enough,CallAgain}`, `Jobs/{RingJob,DecideOverdueJob}.php`, `Http/Controllers/Console/*` | C |
+| **C `doctor-page`** `pages/console/calls/{call,enough}.tsx`, `kit/call/{checklist,doctor-bar}.tsx`, `Actions/{Ring,Checklist,Enough,CallAgain}`, `Jobs/{RingJob,DecideOverdueJob}.php` (`RingJob` only ends rings, it sends no SMS), `Http/Controllers/Console/*` | C |
 | **D `beside-the-call`** `Actions/{Chat,Papers,Invite,Numbers}/*`, `kit/call/{chat,papers,invite}.tsx`, `pages/admin/consults/*` | D |
 | **E `recorder`** `Actions/Recording/{StartTrack,StopTracks,SpokenConsent,DeletePart}.php`, `Jobs/{SealTrackJob,BringBackupInJob,DeleteOldRecordingsJob}.php`, `kit/call/spoken-consent.tsx` | E (16b) |
 | **F `watching`** `Actions/Watching/*`, `Jobs/{ComposeReplayJob,ClearReplaysJob}.php`, `kit/call/two-films.tsx`, `pages/patient/recordings/*`, `pages/console/recordings/show.tsx`, requests | F (16b) |
@@ -609,7 +609,7 @@ The same in Barguna, on the networks people have there: WP-26.
 
 - **WP-12** gives: `OpenConsult`, `MoveConsult`, `RecordingModeFor`, `ServesConsult`, `CallPresence`, `PatientLine::end()`, `CancelBooking` for the system, the booking states. WP-16 binds `CallPresence`, asked with the moment it counts from (`doctor`, `patient`, `both`, `nobody`, `unknown`, each with the times), and `ServesConsult`, and takes out "practice: end".
 - **WP-13:** WP-16 owes money only through `RefundDoor::owe(...)`, with `call_not_enough` or `consent_refused`. The rule of the release, word for word as in plan-WP-13 decision 37: **"Released when (the consult has `ended_at` AND `service_outcome` is not empty) OR a patient's no-show with the fee kept OR a late cancel; 7 days; no debt open; no hold."** (A hold is WP-13's door `EarningHolds`, for an open complaint; nothing for us.) Empty means: the office has not decided. NEW reason word of the system: `call_not_started`.
-- **WP-15:** sends "join soon" by itself. The SMS "your doctor is calling" goes through its `notify(..., notBefore, stillTrue)`; WP-16 answers `stillTrue` with "is this ring still open" (`call_rings`: not answered, not declined, not ended). It also binds `RecordingBasis` for complaints.
+- **WP-15:** sends "join soon" by itself. The SMS "your doctor is calling" goes through one call: `notify(..., 'call.ringing', once: ring id, validUntil: +2 min, notBefore: +30 s, about: ring)`. WP-16 binds WP-15's contract `StillTrue` for a ring: **the doctor still waits in the open room, and the patient has neither come in nor declined.** Not the 45 seconds of the bell: a second try after a stopped worker comes after 60 to 75 seconds and must still go out. `call_rings.sms_at` is written when WP-15's event `MessageSent(about)` comes, not before. It also binds `RecordingBasis` for complaints.
 - **WP-17:** `consults.status = 'ended'` is the start of its work, with or without a `service_outcome`: only the money waits for that; `consults.video_seconds` (12); `ChecklistState::open(consult)`; it closes the consult. Notes may be written while the call runs.
 - **WP-19:** the call as a component `kit/call/room` with no page around it; `DoctorCallState`; the event `ConsultCallEnded`.
 - **WP-20:** `ListenerToken::for(consult)`: hidden, may hear, may not send, only after the gate, only when `AiListeningStatus` said yes at the start and `DoctorConsentStatus` holds; the map from track to person and role; the events `ConsultCallStarted`, `ConsultCallEnded`, `AiListeningChanged`, at which the listener is removed. Its text lines use the clock of the recording (`offset_ms`), so a line can open the recording at its place. If the listener fails, the call goes on.
