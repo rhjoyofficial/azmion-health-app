@@ -327,7 +327,7 @@ final class SoundLength
     /** @param  array{int, int}  $box */
     private function text(array $box, int $at, int $length): string
     {
-        return $box[0] + $at + $length > $box[1] ? '' : substr($this->bytes, $box[0] + $at, $length);
+        return $box[1] < $box[0] + $at + $length ? '' : substr($this->bytes, $box[0] + $at, $length);
     }
 
     // ------------------------------------------------------------ OGG
