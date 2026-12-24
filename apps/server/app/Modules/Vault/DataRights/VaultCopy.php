@@ -114,7 +114,7 @@ final class VaultCopy
     private function value(SectionPart $part, array $patient, Observation $value, bool $hasPaper): void
     {
         $unit = (string) $value->unit;
-        $amount = fn (?string $number): ?array => $number === null ? null : array_filter(['value' => (float) $number, 'unit' => $unit], fn (mixed $one): bool => $one !== '');
+        $amount = fn (float|string|null $number): ?array => $number === null ? null : array_filter(['value' => (float) $number, 'unit' => $unit], fn (mixed $one): bool => $one !== '');
         $number = self::plain($value->value_num);
         $range = array_filter(['low' => $amount($value->ref_low), 'high' => $amount($value->ref_high)]);
         $part->resource(array_filter([
@@ -138,9 +138,11 @@ final class VaultCopy
             SectionPart::word("vault_value_source.{$value->source}"), $value->is_critical ? SectionPart::word('vault_danger') : null);
     }
 
-    /** 4.2000 as 4.2: the four places are how the database keeps it, not what somebody measured. */
-    private static function plain(?string $number): ?string
+    /** 4.2000 as 4.2: the four places are how the database keeps it, not what somebody measured. The model gives a decimal string. */
+    private static function plain(float|string|null $number): ?string
     {
-        return $number === null || ! str_contains($number, '.') ? $number : rtrim(rtrim($number, '0'), '.');
+        $text = (string) $number;
+
+        return $number === null ? null : (str_contains($text, '.') ? rtrim(rtrim($text, '0'), '.') : $text);
     }
 }
