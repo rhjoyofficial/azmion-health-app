@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\AccessFixtures;
+use Tests\Support\ApplyFixtures;
 use Tests\Support\FactorsFixtures;
 use Tests\Support\FlowsFixtures;
 use Tests\Support\RecoveryFixtures as Recovery;
@@ -59,12 +60,12 @@ it('gives one and the same answer for every number that leads nowhere', function
     $answers = [];
     foreach (['nobody' => '01855-555555', 'a patient' => '01811-111111', 'a colleague' => '01822-222222', 'an erased one' => '01833-333333', 'one digit off' => '01744-444445'] as $phone) {
         $answer = wp11r4_find($phone)->assertStatus(303);
-        $answers[] = [$answer->headers->get('Location'), session('errors')->getBag('default')->toArray()];
+        $answers[] = [$answer->headers->get('Location'), ApplyFixtures::errors()];
     }
 
     expect(array_unique($answers, SORT_REGULAR))->toHaveCount(1)
         ->and(array_keys($answers[0][1]))->toBe(['phone'])
-        ->and($answers[0][1]['phone'][0])->not->toMatch('/^[a-z_.]+$/');
+        ->and($answers[0][1]['phone'])->not->toMatch('/^[a-z_.]+$/');
 });
 
 it('tells an admin who may not open that page the same as for no doctor at all', function (): void {
