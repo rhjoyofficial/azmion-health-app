@@ -87,11 +87,11 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
 
         Route::middleware([$profile, 'throttle:api', 'person:manage'])->whereUuid(['allergy', 'condition'])->group(function (): void {
             Route::post('people/{person}/allergies', [HealthRowsController::class, 'addAllergy'])->name('people.allergies.store');
-            Route::put('people/{person}/allergies/{allergy}', [HealthRowsController::class, 'updateAllergy'])->name('people.allergies.update');
-            Route::delete('people/{person}/allergies/{allergy}', [HealthRowsController::class, 'removeAllergy'])->name('people.allergies.destroy');
+            Route::put('people/{person}/allergies/{allergy}', [HealthRowsController::class, 'updateAllergy'])->middleware(BackToList::RECORD)->name('people.allergies.update');
+            Route::delete('people/{person}/allergies/{allergy}', [HealthRowsController::class, 'removeAllergy'])->middleware(BackToList::RECORD)->name('people.allergies.destroy');
             Route::post('people/{person}/conditions', [HealthRowsController::class, 'addCondition'])->name('people.conditions.store');
-            Route::put('people/{person}/conditions/{condition}', [HealthRowsController::class, 'updateCondition'])->name('people.conditions.update');
-            Route::delete('people/{person}/conditions/{condition}', [HealthRowsController::class, 'removeCondition'])->name('people.conditions.destroy');
+            Route::put('people/{person}/conditions/{condition}', [HealthRowsController::class, 'updateCondition'])->middleware(BackToList::RECORD)->name('people.conditions.update');
+            Route::delete('people/{person}/conditions/{condition}', [HealthRowsController::class, 'removeCondition'])->middleware(BackToList::RECORD)->name('people.conditions.destroy');
         });
 
         Route::middleware(['can:'.AccountPermissions::FAMILY, 'throttle:api'])->group(function (): void {

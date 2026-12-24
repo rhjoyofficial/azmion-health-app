@@ -169,6 +169,33 @@ it('sends an Inertia page back with cooloff_active and the minutes, and the page
         ->and(str_replace('{m}', '30', (string) $words))->toBe(SUL_COOLOFF_WORDS[$locale]);
 })->with(['bn', 'en']);
 
+it('says a long wait in hours, rounded up, and a wait of two hours or less in minutes', function (string $locale, int $minutesLeft, string $words): void {
+    sulFresh(true);
+    $user = FactorsFixtures::user(['PAT']);
+    $user->forceFill(['pin_reset_at' => CarbonImmutable::now()->subHours(24)->addMinutes($minutesLeft)])->save();
+    sulCooloffProbes($user->refresh());
+
+    $this->postJson('/api/v1/_test/cooloff', [], ['Accept-Language' => $locale])
+        ->assertStatus(409)->assertJsonPath('minutes', $minutesLeft)->assertJsonPath('title', $words);
+})->with([
+    ['en', 1440, 'Your PIN was reset recently. You can do this in 24 hours.'],
+    ['en', 121, 'Your PIN was reset recently. You can do this in 3 hours.'],
+    ['en', 120, 'Your PIN was reset recently. You can do this in 120 minutes.'],
+    ['bn', 1440, 'আপনার পিন কিছুক্ষণ আগে রিসেট করা হয়েছে। 24 ঘণ্টা পরে এটি করতে পারবেন।'],
+]);
+
+/*
+ * Words that are true for everybody who reads them: a new PIN is also asked for after support moved the number, with no
+ * wrong PIN typed; and an invitation that is over is read by the one who sent it too.
+ */
+it('does not blame wrong PINs for a new PIN, and does not tell the sender to ask for an invitation', function (string $locale, string $pin, string $invitation): void {
+    expect(trans('auth_errors.pin_reset_required', [], $locale))->toBe($pin)
+        ->and(trans('accounts_errors.invitation_ended', [], $locale))->toBe($invitation);
+})->with([
+    ['en', 'You need a new PIN. Reset it with a code to your phone.', 'This invitation is no longer open. If it is still needed, a new one must be sent.'],
+    ['bn', 'আপনার নতুন পিন দরকার। ফোনে কোড নিয়ে পিন রিসেট করুন।', 'এই আমন্ত্রণ আর খোলা নেই। এখনও দরকার হলে নতুন আমন্ত্রণ পাঠাতে হবে।'],
+]);
+
 // Step 4: the routes of decision 46.
 
 /** The Accounts routes that ask for the step-up before the controller runs. The others on the list ask in their Action, because only a part of what they do needs it. */

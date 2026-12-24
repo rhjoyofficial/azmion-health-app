@@ -85,8 +85,11 @@ it('never holds a phone number, a file name or a colleague without a name as eig
     $signIn = (string) $doctor->user->phone_enc;
     expect($text)->not->toContain($signIn)->not->toContain(substr($signIn, 3));
     $answer = json_decode($text, true, flags: JSON_THROW_ON_ERROR);
-    unset($answer['props']['account']);
-    expect(json_encode($answer, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE))->not->toContain(...wp11b_phones($doctor))
+    // The reader here has no name, so the menu shows their own masked number.
+    unset($answer['props']['account'], $answer['props']['auth']['user']['name']);
+    $shown = json_encode($answer, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    expect(array_values(array_filter(wp11b_phones($doctor), fn (string $phone): bool => str_contains($shown, $phone))))->toBe([]);
+    expect($shown)
         ->not->toContain('MARKER-FILE-NAME')
         ->toContain('MARKER-COLLEAGUE');
 })->with([

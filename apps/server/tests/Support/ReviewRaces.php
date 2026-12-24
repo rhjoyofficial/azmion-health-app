@@ -100,6 +100,26 @@ final class ReviewRaces
         return $answer;
     }
 
+    /**
+     * The circle of a deadlock: FIRST takes only its first lock, SECOND starts and waits, and only then FIRST goes on with the
+     * rest of its work. Had SECOND taken a row that FIRST still needs, each would wait for the other and the database would end
+     * one of them (40P01). At REPEATABLE READ the loser does its work once more, as in run().
+     *
+     * @return array{waited: bool, value: mixed, error: string|null, first: array{value: mixed, error: string|null}}
+     */
+    public static function circle(string $level, Closure $firstLock, Closure $firstWork, Closure $second): array
+    {
+        $first = ['value' => null, 'error' => 'not reached'];
+        $answer = self::race($level, $firstLock, $second, function () use ($firstWork, &$first): void {
+            $first = self::answerOf(fn (): mixed => DB::transaction($firstWork));
+        });
+        if ($level === 'REPEATABLE READ' && $answer['error'] === self::SERIALIZATION) {
+            $answer = [...$answer, ...self::answerOf(fn (): mixed => self::committed($second))];
+        }
+
+        return [...$answer, 'first' => $first];
+    }
+
     public function close(): void
     {
         DB::connection(self::FIRST)->rollBack(0);
@@ -124,8 +144,11 @@ final class ReviewRaces
         DB::purge(self::WATCH);
     }
 
-    /** @return array{waited: bool, value: mixed, error: string|null} */
-    private static function race(string $level, Closure $first, Closure $second): array
+    /**
+     * @param  (Closure(): void)|null  $whileItWaits  more work of FIRST, once SECOND waits
+     * @return array{waited: bool, value: mixed, error: string|null}
+     */
+    private static function race(string $level, Closure $first, Closure $second, ?Closure $whileItWaits = null): array
     {
         $one = DB::connection(self::FIRST);
         $one->beginTransaction();
@@ -149,6 +172,9 @@ final class ReviewRaces
             usleep(2_000);
         }
 
+        if ($whileItWaits !== null) {
+            self::onFirst($whileItWaits);
+        }
         $one->commit();
         stream_set_blocking($socket, true);
         $answer .= (string) stream_get_contents($socket);
