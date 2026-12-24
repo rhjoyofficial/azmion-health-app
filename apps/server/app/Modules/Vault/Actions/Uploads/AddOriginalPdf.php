@@ -14,6 +14,7 @@ use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Vault\Models\UploadSession;
+use App\Modules\Vault\Support\FilesPointedAt;
 use App\Modules\Vault\Support\OneUploadAtATime;
 use App\Modules\Vault\Support\OutsideTransaction;
 use App\Modules\Vault\Support\PersonRow;
@@ -46,6 +47,7 @@ final class AddOriginalPdf
         private readonly PersonRow $person,
         private readonly OneUploadAtATime $oneAtATime,
         private readonly FileStore $files,
+        private readonly FilesPointedAt $pointedAt,
         private readonly SettingsService $settings,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
@@ -74,7 +76,7 @@ final class AddOriginalPdf
         try {
             $keptId = DB::transaction(fn (): string => $this->attach($actor, $session, $stored), 2);
         } catch (Throwable $e) {
-            rescue(fn () => $this->files->delete($stored, 'upload closed meanwhile'));
+            rescue(fn () => $this->deleteUnlessNamed($session->id, $stored));
             throw $e;
         }
         if ($keptId === $stored->id) {
@@ -83,6 +85,23 @@ final class AddOriginalPdf
         $this->files->delete($stored, 'upload has an original already');
 
         return StoredFile::query()->whereKey($keptId)->firstOrFail();
+    }
+
+    /**
+     * An error does not say that the work was undone: the commit may have gone through and only its answer was lost. So the
+     * rows are asked first, under the lock of the session, which waits for a commit that is still on its way. When they
+     * cannot be asked, the file stays, and the sweep takes it later if no row names it.
+     */
+    private function deleteUnlessNamed(string $sessionId, StoredFile $stored): void
+    {
+        $isNamed = DB::transaction(function () use ($sessionId, $stored): bool {
+            UploadSession::query()->whereKey($sessionId)->lockForUpdate()->first(['id']);
+
+            return $this->pointedAt->among([$stored->id]) !== [];
+        });
+        if (! $isNamed) {
+            $this->files->delete($stored, 'upload closed meanwhile');
+        }
     }
 
     private function store(UploadSession $session, UploadedFile $pdf): StoredFile
