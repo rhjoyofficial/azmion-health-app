@@ -37,8 +37,7 @@ function iixPlan(Closure $work, array $pieces): string
     $listening = false;
     expect(array_keys($found))->toHaveCount(1);
 
-    // Without the quotes: IndexPlan refreshes the statistics of the tables it can read in the query.
-    return IndexPlan::of(str_replace('"', '', (string) array_key_first($found)), array_values($found)[0]);
+    return IndexPlan::of((string) array_key_first($found), array_values($found)[0]);
 }
 
 it('reads the list, filtered or searched, from the index of the list', function (string $query, ?string $word): void {
