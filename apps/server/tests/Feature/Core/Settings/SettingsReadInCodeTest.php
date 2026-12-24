@@ -35,8 +35,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // Group D reads consult.default_minutes and slots.keep_past_days: 182 to 180.
 // Group E1 reads shifts.max_hours and the three shift rates: 180 to 176.
 // WP-08 and WP-11 joined, counted from the list: 175.
-// plan-WP-11 decision 50: RecoveryPairRule reads doctors.account_recovery.second_admin_hours: 171 to 170.
-// Decision 20: ApprovalChecklist reads doctors.approval_checklist: 170 to 169.
+// plan-WP-11 group B: the review page reads doctors.approval_checklist: 171 to 170.
+// plan-WP-11 decision 50: RecoveryPairRule reads doctors.account_recovery.second_admin_hours: 170 to 169.
 const SETTINGS_NOT_READ_YET_MAX = 169;
 
 const SETTINGS_NOT_READ_YET = [
