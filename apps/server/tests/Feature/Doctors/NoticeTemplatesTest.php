@@ -118,6 +118,6 @@ it('sends nothing that holds the registration number, a phone number or a link t
     foreach (array_keys(WP11W12_NOTICES) as $key) {
         $sent = app(Notifier::class)->notify($login, $key, [...$careless, ...WP11W12_VALUES], new NotificationLink('doctor', $doctor->id), locale: $locale);
         $text = implode(' ', [$sent->title, $sent->body_enc, json_encode($sent->data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)]);
-        expect($text)->not->toContain('MARKER-70707', '700707070', '/files/', 'signature=', '{{');
+        expect($text)->not->toContain('MARKER-70707')->not->toContain('700707070')->not->toContain('/files/')->not->toContain('signature=')->not->toContain('{{');
     }
 })->with(['bn', 'en']);

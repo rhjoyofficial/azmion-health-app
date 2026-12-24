@@ -70,8 +70,8 @@ it('named case (plan-WP-11 9.2): the two doctor approval keys ticked on a copy o
 
     $copyOfFin = AccessFixtures::customRole('FIN', 'FINX');
     $copyOfOps = AccessFixtures::customRole('OPS', 'OPSD');
-    expect(AccessFixtures::keys($copyOfFin))->not->toContain(...$keys)
-        ->and(AccessFixtures::keys($copyOfOps))->not->toContain(...$keys);
+    expect(array_intersect($keys, AccessFixtures::keys($copyOfFin)))->toBe([])
+        ->and(array_intersect($keys, AccessFixtures::keys($copyOfOps)))->toBe([]);
 
     expect(roleCeilingSave($this->admin, $copyOfFin, $keys))->toBeNull()
         ->and(AccessFixtures::keys($copyOfFin))->toContain(...$keys)
@@ -79,7 +79,7 @@ it('named case (plan-WP-11 9.2): the two doctor approval keys ticked on a copy o
         ->and(AccessFixtures::keys($copyOfOps))->toContain(...$keys);
 
     expect(roleCeilingSave($this->admin, $copyOfOps, [], $keys))->toBeNull()
-        ->and(AccessFixtures::keys($copyOfOps))->not->toContain(...$keys);
+        ->and(array_intersect($keys, AccessFixtures::keys($copyOfOps)))->toBe([]);
 });
 
 it('always lets a health key be removed', function (): void {

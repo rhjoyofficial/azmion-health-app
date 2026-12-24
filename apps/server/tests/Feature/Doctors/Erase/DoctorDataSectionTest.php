@@ -62,7 +62,8 @@ it('gives a doctor everything of the own record, and nobody else in it', functio
     foreach (['degrees', 'specialities', 'consents', 'weekly_plan', 'shifts', 'fee_offers'] as $part) {
         expect($data[$part])->toHaveCount(1, $part);
     }
-    expect(json_encode($data, JSON_THROW_ON_ERROR))->not->toContain($reviewer->id, (string) DB::table('staff_profiles')->where('user_id', $reviewer->id)->value('display_name') ?: 'nobody');
+    expect(json_encode($data, JSON_THROW_ON_ERROR))->not->toContain($reviewer->id)
+        ->not->toContain((string) DB::table('staff_profiles')->where('user_id', $reviewer->id)->value('display_name') ?: 'nobody');
 });
 
 it('keeps a first yes of two to itself until the decision stands', function (): void {

@@ -69,6 +69,6 @@ it('asks who it is before the key, and the key before the PIN', function (): voi
 
 it('serves the photo of a doctor with its own limit, outside the web group', function (): void {
     foreach (['doctors.photo', 'doctors.photo.small'] as $name) {
-        expect(Route::getRoutes()->getByName($name)?->gatherMiddleware())->toContain('throttle:media')->not->toContain('throttle:public', 'web');
+        expect(Route::getRoutes()->getByName($name)?->gatherMiddleware())->toContain('throttle:media')->not->toContain('throttle:public')->not->toContain('web');
     }
 });
