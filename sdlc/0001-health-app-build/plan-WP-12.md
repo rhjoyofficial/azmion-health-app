@@ -1,7 +1,7 @@
 # Plan: WP-12 Find and book, instant queue, pre-visit form, danger check, referrals, no-show
 
 - Change id: 0001-health-app-build, WP-12 (reads build-readiness.md sections 3 to 9; requirements.md M04 and CR-01 to CR-35; spec/01 to spec/08; plan-WP-03, 04, 07, 08, 09, 10, 11, 18; the repo CLAUDE.md; the built code at `wp/11-r4-join` 5c0dea68)
-- Status: DRAFT, written 24 Dec 2026. Review R1 is folded in (table "Review R1" at the end). Review R2 (second reading) is folded in too. Next: the lead checks the folds, then Joy's answers to the two questions, then "accept plan"
+- Status: ACCEPTED 24 Dec 2026 (Joy, 24 Dec 2026: "all default, accept plan 12 and 23"). Reviews R1 and R2 are folded in. The answers stand as CR-36 and CR-37, the changes to the spec as CR-42 in requirements.md. The build starts when WP-11 is on `main`
 - Branches: `wp/12a-booking` and `wp/12b-queue`, cut from `main` after WP-11 is merged. The names `wp/12-r3-*` and `wp/12-r4-*` on origin are repairs of the website work (WP-10) and have nothing to do with this package
 - Size: L (build-readiness.md l.102). Too big for one review, so **two pull requests, and a small third one later**:
   - **12a, a booked time:** danger check, find a doctor, book a free time, pre-visit form, voice note, consent, a practice payment, my consults, move, cancel, "your doctor cannot come", the office list, the doctor's own list, data rights
@@ -11,7 +11,7 @@
 
 ## What you get at the end (plain words)
 
-Two questions wait for you, near the end under "Questions for Joy". Under them stands what we settled without asking. Say no where you disagree.
+Your two answers stand near the end under "Questions for Joy". Under them stands what we settled without asking. Say no where you disagree.
 
 **Danger first.** A patient who wants a doctor first sees a short list of danger signs, in Bangla. If one is ticked, booking stops. The screen shows 999, the helplines and the hospitals of the patient's own upazila. It also works in areas we do not cover yet. 999 and the helplines are always shown, also when somebody tapped too often. The same page for people without an account comes with WP-15.
 
@@ -295,11 +295,11 @@ So a patient who cancels because this doctor should not know is obeyed at once. 
 | Cancel before paying | nothing is written | none |
 | Cancel at least 24 hours before | all | `patient_cancel` |
 | Cancel later | 50 % (`refunds.patient_cancel_late_bp`) | `patient_cancel` |
-| Cancel in the last 6 hours | Question 1 | `patient_cancel` |
+| Cancel in the last 6 hours | nothing (CR-36); the time is free at once | `patient_cancel` |
 | The doctor cannot come (decision 31) | all | `doctor_unavailable` |
 | Office cancels | what the office picks: the rule, or all | `office_cancel` |
 | Nobody took the patient in time | `refunds.instant_queue_timeout_bp` (all) | `instant_queue_timeout` |
-| Patient leaves the line | Question 2. All of it in every case once the doctor's grace minutes after `assigned_at` have passed and we do not know that the doctor was there | `queue_left` |
+| Patient leaves the line | All while no doctor has said yes; after a yes half (CR-37). All of it in every case once the doctor's grace minutes after `assigned_at` have passed and we do not know that the doctor was there | `queue_left` |
 | Paid after the hold, time gone | all | `hold_expired_paid` |
 | The doctor did not come | all (`refunds.doctor_no_show_bp`) | `doctor_no_show` |
 | The patient did not come | what `noshow.patient_fee_kept_bp` leaves (nothing today) | `patient_no_show` |
@@ -666,7 +666,7 @@ Existing tests that change, by the lead, each with its reason in the commit: `Bo
 | Consent before the call | RL-16 has four ways | matrix note l.141 | three ways here; the spoken one is WP-16's |
 | The guest's danger check is "all patient-side roles" and public | spec/05 l.209 | table needs a person | judged, not stored (decision 7) |
 | `payments.late_after_hold` | spec/01 l.295: also on a payment that got its time back (`retaken`) | the built guard (`2026_12_13_000910` l.142): only for money outside the basket | the built one |
-| "A booking can be rescheduled or cancelled up to 6 hours before" | setting text, catalogue l.371 | refund settings give 50 % for every later cancel | Question 1; the text of the setting follows the answer |
+| "A booking can be rescheduled or cancelled up to 6 hours before" | setting text, catalogue l.371 | refund settings give 50 % for every later cancel | CR-36: cancelling stays possible until the start, in the last 6 hours nothing comes back; the text of the setting says so |
 | WP-11's list of taken times that no longer fit | plan-WP-11 l.648 calls it "when a doctor can no longer attend" | plan-WP-11 l.125: after a plan edit or a hide the consult stands; `ReconcileSlots.php` l.52 marks both | l.125 (decision 31) |
 
 ## Spec changes this plan carries
@@ -713,6 +713,8 @@ Nothing clinical is live before these are signed. Until then the pages use the s
 
 ## Questions for Joy
 
+**Answered on 24 Dec 2026: both as the default, (a).** CR-36 and CR-37.
+
 Two. Each has an answer we use if you say "default". Everything else was already answered in your forms of 19 and 22 December and is followed here.
 
 1. **A patient cancels in the last 6 hours before the consult. What happens?** Your settings today: 24 hours before = all back, later = half back. And one more sentence stands there: "can be rescheduled or cancelled up to 6 hours before the start". Read word for word, that is answer (b), "they cannot cancel". The default changes it.
@@ -743,8 +745,8 @@ Two. Each has an answer we use if you say "default". Everything else was already
 - [x] Plan review R1 in a fresh context (1 blocker, 3 high, 13 medium, 14 low); folded, table below
 - [x] Second reading of the changed places by the same reviewer (R2: 0 blocker, 0 high, 5 medium, 8 low); folded, table "Review R2"
 - [x] The lead confirms: two pull requests and 12c; the health worker goes to WP-24 (CR-12-11); a move keeps the booking (CR-12-02); one runner; a guest's danger check is not stored; the new permission, settings and texts
-- [ ] Joy: questions 1 and 2, and a look at "Told to you"
-- [ ] Joy: "accept plan"
+- [x] Joy: questions 1 and 2, both (a); "Told to you" was shown in short in the chat, with the plan
+- [x] Joy: "accept plan" (Joy, 24 Dec 2026: "all default, accept plan 12 and 23")
 - [ ] WP-11 on `main`, with the repair for locked logins (81cdb07e)
 - [ ] Step 0: the three tries, answers in `verify-WP-12.md`
 
@@ -790,7 +792,7 @@ Review of 24 Dec 2026 at 3a18d406 (`wp08-scratch/review-PLAN-12-R1.md`): NOT REA
 | L10 hand assignment | the supervisor sends an offer (FL-06 6b) | decision 40, routes |
 | L11 coverage first | on the first page, and again at booking | first part, decision 13, routes |
 | L12 channels | "something changed" only; the page asks | decision 44 |
-| L13 text of the setting | changes with the answer to Question 1 | decision 47 |
+| L13 text of the setting | changes as CR-36 says | decision 47 |
 | L14 references | l.648, l.233, and l.504 beside l.747 | decision 31, 012030, decision 20 |
 | Questions | two stay, three are told with the place that settles them | "Questions for Joy" |
 | Cuts | referrals to 12c, no listener for swaps, no cause `office`, no notice "can come after all" | decisions 1, 31, 32; 012000 |
