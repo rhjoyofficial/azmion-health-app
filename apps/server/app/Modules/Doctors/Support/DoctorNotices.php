@@ -20,16 +20,25 @@ final class DoctorNotices
     /** @param  array<string, string|int>  $values */
     public static function sendAfterCommit(string $userId, string $key, array $values = [], ?NotificationLink $link = null): void
     {
-        DB::afterCommit(static function () use ($userId, $key, $values, $link): void {
-            $user = User::query()->find($userId);
-            if ($user === null) {
-                return;
-            }
-            try {
-                app(Notifier::class)->notify($user, $key, $values, $link);
-            } catch (TemplateNotFound) {
-                // See the class comment.
-            }
-        });
+        DB::afterCommit(static fn () => self::sendNow($userId, $key, $values, $link));
+    }
+
+    /**
+     * Written with the change itself: only for a notice that is looked for under a lock before it is told, because the lock
+     * must not go before the notice is there. Its delivery still waits for the commit (Notifier).
+     *
+     * @param  array<string, string|int>  $values
+     */
+    public static function sendNow(string $userId, string $key, array $values = [], ?NotificationLink $link = null): void
+    {
+        $user = User::query()->find($userId);
+        if ($user === null) {
+            return;
+        }
+        try {
+            app(Notifier::class)->notify($user, $key, $values, $link);
+        } catch (TemplateNotFound) {
+            // See the class comment.
+        }
     }
 }

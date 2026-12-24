@@ -24,12 +24,14 @@ final class OperationsNotices
     {
         $link = new NotificationLink($what, $doctorId);
         DB::transaction(function () use ($link): void {
-            // Two runs meet here, so the second one sees the notice of the first.
+            // Two runs meet here, so the second one sees the notice of the first: it is written before the lock goes.
             DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [self::NOT_ERASED.$link->id]);
             $told = DB::table('notifications')->where('template_key', self::NOT_ERASED)
                 ->whereRaw('data @> ?::jsonb', [json_encode($link->toArray(), JSON_THROW_ON_ERROR)])->exists();
             if (! $told) {
-                self::send(self::NOT_ERASED, $link);
+                foreach (self::staff() as $userId) {
+                    DoctorNotices::sendNow($userId, self::NOT_ERASED, link: $link);
+                }
             }
         });
     }
@@ -37,17 +39,17 @@ final class OperationsNotices
     /** An application is erased and a file of it is still in the storage after every try. */
     public static function filesLeft(): void
     {
-        self::send(self::FILES_LEFT);
+        foreach (self::staff() as $userId) {
+            DoctorNotices::sendAfterCommit($userId, self::FILES_LEFT);
+        }
     }
 
-    private static function send(string $key, ?NotificationLink $link = null): void
+    /** @return list<string> */
+    private static function staff(): array
     {
-        $staff = DB::table('users as u')->where('u.account_kind', 'staff')->where('u.status', 'active')
+        return array_values(DB::table('users as u')->where('u.account_kind', 'staff')->where('u.status', 'active')
             ->whereExists(fn ($held) => $held->selectRaw('1')->from('user_roles as ur')->join('roles as r', 'r.id', '=', 'ur.role_id')
                 ->whereColumn('ur.user_id', 'u.id')->whereNull('ur.revoked_at')->whereIn('r.code', ['OPS', 'ADM']))
-            ->orderBy('u.id')->pluck('u.id');
-        foreach ($staff as $userId) {
-            DoctorNotices::sendAfterCommit((string) $userId, $key, link: $link);
-        }
+            ->orderBy('u.id')->pluck('u.id')->map(fn (mixed $id): string => (string) $id)->all());
     }
 }

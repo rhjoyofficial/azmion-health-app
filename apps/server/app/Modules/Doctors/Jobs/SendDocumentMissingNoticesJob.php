@@ -66,13 +66,13 @@ final class SendDocumentMissingNoticesJob implements ShouldQueue
     private function tell(string $userId, DoctorDocumentType $type): void
     {
         DB::transaction(function () use ($userId, $type): void {
-            // Two runs for one type meet here, so the second one sees the notice of the first.
+            // Two runs for one type meet here, so the second one sees the notice of the first: it is written before the lock goes.
             DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [self::NOTICE.$type->id.$userId]);
             $link = new NotificationLink(self::LINK, $type->id);
             $told = DB::table('notifications')->where('user_id', $userId)->where('template_key', self::NOTICE)
                 ->whereRaw('data @> ?::jsonb', [json_encode($link->toArray(), JSON_THROW_ON_ERROR)])->exists();
             if (! $told) {
-                DoctorNotices::sendAfterCommit($userId, self::NOTICE, link: $link);
+                DoctorNotices::sendNow($userId, self::NOTICE, link: $link);
             }
         });
     }

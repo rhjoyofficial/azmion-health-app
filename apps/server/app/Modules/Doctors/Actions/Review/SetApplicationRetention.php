@@ -53,6 +53,7 @@ final class SetApplicationRetention
 
         DB::transaction(function () use ($actor, $doctorId, $reapplyFrom, $eraseAfter, $reason, $version): void {
             ETag::check('doctors', $doctorId, $version);
+            $this->guard->stillHolds($actor, PermissionKeys::DOCTOR_APPLICATIONS_DECIDE);
             $doctor = Doctor::query()->whereNull('erased_at')->where('status', '<>', DoctorStatus::Draft->value)->findOrFail($doctorId);
             $this->notSelf->assertNotSelf($actor, $doctorId);
             $days = RejectionDays::of($doctorId, $this->settings)
