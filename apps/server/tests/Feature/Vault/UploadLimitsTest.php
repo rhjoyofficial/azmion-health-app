@@ -149,13 +149,14 @@ it('redraws two pictures at a time; a third waits five seconds and is told to co
     $page = fn () => app(StoreUploadPage::class)->handle($this->session, 1, UploadPictures::upload(UploadPictures::plainJpeg(400, 300)));
 
     expect(config('core.files.reencode_parallel'))->toBe(2);
-    $refused = null;
-    $funnel->run(fn () => $funnel->run(function () use ($page, &$refused): void {
+    $refused = $funnel->run(fn () => $funnel->run(function () use ($page): ?UploadRefused {
         try {
             $page();
         } catch (UploadRefused $problem) {
-            $refused = $problem;
+            return $problem;
         }
+
+        return null;
     }));
 
     expect([$refused?->reason, $refused?->status, $refused?->retryAfter])->toBe(['busy_try_again', 503, 5])
