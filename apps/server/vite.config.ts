@@ -39,7 +39,9 @@ const wayfinderCommand =
 // group above it has. Names of our own files, so a name that is gone shows as a page that grows:
 // kit/test/site-weight.browser.test.tsx holds the size and the number of files.
 const ours = (names: string) =>
-    new RegExp(`[\\\\/]resources[\\\\/]js[\\\\/](?:${names.replaceAll('/', '[\\\\/]')})\\.tsx$`);
+    new RegExp(
+        `[\\\\/]resources[\\\\/]js[\\\\/](?:${names.replaceAll('/', '[\\\\/]')})\\.tsx$`,
+    );
 const chunkGroups = [
     // React, Inertia and the root of every page.
     {
