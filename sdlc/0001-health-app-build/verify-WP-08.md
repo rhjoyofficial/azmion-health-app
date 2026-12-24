@@ -401,6 +401,8 @@ acc0 to acc5 split tests/Feature/Accounts, found0 and found1 tests/Feature/Found
 
 The first red of finding 3 failed in six cases for a wrong reason (the test removed the child by the wrong id); e3bf42e8 corrects the test, and without the code all ten cases then failed with 404 in place of 303.
 
+One older test changed with finding 3, confirmed by the lead: AllergyConditionTest asked for a 404 when the own person id came with a stranger's row id. The answer is now the own record with one sentence, and the test asks for more than before: the answer is the same as for an id nobody has, and the stranger's row is unchanged.
+
 Search for more of the kind of finding 1: the Accounts tests ran once with a test clock that never stands on a full second (a local change of TestClock, taken back): 2442 passed, 23 failed. Eight are finding 1 itself. The other fifteen are tests of the exact second in which something ends (a link or an invitation is then open for less than one second longer) or compare a full second with a fraction. In the code, `StayOffer` was the only place that looks for an equal stored time.
 
 ### Not proven here
