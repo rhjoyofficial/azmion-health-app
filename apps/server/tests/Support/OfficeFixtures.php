@@ -28,6 +28,8 @@ final class OfficeFixtures
     /** A booking that is paid, made by the Actions. The start is Dhaka wall clock. */
     public static function confirmed(User $booker, string $personId, string $doctorId, string $start): Booking
     {
+        // A request binds itself to one person; each booking here is a request of its own.
+        app()->forgetScopedInstances();
         $booking = BookingFixtures::held($booker, $personId, BookingFixtures::slot($doctorId, $start));
         app(ConfirmBooking::class)->handle($booking->id, PaidBy::practice(), $booker);
 
@@ -62,7 +64,7 @@ final class OfficeFixtures
 
     public static function office(array $roles = ['OPS'], ?string $name = 'Nadia Office'): User
     {
-        return AccessFixtures::staff($roles, $name);
+        return AccessFixtures::staff($roles, $name, $roles === ['PU'] ? 'partner' : 'staff');
     }
 
     public static function signIn(User $user, Surface $surface = Surface::Admin): void

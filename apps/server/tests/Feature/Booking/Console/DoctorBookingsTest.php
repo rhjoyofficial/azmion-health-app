@@ -83,7 +83,7 @@ it('goes by the day in Dhaka, and shows today for a day it cannot read', functio
 });
 
 it('counts the age on the day of the consult', function (string $born, ?int $age): void {
-    DB::table('persons')->where('id', $this->person->id)->update(['birth_date' => $born === '' ? null : $born]);
+    DB::table('persons')->where('id', $this->person->id)->update($born === '' ? ['birth_date' => null, 'erased_at' => now()] : ['birth_date' => $born]);
     OfficeFixtures::confirmed($this->user, $this->person->id, $this->doctor->id, '2027-01-17 00:15');
 
     expect(($this->list)('?day=2027-01-17')['bookings']['data'][0]['patientAge'])->toBe($age);
@@ -105,7 +105,7 @@ it('keeps one that is done for the days after it was closed, and then for nobody
     OfficeFixtures::standInIntake();
     $booking = wp12a_d_state('completed', '2027-01-15 11:00');
     if ($closed !== null) {
-        Consult::factory()->create(['booking_id' => $booking->id, 'person_id' => $this->person->id, 'doctor_id' => $this->doctor->id, 'closed_at' => $closed, 'status' => 'closed']);
+        Consult::factory()->create(['booking_id' => $booking->id, 'person_id' => $this->person->id, 'doctor_id' => $this->doctor->id, 'closed_at' => $closed]);
     }
     foreach ([[$last, true], [$over, false]] as [$at, $reads]) {
         $this->clock->set($at);

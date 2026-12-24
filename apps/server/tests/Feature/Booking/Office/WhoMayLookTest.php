@@ -12,7 +12,6 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\BookingFixtures;
 use Tests\Support\BookingPagesContract;
-use Tests\Support\CalendarFixtures;
 use Tests\Support\FactorsFixtures;
 use Tests\Support\FlowsFixtures;
 use Tests\Support\OfficeFixtures;
@@ -52,7 +51,7 @@ it('opens each page to the roles of the plan and to no other', function (string 
     $kind = (string) DB::table('roles')->where('code', $role)->value('account_kind');
     [$viewer, $surface] = match ($kind) {
         // Another doctor than the one of the booking.
-        'doctor' => [RosterFixtures::login(RosterFixtures::doctor([$role], 'Somebody Else')), Surface::Console],
+        'doctor' => [RosterFixtures::login(RosterFixtures::doctor(array_diff([$role], ['DOC']), 'Somebody Else')), Surface::Console],
         'patient' => [FlowsFixtures::login([$role]), Surface::PatientWeb],
         default => [OfficeFixtures::office([$role]), Surface::Admin],
     };
@@ -122,16 +121,50 @@ it('answers the booking of a colleague, a hidden one and one that does not exist
         ->and(OfficeFixtures::reads())->toBe([]);
 });
 
-it('answers an unknown booking the same on every route of the office, and touches nothing', function (): void {
-    OfficeFixtures::signIn(OfficeFixtures::office());
-    $asked = wp12a_d_ask_all((string) Str::uuid7());
+/** The patient hides this consult from everybody of the family. */
+function wp12a_d_hide(string $bookingId, string $personId): void
+{
+    PrivacyRule::factory()->create([
+        'person_id' => $personId, 'item_type' => 'consult', 'hidden_from_user_id' => null,
+        'item_id' => DB::table('consults')->where('booking_id', $bookingId)->value('id'),
+    ]);
+}
 
-    expect([$asked['page'], $asked['cancel'], $asked['called']])->toBe([404, 404, 404])
-        ->and($this->stand->asked)->toBe([])->and(OfficeFixtures::reads())->toBe([]);
-});
+/*
+ * For the office no booking is hidden: a hiding is about the family (the test after this one). What an office route must never tell is
+ * which ids exist. So a role that may not look gets the same bytes for a real booking, a hidden one and an unknown one, and who may
+ * look gets the same bytes for every id that is no booking, also the id of something else.
+ */
+it('tells nobody by the bytes of an answer whether an id exists, on every route of the office', function (string $role, ?array $keys): void {
+    $open = OfficeFixtures::row($this->person->id, $this->user->id, $this->treating->id, 'confirmed', '2027-01-16 09:00');
+    wp12a_d_hide($this->booking->id, $this->person->id);
+    OfficeFixtures::signIn(OfficeFixtures::office([$role]));
+    if ($keys !== null) {
+        FactorsFixtures::permissions($keys);
+    }
+    $sent = ['gives' => 'all', 'share_bp' => 10000, 'reason' => 'The patient asked us by phone.', 'version' => 'W/"1"'];
+    $routes = [
+        'page' => fn (string $id): TestResponse => OfficeFixtures::visit("/admin/bookings/{$id}"),
+        'cancel' => fn (string $id): TestResponse => OfficeFixtures::post("/admin/bookings/{$id}/cancel", $sent),
+        'called' => fn (string $id): TestResponse => OfficeFixtures::post("/admin/bookings/{$id}/called"),
+    ];
+    $noBooking = [(string) Str::uuid7(), (string) Str::uuid(), $this->person->id, $this->user->id];
+    foreach ($routes as $name => $ask) {
+        $no = wp12a_d_no($ask($noBooking[0]), $noBooking[0]);
+        expect($no[0])->toBe($role === 'OPS' || ($role === 'FIN' && $name === 'page') ? 404 : 403, $name);
+        // A role that may not look or may not change gets one answer for every id there is.
+        foreach ($no[0] === 403 ? [...$noBooking, $this->booking->id, $open->id] : $noBooking as $id) {
+            expect(wp12a_d_no($ask($id), $id))->toBe($no, $name);
+        }
+    }
+    expect($this->stand->asked)->toBe([])->and(OfficeFixtures::reads())->toBe([]);
+})->with([
+    'operations' => ['OPS', null], 'finance' => ['FIN', null], 'finance with the key to change' => ['FIN', [BookingPermissions::READ_OFFICE, BookingPermissions::CHANGE]],
+    'an admin' => ['ADM', null], 'an admin with both keys' => ['ADM', [BookingPermissions::READ_OFFICE, BookingPermissions::CHANGE]], 'the medical lead' => ['ML', null],
+]);
 
 it('shows the office a booking the patient hid from a relative: the hiding is about the family', function (): void {
-    PrivacyRule::factory()->create(['person_id' => $this->person->id, 'item_type' => 'consult', 'item_id' => DB::table('consults')->where('booking_id', $this->booking->id)->value('id'), 'hidden_from_user_id' => null]);
+    wp12a_d_hide($this->booking->id, $this->person->id);
     OfficeFixtures::signIn(OfficeFixtures::office());
 
     expect(OfficeFixtures::numbers())->toBe([$this->booking->number]);
