@@ -25,6 +25,7 @@
     "accounts_export.label.shared_with": "Shared with",
     "accounts_export.label.shared_with_doctors": "Shared with doctors",
     "accounts_export.label.vault_item": "Paper",
+    "accounts_export.label.vault_value": "Value",
     "accounts_export.made_on": "Made on {date} for {name}.",
     "accounts_export.readme": "This file holds your data.\n\ndata.json: your data in a form other health systems can read (FHIR R4 shape).\nsummary.html: the same data as a page you can read and print. Open it in a browser.\nfiles: the pictures and PDFs of your health records.\nconsents: the exact texts you agreed to, one file for each.\n\nNot in this file: call recordings. Ask for a recording from the consult it belongs to.\nThe list of who opened your record is on the page \"Who saw my record\" in your account.\n\nKeep this file safe. Anyone who has it can read your data.",
     "accounts_export.section.accounts_caregivers": "Caregivers and sharing",
@@ -112,6 +113,7 @@
     "accounts_export.value.type.deletion": "deletion",
     "accounts_export.value.type.export": "a copy of the data",
     "accounts_export.value.until": "until",
+    "accounts_export.value.vault_danger": "dangerous value",
     "accounts_export.value.vault_kind.consult_note": "consult note",
     "accounts_export.value.vault_kind.discharge": "discharge paper",
     "accounts_export.value.vault_kind.image": "picture",
@@ -124,5 +126,10 @@
     "accounts_export.value.vault_source.partner_lab": "from a lab",
     "accounts_export.value.vault_source.system": "made by the app",
     "accounts_export.value.vault_source.upload": "uploaded",
+    "accounts_export.value.vault_value_source.doctor": "written by a doctor",
+    "accounts_export.value.vault_value_source.ocr": "read from a picture",
+    "accounts_export.value.vault_value_source.partner_lab": "from a lab",
+    "accounts_export.value.vault_value_source.report": "from a report",
+    "accounts_export.value.vault_value_source.wellness": "measured at home",
     "accounts_export.value.version": "version"
 }
