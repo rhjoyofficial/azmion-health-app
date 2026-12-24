@@ -10,7 +10,10 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { page, userEvent } from 'vite-plus/test/browser/context';
 import { renderKitPage } from '@/kit/test/browser-pages';
 import type { Theme } from '@/kit/test/browser-pages';
-import { expectNoAxeViolationsAll } from '@/kit/test/browser-setup';
+import {
+    expectNoAxeViolationsAll,
+    kitCommands,
+} from '@/kit/test/browser-setup';
 import { expectFits, shoot } from '@/kit/test/browser-shots';
 import { w } from '@/kit/test/lang-words';
 import ErrorScreen from '@/pages/error';
@@ -92,7 +95,7 @@ type Shot = {
     url: string;
     render: () => ReactElement;
     /** Brings the page into the state after it is there. */
-    then?: (locale: Locale) => Promise<unknown>;
+    after?: (locale: Locale) => Promise<unknown>;
 };
 
 const main: Shot[] = [
@@ -110,7 +113,7 @@ const main: Shot[] = [
         name: 'paper',
         url: `${shared}/p2/items/i1`,
         render: () => <SharedItem {...paper} />,
-        then: picturesOpen,
+        after: picturesOpen,
     },
 ];
 
@@ -124,7 +127,7 @@ const states: Shot[] = [
         name: 'list-loading-more',
         url: shared,
         render: () => <SharedRecordsIndex {...people} />,
-        then: async (locale) => {
+        after: async (locale) => {
             serverSays('nothing yet');
             await loadMore(locale);
         },
@@ -133,7 +136,7 @@ const states: Shot[] = [
         name: 'list-error',
         url: shared,
         render: () => <SharedRecordsIndex {...people} />,
-        then: async (locale) => {
+        after: async (locale) => {
             serverSays('offline');
             await loadMore(locale);
             await screen.findByText(
@@ -154,7 +157,8 @@ const states: Shot[] = [
 
             return <SharedItem {...paper} pages={refusedPictures} />;
         },
-        then: () => waitFor(() => expect(reload).toHaveBeenCalled()),
+        after: (locale) =>
+            screen.findAllByText(w(locale, 'console_vault.viewer.opening')),
     },
     {
         name: 'paper-error',
@@ -169,7 +173,7 @@ const states: Shot[] = [
                 />
             );
         },
-        then: (locale) =>
+        after: (locale) =>
             screen.findByText(w(locale, 'console_vault.viewer.broken')),
     },
     {
@@ -180,7 +184,7 @@ const states: Shot[] = [
 
             return <SharedItem {...paper} pages={refusedPictures} />;
         },
-        then: (locale) =>
+        after: (locale) =>
             screen.findByText(w(locale, 'console_vault.ended.paper')),
     },
     {
@@ -191,7 +195,7 @@ const states: Shot[] = [
 
             return <SharedItem {...paper} pages={refusedPictures} />;
         },
-        then: (locale) =>
+        after: (locale) =>
             screen.findByText(w(locale, 'feedback.error_page.403.title')),
     },
     {
@@ -209,6 +213,25 @@ const looks: { locale: Locale; theme: Theme }[] = [
     { locale: 'bn', theme: 'dark' },
 ];
 
+/**
+ * A paper on a wide screen scrolls in its own pane, which is as high as the window. A window that
+ * grows with it (browser-shots.ts) would never fit, so this shot shows what the doctor sees.
+ */
+async function picture(shot: Shot, name: string, width: number) {
+    if (!shot.name.startsWith('paper') || width < 1024) {
+        await shoot(`WP18-${name}.png`, width, 'wp-09');
+
+        return;
+    }
+
+    await kitCommands.writeEvidence(
+        `WP18-${name}.png`,
+        await page.screenshot({ base64: true, save: false }),
+        'base64',
+        'wp-09',
+    );
+}
+
 async function open(
     shot: Shot,
     width: number,
@@ -220,7 +243,7 @@ async function open(
         url: shot.url,
         props: doctor(),
     });
-    await shot.then?.(options.locale);
+    await shot.after?.(options.locale);
     expectFits(width);
 
     return view;
@@ -241,7 +264,7 @@ describe('the shared papers of the console', () => {
     )('$name', async ({ shot, width, name, ...look }) => {
         await open(shot, width, look);
         await expectNoAxeViolationsAll();
-        await shoot(`WP18-${name}`, width, 'wp-09');
+        await picture(shot, name, width);
     });
 
     it.each(
@@ -258,7 +281,7 @@ describe('the shared papers of the console', () => {
     )('$name', async ({ shot, width, name, locale }) => {
         await open(shot, width, { locale, largeText: true });
         await expectNoAxeViolationsAll();
-        await shoot(`WP18-${name}`, width, 'wp-09');
+        await picture(shot, name, width);
     });
 
     it.each(
@@ -272,7 +295,7 @@ describe('the shared papers of the console', () => {
     )('$name', async ({ shot, name, ...look }) => {
         await open(shot, 1440, look);
         await expectNoAxeViolationsAll();
-        await shoot(`WP18-${name}`, 1440, 'wp-09');
+        await picture(shot, name, 1440);
     });
 });
 

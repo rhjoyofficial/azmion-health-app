@@ -2,10 +2,11 @@
 // 42), with the REAL Inertia client in Chromium. Only the server is played, by a fake HTTP client
 // that answers what the server answers: 404 as the app's error page for a visit, a plain 404 for a
 // partial reload (App\Http\Errors\ErrorPages).
-import { createInertiaApp } from '@inertiajs/react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { createInertiaApp, router } from '@inertiajs/react';
+import { screen } from '@testing-library/react';
 import {
-    afterEach,
+    afterAll,
+    beforeAll,
     beforeEach,
     describe,
     expect,
@@ -115,24 +116,36 @@ async function request(config: {
     };
 }
 
-async function openAt(component: string, url: string, props: object) {
+/** The app is started once, as in a browser: Inertia starts its router once for each document. */
+async function startApp() {
     const mount = document.createElement('div');
     mount.id = 'app';
     document.body.append(mount);
     await createInertiaApp({
-        page: pageOf(component, url, props) as never,
+        page: pageOf('error', '/console', { status: 404 }) as never,
         resolve: (name) => pages[name] as never,
         layout: () => KitRoot,
         progress: false,
         http: { request } as never,
-        setup: ({ App, props: app }) => {
-            render(
-                <TooltipProvider delayDuration={0}>
-                    <App {...app} />
-                </TooltipProvider>,
-                { container: mount },
-            );
-        },
+        strictMode: true,
+        withApp: (app) => (
+            <TooltipProvider delayDuration={0}>{app}</TooltipProvider>
+        ),
+    });
+}
+
+/** The doctor comes to a page; from here the server of the test answers. */
+async function openAt(component: string, url: string, props: object) {
+    const later = server;
+    // Only the page itself: what it asks as soon as it is there belongs to the test.
+    server = () => {
+        server = later;
+        asked = [];
+
+        return { status: 200, component, props };
+    };
+    await new Promise<void>((done) => {
+        router.visit(url, { onFinish: () => done() });
     });
 }
 
@@ -142,16 +155,18 @@ const openPerson = (props: object = person) =>
 const openPaper = (props: object = paper) =>
     openAt('console/shared-records/item', paperUrl, props);
 
+beforeAll(async () => {
+    await preloadMessages('en');
+    await startApp();
+});
+
 beforeEach(async () => {
     asked = [];
     server = () => undefined;
     await browser.viewport(1440, 900);
-    await preloadMessages('en');
 });
 
-afterEach(() => {
-    cleanup();
-    document.getElementById('app')?.remove();
+afterAll(() => {
     window.history.replaceState(null, '', startUrl);
 });
 
@@ -252,6 +267,35 @@ describe('a share that ends while a page is open', () => {
         expect(asked.at(-1)).toEqual({
             path: personUrl,
             only: 'items',
+            poll: true,
+        });
+    });
+
+    it('looks again when the doctor goes back to an open paper', async () => {
+        server = ({ path, only }) =>
+            path === personUrl && only === null
+                ? {
+                      status: 200,
+                      component: 'console/shared-records/person',
+                      props: person,
+                  }
+                : undefined;
+        await openPaper();
+        await userEvent.click(
+            await screen.findByRole('link', {
+                name: w('en', 'console_vault.paper.back'),
+            }),
+        );
+        await screen.findByText('HbA1c');
+        window.history.back();
+
+        expect(
+            await screen.findByText(w('en', 'console_vault.ended.paper')),
+        ).toBeVisible();
+        expect(document.body.textContent).not.toContain(person.personName);
+        expect(asked.at(-1)).toEqual({
+            path: paperUrl,
+            only: 'pages',
             poll: true,
         });
     });

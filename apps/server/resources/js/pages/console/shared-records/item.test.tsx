@@ -49,7 +49,11 @@ function answer(how: 'yes' | 'offline' | number) {
     });
 }
 
-const later = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+function later(ms: number) {
+    act(() => {
+        vi.advanceTimersByTime(ms);
+    });
+}
 
 /** The same three pages with new links, as a reload brings them. */
 const freshPages = () =>
