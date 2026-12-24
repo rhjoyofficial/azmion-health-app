@@ -45,9 +45,9 @@ it('never offers a share window longer than the longest one allowed', function (
 
 it('never makes a page smaller than small print can be read', function (): void {
     expect(fn () => ($this->save)('uploads.target_kb', UploadLimits::MIN_TARGET_KB - 1))
-        ->toThrow(InvalidSettingValue::class, 'would make small print unreadable (at least 300 KB)');
+        ->toThrow(InvalidSettingValue::class, 'would make small print unreadable (at least '.UploadLimits::MIN_TARGET_KB.' KB)');
 
     ($this->save)('uploads.target_kb', UploadLimits::MIN_TARGET_KB);
 
-    expect($this->settings->int('uploads.target_kb'))->toBe(300);
+    expect($this->settings->int('uploads.target_kb'))->toBe(UploadLimits::MIN_TARGET_KB);
 });
