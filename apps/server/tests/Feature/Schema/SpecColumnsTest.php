@@ -57,6 +57,10 @@ const SPEC_COLUMN_DEPARTURES = [
         // Second tries, other claims on the account, other accounts claimed for the number (M-4, L-1).
         'tries' => 'WP-08 37', 'other_claims' => 'WP-08 37', 'other_accounts' => 'WP-08 37',
     ],
+    // plan-WP-18, migration 018000: how many pages were announced (H5), the kept original PDF (CR-30), the moment a deleted
+    // upload lost its files (decision 19).
+    'upload_sessions' => ['page_count' => 'WP-18 9', 'from_pdf' => 'WP-18 9', 'original_file_id' => 'WP-18 7'],
+    'vault_items' => ['original_file_id' => 'WP-18 7', 'purged_at' => 'WP-18 19'],
     // plan-WP-07: TOTP enrolment and replay protection (decision 13), the admin-opened enrolment window (R7).
     'user_two_factor' => [
         'pending_secret_enc' => 'WP-07 13', 'totp_last_step' => 'WP-07 13', 'confirmed_at' => 'WP-07 13',

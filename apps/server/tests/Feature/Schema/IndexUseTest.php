@@ -4,38 +4,18 @@ declare(strict_types=1);
 
 use App\Modules\Doctors\Models\Doctor;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\IndexPlan;
 
 /*
  * Each hot "Q:" query of spec/02 for the WP-03, WP-04 and WP-05 tables is served by the index built for it (plan-WP-03 and
  * plan-WP-04 and plan-WP-05 proof).
- * The tables are near empty in a test, so the planner would rightly pick a sequential scan; `enable_seqscan = off`
- * (SET LOCAL: this test's transaction only) makes it show which index it CAN use. A missing or unusable index
- * shows up as the expected index name missing from the plan.
+ * A missing or unusable index shows up as the expected index name missing from the plan (Tests\Support\IndexPlan).
  */
 
 const INDEX_USE_ID = '0194b3a0-0000-7000-8000-0000000000aa';
 
-/** @return string The plan as text, one node per line. */
-function indexUsePlan(string $sql, array $bindings = []): string
-{
-    // Fresh statistics for every table the query reads (inside this test's transaction, rolled back after): rows other
-    // tests committed and deleted (the race tests) leave statistics that let PostgreSQL 18 pick a skip scan on an
-    // unrelated index whose cost on a near-empty table is close (13 Dec, bookings_id_doctor_unique; flaky 1 run in 5).
-    preg_match_all('/\b(?:FROM|JOIN)\s+([a-z_]+)/i', $sql, $tables);
-    foreach (array_unique($tables[1]) as $table) {
-        DB::statement('ANALYZE '.$table);
-    }
-    DB::statement('SET LOCAL enable_seqscan = off');
-    // A plan that needs a Sort loses to one that reads an index in order: PostgreSQL 18 counts disabled nodes before
-    // cost. Without this, a table whose pages outlive its rows (after a race test) made an index that only filters,
-    // plus a Sort, a hair cheaper than the index built for the query's ORDER BY (slots, 17 Dec 2026).
-    DB::statement('SET LOCAL enable_sort = off');
-
-    return collect(DB::select('EXPLAIN '.$sql, $bindings))->map(fn (object $row): string => $row->{'QUERY PLAN'})->implode("\n");
-}
-
 it('serves each hot query with its own index', function (string $sql, array $bindings, string|array $index): void {
-    $plan = indexUsePlan($sql, $bindings);
+    $plan = IndexPlan::of($sql, $bindings);
 
     // Where spec/02 builds two indexes that both serve the query, either is right; which one the planner picks
     // depends on the table statistics left by earlier tests (verifier round 1: order-dependent failure).
@@ -133,6 +113,29 @@ it('serves each hot query with its own index', function (string $sql, array $bin
     'vault list, newest first' => [
         "SELECT * FROM vault_items WHERE person_id = ? AND status = 'active' ORDER BY occurred_on DESC LIMIT 20", [INDEX_USE_ID],
         ['vault_items_person_list_index', 'vault_items_person_index'],
+    ],
+    // WP-18, migration 018000. The UNIQUE of the session and the page also starts a page's own row, so only the item
+    // queries name one index each.
+    'the pages of one item, in order' => [
+        'SELECT * FROM vault_item_pages WHERE vault_item_id = ? ORDER BY page_no', [INDEX_USE_ID], 'vault_item_pages_item_index',
+    ],
+    'page counts of the items of one list page' => [
+        'SELECT vault_item_id, count(*) FROM vault_item_pages WHERE vault_item_id IN (?, ?) GROUP BY vault_item_id',
+        [INDEX_USE_ID, INDEX_USE_ID], 'vault_item_pages_item_index',
+    ],
+    'the pages of one upload, in order' => [
+        'SELECT * FROM vault_item_pages WHERE upload_session_id = ? ORDER BY page_no', [INDEX_USE_ID],
+        'vault_item_pages_upload_session_id_page_no_unique',
+    ],
+    'the item a page file belongs to, when it is served' => [
+        'SELECT * FROM vault_item_pages WHERE file_id = ?', [INDEX_USE_ID], 'vault_item_pages_file_id_unique',
+    ],
+    'the item an original PDF belongs to, when it is served' => [
+        'SELECT * FROM vault_items WHERE original_file_id = ?', [INDEX_USE_ID], 'vault_items_original_file_id_unique',
+    ],
+    'deleted uploads whose files still live' => [
+        "SELECT * FROM vault_items WHERE status = 'deleted' AND source = 'upload' AND purged_at IS NULL ORDER BY deleted_at LIMIT 300", [],
+        'vault_items_purge_index',
     ],
     'timeline cursor page (FR-VLT-03)' => [
         "SELECT * FROM timeline_entries WHERE person_id = ? AND (occurred_at, id) < ('2027-01-15 00:00+06', ?)
@@ -364,7 +367,7 @@ it('still shows the slot index when the table holds pages and no rows', function
     );
     DB::statement('DELETE FROM slots');
 
-    $plan = indexUsePlan(
+    $plan = IndexPlan::of(
         "SELECT * FROM slots WHERE doctor_id = ? AND status = 'open' AND starts_at > now() ORDER BY starts_at LIMIT 1",
         [INDEX_USE_ID],
     );
