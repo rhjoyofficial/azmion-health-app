@@ -597,6 +597,8 @@ export type SwapDecisionRow = {
     shift: ShiftFacts;
     role: ShiftRole;
     requesterName: string;
+    /** Gives the seat away, so the form does not offer them for it. */
+    requesterDoctorId: string | null;
     kind: 'swap' | 'give_up';
     /** The form says who reads it: the named colleague, the supervisor and operations. */
     note: string | null;
