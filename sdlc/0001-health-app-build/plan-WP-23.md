@@ -1,7 +1,7 @@
 # Plan: WP-23 Health videos (topics, upload by doctors, two versions of each film, approval, reports, player)
 
 - Change id: 0001-health-app-build, WP-23 (reads build-readiness.md section 5; requirements.md FR-EDU-01 to 06 and CR-11, CR-19, CR-31; spec/01 to 06, 08, 09; plan-WP-10.md, the lines WP-23 must carry; plan-WP-11.md; plan-WP-18.md; `app/Modules/Education/README.md`; the repo CLAUDE.md)
-- Status: WRITTEN 24 Dec 2026. Reviews R1 and R2 are folded in, see the two tables at the end. Next: the lead reads the edits, then Joy's answers and "accept plan".
+- Status: ACCEPTED 24 Dec 2026 (Joy, 24 Dec 2026: "all default, accept plan 12 and 23"). Reviews R1 and R2 are folded in, see the two tables at the end. The answers stand as CR-38 to CR-40, the changes to the spec as CR-41 in requirements.md. The build starts when WP-10 and WP-11 are on `main`.
 - Code read: branch `wp/12-r4-join` at e73b3c96. Paths below are under `apps/server` unless they begin with another folder. Line numbers are of that commit.
 - Branch for the build: `wp/23-videos`, cut from `main` after WP-10 and WP-11 are merged (both are named as needed: WP-11 in build-readiness.md line 113, WP-10 because the player, the play route and the public list are its work).
 - Size: build-readiness says M. It is **L**, also after the cuts of review R1: 5 migrations, 5 new tables, 1 new small container, 3 surfaces.
@@ -29,7 +29,7 @@
 
 **What you do not get here:** live streaming, videos in the phone apps (they come with the apps), subtitles written by a computer, a list of "videos you watched".
 
-**One number needs your eye.** Today a film may have 500 MB and 15 minutes. These two do not fit together: a film of 15 minutes from an ordinary Android phone has about 1,900 MB. See question 1.
+**One number needs your eye.** Today a film may have 500 MB and 15 minutes. These two do not fit together: a film of 15 minutes from an ordinary Android phone has about 1,900 MB. Answered: 2,000 MB (CR-38).
 
 ## Requirements and layers
 
@@ -592,6 +592,8 @@ For the lawyer, before real patients: the text about rights and consent; the law
 
 ## Questions for Joy
 
+**Answered on 24 Dec 2026: all three as the default, (a).** CR-38, CR-39 and CR-40.
+
 Three questions. Each has our recommendation; "default" is a full answer. Nothing here was asked before: public videos (CR-19), their look, no view numbers, no comments (CR-31) and the approval stand as you decided.
 
 1. **How big may a film be, and how long do we keep the original?**
@@ -628,9 +630,9 @@ Prices read on 24 Dec 2026: Hetzner Object Storage (hetzner.com/storage/object-s
 
 - [x] A fresh reviewer has read this plan (R1); findings folded, see below
 - [x] The same reviewer has read the changed places (R2); findings folded
-- [ ] The lead has read the edits of R2
-- [ ] Joy has answered questions 1 to 3 and has seen "Told to you"
-- [ ] Joy has accepted the change requests and said "accept plan"
+- [x] The lead has read the edits of R2
+- [x] Joy has answered questions 1 to 3, all (a); "Told to you" was shown in short in the chat, with the plan
+- [x] Joy has accepted the change requests and said "accept plan" (Joy, 24 Dec 2026: "all default, accept plan 12 and 23")
 - [ ] WP-10 and WP-11 are on `main`, WP-11 with the active login in `ListedDoctors::rule()` (`wp/11-r3-proof`); WP-10's try on a real iPhone has passed
 - [ ] The names in "What stands today" were read again on that `main`
 
