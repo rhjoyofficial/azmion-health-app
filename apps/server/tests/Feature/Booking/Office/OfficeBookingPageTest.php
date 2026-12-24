@@ -66,6 +66,7 @@ it('says what the rule gives at this hour, and nothing for one nobody paid', fun
     OfficeFixtures::leave($this->booking);
     expect(($this->show)()['cancel'])->toMatchArray(['ruleBp' => 10000, 'ruleTaka' => 500]);
 
+    app()->forgetScopedInstances();
     $held = BookingFixtures::held($this->user, $this->person->id, BookingFixtures::slot($this->doctor, '2027-01-18 09:00'));
     expect(OfficeFixtures::props("/admin/bookings/{$held->id}")['cancel'])->toMatchArray(['ruleBp' => null, 'ruleTaka' => null]);
 });

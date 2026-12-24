@@ -83,8 +83,9 @@ it('goes by the day in Dhaka, and shows today for a day it cannot read', functio
 });
 
 it('counts the age on the day of the consult', function (string $born, ?int $age): void {
-    DB::table('persons')->where('id', $this->person->id)->update($born === '' ? ['birth_date' => null, 'erased_at' => now()] : ['birth_date' => $born]);
     OfficeFixtures::confirmed($this->user, $this->person->id, $this->doctor->id, '2027-01-17 00:15');
+    // Afterwards: who is erased can book nothing any more.
+    DB::table('persons')->where('id', $this->person->id)->update($born === '' ? ['birth_date' => null, 'erased_at' => now()] : ['birth_date' => $born]);
 
     expect(($this->list)('?day=2027-01-17')['bookings']['data'][0]['patientAge'])->toBe($age);
 })->with(['the birthday itself' => ['1990-01-17', 37], 'the day after' => ['1990-01-18', 36], 'under one' => ['2026-12-01', 0], 'nobody knows' => ['', null]]);

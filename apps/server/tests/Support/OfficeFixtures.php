@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use App\Models\User;
+use App\Modules\Accounts\Models\Person;
 use App\Modules\Booking\Actions\Booking\CancelBooking;
 use App\Modules\Booking\Actions\Booking\ConfirmBooking;
 use App\Modules\Booking\Actions\Intake\ReadIntake;
@@ -30,6 +31,8 @@ final class OfficeFixtures
     {
         // A request binds itself to one person; each booking here is a request of its own.
         app()->forgetScopedInstances();
+        // Who books for a child holds the role of the family first.
+        PeopleFixtures::sync(Person::query()->where('user_id', $booker->id)->firstOrFail());
         $booking = BookingFixtures::held($booker, $personId, BookingFixtures::slot($doctorId, $start));
         app(ConfirmBooking::class)->handle($booking->id, PaidBy::practice(), $booker);
 
