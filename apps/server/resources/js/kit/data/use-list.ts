@@ -1,10 +1,24 @@
 // Server-driven list plumbing shared by DataTable and AuditTrail (plan-WP-06 decision 24, R6):
 // every change is ONE router.get with the ListQuery names and `only: [prop]`; errors come back
 // as an error state (never Inertia's modal); cursor lists append with "Load more".
+// A list with a search word (`search: true`) sends it as a header, never in the URL (list-search.ts).
 import { router, usePage } from '@inertiajs/react';
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import {
+    useEffect,
+    useEffectEvent,
+    useMemo,
+    useState,
+    useSyncExternalStore,
+} from 'react';
 import { nextListState, parseListState, toQuery } from './list-query';
 import type { ListChange, ListState, Paginated } from './list-query';
+import {
+    cameBackToDocument,
+    cleanWord,
+    rememberedWord,
+    rememberWord,
+    searchHeaders,
+} from './list-search';
 
 type VisitCallbacks = {
     onStart: () => void;
@@ -14,11 +28,19 @@ type VisitCallbacks = {
     onNetworkError: () => false;
 };
 
-/** URL state, busy and error flags, and the one way to change the list. */
+/**
+ * URL state, busy and error flags, and the one way to change the list.
+ *
+ * `search: true` is for a list with a private search word. Then `search(word)` asks for it, `word`
+ * is the word last asked for (the box shows it, also after Back), and every visit, retry and Back
+ * sends it again. Give `shownWord`, the word of the rows on the screen, to useCursorList. A list
+ * without the option sends no header and asks nothing on Back.
+ */
 export function useListVisit(
     prop: string,
     allowed: { filters: readonly string[]; sorts: readonly string[] },
     data: unknown,
+    options: { search?: true } = {},
 ) {
     const page = usePage();
     const state: ListState = useMemo(
@@ -28,12 +50,22 @@ export function useListVisit(
     const errors = (page.props as { errors?: Record<string, unknown> }).errors;
     const listError =
         typeof errors?.list === 'string' ? errors.list : undefined;
+    const searchError =
+        typeof errors?.search === 'string' ? errors.search : undefined;
     const [busy, setBusy] = useState(false);
     // The data a failure happened on: new data means a later visit worked, so the error is stale.
     const [failedOn, setFailedOn] = useState<{
         data: unknown;
         status?: number;
     } | null>(null);
+    const searching = options.search === true;
+    const memory = `${prop} ${state.path}`;
+    const [word, setWord] = useState('');
+    const [shownWord, setShownWord] = useState('');
+    // What this list was left with: used only when Back brought the person here.
+    const [leftWith] = useState(() =>
+        searching ? rememberedWord(memory) : '',
+    );
 
     const callbacks: VisitCallbacks = {
         onStart: () => setBusy(true),
@@ -52,17 +84,68 @@ export function useListVisit(
         },
     };
 
-    const visit = (change: ListChange) => {
-        router.get(state.path, toQuery(nextListState(state, change), allowed), {
+    const ask = (next: ListState, asked: string) => {
+        router.get(state.path, toQuery(next, allowed), {
             only: [prop],
             preserveState: true,
             preserveScroll: true,
             replace: true,
             ...callbacks,
+            onSuccess: () => {
+                callbacks.onSuccess();
+                setShownWord(asked);
+            },
+            ...searchHeaders(asked),
         });
     };
 
-    const retry = () => router.reload({ only: [prop], ...callbacks });
+    const visit = (change: ListChange) =>
+        ask(nextListState(state, change), word);
+
+    const search = (typed: string) => {
+        const next = cleanWord(typed);
+        setWord(next);
+        rememberWord(memory, next);
+        // As for a filter: a new word starts on the first page.
+        ask(nextListState(state, { filters: {} }), next);
+    };
+
+    // A searching list asks with `ask`, not with a reload: a reload runs beside a later visit, and
+    // its late answer would put the rows of the old word under the new one.
+    const retry = () =>
+        searching
+            ? ask(state, word)
+            : router.reload({ only: [prop], ...callbacks });
+
+    // The history keeps the rows but not the word, so the rows are asked again with it.
+    const back = useEffectEvent(() => {
+        setWord(leftWith);
+        setShownWord(leftWith);
+        rememberWord(memory, leftWith);
+        ask(state, leftWith);
+    });
+    const opened = useEffectEvent(() => {
+        rememberWord(memory, '');
+
+        if (cameBackToDocument()) {
+            ask(state, '');
+        }
+    });
+
+    useEffect(() => {
+        if (!searching) {
+            return;
+        }
+
+        opened();
+
+        // Inertia puts the page in place first and then says how the person got here.
+        return router.on('navigate', (event) => {
+            if (event.detail.type === 'history') {
+                back();
+            }
+        });
+    }, [searching]);
 
     return {
         state,
@@ -73,7 +156,12 @@ export function useListVisit(
             failedOn.data === data &&
             failedOn.status === 403,
         listError,
+        /** The server's words about the search word; they never repeat it. */
+        searchError,
+        word,
+        shownWord,
         visit,
+        search,
         retry,
     };
 }
@@ -81,11 +169,13 @@ export function useListVisit(
 /**
  * Rows of a cursor list: "Load more" appends the next page; any other new envelope (a sort or
  * filter change, a reload) replaces the rows. The URL keeps the first page (`preserveUrl`).
+ * `search` is the word that found these rows (`shownWord` of useListVisit), sent with the cursor.
  */
 export function useCursorList<T>(
     prop: string,
     data: Paginated<T> | undefined,
     allowed: { filters: readonly string[]; sorts: readonly string[] },
+    options: { search?: string } = {},
 ) {
     const page = usePage();
     const [view, setView] = useState({ source: data, rows: data?.data ?? [] });
@@ -139,6 +229,7 @@ export function useCursorList<T>(
                 onCancel: () => setAppending(false),
                 onHttpException: stop,
                 onNetworkError: stop,
+                ...searchHeaders(options.search),
             },
         );
     };
