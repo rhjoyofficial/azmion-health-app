@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Doctors\Support;
 
+use App\Core\Audit\AuditActorReader;
 use App\Core\Audit\AuditLogger;
 use App\Core\Http\ETag;
 use App\Core\Http\StaleWrite;
@@ -40,6 +41,7 @@ final class RecoveryPairRule
         private readonly SettingsService $settings,
         private readonly Clock $clock,
         private readonly AuditLogger $audit,
+        private readonly AuditActorReader $trail,
     ) {}
 
     /**
@@ -83,7 +85,7 @@ final class RecoveryPairRule
         DB::table('doctors')->where('id', $doctor->id)
             ->update(["{$step->value}_at" => $this->lock->time($now), "{$step->value}_by" => $actor->id]);
         $this->audit->audit($step->auditAction(), $doctor, [], [
-            ...$facts, ...($isPaired ? ['paired_audit_id' => $this->lastAudit($doctor->id, $step->other())] : []),
+            ...$facts, ...($isPaired ? ['paired_audit_id' => $this->trail->lastId('doctors', $doctor->id, $step->other()->auditAction())] : []),
         ], $reason);
 
         if ($isPaired) {
@@ -119,13 +121,5 @@ final class RecoveryPairRule
         return $doctor->getAttribute("{$other->value}_by") !== $actor->id
             ? true
             : throw new DoctorProblem('second_admin_required', 409, 'form', 'doctors_admin');
-    }
-
-    private function lastAudit(string $doctorId, RecoveryStep $step): ?string
-    {
-        $id = DB::table('audit_logs')->where('subject_type', 'doctors')->where('subject_id', $doctorId)->where('action', $step->auditAction())
-            ->orderByDesc('occurred_at')->orderByDesc('id')->value('id');
-
-        return is_string($id) ? $id : null;
     }
 }
