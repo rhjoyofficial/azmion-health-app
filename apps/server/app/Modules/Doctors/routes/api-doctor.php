@@ -23,8 +23,8 @@ Route::prefix('doctor/me')->name('api.doctor.')->whereUuid('exception')
         Route::delete('leaves/{exception}', [OwnScheduleController::class, 'removeLeave'])->middleware('can:remove,exception')->name('leaves.remove');
     });
 
-// Group E1: the own shifts and the duty switch.
+// Group E1: the own shifts and the duty switch. `auth-page`: no answer is kept (no-store, R9).
 Route::middleware(['auth:sanctum', 'token-fresh', CheckAbilities::class.':app:doctor', 'consent-current'])->name('api.doctor.')->group(function (): void {
-    Route::get('doctor/me/shifts', [DutyController::class, 'shifts'])->middleware(['can:viewOwn,'.DutyShift::class, 'throttle:api'])->name('shifts');
-    Route::post('duty/status', [DutyController::class, 'status'])->middleware(['can:'.PermissionKeys::DUTY_STATUS_SET_OWN, Idempotency::class, 'throttle:api'])->name('duty.status');
+    Route::get('doctor/me/shifts', [DutyController::class, 'shifts'])->middleware(['auth-page', 'can:viewOwn,'.DutyShift::class, 'throttle:api'])->name('shifts');
+    Route::post('duty/status', [DutyController::class, 'status'])->middleware(['auth-page', 'can:'.PermissionKeys::DUTY_STATUS_SET_OWN, Idempotency::class, 'throttle:api'])->name('duty.status');
 });

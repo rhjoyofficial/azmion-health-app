@@ -142,7 +142,7 @@ final class ShiftSwapView
      *
      * @param  Rows<int, DutyShiftSwapRequest>  $open
      * @param  callable(DutyShiftSwapRequest): string  $path
-     * @param  list<string>  $ownDoctors  requests of these are the reader's own
+     * @param  list<string>  $ownDoctors  requests of these, and requests that give one of these the seat, are the reader's own
      * @return list<array<string, mixed>>
      */
     private function toDecide(Rows $open, callable $path, array $ownDoctors = []): array
@@ -150,7 +150,8 @@ final class ShiftSwapView
         $names = $this->names($open);
 
         return array_values($open->map(function (DutyShiftSwapRequest $request) use ($names, $path, $ownDoctors): array {
-            $canBeDecided = ($request->to_doctor_id === null || $request->colleague_answer === 'accepted') && ! in_array($request->member?->doctor_id, $ownDoctors, true);
+            $canBeDecided = ($request->to_doctor_id === null || $request->colleague_answer === 'accepted')
+                && array_intersect([$request->member?->doctor_id, $request->to_doctor_id], $ownDoctors) === [];
 
             return [
                 'id' => $request->id,

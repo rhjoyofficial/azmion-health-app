@@ -256,7 +256,8 @@ final class NotificationTemplateSeeder extends Seeder
 
     /**
      * The duty roster (plan-WP-11 decision 52, group E1), to the doctor concerned. {{date}}, {{from}} and {{to}} are Dhaka
-     * time; a doctor taken off a shift gets the notice of a cancelled one.
+     * time; a doctor taken off a shift gets the notice of a cancelled one. The last one is for operations: a published shift
+     * has nobody who can work for a seat; {{date}} and {{time}} are those of the first such shift.
      *
      * @var array<string, array{0: string, 1: string, 2: string, 3: string}> as SECURITY
      */
@@ -265,6 +266,7 @@ final class NotificationTemplateSeeder extends Seeder
         'doctor.shift_changed' => ['ডিউটির সময় বদলেছে', 'আপনার ডিউটির নতুন সময়: {{date}}, {{from}} থেকে {{to}}।', 'Duty shift changed', 'The new time of your duty: {{date}}, {{from}} to {{to}}.'],
         'doctor.shift_cancelled' => ['ডিউটি বাতিল', '{{date}} তারিখে {{from}} থেকে {{to}} আপনার ডিউটি বাতিল হয়েছে।', 'Duty shift cancelled', 'Your duty on {{date}} from {{from}} to {{to}} is cancelled.'],
         'doctor.duty_roles_changed' => ['ডিউটির দায়িত্ব বদলেছে', '{{date}} তারিখে আপনার ডিউটির দায়িত্ব বদলানো হয়েছে। প্রশ্ন থাকলে অপারেশনস টিমকে জানান।', 'Duty roles changed', 'Your duty roles were changed on {{date}}. If you have a question, ask the operations team.'],
+        'staff.duty_seat_empty' => ['একটি শিফটে কাজ করার মতো কেউ নেই', '{{date}} তারিখে {{time}}-এর শিফটে কাজ করতে পারেন এমন ডিউটি ডাক্তার বা সুপারভাইজার নেই। রোস্টারে অন্য একজনকে দিন, আর পরের শিফটগুলোও দেখে নিন।', 'A shift has nobody who can work', 'The shift on {{date}} at {{time}} has no duty doctor or no supervisor who can work. Add somebody in the roster, and check the shifts after it too.'],
     ];
 
     /** Swap and give-up requests (plan-WP-11 decision 45): the day and the time only, never a name, a note or a reason. */

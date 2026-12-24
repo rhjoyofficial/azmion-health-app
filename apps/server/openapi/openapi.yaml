@@ -305,6 +305,7 @@ paths:
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
         put:
             operationId: saveMySchedule
             summary: 'Save my weekly plan from a day on, as a whole.'
@@ -403,6 +404,7 @@ paths:
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
                 '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
         post:
             operationId: addMyLeave
             summary: 'Add a leave, a break or extra hours.'
@@ -559,11 +561,12 @@ paths:
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
     /duty/status:
         post:
             operationId: setMyDutyStatus
             summary: 'Go on duty, on a break, or off, during my own shift.'
-            description: 'Problems: idempotency_key_required (400), not_on_shift and the other reasons of blockedBy (409).'
+            description: 'Problems: idempotency_key_required (400); not_on_shift, in_consult, not_on_duty (a break before going on duty) and duty_not_allowed (409); doctor_consent_required (422).'
             tags: [Doctor app]
             security:
                 - bearer: []

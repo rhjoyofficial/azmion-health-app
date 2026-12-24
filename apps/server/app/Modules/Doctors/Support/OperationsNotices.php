@@ -5,11 +5,16 @@ declare(strict_types=1);
 namespace App\Modules\Doctors\Support;
 
 use App\Core\Notify\NotificationLink;
+use App\Core\Time\DateFormat;
+use App\Core\Time\DhakaTime;
+use App\Modules\Doctors\Models\DutyShift;
 use Illuminate\Support\Facades\DB;
 
 /** Something of this module needs a pair of eyes: one notice in the app to every active operations and admin login. */
 final class OperationsNotices
 {
+    private const string SEAT_EMPTY = 'staff.duty_seat_empty';
+
     private const string NOT_ERASED = 'staff.doctor_application_not_erased';
 
     private const string FILES_LEFT = 'accounts.erased_files_left';
@@ -40,14 +45,22 @@ final class OperationsNotices
         self::send(self::FILES_LEFT);
     }
 
-    private static function send(string $key, ?NotificationLink $link = null): void
+    /** This published shift has nobody who can work for a seat (EmptySeats): its day and time only, never who or why. */
+    public static function seatEmpty(DutyShift $shift): void
+    {
+        $from = DhakaTime::toDhaka($shift->starts_at);
+        self::send(self::SEAT_EMPTY, values: ['date' => DateFormat::date($from), 'time' => DateFormat::time($from)]);
+    }
+
+    /** @param  array<string, string>  $values */
+    private static function send(string $key, ?NotificationLink $link = null, array $values = []): void
     {
         $staff = DB::table('users as u')->where('u.account_kind', 'staff')->where('u.status', 'active')
             ->whereExists(fn ($held) => $held->selectRaw('1')->from('user_roles as ur')->join('roles as r', 'r.id', '=', 'ur.role_id')
                 ->whereColumn('ur.user_id', 'u.id')->whereNull('ur.revoked_at')->whereIn('r.code', ['OPS', 'ADM']))
             ->orderBy('u.id')->pluck('u.id');
         foreach ($staff as $userId) {
-            DoctorNotices::sendAfterCommit((string) $userId, $key, link: $link);
+            DoctorNotices::sendAfterCommit((string) $userId, $key, $values, $link);
         }
     }
 }

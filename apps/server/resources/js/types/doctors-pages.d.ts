@@ -607,6 +607,9 @@ export type SwapDecisionRow = {
     decideUrl: string | null;
 };
 
+/** Why the doctor of a seat cannot work: the seat counts as empty. For operations only. */
+export type SeatProblem = 'not_approved' | 'credentials_end' | 'login_locked';
+
 /** One seat as a planner sees it. */
 export type ShiftSeat = {
     memberId: string;
@@ -614,6 +617,8 @@ export type ShiftSeat = {
     role: ShiftRole;
     /** DELETE with the version; null when the reader may not take this doctor off. */
     removeUrl: string | null;
+    /** Sent on AD-14 only; a supervisor is never told. */
+    cannotWork?: SeatProblem | null;
 };
 
 /** A shift the reader supervises (decision 42: only its duty doctors, never its times). */
@@ -1067,7 +1072,13 @@ export type DoctorDutyTab = {
     /** The hash of the active roles, sent back as `expected`. */
     rolesVersion: string;
     /** Live shifts that have not ended, soonest first. */
-    shifts: { shift: ShiftFacts; role: ShiftRole }[];
+    shifts: {
+        shift: ShiftFacts;
+        role: ShiftRole;
+        cannotWork?: SeatProblem | null;
+        /** The roles nobody on this shift can fill now. */
+        lacks?: ShiftRole[];
+    }[];
     /** PUT { roles, expected, reason }; null without `foundation.roles.manage`, unless approved, or on oneself. */
     saveRoles: StaffWrite | null;
 };

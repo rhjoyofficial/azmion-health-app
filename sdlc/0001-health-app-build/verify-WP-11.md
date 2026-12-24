@@ -124,6 +124,46 @@ On `dorodi_test_wp11_k1` alone, functions dropped first.
 | Architecture | N-j12-arch | `90 passed (1693 assertions)` |
 | Sample, first half | N-j12-samA2 | `1 failed, 12 passed (343 assertions)`: see "Faults and open points" |
 
+## Repairs after review R4 of the duty part (24 Dec 2026)
+
+Each repair has its test first, seen red for the reason named, in a commit of tests only.
+
+| Finding | What was repaired |
+|---|---|
+| M1 | A suspension, an ended registration and "mark as left" put a doctor off duty the same way as the own switch does: audit row `duty_status.changed` and, after the commit, `DutyStatusChanged` (`Support/DutyMove`). |
+| M2, L1 | A seat whose doctor cannot work counts as empty on AD-14 and on the duty tab of AD-12, in words and with a mark. Operations get one notice for one event (`staff.duty_seat_empty`), also when a supervisor takes the last duty doctor off. Two doctors of one shift stopped at the same moment: told once, by a race test at both levels. |
+| L4, L6 | Words only: the comment of `SeatRules`, and the answers 429, 409 and 422 in `openapi.yaml`. |
+| L7 | It was possible: a planner approved a swap that gave the seat to the same person's doctor login. Now 403 `own_record` for yes and for no, on both sides, and no button. |
+| Lead, after L7 | A planner cannot go around that rule by adding themselves: 403 `own_record` while a request is open on the shift, seen also when it is made at the same moment (race test at both levels). Without an open request planners may step in, with a reason and an audit row (plan, decision 45). |
+| Security review, after L7 | The other side: a planner cannot end their own seat while the request for that seat is open, neither by taking themselves off nor by naming another supervisor: 403 `own_record`, the request stays open. Withdrawn first, or done by another planner, it is allowed. |
+| L8 | A seat that has ended holds the doctor no longer: other shifts, own free times and "mark as left" pass it by, in the code and in the triggers of 011040. |
+| L9 | `no-store` on the roster, the own shifts, the swaps and the two addresses of the app (`auth-page`). |
+| Website review | A doctor whose sign-in is locked or closed is out of every public read until it is unlocked (`ListedDoctors`). |
+
+Migration 011040 was changed in place, because WP-11 is on no server: a database that ran it before 24 Dec 2026 is made again, not migrated.
+
+**Moved to WP-33 (cut line, item 4).** Two addresses of decision 46 are not built: `/api/v1/doctor/me/credentials` and `/api/v1/doctor/me/consents`, GET and POST of each. No doctor app exists yet that could call them. The consents must come before the app gets the duty switch: after a new text of the doctors' consent, `POST /api/v1/duty/status` answers 422 `doctor_consent_required`, and the only place that takes the yes today is the web page `/console/consent/doctor`. The consent address of Accounts cannot stand in: it lets in the patient app only and writes the consents of a person, not of a doctor.
+
+Known and left as it is:
+
+| Point | Why |
+|---|---|
+| L2: copying a closed week brings back a doctor who was taken off half way | Nothing in the row tells such a seat from one whose doctor went off early; it needs a column of its own. The copy is a draft, and the planner reads it before it is published. |
+| L3: a swap request that is still open when the shift starts ends without a notice | The words of "closed" say that nothing is to be done, which is wrong for a doctor who still has the shift, and at the start it is too late to help. A warning some hours before is a decision of its own. |
+| L5: one small read of the version for each shift and each request on a page | Bounded by the week and stated by `RosterRoutesTest`; `ETag::of` has no form for many rows. |
+| A login that is locked empties a seat on the pages, but sends no notice | The lock is an Action of Foundation, which knows no roster; the event would have to be added there. |
+
+Runs of 24 Dec 2026, chosen files only; the whole suite is for GitHub:
+
+- After M1 and L8: 605 passed (2574 assertions).
+- M2 and L1, before the code of the later groups: 319 passed; the 17 that failed were the red tests of L7, L9 and the locked sign-in.
+- L7, L9, L4, L6 and the locked sign-in with their neighbours, the route, contract, index and architecture tests: 708 passed, 1 failed (4399 assertions). The one was a fault of the test: it expected a 2xx where a web form answers 303. Repaired, and green in the next run.
+- The race of two last duty doctors and the planner who adds themselves, with the race files of the roster, the swap, roster and console tests, the reviews of doctors and the architecture tests: 837 passed (5383 assertions). Both rules taken out first: 9 failed, for the reason named.
+- The planner's own seat that goes, with the swap, roster, console, own-seat and race files and the architecture tests: 382 passed (3121 assertions). The rule taken out first: 5 failed, 303 instead of 403.
+- Pages: 222 unit tests passed and 1 red test of L7; after its code the roster pages and the words 135 passed. Types, lint and format clean.
+- Pint and Larastan clean on the Doctors module.
+- The public list read with 20,000 doctors, 2,000 of them listed: still through `doctors_bookable_index`, 10 ms instead of 3.5 ms, because it now reads the sign-ins too; one doctor by id stays below 0.1 ms.
+
 ## Faults and open points
 
 No fault of the program was found in this round. Found in the tests and the papers:
