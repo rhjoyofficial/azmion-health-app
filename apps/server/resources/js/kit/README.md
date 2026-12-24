@@ -50,7 +50,7 @@ Shared base of WP-08 and WP-09 (plan-WP-09 decision 53, plan-WP-08 decision 8). 
 Plan-WP-18 decision 21: a search word can name an illness, so it is never in the address, the history state, the browser storage or an error. `useListVisit` and `useCursorList` (`kit/data/use-list.ts`) send it as the one header they know, `X-Dorodi-Search`; there is no option for any other header, and a list that does not ask for it behaves as before. What a page does:
 
 - `const list = useListVisit(prop, allowed, data, { search: true })` and, for a cursor list, `useCursorList(prop, data, allowed, { search: list.shownWord })`.
-- The box shows `list.word` (it changes after Back, so a box with its own text follows it, as `SearchFilter` in `filter-bar.tsx` does) and calls `list.search(text)`. An emptied box sends no header. `list.searchError` holds the server's words about it (`errors.search`).
+- The box shows `list.word` (it changes after Back, so a box with its own text follows it, as `SearchFilter` in `filter-bar.tsx` does) and calls `list.search(text)`; `list.search('', { filters: { kind: null } })` empties the box and the filters with one request. An emptied box sends no header. `list.searchError` holds the server's words about it (`errors.search`).
 - Every filter, "Load more", `retry` and Back sends the word again. After Back the list is always asked once more: the history keeps the rows of a search but not its word, so without that an empty box could stand over found rows.
 - A reload, and opening the list by a link, start with an empty box and the whole list.
 - The word belongs to the signed-in person (`auth.user.id`): the first page of somebody else, or of nobody, ends every remembered word, also without a page load. Two adults can share one phone.
