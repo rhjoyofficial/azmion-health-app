@@ -34,6 +34,7 @@ use Illuminate\Support\Str;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\ReviewFixtures;
 use Tests\Support\RosterFixtures;
+use Tests\Support\SwapFixtures;
 
 /*
  * The races of the duty roster (plan-WP-11, Proof, numbers 8 to 12, 17, 18, 21 to 26, and two of our own) with the REAL
@@ -421,6 +422,22 @@ it('the two last duty doctors of a shift go at the same moment: operations are t
     expect($answer)->toBe(['waited' => true, 'value' => null, 'error' => null])
         ->and(wp11e1r_on(fn (): int => DB::table('notifications')->where('user_id', $this->ops->id)->where('template_key', 'staff.duty_seat_empty')->count()))->toBe(1);
 })->with(WP11E1R_LEVELS)->with(['both suspended' => false, 'one suspended, one taken off by the supervisor' => true]);
+
+it('a planner adds themselves while a colleague asks to give the seat up: the request is seen', function (string $level): void {
+    $self = wp11e1r_committed(function (): Doctor {
+        ReviewFixtures::templates('staff.shift_swap_waiting');
+        $self = RosterFixtures::doctor(['DUT'], 'Planner');
+        DB::update("UPDATE users SET phone_hash = sha256('one person'), phone_enc = 'x' WHERE id IN (?, ?)", [$this->ops->id, $self->user_id]);
+
+        return $self;
+    });
+    $version = wp11e1r_version($this->shift);
+    $answer = wp11e1r_race($level, fn () => SwapFixtures::ask($this->shift, $this->duty),
+        fn () => app(AddShiftMember::class)->handle($this->ops, $this->shift, $self->id, MemberRole::DutyDoctor, $version, 'I step in'));
+
+    expect($answer)->toBe(['waited' => true, 'value' => null, 'error' => 'own_record'])
+        ->and(wp11e1r_seat($this->shift, $self))->toBeNull();
+})->with(WP11E1R_LEVELS);
 
 it('two copies of one week at the same time: every shift once', function (string $level): void {
     $copy = fn (): int => app(CopyRosterWeek::class)->handle($this->ops, '2027-01-11', '2027-01-18', 'Same again')['made'];
