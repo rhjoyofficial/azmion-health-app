@@ -34,7 +34,7 @@
 |---|---|---|
 | plan-WP-13 l.223, l.730 | discounts go between the lines of `PriceLines`; extend P2 and P6 with 5100, 5105, 5130 and the token book; put aside like the wallet; "the fraction of a refund stands on the refund row" | 1 to 4. The last one is not followed: one row in `perk_returns` (5) |
 | plan-WP-12 l.54 | coupons, tokens, tier on the price step | 14a |
-| plan-WP-15 l.368 | no gift, point or discount for a review; no key in WP-14 may name one | test on the list of token sources |
+| plan-WP-15 l.403 (origin/plan/wp-15 17bea0aa) | no gift, point or discount for a review; no key in WP-14 may name one | test on the list of token sources |
 | plan-WP-11 l.614, l.617 | coupons and free consult offers | 14a; a free consult is a coupon of 100 percent |
 | plan-WP-09 l.349 | perk tiers, customer types, coupons, token value, loyalty pages; reuse `SettingEditor`, `SettingConfirmDialog` | 14a, 14b |
 | plan-WP-05 l.65, l.95, l.260, l.363, l.367, l.377 | device rule, settings check, first to end is spent first, upper bound on earned tokens, a paid basket gives its coupon back, corrections make a new lot | 7, 2, 6, 5, 9 |
