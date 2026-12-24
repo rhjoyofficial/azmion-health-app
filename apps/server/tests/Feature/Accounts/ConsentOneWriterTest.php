@@ -99,7 +99,7 @@ it('has one class that writes a consent row', function (): void {
     $writers = [];
     foreach (SourceScan::serverFiles(['app'], []) as $file) {
         $code = (string) file_get_contents($file);
-        if (preg_match("/new ConsentRecord\\b|ConsentRecord::(?:query\\(\\)->)?(?:create|insert|forceCreate)|table\\('consent_records'\\)\\s*->insert/", $code) === 1) {
+        if (preg_match("/new ConsentRecord\\b|\\bConsentRecord::(?:query\\(\\)->)?(?:create|insert|forceCreate)|table\\('consent_records'\\)\\s*->insert/", $code) === 1) {
             $writers[] = basename($file, '.php');
         }
     }
