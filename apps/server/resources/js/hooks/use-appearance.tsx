@@ -90,12 +90,16 @@ export function initializeTheme(): void {
     }
 
     // Empty storage (cleared, a new profile): the cookie the server reads already holds the
-    // choice, so it wins and is copied into storage; Light only when neither has one (verifier
-    // round 4). The cookie value is allow-listed like on the server.
+    // choice, so it wins and is copied into storage (verifier round 4). The cookie value is
+    // allow-listed like on the server. Without a choice nothing is written, neither cookie nor
+    // storage: the page starts Light, and only the switch (updateAppearance) keeps something.
     if (!localStorage.getItem('appearance')) {
-        const fromCookie = getCookieAppearance() ?? 'light';
-        localStorage.setItem('appearance', fromCookie);
-        setCookie('appearance', fromCookie);
+        const fromCookie = getCookieAppearance();
+
+        if (fromCookie !== null) {
+            localStorage.setItem('appearance', fromCookie);
+            setCookie('appearance', fromCookie);
+        }
     }
 
     currentAppearance = getStoredAppearance();

@@ -62,23 +62,27 @@ describe('initializeTheme', () => {
         expect(document.documentElement).toHaveClass('dark');
     });
 
-    it('ignores a cookie outside the allow-list and starts Light', async () => {
+    it('takes a cookie outside the allow-list as no choice: Light, and nothing written', async () => {
         document.cookie = 'appearance=purple;path=/';
         const initializeTheme = await freshInitializeTheme();
 
         initializeTheme();
 
-        expect(localStorage.getItem('appearance')).toBe('light');
-        expect(cookieValue('appearance')).toBe('light');
+        expect(document.documentElement).not.toHaveClass('dark');
+        expect(document.documentElement.style.colorScheme).toBe('light');
+        expect(localStorage.getItem('appearance')).toBeNull();
+        expect(cookieValue('appearance')).toBe('purple');
     });
 
-    it('starts Light with neither cookie nor storage, and writes both', async () => {
+    it('starts Light without a choice, and writes neither cookie nor storage', async () => {
         const initializeTheme = await freshInitializeTheme();
 
         initializeTheme();
 
-        expect(localStorage.getItem('appearance')).toBe('light');
-        expect(cookieValue('appearance')).toBe('light');
+        expect(document.documentElement).not.toHaveClass('dark');
+        expect(document.documentElement.style.colorScheme).toBe('light');
+        expect(localStorage.getItem('appearance')).toBeNull();
+        expect(cookieValue('appearance')).toBeUndefined();
     });
 
     it('keeps a stored choice as it is', async () => {
