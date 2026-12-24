@@ -21,7 +21,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * AD-12, one doctor: the facts, the status card and the tabs, each asked with the reader's own keys (plan-WP-11 decision 23
- * and R9). The account card (decision 50) comes with the lead's round 3 and is null until then.
+ * and R9). The account card (decision 50) is made by AccountCard, never for the reader's own row.
  */
 final class DoctorPage
 {
@@ -71,7 +71,7 @@ final class DoctorPage
             'tab' => $open,
             ...DoctorTabs::props($request, $reader, $doctor, $open),
             'status' => $isOwn || ! $wasApproved || ! DoctorRows::staffHolds($reader, PermissionKeys::DOCTORS_SUSPEND) ? null : $this->status($reader, $doctor),
-            'account' => null,
+            'account' => $isOwn ? null : AccountCard::props($reader, $doctor->id),
             'actions' => ['back' => PublicUrl::to('/admin/doctors')],
         ];
     }

@@ -72,8 +72,8 @@ const SAMPLE_DATA_MENUS = [
     'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'settings-all', 'helplines', 'hospitals', 'security'],
     'ML' => ['home', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values', 'settings-all', 'helplines', 'hospitals', 'security'],
     'ADM' => [
-        'home', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'settings-all',
-        'roles', 'staff', 'staff-approvals', 'areas', 'helplines', 'hospitals', 'brand', 'security',
+        'home', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-rules', 'danger-signs',
+        'critical-values', 'pages', 'blog', 'settings-all', 'roles', 'staff', 'staff-approvals', 'areas', 'helplines', 'hospitals', 'brand', 'security',
     ],
     'APR' => ['home', 'settings-all', 'security'],
 ];

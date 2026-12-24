@@ -64,6 +64,8 @@ final class Doctor extends Model implements DeclaresAuditFields
             'erase_after' => AuditField::Clear,
             'retention_override_by' => AuditField::Clear,
             'duty_roles' => AuditField::Clear,
+            'old_phone_masked' => AuditField::Clear,
+            'new_phone_masked' => AuditField::Clear,
             'full_name' => AuditField::Personal,
             'sex' => AuditField::Personal,
             'contact_phone' => AuditField::Personal,

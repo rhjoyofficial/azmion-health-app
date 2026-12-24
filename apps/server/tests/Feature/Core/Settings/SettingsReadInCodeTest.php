@@ -35,7 +35,9 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // Group D reads consult.default_minutes and slots.keep_past_days: 182 to 180.
 // Group E1 reads shifts.max_hours and the three shift rates: 180 to 176.
 // WP-08 and WP-11 joined, counted from the list: 175.
-const SETTINGS_NOT_READ_YET_MAX = 171;
+// plan-WP-11 group B: the review page reads doctors.approval_checklist: 171 to 170.
+// plan-WP-11 decision 50: RecoveryPairRule reads doctors.account_recovery.second_admin_hours: 170 to 169.
+const SETTINGS_NOT_READ_YET_MAX = 169;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -50,7 +52,7 @@ const SETTINGS_NOT_READ_YET = [
     'calls.sms_fallback_seconds', 'calls.token_minutes', 'complaints.resolve_days',
     'consult.types', 'coverage.outside_text', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
-    'doctor_chat.fee_taka', 'doctors.approval_checklist',
+    'doctor_chat.fee_taka',
     'documents.invoice_purposes', 'documents.number_prefix', 'dues.allowed', 'dues.max_open_taka',
     'followup.report_window_days', 'fraud.max_accounts_per_device',
     'fraud.rewards_per_device_days', 'helper.doctor_finder', 'helper.general_info', 'helper.medicine_explainer',
@@ -95,7 +97,7 @@ const SETTINGS_NOT_READ_YET = [
     'rate_limits.invites', 'rate_limits.invite_sms', 'rate_limits.nid_save', 'rate_limits.patient_lookup',
     // plan-WP-11 decision 53: the 15 rows of the Doctors work, read by its later rounds.
     'rate_limits.doctor_registration',
-    'doctors.account_recovery.second_admin_hours', 'payments.fee.min_taka', 'payments.fee.max_taka',
+    'payments.fee.min_taka', 'payments.fee.max_taka',
 ];
 
 /**

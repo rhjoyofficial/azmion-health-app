@@ -40,6 +40,9 @@ const FIELDS = [
     'reapply_allowed_from',
     'erase_after',
     'duty_roles',
+    'old_phone_masked',
+    'new_phone_masked',
+    'paired_audit_id',
 ];
 
 export default function HistoryTab({ data }: DoctorTabProps<'history'>) {

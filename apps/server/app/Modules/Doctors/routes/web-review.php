@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Doctors\Http\Controllers\Review\CredentialFileController;
+use App\Modules\Doctors\Http\Controllers\Review\DoctorAccountController;
 use App\Modules\Doctors\Http\Controllers\Review\DoctorApplicationController;
 use App\Modules\Doctors\Http\Controllers\Review\DoctorController;
 use App\Modules\Doctors\Http\Controllers\Review\DocumentTypeController;
@@ -24,6 +25,8 @@ Route::prefix('admin')
         $approve = 'can:'.PermissionKeys::DOCTOR_CREDENTIALS_APPROVE;
         $types = 'can:'.PermissionKeys::SPECIALITIES_MANAGE;
         $files = 'can_any:'.PermissionKeys::DOCTOR_APPLICATIONS_DECIDE.','.PermissionKeys::DOCTOR_CREDENTIALS_APPROVE;
+        $phone = 'can:'.PermissionKeys::ROLES_MANAGE;
+        $reset = 'can:'.PermissionKeys::SECOND_STEP_RESET;
         $doctors = 'can_any:'.implode(',', DoctorAdminPolicy::OPENED_BY);
 
         Route::get('doctor-applications', [DoctorApplicationController::class, 'index'])->middleware([$decide, 'throttle:api'])->defaults('surface', 'admin')->name('doctor-applications.index');
@@ -44,6 +47,8 @@ Route::prefix('admin')
         Route::post('doctors/{doctor}/profile-change/decision', [DoctorController::class, 'profileChange'])->middleware([$decide, 'throttle:api'])->defaults('surface', 'admin')->name('doctors.profile-change.decide');
         Route::post('doctors/{doctor}/credentials/{credential}/decision', [DoctorController::class, 'credential'])->middleware([$approve, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('doctors.credentials.decide');
         Route::patch('doctors/{doctor}/credentials/{credential}/dates', [DoctorController::class, 'credentialDates'])->middleware([$approve, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('doctors.credentials.dates');
+        Route::post('doctors/{doctor}/phone', [DoctorAccountController::class, 'phone'])->middleware([$phone, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('doctors.phone');
+        Route::post('doctors/{doctor}/second-step/reset', [DoctorAccountController::class, 'resetSecondStep'])->middleware([$reset, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('doctors.second-step.reset');
 
         Route::get('doctor-document-types', [DocumentTypeController::class, 'index'])->middleware([$types, 'throttle:api'])->defaults('surface', 'admin')->name('doctor-document-types.index');
         Route::post('doctor-document-types', [DocumentTypeController::class, 'store'])->middleware([$types, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('doctor-document-types.store');

@@ -1,0 +1,31 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Doctors\Http\Controllers\Review;
+
+use App\Core\Http\ETag;
+use App\Modules\Doctors\Actions\Review\ChangeDoctorPhone;
+use App\Modules\Doctors\Actions\Review\ResetDoctorSecondStep;
+use App\Modules\Doctors\Http\Requests\Review\ChangeDoctorPhoneRequest;
+use App\Modules\Doctors\Http\Requests\Review\ResetDoctorSecondStepRequest;
+use App\Modules\Doctors\Http\Support\Review\ReviewAnswer;
+use Illuminate\Http\RedirectResponse;
+
+/** AD-12, the card "account": the login of a doctor who lost the SIM or the PIN (plan-WP-11 decision 50). */
+final class DoctorAccountController
+{
+    public function phone(ChangeDoctorPhoneRequest $request, string $doctor, ChangeDoctorPhone $change): RedirectResponse
+    {
+        $isPaired = $change->handle(ReviewAnswer::reader($request), $doctor, (string) $request->text('phone'), (string) $request->text('reason'), ETag::sent($request));
+
+        return ReviewAnswer::done("/admin/doctors/{$doctor}", $isPaired ? 'phone_changed_paired' : 'phone_changed');
+    }
+
+    public function resetSecondStep(ResetDoctorSecondStepRequest $request, string $doctor, ResetDoctorSecondStep $reset): RedirectResponse
+    {
+        $isPaired = $reset->handle(ReviewAnswer::reader($request), $doctor, (string) $request->text('reason'), ETag::sent($request));
+
+        return ReviewAnswer::done("/admin/doctors/{$doctor}", $isPaired ? 'second_step_reset_paired' : 'second_step_reset');
+    }
+}

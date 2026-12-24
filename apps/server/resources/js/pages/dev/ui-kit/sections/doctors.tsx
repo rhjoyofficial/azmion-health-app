@@ -14,7 +14,6 @@ import {
     sampleReview,
 } from '@/kit/doctors/review-fixtures';
 import { StatusSteps } from '@/kit/doctors/status-steps';
-import { buildPdf } from '@/kit/test/pdf-bytes';
 
 function Row({ title, children }: { title: string; children: ReactNode }) {
     return (
@@ -36,11 +35,7 @@ function SamplePdf() {
             variant="secondary"
             className="self-start"
             onClick={() =>
-                setUrl(
-                    URL.createObjectURL(
-                        new Blob([buildPdf({ pages: Array(3).fill(PAGE) })]),
-                    ),
-                )
+                setUrl(URL.createObjectURL(new Blob([samplePdf(3)])))
             }
         >
             Open a sample PDF
@@ -50,7 +45,31 @@ function SamplePdf() {
     );
 }
 
-const PAGE = 'BT /F 40 Tf 100 600 Td (Sample document) Tj ET';
+/** A small PDF with the same line on every page. */
+function samplePdf(pages: number): string {
+    const text = 'BT /F 40 Tf 100 600 Td (Sample document) Tj ET';
+    const numbers = Array.from({ length: pages }, (_, index) => index + 5);
+    const objects = [
+        '<< /Type /Catalog /Pages 2 0 R >>',
+        `<< /Type /Pages /Count ${pages} /Kids [${numbers.map((n) => `${n} 0 R`).join(' ')}] >>`,
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+        `<< /Length ${text.length} >>\nstream\n${text}\nendstream`,
+        ...numbers.map(
+            () =>
+                '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R /Resources << /Font << /F 3 0 R >> >> >>',
+        ),
+    ];
+    let file = '%PDF-1.7\n';
+    const places = objects.map((object, index) => {
+        const at = file.length;
+        file += `${index + 1} 0 obj\n${object}\nendobj\n`;
+
+        return `${String(at).padStart(10, '0')} 00000 n \n`;
+    });
+    const size = objects.length + 1;
+
+    return `${file}xref\n0 ${size}\n0000000000 65535 f \n${places.join('')}trailer\n<< /Size ${size} /Root 1 0 R >>\nstartxref\n${file.length}\n%%EOF\n`;
+}
 
 export default function DoctorsSection() {
     return (
