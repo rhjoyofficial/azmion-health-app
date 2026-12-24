@@ -27,6 +27,15 @@ final class ObjectPath
         return new self(Bucket::Vault, 'persons/'.self::id($personId).'/{yyyy}/{mm}/{fileId}', self::id($personId));
     }
 
+    /**
+     * persons/{personId}/pages/{yyyy}/{mm}/{fileId}: a page or a kept original PDF of an upload, written by the Vault module
+     * only (plan-WP-18 decision 9). Its sweep deletes files nobody names under this prefix, so no other module stores here.
+     */
+    public static function vaultPage(string $personId): self
+    {
+        return new self(Bucket::Vault, 'persons/'.self::id($personId).'/pages/{yyyy}/{mm}/{fileId}', self::id($personId));
+    }
+
     /** prescriptions/{prescriptionId}/v{n}/{fileId}.pdf */
     public static function prescription(string $prescriptionId, int $version): self
     {
