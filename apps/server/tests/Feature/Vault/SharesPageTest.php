@@ -51,6 +51,22 @@ it('shows one row for a doctor and an end, with every paper, who shared it and t
         ->and($props['backUrl'])->toBe("/app/people/{$this->person->id}/vault");
 });
 
+it('makes one card of the ends of one doctor that look the same, with the last of them, and two on both sides of a full minute', function (string $first, string $second, array $cards): void {
+    [$blood, $xray] = [sptPaper('Blood test'), sptPaper('X-ray')];
+    VaultFixtures::shareWithDoctor($blood, $this->doctorId, CarbonImmutable::parse($first));
+    VaultFixtures::shareWithDoctor($xray, $this->doctorId, CarbonImmutable::parse($second));
+
+    [$component, $props] = ShareFixtures::page($this->user, ShareFixtures::url($this->person));
+
+    expect(VaultPagesContract::mismatchesFor($component, $props, ownSide: true))->toBe([])
+        ->and(array_map(fn (array $row): array => [$row['endsAt'], array_column($row['papers'], 'title')], $props['live']))->toBe($cards)
+        // Every paper keeps its own stop and extend.
+        ->and(array_unique(array_merge(...array_map(fn (array $row): array => array_column($row['papers'], 'stopUrl'), $props['live']))))->toHaveCount(2);
+})->with([
+    'seconds apart in one minute' => ['2027-01-18T06:00:05Z', '2027-01-18T06:00:59Z', [['2027-01-18T06:00:59+00:00', ['Blood test', 'X-ray']]]],
+    'on both sides of a full minute' => ['2027-01-18T06:00:59Z', '2027-01-18T06:01:00Z', [['2027-01-18T06:00:59+00:00', ['Blood test']], ['2027-01-18T06:01:00+00:00', ['X-ray']]]],
+]);
+
 it('keeps what ended for 30 days: one row for what was shared and ended together, without the title of a deleted paper', function (): void {
     [$blood, $gone] = [sptPaper('Blood test'), sptPaper('HIV test')];
     ShareFixtures::share($this->user, $this->person, [$blood->id, $gone->id], $this->doctorId)->assertStatus(303);
