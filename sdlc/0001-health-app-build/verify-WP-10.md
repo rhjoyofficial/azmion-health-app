@@ -126,7 +126,7 @@ All of them passed. They ran before the repair 0fcf3ff1, which changes one switc
 
 | Measure | Page | Normal | Low data | Ceiling | Output |
 |---|---|---|---|---|---|
-| 1. scripts, words, styles, fonts | home, bn, 360 px | 479,535 | 217,043 | 680,000 and 430,000 | `evidence/wp-10/site-weight.json`; `js`: `Tests  1 passed (1)` |
+| 1. scripts, words, styles, fonts | home, bn, 360 px | 479,535 | 217,043 | 585,000 and 283,000 (until 25 Dec: 680,000 and 430,000) | `evidence/wp-10/site-weight.json`; `js`: `Tests  1 passed (1)` |
 | | video list | 508,513 | 246,021 | the same | |
 | | one video | 485,050 | 222,558 | the same | |
 | 2. HTML and pictures | `/bn` | 44,318 | 26,872 | low data at least 25 % less | `bytes` |

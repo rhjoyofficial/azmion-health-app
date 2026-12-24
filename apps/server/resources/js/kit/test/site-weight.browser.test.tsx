@@ -26,8 +26,11 @@ const START_CEILING = 220_000;
 const HOME_START_CEILING = 190_000;
 const START_FILES = 14;
 
-/** WP-06's own ceiling, not crossed; low data goes without the fonts. */
-const CEILING = { normal: 680_000, lowData: 430_000 };
+/**
+ * About 15 % over the heaviest of the three, the list of the videos: 508,513 and 246,021 on 24 Dec 2026. Low data goes
+ * without the fonts. The 680,000 of WP-06 were set on a build with the React of a developer.
+ */
+const CEILING = { normal: 585_000, lowData: 283_000 };
 
 const PAGES: Record<string, () => ReactElement> = {
     'website/home': () => <Home {...siteContentProps('bn').home} />,

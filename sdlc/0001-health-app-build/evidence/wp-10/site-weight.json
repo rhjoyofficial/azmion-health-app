@@ -1,7 +1,7 @@
 {
     "website/home lowData": {
         "transfer": 217043,
-        "ceiling": 430000,
+        "ceiling": 283000,
         "js": {
             "files": 14,
             "raw": 633198,
@@ -21,7 +21,7 @@
     },
     "website/videos lowData": {
         "transfer": 246021,
-        "ceiling": 430000,
+        "ceiling": 283000,
         "js": {
             "files": 19,
             "raw": 709274,
@@ -41,7 +41,7 @@
     },
     "website/video lowData": {
         "transfer": 222558,
-        "ceiling": 430000,
+        "ceiling": 283000,
         "js": {
             "files": 20,
             "raw": 641333,
@@ -61,7 +61,7 @@
     },
     "website/home normal": {
         "transfer": 479535,
-        "ceiling": 680000,
+        "ceiling": 585000,
         "js": {
             "files": 14,
             "raw": 633198,
@@ -88,7 +88,7 @@
     },
     "website/videos normal": {
         "transfer": 508513,
-        "ceiling": 680000,
+        "ceiling": 585000,
         "js": {
             "files": 19,
             "raw": 709274,
@@ -115,7 +115,7 @@
     },
     "website/video normal": {
         "transfer": 485050,
-        "ceiling": 680000,
+        "ceiling": 585000,
         "js": {
             "files": 20,
             "raw": 641333,
