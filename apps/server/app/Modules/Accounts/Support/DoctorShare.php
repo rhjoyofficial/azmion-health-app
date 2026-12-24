@@ -11,6 +11,9 @@ final readonly class DoctorShare
 {
     /**
      * @param  string  $id  the grant that DoctorShares::endOne() takes
+     * @param  string|null  $doctorTitle  "Dr.", "Prof. Dr." ...; null when there is none or the doctor is gone
+     * @param  string|null  $doctorName  without the title; null when the doctor is gone
+     * @param  string|null  $doctorNumber  the BMDC number, which tells two doctors of one name apart; null when the doctor is gone
      * @param  string|null  $itemId  null for a share that is not of one item
      * @param  string|null  $sharedByName  null when that person is gone
      * @param  CarbonImmutable  $startedAt  the first day, also of a share that was extended since
@@ -20,7 +23,9 @@ final readonly class DoctorShare
     public function __construct(
         public string $id,
         public string $doctorId,
+        public ?string $doctorTitle,
         public ?string $doctorName,
+        public ?string $doctorNumber,
         public string $scope,
         public ?string $itemId,
         public string $sharedByUserId,
