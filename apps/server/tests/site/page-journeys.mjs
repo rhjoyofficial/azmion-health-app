@@ -226,11 +226,9 @@ async function noCookie(page, site) {
         }
     }
     assert.deepEqual(setting, [], 'answers of the website that set a cookie');
-    // The page's own script writes down the theme it was sent (hooks/use-appearance.tsx); nothing else is kept.
+    // Nor does a script of the page write one, the theme included: a visitor without a choice has no cookie at all.
     assert.deepEqual(
-        (await page.context().cookies())
-            .map(({ name }) => name)
-            .filter((name) => name !== 'appearance'),
+        (await page.context().cookies()).map(({ name }) => name),
         [],
         'cookies kept',
     );
