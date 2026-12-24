@@ -78,7 +78,7 @@ const SPEC_COLUMN_DEPARTURES = [
     'health_videos' => [
         'is_public' => 'CR-19',
         'fail_code' => 'WP-23 7', 'has_speech' => 'WP-23 24', 'caption_file_id' => 'WP-23 24', 'public_allowed' => 'WP-23 24',
-        'source_removed_at' => 'WP-23 11', 'files_removed_at' => 'WP-23 26', 'person_shown_at' => 'WP-23 31',
+        'source_removed_at' => 'WP-23 11', 'files_removed_at' => 'WP-23 26', 'person_shown_at' => 'WP-23 31', 'person_shown_reason' => 'WP-23 31',
     ],
     // plan-WP-11: the application (decisions 7, 8, 11), the registration's end date and the floor under bookability (17, 23,
     // 24), a profile change that waits (47), the two account-recovery marks (50), the tombstone (58).

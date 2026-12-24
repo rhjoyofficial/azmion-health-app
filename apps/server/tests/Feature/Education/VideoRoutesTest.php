@@ -63,6 +63,7 @@ const VIDEO_ADMIN_ROUTES = [
     'GET admin/videos/review' => ['can:education.doctor_videos.decide', 'throttle:api'],
     'POST admin/videos/{video}/review' => ['can:education.doctor_videos.decide', 'throttle:api', Idempotency::class],
     'POST admin/videos/{video}/unpublish' => ['can:education.videos.moderate', 'throttle:api'],
+    'POST admin/videos/{video}/person-shown' => ['can:education.videos.moderate', 'throttle:api'],
     'POST admin/videos/{video}/publish-again' => ['can:education.videos.moderate', 'throttle:api'],
     'GET admin/videos/topics' => ['can:education.topics.manage', 'throttle:api'],
     'POST admin/videos/topics' => ['can:education.topics.manage', 'throttle:api'],
