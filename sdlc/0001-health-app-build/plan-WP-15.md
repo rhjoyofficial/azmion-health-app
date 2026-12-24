@@ -146,7 +146,7 @@ The full draft that was tried stands in `H:/WORK/AZMION/wp08-scratch/p15/repair.
 - NEW columns: `pot` (`code`, `urgent`, `normal`), `user_id`, `person_id`, `access_scope`, `notification_id` + `notification_at` (no FK, `notifications` is partitioned), `template_version`, `parts`, `attempts`, `due_at`, `valid_until`, `claimed_at`, `sent_at`, `delivered_at`, `reason`
 - Channel `push`; services `practice`, `web_push`, `fcm`, `apns`; each fits only its channel
 - States: `queued`, `waiting` (needs `due_at`), `sending` (needs `claimed_at`), `logged`, `sent`, `delivered` (with its time), `failed` and `skipped` (with a reason), `unknown`
-- `to_hash`, `to_masked` may be empty while a row waits (the number is read when it leaves, so a number changed in between is the right one); `body_enc` may be empty (codes, erased people)
+- `to_hash`, `to_masked` may be empty while a row waits (the number is read when it leaves, so a number changed in between is the right one), and always for push: such a row names the login and goes to all its live devices; `body_enc` may be empty (codes, erased people)
 - NEW trigger `message_logs_guard`: states move only as decision 2 says; receiver, channel, key and pot never change; address and text are fixed once the row was taken; `unknown` goes back to `queued` only for `urgent` and only once
 
 **015005, `notice_keys` and `sms_day_pots` (15a).** `notice_keys (key PK, created_at, keep_until)`: one row per thing that may happen once. `sms_day_pots (day, pot) PK, parts, messages, refused, told_at`.
@@ -190,7 +190,15 @@ The full draft that was tried stands in `H:/WORK/AZMION/wp08-scratch/p15/repair.
 
 ### Tried on a real database
 
-The trial of the draft on `dorodi_test_p15` is waiting for its turn on the PC; its result is written here in the next commit.
+Tried on 24 Dec on `dorodi_test_p15` (PostgreSQL 18.7, all 102 migrations of f0a44c75), with real rows and real commits: `guards.php`, answers in `trial2.txt`, both in `H:/WORK/AZMION/wp08-scratch/p15`. The database was dropped afterwards.
+
+- **As built today, 17 tries.** 11 were accepted, and among them are the holes this plan closes: one phone address on two logins; a complaint that changes its state without a line, ends without an answer, gets new words, or is handled by the person who filed it; two open chats of one person; stars for a consult that never took place. Refused today, but wrongly: the second parent's reminder, and the end of a six-year-old complaint through the retention job.
+- **With the draft, 57 tries, all as expected:** 19 accepted, 35 refused with the message of the right rule, 3 races.
+- **The three races, on two connections at READ COMMITTED:** two workers take one message (one gets it, the other waits and gets nothing); one event told twice (one key); two messages of two parts with room for one (one goes). The other races of this plan, and REPEATABLE READ, were not tried. They are tests of the build.
+- **Up, down, up again** gives the same shape each time. This was tried on tables without rows. Two things are not in the draft and were not tried: `app_versions.store_url` going away, and the PHP step that moves the words of old reviews.
+- **Indexes, with 150,000 messages:** "what is open" and "which message does this report mean" both use their index, each under 0.1 ms. The indexes for chats, complaints and reviews were not tried with many rows.
+
+**What the 28 SMS texts of today cost** (the published ones, filled with sample values): in Bangla 13 fit into one part, 8 need two, 7 need three. In English 22 need one, 6 need two. The long ones are about safety: phone number changes, the staff invitation, the reset of the second step. They are rare, but 15a shortens the seven texts of three parts where nothing important is lost.
 
 ### The way back
 
@@ -228,7 +236,7 @@ Start: 100 consults a day (spec/02 section 19). About 0.5 million notices and, w
    - `LogChannel` becomes the practice channel: allowed only in `local` and `testing`. Elsewhere, without a real service, the row ends as `skipped` with the reason `no_service`. Never "sent".
 2. **Sent once: take, send, write.** Three steps, and no database lock while the service is asked:
    - *Take:* `UPDATE message_logs SET status = 'sending' ... WHERE id = ? AND status IN ('queued','waiting')`, with all the questions of decisions 5 to 11 in the same short transaction. One worker wins; the other gets no row.
-   - *Send:* at most 5 seconds to connect, 15 in all; the job may run 40 seconds, the queue waits 90. The number of our row goes along as our reference, so the service can recognise a second try, if it knows how.
+   - *Send:* a push message goes to every live device of the login, and counts as sent when one service took it. At most 5 seconds to connect, 15 in all; the job may run 40 seconds, the queue waits 90. The number of our row goes along as our reference, so the service can recognise a second try, if it knows how.
    - *Write:* a clear "no" (wrong number, no credit, no connection made) is tried again after 30 seconds, 2 and 10 minutes, or ends as `failed`. **Silence after we sent it is `unknown`:** time over, connection broken, answer unreadable, error 5xx.
    - A worker that dies leaves `sending`. After 2 minutes the minute job asks the service by our reference, if the service can answer that. Else the row becomes `unknown`.
    - **`unknown` is not sent again.** One exception, held by the database: the pot `urgent`, once. A second "your doctor is calling" harms nobody; a missing one does.
@@ -242,7 +250,7 @@ Start: 100 consults a day (spec/02 section 19). About 0.5 million notices and, w
    - There are Bangla tables that pack 7 bit letters into an SMS (3GPP 23.038, Release 9). We do not count on them: whether phones and local services support them is not known.
 6. **Three pots, each with its own ceiling per day.** `sms.daily_parts` = codes 3,000, urgent 500, normal 2,000 parts (Dhaka day). One UPDATE with the ceiling in its WHERE takes the parts, so two workers cannot pass it together. One pot never takes from another: a reminder that loops cannot lock people out; an attack on the code page cannot silence "your doctor is calling".
    - Full: `normal` and `urgent` end as `skipped`, reason `day_limit`; the push message and the notice in the app still go. A code answers the page "please try later", as without a service today. Staff are told once a day per pot, at 80 % and at the end.
-   - **Per login:** at most 5 SMS in an hour and 12 in a day (`sms.per_person`), `normal` and `urgent` together. Codes have their own limits already (`rate_limits.otp_send`). A notice loop therefore stops after five, whatever the reason.
+   - **Per login:** at most 5 SMS in an hour and 12 in a day (`sms.per_person`), `normal` and `urgent` together. Codes have their own limits already (`rate_limits.otp_send`). A notice loop therefore stops after five, whatever the reason. Two workers at the same moment can make it six; that is accepted, the pot is exact.
    - The price is a setting in whole taka per 1,000 parts (`sms.price_per_1000_parts_taka`), because one part costs less than a taka. It is only used to show staff what the day and the month cost.
 7. **A message that could not be delivered is not forgotten.** For the notices marked "must arrive" in the table below (moved, cancelled by us, doctor cannot come, critical alert), `skipped`, `failed` and `unknown` open a task `undelivered` in the support inbox, one per notice. For a booking the office's call list of WP-12 shows it as well.
    - `valid_until`: a message that is too late is not sent (`skipped`, `too_late`). A reminder ends at the start of the consult, "your doctor is calling" after 2 minutes.
@@ -256,7 +264,7 @@ Start: 100 consults a day (spec/02 section 19). About 0.5 million notices and, w
    - Exceptions as built today: `security.` always goes; `accounts.` about a child goes to its parents.
    - `basis()` and not `allows()`: `allows()` writes the trail of the request and throws for a second person (its own comment), and one job run serves many people.
    - What stays: between this question and the service lie some seconds. Said openly, not solved.
-   - When an account is switched off or erased, `EndMessagesOf` sets its open rows to `skipped` in the same transaction. After an erasure the text and the login leave its rows; the masked number stays until its 30 days are over, as plan-08 decided.
+   - When an account is switched off or erased, `EndMessagesOf` sets its open rows to `skipped` in the same transaction. At an erasure the rows without a number are deleted; in the others the text and the login are emptied, and the masked number stays until its 30 days are over, as plan-08 decided.
 10. **What a text may say.** SMS, push and the subject and body of a mail use only these values: brand, date, time, minutes, a code, a link, a number of ours (`CMP-...`), a sum of money (mail and push only). **Not allowed there:** the doctor's name (a name leads to the speciality in one search), the speciality, the patient's name (it tells a shared phone whose consult it is), a medicine, a test, the title of a paper, words of a complaint or a chat.
     - The list stands in code per channel (`NoticeRules`), and publishing a text with another value is refused with the reason. In addition the editor refuses fixed words: every speciality name in both languages, every generic medicine name of our list, and a list of words such as "test", "result", "pregnan". It cannot know every word; a person reads it as well (decision 19).
     - `notifications.lock_screen_detail`: `generic` (default) sends "You have a new message"; `title_only` sends the title, which follows the same rules.
@@ -320,7 +328,7 @@ Start: 100 consults a day (spec/02 section 19). About 0.5 million notices and, w
     - A word list misses things ("he does not wake up" in a dialect). That is why the line is always there and the button 999 is on every page, not only after a hit.
     - If no list is published, nothing is compared; the health page turns red. A test writes all phrases of the sample list, in Bangla and in Bangla typed with English letters.
 23. **One work list for operations** (`support_tasks`, AD-18): care calls after a doctor's emergency action, call-backs, refund questions, critical alerts, undelivered messages, people who are locked out. `OpenSupportTask` with a source (`type`, `id`): the same source twice gives one task. Each has a time by which it is due; done or "not reached" needs a word about what happened; "not reached" makes the next try after 30 minutes, three times, then an admin sees it.
-    - **Call-back:** the person picks a time inside our hours, today or the next two days. The call shows our number only when `brand.support_phone` is set.
+    - **Call-back:** a thread of the kind `call_back` with its task (the thread is the source). The person picks a time inside our hours, today or the next two days. The call shows our number only when `brand.support_phone` is set.
     - Somebody who is locked out has no login to write from: they use the contact page. Staff never unlock an account because of a call; they lead to the ways of WP-07 and WP-08.
 24. **Critical alert (plan-18):** our listener on `CriticalAlertEscalated` opens a task (due in 15 minutes) and tells operations and the medical lead. The task shows no value and no name of the value: "please call", the name, the number. The clinical part is seen by the duty doctor only.
 25. **Kept for 5 years** (`retention.support.years`) after the end, then removed (decision 40).
@@ -582,7 +590,7 @@ Rules for every group: as in plan-WP-12 (red commit first, `slot.sh`, `Clock`, n
 | Pages in each state, phone width, keyboard, screen reader words, Bangla | `npx vp test run --project browser resources/js/pages/shared/notices` (and `patient/support`, `patient/complaints`, `admin/support`, `website`) |
 | Everything | `check.ps1`, by the lead |
 
-Existing tests that change, by the lead, each with its reason, all in `tests/Feature/Schema/SupportSchemaTest.php`: l.76 (one reminder per thing: now per login too), l.107 and l.118 (states and services of the message log), l.160 (topics, answer needed), l.211, l.237 and l.315 (cannot be deleted: now "only by retention"), l.323 and l.333 (tasks), l.355 to 383 (reviews need a closed consult). Also the pinned lists of settings, permissions and queues, and the tests that call `SmsSender` with a fake: the fake moves one step down to `SmsGateway`.
+Existing tests that change, by the lead, each with its reason, all in `tests/Feature/Schema/SupportSchemaTest.php`: l.76 (one reminder per thing: now per login too), l.107 and l.118 (states and services of the message log), l.160 (topics, answer needed), l.211, l.237 and l.315 (cannot be deleted: now "only by retention"), l.323 and l.333 (tasks), l.355 to 383 (reviews need a closed consult). Then `tests/Feature/Foundation/{DeviceSessionTest,PinResetTest}.php`, which write a push address without its hash and kind, and `tests/Schema/spec02-columns.json`. Also the pinned lists of settings, permissions and queues, and the tests that call `SmsSender` with a fake: the fake moves one step down to `SmsGateway`.
 
 ## Rollback
 
