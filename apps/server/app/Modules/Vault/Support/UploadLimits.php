@@ -26,7 +26,7 @@ final class UploadLimits
     /** A page with a side shorter than this, in px, shows nothing anybody can read. */
     public const int MIN_SIDE_PX = 200;
 
-    /** How long a page waits for its turn to be redrawn before the browser is told to come back. */
+    /** How long a page or an original PDF waits for its turn before the browser is told to come back. */
     public const int FUNNEL_WAIT_SECONDS = 5;
 
     /** The next smaller long side for a page that is still above its target: 0.8 of this one, and the floor as the last step. */

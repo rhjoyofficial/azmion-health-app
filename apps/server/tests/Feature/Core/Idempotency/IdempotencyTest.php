@@ -12,6 +12,7 @@ use App\Core\Time\TestClock;
 use App\Models\User;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
@@ -239,7 +240,7 @@ it('lets only the current owner complete or release a claim, by its lock token',
         ->and($keys->complete($second, 201, '{"run":2}'))->toBeTrue();
 
     $row = IdempotencyKey::query()->sole();
-    expect($row->response_body)->toBe(['run' => 2])
+    expect(Crypt::decryptString($row->response_body))->toBe('{"run":2}')
         ->and($row->lock_token)->toBeNull()
         ->and($row->locked_until)->toBeNull();
 });

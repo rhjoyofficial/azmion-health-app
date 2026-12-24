@@ -11,10 +11,12 @@ use App\Modules\Accounts\Models\Person;
 use App\Modules\Vault\Actions\Uploads\AddOriginalPdf;
 use App\Modules\Vault\Models\UploadSession;
 use App\Modules\Vault\Support\OneUploadAtATime;
+use App\Modules\Vault\Support\RedrawFunnel;
 use App\Modules\Vault\Support\UploadRefused;
 use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Sleep;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\CmsFixtures;
 use Tests\Support\ContentFixtures;
@@ -261,6 +263,50 @@ it('waits for no other upload of the same login', function (): void {
         fn () => pdfRefusal(fn () => keepPdf($this->owner, $this->session, UploadPdfs::report(1))));
 
     expect($refused?->reason)->toBe('one_upload_at_a_time');
+});
+
+/** The work, while every place of the funnel is taken by pictures of others. */
+function whileTheServerIsFull(Closure $work): mixed
+{
+    $funnel = app(RedrawFunnel::class);
+
+    return $funnel->run(fn () => $funnel->run($work));
+}
+
+it('is checked in the same funnel as the pictures: with no place free it is told to come back', function (): void {
+    Sleep::fake(syncWithCarbon: true);
+    expect(config('core.files.reencode_parallel'))->toBe(2);
+
+    $refused = whileTheServerIsFull(fn () => pdfRefusal(fn () => keepPdf($this->owner, $this->session, UploadPdfs::report(1))));
+
+    // Nothing is wrong with the file: no word in the audit log, and the same PDF is kept a moment later.
+    expect([$refused?->reason, $refused?->status, $refused?->retryAfter, $refused?->endsSession])->toBe(['busy_try_again', 503, 5, false])
+        ->and(StoredFile::query()->count())->toBe(0)
+        ->and(DB::table('audit_logs')->where('subject_id', $this->session->id)->count())->toBe(0)
+        ->and(keepPdf($this->owner, $this->session, UploadPdfs::report(1))->mime)->toBe('application/pdf');
+});
+
+it('takes no place for a file that is refused at a glance, or for a PDF that is kept already', function (): void {
+    $kept = keepPdf($this->owner, $this->session, UploadPdfs::report(1));
+    $next = pdfSession($this->owner, $this->person);
+    Sleep::fake(syncWithCarbon: true);
+
+    $answers = whileTheServerIsFull(fn (): array => [
+        pdfRefusal(fn () => keepPdf($this->owner, $next, CmsFixtures::jpeg()))?->why,
+        keepPdf($this->owner, $this->session, UploadPdfs::report(1))->id,
+    ]);
+
+    expect($answers)->toBe(['type', $kept->id]);
+    Sleep::assertNeverSlept();
+});
+
+it('gives its place back when the PDF is refused', function (): void {
+    Sleep::fake(syncWithCarbon: true);
+    foreach ([1, 2, 3] as $try) {
+        expect(pdfRefusal(fn () => keepPdf($this->owner, $this->session, UploadPdfs::withScript()))?->why)->toBe('active_content');
+    }
+
+    Sleep::assertNeverSlept();
 });
 
 it('refuses to run inside a transaction of the caller', function (): void {
