@@ -17,6 +17,35 @@
 | Speed of the doctor list | NOT proven, see "Not proven yet" |
 | Screens, Bangla, full gate, independent rounds | NOT proven, see "Not proven yet" |
 
+## The one table: every point, where it is proven, or open (UNFINISHED)
+
+Unfinished on 24 Dec 2026: the work was paused. Made on `wp/11-r4-rest`, from the joint branch `wp/11-r4-join` at 9cf84ceb. "Proven" means that the log named here was opened and its last line read. The `W12-*` runs are older than the repairs of review R4 and than the join with the PDF check; a run of the same parts on the joint branch was started and stopped before any part had ended, so it proves nothing yet.
+
+| Point | Proven where | State |
+|---|---|---|
+| Schema guards, indexes, foreign keys, row versions | `W12-schema` 544 passed | proven before the join; run again |
+| Races 1 to 40 at both levels | `W12-races` 316 passed; the red runs `W11-C-naive`, `W11-B-race-37-red`, `W11-B-race-40-red`, `W11-1C-race-naive-*`, `W11-E2-php-mutants1`, `W11-R3-red2-race` | proven before the join; run again |
+| Plan, free times, roster, swaps, jobs, notices, public list | `W12-doc1` 831 passed; after the repairs of R4 `r4d-race2` 837 and `r4d-own2` 382 passed (chosen files) | proven before the join; run again |
+| Sign-up, application, erasing, catalogue, privacy | `W12-doc2` 447 passed | proven before the join; run again |
+| Review, status, recovery, fees and offers | `W12-doc3` 597 passed | proven before the join; run again |
+| Journeys on the server side, menu, routes, pinned lists | `W12-lists` 249 passed | proven before the join; run again |
+| Sample | `W12-sample` 58 passed; the picture case is red on the join with the website (`N-j12-samA2`) | open there: look whether the website branch has repaired it |
+| Round trip of the 8 migrations | `W12-roundtrip`, two comparisons with exit 0 | proven; 011040 was changed in place after it, run again |
+| Architecture, static analysis, style, build | `W12-arch` 83 passed, `W12-stan`, `W12-pint-1` to `-3`, `W12-build` | proven before the join |
+| Failures in the lead's runs that this document did not tell | `N-j12`: `CrossSettingChecksTest` 1, `SiteFrameTest` and `SiteRoutesTest` 2 (website, later 153 passed), `AccountsOpenApiTest` and `ConsentOneWriterTest` 2, `StaffLookupsTest` 1; `N-j13`: `StaffLookupsTest` 1 | open: to be run again on the joint branch |
+| Fee pages, how they look at 390 and 1440, bn and en, light and night | `fees.browser.test.tsx`; its log `W11-D2-7` 20 passed | proven |
+| Fee pages, the steps by hand (offer, answer, set a price, the table) at 360 and 1440, bn and en | `fee-steps.browser.test.tsx`, written, NEVER RUN | open |
+| Every page of WP-11 at 360 wide with 130 % text | no test | open |
+| The list of doctors (AD-12) in a browser | no test | open |
+| Speed with 20,000 doctors | `speed-doctors.sh` is written for it, NEVER RUN, its database is not filled | open: needs a quiet PC |
+| Numbers of the plan against the code | read so far: 188 permission keys, 246 settings, 20 limiters in the pinned tests of the joint branch; the plan's table says 186, 242 with the shared base, 20 | open: find the reason of each difference, then correct the plan; routes not compared |
+| Look-up by phone number, unlock | with the builder of `wp/11-r4-signup` | open, not in this branch |
+| Browser walk over all groups | with another tester | open |
+| Screens beside the Figma frames | given out by the lead | open |
+| Bangla by a native reader | needs a person | open |
+| Full gate and CI | needs the pull request | open |
+| Independent rounds | the reviews R4 of duty, money, pages, PDF, sign-up and site exist; which of their findings are closed is not listed here yet | open |
+
 ## Runs on this branch (A)
 
 | What | Output file | Result line |
@@ -170,9 +199,9 @@ No fault of the program was found in this round. Found in the tests and the pape
 
 | Point | State |
 |---|---|
-| Nine assertions in seven committed files read stronger than they are: `->not->toContain('a', 'b')` passes as soon as one of the words is missing. Among them the phone numbers on the review pages, the reviewer's name in the copy of the data, and the two approval keys on a copied role. | Found by a mutant. The patch asks for each word by itself: `W12-DOC-lead.patch`, not committed, for the lead. Run with the patch: `4 failed, 111 passed (1608 assertions)` (`W12-lead-run`; the 4 are the reader's own masked number in the menu, no fault), and the privacy file again after a correction of the patch: `19 passed (245 assertions)` (`W12-lead-run-2`). |
+| Nine assertions in seven committed files read stronger than they are: `->not->toContain('a', 'b')` passes as soon as one of the words is missing. Among them the phone numbers on the review pages, the reviewer's name in the copy of the data, and the two approval keys on a copied role. | Found by a mutant. Repaired: the patch that asks for each word by itself is committed (422ce692). Run with the patch: `4 failed, 111 passed (1608 assertions)` (`W12-lead-run`; the 4 are the reader's own masked number in the menu, no fault), and the privacy file again after a correction of the patch: `19 passed (245 assertions)` (`W12-lead-run-2`). |
 | `Sample/DoctorsSampleTest`, "keeps a real picture in the vault for every document" | Green on this branch (`W12-sample`). Red on the join with the website (`N-j12-samA2`): 117 files too many. Their ids have the form that `FileStore` gives to files of the public bucket, so they are very likely the pictures of the website sample. The case should ask for the files of the vault only; to be repaired where the two meet. |
-| "Rollback" and "Round 3" of the plan name 7 migrations, there are 8 | For the lead: the plan's words. |
+| "Rollback" and "Round 3" of the plan name 7 migrations, there are 8 | "Rollback" says 8 now; "Layers touched" and "Size" still say seven. Open, with the other numbers of the plan. |
 | Finding a doctor by phone number | The plan has no route for it, only the rule that such a search is a POST. The event name `doctor.looked_up` has its words and its place in the history tab, and nothing writes it. Open: build it, or take the words out. |
 | A notice without its template is skipped in silence (`DoctorNotices`) | By design; `NoticeTemplatesTest` is what keeps the 38 texts complete. |
 | Staff save a weekly plan without the numbers of a preview | For the owner. The doctor sees before the save how many free times go and how many come; staff on the tab "Weekly schedule" of a doctor do not. The plan names the preview address for the console only (`POST /console/schedule/preview`), so nothing is missing against it. What staff change is safe: the save itself keeps every held and booked time and lists it. Open: give the tab the same preview, or leave it. |
