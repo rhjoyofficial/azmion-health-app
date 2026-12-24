@@ -269,6 +269,148 @@ describe('sending a paper', () => {
         expect(sent).toEqual(['POST open']);
     });
 
+    it.each([
+        ['a dead line', () => Promise.reject(new TypeError('offline')), true],
+        ['a fault of the server', () => json({}, 500), false],
+        [
+            'a person who is signed out',
+            () => json({ message: 'Unauthenticated.' }, 401),
+            false,
+        ],
+    ])(
+        'tells a dead line from an answer without words: %s',
+        async (_name, no, offline) => {
+            says = no;
+            const error = await broke(
+                new VaultUpload(OPEN).send(photos, options()),
+            );
+
+            expect(error).toMatchObject({ words: null, offline });
+        },
+    );
+
+    describe('a page number that has arrived stays as it is on the server, so a picture that may have arrived', () => {
+        const lost = (line: string) =>
+            line === 'POST pages 2'
+                ? Promise.reject(new TypeError('offline'))
+                : undefined;
+        const anew = [
+            'DELETE up1',
+            'POST open',
+            'POST pages 1',
+            'POST pages 2',
+            'POST pages 3',
+        ];
+        const again = async (upload: VaultUpload, paper: PaperToSend) => {
+            sent = [];
+            says = () => undefined;
+            const sending = upload.send(paper, options());
+            await vi.runAllTimersAsync();
+            await sending;
+        };
+
+        it.each([
+            ['is changed', [one, page('better'), three]],
+            ['changes its place', [one, three, two]],
+        ])('starts a new upload when it %s', async (_name, pages) => {
+            const upload = new VaultUpload(OPEN);
+            says = lost;
+            await broke(upload.send(photos, options()));
+            await again(upload, { ...photos, pages });
+
+            expect(sent).toEqual(anew);
+        });
+
+        it('starts a new upload when it is changed after a stop in the middle of its sending', async () => {
+            const stop = new AbortController();
+            const upload = new VaultUpload(OPEN);
+            says = (line) =>
+                line === 'POST pages 2'
+                    ? new Promise((_resolve, reject) =>
+                          stop.signal.addEventListener('abort', () =>
+                              reject(new DOMException('stop', 'AbortError')),
+                          ),
+                      )
+                    : undefined;
+            const sending = upload
+                .send(photos, { signal: stop.signal, onArrived: arrived })
+                .catch((error: unknown) => error);
+            await vi.advanceTimersByTimeAsync(0);
+            expect(sent.at(-1)).toBe('POST pages 2');
+            stop.abort();
+            await sending;
+            await again(upload, {
+                ...photos,
+                pages: [one, page('better'), three],
+            });
+
+            expect(sent).toEqual(anew);
+        });
+
+        it('goes on when nothing was changed, and sends no arrived page twice', async () => {
+            const upload = new VaultUpload(OPEN);
+            says = lost;
+            await broke(upload.send(photos, options()));
+            await again(upload, { ...photos, pages: [one, two, three] });
+
+            expect(sent).toEqual(['POST pages 2', 'POST pages 3']);
+        });
+
+        it('starts a new upload for another PDF, also when only the PDF itself was on its way', async () => {
+            const upload = new VaultUpload(OPEN);
+            says = (line) =>
+                line === 'POST original'
+                    ? Promise.reject(new TypeError('offline'))
+                    : undefined;
+            const sending = upload.send(pdf, options());
+            await vi.runAllTimersAsync();
+            await sending;
+
+            await again(upload, pdf);
+            expect(sent).toEqual(['POST original']);
+
+            await again(upload, { ...pdf, original: new Blob(['%PDF 2']) });
+            expect(sent).toEqual([...anew, 'POST original']);
+        });
+
+        it('is not locked out when giving the old upload up is lost too, and the old page is still being saved', async () => {
+            const upload = new VaultUpload(OPEN);
+            says = lost;
+            await broke(upload.send(photos, options()));
+
+            sent = [];
+            let busy = true;
+            says = (line) => {
+                if (line === 'DELETE up1') {
+                    return Promise.reject(new TypeError('offline'));
+                }
+
+                if (line === 'POST pages 1' && busy) {
+                    busy = false;
+
+                    return problem('one_upload_at_a_time', 429);
+                }
+
+                return undefined;
+            };
+            const sending = upload.send(
+                { ...photos, pages: [one, page('better'), three] },
+                options(),
+            );
+            await vi.runAllTimersAsync();
+
+            await expect(sending).resolves.toBe('up1');
+            expect(sent).toEqual([
+                'DELETE up1',
+                'POST open',
+                'POST pages 1',
+                'POST pages 1',
+                'POST pages 2',
+                'POST pages 3',
+            ]);
+        });
+    });
+
     it('stops at once when the person stops it, also between two tries', async () => {
         const stop = new AbortController();
         says = (line) =>

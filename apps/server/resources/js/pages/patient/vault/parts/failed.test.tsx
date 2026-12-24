@@ -25,7 +25,12 @@ import {
 } from 'vite-plus/test';
 import { signedIn, useBroughtIntoView } from '@/kit/test/accounts';
 import { renderKit } from '@/kit/test/render';
-import { doctorsFound, vaultPageStates } from '@/kit/test/vault-pages';
+import {
+    doctorsFound,
+    uploadOpened,
+    vaultPageStates,
+} from '@/kit/test/vault-pages';
+import VaultAdd from '../add';
 import VaultIndex from '../index';
 import VaultItem from '../item';
 import VaultShareNew from '../share-new';
@@ -38,6 +43,12 @@ vi.mock('@inertiajs/react', async (importOriginal) => {
 
     return { ...original, Head: () => null, usePage: () => currentTestPage() };
 });
+
+// No canvas in jsdom: a photo is ready as it is.
+vi.mock('./prepare', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('./prepare')>()),
+    preparePhoto: async (file: File) => file,
+}));
 
 type Answer = { status: number; data: string; headers: Record<string, string> };
 
@@ -73,6 +84,9 @@ const confirm = (name: string) =>
         within(screen.getByRole('alertdialog')).getByRole('button', { name }),
     );
 
+const adding = (
+    <VaultAdd {...vaultPageStates['patient/vault/add'].full.props} />
+);
 const paper = <VaultItem {...item.full.props} />;
 const hidden = <VaultItem {...item.hidden.props} />;
 const sharing = <VaultShares {...shares.full.props} />;
@@ -91,6 +105,32 @@ type Write = [
 ];
 
 const writes: Write[] = [
+    [
+        'add a paper',
+        adding,
+        async () => {
+            await userEvent.upload(
+                document.querySelector<HTMLInputElement>('input[type=file]')!,
+                new File(['x'], 'a.jpg', { type: 'image/jpeg' }),
+            );
+            await userEvent.type(
+                await screen.findByLabelText(/Name of the paper/),
+                'Blood test',
+            );
+            await userEvent.selectOptions(
+                screen.getByLabelText(/Kind of paper/),
+                'Report',
+            );
+            await userEvent.type(
+                screen.getByLabelText(/Date on the paper/),
+                '01/12/2026',
+            );
+            await press('Confirm and upload');
+        },
+        'We cannot say whether the paper was added',
+        /without a change: it is never added twice/,
+        'page',
+    ],
     [
         'stop one paper',
         sharing,
@@ -189,6 +229,13 @@ const writes: Write[] = [
     ],
 ];
 
+const answerTo = (url: string) =>
+    url.endsWith('/uploads')
+        ? uploadOpened
+        : url.endsWith('/pages')
+          ? { page: 1 }
+          : doctorsFound;
+
 beforeAll(() => {
     http.setClient({
         request: async (config) => {
@@ -222,19 +269,23 @@ beforeEach(() => {
     });
     vi.stubGlobal(
         'fetch',
-        vi.fn(() =>
+        vi.fn((url: string) =>
             Promise.resolve(
-                new Response(JSON.stringify(doctorsFound), {
+                new Response(JSON.stringify(answerTo(url)), {
                     headers: { 'Content-Type': 'application/json' },
                 }),
             ),
         ),
     );
+    // jsdom's own cannot read jsdom blobs; the preview only needs an address.
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:1');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
     signedIn({}, '/app/people/p1/vault');
 });
 
 afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
 });
 
