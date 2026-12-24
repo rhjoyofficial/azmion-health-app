@@ -6,9 +6,14 @@ namespace App\Modules\Vault;
 
 use App\Core\RuleSets\RuleSetService;
 use App\Core\Settings\SettingsService;
+use App\Modules\Vault\Contracts\ShareableDoctors;
+use App\Modules\Vault\Defaults\TableDoctorDirectory;
+use App\Modules\Vault\Models\VaultItem;
+use App\Modules\Vault\Policies\VaultItemPolicy;
 use App\Modules\Vault\RuleData\CriticalValueEntries;
 use App\Modules\Vault\Settings\ShareCustomMaxCoversPresets;
 use App\Modules\Vault\Settings\UploadTargetReadable;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 /** The Vault module (M07): the danger list's entry handler of WP-09, and the vault of WP-18. */
@@ -20,5 +25,13 @@ final class VaultServiceProvider extends ServiceProvider
         $this->app->tag([CriticalValueEntries::class], RuleSetService::ENTRY_HANDLERS);
 
         $this->app->tag([ShareCustomMaxCoversPresets::class, UploadTargetReadable::class], SettingsService::CROSS_CHECKS);
+
+        // bindIf: the module that owns the doctors binds its own answer, whichever provider comes first.
+        $this->app->bindIf(ShareableDoctors::class, TableDoctorDirectory::class);
+    }
+
+    public function boot(): void
+    {
+        Gate::policy(VaultItem::class, VaultItemPolicy::class);
     }
 }
