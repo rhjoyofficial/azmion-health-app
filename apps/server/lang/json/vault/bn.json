@@ -3,6 +3,7 @@
     "vault.form.kind": "এটি কী ধরনের কাগজ, বেছে নিন।",
     "vault.form.occurred_on": "কাগজে লেখা তারিখটি দিন: সত্যিকারের তারিখ, ভবিষ্যতের নয়, 1900 সালের আগেরও নয়।",
     "vault.form.page_count": "একটি কাগজে 1 থেকে {max}টি পাতা থাকতে পারে।",
+    "vault.form.page_no": "এই আপলোডে পাতা 1 থেকে {max} পর্যন্ত আছে।",
     "vault.form.original_bytes": "ফাইলটি সর্বোচ্চ {mb} MB হতে পারে।",
     "vault.toast.changed": "বদলটি সেভ হয়েছে।",
     "vault.toast.deleted": "কাগজটি মুছে ফেলা হয়েছে।"
