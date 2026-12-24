@@ -7,6 +7,7 @@ namespace App\Modules\Accounts\Http\Resources;
 use App\Modules\Accounts\Models\CaregiverLink;
 use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\ConsentAnswers;
 use App\Modules\Accounts\Support\PeopleLists;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -17,6 +18,8 @@ use Illuminate\Database\Eloquent\Collection;
  */
 final class ConsentResource
 {
+    public function __construct(private readonly ConsentAnswers $answers) {}
+
     /** @return array<string, mixed> one row of the app (spec/05 M02 `/me/consents`) */
     public function forApi(ConsentRecord $record): array
     {
@@ -31,10 +34,11 @@ final class ConsentResource
     {
         $records->loadMissing('document');
         $givers = $this->giverNames($records);
+        $notGiven = $this->answers->notGiven(array_values($records->map(fn (ConsentRecord $record): string => (string) $record->id)->all()));
         $caregivers = $this->caregiversOfLinks($records);
         $people = Person::query()->whereIn('id', $records->pluck('person_id')->unique()->values()->all())->pluck('display_name', 'id');
 
-        return array_values($records->map(function (ConsentRecord $record) use ($givers, $caregivers, $people): array {
+        return array_values($records->map(function (ConsentRecord $record) use ($givers, $caregivers, $people, $notGiven): array {
             $document = $record->document;
             $giver = $givers[$record->given_by_user_id] ?? null;
             // A spoken consent and a code consent are the person's own, whoever typed them in.
@@ -53,7 +57,7 @@ final class ConsentResource
                 'locale' => $document?->locale,
                 'purposes' => is_array($document?->purposes) ? array_values($document->purposes) : [],
                 'purpose' => $record->purpose,
-                'action' => $record->action,
+                'action' => isset($notGiven[$record->id]) ? 'not_given' : $record->action,
                 'method' => $record->method,
                 'context' => $record->context,
                 'given_by' => ['kind' => $kind, 'name' => (string) ($kind === 'self' ? $people[$record->person_id] ?? '' : $giver['name'] ?? '')],

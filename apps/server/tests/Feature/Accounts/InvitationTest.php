@@ -234,8 +234,8 @@ it('lets only the holder invite and cancel', function (string $who): void {
     }
     PeopleFixtures::web($user, stepUp: true);
 
-    PeopleFixtures::form('post', "/app/family/{$group->id}/invitations", invForm('01711000322'))->assertNotFound();
-    PeopleFixtures::form('delete', "/app/family/{$group->id}/invitations/{$row->id}")->assertNotFound();
+    PeopleFixtures::form('post', "/app/family/{$group->id}/invitations", invForm('01711000322'))->assertStatus(303)->assertSessionHasErrors('form');
+    PeopleFixtures::form('delete', "/app/family/{$group->id}/invitations/{$row->id}")->assertStatus(303)->assertSessionHasErrors('form');
     expect(AccountInvitation::query()->count())->toBe(1)->and($row->refresh()->status)->toBe('pending');
 })->with(['adult', 'stranger']);
 

@@ -621,6 +621,7 @@ const consents: ConsentsPageProps = {
     aiListening: false,
     requiredGiven: true,
     optionalGiven: true,
+    neverGiven: { required: false, optional: false },
     stepUp,
     problem: null,
     actions: {

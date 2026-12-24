@@ -99,7 +99,7 @@ it('brings no removed dependant back into the family while a deletion of them wa
     $request = soOff($child, AccessFixtures::staff(['OPS'], 'Ops One'), ['origin' => 'operations']);
     PeopleFixtures::web($holder);
 
-    PeopleFixtures::form('post', "/app/family/{$group->id}/dependants/{$child->id}/restore")->assertNotFound();
+    PeopleFixtures::form('post', "/app/family/{$group->id}/dependants/{$child->id}/restore")->assertStatus(303)->assertSessionHasErrors('form');
 
     expect($child->refresh()->deleted_at)->not->toBeNull()->and($request->refresh()->status)->toBe('switched_off');
 });

@@ -10,6 +10,7 @@
     "accounts_errors.consent_purpose_dropped": "A new version keeps every purpose the version before it has. You can add one, not remove one.",
     "accounts_errors.consent_required_for_person": "This person needs to accept the new terms first. Open their consent page.",
     "accounts_errors.consent_text_changed": "The text has changed. Open the page again, read the new text and tick it.",
+    "accounts_errors.list_changed": "This changed in the meantime. The list here is up to date.",
     "accounts_errors.consent_text_frozen": "This version is published or retired, so it can only be read. Make a new draft version to change the words.",
     "accounts_errors.consent_text_incomplete": "Write the title and the text in Bangla and in English first, each in its own words. Nothing was published.",
     "accounts_errors.consent_tick_required": "Tick the required box to go on.",

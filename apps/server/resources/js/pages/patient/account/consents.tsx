@@ -6,7 +6,6 @@
 // - Every consent row of the person, newest first, each with "Read the text".
 // A manager picks whose consent to see: each person has an own page (the URL names the person).
 import { Link } from '@inertiajs/react';
-import { Check, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { useAccountList } from '@/kit/accounts/account-list';
 import {
@@ -16,12 +15,15 @@ import {
     useAccountRun,
     useBusy,
 } from '@/kit/accounts/account-page';
-import { ConsentRow, ConsentTextDialog } from '@/kit/accounts/consent-row';
+import {
+    ConsentAnswerBadge,
+    ConsentRow,
+    ConsentTextDialog,
+} from '@/kit/accounts/consent-row';
 import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import { usePageErrors } from '@/kit/auth/code-step';
 import type { PendingAction } from '@/kit/auth/step-up-dialog';
-import { Badge } from '@/kit/display/badge';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { StateBlock } from '@/kit/feedback/state-block';
@@ -43,17 +45,16 @@ type Asking = {
     keep: string;
 };
 
-function StateBadge({ given }: { given: boolean }) {
-    const { t } = useI18n();
+/** What the person says now about one agreement: a no counts as withdrawn only after a yes. */
+function answerNow(
+    given: boolean,
+    never: boolean,
+): ConsentHistoryRow['action'] {
+    if (given) {
+        return 'given';
+    }
 
-    return (
-        <Badge
-            tone={given ? 'success' : 'warning'}
-            icon={given ? Check : Undo2}
-        >
-            {t(given ? 'accounts.consent.given' : 'accounts.consent.withdrawn')}
-        </Badge>
-    );
+    return never ? 'not_given' : 'withdrawn';
 }
 
 export default function Consents(props: ConsentsPageProps) {
@@ -163,7 +164,12 @@ export default function Consents(props: ConsentsPageProps) {
                         <p className="text-body text-text-primary">
                             {t('accounts.consent.document.signup_required')}
                         </p>
-                        <StateBadge given={props.requiredGiven} />
+                        <ConsentAnswerBadge
+                            answer={answerNow(
+                                props.requiredGiven,
+                                props.neverGiven.required,
+                            )}
+                        />
                         {props.actions.agree === null ? null : (
                             <Link
                                 href={props.actions.agree}
@@ -221,7 +227,12 @@ export default function Consents(props: ConsentsPageProps) {
                         <p className="text-body text-text-primary">
                             {t('accounts.consents.agreements.optional')}
                         </p>
-                        <StateBadge given={props.optionalGiven} />
+                        <ConsentAnswerBadge
+                            answer={answerNow(
+                                props.optionalGiven,
+                                props.neverGiven.optional,
+                            )}
+                        />
                         {props.actions.agreeOptional === null ? null : (
                             <Link
                                 href={props.actions.agreeOptional}

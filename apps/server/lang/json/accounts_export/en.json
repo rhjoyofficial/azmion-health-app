@@ -35,6 +35,7 @@
     "accounts_export.title": "My data",
     "accounts_export.value.action.given": "given",
     "accounts_export.value.action.withdrawn": "withdrawn",
+    "accounts_export.value.action.not_given": "not given",
     "accounts_export.value.by": "by",
     "accounts_export.value.condition.active": "active",
     "accounts_export.value.condition.resolved": "resolved",

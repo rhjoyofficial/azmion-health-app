@@ -32,6 +32,8 @@ final class InvitationTexts
 {
     public const string KEY = 'accounts.invitation_received';
 
+    public const string STOPPED = 'accounts.invitation_stopped';
+
     public function __construct(
         private readonly SmsSender $sms,
         private readonly TemplateRenderer $renderer,
@@ -65,6 +67,32 @@ final class InvitationTexts
             }
             if ($account !== null) {
                 AccountNotices::sendAfterCommit($account, self::KEY);
+            }
+        });
+    }
+
+    /**
+     * One more text to whoever had the first: the invitation was stopped. It names nobody. An invitation keeps its number
+     * only as a blind index, which cannot be read back, so this text goes to the account with that number; a number without
+     * an account gets none. It needs no limit of its own: at most one follows each text that `invite_sms` let through.
+     */
+    public function stoppedAfterCommit(string $invitationId): void
+    {
+        DB::afterCommit(function () use ($invitationId): void {
+            try {
+                $invitation = AccountInvitation::query()->whereKey($invitationId)->whereNotNull('sms_sent_at')->first();
+                $account = $invitation === null ? null : User::query()->where('phone_hash', Bytea::literal($invitation->phone_hash))
+                    ->where('account_kind', 'patient')->where('status', 'active')->first();
+                if ($account === null) {
+                    return;
+                }
+                $template = NotificationTemplate::query()->publishedFor(self::STOPPED, NotifyChannel::Sms, $account->locale)->firstOrFail();
+                $this->sms->send((string) $account->phone_enc, $this->renderer->render((string) $template->body, ['brand' => BrandTheme::for(Request::create('/'))->name($template->locale)]), self::STOPPED);
+            } catch (SmsUnavailable) {
+                // No gateway here, so the first text never went out either.
+            } catch (Throwable $e) {
+                // The move is stopped, whatever goes wrong with a gateway.
+                report($e);
             }
         });
     }

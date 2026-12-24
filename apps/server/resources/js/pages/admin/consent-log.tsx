@@ -28,6 +28,12 @@ import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard, AdminPage, useAdminRun } from '@/kit/layouts/admin-page';
 import type { ConsentLogPageProps, ConsentLogRow } from '@/types/admin-pages';
 
+const answerTone = {
+    given: 'success',
+    withdrawn: 'warning',
+    not_given: 'neutral',
+} as const;
+
 const REASON = { min: 10, max: 300 };
 
 type By = 'phone' | 'person';
@@ -258,7 +264,7 @@ export default function ConsentLog({
             header: t('accounts.admin.log.column.status'),
             priority: 2,
             cell: (row) => (
-                <Badge tone={row.action === 'given' ? 'success' : 'warning'}>
+                <Badge tone={answerTone[row.action]}>
                     {t(`accounts.admin.log.action.${row.action}`)}
                 </Badge>
             ),

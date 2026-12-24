@@ -74,8 +74,8 @@ it('moves the holder rights with it: the old holder may leave, the new one invit
     PeopleFixtures::web($holder, stepUp: true);
     PeopleFixtures::form('post', "/app/family/{$group->id}/holder", ['member_id' => $member->id])->assertSessionHasNoErrors();
 
-    PeopleFixtures::form('post', "/app/family/{$group->id}/invitations", ['phone' => '01711000321', 'confirmed' => true, 'relationship' => 'spouse'])->assertNotFound();
-    PeopleFixtures::form('post', "/app/family/{$group->id}/holder", ['member_id' => $member->id])->assertNotFound();
+    PeopleFixtures::form('post', "/app/family/{$group->id}/invitations", ['phone' => '01711000321', 'confirmed' => true, 'relationship' => 'spouse'])->assertStatus(303)->assertSessionHasErrors('form');
+    PeopleFixtures::form('post', "/app/family/{$group->id}/holder", ['member_id' => $member->id])->assertStatus(303)->assertSessionHasErrors('form');
     PeopleFixtures::form('delete', "/app/family/{$group->id}/members/".htrRow($group, $karim)->id)->assertStatus(303)->assertSessionHasNoErrors();
     PeopleFixtures::web($adult, stepUp: true);
     PeopleFixtures::form('post', "/app/family/{$group->id}/invitations", ['phone' => '01711000321', 'confirmed' => true, 'relationship' => 'spouse'])->assertStatus(303)->assertSessionHasNoErrors();
@@ -108,7 +108,7 @@ it('takes only a live adult of this group', function (string $target): void {
     };
     PeopleFixtures::web($holder, stepUp: true);
 
-    PeopleFixtures::form('post', "/app/family/{$group->id}/holder", ['member_id' => $id])->assertNotFound();
+    PeopleFixtures::form('post', "/app/family/{$group->id}/holder", ['member_id' => $id])->assertStatus(303)->assertSessionHasErrors('form');
 
     expect($group->refresh()->holder_user_id)->toBe($holder->id);
 })->with(['a dependant', 'an adult who left', 'a member of another family', 'themself', 'nobody']);
@@ -124,7 +124,7 @@ it('lets no adult take the family for themself', function (): void {
     [$group, $holder, , $adult, $member] = htrFamily();
     PeopleFixtures::web($adult, stepUp: true);
 
-    PeopleFixtures::form('post', "/app/family/{$group->id}/holder", ['member_id' => $member->id])->assertNotFound();
+    PeopleFixtures::form('post', "/app/family/{$group->id}/holder", ['member_id' => $member->id])->assertStatus(303)->assertSessionHasErrors('form');
 
     expect($group->refresh()->holder_user_id)->toBe($holder->id);
 });

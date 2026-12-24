@@ -18,6 +18,7 @@ use App\Modules\Accounts\Http\Requests\ConsentLogSearchRequest;
 use App\Modules\Accounts\Models\ConsentDocument;
 use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\ConsentAnswers;
 use App\Modules\Accounts\Support\ConsentLogReader;
 use App\Modules\Accounts\Support\StaffLookup;
 use App\Modules\Accounts\Support\StaffLookupPage;
@@ -45,7 +46,7 @@ final class ConsentLogController
 {
     private const string FORM = '/admin/consent-log';
 
-    public function __construct(private readonly StaffLookups $lookups, private readonly ConsentLogReader $reader) {}
+    public function __construct(private readonly StaffLookups $lookups, private readonly ConsentLogReader $reader, private readonly ConsentAnswers $answers) {}
 
     public function index(Request $request): Response
     {
@@ -112,10 +113,11 @@ final class ConsentLogController
         $givers = User::query()->whereIn('id', array_unique(array_map(fn (ConsentRecord $row): string => (string) $row->given_by_user_id, $page->data)))->get()->keyBy('id');
         $profiles = Person::query()->whereIn('user_id', $givers->keys()->all())->pluck('display_name', 'user_id');
         $names = app(AccountDisplayName::class);
+        $notGiven = $this->answers->notGiven(array_map(fn (ConsentRecord $row): string => (string) $row->id, $page->data));
 
         // A template type is not widened on return: state the element type.
         /** @var Paginated<array<string, mixed>> $rows */
-        $rows = new Paginated(array_map(function (ConsentRecord $row) use ($givers, $profiles, $names): array {
+        $rows = new Paginated(array_map(function (ConsentRecord $row) use ($givers, $profiles, $names, $notGiven): array {
             $giver = $givers->get($row->given_by_user_id);
             $name = trim((string) $profiles->get($row->given_by_user_id));
 
@@ -125,7 +127,7 @@ final class ConsentLogController
                 'version' => (int) $row->document?->version,
                 'locale' => (string) $row->document?->locale,
                 'purpose' => $row->purpose,
-                'action' => $row->action,
+                'action' => isset($notGiven[$row->id]) ? 'not_given' : $row->action,
                 'method' => $row->method,
                 'context' => $row->context,
                 'givenByName' => $name !== '' ? $name : ($giver === null ? '' : $names->for($giver)),

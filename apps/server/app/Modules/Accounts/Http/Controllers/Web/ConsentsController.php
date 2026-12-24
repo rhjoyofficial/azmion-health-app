@@ -18,6 +18,7 @@ use App\Modules\Accounts\Http\Requests\WithdrawConsentRequest;
 use App\Modules\Accounts\Models\ConsentDocument;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountPages;
+use App\Modules\Accounts\Support\ConsentAnswers;
 use App\Modules\Accounts\Support\ConsentHistory;
 use App\Modules\Accounts\Support\ConsentPages;
 use App\Modules\Accounts\Support\DueDependants;
@@ -36,7 +37,7 @@ final class ConsentsController
     private const int PEOPLE = 50;
 
     /** PA-96 Consent history (decision 28): the rows of one person, with what can be switched or withdrawn from here. */
-    public function index(Request $request, ConsentHistory $history, PeopleLists $lists, ConsentStatus $status, AiListeningStatus $listening): Response
+    public function index(Request $request, ConsentHistory $history, PeopleLists $lists, ConsentStatus $status, AiListeningStatus $listening, ConsentAnswers $answers): Response
     {
         $viewer = AccountPages::user($request);
         $person = BindPerson::person($request);
@@ -53,6 +54,7 @@ final class ConsentsController
             'aiListening' => $listening->allowed($person->id),
             'requiredGiven' => $required,
             'optionalGiven' => $optional,
+            'neverGiven' => $answers->neverGiven($person->id),
             'stepUp' => AccountPages::stepUp(),
             'problem' => AccountPages::problem($request),
             'actions' => [
