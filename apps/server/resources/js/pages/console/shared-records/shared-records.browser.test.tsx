@@ -270,7 +270,7 @@ async function picture(shot: Shot, name: string, width: number) {
     await userEvent.hover(document.querySelector('h1')!);
 
     if (!shot.name.startsWith('paper') || width < 1024) {
-        await shoot(`WP18-${name}.png`, width, 'wp-09');
+        await shoot(`WP18-${name}.png`, width, 'wp-18');
 
         return;
     }
@@ -279,7 +279,7 @@ async function picture(shot: Shot, name: string, width: number) {
         `WP18-${name}.png`,
         await page.screenshot({ base64: true, save: false }),
         'base64',
-        'wp-09',
+        'wp-18',
     );
 }
 
