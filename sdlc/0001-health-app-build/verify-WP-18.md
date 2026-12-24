@@ -1,0 +1,110 @@
+# Verify: WP-18 Vault (uploads, timeline, values, critical value alerts, sharing with a doctor)
+
+- Change folder: `sdlc/0001-health-app-build/`. Reads plan-WP-18.md.
+- This file is opened by step 0. It holds only what step 0 proves: the baselines that can be counted from files, and the names of WP-08 checked against the built code. Later steps add their blocks.
+- Branch read: `wp/18-step0`, cut from `wp/08-accounts` at **bab79119** (WP-08 finished, not merged; main is 5b574b5a and is inside the branch).
+- Date: 24 Dec 2026. Step 0 was done by reading and by `git grep`. No test was run, no container was started, no database was read.
+
+## Step 0: baselines
+
+Paths are under `apps/server/`. "Pinned" = the test that goes red when the number changes.
+
+| Baseline | Today | After 18a | After 18b | Where it was counted | Pinned in |
+|---|---|---|---|---|---|
+| Setting definitions | **230** | 236 (+6) | 244 (+8) | `database/data/settings-catalogue.php`, rows with `'key' =>` | `tests/Feature/Core/Settings/SettingCatalogueTest.php` lines 333, 334, 460, 699 |
+| Settings nobody reads yet | **177** (limit 177) | 175 | 174 | `SETTINGS_NOT_READ_YET` | `tests/Feature/Core/Settings/SettingsReadInCodeTest.php` line 31 |
+| Limiter names | **19** | 21 | 22 | `app/Core/Settings/Checks/RateLimitShape.php` lines 21 to 27 | the catalogue test |
+| Migrations | **94**, last `2026_12_22_003090_add_deletion_wait.php` | 95 | 97 | `database/migrations` | none found |
+| Permission rows | **186** (172 of the spec, 14 added) | 186 | 186 | `database/data/permission-matrix.php`, rows with `'spec_action' =>` | `tests/Feature/Foundation/PermissionCatalogueTest.php` lines 85, 107 |
+| Permission keys of the vault | **8** | 8 | 8 | the same file, lines 529 to 577 | the same |
+| Person-data map rows | **110** (53 built, 57 open; 6 open ones are the vault's) | 6 more built | no change | `database/data/person-data-map.php`, rows with `'implemented' =>`; the vault's are lines 123 to 128 | no fixed number (`PersonDataMapTest` counts for itself) |
+| Queues | **3**: `default`, `maintenance`, `reports` | 3 | 4 (`critical`) | `app/Core/Queues/QueueName.php` | `tests/Architecture/QueuesTest.php` (every named queue has a supervisor) |
+| Horizon supervisors | **3**: `supervisor-1` (`default`), `supervisor-maintenance`, `supervisor-reports` | 3 | 4 | `config/horizon.php` lines 201 to 241 | the same |
+| References to `files` | **18** foreign keys and 1 array column (`insurance_claims.document_file_ids`) | 21 (`vault_item_pages.file_id`, `original_file_id` twice) and 1 | the same | `database/migrations` | `FilesPointedAtTest` (to be built) |
+| Sample seed version | `wp09-1` | gains `wp18-1` | bumped again | `config/core.php` line 65 | `tests/Feature/Core/Sample/SampleCommandsTest.php` line 85; `tests/Feature/Sample/SampleDataTest.php` line 340 |
+| PHP test files | 429 | | | `git ls-files`, `*Test.php` under `tests` | none |
+| JS test files | 245, of them 15 browser files | | | `git ls-files`, `*.test.ts(x)` under `resources` | none |
+
+The numbers after 18a and 18b hold only if nothing else is merged in between.
+
+New limiter names, no clash with the 19: `upload_pages`, `vault_files` (18a), `vault_values` (18b). The 19: `otp_send`, `otp_verify`, `pin_verify`, `second_step`, `two_factor`, `api`, `public`, `qr_verify`, `booking_write`, `upload`, `ai_helper`, `hw_lookup`, `webhooks`, `exports`, `media`, `invites`, `invite_sms`, `nid_save`, `patient_lookup`.
+
+Who holds the vault keys that matter here (letters of the matrix): `vault.records.read` PAT, FAD, CG, DOC, DUT, HW (S) and SUP, ML (R); `vault.critical_alerts.acknowledge` DUT and SUP only.
+
+## Step 0: open for the lead
+
+- [ ] Test counts of main after WP-08 is merged: PHP, JS (jsdom), JS (Chromium). Not counted here: they need a run.
+- [ ] EXPLAIN: does the person index of `access_grants` serve "My shares", also with the shares that ended in the last 30 days? The index is there (`database/migrations/2026_12_12_000220_create_access_tables.php` line 22). Not run here: it needs a database.
+- [ ] After the merge: `git diff bab79119..main -- apps/server/app`, read over the files of the table below.
+- [ ] The points in plan-WP-18.md, "Step 0: for the lead".
+
+## Step 0: the names, one by one
+
+Every row was found with `git grep` and read. "As planned" = the name and the shape the plan was written with. "Other shape" = built, and the plan was corrected. Nothing on the list of step 0 is missing.
+
+`A/` = `app/Modules/Accounts/`. All paths under `apps/server/`.
+
+### The list of step 0
+
+| Piece | Verdict | Where | What the plan has to know |
+|---|---|---|---|
+| Privacy filter | other shape | `A/Support/PrivacyFilter.php` 41, 58, 71, 85; registered in `A/AccountsServiceProvider.php` 107 | the scope takes TWO arguments, `withoutHiddenFor($viewer, $personId)`, and comes last; `hiddenIds()`, `hides()`; it knows four tables (`A/Support/HiddenItemType.php` 18) and gives nothing on any other, `timeline_entries` included |
+| `HideItem` | as planned | `A/Actions/Access/HideItem.php` 42 | asks `manage`; holds family, then person (48); a rule that already stands comes back with no event (53) |
+| Its event | as planned, no actor | `A/Events/ItemHidden.php`; fired inside the transaction, `HideItem.php` 66 | `personId`, `itemType`, `itemId`, `hiddenFromUserId` (null = everyone); its twin is `ItemShown` |
+| `UnhideItem` | other shape | `A/Actions/Access/UnhideItem.php` 33 | asks a fresh step-up and the cool-off |
+| Its routes | as planned | `A/routes/web.php` 183, 184; `A/routes/api.php` 113, 114 | `app.people.hidden-items.store`, `.destroy` (the second with `step_up`); the API parameter is `{person}` |
+| `ErasureContext` | as planned | `app/Core/DataRights/ErasureContext.php` 11 | `run`, `personId`, `userId` |
+| `ErasureReport::files` | as planned | `app/Core/DataRights/ErasureReport.php` 48, 56 | `files(list): self`, `fileIds()` |
+| `DeleteErasedFilesJob` | as planned | `A/Jobs/DeleteErasedFilesJob.php` 29, 48; queued by `A/Support/Erasure/ErasedRecord.php` 63 | 100 files a job (30), queue `maintenance`, one `deletion_logs` row per file |
+| Loud refusal of the export | as planned | `A/Support/Export/ExportFile.php` 33, 67; job `A/Jobs/ExportDataJob.php` 53, 63 | refuses files, unknown keys, a name given twice |
+| Queue `reports`, worker, `retry_after` | as planned | `app/Core/Queues/QueueName.php`; `config/horizon.php` 232 to 241; `config/queue.php` 82 | connection `redis-reports`, timeout 300, `retry_after` 330; `A/Support/ExportJobs.php` 76 starts no running export twice |
+| `SectionPart` | other shape | `A/Support/Sections/SectionPart.php` 16 | a word in a line is `SectionPart::word(name)`, not an `@` word |
+| `SwitchedOffPeople::isOff` | as planned | `app/Core/People/Contracts/SwitchedOffPeople.php` 16; bound in `A/AccountsServiceProvider.php` 73 | Core default: nobody |
+| `SwitchedOff` (SQL text) | as planned | `A/Support/SwitchedOff.php` 26, 38, 49, 60, 69 | `openSql(alias)` covers removed, erased and switched off; `tests/Architecture/RulesTest.php` 365 refuses a filter written by hand |
+| `Families::managersOfId` | as planned | `A/Support/Families.php` 175 | also gives the own login of a switched-off person |
+| `PersonFacts::forDuty` | as planned | `A/Support/PersonFacts.php` 22; `A/Support/DutyFacts.php` | `name`, `birthDate`, `sex`, `phone`, `loginId` |
+| `PersonFacts::birthDate` | other shape | `A/Support/PersonFacts.php` 44 | the danger check uses this one, not `forDuty`; two lists of allowed files, `RulesTest.php` 417, both empty |
+| `AcceptDeletion` | as planned | `A/Actions/DataRights/AcceptDeletion.php` 61 | 409 `erasure_blocked` with a sentence, never the bare word |
+| `KeepAccount` | as planned | `A/Actions/DataRights/KeepAccount.php` 57 | at the sign-in gate, on a ticket |
+| `KeepDependant` | as planned | `A/Actions/DataRights/KeepDependant.php` 35 | by a manager |
+| `UndoDeletionAccept` | as planned | `A/Actions/DataRights/UndoDeletionAccept.php` 39 | by an admin, with a reason |
+| `RunDeletion` | as planned | `A/Actions/DataRights/RunDeletion.php` 38; caller `A/Jobs/EraseDuePersonJob.php` | calls `EraseAccount` or `EraseDependant` |
+| Column `stopped_by` | as planned | `database/migrations/2026_12_22_003090_add_deletion_wait.php` 56, 66 | any word of the shape; `open_critical_alert` is known already (`A/Support/StopReasons.php` 18) |
+| `ActingFor` | as planned | `tests/Support/ActingFor.php` 34, 54, 77 | `asCaregiver`, `asFamilyManager`, `assertAuditedActingFor` |
+| `LegalHolds` | as planned, no SQL twin | `A/Support/LegalHolds.php` 19, 39 | the twin for lists is WP-18's (plan-WP-08 Interfaces 21) |
+| `NestedIdTest` | other shape | `tests/Feature/Accounts/NestedIdTest.php` | cases written by hand; it does not scan all routes, so the vault adds its own cases |
+| `PolicyScopeTest` | as planned | `tests/Architecture/PolicyScopeTest.php` 44 | a new policy needs a row in `policyScopeRows()` |
+| `config/horizon.php` reads every named queue | yes | `config/horizon.php` 201 to 241 | proven by `tests/Architecture/QueuesTest.php` when it runs; here by reading: 3 names, 3 supervisors |
+
+### The other rows of "What stands today" and the assumptions
+
+| Piece | Verdict | Where | What the plan has to know |
+|---|---|---|---|
+| Vault tables and models | as planned | `app/Modules/Vault/Models` (6 models); migrations `2026_12_13_000800`, `000810` | still no Action, policy or route |
+| `FileStore` | as planned | `app/Core/Files/FileStore.php` 85, 125, 178, 200, 221, 296 | line numbers of the plan hold; new since: `servePublic()` 268, not for the vault |
+| `ImageReencoder` | as planned | `app/Core/Files/ImageReencoder.php` 51, 58, 79, 90 | constants as written |
+| `ObjectPath` | as planned; `vaultPage` not built | `app/Core/Files/ObjectPath.php` 25, 114 | the path of identity evidence is built (114) |
+| `PersonAccess` | as planned | `A/Support/PersonAccess.php` 118, 154, 160, 230, 309 | a live `doctor_share` answers `shared`; `doctors.status` is not read |
+| `Scope`, `PersonBasis`, `BindPerson`, `PersonGuard` | as planned | `A/Support/Scope.php` 21, 22; `A/Http/Middleware/BindPerson.php` 56, 64; `A/Support/PersonGuard.php` 32 | 13 scopes; sets the audit role `PAT`, `CG` or `FAD` |
+| `GrantAccess`, `RevokeAccess` | other shape | `A/Actions/Access/GrantAccess.php` 30; `A/Actions/Access/RevokeAccess.php` 24 | `RevokeAccess` takes the Accounts model: point 1 for the lead |
+| `SensitiveAction`, `PinResetCooloff` | as planned | `A/Support/SensitiveAction.php`; `app/Modules/Foundation/Support/PinResetCooloff.php` 25, 35 | `active()` and `endsAt()` |
+| `ExportBundle` | as planned | `app/Core/DataRights/ExportBundle.php` 22, 37 | `addFile` has no name yet |
+| `ZipWriter` | as planned | `A/Support/Export/ZipWriter.php` 16 | one string in memory; its head (12) says a large zip can reach a temp file |
+| `ErasureBlocker` | as planned | `app/Core/DataRights/ErasureBlocker.php` 15; tag `app/Core/DataRights/PersonDataRegistry.php` 20 | asked at the accept, before the last notice and at the end (`A/Support/DeletionChecks.php` 144) |
+| Map rows not built stop a deletion | not in the plan | `app/Core/DataRights/PersonDataMap.php` 20, 134 | point 2 for the lead (`files.owner_person_id`) |
+| Doctor shares in the export | not in the plan | `A/Support/Sections/CaregiverSection.php` 92 | point 3 for the lead (`not_in_copy`) |
+| Danger list handler | as planned | `app/Modules/Vault/RuleData/CriticalValueEntries.php` 50, 72, 158 | `allowed` is null today |
+| Settings | as planned, new lines | `database/data/settings-catalogue.php` 467, 557, 565, 573, 581, 589, 1233 | `uploads.allowed_types`, `uploads.max_original_mb` and `files.url_minutes` are read already |
+| Notifier | as planned | `app/Core/Notify/Notifier.php` 47; `app/Core/Notify/DeliverNotification.php` 42, 81 | no `queue` argument yet; names `default` itself; holds back text, push and e-mail for a switched-off person |
+| SMS | as planned | `app/Core/CoreServiceProvider.php` 184; `app/Core/Notify/Sms/SmsSender.php` 15 | no gateway; `available()` |
+| Access log | other shape | `app/Core/Audit/AccessLogger.php` 23; `app/Modules/Foundation/Http/Middleware/SetActiveRole.php` 41 | wants a model as subject: point 7 for the lead; the web role is set for every web route |
+| `BasePolicy` | as planned | `app/Core/Auth/BasePolicy.php` 62, 68, 74 | `hasConsultWith`, `hasShare`, `isEmergencyAccess` |
+| Poll header | as planned | `app/Modules/Foundation/Http/Middleware/IdleTimeout.php` 61 | `X-Dorodi-Poll` |
+| Health checks | as planned | `config/health.php`; `app/Core/Health/HealthCheck.php` 11 | 7 checks today |
+| Doctor directory | second contract exists | `app/Core/Directory/PublicDoctorDirectory.php` 65; default bound in `app/Core/CoreServiceProvider.php` 161 | point 4 for the lead |
+| Broadcast channels | as planned | `routes/channels.php` | none |
+| Kit `FileUpload`, `reduceImage` | as planned | `resources/js/kit/forms/file-upload.tsx`; `resources/js/kit/forms/reduce-image.ts` | as quoted in the plan |
+| A1 (built as plan-WP-08 decisions 18, 31, 33 say) | holds | rows above | |
+| A2 (names of the migrations) | holds | last is `2026_12_22_003090` | `2026_12_23_018000` sorts after it |
+| A3 (person index of `access_grants`) | the index exists | `database/migrations/2026_12_12_000220_create_access_tables.php` 22 | whether it is enough: EXPLAIN, open |
+| A4, A5, A6 (screens, sample values, shift kind) | not a question to the code | | stay as written |
