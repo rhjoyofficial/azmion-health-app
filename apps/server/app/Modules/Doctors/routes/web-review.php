@@ -40,6 +40,7 @@ Route::prefix('admin')
         Route::get('doctors/credential-files/{file}', [CredentialFileController::class, 'show'])->middleware([$files, 'throttle:api'])->defaults('surface', 'admin')->name('doctors.credential-file');
 
         Route::get('doctors', [DoctorController::class, 'index'])->middleware([$doctors, 'throttle:api'])->defaults('surface', 'admin')->name('doctors.index');
+        Route::post('doctors/find', [DoctorAccountController::class, 'find'])->middleware([$reset, 'throttle:patient_lookup'])->defaults('surface', 'admin')->name('doctors.find');
         Route::get('doctors/{doctor}', [DoctorController::class, 'show'])->middleware([$doctors, 'throttle:api'])->defaults('surface', 'admin')->name('doctors.show');
         Route::patch('doctors/{doctor}/status', [DoctorController::class, 'status'])->middleware([$suspend, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('doctors.status');
         Route::patch('doctors/{doctor}/identity', [DoctorController::class, 'identity'])->middleware([$decide, 'throttle:api'])->defaults('surface', 'admin')->name('doctors.identity');

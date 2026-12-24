@@ -30,8 +30,8 @@ final class HistoryTab implements DoctorTab
         'doctor.application_decided', 'doctor.application_retention_changed', 'doctor.profile_updated', 'doctor.profile_change_decided', 'doctor.bmdc_corrected',
     ];
 
-    /** The steps on the login itself: a changed number, a PIN reset, an unlock. */
-    private const array ACCOUNT = ['doctor.phone_changed', 'doctor.second_step_reset', 'doctor.login_unlocked'];
+    /** The steps on the login itself: a changed number, a PIN reset, an unlock, somebody who looked the login up by its number. */
+    private const array ACCOUNT = ['doctor.phone_changed', 'doctor.second_step_reset', 'doctor.login_unlocked', 'doctor.looked_up'];
 
     private const array DUTY = ['doctor.duty_roles_changed'];
 

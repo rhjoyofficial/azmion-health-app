@@ -856,8 +856,8 @@ export type DoctorApplicationPageProps = {
         startReview: string | null;
         /** POST { decision, checklist, credentials, reason? } with the version; null when it cannot be decided. */
         decide: StaffWrite | null;
-        /** POST { reason }; null without the key `foundation.second_step.reset`. */
-        resetSecondStep: StaffWrite | null;
+        /** The page of this person with the card `account`, which resets the PIN; null without a key of that card and on the own row. */
+        resetSecondStep: string | null;
         back: string;
     };
 };

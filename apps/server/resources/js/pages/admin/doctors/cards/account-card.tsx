@@ -8,13 +8,13 @@ import { phonePairProblem } from '@/kit/admin/staff-invite-form';
 import { RestOfErrors } from '@/kit/doctors/form-parts';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
-import { FormField } from '@/kit/forms/form-field';
-import { PhoneInput } from '@/kit/forms/phone-input';
 import { applyDigits } from '@/kit/i18n/format';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard, useAdminRun } from '@/kit/layouts/admin-page';
 import type { DoctorShowPageProps, StaffWrite } from '@/types/doctors-pages';
+import { NumberField, emptyPhone } from './number-field';
+import type { Phone } from './number-field';
 
 type AccountData = NonNullable<DoctorShowPageProps['account']>;
 
@@ -22,10 +22,6 @@ type Step = 'phone' | 'reset' | 'unlock';
 
 /** What is being done, and the version of the moment it was opened: what came later must be seen first. */
 type Open = { step: Step; write: StaffWrite; version: string };
-
-type Phone = { value: string | null; text: string };
-
-const emptyPhone: Phone = { value: null, text: '' };
 
 /** The words of each dialog, below `doctors_admin.account`. */
 const DIALOG: Record<Step, { title: string; body: string; button: string }> = {
@@ -252,40 +248,5 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
             <dt className="text-small text-text-secondary">{label}</dt>
             <dd className="text-body text-text-primary">{children}</dd>
         </div>
-    );
-}
-
-function NumberField({
-    label,
-    error,
-    disabled,
-    value,
-    onChange,
-}: {
-    label: string;
-    error?: string;
-    disabled: boolean;
-    value: Phone;
-    onChange: (phone: Phone) => void;
-}) {
-    return (
-        <FormField
-            label={label}
-            error={error}
-            required
-            disabled={disabled}
-            className="w-full max-w-72"
-        >
-            {(control) => (
-                <PhoneInput
-                    {...control}
-                    autoComplete="off"
-                    value={value.value}
-                    onValueChange={(result) =>
-                        onChange({ value: result.value, text: result.text })
-                    }
-                />
-            )}
-        </FormField>
     );
 }
