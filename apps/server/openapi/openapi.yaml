@@ -2161,22 +2161,20 @@ paths:
             security:
                 - bearer: []
             parameters:
-                - name: kind
+                - name: filter[kind]
                   in: query
                   schema:
                       {
                           type: string,
                           enum: [report, image, prescription, discharge, other],
                       }
-                - name: from
+                - name: filter[from]
                   in: query
                   schema: { type: string, format: date }
-                - name: to
+                - name: filter[to]
                   in: query
                   schema: { type: string, format: date }
-                - name: q
-                  in: query
-                  schema: { type: string, minLength: 2, maxLength: 60 }
+                - { $ref: '#/components/parameters/TitleSearch' }
                 - { $ref: '#/components/parameters/Limit' }
                 - { $ref: '#/components/parameters/Cursor' }
             responses:
@@ -2319,22 +2317,20 @@ paths:
                 - bearer: []
             parameters:
                 - { $ref: '#/components/parameters/Id' }
-                - name: kind
+                - name: filter[kind]
                   in: query
                   schema:
                       {
                           type: string,
                           enum: [report, image, prescription, discharge, other],
                       }
-                - name: from
+                - name: filter[from]
                   in: query
                   schema: { type: string, format: date }
-                - name: to
+                - name: filter[to]
                   in: query
                   schema: { type: string, format: date }
-                - name: q
-                  in: query
-                  schema: { type: string, minLength: 2, maxLength: 60 }
+                - { $ref: '#/components/parameters/TitleSearch' }
                 - { $ref: '#/components/parameters/Limit' }
                 - { $ref: '#/components/parameters/Cursor' }
             responses:
@@ -2889,6 +2885,14 @@ components:
             name: cursor
             in: query
             description: next_cursor of the page before.
+            schema:
+                type: string
+        TitleSearch:
+            name: X-Dorodi-Search
+            in: header
+            description: >
+                A word of the title, 2 to 60 characters, as percent-encoded UTF-8. A header and never the address,
+                because a title is health data and an address is kept in logs. Send it again with each next page.
             schema:
                 type: string
         TextLocale:

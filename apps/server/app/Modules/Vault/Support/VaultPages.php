@@ -34,7 +34,8 @@ final class VaultPages
     }
 
     /**
-     * Which buttons the page shows. Each Action asks for itself; this only hides what would be refused.
+     * What this reader may do, for whoever builds the props: never a prop itself. A page gets an address where there is a
+     * yes, and nothing where there is a no. Each Action asks for itself.
      *
      * @return array{upload: bool, change: bool, share: bool, original: bool, download: bool}
      */
