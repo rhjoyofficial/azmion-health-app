@@ -107,7 +107,7 @@ it('offers no doctor who is not approved, whose login is not active or who is no
     expect($found())->toBe(0)
         ->and(app(ShareableDoctors::class)->find($this->doctorId))->toBeNull();
 })->with([
-    'applied' => [fn () => ShareFixtures::named($this->doctorId, 'Farhana Haque', ['status' => 'applied', 'is_bookable' => false])],
+    'applied' => [fn () => ShareFixtures::named($this->doctorId, 'Farhana Haque', ['status' => 'applied', 'submitted_at' => $this->clock->now(), 'is_bookable' => false])],
     'suspended' => [fn () => ShareFixtures::named($this->doctorId, 'Farhana Haque', ['status' => 'suspended', 'is_bookable' => false])],
     'left' => [fn () => ShareFixtures::named($this->doctorId, 'Farhana Haque', ['status' => 'left', 'is_bookable' => false])],
     'a locked login' => [fn () => $this->doctor->forceFill(['status' => 'locked'])->save()],

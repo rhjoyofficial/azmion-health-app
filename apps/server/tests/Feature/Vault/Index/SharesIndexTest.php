@@ -48,7 +48,9 @@ function sixPlan(string $pattern, Closure $work): string
 function sixCopies(string $table, string $id, int $times, array $change): void
 {
     $values = implode(', ', array_map(fn (string $column, string $sql): string => "'{$column}', {$sql}", array_keys($change), $change));
-    DB::statement("INSERT INTO {$table} SELECT made.* FROM {$table} one, generate_series(1, {$times}) n,
+    // Without the columns the database works out by itself.
+    $columns = DB::table('information_schema.columns')->whereRaw('table_schema = current_schema()')->where('table_name', $table)->where('is_generated', 'NEVER')->pluck('column_name');
+    DB::statement("INSERT INTO {$table} ({$columns->implode(', ')}) SELECT {$columns->map(fn (string $column): string => "made.{$column}")->implode(', ')} FROM {$table} one, generate_series(1, {$times}) n,
         LATERAL jsonb_populate_record(one, jsonb_build_object({$values})) made WHERE one.id = ?", [$id]);
     DB::statement("ANALYZE {$table}");
 }
