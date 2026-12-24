@@ -365,7 +365,7 @@ describe('what each reader is told', () => {
 
         later(4);
         await userEvent.click(button);
-        expect(asked().only).toEqual(['own']);
+        expect(asked().only).toContain('own');
         const next = fresh(full);
         act(() =>
             asked().onSuccess?.({
@@ -420,6 +420,39 @@ describe('what each reader is told', () => {
 });
 
 describe('what the own side can do', () => {
+    // Another tab gave the paper a new name. The fresh link of the PDF brings a new version: with the old
+    // name beside it, a save would write the old name over the new one, and the server could not refuse it.
+    it('never sends an old name with a new version', async () => {
+        const { rerender } = renderKit(<VaultItem {...full} />);
+        later(4);
+        await press('Download the original PDF');
+
+        const now: VaultItemPageProps = {
+            ...full,
+            title: 'Blood test, March',
+            occurredOn: '2026-12-02',
+            own: {
+                ...full.own!,
+                change: { ...full.own!.change!, version: 'v-new' },
+            },
+        };
+        const answer = Object.fromEntries(
+            Object.entries(now).filter(([name]) =>
+                asked().only!.includes(name),
+            ),
+        );
+        rerender(<VaultItem {...full} {...answer} />);
+        await press('Change name, kind or date');
+        await press('Save');
+
+        expect(visit.mock.lastCall![1]?.data).toEqual({
+            title: 'Blood test, March',
+            kind: full.kind,
+            occurred_on: '2026-12-02',
+            version: 'v-new',
+        });
+    });
+
     it('opens the share form with this paper', () => {
         renderKit(<VaultItem {...full} />);
 

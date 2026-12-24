@@ -597,6 +597,117 @@ describe('a later end chosen on an old page', () => {
     );
 });
 
+// The buttons stand far below the top of a phone, and a send keeps the scroll place.
+describe('the answer on My shares, 360 px wide', () => {
+    const [row] = shares.full.props.live;
+    const live = [1, 2, 3, 4, 5].map((number) => ({
+        ...row,
+        doctorName: `Dr. Number ${number}`,
+        stopAllUrl: `/stop-all/${number}`,
+        papers: [
+            {
+                ...row.papers[0],
+                stopUrl: `/stop/${number}`,
+                extendUrl: `/extend/${number}`,
+            },
+        ],
+    }));
+    const answered = {
+        component: 'patient/vault/shares',
+        props: { errors: {} },
+    } as never;
+    const inView = async (words: string) => {
+        // Longer than a sheet needs to close and to give the focus back.
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        const { top, bottom } = screen.getByText(words).getBoundingClientRect();
+        expect(top).toBeGreaterThanOrEqual(0);
+        expect(bottom).toBeLessThanOrEqual(window.innerHeight);
+    };
+
+    beforeEach(async () => {
+        await page.viewport(360, 800);
+        post.mockReset();
+        visit.mockReset();
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('to a stop and to a later end is on the screen', async () => {
+        await renderKitPage(
+            <VaultShares {...shares.full.props} live={live} />,
+            {
+                props: shared(),
+            },
+        );
+        await userEvent.click(
+            screen.getAllByRole('button', { name: 'Stop sharing' }).at(-1)!,
+        );
+        expect(window.scrollY).toBeGreaterThan(600);
+        act(() => {
+            visit.mock.lastCall![1]?.onSuccess?.(answered);
+            visit.mock.lastCall![1]?.onFinish?.({} as never);
+        });
+        await inView('The sharing has stopped.');
+
+        await userEvent.click(
+            screen.getAllByRole('button', { name: 'Extend' }).at(-1)!,
+        );
+        const sheet = within(await screen.findByRole('dialog'));
+        await userEvent.click(sheet.getByRole('radio', { name: '7 days' }));
+        await userEvent.click(sheet.getByRole('button', { name: 'Extend' }));
+        act(() => {
+            post.mock.lastCall![2]?.onSuccess?.(answered);
+            post.mock.lastCall![2]?.onFinish?.({} as never);
+        });
+        await inView('The share has a new end.');
+    });
+
+    it('to sharing is on the screen, with the heading of the page', async () => {
+        let open: () => void = () => undefined;
+        const Opened = () => {
+            const [isShared, setShared] = useState(false);
+            open = () => setShared(true);
+
+            return isShared ? (
+                <VaultShares {...shares.full.props} live={live} />
+            ) : (
+                <VaultShareNew {...shareNew.full.props} />
+            );
+        };
+        vi.stubGlobal('fetch', () =>
+            Promise.resolve(
+                new Response(JSON.stringify(doctorsFound), {
+                    headers: { 'Content-Type': 'application/json' },
+                }),
+            ),
+        );
+        await renderKitPage(<Opened />, { props: shared() });
+        await userEvent.fill(
+            screen.getByLabelText(/Name of the doctor/),
+            'Anwar',
+        );
+        await userEvent.click(
+            await screen.findByRole('button', { name: /SAMPLE-1001/ }),
+        );
+        await userEvent.click(screen.getByRole('radio', { name: '7 days' }));
+        await userEvent.click(
+            screen.getByRole('button', { name: 'Look over and share' }),
+        );
+        await userEvent.click(
+            await screen.findByRole('button', { name: 'Yes, share' }),
+        );
+        act(() => {
+            open();
+        });
+        window.scrollTo(0, 637);
+        act(() => {
+            post.mock.lastCall![2]?.onSuccess?.(answered);
+            post.mock.lastCall![2]?.onFinish?.({} as never);
+        });
+        await inView('The papers are shared.');
+        expect(window.scrollY).toBeLessThan(200);
+    });
+});
+
 describe('adding a paper', () => {
     const { rules } = add.props;
     const fetched = vi.fn<typeof fetch>();
