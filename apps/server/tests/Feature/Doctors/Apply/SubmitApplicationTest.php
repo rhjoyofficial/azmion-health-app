@@ -123,7 +123,8 @@ it('is sent once: a second press changes nothing', function (): void {
     ApplyFixtures::submit(key: $key)->assertStatus(303);
 
     ApplyFixtures::submit(key: $key)->assertStatus(303)->assertHeader('Idempotent-Replayed');
-    ApplyFixtures::submit()->assertNotFound();
+    ApplyFixtures::submit()->assertStatus(303);
+    expect(ApplyFixtures::errors())->toBe(['form' => ApplyFixtures::words('application_not_open')]);
 
     expect(wp11a_history($this->doctor))->toBe(['draft>applied'])->and(DoctorConsentRecord::query()->count())->toBe(1);
 });
@@ -154,7 +155,9 @@ it('opens to a rejected doctor on the day, and spends the exception a reviewer m
     ApplyFixtures::complete($doctor);
     ApplyFixtures::reviewed($doctor, 'reject', '2027-01-10 06:00:00+00', 'Not readable.');
     ApplyFixtures::signIn($doctor);
-    ApplyFixtures::submit()->assertNotFound();
+    ApplyFixtures::submit()->assertStatus(303);
+    expect(ApplyFixtures::errors())->toBe(['form' => ApplyFixtures::words('application_not_open')])
+        ->and($doctor->refresh()->status)->toBe('rejected');
 
     $reviewer = AccessFixtures::staff(['ML']);
     Doctor::query()->whereKey($doctor->id)->update([

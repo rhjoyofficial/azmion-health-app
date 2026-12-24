@@ -1,7 +1,7 @@
 // DC-03, the own application while it waits or is decided (plan-WP-11 decisions 7, 11, 14). It says
 // what a reviewer wrote TO the doctor and nothing else of a review: not who, not that a first of two
 // answers is there, not why somebody was suspended.
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { Button } from '@/kit/actions/button';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { OwnCredentials } from '@/kit/doctors/own-credentials';
@@ -33,6 +33,8 @@ export default function ApplicationStatus({
 }: ApplicationStatusPageProps) {
     const { t, digits, grouping } = useI18n();
     const format = { digits, grouping };
+    // A form of an old tab ends here when the application was sent meanwhile (ClosedApplication).
+    const closed = usePage().props.errors?.form;
     const waits = status === 'applied' || status === 'under_review';
 
     return (
@@ -43,6 +45,14 @@ export default function ApplicationStatus({
         >
             <Head title={t('doctors.application.title')} />
             <div className="flex flex-col gap-5">
+                {closed === undefined ? null : (
+                    <Alert
+                        tone="danger"
+                        title={closed}
+                        announce
+                        className="max-w-2xl"
+                    />
+                )}
                 <Alert
                     tone={tones[status]}
                     title={t(`doctors.status.${status}.title`)}
@@ -117,7 +127,10 @@ export default function ApplicationStatus({
                     </Timeline>
                 </OwnCard>
                 <OwnCard title={t('doctors.status.documents')}>
-                    <OwnCredentials credentials={credentials} />
+                    <OwnCredentials
+                        credentials={credentials}
+                        isOver={status === 'rejected' || status === 'left'}
+                    />
                 </OwnCard>
             </div>
         </AuthWorkArea>

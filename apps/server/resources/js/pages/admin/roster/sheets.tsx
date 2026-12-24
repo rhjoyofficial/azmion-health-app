@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
-import { addDays, dhakaDay } from '@/kit/doctors/shift-parts';
+import { addDays, dhakaDay, firstOpenDay } from '@/kit/doctors/shift-parts';
 import { Sheet } from '@/kit/feedback/sheet';
 import { DateInput } from '@/kit/forms/date-input';
 import { FormField } from '@/kit/forms/form-field';
@@ -125,13 +125,13 @@ export function ShiftSheet({
             ?.id ?? '',
     );
     const [startDay, setStartDay] = useState<string | null>(
-        shift ? dhakaDay(shift.startsAt) : monday,
+        shift ? dhakaDay(shift.startsAt) : firstOpenDay(monday),
     );
     const [startTime, setStartTime] = useState<string | null>(
         shift ? dhakaTime(shift.startsAt) : null,
     );
     const [endDay, setEndDay] = useState<string | null>(
-        shift ? dhakaDay(shift.endsAt) : monday,
+        shift ? dhakaDay(shift.endsAt) : firstOpenDay(monday),
     );
     const [endTime, setEndTime] = useState<string | null>(
         shift ? dhakaTime(shift.endsAt) : null,

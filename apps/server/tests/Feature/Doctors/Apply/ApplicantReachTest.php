@@ -26,6 +26,9 @@ const WP11A_OPEN = [
 /** The own account of any login, built by WP-07: the second step, the devices, the phone, leaving, the sign-in itself. */
 const WP11A_ACCOUNT = ['console/account', 'console/logout', 'console/security', 'console/two-step', 'console/devices', 'console/step-up', 'console/login', 'console/pin'];
 
+/** The own devices and the own PIN, open to an applicant since the browser walk (N13): ApplicantSecurityTest. */
+const WP11A_OWN_LOGIN = ['console/settings/security', 'console/settings/devices', 'console/settings/pin'];
+
 beforeEach(function (): void {
     ApplyFixtures::boot();
 });
@@ -52,7 +55,7 @@ it('stops an applicant on every other route of the console and of the admin pane
             $opened["{$method} {$uri}"] = $status;
         }
     }
-    $strange = array_filter($opened, fn (string $door): bool => ! Str::contains($door, WP11A_ACCOUNT), ARRAY_FILTER_USE_KEY);
+    $strange = array_filter($opened, fn (string $door): bool => ! Str::contains($door, [...WP11A_ACCOUNT, ...WP11A_OWN_LOGIN]), ARRAY_FILTER_USE_KEY);
 
     // The start page sends an applicant to the own application and shows nothing.
     expect($walked)->toBeGreaterThan(40)->and($strange)->toBe(['GET console' => 302]);

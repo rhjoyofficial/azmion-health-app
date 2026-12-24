@@ -217,7 +217,10 @@ function ApproveSheet({
     const { t } = useI18n();
     const [doctorId, setDoctorId] = useState('');
     const [reason, setReason] = useState('');
-    const options = choices.filter(({ roles }) => roles.includes(row.role));
+    const options = choices.filter(
+        ({ doctorId: id, roles }) =>
+            roles.includes(row.role) && id !== row.requesterDoctorId,
+    );
     const isReady =
         (!row.needsColleague || doctorId !== '') &&
         (!needsReason || reason.trim() !== '');

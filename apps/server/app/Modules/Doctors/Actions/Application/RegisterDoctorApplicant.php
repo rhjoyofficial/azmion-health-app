@@ -47,7 +47,7 @@ final class RegisterDoctorApplicant
      */
     public function handle(string $ticket, array $values, DeviceInfo $device, string $locale = 'bn'): SignInResult
     {
-        $number = BmdcNumber::tryFrom($values['bmdc_number']) ?? throw new DoctorProblem('bmdc_not_valid', 422, 'bmdc_number', 'doctors');
+        $number = BmdcNumber::tryFrom($values['bmdc_number']) ?? throw new DoctorProblem(BmdcNumber::whyNot($values['bmdc_number']), 422, 'bmdc_number', 'doctors');
         SetPin::assertAcceptable($values['pin'], $values['pin_confirmation']);
 
         try {
