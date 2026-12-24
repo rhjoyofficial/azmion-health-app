@@ -28,11 +28,12 @@ final class SecurityNotices
     /**
      * The notices spec/03 also sends by SMS: 5.2 the PIN lock ("told by SMS log"), 6.2 a new sign-in ("push + SMS log"),
      * 6.4 the phone move ("both numbers get a notice": this one reaches the account's number, which is the NEW one by
-     * the time the move has committed; the old number gets the freeze link from ConfirmPhoneChange).
+     * the time the move has committed; the old number gets the freeze link from ConfirmPhoneChange). And the reset of a
+     * doctor's PIN by an admin (plan-WP-11 decision 50): it signs every device out, so the app alone would tell nobody.
      * Their text goes through the bound SmsSender (the message log on a developer PC in sample mode; the R15 sample
      * guard keeps sample data on the log whatever sender is bound), never through the Notifier's log channel.
      */
-    public const array BY_SMS = ['security.pin_locked', 'security.new_sign_in', 'security.phone_changed'];
+    public const array BY_SMS = ['security.pin_locked', 'security.new_sign_in', 'security.phone_changed', 'security.own_second_step_reset'];
 
     /** @param array<string, string|int> $values */
     public static function sendAfterCommit(User $user, string $key, array $values = []): void

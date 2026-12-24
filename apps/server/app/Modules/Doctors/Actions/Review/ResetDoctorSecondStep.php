@@ -12,6 +12,7 @@ use App\Modules\Doctors\Support\RecoveryPairRule;
 use App\Modules\Doctors\Support\ReviewGuard;
 use App\Modules\Foundation\Actions\ResetSecondStep;
 use App\Modules\Foundation\Support\AuthProblem;
+use App\Modules\Foundation\Support\SecurityNotices;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
@@ -41,8 +42,11 @@ final class ResetDoctorSecondStep
 
         return DB::transaction(function () use ($actor, $doctorId, $reason, $expected): bool {
             [$doctor, $isPaired] = $this->pair->open($actor, $doctorId, RecoveryStep::SecondStep, $expected);
-            $this->reset->handle($actor, User::query()->findOrFail($doctor->user_id), $reason);
+            $account = User::query()->findOrFail($doctor->user_id);
+            $this->reset->handle($actor, $account, $reason);
             $this->pair->close($actor, $doctor, RecoveryStep::SecondStep, $isPaired, $reason);
+            // Every device of the doctor is signed out now: this one goes by SMS too.
+            SecurityNotices::sendAfterCommit($account, 'security.own_second_step_reset', ['hours' => ResetSecondStep::ENROL_WINDOW_HOURS]);
 
             return $isPaired;
         }, 3);

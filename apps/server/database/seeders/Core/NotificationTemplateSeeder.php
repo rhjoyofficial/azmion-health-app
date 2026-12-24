@@ -51,6 +51,7 @@ final class NotificationTemplateSeeder extends Seeder
         'security.staff_approval_refused' => ['অনুরোধ প্রত্যাখ্যাত', 'আপনার পাঠানো একটি অ্যাডমিন অ্যাকাউন্ট পরিবর্তনের অনুরোধ অন্য একজন অ্যাডমিন প্রত্যাখ্যান করেছেন।', 'Request refused', 'Another admin refused your request to change an admin account.'],
         'security.admin_role_granted' => ['অ্যাডমিন ভূমিকা দেওয়া হয়েছে', 'একজন অ্যাডমিন আরেকটি অ্যাকাউন্টকে অ্যাডমিন ভূমিকা দিয়েছেন। কর্মী তালিকায় দেখুন।', 'Admin role given', 'An admin gave the admin role to another account. See the staff list.'],
         'security.doctor_approved' => ['একজন ডাক্তার অনুমোদিত হয়েছেন', 'একজন যাচাইকারী একজন ডাক্তারের আবেদন অনুমোদন করেছেন। ডাক্তার তালিকায় দেখুন।', 'A doctor was approved', 'A reviewer approved the application of a doctor. See the doctors list.'],
+        'security.own_second_step_reset' => ['আপনার পিন রিসেট করা হয়েছে', 'একজন অ্যাডমিন আপনার পিন ও দ্বিতীয় ধাপ রিসেট করেছেন, আর সব ডিভাইস সাইন আউট করা হয়েছে। আপনি এটি চেয়ে না থাকলে এখনই সাপোর্টে যোগাযোগ করুন।', 'Your PIN was reset', 'An admin reset your PIN and second step, and every device was signed out. If you did not ask for this, contact support now.'],
         'security.doctor_recovery_paired' => ['একজন ডাক্তারের নম্বর ও পিন দুটোই বদলেছে', 'অল্প সময়ের মধ্যে একজন ডাক্তারের সাইন ইনের নম্বর বদলানো ও পিন রিসেট করা হয়েছে, দুজন আলাদা অ্যাডমিন করেছেন। অডিট লগে দেখুন, ঠিক না হলে অ্যাকাউন্টটি বন্ধ করুন।', 'Number and PIN of a doctor both changed', 'Within a short time the sign-in number of a doctor was changed and the PIN was reset, by two different admins. See the audit log, and lock the account if this is not right.'],
     ];
 
@@ -345,6 +346,11 @@ final class NotificationTemplateSeeder extends Seeder
         'security.phone_changed' => [
             'দরদী: আপনার অ্যাকাউন্ট এখন এই নম্বর ব্যবহার করছে। অন্য সব ডিভাইস সাইন আউট করা হয়েছে। আপনি না করলে সাপোর্টে যোগাযোগ করুন।',
             'Dorodi: your account now uses this number. Every other device was signed out. If this was not you, contact support.',
+        ],
+        // plan-WP-11 decision 50: an admin reset the PIN of a doctor. No name, no reason, no link.
+        'security.own_second_step_reset' => [
+            'দরদী: একজন অ্যাডমিন আপনার পিন রিসেট করেছেন। {{hours}} ঘণ্টার মধ্যে সাইন ইন করে নতুন পিন দিন। আপনি এটি চেয়ে না থাকলে এখনই সাপোর্টে যোগাযোগ করুন।',
+            'Dorodi: an admin reset your PIN. Sign in within {{hours}} hours and set a new one. If you did not ask for this, contact support now.',
         ],
     ];
 
