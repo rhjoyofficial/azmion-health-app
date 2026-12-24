@@ -17,7 +17,8 @@ use Illuminate\Support\Facades\Gate;
 /**
  * The list reads of families, caregiver links and the people a viewer may open: the one place besides PersonAccess, the
  * writing Actions and the data sections that queries `family_members`, `caregiver_links` and `access_grants`
- * (plan-WP-08 decision 3). It lists; it never decides: what a listed person may be used for is PersonAccess's answer.
+ * (plan-WP-08 decision 3), with DoctorShares for the shares with doctors. It lists; it never decides: what a listed person
+ * may be used for is PersonAccess's answer.
  */
 final class PeopleLists
 {
