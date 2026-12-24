@@ -128,3 +128,13 @@ describe('a document', () => {
         expect(again()).toBeEnabled();
     });
 });
+
+describe('a server that failed', () => {
+    it('is told on the card alone, not at the top of the page too', async () => {
+        await photo();
+        const options = post.mock.lastCall?.[2] as Options;
+
+        expect(options.onHttpException?.({ status: 500 })).toBe(false);
+        expect(options.onHttpException?.({ status: 429 })).not.toBe(false);
+    });
+});

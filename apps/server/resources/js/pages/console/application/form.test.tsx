@@ -16,6 +16,10 @@ type Options = {
     onSuccess?: () => void;
     onError?: (errors: Record<string, string>) => void;
     onFinish?: () => void;
+    onHttpException?: (response: {
+        status: number;
+        headers: Record<string, string>;
+    }) => boolean | void;
     headers?: Record<string, string>;
     forceFormData?: boolean;
 };
@@ -381,6 +385,52 @@ describe('the last step', () => {
         ]);
         expect(key(first)).toMatch(/^[0-9a-f-]{36}$/);
         expect(key(second)).not.toBe(key(first));
+    });
+
+    it('sends the same key again while no answer has come, and a new one after an answer', async () => {
+        const user = userEvent.setup();
+        show({ missingDocuments: [] });
+        await openStep(user, 5);
+        await user.click(screen.getByRole('checkbox', { name: /I agree/ }));
+        const send = async () => {
+            await user.click(
+                screen.getByRole('button', { name: 'Send application' }),
+            );
+
+            return optionsOf(post.mock.lastCall).headers?.['Idempotency-Key'];
+        };
+        const first = await send();
+        // The line broke: the visit is over without an answer.
+        act(() => optionsOf(post.mock.lastCall).onFinish?.());
+        const second = await send();
+        answer(post, { form: 'Not now.' });
+        const third = await send();
+
+        expect(second).toBe(first);
+        expect(third).not.toBe(first);
+    });
+
+    it('opens the page as it is now when the server answers with an answer it had kept', async () => {
+        const user = userEvent.setup();
+        const visit = vi.fn();
+        Object.assign(router, { visit });
+        show({ missingDocuments: [] });
+        await openStep(user, 5);
+        await user.click(screen.getByRole('checkbox', { name: /I agree/ }));
+        await user.click(
+            screen.getByRole('button', { name: 'Send application' }),
+        );
+        const { onHttpException } = optionsOf(post.mock.lastCall);
+
+        expect(
+            onHttpException?.({
+                status: 303,
+                headers: { 'idempotent-replayed': 'true' },
+            }),
+        ).toBe(false);
+        act(() => optionsOf(post.mock.lastCall).onFinish?.());
+        expect(visit).toHaveBeenCalledWith(window.location.pathname);
+        expect(onHttpException?.({ status: 500, headers: {} })).not.toBe(false);
     });
 
     it('starts a newer text without the tick', async () => {

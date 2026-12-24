@@ -93,8 +93,9 @@ const hidden = <VaultItem {...item.hidden.props} />;
 const sharing = <VaultShares {...shares.full.props} />;
 const form = <VaultShareNew {...shareNew.full.props} />;
 
-const nothing = /take it that nothing was changed/;
-const stillShared = /take it that the paper is still shared/;
+const unknown = 'We do not know yet whether this went through';
+const nothing = /Close this window and look before you do it again/;
+const stillShared = /take it that everything is still as it was/;
 
 type Write = [
     name: string,
@@ -136,7 +137,7 @@ const writes: Write[] = [
         'stop one paper',
         sharing,
         () => press('Stop sharing'),
-        'The sharing was not stopped',
+        unknown,
         stillShared,
         'page',
     ],
@@ -144,7 +145,7 @@ const writes: Write[] = [
         'stop everything for a doctor',
         sharing,
         () => press('Stop everything for this doctor'),
-        'The sharing was not stopped',
+        unknown,
         stillShared,
         'page',
     ],
@@ -159,7 +160,7 @@ const writes: Write[] = [
                 sheet.getByRole('button', { name: 'Extend' }),
             );
         },
-        'Your change did not go through',
+        unknown,
         nothing,
         'dialog',
     ],
@@ -180,8 +181,8 @@ const writes: Write[] = [
             await press('Look over and share');
             await confirm('Yes, share');
         },
-        'We cannot say whether the papers are shared',
-        /look at My shares/,
+        unknown,
+        nothing,
         'alertdialog',
     ],
     [
@@ -191,7 +192,7 @@ const writes: Write[] = [
             await press('Hide');
             await confirm('Hide');
         },
-        'Your change did not go through',
+        unknown,
         nothing,
         'alertdialog',
     ],
@@ -202,7 +203,7 @@ const writes: Write[] = [
             await press('Show again');
             await confirm('Show again');
         },
-        'Your change did not go through',
+        unknown,
         nothing,
         'alertdialog',
     ],
@@ -213,7 +214,7 @@ const writes: Write[] = [
             await press('Delete this upload');
             await confirm('Delete');
         },
-        'Your change did not go through',
+        unknown,
         nothing,
         'alertdialog',
     ],
@@ -224,7 +225,7 @@ const writes: Write[] = [
             await press('Change name, kind or date');
             await press('Save');
         },
-        'Your change did not go through',
+        unknown,
         nothing,
         'dialog',
     ],
@@ -347,9 +348,7 @@ describe('a write without an answer', () => {
             expect(screen.queryByRole('alert')).not.toBeInTheDocument(),
         );
         act(() => fail());
-        expect(await screen.findByRole('alert')).toHaveTextContent(
-            'The sharing was not stopped',
-        );
+        expect(await screen.findByRole('alert')).toHaveTextContent(unknown);
     });
 
     it('says it also for the PIN, and for the write that goes again after it', async () => {
@@ -381,9 +380,7 @@ describe('a write without an answer', () => {
                 : Promise.resolve(pageAnswer());
         await userEvent.clear(field());
         await userEvent.type(field(), '482913');
-        expect(
-            await screen.findByText('Your change did not go through'),
-        ).toBeInTheDocument();
+        expect(await screen.findByText(unknown)).toBeInTheDocument();
         expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
         expect(sent.filter((line) => line.startsWith('delete'))).toHaveLength(
             2,

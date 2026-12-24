@@ -300,6 +300,21 @@ describe('the supervisor decides', () => {
         },
     );
 
+    it('stays open when the page was open too long and nothing was done', async () => {
+        const props = { swapDecisions: [accepted] };
+        const { rerender } = page(props);
+        await press('Approve the request of Dr. Karim Uddin');
+        await press('Approve', screen.getByRole('dialog'));
+
+        const errors = { expired: '' };
+        setPageProps({ auth: { user: { name: 'Dr. Boss' } }, errors });
+        act(() => post.mock.calls[0][2]?.onError?.(errors));
+        rerender(pageNode(props));
+
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+
     it('waits for the answer of the colleague', () => {
         page({ swapDecisions: [waiting] });
 
