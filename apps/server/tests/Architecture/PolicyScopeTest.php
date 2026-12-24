@@ -18,6 +18,7 @@ use App\Modules\Doctors\Policies\DoctorAdminPolicy;
 use App\Modules\Doctors\Policies\DoctorApplicationPolicy;
 use App\Modules\Doctors\Policies\DutyShiftPolicy;
 use App\Modules\Doctors\Policies\SchedulePolicy;
+use App\Modules\Education\Policies\HealthVideoPolicy;
 use App\Modules\Foundation\Support\PermissionSet;
 use App\Modules\Payments\Policies\DoctorFeeOfferPolicy;
 use Illuminate\Auth\Access\Response;
@@ -47,6 +48,8 @@ const POLICY_SCOPE_NO_RECORDS = [
     DoctorFeeOfferPolicy::class => 'the own side of a fee offer only: no staff member passes it, staff go through the key on their route (plan-WP-11 decision 30)',
     DutyShiftPolicy::class => 'the roster: staff with the key, or an own seat (plan-WP-11 decisions 42 and 45)',
     SchedulePolicy::class => 'the times of a doctor: the own ones, or staff with the key (plan-WP-11 decisions 35 and 39)',
+    // WP-23: general films, about no patient. VideoPolicyTest runs it for each role.
+    HealthVideoPolicy::class => 'health videos: the own ones of a doctor, or staff with the key (plan-WP-23 "Routes")',
 ];
 
 /**

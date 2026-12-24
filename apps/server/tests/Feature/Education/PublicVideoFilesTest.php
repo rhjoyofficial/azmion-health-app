@@ -76,7 +76,10 @@ function videoFilePicture(int $width = 1280, int $height = 720, string $type = '
 
 function videoFileCover(HealthVideo $video): StoredFile
 {
-    return app(StoreVideoCover::class)->handle($video->id, videoFilePicture(), SystemActor::ID);
+    $cover = app(StoreVideoCover::class)->handle($video->id, videoFilePicture(), SystemActor::ID);
+    $video->update(['cover_file_id' => $cover->id]);
+
+    return $cover;
 }
 
 /** @return list<string> */
@@ -208,13 +211,13 @@ it('counts no request whose address nobody signed, so it spends nothing of the o
 
 // ----- the cover -----
 
-it('stores a cover with its small copies and puts it on the video', function (string $type): void {
+it('stores a cover with its small copies, and leaves it to the caller to put it on the video', function (string $type): void {
     $video = Videos::public();
 
     $cover = app(StoreVideoCover::class)->handle($video->id, videoFilePicture(type: $type), SystemActor::ID);
 
     $copies = DB::table('files')->where('object_key', 'like', "video-cover-variants/{$cover->id}/%")->orderBy('object_key')->get();
-    expect($video->refresh()->cover_file_id)->toBe($cover->id)
+    expect($video->refresh()->cover_file_id)->toBeNull()
         ->and($cover->object_key)->toBe("video-covers/{$video->id}/{$cover->id}")
         ->and($cover->bucket->value)->toBe('public-media')
         ->and($copies->pluck('object_key')->all())->toBe(["video-cover-variants/{$cover->id}/w480", "video-cover-variants/{$cover->id}/w960"])

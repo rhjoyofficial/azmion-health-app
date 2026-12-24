@@ -45,7 +45,9 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-11 group B: the review page reads doctors.approval_checklist: 171 to 170.
 // plan-WP-11 decision 50: RecoveryPairRule reads doctors.account_recovery.second_admin_hours: 170 to 169.
 // WP-10 joined (its videos and website settings are read), counted from the list: 169.
-const SETTINGS_NOT_READ_YET_MAX = 169;
+// plan-WP-23 decision 25: its ten definitions join, videos.min_free_gb is read at once (Education FilmRoom): 169 to 178. The
+// groups A to C read the others, as they read videos.max_upload_mb and its neighbours.
+const SETTINGS_NOT_READ_YET_MAX = 178;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -107,6 +109,10 @@ const SETTINGS_NOT_READ_YET = [
     // plan-WP-11 decision 53: the 15 rows of the Doctors work, read by its later rounds.
     'rate_limits.doctor_registration',
     'payments.fee.min_taka', 'payments.fee.max_taka',
+    // plan-WP-23 decision 25.
+    'videos.upload_hours', 'videos.unfinished_per_person', 'videos.uploads_per_month', 'videos.source_keep_days',
+    'videos.unused_keep_days', 'retention.video_reports.years',
+    'rate_limits.video_upload', 'rate_limits.video_play', 'rate_limits.video_reports',
 ];
 
 /**
