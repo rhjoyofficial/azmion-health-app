@@ -274,7 +274,10 @@ export default function ConsentLog({
             header: t('accounts.admin.log.column.method'),
             cell: (row) => (
                 <span className="flex flex-col">
-                    {t(`accounts.admin.log.method.${row.method}`)}
+                    {/* Nobody gave it: no way it was given and no giver, only where and when it was asked. */}
+                    {row.action === 'not_given'
+                        ? null
+                        : t(`accounts.admin.log.method.${row.method}`)}
                     <span className="text-small text-text-secondary">
                         {consentPlace(t, row.context)}
                     </span>
@@ -284,7 +287,10 @@ export default function ConsentLog({
         {
             key: 'by',
             header: t('accounts.admin.log.column.by'),
-            cell: (row) => row.givenByName,
+            cell: (row) =>
+                row.action === 'not_given'
+                    ? t('admin_common.none')
+                    : row.givenByName,
         },
         {
             key: 'when',

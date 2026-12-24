@@ -4,20 +4,95 @@ declare(strict_types=1);
 
 namespace App\Modules\Doctors;
 
+use App\Core\Auth\Contracts\DisplayNamesForKind;
+use App\Core\Auth\Contracts\SurfaceLanding;
+use App\Core\DataRights\PersonDataRegistry;
+use App\Core\Directory\PublicDoctorDirectory;
 use App\Core\Settings\Contracts\ScopeTargets;
+use App\Core\Settings\SettingsService;
+use App\Modules\Doctors\Console\SlotsRebuildCommand;
+use App\Modules\Doctors\Contracts\BookableCheck;
+use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Models\DutyShift;
+use App\Modules\Doctors\Models\ScheduleException;
+use App\Modules\Doctors\Policies\CredentialFilePolicy;
+use App\Modules\Doctors\Policies\DoctorAdminPolicy;
+use App\Modules\Doctors\Policies\DoctorApplicationPolicy;
+use App\Modules\Doctors\Policies\DutyShiftPolicy;
+use App\Modules\Doctors\Policies\SchedulePolicy;
+use App\Modules\Doctors\Settings\FeeRangeInOrder;
+use App\Modules\Doctors\Settings\ReapplyWithinRetention;
+use App\Modules\Doctors\Settings\SlotsCoverBookingDays;
+use App\Modules\Doctors\Support\ApplicantLanding;
+use App\Modules\Doctors\Support\DoctorDataSection;
+use App\Modules\Doctors\Support\DoctorDirectoryAdapter;
+use App\Modules\Doctors\Support\DoctorDisplayName;
 use App\Modules\Doctors\Support\DoctorScopeTargets;
+use App\Modules\Doctors\Support\PractisingDoctors;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
 /**
- * The Doctors module's provider, created empty by the WP-09 lead in step 1 so that only one change touches
- * bootstrap/providers.php. Its owner in WP-09 is group A (settings): DoctorScopeTargets, tagged ScopeTargets::TAG (plan-WP-09 decision 6). WP-11 later adds its routes, policies and doctor directory binding (plan-WP-11 item 9.5).
+ * The Doctors module: its route files (one per group of WP-11), Policies and what it lends to Core (plan-WP-11 piece 1K-b).
+ * Every route file is loaded here already, so a group writes its routes and does not touch this file.
  */
 final class DoctorsServiceProvider extends ServiceProvider
 {
+    /** Each with the owner of its routes. */
+    private const array WEB = [
+        'web-apply.php', // A
+        'web-review.php', // B
+        'web-catalogue.php', // C
+        'web-schedule.php', // D
+        'web-roster.php', // E1
+        'web-roster-swaps.php', // E2
+    ];
+
+    private const array API = [
+        'api-public.php', // C
+        'api-doctor.php', // the lead, from D and E1
+    ];
+
     public function register(): void
     {
         // WP-09 group A: the speciality and doctor targets of a setting override (plan-WP-09 decision 6).
         $this->app->singleton(DoctorScopeTargets::class);
         $this->app->tag([DoctorScopeTargets::class], ScopeTargets::TAG);
+
+        $this->app->bind(BookableCheck::class, PractisingDoctors::class);
+        $this->app->bind(PublicDoctorDirectory::class, DoctorDirectoryAdapter::class);
+        $this->app->tag([FeeRangeInOrder::class, SlotsCoverBookingDays::class, ReapplyWithinRetention::class], SettingsService::CROSS_CHECKS);
+        $this->app->tag([DoctorDisplayName::class], DisplayNamesForKind::TAG);
+        $this->app->tag([ApplicantLanding::class], SurfaceLanding::TAG);
+        $this->app->tag([DoctorDataSection::class], PersonDataRegistry::USER_SECTIONS);
+    }
+
+    public function boot(): void
+    {
+        Gate::policy(Doctor::class, DoctorAdminPolicy::class);
+        Gate::policy(DutyShift::class, DutyShiftPolicy::class);
+        Gate::policy(ScheduleException::class, SchedulePolicy::class);
+        // Two rules with no model of their own: a file belongs to Core, and an own application has no id in its address.
+        Gate::define(CredentialFilePolicy::VIEW, [CredentialFilePolicy::class, 'view']);
+        foreach (DoctorApplicationPolicy::ABILITIES as $ability => $method) {
+            Gate::define($ability, [DoctorApplicationPolicy::class, $method]);
+        }
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([SlotsRebuildCommand::class]);
+        }
+
+        if ($this->app->routesAreCached()) {
+            return;
+        }
+        foreach (self::WEB as $file) {
+            Route::middleware('web')->group(__DIR__.'/routes/'.$file);
+        }
+        foreach (self::API as $file) {
+            Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/'.$file);
+        }
+        // The photos: outside `web`, so no session is started and no cookie is set (decision 18).
+        Route::group([], __DIR__.'/routes/media.php');
     }
 }

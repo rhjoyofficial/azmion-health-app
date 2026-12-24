@@ -389,7 +389,7 @@ it('asks the registered person sections and never a user section', function (): 
 
     expect(array_map(fn ($section): string => $section->key(), app(PersonDataRegistry::class)->sections()))
         ->toBe(['accounts.caregivers', 'accounts.consent', 'accounts.family', 'accounts.profile', 'accounts.requests', 'foundation.security'])
-        ->and(app(PersonDataRegistry::class)->userSections())->toHaveCount(1)
+        ->and(array_map(fn ($section): string => $section->key(), app(PersonDataRegistry::class)->userSections()))->toContain('exp.user')
         ->and($called->getArrayCopy())->toBe([])
         ->and(implode("\n", RightsFixtures::zip((string) $job->file_id)))->not->toContain('never-in-a-person-export');
 });

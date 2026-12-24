@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Database\Factories\Doctors;
 
 use App\Core\Database\Casts\Bytea;
+use App\Core\Ids\SystemActor;
+use App\Core\Time\Clock;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\DoctorCredential;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -21,6 +24,9 @@ final class DoctorCredentialFactory extends Factory
 {
     protected $model = DoctorCredential::class;
 
+    /** The statuses of a document that was verified once. */
+    private const array CHECKED = ['verified', 'expired', 'superseded'];
+
     /** @return array<string, mixed> */
     public function definition(): array
     {
@@ -32,6 +38,10 @@ final class DoctorCredentialFactory extends Factory
             'expires_on' => '2030-12-31',
             'file_id' => fn (): string => self::sampleFileId(),
             'status' => 'pending',
+            // The row says who checked it and when, or why it was refused, as the database asks for with each status.
+            'verified_by' => fn (array $attributes): ?string => in_array($attributes['status'], self::CHECKED, true) ? SystemActor::ID : null,
+            'verified_at' => fn (array $attributes): ?CarbonImmutable => in_array($attributes['status'], self::CHECKED, true) ? app(Clock::class)->now() : null,
+            'check_note' => fn (array $attributes): ?string => $attributes['status'] === 'rejected' ? 'The scan could not be read.' : null,
         ];
     }
 

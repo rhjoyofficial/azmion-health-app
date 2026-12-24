@@ -8,3 +8,7 @@ minimumReleaseAgeExclude:
 
 publicHoistPattern:
     - '@inertiajs/core'
+
+# pdfjs-dist asks for a native canvas for Node; we draw in the browser only (kit/content/pdf-viewer).
+ignoredOptionalDependencies:
+    - '@napi-rs/canvas'

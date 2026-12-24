@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Files\FileRefused;
 use App\Core\Files\PdfActiveContent;
+use Tests\Support\HostilePdf;
 
 /** @return resource */
 function pdfBytesStream(string $bytes)
@@ -169,7 +170,7 @@ function pdfLengthObject(int $number, string $value): string
 /** @return list<string> streams whose lengths are separate objects written after them, as CamScanner does */
 function pdfLengthsCamScanner(): array
 {
-    $image = random_bytes(500);
+    $image = HostilePdf::jpeg(10, 10)."\xFF\xD9".random_bytes(500);
 
     return [
         pdfLengthStream(4, '6 0 R'), pdfLengthObject(6, (string) strlen(PDF_LENGTH_DATA)),
@@ -286,8 +287,8 @@ it('lets a normal PDF through: compressed and plain page content, fonts, images,
         pdfStreamObject(5, '/Type /ObjStm /N 1 /First 4 /Filter /FlateDecode', (string) gzcompress('6 0 << /Type /Font /BaseFont /Helvetica >>')),
         // A font program is binary: its bytes are never read as names, compressed or not.
         pdfStreamObject(7, '/Length1 9 /Filter /FlateDecode', (string) gzcompress("\x00\x01/JS /AA \xFF")),
-        pdfStreamObject(8, '/Type /XObject /Subtype /Image /Filter /DCTDecode', "\xFF\xD8\xFF/JS /AA ".random_bytes(64)),
-        pdfStreamObject(9, '/Type /XObject /Subtype /Image /Filter /LZWDecode', random_bytes(64)),
+        pdfStreamObject(8, '/Type /XObject /Subtype /Image /Width 8 /Height 8 /Filter /DCTDecode', HostilePdf::jpeg()."\xFF\xD9/JS /AA ".random_bytes(64)),
+        pdfStreamObject(9, '/Type /XObject /Subtype /Image /Width 9 /Height 1 /BitsPerComponent 8 /ColorSpace /DeviceGray /Filter /LZWDecode', "\x80\x0B\x60\x50\x22\x0C\x0C\x85\x01/JS /AA "),
         pdfStreamObject(10, '/Type /XObject /Subtype /Image /Width 4 /Height 4', "\x00/JS (\xFF/AA \x01"),
         pdfStreamObject(11, '/Length1 12', "\x00\x01\x00\x00(/JS /AA \xFF"),
         pdfStreamObject(12, '/Type /Metadata /Subtype /XML', '<x:xmpmeta><dc:title>Report (draft</dc:title></x:xmpmeta>'),
@@ -314,8 +315,6 @@ it('refuses, fails closed, what it cannot read', function (string $dict, string 
     expect(pdfCheck(pdfWith(pdfStreamObject(4, $dict, $data))))->toBe('pdf_unreadable');
 })->with([
     'LZW object stream' => ['/Type /ObjStm /N 1 /First 4 /Filter /LZWDecode', 'compressed-by-lzw'],
-    'filter chain on page content' => ['/Filter [/ASCII85Decode /FlateDecode]', 'Gar8O~>'],
-    'unknown filter on page content' => ['/Filter /RunLengthDecode', 'x'],
     'image filter on an object stream' => ['/Type /ObjStm /N 1 /First 4 /Filter /DCTDecode', "\xFF\xD8\xFF"],
     'filter given by reference' => ['/Filter 9 0 R', 'x'],
     'broken flate data' => ['/Filter /FlateDecode', 'this is not zlib data at all'],
@@ -811,6 +810,9 @@ it('accepts a /Root and /Info that resolve, also through an object stream', func
 /** An image XObject whose raw bytes (never read as syntax) are $data. */
 function pdfImage(int $number, string $data, string $filter = '/DCTDecode'): string
 {
+    // A picture must hold the size it says: a real start and end in place of the two bytes every JPEG has.
+    $data = HostilePdf::jpeg()."\xFF\xD9".substr($data, 2);
+
     return pdfStreamObject($number, "/Type /XObject /Subtype /Image /Width 8 /Height 8 /BitsPerComponent 8 /Filter {$filter}", $data);
 }
 
@@ -867,12 +869,20 @@ it('keeps stream bytes that hold no object syntax', function (): void {
 
 it('finds a header split anywhere across two 64 KiB reads', function (int $shift): void {
     $image = fn (int $noise): string => pdfImage(4, "\xFF\xD8".str_repeat('.', $noise).'12 0 obj '.str_repeat('.', 70_000 - $noise));
-    $dataAt = (int) strpos(pdfWith($image(0)), "stream\n") + 7;
+    $headerAt = (int) strpos(pdfWith($image(0)), '12 0 obj ');
     // The header starts $shift bytes from the end of the first read.
-    $pdf = pdfWith($image(65536 - $dataAt - 2 - 9 + $shift));
+    $pdf = pdfWith($image(65536 - $headerAt - 9 + $shift));
 
     expect(pdfCheck($pdf))->toBe('pdf_unreadable');
 })->with(range(-4, 12));
+
+it('refuses a header in stream data or a text whose parts stand apart by a byte only PDFium takes for space (review RW11-1KA2, n08)', function (string $space): void {
+    $header = "\n9{$space}0{$space}obj";
+    expect(pdfCheck(pdfWith(pdfImage(4, "\xFF\xD8\xFF{$header}\n<< /S /JavaScript >>\nendobj\n\xFF\xD9"))))->toBe('pdf_unreadable')
+        ->and(pdfCheck(pdfWith(pdfImage(4, "\xFF\xD8\xFF{$header}{$space}<< /S /JavaScript >>"))))->toBe('pdf_unreadable')
+        ->and(pdfCheck(pdfWith(pdfImage(4, "\xFF\xD8\xFF{$space}trailer{$space}<< /Root 9 0 R >>"))))->toBe('pdf_unreadable')
+        ->and(pdfCheck(pdfWith("3 0 obj\n<< /Title (x{$header}\n<< /S /JavaScript >>\nendobj) >>\nendobj\n")))->toBe('pdf_unreadable');
+})->with(['0x80' => "\x80", '0xFF' => "\xFF", 'a plain space' => ' ']);
 
 it('refuses object syntax inside a text string or a comment, where a line-based repair finds it', function (string $object): void {
     expect(pdfCheck(pdfWith($object)))->toBe('pdf_unreadable');

@@ -113,6 +113,8 @@ final class PeopleSample extends SamplePart
         $this->ensure($tally, 'caregiver_links', ['person_id' => $persons[$next + 1]['person'], 'caregiver_user_id' => $persons[$next]['user'], 'status' => 'active'], [
             'invited_by' => $persons[$next + 1]['user'], 'accepted_at' => $now,
         ]);
+
+        $this->swapRequests($tally, $today);
     }
 
     protected function remove(SampleTally $tally): void
@@ -132,6 +134,35 @@ final class PeopleSample extends SamplePart
         $this->delete($tally, 'persons', fn (Builder $q) => $q->whereIn('id', $persons));
         $this->delete($tally, 'user_roles', fn (Builder $q) => $q->whereIn('user_id', $users));
         $this->delete($tally, 'users', fn (Builder $q) => $q->whereIn('id', $users));
+    }
+
+    /**
+     * Two swap requests on two coming shifts (plan-WP-11 decision 49), one for each side: the DUT login gave a seat up, and
+     * the first doctor here, who gets the duty role for it, asks DUT to take over a seat. SUP looks after both shifts, so SUP
+     * and operations can decide. On the day of such a shift LoginsSample::makeRoom() takes it away again.
+     */
+    private function swapRequests(SampleTally $tally, string $today): void
+    {
+        $doctor = fn (string $email): object => DB::table('doctors')->join('users', 'users.id', '=', 'doctors.user_id')->where('users.email', $email)->sole(['doctors.id', 'doctors.user_id']);
+        [$duty, $supervisor, $colleague] = [$doctor(LoginsSample::email('DUT')), $doctor(LoginsSample::email('SUP')), $doctor(self::doctorEmail(4))];
+        $this->ensure($tally, 'user_roles', [
+            'user_id' => $colleague->user_id, 'role_id' => DB::table('roles')->where('code', 'DUT')->value('id'), 'scope_type' => null, 'scope_id' => null, 'revoked_at' => null,
+        ], ['granted_by' => SystemActor::ID]);
+
+        foreach ([[2, $duty, null], [3, $colleague, $duty]] as [$days, $from, $to]) {
+            $start = DhakaTime::dayStart($today)->addDays($days)->addHours(9);
+            $key = ['kind' => 'instant_gp', 'speciality_id' => null, 'starts_at' => $start, 'ends_at' => $start->addHours(6), 'created_by' => SystemActor::ID];
+            if (DB::table('duty_shifts')->where($key)->exists()) {
+                continue; // made by an earlier seed, and perhaps swapped since
+            }
+            $shift = $this->ensure($tally, 'duty_shifts', $key, ['rate_setting_key' => 'shifts.rate.instant_gp_hour_taka', 'status' => 'planned', 'published_at' => $this->clock->now(), 'published_by' => SystemActor::ID]);
+            $this->ensure($tally, 'duty_shift_members', ['duty_shift_id' => $shift, 'doctor_id' => $supervisor->id], ['role' => 'supervisor', 'availability' => 'off']);
+            $seat = $this->ensure($tally, 'duty_shift_members', ['duty_shift_id' => $shift, 'doctor_id' => $from->id], ['role' => 'duty_doctor', 'availability' => 'off']);
+            $this->ensure($tally, 'duty_shift_swap_requests', ['duty_shift_id' => $shift, 'requested_by' => $from->user_id], [
+                'duty_shift_member_id' => $seat, 'kind' => $to === null ? 'give_up' : 'swap', 'note' => $to === null ? 'Sample: I have an exam that day.' : 'Sample: can you take my shift?',
+                'to_doctor_id' => $to?->id, 'colleague_answer' => $to === null ? null : 'waiting', 'status' => 'open',
+            ]);
+        }
     }
 
     /** A sample user that cannot sign in (no phone, no PIN), with its one role; the name lives on its person or doctor row. */
