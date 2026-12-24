@@ -144,7 +144,7 @@
     "roster.problem.credentials_end": "The registration of this doctor ends before the shift is over.",
     "roster.problem.shift_overlap": "This doctor has another shift at that time.",
     "roster.problem.slot_clash": "This doctor has booked patients at that time.",
-    "roster.problem.doctor_not_available": "This doctor cannot be put on this shift.",
+    "roster.problem.doctor_not_available": "This doctor cannot be put on this shift. Choose another doctor.",
     "roster.problem.shift_cancelled": "This shift is cancelled.",
     "roster.problem.shift_over": "This shift is over.",
     "roster.problem.shift_started": "The shift has started, so this cannot be done any more.",

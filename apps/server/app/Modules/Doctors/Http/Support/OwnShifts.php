@@ -15,7 +15,6 @@ use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Doctors\Models\DutyShiftMember;
 use App\Modules\Doctors\Support\DoctorConsentStatus;
-use App\Modules\Doctors\Support\SeatRules;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -49,8 +48,6 @@ final class OwnShifts
         $supervised = $shifts->filter(fn (DutyShift $shift): bool => $runs && $this->seat($shift, $doctor)->role === MemberRole::Supervisor->value && $this->view->isOpen($shift))->values();
         $coming = $shifts->filter(fn (DutyShift $shift): bool => $shift->isLive() && ! $this->view->hasStarted($shift));
         $decisions = $this->swaps->decisions($reader);
-        // One day for the whole list, the last of the week's coming shifts: a list for each shift would tell when a registration ends.
-        $until = $coming->map(fn (DutyShift $shift): string => SeatRules::lastDay($shift->ends_at))->max();
         $handOver = array_values(array_unique($coming->map(fn (DutyShift $shift): string => $this->seat($shift, $doctor)->role)->all()));
 
         return [
@@ -59,7 +56,7 @@ final class OwnShifts
             'duty' => $this->duty($doctor, $agreed),
             'shifts' => $this->rows($reader, $doctor, $shifts, $seats),
             'swapAsks' => $this->swaps->asks($reader),
-            'colleagues' => $this->view->choices(array_map(MemberRole::from(...), $handOver), $doctor->id, $until),
+            'colleagues' => $this->view->choices(array_map(MemberRole::from(...), $handOver), $doctor->id),
             'supervised' => $this->supervised($doctor, $supervised),
             // Also for a request that waits on a shift of another week.
             'seatChoices' => $supervised->isEmpty() && $decisions === [] ? [] : $this->view->choices([MemberRole::DutyDoctor], $doctor->id),

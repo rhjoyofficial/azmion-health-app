@@ -144,7 +144,7 @@
     "roster.problem.credentials_end": "শিফট শেষ হওয়ার আগে ডাক্তারের রেজিস্ট্রেশনের মেয়াদ শেষ।",
     "roster.problem.shift_overlap": "ওই সময়ে ডাক্তারের অন্য শিফট আছে।",
     "roster.problem.slot_clash": "ওই সময়ে ডাক্তারের রোগী বুক করা আছে।",
-    "roster.problem.doctor_not_available": "এই ডাক্তারকে এই শিফটে রাখা যাচ্ছে না।",
+    "roster.problem.doctor_not_available": "এই ডাক্তারকে এই শিফটে রাখা যাচ্ছে না। অন্য একজন ডাক্তার বেছে নিন।",
     "roster.problem.shift_cancelled": "এই শিফট বাতিল করা হয়েছে।",
     "roster.problem.shift_over": "এই শিফট শেষ হয়ে গেছে।",
     "roster.problem.shift_started": "শিফট শুরু হয়ে গেছে, তাই এটি আর করা যায় না।",

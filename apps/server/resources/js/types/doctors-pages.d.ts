@@ -656,8 +656,8 @@ export type ShiftsPageProps = {
     /** Requests that wait for the reader's yes or no. */
     swapAsks: SwapAsk[];
     /**
-     * Everybody who holds a duty role the reader has a seat in and may work (approved, registration valid to the last
-     * coming shift of this week; one list for all shifts), never the reader. NOT narrowed by other shifts or bookings: the list would tell them. Empty when the reader has no seat
+     * Everybody who holds a duty role the reader has a seat in and may work now (approved, registration in date today),
+     * never the reader. NOT narrowed by the shown week, other shifts or bookings: the list would tell them. Empty when the reader has no seat
      * to hand over.
      */
     colleagues: ShiftDoctorChoice[];
