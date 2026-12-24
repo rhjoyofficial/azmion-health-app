@@ -16,7 +16,7 @@ const heading = (page) => page.getByRole('heading', { level: 1 });
 /** A click of the site itself: the menu, not the address bar. */
 async function openFromMenu(page, href) {
     await page.getByRole('button', { name: MENU }).click();
-    await page.locator(`[role="dialog"] a[href="${href}"]`).click();
+    await page.locator(`[role="dialog"] nav a[href="${href}"]`).click();
     await page.waitForURL(`**${href}`);
     await heading(page).waitFor();
 }
