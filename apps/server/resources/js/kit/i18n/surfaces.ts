@@ -8,7 +8,7 @@ export type WordSurface = 'site' | 'patient' | 'console' | 'admin' | 'all';
 /** The folders of lang/json each area loads. */
 const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
     // The public website; the server's links name words of `nav` too.
-    // In a file of its own: the server names the same files in the head of a page (Core\Ui\EarlyWords).
+    // In a file of its own: the server names the same files in the head of a page (Core\Ui\EarlyFiles).
     site: siteWords,
     patient: [
         'accounts',
