@@ -1,0 +1,226 @@
+// Sending a paper (plan-WP-18 decisions 9 and 11), after the person has confirmed it and not before:
+// open the upload, the pages one by one, then the original PDF. What has arrived is remembered, so a
+// line that broke off costs one page, not the whole paper; the same page sent twice is kept once.
+import { requestJson } from '@/kit/admin/request-json';
+import type { JsonFailure } from '@/kit/admin/request-json';
+import type {
+    UploadOpened,
+    UploadOriginalKept,
+    UploadPageKept,
+} from '@/types/vault-pages';
+
+export type PaperToSend = {
+    /** The pictures as the person saw them, in order. */
+    pages: Blob[];
+    fromPdf: boolean;
+    /** The PDF itself; null = made of photos, or too large to be kept. */
+    original: Blob | null;
+    /** What the person picked, in bytes: shown later, never a limit. */
+    originalBytes: number;
+};
+
+export class UploadBroke extends Error {
+    constructor(
+        /** The words of the server; null = there was no answer. */
+        readonly words: string | null,
+        /** The page that did not arrive; null = the upload could not be opened. */
+        readonly page: number | null,
+        /** This picture will never be taken: the person must replace it. */
+        readonly refused: boolean,
+    ) {
+        super('upload broke');
+        this.name = 'UploadBroke';
+    }
+}
+
+/** The server is busy with other pages: the same request works a little later. */
+const BUSY = ['busy_try_again', 'one_upload_at_a_time'];
+/** A refusal of one page; the upload stays open for a better one. */
+const THIS_PAGE_ONLY = [
+    'page_too_large',
+    'page_too_wide',
+    'image_too_small',
+    'cannot_reach_target',
+];
+/** The pauses before a page is sent once more. */
+export const PAUSES_MS = [2_000, 5_000, 10_000];
+
+const withoutAnswer = ({ status }: JsonFailure) =>
+    status === 0 || status >= 500;
+const wordsOf = ({ errors, code, message }: JsonFailure) =>
+    Object.values(errors)[0] ?? (code === null ? null : message);
+
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+    return new Promise((resolve, reject) => {
+        const stop = () => {
+            clearTimeout(timer);
+            reject(signal.reason as Error);
+        };
+        const timer = setTimeout(() => {
+            signal.removeEventListener('abort', stop);
+            resolve();
+        }, ms);
+        signal.addEventListener('abort', stop, { once: true });
+    });
+}
+
+function fileBody(file: Blob, name: string, pageNo?: number): FormData {
+    const body = new FormData();
+
+    if (pageNo !== undefined) {
+        body.append('page_no', String(pageNo));
+    }
+
+    // A fixed name: the person's own file name can name an illness.
+    body.append('file', file, name);
+
+    return body;
+}
+
+async function post<T>(
+    url: string,
+    body: Record<string, unknown> | FormData,
+    signal: AbortSignal,
+    pauses: number[],
+) {
+    for (let attempt = 0; ; attempt++) {
+        const result = await requestJson<T>(url, { body, signal });
+        signal.throwIfAborted();
+
+        if (
+            result.ok ||
+            attempt >= pauses.length ||
+            !(withoutAnswer(result) || BUSY.includes(result.code ?? ''))
+        ) {
+            return result;
+        }
+
+        await pause(pauses[attempt], signal);
+    }
+}
+
+/** One paper on its way. `send` again after a break: only what is missing goes. */
+export class VaultUpload {
+    private opened: UploadOpened | null = null;
+    private count = 0;
+    private originalAnswered = false;
+    private readonly arrived = new Map<number, Blob>();
+
+    constructor(private readonly openUrl: string) {}
+
+    /** Gives the id of the upload when everything has arrived; throws UploadBroke, or the reason of the abort. */
+    async send(
+        paper: PaperToSend,
+        {
+            signal,
+            onArrived,
+        }: { signal: AbortSignal; onArrived: (pages: number) => void },
+    ): Promise<string> {
+        if (!this.isStill(paper)) {
+            this.abandon();
+        }
+
+        const { uploadId, pagesUrl, originalUrl } =
+            this.opened ?? (await this.open(paper, signal));
+
+        for (const [index, picture] of paper.pages.entries()) {
+            const page = index + 1;
+
+            if (!this.arrived.has(page)) {
+                await this.sendPage(pagesUrl, page, picture, signal);
+            }
+
+            onArrived(page);
+        }
+
+        if (paper.original && originalUrl && !this.originalAnswered) {
+            const result = await post<UploadOriginalKept>(
+                originalUrl,
+                fileBody(paper.original, 'original.pdf'),
+                signal,
+                PAUSES_MS,
+            );
+            // Kept or refused, the pages are what counts: the page of the paper says which it was.
+            this.originalAnswered = result.ok || !withoutAnswer(result);
+        }
+
+        return uploadId;
+    }
+
+    /** The upload is over on the server's side: the next `send` starts a new one. */
+    forget(): void {
+        this.opened = null;
+        this.originalAnswered = false;
+        this.arrived.clear();
+    }
+
+    /** The person gives up. If this request is lost, the server clears the upload after a day. */
+    abandon(): void {
+        if (this.opened) {
+            void requestJson(this.opened.abandonUrl, { method: 'DELETE' });
+        }
+
+        this.forget();
+    }
+
+    /** The same paper as before, but for pages that have not arrived yet. */
+    private isStill({ pages }: PaperToSend): boolean {
+        return (
+            this.opened !== null &&
+            this.count === pages.length &&
+            [...this.arrived].every(([page, sent]) => pages[page - 1] === sent)
+        );
+    }
+
+    private async open(paper: PaperToSend, signal: AbortSignal) {
+        // Not sent again by itself: every opened upload counts against the person's limit.
+        const result = await post<UploadOpened>(
+            this.openUrl,
+            {
+                page_count: paper.pages.length,
+                from_pdf: paper.fromPdf,
+                original_bytes: paper.originalBytes,
+            },
+            signal,
+            [],
+        );
+
+        if (!result.ok) {
+            throw new UploadBroke(wordsOf(result), null, false);
+        }
+
+        this.opened = result.data;
+        this.count = paper.pages.length;
+
+        return result.data;
+    }
+
+    private async sendPage(
+        url: string,
+        page: number,
+        picture: Blob,
+        signal: AbortSignal,
+    ): Promise<void> {
+        const result = await post<UploadPageKept>(
+            url,
+            fileBody(picture, 'page.jpg', page),
+            signal,
+            PAUSES_MS,
+        );
+
+        if (result.ok) {
+            this.arrived.set(page, picture);
+
+            return;
+        }
+
+        const thisPageOnly = THIS_PAGE_ONLY.includes(result.code ?? '');
+
+        // Any other "no" about a file or an upload that is gone ends this upload on the server too.
+        if (!thisPageOnly && [404, 409, 422].includes(result.status)) {
+            this.forget();
+        }
+
+        throw new UploadBroke(wordsOf(result), page, result.status === 422);
+    }
+}
