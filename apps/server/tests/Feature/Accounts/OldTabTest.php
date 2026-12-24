@@ -89,7 +89,7 @@ it('brings somebody back to the family page from the record of a child who was r
     $group = PeopleFixtures::group($own);
     $tuni = PeopleFixtures::dependant($group);
     PeopleFixtures::web($rahima, stepUp: true);
-    PeopleFixtures::form('delete', "/app/family/{$group->id}/dependants/".FamilyMember::query()->where('person_id', $tuni->id)->sole()->id, [], '/app/family')->assertSessionHasNoErrors();
+    PeopleFixtures::form('delete', "/app/family/{$group->id}/dependants/{$tuni->id}", [], '/app/family')->assertSessionHasNoErrors();
     PeopleFixtures::web($rahima->refresh(), stepUp: true);
 
     otbBack(PeopleFixtures::form($method, strtr("/app/people/{$tuni->id}/{$path}", ['{id}' => (string) Str::uuid7()]), $body, "/app/people/{$tuni->id}"), '/app/family');
