@@ -22,11 +22,26 @@ export function pageOfThisTest(): string {
 export const areaOfThisTest = () => wordSurfaceOf(pageOfThisTest());
 
 // t() says so in development (kit/i18n/i18n.tsx) and shows the key.
+const SAID = /^Missing translation: (\S+)/;
+// Three places ask for the word of a code of the server and have another text when nobody wrote one:
+// pages/admin/history.tsx, kit/auth/code-step.tsx and pages/patient/auth/keep-account.tsx. Only a word that is in
+// no file at all is meant: a word that is written and not loaded in this area is missing here too.
+const HAS_OTHER_TEXT = /^(admin_common\.action|auth_errors|accounts_errors)\./;
+const written = new Set(
+    Object.values(
+        import.meta.glob<Record<string, string>>(
+            '../../../../lang/json/*/en.json',
+            { eager: true, import: 'default' },
+        ),
+    ).flatMap((words) => Object.keys(words)),
+);
 const missing = new Set<string>();
 const { error } = console;
 console.error = (...values: unknown[]) => {
-    if (String(values[0]).startsWith('Missing translation: ')) {
-        missing.add(String(values[0]));
+    const key = SAID.exec(String(values[0]))?.[1];
+
+    if (key && (written.has(key) || !HAS_OTHER_TEXT.test(key))) {
+        missing.add(key);
     }
 
     error(...values);
