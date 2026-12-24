@@ -8,9 +8,11 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SetApiLocale;
 use App\Http\Middleware\SetLocale;
 use App\Modules\Foundation\Http\Middleware\SetActiveRole;
+use App\Modules\Vault\Support\UploadTooLarge;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\PostTooLargeException;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 
@@ -78,6 +80,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // plan-WP-18 decision 13 (e): a page or a PDF above PHP's own limit has the words of the upload. Before the line below,
+        // which answers every other address.
+        $exceptions->render(fn (PostTooLargeException $e, Request $request) => UploadTooLarge::render($e, $request));
 
         // spec/05 1.4 (N7): every framework error under /api/v1 answers problem+json; web pages keep their own answers.
         $exceptions->render(fn (Throwable $e, Request $request) => ApiProblems::render($e, $request));
