@@ -17,17 +17,25 @@ beforeEach(function (): void {
     SiteFixtures::boot();
 });
 
-/** @param  array<string, mixed>  $over */
+/**
+ * As in the app, one text of a key is published at a time, and one text of a tick (plan-WP-08 decision 25): the older one of
+ * the key is retired first, and no text here stands at a tick of the sign-up page.
+ *
+ * @param  array<string, mixed>  $over
+ */
 function consentTextsPublished(string $key, int $version, array $over = []): ConsentDocument
 {
-    return ConsentDocument::factory()->published()->create(['key' => $key, 'version' => $version, 'locale' => 'en', 'title' => "{$key} {$version}", ...$over]);
+    $row = ['key' => $key, 'version' => $version, 'locale' => 'en', 'title' => "{$key} {$version}", 'signup_tick' => null, ...$over];
+    ConsentDocument::query()->where(['key' => $key, 'locale' => $row['locale'], 'status' => 'published'])->update(['status' => 'retired']);
+
+    return ConsentDocument::factory()->published()->create($row);
 }
 
 it('gives the newest published version of each patient text in this language, the required one first', function (): void {
     consentTextsPublished('a-optional', 1, ['is_required' => false]);
     consentTextsPublished('signup', 1);
-    consentTextsPublished('signup', 3, ['body' => "First part.\n\nSecond part.\r\n\r\n  Third part.  "]);
     consentTextsPublished('signup', 2);
+    consentTextsPublished('signup', 3, ['body' => "First part.\n\nSecond part.\r\n\r\n  Third part.  "]);
     consentTextsPublished('signup', 4, ['locale' => 'bn', 'title' => 'Bangla only']);
 
     expect(app(PublishedConsentTexts::class)->handle('en'))->toBe([
@@ -38,7 +46,7 @@ it('gives the newest published version of each patient text in this language, th
 
 it('never gives a draft, a retired text or a text for somebody else', function (): void {
     consentTextsPublished('signup', 1);
-    ConsentDocument::factory()->create(['key' => 'signup', 'version' => 2, 'locale' => 'en', 'title' => 'Not published']);
+    ConsentDocument::factory()->create(['key' => 'signup', 'version' => 2, 'locale' => 'en', 'title' => 'Not published', 'signup_tick' => null]);
     ConsentDocument::factory()->create(['key' => 'coming', 'version' => 1, 'locale' => 'en', 'title' => 'Not published']);
     $retired = consentTextsPublished('old', 1);
     DB::table('consent_documents')->where('id', $retired->id)->update(['status' => 'retired']);

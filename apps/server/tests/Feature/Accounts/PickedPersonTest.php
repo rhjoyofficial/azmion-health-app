@@ -13,6 +13,7 @@ use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\Scope;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 use Tests\Support\AccessFixtures;
 use Tests\Support\FlowsFixtures;
 use Tests\Support\PeopleFixtures;
@@ -165,7 +166,9 @@ it('answers nothing where there is no patient website: a guest, the API, a staff
     [$user, , $child] = pickWorld();
     PeopleFixtures::web($user);
     pick($child);
-    expect(json_decode((string) json_encode(PeopleFixtures::visit('/')->assertOk()->viewData('page')), true)['props']['pickedPerson'])->toBeNull();
+    // Each request is a process of its own on the server; here the shared props of the visit before must go first.
+    Inertia::flushShared();
+    expect(json_decode((string) json_encode(PeopleFixtures::visit('/en')->assertOk()->viewData('page')), true)['props'])->not->toHaveKey('pickedPerson');
 
     app('auth')->forgetGuards();
     $this->flushSession();
