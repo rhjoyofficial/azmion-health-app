@@ -76,6 +76,8 @@ final class NotificationTemplateSeeder extends Seeder
         'accounts.own_account_offer' => ['{{name}} এখন নিজের অ্যাকাউন্ট খুলতে পারবেন', '{{name}} নিজের নম্বর দিয়ে সাইন ইন করার বয়সে পৌঁছেছেন। চাইলে পরিবারের পাতা থেকে তাঁর রেকর্ড নিজের অ্যাকাউন্টে সরান।', '{{name}} can have an own account', '{{name}} is old enough to sign in with an own number. You can move the record from the family page when you both want it.'],
         'accounts.own_account_move_started' => ['{{name}}-এর রেকর্ড সরানো শুরু হয়েছে', '{{starter}} {{name}}-এর রেকর্ড নিজের অ্যাকাউন্টে সরানো শুরু করেছেন। আমন্ত্রণ গেছে শেষ তিন সংখ্যা {{last3}} নম্বরে। {{date}} তারিখ থেকে তা গ্রহণ করা যাবে। না চাইলে তার আগে পরিবারের পাতায় {{name}}-এর নাম খুলে "নিজের অ্যাকাউন্টে সরান" থেকে বাতিল করুন।', 'The record of {{name}} is being moved', '{{starter}} started to move the record of {{name}} to an own account. The invitation went to the number ending in {{last3}}. It can be accepted from {{date}}. If you do not want this, open {{name}} on the family page before that day, press Move to own account and cancel it.'],
         'accounts.own_account_move_refused' => ['{{name}}-এর রেকর্ড সরানো যায়নি', '{{name}}-এর রেকর্ড সরানোর আমন্ত্রণ যে অ্যাকাউন্ট থেকে গ্রহণ করা হয়েছে, সেখানে রেকর্ডটি নেওয়া যায়নি। কিছুই বদলায়নি। নম্বরটি তাঁর নিজের ও নতুন কি না দেখুন।', 'The record of {{name}} was not moved', 'The account that answered cannot take the record of {{name}}. Nothing was changed. Check that the number is their own and new.'],
+        // Decision 38: to the manager who started the move, when another one stopped it. Not who did.
+        'accounts.own_account_move_stopped' => ['{{name}}-এর রেকর্ড সরানো থামানো হয়েছে', 'পরিবারের আরেকজন {{name}}-এর রেকর্ড সরানো থামিয়েছেন। রেকর্ডটি আগের মতো পরিবারেই আছে। চাইলে তাঁর সঙ্গে কথা বলে আবার শুরু করুন।', 'The move of {{name}} was stopped', 'Another adult of your family stopped the move of {{name}} to an own account. The record stays in the family as before. Talk to them, and start again if you both want it.'],
         'accounts.own_account_move_done' => ['{{name}} এখন নিজের রেকর্ড নিজে দেখেন', '{{name}} নিজের অ্যাকাউন্টে রেকর্ডটি নিয়েছেন। আপনি আর তা দেখাশোনা করেন না।', '{{name}} has an own account now', '{{name}} took over the record. You no longer manage it.'],
         // plan-WP-08 group D2 (support, decisions 36 and 37). To every active admin when one staff user passes the daily
         // look-up count: the staff name and the count, never a patient.
@@ -187,6 +189,11 @@ final class NotificationTemplateSeeder extends Seeder
         'accounts.invitation_received' => [
             '{{brand}}: আপনার একটি আমন্ত্রণ আছে। দেখতে এই নম্বর দিয়ে সাইন ইন করুন।',
             'You have an invitation on {{brand}}. Sign in with this number to see it.',
+        ],
+        // To whoever had the text above about an own-account move that was stopped (decision 38). It names nobody either.
+        'accounts.invitation_stopped' => [
+            '{{brand}}: আপনার আমন্ত্রণটি বাতিল হয়েছে। আপনাকে কিছু করতে হবে না।',
+            '{{brand}}: Your invitation was stopped. You do not need to do anything.',
         ],
         // plan-WP-08 group D2 (decision 37): to the OLD number, with the single-use objection link. No name, no number.
         'accounts.phone_move_requested' => [
