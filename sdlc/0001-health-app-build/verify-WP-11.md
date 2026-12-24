@@ -135,6 +135,7 @@ No fault of the program was found in this round. Found in the tests and the pape
 | "Rollback" and "Round 3" of the plan name 7 migrations, there are 8 | For the lead: the plan's words. |
 | Finding a doctor by phone number | The plan has no route for it, only the rule that such a search is a POST. The event name `doctor.looked_up` has its words and its place in the history tab, and nothing writes it. Open: build it, or take the words out. |
 | A notice without its template is skipped in silence (`DoctorNotices`) | By design; `NoticeTemplatesTest` is what keeps the 38 texts complete. |
+| Staff save a weekly plan without the numbers of a preview | For the owner. The doctor sees before the save how many free times go and how many come; staff on the tab "Weekly schedule" of a doctor do not. The plan names the preview address for the console only (`POST /console/schedule/preview`), so nothing is missing against it. What staff change is safe: the save itself keeps every held and booked time and lists it. Open: give the tab the same preview, or leave it. |
 | An open free time inside a cancelled shift | Shown by an UPDATE to `open`; the plan speaks of an INSERT. The same trigger answers both. |
 
 ## Not proven yet
