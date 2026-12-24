@@ -117,6 +117,27 @@ const writeEvidence: BrowserCommand<
  * `wordsOf`: a gallery page that stands for a page of an area names that page, and the words of that
  * area are weighed; without it the words are those of the page itself, all of them for the gallery.
  */
+/**
+ * A text each of these keeps in a built file. The imports of our files are followed in site/site-start.test.ts; this
+ * sees what the build put into the same file (the chunk groups of vite.config.ts).
+ */
+const NEVER_STARTED: Readonly<Record<string, string>> = {
+    'pusher-js': 'pusher:',
+    'livekit-client': 'livekit',
+    'pdfjs-dist': 'GlobalWorkerOptions',
+    sonner: 'data-sonner-toaster',
+    'admin kit': 'admin_nav.home',
+    'React for developers': 'Rules of Hooks',
+};
+
+function marksIn(files: readonly string[]): string[] {
+    const text = files.map((file) => readFileSync(file, 'utf8')).join('\n');
+
+    return Object.keys(NEVER_STARTED).filter((name) =>
+        text.includes(NEVER_STARTED[name]!),
+    );
+}
+
 const pageWeight: BrowserCommand<
     [page: string, locale: 'bn' | 'en', fonts: string[], wordsOf?: string]
 > = (_context, page, locale, fonts, wordsOf = page) => {
@@ -145,6 +166,8 @@ const pageWeight: BrowserCommand<
 
     visit('resources/js/app.tsx');
     visit(pageKey);
+    // What starts with the page, before its words: the script a phone reads before anything shows (NFR-03).
+    const started = [...js];
     // From the folders, not from the manifest: a word file the build lost must fail, not weigh nothing.
     const words = readdirSync(join(serverRoot, 'lang/json')).filter(
         (name) =>
@@ -187,6 +210,10 @@ const pageWeight: BrowserCommand<
         locale,
         words,
         js: weigh(at(js), true),
+        start: {
+            ...weigh(at(started), true),
+            holds: marksIn(at(started)),
+        },
         css: weigh(at(css), true),
         fonts: { ...weigh(at(fontFiles), false), names: fonts },
     };

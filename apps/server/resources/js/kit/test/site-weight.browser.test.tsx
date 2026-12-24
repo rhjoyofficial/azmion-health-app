@@ -4,6 +4,7 @@
 import type { ReactElement } from 'react';
 import { expect, it } from 'vite-plus/test';
 import { page } from 'vite-plus/test/browser/context';
+import { wordSurfaceOf } from '@/kit/i18n/surfaces';
 import Home from '@/pages/website/home';
 import Video from '@/pages/website/video';
 import Videos from '@/pages/website/videos';
@@ -16,6 +17,15 @@ import {
 import { kitCommands } from './browser-setup';
 import { siteProps } from './site-props';
 
+/**
+ * The script a page of the website starts, packed, without its words (NFR-03): a phone reads and runs it before
+ * anything shows. The start before the split was 247,564 (home) and 255,313 (doctors) in 36 files.
+ */
+const START_CEILING = 220_000;
+/** The first page of most visitors has no form and stays lighter. */
+const HOME_START_CEILING = 190_000;
+const START_FILES = 14;
+
 /** WP-06's own ceiling, not crossed; low data goes without the fonts. */
 const CEILING = { normal: 680_000, lowData: 430_000 };
 
@@ -24,6 +34,14 @@ const PAGES: Record<string, () => ReactElement> = {
     'website/videos': () => <Videos {...siteVideosProps('bn')} />,
     'website/video': () => <Video {...siteVideoProps('bn')} />,
 };
+
+/** Every page file of the website, so that a new page is under the ceiling from its first day. */
+const SITE_PAGES = Object.keys(
+    import.meta.glob('/resources/js/pages/website/*.tsx'),
+)
+    .filter((file) => !file.includes('.test.'))
+    .map((file) => `website/${file.split('/').pop()!.slice(0, -4)}`)
+    .filter((name) => wordSurfaceOf(name) === 'site');
 
 function fetchedFonts(): string[] {
     return [
@@ -92,4 +110,35 @@ it('holds the first Bangla view of the home page and the video pages under the t
         'utf8',
         'wp-10',
     );
+});
+
+it('starts little script on every page of the website, and nothing of a work area', async () => {
+    expect(SITE_PAGES).toEqual(
+        expect.arrayContaining(['website/home', 'website/doctors']),
+    );
+
+    const record: Record<string, unknown> = {};
+    for (const name of SITE_PAGES) {
+        const { start } = await kitCommands.pageWeight(name, 'bn', []);
+        record[name] = start;
+    }
+    await kitCommands.writeEvidence(
+        'site-start.json',
+        `${JSON.stringify(record, null, 4)}\n`,
+        'utf8',
+        'wp-10',
+    );
+
+    for (const [name, start] of Object.entries(record) as [
+        string,
+        { files: number; gzip: number; holds: string[] },
+    ][]) {
+        expect.soft(start.holds, name).toEqual([]);
+        expect
+            .soft(start.gzip, name)
+            .toBeLessThanOrEqual(
+                name === 'website/home' ? HOME_START_CEILING : START_CEILING,
+            );
+        expect.soft(start.files, name).toBeLessThanOrEqual(START_FILES);
+    }
 });
