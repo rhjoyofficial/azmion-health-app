@@ -105,7 +105,7 @@ final class ShiftSwapView
         if (! $reader->can(PermissionKeys::DOCTOR_ROSTER_MANAGE)) {
             return [];
         }
-        $supervised = DutyShiftMember::query()->select('duty_shift_id')->where('role', MemberRole::Supervisor->value)->whereIn('doctor_id', DoctorRows::ownIds($reader));
+        $supervised = DutyShiftMember::query()->select('duty_shift_id')->where('role', MemberRole::Supervisor->value)->whereIn('doctor_id', DoctorRows::supervisingIds($reader));
 
         return $this->toDecide($this->coming(DutyShiftSwapRequest::query()->whereIn('duty_shift_id', $supervised)->where('requested_by', '<>', $reader->id)),
             fn (DutyShiftSwapRequest $request): string => "/console/shifts/{$request->duty_shift_id}/swap-requests/{$request->id}/decision");

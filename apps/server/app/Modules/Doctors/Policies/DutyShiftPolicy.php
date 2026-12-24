@@ -112,9 +112,9 @@ final class DutyShiftPolicy extends BasePolicy
         if ($shift->published_at === null || $shift->status === ShiftStatus::Cancelled->value || ! $user->can(PermissionKeys::DOCTOR_ROSTER_MANAGE)) {
             return null;
         }
-        $seat = $this->ownSeat($user, $shift);
 
-        return $seat?->role === MemberRole::Supervisor->value ? $seat : null;
+        return DutyShiftMember::query()->where('duty_shift_id', $shift->id)->where('role', MemberRole::Supervisor->value)
+            ->whereIn('doctor_id', DoctorRows::supervisingIds($user))->first();
     }
 
     private function ownSeat(User $user, DutyShift $shift): ?DutyShiftMember

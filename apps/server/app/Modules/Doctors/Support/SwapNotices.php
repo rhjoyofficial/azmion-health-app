@@ -6,6 +6,7 @@ namespace App\Modules\Doctors\Support;
 
 use App\Core\Time\DateFormat;
 use App\Core\Time\DhakaTime;
+use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Doctors\Enums\MemberRole;
 use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Foundation\Support\PermissionKeys;
@@ -45,7 +46,8 @@ final class SwapNotices
                 ->whereColumn('ur.user_id', 'u.id')->whereNull('ur.revoked_at')->where('p.key', PermissionKeys::DOCTOR_ROSTER_MANAGE))
             ->orderBy('u.id')->pluck('u.id')->all();
         $supervisor = DB::table('duty_shift_members as m')->join('doctors as d', 'd.id', '=', 'm.doctor_id')
-            ->where('m.duty_shift_id', $shift->id)->where('m.role', MemberRole::Supervisor->value)->value('d.user_id');
+            ->where('m.duty_shift_id', $shift->id)->where('m.role', MemberRole::Supervisor->value)
+            ->where('d.status', DoctorStatus::Approved->value)->value('d.user_id');
 
         self::send(self::WAITING, $shift, ...array_diff([...$planners, $supervisor], [$requesterId]));
     }
