@@ -65,7 +65,8 @@ it('says nothing about the files a built part deletes, nor about a file of someb
         ->and(uhfAccept($this->person))->toBeNull();
 });
 
-it('leaves the files of the vault to the map until the vault is built', function (): void {
+it('leaves the files of the vault to the map while the map says that nobody deletes them', function (): void {
+    DeletionFixtures::everythingIsBuilt('files.owner_person_id');
     ErasureFixtures::file($this->person, 'vault');
 
     expect(app(PersonDataRegistry::class)->blockersFor($this->person->id))->toBe([])
