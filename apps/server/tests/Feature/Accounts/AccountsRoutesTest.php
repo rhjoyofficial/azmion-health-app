@@ -60,7 +60,8 @@ it('puts if-match on exactly the versioned Accounts writes and on no other route
     $carrying = collect(Route::getRoutes()->getRoutes())
         ->filter(fn (RoutingRoute $route): bool => in_array('if-match', $route->gatherMiddleware(), true))
         ->map(fn (RoutingRoute $route): string => implode('|', $route->methods()).' '.$route->uri())
-        ->reject(fn (string $route): bool => str_contains($route, '_test/'))
+        // The two versioned writes of the vault are held by tests/Feature/Vault/VaultRoutesTest.php (plan-WP-18 decision 18).
+        ->reject(fn (string $route): bool => str_contains($route, '_test/') || str_ends_with($route, '/vault-items/{item}'))
         ->sort()->values()->all();
 
     expect($carrying)->toBe(ACCOUNTS_IF_MATCH_ROUTES);
