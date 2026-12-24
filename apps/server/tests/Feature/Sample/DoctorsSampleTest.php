@@ -171,7 +171,8 @@ it('has a doctor whose registration ended, a renewal and a profile change that w
 
 it('keeps a real picture in the vault for every document', function (): void {
     $papers = DB::table('doctor_credential_files')->pluck('file_id')->all();
-    $files = StoredFile::query()->get();
+    // The pictures of the sample website are no papers and stand in the public bucket.
+    $files = StoredFile::query()->where('bucket', 'vault')->get();
 
     expect($files->pluck('id')->sort()->values()->all())->toBe(collect($papers)->sort()->values()->all());
     foreach ($files as $file) {
