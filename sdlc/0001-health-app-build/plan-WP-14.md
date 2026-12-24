@@ -544,7 +544,8 @@ Three. Each has an answer we use if you say "default".
 - [x] Plan review in a fresh context: R1, 25 December
 - [x] The lead confirms: two pull requests, V1 to V9, `perk_returns`, counting when the money is final (rulings of 25 December)
 - [x] The same reviewer read the changed places: R2, 25 December, READY
-- [ ] WP-12b carries the line about "a doctor now"; plan-WP-13 l.164 names `payload`
+- [ ] WP-12b carries the line about "a doctor now"
+- [x] plan-WP-13 names `payload` in `money_approvals`
 - [x] plan-WP-16 calls `ConsultFinal::credit` (ff0c3c7f)
 - [ ] Joy: questions 1 to 3, and a look at "Told to you"
 - [ ] Joy: "accept plan"
