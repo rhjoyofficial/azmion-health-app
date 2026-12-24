@@ -92,6 +92,12 @@ final class SwapRequests
         return $this->close('duty_shift_member_id', $memberId, $actor, $reason);
     }
 
+    /** The open requests that ask this doctor for a yes: one who leaves answers no more. @return int how many were closed */
+    public function closeForColleague(string $doctorId, User $actor, SwapCloseReason $reason): int
+    {
+        return $this->close('to_doctor_id', $doctorId, $actor, $reason);
+    }
+
     /** Every open request of a shift that is cancelled. @return int how many were closed */
     public function closeForShift(string $shiftId, User $actor): int
     {

@@ -165,6 +165,8 @@ final class SetDoctorStatus
             }
             ShiftLock::touch($shift->id);
         }
+        // What others ask this doctor for ends too: nobody is there to answer, and one open request blocks the next.
+        $this->swaps->closeForColleague($doctor->id, $actor, SwapCloseReason::DoctorLeft);
         // With no plan left the slot rule wants nothing, so every free time goes.
         DB::table('schedule_templates')->where('doctor_id', $doctor->id)->delete();
         DB::table('schedule_exceptions')->where('doctor_id', $doctor->id)->where('ends_at', '>', $now->format('Y-m-d H:i:s.uP'))->delete();
