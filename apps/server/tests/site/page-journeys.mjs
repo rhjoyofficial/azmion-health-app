@@ -1,0 +1,335 @@
+// The journeys through the pages of the public website (plan-WP-10 decision 42, journeys 1 to 9, and decision 7): the language and its cookie,
+// the back button, one head, low data, large text, no cookie from the site, a doctor from the home page to the sign-in, and
+// the time to a page that answers (NFR-03). site-journeys.mjs runs them; the served database needs `sample:seed`.
+import assert from 'node:assert/strict';
+
+const MENU = 'মেনু খুলুন';
+const LOW_DATA = 'কম ডেটা';
+const LARGE_TEXT = 'বড় লেখা';
+
+/** NFR-03: the heading is there and the menu answers a click, on a phone with a slow processor and "Fast 4G". */
+const READY_WITHIN_MS = 3_000;
+const LOADS = 5;
+
+const heading = (page) => page.getByRole('heading', { level: 1 });
+
+/** A click of the site itself: the menu, not the address bar. */
+async function openFromMenu(page, href) {
+    await page.getByRole('button', { name: MENU }).click();
+    await page.locator(`[role="dialog"] a[href="${href}"]`).click();
+    await page.waitForURL(`**${href}`);
+    await heading(page).waitFor();
+}
+
+async function localeCookie(context) {
+    const found = (await context.cookies()).filter(
+        ({ name }) => name === 'locale',
+    );
+    assert.equal(found.length, 1, 'one cookie for the language, not two');
+    assert.equal(
+        found[0].httpOnly,
+        false,
+        'the site can write the language cookie from the page',
+    );
+
+    return found[0].value;
+}
+
+async function language(page, site) {
+    const lands = async (path) => {
+        await page.goto(`${site.origin}/`);
+        assert.equal(page.url(), site.origin + path, 'where / leads now');
+    };
+    const choose = async (code) => {
+        await page.locator(`header a[hreflang="${code}"]`).first().click();
+        await page.waitForURL(`**/${code}`);
+        await page.locator(`html[lang="${code}"]`).waitFor();
+    };
+
+    await page.goto(`${site.origin}/bn`);
+    await choose('en');
+    assert.equal(await localeCookie(page.context()), 'en');
+    await lands('/en');
+
+    // The sign-in page keeps the language with a POST; the link of the website must still be able to change it after that.
+    await page.goto(`${site.origin}/app/sign-in`);
+    const kept = page.waitForResponse(
+        (answer) =>
+            answer.request().method() === 'POST' &&
+            new URL(answer.url()).pathname === '/locale',
+    );
+    await page.getByText('বাংলা', { exact: true }).first().click();
+    await kept;
+    await page.locator('html[lang="bn"]').waitFor();
+    assert.equal(await localeCookie(page.context()), 'bn');
+    await lands('/bn');
+    await choose('en');
+    assert.equal(await localeCookie(page.context()), 'en');
+    await lands('/en');
+}
+
+async function back(page, site) {
+    await page.goto(`${site.origin}/bn`);
+    await heading(page).waitFor();
+    const home = await heading(page).innerText();
+    await openFromMenu(page, '/bn/faq');
+    // To another surface and back: the browser then asks for the page again, or takes it from what it kept.
+    await page.goto(`${site.origin}/app/sign-in`);
+    await page.goBack();
+    await page.waitForURL('**/bn/faq');
+    await heading(page).waitFor();
+    await page.goBack();
+    await page.waitForURL('**/bn');
+    await heading(page).filter({ hasText: home }).waitFor();
+    assert.doesNotMatch(
+        await page.locator('body').innerText(),
+        /^\s*\{"component"/,
+        'raw JSON in place of the page',
+    );
+}
+
+async function head(page, site) {
+    const holds = async (path) => {
+        await page.waitForFunction(
+            (address) =>
+                document.querySelector('link[rel="canonical"]')?.href ===
+                address,
+            site.origin + path,
+        );
+        const counts = await page.evaluate(() =>
+            [
+                'head title',
+                'link[rel="canonical"]',
+                'meta[name="description"]',
+            ].map((tag) => document.querySelectorAll(tag).length),
+        );
+        assert.deepEqual(
+            counts,
+            [1, 1, 1],
+            `title, canonical and description on ${path}`,
+        );
+    };
+
+    await page.goto(`${site.origin}/bn`);
+    await heading(page).waitFor();
+    await holds('/bn');
+    await openFromMenu(page, '/bn/services');
+    await holds('/bn/services');
+    await openFromMenu(page, '/bn/blog');
+    await holds('/bn/blog');
+}
+
+async function lowData(page, site) {
+    const asked = [];
+    page.on('request', (request) => {
+        const { pathname } = new URL(request.url());
+        if (['font', 'image'].includes(request.resourceType())) {
+            asked.push(pathname);
+        }
+    });
+    const fontOf = () =>
+        page.evaluate(() => getComputedStyle(document.body).fontFamily);
+    await page
+        .context()
+        .addCookies([
+            { name: 'dorodi_low_data', value: '1', url: site.origin },
+        ]);
+
+    for (const path of ['/bn', '/bn/doctors', '/bn/videos']) {
+        await page.goto(site.origin + path);
+        await heading(page).waitFor();
+        // To the end of the page: pictures further down are asked for only when they come near.
+        await page.evaluate(async () => {
+            for (let y = 0; y < document.body.scrollHeight; y += 400) {
+                window.scrollTo(0, y);
+                await new Promise((resolve) => setTimeout(resolve, 60));
+            }
+        });
+        await page.waitForLoadState('networkidle');
+        assert.match(await fontOf(), /^system-ui/, `the font of ${path}`);
+    }
+    assert.deepEqual(
+        asked.filter((path) => path.endsWith('.woff2')),
+        [],
+        'fonts asked for in low data',
+    );
+    assert.deepEqual(
+        asked.filter(
+            (path) => path.includes('media/') && !/\/(480|small)$/.test(path),
+        ),
+        [],
+        'pictures other than the smallest copy',
+    );
+    assert.ok(
+        asked.some((path) => path.endsWith('/480')),
+        'the pages do show pictures in low data',
+    );
+
+    // Switched off on the page itself: the web font comes back without a new page.
+    await page.evaluate(() => void (window.sameDocument = true));
+    const font = page.waitForRequest((request) =>
+        request.url().endsWith('.woff2'),
+    );
+    await page
+        .locator('footer')
+        .getByRole('button', { name: LOW_DATA })
+        .click();
+    await font;
+    assert.doesNotMatch(
+        await fontOf(),
+        /^system-ui/,
+        'the font after low data',
+    );
+    assert.equal(
+        await page.evaluate(() => window.sameDocument),
+        true,
+        'the switch loaded a new page',
+    );
+}
+
+async function largeText(page, site) {
+    await page.goto(`${site.origin}/bn`);
+    const button = page
+        .locator('footer')
+        .getByRole('button', { name: LARGE_TEXT });
+    await button.click();
+    await page.locator('html.large-text').waitFor();
+    await button.click();
+    await page.locator('html:not(.large-text)').waitFor();
+}
+
+async function noCookie(page, site) {
+    const answers = [];
+    page.on('response', (answer) => {
+        if (new URL(answer.url()).origin === site.origin) {
+            answers.push(answer);
+        }
+    });
+    for (const path of [
+        '/',
+        '/en/doctors?q=a',
+        '/bn/videos',
+        '/bn/legal/consent',
+        '/bn/no-such-page',
+    ]) {
+        await page.goto(site.origin + path);
+        await heading(page).waitFor();
+    }
+    await openFromMenu(page, '/bn/faq');
+    await page.waitForLoadState('networkidle');
+
+    const setting = [];
+    for (const answer of answers) {
+        const headers = await answer.headersArray();
+        if (headers.some(({ name }) => name.toLowerCase() === 'set-cookie')) {
+            setting.push(answer.url());
+        }
+    }
+    assert.deepEqual(setting, [], 'answers of the website that set a cookie');
+    // The page's own script writes down the theme it was sent (hooks/use-appearance.tsx); nothing else is kept.
+    assert.deepEqual(
+        (await page.context().cookies())
+            .map(({ name }) => name)
+            .filter((name) => name !== 'appearance'),
+        [],
+        'cookies kept',
+    );
+}
+
+/** Decision 7: every page is asked for again, and a page that did not change costs a visitor no bytes. */
+async function unchanged(page, site) {
+    for (const path of [
+        '/bn',
+        '/bn/services',
+        '/bn/blog',
+        '/bn/doctors',
+        '/bn/videos',
+    ]) {
+        const first = await page.request.get(site.origin + path);
+        assert.equal(first.status(), 200, path);
+        const again = await page.request.get(site.origin + path, {
+            headers: { 'If-None-Match': first.headers().etag },
+        });
+        assert.equal(again.status(), 304, `${path}, asked with its own tag`);
+    }
+}
+
+/** Without a real directory the list says that it is being prepared; with one the way leads to the sign-in. */
+async function doctors(page, site) {
+    await page.goto(`${site.origin}/bn`);
+    await heading(page).waitFor();
+    await openFromMenu(page, '/bn/doctors');
+    const profile = page.locator('main a[href^="/bn/doctors/"]').first();
+    await profile.click();
+    await page.waitForURL(/\/bn\/doctors\/[0-9a-f-]{36}$/);
+    await heading(page).waitFor();
+    await page
+        .locator('main a[href="/app"], main a[href^="/app/"]')
+        .first()
+        .click();
+    await page.waitForURL('**/app/sign-in');
+    await heading(page).waitFor();
+}
+
+/** The middle of five first visits, each with an empty cache; the numbers go to nfr03.json. */
+async function ready(page, site, write) {
+    const measured = {};
+    for (const path of ['/bn', '/bn/doctors']) {
+        const times = [];
+        for (let load = 0; load < LOADS; load++) {
+            const context = await page
+                .context()
+                .browser()
+                .newContext({
+                    viewport: { width: 360, height: 780 },
+                    isMobile: true,
+                    hasTouch: true,
+                });
+            const phone = await context.newPage();
+            const wire = await context.newCDPSession(phone);
+            // "Fast 4G" of the Chrome developer tools: 9 Mbit/s down and 1.5 up, each times 0.9; 60 ms times 2.75.
+            await wire.send('Network.enable');
+            await wire.send('Network.emulateNetworkConditions', {
+                offline: false,
+                latency: 165,
+                downloadThroughput: (9_000_000 / 8) * 0.9,
+                uploadThroughput: (1_500_000 / 8) * 0.9,
+            });
+            await wire.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+
+            const started = performance.now();
+            await phone.goto(site.origin + path, { waitUntil: 'commit' });
+            await heading(phone).waitFor();
+            await phone.getByRole('button', { name: MENU }).click();
+            await phone.getByRole('dialog').waitFor();
+            times.push(Math.round(performance.now() - started));
+            await context.close();
+        }
+        measured[path] = {
+            loads: times,
+            median: times.toSorted((a, b) => a - b)[(LOADS - 1) / 2],
+            ceiling: READY_WITHIN_MS,
+        };
+    }
+    await write('nfr03.json', `${JSON.stringify(measured, null, 2)}\n`);
+    for (const [path, { median }] of Object.entries(measured)) {
+        console.log(`    ${path}: ${median} ms until the menu answers`);
+        assert.ok(
+            median <= READY_WITHIN_MS,
+            `${path} needs ${median} ms, more than ${READY_WITHIN_MS}`,
+        );
+    }
+}
+
+/** Each entry: what it proves, and the walk. `write(name, text)` puts a file into the evidence folder. */
+export const pageJourneys = [
+    ['a chosen language holds, and the site can always change it', language],
+    ['the back button shows the page, never raw data', back],
+    ['one title, one address and one description, also after a click', head],
+    ['low data asks for no font and only the smallest pictures', lowData],
+    ['large text goes on and off', largeText],
+    ['the website sets no cookie', noCookie],
+    ['from the home page to a doctor and on to the sign-in', doctors],
+    ['a phone on 4G can use the page within three seconds', ready],
+    ['a page that did not change is not sent again', unchanged],
+];

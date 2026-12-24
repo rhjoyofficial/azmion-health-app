@@ -3,12 +3,13 @@
 // Two starters serve the app and call this file: scripts/site-journeys.ps1 (this PC, the last step of check.ps1) and
 // scripts/ci-site-journeys.sh (CI). Both run exactly these journeys. A new journey is one more line in `journeys`.
 // It stops at the first broken assertion and exits 1. It writes journeys.json (what ran), hosts.txt (every host a page
-// asked) and, after a failure, failed.png into SITE_EVIDENCE_DIR (default: the git-ignored storage/site-journeys).
+// asked), nfr03.json (the time to a usable page) and, after a failure, failed.png into SITE_EVIDENCE_DIR (default: the git-ignored storage/site-journeys).
 import assert from 'node:assert/strict';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { pageJourneys } from './page-journeys.mjs';
 import { videoJourney } from './video-journey.mjs';
 
 if (!process.env.SITE_ORIGIN) {
@@ -41,6 +42,13 @@ const journeys = [
             await page.getByRole('heading', { level: 1 }).waitFor();
         },
     ],
+    ...pageJourneys.map(([name, walk]) => [
+        name,
+        (page) =>
+            walk(page, site, (file, text) =>
+                writeFile(`${evidenceDir}/${file}`, text),
+            ),
+    ]),
     // In a browser of its own: the installed Google Chrome, for the codecs of the film.
     [
         'a health video plays piece by piece, and a phone gets the small file',
@@ -100,7 +108,7 @@ setTimeout(() => {
 }, 600_000).unref();
 
 await mkdir(evidenceDir, { recursive: true });
-for (const old of ['journeys.json', 'hosts.txt', 'failed.png']) {
+for (const old of ['journeys.json', 'hosts.txt', 'nfr03.json', 'failed.png']) {
     await rm(`${evidenceDir}/${old}`, { force: true });
 }
 
