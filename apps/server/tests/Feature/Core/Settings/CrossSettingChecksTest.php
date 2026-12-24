@@ -33,6 +33,8 @@ use App\Modules\Accounts\Settings\ExportLinkWithinRetention;
 use App\Modules\AI\Settings\AdapterIsActiveVendor;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Education\Settings\LowDataBelowStandard;
+use App\Modules\Vault\Settings\ShareCustomMaxCoversPresets;
+use App\Modules\Vault\Settings\UploadTargetReadable;
 use Carbon\CarbonImmutable;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Support\Facades\DB;
@@ -89,6 +91,8 @@ it('registers the spec/08 section 4 checks and the format checks in the Core pro
         ExportLinkWithinRetention::class, DeletionWaitWithinSecurityLog::class, AdapterIsActiveVendor::class, LowDataBelowStandard::class,
         // AdminServiceProvider: brand.logo_file names a live uploaded logo (plan-WP-09 decision 25).
         BrandLogoFile::class,
+        // VaultServiceProvider (plan-WP-18 decision 48).
+        ShareCustomMaxCoversPresets::class, UploadTargetReadable::class,
     ]);
 });
 

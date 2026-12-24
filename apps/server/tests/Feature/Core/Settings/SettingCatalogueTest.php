@@ -58,6 +58,11 @@ const CATALOGUE_DEPARTURES = [
     'site.indexing_enabled' => 'plan-WP-10 decision 12 and "Shared base" item 5 (lead decision O4, 22 Dec): search engines stay out until the owner switches this on',
     // CR-33 (owner decision, 22 Dec 2026).
     'accounts.phone_move_wait_hours' => 'plan-WP-08 decision 37 and CR-33: hours a lost-number request waits before support may approve it',
+    // plan-WP-18 decision 48 (by CR): the four vault settings that are not limiters.
+    'vault.item_max_pages' => 'plan-WP-18 decisions 9 and 48: pages of one paper',
+    'vault.pdf_original_max_mb' => 'plan-WP-18 decisions 7 and 48 and CR-30: the largest original PDF that is kept',
+    'vault.share_max_items' => 'plan-WP-18 decisions 39 and 48: papers in one share with a doctor',
+    'vault.share_custom_max_hours' => 'plan-WP-18 decisions 39 and 48: the longest share a person may choose',
     // CR-28 (owner decision, 22 Dec 2026).
     'data_rights.deletion_wait_days' => 'plan-WP-08 decisions 33 and 47 and CR-28: days between the accept of a deletion and the erasure',
 ];
@@ -69,6 +74,8 @@ const CATALOGUE_NEW_LIMITERS = [
     'invite_sms' => 'plan-WP-08 decisions 14 and 41 (review R5): invitation SMS per invitee phone, never the sign-in code budget',
     'nid_save' => 'plan-WP-08 decisions 7 and 41 (review R14): NID save tries per account',
     'patient_lookup' => 'plan-WP-08 decisions 36 and 41 (review R15): patient look-ups per staff user',
+    'upload_pages' => 'plan-WP-18 decision 47: pages sent per user, apart from the uploads that are opened',
+    'vault_files' => 'plan-WP-18 decision 47 (R16): pictures and PDFs opened per user, so they never spend the bucket api',
 ];
 
 /** Rows spec/08's section would make sensitive that every app must read before sign-in (plan-WP-09 decision 52 c). */
@@ -102,6 +109,9 @@ const CATALOGUE_DEFAULT_CHANGES = [
     'rate_limits.invite_sms' => ['per_phone' => [1, 1440]],
     'rate_limits.nid_save' => [3, 1440],
     'rate_limits.patient_lookup' => [30, 60],
+    // plan-WP-18 decision 48.
+    'rate_limits.upload_pages' => [300, 60],
+    'rate_limits.vault_files' => [600, 1],
 ];
 
 /** brand.colour_tokens.text is the Figma design-system value, not spec/08's #1B1F23 (R5, owner decision). */
@@ -311,7 +321,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 230 definitions with unique keys and every field', function (): void {
+it('holds 236 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -330,8 +340,8 @@ it('holds 230 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(230)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(230)
+    expect($rows)->toHaveCount(236)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(236)
         ->and($problems)->toBe([]);
 });
 
@@ -457,7 +467,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(230)
+        ->and(count(catalogueRows()))->toBe(236)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
@@ -465,7 +475,8 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
         // plan-WP-08 decision 47: ten new rows, four of them role (O2): none 139 to 145, role 30 to 34.
         // CR-33: accounts.phone_move_wait_hours joins, class role (34 to 35). CR-28: data_rights.deletion_wait_days (35 to 36).
         // Decision 38 (lead, 23 Dec 2026): accounts.own_account_wait_days (36 to 37).
-        ->toBe(['brand' => 5, 'money' => 42, 'none' => 145, 'role' => 37, 'spec' => 1]);
+        // plan-WP-18 decision 48: six new rows, class none (145 to 151).
+        ->toBe(['brand' => 5, 'money' => 42, 'none' => 151, 'role' => 37, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -647,7 +658,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 230 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 236 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -696,7 +707,7 @@ it('seeds exactly the 230 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(230)
+    expect($stored)->toHaveCount(236)
         ->and($problems)->toBe([]);
 });
 
@@ -771,7 +782,8 @@ it('passes every registered save check (cross-setting and format) on the full se
     // 23: BrandLogoFile joins (AdminServiceProvider, plan-WP-09 decision 25); its default null passes.
     // 24: ExportLinkWithinRetention joins (AccountsServiceProvider, plan-WP-08 decision 47); 24 hours within 7 days.
     // 25: DeletionWaitWithinSecurityLog joins (AccountsServiceProvider, plan-WP-08 decision 51); 60 days within 90.
-    expect($checks)->toBe(25)
+    // 27: ShareCustomMaxCoversPresets and UploadTargetReadable join (VaultServiceProvider, plan-WP-18 decision 48).
+    expect($checks)->toBe(27)
         ->and($problems)->toBe([]);
 });
 

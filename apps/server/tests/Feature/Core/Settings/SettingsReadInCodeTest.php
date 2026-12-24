@@ -28,7 +28,9 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-08 step 2 group D2: accounts.patient_lookup_daily_alert is read now (Support\StaffLookups): 183 to 182.
 // plan-WP-08 step 2 group D1: the settings of data requests and exports are read now: 182 to 178.
 // The same group: accounts.phone_move_evidence_days is read now (Jobs\PurgePhoneMoveEvidenceJob): 178 to 177.
-const SETTINGS_NOT_READ_YET_MAX = 177;
+// plan-WP-18 decision 48: the six new definitions of the vault join with their definitions (the two limiters are read at
+// run time by name; the four others leave as the vault code that reads them lands): 177 to 183.
+const SETTINGS_NOT_READ_YET_MAX = 183;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -88,6 +90,9 @@ const SETTINGS_NOT_READ_YET = [
     'videos.max_minutes', 'videos.max_upload_mb', 'videos.standard_max_height',
     // plan-WP-08 decision 47: new definitions, by CR.
     'rate_limits.invites', 'rate_limits.invite_sms', 'rate_limits.nid_save', 'rate_limits.patient_lookup',
+    // plan-WP-18 decision 48: new definitions, by CR.
+    'vault.item_max_pages', 'vault.pdf_original_max_mb', 'vault.share_max_items', 'vault.share_custom_max_hours',
+    'rate_limits.upload_pages', 'rate_limits.vault_files',
 ];
 
 /**
