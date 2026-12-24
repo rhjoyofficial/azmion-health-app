@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Models\User;
 use App\Modules\Accounts\Support\DoctorShares;
-use App\Modules\Foundation\Support\PinResetCooloff;
 use App\Modules\Vault\Models\TimelineEntry;
 use App\Modules\Vault\Models\VaultItem;
 use Illuminate\Support\Facades\DB;
@@ -66,7 +65,7 @@ it('asks for the PIN first, and flashes nothing about the paper', function (): v
 });
 
 it('waits after a PIN reset, like Show again', function (): void {
-    $this->mock(PinResetCooloff::class)->shouldReceive('endsAt')->andReturn($this->clock->now()->addMinutes(30));
+    $this->user->forceFill(['pin_reset_at' => $this->clock->now()->subHours(23)])->save();
 
     dliDelete($this->user, $this->item)->assertStatus(303);
 
