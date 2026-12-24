@@ -731,6 +731,27 @@ describe('an answer leaves its row', function (): void {
         schemaAccepts(wp23AtTheEnd(fn () => wp23At('rejected')));
     });
 
+    it('asks nothing about a video that is gone before the end', function (): void {
+        // sample:reset may answer a sample video and delete it, with its row, in one transaction.
+        schemaAccepts(wp23AtTheEnd(function (): void {
+            $row = ($this->paper)('sent_back');
+            wp23Move($this->video, 'rejected', $this->answer);
+            DB::statement("SELECT set_config('dorodi.sample_reset', 'on', true)");
+            DB::table('health_video_reviews')->where('id', $row)->delete();
+            expect(DB::table('health_videos')->where('id', $this->video->id)->delete())->toBe(1);
+            DB::statement("SELECT set_config('dorodi.sample_reset', '', true)");
+        }));
+    });
+
+    it('still asks while only the row is gone', function (): void {
+        schemaRefuses(wp23AtTheEnd(function (): void {
+            $row = ($this->paper)('sent_back');
+            wp23Move($this->video, 'rejected', $this->answer);
+            DB::statement("SELECT set_config('dorodi.sample_reset', 'on', true)");
+            DB::table('health_video_reviews')->where('id', $row)->delete();
+        }), $this->refused);
+    });
+
     it('is asked at the end of the transaction by itself', function (): void {
         expect((array) DB::selectOne("SELECT tgdeferrable, tginitdeferred FROM pg_trigger WHERE tgname = 'health_videos_answer_has_row'"))
             ->toBe(['tgdeferrable' => true, 'tginitdeferred' => true]);
