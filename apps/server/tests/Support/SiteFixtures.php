@@ -15,6 +15,7 @@ use Carbon\CarbonInterface;
 use Closure;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\ParallelTesting;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Ramsey\Uuid\Uuid;
@@ -65,11 +66,13 @@ final class SiteFixtures
     /**
      * A front-end build that needs no Node: a manifest that names every page, in a folder of its own that becomes the
      * public path. So @vite, the preload header and Inertia's version run as they do in production, and a page file
-     * that another branch still writes is not missed. Another $mark is another build.
+     * that another branch still writes is not missed. Another $mark is another build. Each test process has its own
+     * folder: with a shared one the video tests, which add two pages, changed the version under a test of another process.
      */
     public static function build(string $mark = 'a'): void
     {
-        $folder = storage_path("framework/testing/site-build-{$mark}");
+        $process = ParallelTesting::token() ?: 'single';
+        $folder = storage_path("framework/testing/site-build-{$process}-{$mark}");
         if (! is_dir("{$folder}/build")) {
             mkdir("{$folder}/build", 0777, true);
         }
