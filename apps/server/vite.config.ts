@@ -8,7 +8,6 @@ import react from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 import { playwright } from 'vite-plus/test/browser-playwright';
-import { servePdfjsFiles } from './resources/js/build/pdfjs-files';
 import { browserCommands } from './resources/js/kit/test/browser-commands';
 
 // WAYFINDER_COMMAND (environment, or the git-ignored apps/server/.env) overrides how Wayfinder
@@ -40,7 +39,7 @@ const testing = process.env.VITEST !== undefined;
 export default defineConfig({
     plugins: lazyPlugins(() =>
         testing
-            ? [react({ compiler: true }), servePdfjsFiles()]
+            ? [react({ compiler: true })]
             : [
                   laravel({
                       input: ['resources/css/app.css', 'resources/js/app.tsx'],
@@ -49,7 +48,6 @@ export default defineConfig({
                   inertia(),
                   react({ compiler: true }),
                   tailwindcss(),
-                  servePdfjsFiles(),
                   wayfinder({
                       formVariants: true,
                       command: wayfinderCommand,
