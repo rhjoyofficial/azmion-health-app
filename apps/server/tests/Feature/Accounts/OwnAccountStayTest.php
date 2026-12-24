@@ -67,6 +67,16 @@ it('asks the young person, with the text about a family and the last day', funct
         ->and(PeopleFixtures::page('/app/invitations')[1]['stay'])->toBe(['familyName' => $group->name, 'until' => $until, 'url' => '/app/family/stay']);
 });
 
+it('asks them also when the move did not fall on a full second, as it never does outside a test', function (): void {
+    $this->clock->set($this->clock->now()->addMicroseconds(854596));
+    [, , $group, $child, $young] = oayMoved();
+    PeopleFixtures::web($young);
+
+    expect(PeopleFixtures::page('/app/invitations')[1]['stay']['familyName'] ?? null)->toBe($group->name);
+    PeopleFixtures::visit('/app/family/stay')->assertOk();
+    oayStay($young)->assertStatus(303)->assertSessionHasNoErrors()->assertRedirect("/app/people/{$child->id}/sharing");
+});
+
 it('lets them stay as an adult without a right over the dependants, with their own consent, and leads to what they share', function (): void {
     [$holder, , $group, $child, $young] = oayMoved();
     $sister = Person::query()->where('display_name', 'Tuni')->sole();

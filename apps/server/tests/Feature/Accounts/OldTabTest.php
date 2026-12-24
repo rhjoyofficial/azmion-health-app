@@ -84,6 +84,37 @@ it('brings somebody back to the caregivers page after the link was removed in an
     otbBack(PeopleFixtures::form('delete', $url, [], $url), '/app/caregivers');
 });
 
+it('brings somebody back to the family page from the record of a child who was removed in another tab', function (string $method, string $path, array $body): void {
+    [$rahima, $own] = PeopleFixtures::patient();
+    $group = PeopleFixtures::group($own);
+    $tuni = PeopleFixtures::dependant($group);
+    PeopleFixtures::web($rahima, stepUp: true);
+    PeopleFixtures::form('delete', "/app/family/{$group->id}/dependants/".FamilyMember::query()->where('person_id', $tuni->id)->sole()->id, [], '/app/family')->assertSessionHasNoErrors();
+    PeopleFixtures::web($rahima->refresh(), stepUp: true);
+
+    otbBack(PeopleFixtures::form($method, strtr("/app/people/{$tuni->id}/{$path}", ['{id}' => (string) Str::uuid7()]), $body, "/app/people/{$tuni->id}"), '/app/family');
+})->with([
+    'save the profile' => ['put', 'profile', ['display_name' => 'Tuni']],
+    'save the NID' => ['put', 'identity', ['nid' => '1234567890']],
+    'pick the child' => ['post', 'pick', []],
+    'add an allergy' => ['post', 'allergies', ['substance' => 'Penicillin', 'severity' => 'mild']],
+    'remove an allergy' => ['delete', 'allergies/{id}', []],
+    'remove a condition' => ['delete', 'conditions/{id}', []],
+]);
+
+it('brings somebody back to the record after an allergy or a condition was removed in another tab', function (string $method, string $path, array $body): void {
+    [$rahima, $own] = PeopleFixtures::patient();
+    PeopleFixtures::web($rahima, stepUp: true);
+
+    otbBack(PeopleFixtures::form($method, strtr("/app/people/{$own->id}/{$path}", ['{id}' => (string) Str::uuid7()]), $body), "/app/people/{$own->id}");
+    PeopleFixtures::visit("/app/people/{$own->id}")->assertOk();
+})->with([
+    'change an allergy' => ['put', 'allergies/{id}', ['substance' => 'Penicillin', 'severity' => 'mild']],
+    'remove an allergy' => ['delete', 'allergies/{id}', []],
+    'change a condition' => ['put', 'conditions/{id}', ['condition' => 'Asthma', 'status' => 'active']],
+    'remove a condition' => ['delete', 'conditions/{id}', []],
+]);
+
 it('gives the same answer for the id of a stranger and for an id nobody has', function (): void {
     [, $group, $nadia] = otbHandedOver();
     [, $link] = otbCaregiver();
