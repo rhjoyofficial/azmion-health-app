@@ -3118,7 +3118,7 @@ paths:
         post:
             operationId: extendShare
             summary: 'Give a live share a later end. No step-up.'
-            description: 'Problems: cooloff_active (409), share_ended (409).'
+            description: 'Problems: cooloff_active (409), share_ended (409), share_end_changed (409, with ends_at: the end the share has now).'
             tags: [Vault shares]
             security:
                 - bearer: []
