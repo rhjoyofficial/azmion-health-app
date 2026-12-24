@@ -1301,7 +1301,8 @@ export type ConsentLogRow = {
     locale: 'bn' | 'en';
     /** A row about one purpose (the AI listening switch) names it; null for a whole-text row. */
     purpose: ConsentPurposeCode | null;
-    action: 'given' | 'withdrawn';
+    /** `not_given`: a no by somebody who had never given this text; `withdrawn`: a no after a yes. */
+    action: 'given' | 'withdrawn' | 'not_given';
     method:
         | 'in_app_tick'
         | 'caregiver_on_behalf'

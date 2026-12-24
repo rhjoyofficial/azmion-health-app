@@ -3798,6 +3798,7 @@ components:
                                 type: string
                                 enum: [holder, adult, dependant]
                             relationship:
+                                description: Only for the one who wrote it when they invited or added the person; null for everybody else.
                                 type: [string, 'null']
                             joined_at:
                                 type: string
@@ -3841,7 +3842,8 @@ components:
                     type: [string, 'null']
                 action:
                     type: string
-                    enum: [given, withdrawn]
+                    description: not_given is a no by somebody who had never given this text; withdrawn is a no after a yes.
+                    enum: [given, withdrawn, not_given]
                 method:
                     type: string
                     enum:

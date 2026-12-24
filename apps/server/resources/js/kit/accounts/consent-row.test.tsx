@@ -116,6 +116,22 @@ describe('ConsentRow', () => {
         expect(screen.getByText('Karim Uddin (guardian)')).toBeVisible();
     });
 
+    it('says not given in words when it had never been given', () => {
+        renderKit(
+            <ConsentRow
+                row={{
+                    ...given,
+                    documentKey: 'signup_optional',
+                    action: 'not_given',
+                }}
+                onRead={() => undefined}
+            />,
+        );
+
+        expect(screen.getByText('Not given')).toBeVisible();
+        expect(screen.queryByText('Withdrawn')).toBeNull();
+    });
+
     it('shows the key itself for a text of a later module', () => {
         renderKit(
             <ConsentRow

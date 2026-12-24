@@ -87,6 +87,7 @@ const props: ConsentsPageProps = {
     aiListening: true,
     requiredGiven: true,
     optionalGiven: true,
+    neverGiven: { required: false, optional: false },
     stepUp,
     problem: null,
     actions: {
@@ -385,6 +386,24 @@ describe('consents page', () => {
         expect(
             screen.queryByRole('link', { name: 'Read the text and agree' }),
         ).toBeNull();
+    });
+
+    it('says not given for a consent that was never given, not withdrawn', () => {
+        renderKit(
+            <Consents
+                {...props}
+                optionalGiven={false}
+                neverGiven={{ required: false, optional: true }}
+                actions={{ ...props.actions, withdrawOptional: null }}
+            />,
+        );
+
+        const [, optional] = within(card('Agreements')).getAllByRole(
+            'listitem',
+        );
+
+        expect(within(optional).getByText('Not given')).toBeVisible();
+        expect(within(optional).queryByText('Withdrawn')).toBeNull();
     });
 
     it('shows the two agreements with their state in words', () => {

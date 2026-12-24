@@ -97,10 +97,10 @@ it('lets nobody else end a membership', function (string $who): void {
         PeopleFixtures::group($other);
     }
     PeopleFixtures::web($third);
-    PeopleFixtures::form('delete', flvUrl($group, $member))->assertNotFound();
+    PeopleFixtures::form('delete', flvUrl($group, $member))->assertStatus(303)->assertSessionHasErrors('form');
     // An adult cannot remove the holder either.
     PeopleFixtures::web($adult);
-    PeopleFixtures::form('delete', flvUrl($group, flvRow($group, $karim)))->assertNotFound();
+    PeopleFixtures::form('delete', flvUrl($group, flvRow($group, $karim)))->assertStatus(303)->assertSessionHasErrors('form');
 
     expect(FamilyMember::query()->where('family_group_id', $group->id)->whereNotNull('left_at')->count())->toBe(0);
 })->with(['another adult', 'the holder of another family', 'a stranger']);
@@ -111,12 +111,12 @@ it('finds the member only through its own live group row', function (): void {
     $elsewhere = PeopleFixtures::group($other);
     PeopleFixtures::web($holder);
 
-    PeopleFixtures::form('delete', "/app/family/{$group->id}/members/".flvRow($elsewhere, $other)->id)->assertNotFound();
-    PeopleFixtures::form('delete', "/app/family/{$elsewhere->id}/members/{$member->id}")->assertNotFound();
+    PeopleFixtures::form('delete', "/app/family/{$group->id}/members/".flvRow($elsewhere, $other)->id)->assertStatus(303)->assertSessionHasErrors('form');
+    PeopleFixtures::form('delete', "/app/family/{$elsewhere->id}/members/{$member->id}")->assertStatus(303)->assertSessionHasErrors('form');
     // A dependant has a route of their own, with its own checks (decision 13).
-    PeopleFixtures::form('delete', flvUrl($group, flvRow($group, $child)))->assertNotFound();
+    PeopleFixtures::form('delete', flvUrl($group, flvRow($group, $child)))->assertStatus(303)->assertSessionHasErrors('form');
     PeopleFixtures::form('delete', flvUrl($group, $member))->assertStatus(303);
-    PeopleFixtures::form('delete', flvUrl($group, $member))->assertNotFound();
+    PeopleFixtures::form('delete', flvUrl($group, $member))->assertStatus(303)->assertSessionHasErrors('form');
 
     expect(AccessFixtures::audits('family_member.removed'))->toHaveCount(1);
 });

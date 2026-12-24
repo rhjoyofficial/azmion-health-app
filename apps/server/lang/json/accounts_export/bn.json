@@ -35,6 +35,7 @@
     "accounts_export.title": "আমার তথ্য",
     "accounts_export.value.action.given": "দেওয়া হয়েছে",
     "accounts_export.value.action.withdrawn": "ফিরিয়ে নেওয়া হয়েছে",
+    "accounts_export.value.action.not_given": "দেওয়া হয়নি",
     "accounts_export.value.by": "দিয়েছেন",
     "accounts_export.value.condition.active": "চলছে",
     "accounts_export.value.condition.resolved": "সেরে গেছে",

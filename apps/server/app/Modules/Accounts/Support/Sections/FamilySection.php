@@ -24,14 +24,15 @@ use App\Modules\Accounts\Support\Families;
 use App\Modules\Accounts\Support\FamilyNames;
 use App\Modules\Accounts\Support\FamilyShares;
 use App\Modules\Accounts\Support\LostRequests;
+use App\Modules\Accounts\Support\RelationWord;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
 /**
  * `accounts.family` (plan-WP-08 decisions 30 and 31): the families the person is in now, their own place in each, and
- * the other members by name, role and relationship, which is what the family page shows them, and the invitations about
- * the person. Never another member's birth date, phone, NID or health data; the last 3 digits of an invited number only
+ * the other members by name and role (the relation only where the person wrote it: RelationWord), which is what the
+ * family page shows them, and the invitations about the person. Never another member's birth date, phone, NID or health data; the last 3 digits of an invited number only
  * for a caregiver invitation and while it waits: the caregivers page shows them to every manager that long, and no page
  * shows the number a dependant's own account is offered to.
  */
@@ -65,6 +66,7 @@ final class FamilySection implements PersonDataSection
     public function export(string $personId, ExportBundle $bundle): void
     {
         $part = new SectionPart;
+        $reader = Person::query()->findOrFail($personId)->user_id;
         $own = DB::table('family_members as m')->join('family_groups as g', 'g.id', '=', 'm.family_group_id')
             ->where('m.person_id', $personId)->whereNull('m.left_at')->orderBy('m.joined_at')->orderBy('m.id')
             ->get(['m.family_group_id', 'm.member_role', 'm.relationship', 'm.joined_at', 'g.name']);
@@ -75,7 +77,7 @@ final class FamilySection implements PersonDataSection
             $others = DB::table('family_members as m')->join('persons as p', 'p.id', '=', 'm.person_id')
                 ->where('m.family_group_id', $row->family_group_id)->whereNull('m.left_at')->where('m.person_id', '!=', $personId)
                 ->whereNull('p.erased_at')->orderBy('p.display_name')->orderBy('p.id')
-                ->get(['p.id', 'p.display_name', 'm.member_role', 'm.relationship']);
+                ->selectRaw(...RelationWord::sql('m', 'p', $reader))->addSelect(['p.id', 'p.display_name', 'm.member_role'])->get();
             foreach ($others as $other) {
                 $part->resource([
                     'resourceType' => 'RelatedPerson',

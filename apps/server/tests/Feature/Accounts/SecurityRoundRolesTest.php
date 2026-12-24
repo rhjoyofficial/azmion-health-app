@@ -101,7 +101,7 @@ it('refuses every acting-for write to a manager without accounts.acting_for.use,
     };
     srrNoActing($user);
 
-    $call()->assertNotFound();
+    $side === 'web' && $method !== 'GET' ? $call()->assertStatus(303)->assertSessionHasErrors('form') : $call()->assertNotFound();
 
     expect($child->refresh()->deleted_at)->toBeNull()
         ->and($link->refresh()->status)->toBe('active')
@@ -110,7 +110,8 @@ it('refuses every acting-for write to a manager without accounts.acting_for.use,
 
     // The permission is the only thing that was missing.
     PeopleFixtures::sync(Person::query()->where('user_id', $user->id)->sole());
-    expect($call()->getStatusCode())->toBeIn([200, 201, 204, 303]);
+    $answer = $call();
+    expect($answer->getStatusCode())->toBeIn([200, 201, 204, 303])->and($side === 'web' ? PeopleFixtures::errors($answer) : [])->toBe([]);
 })->with([
     'API invite a caregiver' => ['api', 'POST', '/api/v1/profiles/{child}/caregiver-links', srrInvite()],
     'API change a link' => ['api', 'PATCH', '/api/v1/caregiver-links/{link}', ['scopes' => ['bookings', 'payments']]],
@@ -182,7 +183,7 @@ it('lets a caregiver end a link of a removed dependant', function (string $side)
     PeopleFixtures::form('delete', "/app/family/{$group->id}/dependants/{$child->id}")->assertSessionHasNoErrors();
 
     // The managing side has nothing on a removed person but the restore.
-    PeopleFixtures::form('delete', "/app/caregiver-links/{$link->id}")->assertNotFound();
+    PeopleFixtures::form('delete', "/app/caregiver-links/{$link->id}")->assertStatus(303)->assertSessionHasErrors('form');
     if ($side === 'web') {
         PeopleFixtures::web($caregiver);
         PeopleFixtures::form('delete', "/app/caregiver-links/{$link->id}")->assertStatus(303);

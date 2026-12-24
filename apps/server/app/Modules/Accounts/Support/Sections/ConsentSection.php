@@ -11,6 +11,7 @@ use App\Core\DataRights\PersonDataSection;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\ConsentAnswers;
 use App\Modules\Accounts\Support\Families;
 use App\Modules\Accounts\Support\FormerFamily;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +25,12 @@ final class ConsentSection implements PersonDataSection
 {
     public const string KEY = 'accounts.consent';
 
-    public function __construct(private readonly Families $families, private readonly FormerFamily $former, private readonly Clock $clock) {}
+    public function __construct(
+        private readonly Families $families,
+        private readonly FormerFamily $former,
+        private readonly Clock $clock,
+        private readonly ConsentAnswers $answers,
+    ) {}
 
     public function key(): string
     {
@@ -45,6 +51,8 @@ final class ConsentSection implements PersonDataSection
             ->where('r.person_id', $personId)->orderBy('r.recorded_at')->orderBy('r.id')
             ->get(['r.id', 'r.given_by_user_id', 'r.action', 'r.context', 'r.purpose', 'r.method', 'r.recorded_at', 'd.key', 'd.version', 'd.locale', 'd.title', 'd.body', 'giver.id as giver_id', 'giver.display_name as giver_name']);
 
+        $notGiven = $this->answers->notGiven(array_values($rows->map(fn (object $row): string => (string) $row->id)->all()));
+
         foreach ($rows as $row) {
             $what = (string) ($row->key ?? $row->purpose ?? $row->context);
             $part->resource([
@@ -58,7 +66,7 @@ final class ConsentSection implements PersonDataSection
                 'policyRule' => ['text' => $row->key === null ? $what : "{$row->key} v{$row->version} {$row->locale}"],
             ]);
             $part->line('consent', (string) ($row->title ?? $what), $row->version === null ? null : SectionPart::word('version'), $row->version === null ? null : (string) $row->version,
-                SectionPart::word('action.'.$row->action), SectionPart::day($row->recorded_at),
+                SectionPart::word('action.'.(isset($notGiven[$row->id]) ? 'not_given' : $row->action)), SectionPart::day($row->recorded_at),
                 $row->giver_id === null ? null : SectionPart::word('by'), match (true) {
                     $row->giver_id === null => null,
                     $row->giver_id === $personId => SectionPart::word('me'),

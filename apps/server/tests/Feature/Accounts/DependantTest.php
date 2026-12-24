@@ -230,7 +230,8 @@ it('is open to a managing adult, and closed to an adult without that right, a st
     PeopleFixtures::web($user);
 
     PeopleFixtures::visit("/app/family/{$group->id}/dependants/new")->assertStatus($allowed ? 200 : 404);
-    PeopleFixtures::form('post', "/app/family/{$group->id}/dependants", depForm(['name' => 'New one']))->assertStatus($allowed ? 303 : 404);
+    $answer = PeopleFixtures::form('post', "/app/family/{$group->id}/dependants", depForm(['name' => 'New one']))->assertStatus(303);
+    expect(array_keys(PeopleFixtures::errors($answer)))->toBe($allowed ? [] : ['form']);
     expect(Person::query()->where('display_name', 'New one')->count())->toBe($allowed ? 1 : 0);
 })->with([['manager', true], ['adult', false], ['stranger', false], ['former', false]]);
 
@@ -310,7 +311,7 @@ it('removes only through the group the dependant is in, and only by a manager of
     };
     PeopleFixtures::web($actor, stepUp: true);
 
-    PeopleFixtures::form('delete', $url)->assertNotFound();
+    PeopleFixtures::form('delete', $url)->assertStatus(303)->assertSessionHasErrors('form');
     expect($child->refresh()->deleted_at)->toBeNull()->and($holder->refresh()->deleted_at)->toBeNull();
 })->with(['a stranger', 'adult without the right', 'the wrong group of a manager', 'the holder as a dependant']);
 

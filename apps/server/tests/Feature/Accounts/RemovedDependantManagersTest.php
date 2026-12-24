@@ -81,7 +81,7 @@ it('offers a removed dependant to nobody who did not manage the family at the re
         ->and(rdmOffered($father, $child))->toBe(['access' => 'family_manager', 'family' => [$child->id], 'rights' => [$child->id], 'requests' => 1]);
     PeopleFixtures::api('get', "/api/v1/profiles/{$child->id}/data-requests", [], PeopleFixtures::app($aunt))->assertNotFound();
     PeopleFixtures::web($aunt);
-    PeopleFixtures::form('post', "/app/family/{$group->id}/dependants/{$child->id}/restore", [], '/app/family')->assertNotFound();
+    PeopleFixtures::form('post', "/app/family/{$group->id}/dependants/{$child->id}/restore", [], '/app/family')->assertStatus(303)->assertSessionHasErrors('form');
     expect($child->refresh()->deleted_at)->not->toBeNull()
         ->and(DataRightsRequest::query()->where('person_id', $child->id)->count())->toBe(1);
 })->with(['joined afterwards', 'left before and came back after', 'was in it without managing']);

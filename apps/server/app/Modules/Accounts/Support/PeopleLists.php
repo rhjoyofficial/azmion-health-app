@@ -72,15 +72,16 @@ final class PeopleLists
     }
 
     /**
-     * The same people for the picker of the home page (decision 2), by name after the own person.
+     * The same people for the picker of the home page (decision 2), by name after the own person. The relation of a
+     * dependant stands there for whoever added them alone (RelationWord).
      *
      * @return list<array{personId: string, name: string, kind: string, relationship: string|null}> kind: self, dependant or cared_for
      */
     public function pickable(User $viewer): array
     {
         $rows = $this->peopleOf($viewer)
-            ->selectRaw("(SELECT d.relationship FROM family_members d WHERE d.person_id = persons.id AND d.member_role = 'dependant'
-                AND d.left_at IS NULL ORDER BY d.joined_at, d.id LIMIT 1) AS relationship")
+            ->selectRaw("CASE WHEN persons.created_by = ? THEN (SELECT d.relationship FROM family_members d WHERE d.person_id = persons.id
+                AND d.member_role = 'dependant' AND d.left_at IS NULL ORDER BY d.joined_at, d.id LIMIT 1) END AS relationship", [$viewer->id])
             ->orderBy('display_name')->orderBy('id')->limit(self::PICKER_MAX)->get();
 
         // The pick asks for `profile` (routes/web.php). It comes with every link, but a returned number may take it back alone.
@@ -152,6 +153,7 @@ final class PeopleLists
 
     /**
      * The member row of $person in a group the viewer is an active holder or adult of; the newest when there are more.
+     * `relationship` only when the viewer wrote it (RelationWord).
      *
      * @return array{groupId: string, groupName: string, role: string, relationship: string|null, joinedAt: string}|null
      */
@@ -159,11 +161,11 @@ final class PeopleLists
     {
         $row = DB::table('family_members as pm')->join('family_groups as g', 'g.id', '=', 'pm.family_group_id')
             ->join('family_members as vm', 'vm.family_group_id', '=', 'pm.family_group_id')
-            ->join('persons as vp', 'vp.id', '=', 'vm.person_id')
+            ->join('persons as vp', 'vp.id', '=', 'vm.person_id')->join('persons as pp', 'pp.id', '=', 'pm.person_id')
             ->where('pm.person_id', $person->id)->whereNull('pm.left_at')
             ->where('vp.user_id', $viewer->id)->whereNull('vm.left_at')->whereIn('vm.member_role', ['holder', 'adult'])
             ->orderByDesc('pm.joined_at')->orderByDesc('pm.id')
-            ->first(['g.id', 'g.name', 'pm.member_role', 'pm.relationship', 'pm.joined_at']);
+            ->selectRaw(...RelationWord::sql('pm', 'pp', $viewer->id))->addSelect(['g.id', 'g.name', 'pm.member_role', 'pm.joined_at'])->first();
 
         return $row === null ? null : [
             'groupId' => (string) $row->id, 'groupName' => (string) $row->name, 'role' => (string) $row->member_role,

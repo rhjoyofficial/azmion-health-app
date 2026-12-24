@@ -87,7 +87,8 @@ it('ends with the window: the last day works, the moment after answers 404', fun
 
     [, $props] = PeopleFixtures::page('/app/family');
     expect($props['groups'][0]['removed'])->toHaveCount($open ? 1 : 0);
-    PeopleFixtures::form('post', remUrl($group, $child))->assertStatus($open ? 303 : 404);
+    $answer = PeopleFixtures::form('post', remUrl($group, $child))->assertStatus(303);
+    expect(array_keys(PeopleFixtures::errors($answer)))->toBe($open ? [] : ['form']);
     expect($child->refresh()->deleted_at === null)->toBe($open);
 })->with([['239 hours', true], ['240 hours', false]]);
 
@@ -134,7 +135,7 @@ it('is closed to an adult without the right, a stranger, a former manager and th
     [$actor, $url] = $who === 'wrong group' ? [$holderUser, remUrl($own, $child)] : [$user, remUrl($group, $child)];
     PeopleFixtures::web($actor);
 
-    PeopleFixtures::form('post', $url)->assertNotFound();
+    PeopleFixtures::form('post', $url)->assertStatus(303)->assertSessionHasErrors('form');
     expect($child->refresh()->deleted_at)->not->toBeNull();
 })->with(['stranger', 'adult', 'former', 'wrong group']);
 
@@ -144,7 +145,7 @@ it('answers 404 for a dependant who was never removed', function (): void {
     $child = PeopleFixtures::dependant($group);
     PeopleFixtures::web($user);
 
-    PeopleFixtures::form('post', remUrl($group, $child))->assertNotFound();
+    PeopleFixtures::form('post', remUrl($group, $child))->assertStatus(303)->assertSessionHasErrors('form');
     expect(AccessFixtures::audits('dependant.restored'))->toBe([]);
 });
 
