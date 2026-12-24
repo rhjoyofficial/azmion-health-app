@@ -950,3 +950,10 @@ Written on 24 Dec 2026 from the code of `wp/08-accounts` bab79119. The names in 
 9. **WP-08 left a measurement to this WP** (plan-WP-08 line 730): one deletion must take less than 3.5 seconds on average on the one `maintenance` worker, timed with real vault data. This plan does not name it. Recommended: group E times `RunDeletion` for a person with 100 items of two pages in `VaultErasureTest` and writes the number into `verify-WP-18.md`; the three clean-up jobs of the Vault share that same worker, one process.
 
 10. **Two items of the Gate read as open but are built.** The queue change is on main (17561f3), and the seven pieces of WP-08 are on `wp/08-accounts`, all found by name. The boxes were not ticked here: the second one is true only when WP-08 is merged.
+
+**The lead's answers, 24 Dec 2026** (under the delegation of 13 Dec; none of them touches an answer of Joy). Points 1 to 9: as recommended. In force from here on:
+
+- Step 1 of 18a gains: `Accounts\Support\DoctorShares` (points 1 and 7), the blocker `unhandled_files` with its test (2), the doctor shares in the export (3), `Vault\Contracts\ShareableDoctors` (4), `Vault\Support\PersonRow::lock` (5). Each test first, like the rest of the step.
+- "Show again" asks for the PIN through the dialog of the kit (6). This is not the share: a share still asks for no PIN, as Joy decided.
+- `VaultItemLabels` is looked at when the parts are joined (8). Group E measures one deletion with 100 items (9).
+- Point 10: the box of the queue change is true on main; the box of WP-08 is ticked by the commit that merges main into the WP-18 branch.
