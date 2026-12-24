@@ -9,6 +9,7 @@ use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Vault\Actions\Timeline\ReadTimeline;
 use App\Modules\Vault\Models\TimelineEntry;
 use App\Modules\Vault\Support\TimelineRef;
+use App\Modules\Vault\Support\VaultAddress;
 use App\Modules\Vault\Support\VaultListQuery;
 use App\Modules\Vault\Support\VaultPages;
 use Illuminate\Http\Request;
@@ -29,9 +30,9 @@ final class TimelineController
                 'kind' => $entry->kind,
                 'title' => $entry->title,
                 'occurredOn' => DhakaTime::date($entry->occurred_at),
-                'url' => $entry->ref_type === TimelineRef::VaultItem->value ? route('app.people.vault.items.show', ['person' => $person->id, 'item' => $entry->ref_id], false) : null,
+                'url' => $entry->ref_type === TimelineRef::VaultItem->value ? VaultAddress::item($person->id, $entry->ref_id) : null,
             ])->toArray(),
-            'backUrl' => route('app.people.vault.index', ['person' => $person->id], false),
+            'backUrl' => VaultAddress::of($person->id),
         ]);
     }
 }

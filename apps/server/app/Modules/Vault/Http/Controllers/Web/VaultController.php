@@ -23,6 +23,7 @@ use App\Modules\Vault\Support\OpenedPaper;
 use App\Modules\Vault\Support\OwnSideOfPaper;
 use App\Modules\Vault\Support\SearchWord;
 use App\Modules\Vault\Support\UploadLimits;
+use App\Modules\Vault\Support\VaultAddress;
 use App\Modules\Vault\Support\VaultListQuery;
 use App\Modules\Vault\Support\VaultPages;
 use App\Modules\Vault\Support\VaultProblem;
@@ -67,9 +68,9 @@ final class VaultController
         return VaultPages::patient('index', [
             'personName' => $person->display_name,
             'items' => $items->toArray(),
-            'addUrl' => VaultPages::rights($basis)['upload'] ? self::url('add', $person->id) : null,
-            'timelineUrl' => self::url('timeline', $person->id),
-            ...(VaultRight::isOwnSide($basis) ? ['own' => ['shareLine' => self::shareLine($person->id), 'sharesUrl' => self::url('shares.index', $person->id)]] : []),
+            'addUrl' => VaultPages::rights($basis)['upload'] ? VaultAddress::of($person->id, 'add') : null,
+            'timelineUrl' => VaultAddress::of($person->id, 'timeline'),
+            ...(VaultRight::isOwnSide($basis) ? ['own' => ['shareLine' => self::shareLine($person->id), 'sharesUrl' => VaultAddress::of($person->id, 'shares')]] : []),
             ...$errors,
         ]);
     }
@@ -91,7 +92,7 @@ final class VaultController
             'pages' => fn (): array => $pages->links($item, self::FILE_ROUTE),
             'linkMinutes' => app(SettingsService::class)->int('files.url_minutes'),
             'mayDownload' => $paper->mayDownload(),
-            'backUrl' => self::url('index', $person->id),
+            'backUrl' => VaultAddress::of($person->id),
             ...($paper->isOwnSide() ? ['own' => fn (): array => self::own($request, $paper, $show->own($viewer, $item, self::FILE_ROUTE))] : []),
         ]);
     }
@@ -111,9 +112,9 @@ final class VaultController
                 'maxPages' => $settings->int('vault.item_max_pages'),
                 'pdfOriginalMb' => $settings->int('vault.pdf_original_max_mb'),
             ],
-            'openUrl' => self::url('uploads.store', $person->id),
-            'saveUrl' => self::url('items.store', $person->id),
-            'backUrl' => self::url('index', $person->id),
+            'openUrl' => VaultAddress::of($person->id, 'uploads'),
+            'saveUrl' => VaultAddress::of($person->id, 'items'),
+            'backUrl' => VaultAddress::of($person->id),
         ]);
     }
 
@@ -122,7 +123,7 @@ final class VaultController
         $personId = BindPerson::person($request)->id;
         $item = $create->handle(VaultPages::user($request), $personId, $request->uploadId(), $request->kind(), $request->title(), $request->occurredOn());
 
-        return redirect(self::url('items.show', $personId, ['item' => $item->id]), 303);
+        return redirect(VaultAddress::item($personId, $item->id), 303);
     }
 
     public function update(UpdateItemRequest $request, UpdateVaultItem $update): RedirectResponse
@@ -131,7 +132,7 @@ final class VaultController
         $item = $update->handle(VaultPages::user($request), $personId, self::itemId($request), $request->changes(), ETag::sent($request));
         Inertia::flash('toast', ['type' => 'success', 'message' => Words::get('vault.toast.changed')]);
 
-        return redirect(self::url('items.show', $personId, ['item' => $item->id]), 303);
+        return redirect(VaultAddress::item($personId, $item->id), 303);
     }
 
     public function destroy(Request $request, DeleteVaultItem $delete): RedirectResponse
@@ -140,7 +141,7 @@ final class VaultController
         $delete->handle(VaultPages::user($request), $personId, self::itemId($request), ETag::sent($request));
         Inertia::flash('toast', ['type' => 'success', 'message' => Words::get('vault.toast.deleted')]);
 
-        return redirect(self::url('index', $personId), 303);
+        return redirect(VaultAddress::of($personId), 303);
     }
 
     /** @return array<string, mixed> */
@@ -148,7 +149,7 @@ final class VaultController
     {
         return [
             'kind' => $item->kind, 'title' => $item->title, 'occurredOn' => $item->occurred_on->format('Y-m-d'), 'pageCount' => $pages,
-            'url' => self::url('items.show', $item->person_id, ['item' => $item->id]),
+            'url' => VaultAddress::item($item->person_id, $item->id),
         ];
     }
 
@@ -166,19 +167,19 @@ final class VaultController
     private static function own(Request $request, OpenedPaper $paper, OwnSideOfPaper $own): array
     {
         $item = $paper->item;
-        $itemUrl = fn (string $route): string => self::url($route, $item->person_id, ['item' => $item->id]);
+        $address = VaultAddress::item($item->person_id, $item->id);
 
         return [
             'uploadedByName' => $own->uploadedByName,
             'original' => $own->original,
-            'duplicateOf' => $own->duplicate === null ? null : ['title' => $own->duplicate->title, 'url' => self::url('items.show', $item->person_id, ['item' => $own->duplicate->id])],
-            'change' => $paper->mayChange() ? ['version' => $paper->version, 'updateUrl' => $itemUrl('items.update'), 'deleteUrl' => $itemUrl('items.destroy')] : null,
+            'duplicateOf' => $own->duplicate === null ? null : ['title' => $own->duplicate->title, 'url' => VaultAddress::item($item->person_id, $own->duplicate->id)],
+            'change' => $paper->mayChange() ? ['version' => $paper->version, 'updateUrl' => $address, 'deleteUrl' => $address] : null,
             'hide' => [
                 'itemId' => $item->id,
-                'hideUrl' => $own->hidden === null ? route('app.people.hidden-items.store', ['person' => $item->person_id], false) : null,
+                'hideUrl' => $own->hidden === null ? "/app/people/{$item->person_id}/hidden-items" : null,
                 'showAgainUrl' => $own->hidden['unhideUrl'] ?? null,
             ],
-            'shareUrl' => $own->hidden === null ? $itemUrl('shares.new') : null,
+            'shareUrl' => $own->hidden === null ? VaultAddress::of($item->person_id, "shares/new?item={$item->id}") : null,
             'stepUp' => AccountPages::stepUp(),
             'problem' => AccountPages::problem($request),
         ];
@@ -187,11 +188,5 @@ final class VaultController
     private static function itemId(Request $request): string
     {
         return strtolower((string) $request->route('item'));
-    }
-
-    /** @param  array<string, string>  $more */
-    private static function url(string $route, string $personId, array $more = []): string
-    {
-        return route("app.people.vault.{$route}", ['person' => $personId] + $more, false);
     }
 }

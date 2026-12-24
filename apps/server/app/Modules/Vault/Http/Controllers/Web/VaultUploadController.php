@@ -14,6 +14,7 @@ use App\Modules\Vault\Http\Requests\AddPageRequest;
 use App\Modules\Vault\Http\Requests\OpenUploadRequest;
 use App\Modules\Vault\Models\UploadSession;
 use App\Modules\Vault\Support\UploadProblem;
+use App\Modules\Vault\Support\VaultAddress;
 use App\Modules\Vault\Support\VaultPages;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,13 +27,13 @@ final class VaultUploadController
     {
         $personId = BindPerson::person($request)->id;
         $upload = $open->handle(VaultPages::user($request), $personId, $request->pageCount(), $request->fromPdf(), $request->originalBytes());
-        $url = fn (string $route): string => route("app.people.vault.uploads.{$route}", ['person' => $personId, 'upload' => $upload->id], false);
+        $address = VaultAddress::upload($personId, $upload->id);
 
         return response()->json([
             'uploadId' => $upload->id,
-            'pagesUrl' => $url('pages.store'),
-            'originalUrl' => $upload->from_pdf ? $url('original.store') : null,
-            'abandonUrl' => $url('destroy'),
+            'pagesUrl' => "{$address}/pages",
+            'originalUrl' => $upload->from_pdf ? "{$address}/original" : null,
+            'abandonUrl' => $address,
         ], 201)->header('Cache-Control', 'no-store');
     }
 
