@@ -1,7 +1,7 @@
 # Plan: WP-15 Notifications, reminders, support, complaints, reviews with admin approval, helplines
 
 - Change id: 0001-health-app-build, WP-15 (reads build-readiness.md; requirements.md FR-NTF-01 to 08, FR-BKG-06, FR-DPT-09, BR-09, BR-10, BR-12, CR-16 to CR-20, CR-28, CR-36; spec/01 to spec/08; plan-WP-04, 05, 07 to 11, 18; plan-WP-12, 13, 16, 23 on their own branches; the repo CLAUDE.md; the code at f0a44c75)
-- Status: DRAFT 3 (25 Dec 2026), reviews R1 and R2 folded (tables at the end). The guards were tried on a database of their own. Next: the lead reads the lines changed after R2, then Joy's answers to the three questions, then "accept plan"
+- Status: DRAFT 3 (25 Dec 2026), reviews R1 and R2 folded (tables at the end). The guards were tried on a database of their own. The lead has read the last changes. **Waits for Joy: three questions, then "accept plan"**
 - Branches: `wp/15a-messages`, `wp/15b-support`, `wp/15c-reviews`, each cut from `main` after the one before is merged. 15a needs WP-12a on `main`; 15c is only of use to real people after WP-17
 - Size: build-readiness says M. Measured here it is **L**, so **three pull requests**:
   - **15a, what we send:** one way out for SMS and mail, each thing once, limits, quiet hours, reminders, the notice centre, message texts, message log, the end of old rows
@@ -753,7 +753,7 @@ Three. If you say "default", we take the answer marked so.
 
 - [x] Review R1 in a fresh context, all 32 findings folded (table below)
 - [x] Review R2 by the same reader, all 17 findings folded (second table)
-- [ ] The lead reads the lines changed after R2
+- [x] The lead has read the lines changed after R2 (25 Dec 2026)
 - [ ] Joy: questions 1 to 3, and a look at "Told to you"
 - [ ] Joy: "accept plan"
 - [ ] WP-12a on `main` (for 15a), WP-10 on `main` (for 15b)
