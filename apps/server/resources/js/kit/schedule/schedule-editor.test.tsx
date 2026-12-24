@@ -532,6 +532,32 @@ describe('days off and other times', () => {
             },
         );
 
+        it('last day left behind by a first day that moved: says so, and is good again when it moves back', async () => {
+            const user = userEvent.setup();
+            renderKit(doctorEditor());
+            const sheet = await openSheet(user);
+            await user.type(box(sheet, FIRST), '20/01/2027');
+            await user.type(box(sheet, LAST), '22/01/2027');
+            await user.clear(box(sheet, FIRST));
+            await user.type(box(sheet, FIRST), '25/01/2027');
+            await user.click(add(sheet));
+            expect(
+                sheet.getByText(
+                    like('en', 'forms.date.before_min', { date: '25/01/2027' }),
+                ),
+            ).toBeVisible();
+            expect(sent).toEqual([]);
+
+            await user.clear(box(sheet, FIRST));
+            await user.type(box(sheet, FIRST), '21/01/2027');
+            expect(box(sheet, LAST)).toHaveValue('22/01/2027');
+            await user.click(add(sheet));
+            expect(sent[0]!.action.data).toMatchObject({
+                starts_at: '2027-01-21 00:00',
+                ends_at: '2027-01-23 00:00',
+            });
+        });
+
         it('last day emptied again: a leave of one day, as the hint says', async () => {
             const user = userEvent.setup();
             renderKit(doctorEditor());
