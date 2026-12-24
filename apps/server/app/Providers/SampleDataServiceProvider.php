@@ -27,6 +27,7 @@ final class SampleDataServiceProvider extends ServiceProvider
         'Database\Sample\PartnerSample',
         'Database\Sample\LoginsSample',
         'Database\Sample\PeopleSample',
+        'Database\Sample\DoctorsSample',
         'Database\Sample\MedicineSample',
         'Database\Sample\RuleDataSample',
         'Database\Sample\AdminSample',

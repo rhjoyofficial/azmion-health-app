@@ -34,6 +34,14 @@ const ADMIN_NAV_LEAVES = [
     'phone-moves' => ['operations > phone-moves', '/admin/phone-moves', ['accounts.phone_move.approve']],
     'data-requests' => ['operations > data-requests', '/admin/data-requests', ['accounts.data_rights.process']],
     'legal-holds' => ['operations > legal-holds', '/admin/legal-holds', ['foundation.legal_holds.manage']],
+    'doctor-applications' => ['operations > doctor-applications', '/admin/doctor-applications', ['doctors.applications.decide']],
+    'doctors' => ['operations > doctors', '/admin/doctors', [
+        'doctors.applications.decide', 'doctors.doctors.suspend', 'doctors.credentials.approve', 'doctors.schedules.edit_any',
+        'doctors.roster.manage', 'payments.settings.change', 'foundation.roles.manage',
+    ]],
+    'specialities' => ['operations > specialities', '/admin/specialities', ['doctors.specialities.manage', 'payments.settings.change']],
+    // WP-11: the duty roster.
+    'duty-roster' => ['operations > duty-roster', '/admin/roster', ['doctors.roster.manage']],
     // WP-09 (decision 46): rule data under clinical, the website under content, the rest under settings (AD-35 shows
     // Settings, so helplines and hospitals sit there).
     'medicine-rules' => ['clinical > medicine-rules', '/admin/rule-data/medicine-rules', ['admin.clinical_rules.read']],

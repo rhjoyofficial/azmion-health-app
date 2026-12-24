@@ -53,6 +53,10 @@ const PERMS_ROUTE_PUBLIC = [
     '#^(GET|POST) app/lost-number(/(code|verify|change-number))?$#' => 'the lost-number page: a code to the new number, then a form with the single-use ticket (guest-surface)',
     '#^POST api/v1/phone-change-requests(/(code|verify))?$#' => 'the same three steps in the patient app, each limited; the ticket rides in the body',
     '#^(GET|POST) phone-move/object/\{[a-z_]+\}$#' => 'the "this was not me" link of the SMS to the old number: single use, confirm page then POST',
+    // plan-WP-11 decision 48: what a guest reads of doctors (throttle public), and their photos outside the web group.
+    '#^GET api/v1/(specialities|doctors|doctors/\{id\})$#' => 'the public list of specialities and bookable doctors (spec/05 1.5)',
+    '#^(GET|POST) console/sign-up(/.*)?$#' => 'the public doctor sign-up: a number, a code, then the account with the single-use ticket (guest-surface; plan-WP-11 decision 5)',
+    '#^GET doctor-media/\{file\}(/small)?$#' => 'the photo of a bookable doctor (public-media, no session, no cookie; decision 18)',
 ];
 
 /** Routes a signed-in user may always call on the own session, whatever roles they hold (a user without roles must still sign out). */

@@ -74,6 +74,21 @@ const CATALOGUE_DEPARTURES = [
     'accounts.phone_move_wait_hours' => 'plan-WP-08 decision 37 and CR-33: hours a lost-number request waits before support may approve it',
     // CR-28 (owner decision, 22 Dec 2026).
     'data_rights.deletion_wait_days' => 'plan-WP-08 decisions 33 and 47 and CR-28: days between the accept of a deletion and the erasure',
+    'doctors.registration_open' => 'plan-WP-11 decision 53: the switch of the public doctor sign-up (decision 5)',
+    'doctors.reapply_after_days' => 'plan-WP-11 decision 53: the wait after a rejection (decision 11)',
+    'doctors.draft_keep_days' => 'plan-WP-11 decision 53: how long an abandoned draft is kept (decision 11)',
+    'doctors.max_specialities' => 'plan-WP-11 decision 53: how many specialities one doctor may have',
+    'doctors.document_max_mb' => 'plan-WP-11 decision 53: the size cap of a PDF document (decision 13)',
+    'doctors.document_max_pages' => 'plan-WP-11 decision 53: the page cap of a PDF document (decision 13)',
+    'doctors.document_max_valid_years' => 'review of W11-B, H2: how far ahead the last day of a document may lie',
+    'doctors.own_document_open_hours' => 'plan-WP-11 decision 53: how long a doctor may open an own PDF (decision 14)',
+    'doctors.approval.second_approver' => 'plan-WP-11 decision 53: the two-person approval of a doctor, class role',
+    'doctors.account_recovery.second_admin_hours' => 'plan-WP-11 decision 53: the window of the two-admin rule on a doctor login (decision 50), class role',
+    'retention.doctor_applications.rejected_days' => 'plan-WP-11 decision 53: how long a rejected application is kept (decision 11)',
+    'retention.doctor_applications.max_keep_years' => 'plan-WP-11 decision 53: the longest an admin may keep one (decision 11)',
+    'payments.fee.min_taka' => 'plan-WP-11 decision 53: the smallest fee (decision 28), class money',
+    'payments.fee.max_taka' => 'plan-WP-11 decision 53: the largest fee (decision 28), class money',
+    'shifts.max_hours' => 'plan-WP-11 decision 53: the longest duty shift',
 ];
 
 /** Limiters that are not in spec/08's list, each a `rate_limits.<limiter>` row of its own, with its decision. */
@@ -86,6 +101,7 @@ const CATALOGUE_NEW_LIMITERS = [
     'invite_sms' => 'plan-WP-08 decisions 14 and 41 (review R5): invitation SMS per invitee phone, never the sign-in code budget',
     'nid_save' => 'plan-WP-08 decisions 7 and 41 (review R14): NID save tries per account',
     'patient_lookup' => 'plan-WP-08 decisions 36 and 41 (review R15): patient look-ups per staff user',
+    'doctor_registration' => 'plan-WP-11 decision 5: new doctor applications per IP',
 ];
 
 /** Rows spec/08's section would make sensitive that every app must read before sign-in (plan-WP-09 decision 52 c). */
@@ -125,6 +141,9 @@ const CATALOGUE_DEFAULT_CHANGES = [
     'rate_limits.invite_sms' => ['per_phone' => [1, 1440]],
     'rate_limits.nid_save' => [3, 1440],
     'rate_limits.patient_lookup' => [30, 60],
+    // plan-WP-11 decision 5 and R7 point 6: a new limiter, ten applications a day from one address (one hospital or one
+    // mobile carrier is one address).
+    'rate_limits.doctor_registration' => [10, 1440],
 ];
 
 /** brand.colour_tokens.text is the Figma design-system value, not spec/08's #1B1F23 (R5, owner decision). */
@@ -176,6 +195,7 @@ const CATALOGUE_STEP_UP_MONEY = [
     'queue.instant.max_wait_minutes', // after this wait with no doctor the instant fee is refunded
     'followup.report_window_days', // inside this window a report follow-up is free
     'booking.reschedule_min_hours', // the cancel window too: up to this many hours a booking may be cancelled
+    'payments.fee.min_taka', 'payments.fee.max_taka', // plan-WP-11 decision 28: the bounds of every fee (departure rows)
 ];
 
 const CATALOGUE_STEP_UP_ROLE = [
@@ -201,6 +221,8 @@ const CATALOGUE_STEP_UP_ROLE = [
     // record (caregiver end dates, the restore window of a removed dependant) and the insider look-up alarm of AD-09.
     'caregiver.link_end_presets_days', 'accounts.dependant_restore_days', 'rate_limits.patient_lookup',
     'accounts.patient_lookup_daily_alert',
+    // plan-WP-11 decisions 50 and 53: each guards a two-person rule, so a hijacked session must not loosen it.
+    'doctors.approval.second_approver', 'doctors.account_recovery.second_admin_hours',
     // Shared base of WP-10 and WP-11 (lead decision of 22 Dec): opens the website to search engines. Not class brand:
     // the settings editor refuses that class and /admin/brand writes the brand.* keys only, so no page could write it.
     'site.indexing_enabled',
@@ -336,7 +358,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 247 definitions with unique keys and every field', function (): void {
+it('holds 263 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -355,8 +377,8 @@ it('holds 247 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(247)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(247)
+    expect($rows)->toHaveCount(263)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(263)
         ->and($problems)->toBe([]);
 });
 
@@ -433,7 +455,8 @@ function catalogueStepUpClass(string $key): string
     return match (true) {
         // A departure row (no spec row) is role when the list names it (WP-09 step 4: auth.staff_approval_minutes).
         in_array($key, CATALOGUE_STEP_UP_ROLE, true) => 'role',
-        $spec === null => 'none',
+        // A departure row is money when the list names it (plan-WP-11 decision 28: the two fee bounds).
+        $spec === null => in_array($key, CATALOGUE_STEP_UP_MONEY, true) ? 'money' : 'none',
         str_starts_with($key, 'brand.') => 'brand',
         $spec['type'] === 'money_taka' || in_array($key, CATALOGUE_STEP_UP_MONEY, true) => 'money',
         $spec['step_up'] => 'spec',
@@ -482,7 +505,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(247)
+        ->and(count(catalogueRows()))->toBe(263)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
@@ -491,7 +514,8 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
         // plan-WP-10 group V: rate_limits.site_video, site.videos_per_page and site.video_more_count join, class none (151 to 154).
         ->and(collect(catalogueRows())->countBy('step_up_class')->sortKeys()->all())
         // plan-WP-10: 17 new rows, two of them role; plan-WP-08: 13 new rows, seven of them role (its decisions 38 and 47, CR-28, CR-33).
-        ->toBe(['brand' => 5, 'money' => 42, 'none' => 160, 'role' => 39, 'spec' => 1]);
+        // plan-WP-11 decision 53: 16 new rows, two of class money, two of class role, twelve of class none.
+        ->toBe(['brand' => 5, 'money' => 44, 'none' => 172, 'role' => 41, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -523,7 +547,7 @@ it('sweeps the whole catalogue for money and role settings: each needs step-up o
     }
 
     expect($problems)->toBe([])
-        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(87); // plan-WP-10: the two store addresses; CR-33: accounts.phone_move_wait_hours; CR-28: data_rights.deletion_wait_days; decision 38: accounts.own_account_wait_days
+        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(91); // plan-WP-11 decision 53: four; plan-WP-10: the two store addresses; CR-33: accounts.phone_move_wait_hours; CR-28: data_rights.deletion_wait_days; decision 38: accounts.own_account_wait_days
 });
 
 it('keeps the departure rows as decided (J1)', function (): void {
@@ -673,7 +697,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 247 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 263 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -722,7 +746,7 @@ it('seeds exactly the 247 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(247)
+    expect($stored)->toHaveCount(263)
         ->and($problems)->toBe([]);
 });
 
@@ -798,7 +822,9 @@ it('passes every registered save check (cross-setting and format) on the full se
     // 24: StoreAddress joins (WebServiceProvider, plan-WP-10 decision 36); its empty default passes.
     // 25: ExportLinkWithinRetention joins (AccountsServiceProvider, plan-WP-08 decision 47); 24 hours within 7 days.
     // 26: DeletionWaitWithinSecurityLog joins (AccountsServiceProvider, plan-WP-08 decision 51); 60 days within 90.
-    expect($checks)->toBe(26)
+    // 29: the fee range, the days free times are made ahead and the wait after a rejection (DoctorsServiceProvider,
+    // plan-WP-11 decision 53 and R7 (5)).
+    expect($checks)->toBe(29)
         ->and($problems)->toBe([]);
 });
 

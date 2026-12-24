@@ -32,6 +32,9 @@ use App\Modules\Accounts\Settings\DeletionWaitWithinSecurityLog;
 use App\Modules\Accounts\Settings\ExportLinkWithinRetention;
 use App\Modules\AI\Settings\AdapterIsActiveVendor;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Settings\FeeRangeInOrder;
+use App\Modules\Doctors\Settings\ReapplyWithinRetention;
+use App\Modules\Doctors\Settings\SlotsCoverBookingDays;
 use App\Modules\Education\Settings\LowDataBelowStandard;
 use App\Modules\Web\Settings\StoreAddress;
 use Carbon\CarbonImmutable;
@@ -92,6 +95,9 @@ it('registers the spec/08 section 4 checks and the format checks in the Core pro
         BrandLogoFile::class,
         // WebServiceProvider: the store addresses of the app are links to the two stores (plan-WP-10 decision 36).
         StoreAddress::class,
+        // DoctorsServiceProvider: the fee range, the days free times are made ahead (plan-WP-11 decision 53) and the wait
+        // after a rejection (R7 (5)).
+        FeeRangeInOrder::class, SlotsCoverBookingDays::class, ReapplyWithinRetention::class,
     ]);
 });
 

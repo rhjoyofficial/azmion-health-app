@@ -49,5 +49,8 @@
     "admin_nav.data_requests": "Data rights requests",
     "admin_nav.legal_holds": "Legal holds",
     "admin_nav.consent_texts": "Consent texts",
-    "admin_nav.consent_log": "Consent log"
+    "admin_nav.consent_log": "Consent log",
+    "admin_nav.doctor_applications": "Doctor applications",
+    "admin_nav.duty_roster": "Duty roster",
+    "admin_nav.specialities_fees": "Specialities and fees"
 }

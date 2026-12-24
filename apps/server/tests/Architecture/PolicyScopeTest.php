@@ -13,7 +13,13 @@ use App\Modules\Accounts\Policies\PhoneChangeRequestPolicy;
 use App\Modules\Accounts\Support\DataRequests;
 use App\Modules\Accounts\Support\MoveDeciders;
 use App\Modules\Admin\Policies\SettingDefinitionPolicy;
+use App\Modules\Doctors\Policies\CredentialFilePolicy;
+use App\Modules\Doctors\Policies\DoctorAdminPolicy;
+use App\Modules\Doctors\Policies\DoctorApplicationPolicy;
+use App\Modules\Doctors\Policies\DutyShiftPolicy;
+use App\Modules\Doctors\Policies\SchedulePolicy;
 use App\Modules\Foundation\Support\PermissionSet;
+use App\Modules\Payments\Policies\DoctorFeeOfferPolicy;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -34,6 +40,13 @@ uses(TestCase::class, RefreshDatabase::class);
 /** Policies that decide about no patient record, so no role has a scope in them, each with its reason. */
 const POLICY_SCOPE_NO_RECORDS = [
     SettingDefinitionPolicy::class => 'a setting names the key that edits it (plan-WP-09 decision 7); SettingsService asks it again',
+    // WP-11: rows about doctors and their duty, none about a patient. Staff go by the key and by being staff (DoctorRows::staffHolds).
+    CredentialFilePolicy::class => 'a file of a doctor: the own one, or staff with a reviewer key (plan-WP-11 decision 14)',
+    DoctorAdminPolicy::class => 'the doctor pages of the admin panel: staff with the key of the page or the tab (plan-WP-11 decision 52)',
+    DoctorApplicationPolicy::class => 'the own application of a login; no role and no key is asked (plan-WP-11 decision 4)',
+    DoctorFeeOfferPolicy::class => 'the own side of a fee offer only: no staff member passes it, staff go through the key on their route (plan-WP-11 decision 30)',
+    DutyShiftPolicy::class => 'the roster: staff with the key, or an own seat (plan-WP-11 decisions 42 and 45)',
+    SchedulePolicy::class => 'the times of a doctor: the own ones, or staff with the key (plan-WP-11 decisions 35 and 39)',
 ];
 
 /**

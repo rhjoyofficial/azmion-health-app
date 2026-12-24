@@ -18,8 +18,10 @@ namespace App\Core\Files;
  * In the file itself, every string and comment is searched for hidden structure (PdfHiddenStructure), and every
  * catalog dictionary is noted with its /Pages value.
  *
- * Work is capped: 64 levels of nesting, 10,000 tokens in one dictionary or array, and $tokenLimit tokens in all.
- * Fed in pieces: read() stops before a token that may continue in the next piece (unless $final).
+ * Work is capped: 64 levels of nesting, 10,000 tokens in one dictionary or array, $objectLimit objects in object streams,
+ * $tokenLimit tokens in all and $memoryLimit bytes of memory. Fed in pieces: read() stops before a token that may continue in the next piece (unless
+ * $final); the next read() must start at that token, and goes on searching for its end where this one stopped, so the
+ * work grows with the size of a long text, not with its square.
  */
 final class PdfTokens
 {
@@ -30,6 +32,12 @@ final class PdfTokens
     public const array ACTIVE_NAMES = ['JavaScript', 'JS', 'EmbeddedFile', 'EmbeddedFiles', 'EF', 'FileAttachment',
         'Launch', 'AA', 'XFA', 'RichMedia', 'OnInstantiate', '3D', 'Rendition', 'Movie', 'Sound', 'SubmitForm',
         'ImportData', 'GoToE', 'GoToR'];
+
+    /** What the file does when it is opened. Where the pages are counted (PdfPageCount) it may only go to a place: opens(). */
+    private const string OPEN_ACTION = 'OpenAction';
+
+    /** Different objects the open actions of one file may name; each saved version may bring its own. */
+    public const int MAX_OPEN_ACTIONS = 100;
 
     /**
      * The only link schemes allowed (security review 12 Dec): anything else (javascript:, data:, file:, a share, a
@@ -47,9 +55,23 @@ final class PdfTokens
 
     public const int MAX_CONTAINER_TOKENS = 10_000;
 
+    /** In all object streams of a file together: each object costs memory until the end. */
+    public const int MAX_STREAM_OBJECTS = 100_000;
+
     private const string WHITESPACE = "\0\t\n\f\r ";
 
     private const string ENDS_TOKEN = "\0\t\n\f\r ()<>[]{}/%";
+
+    /** In the plain file: each costs memory until the end, and no honest document comes near. */
+    private const int MAX_OBJECTS = 200_000;
+
+    /** White space to PDFium (Chrome, Edge), ordinary bytes to the file spec and to other readers. */
+    private const string ENDS_TOKEN_IN_PDFIUM = "\x80\xFF";
+
+    /** No name or word this check acts on is longer; more is never copied. */
+    private const int MAX_NAME_BYTES = 1024;
+
+    private const int MAX_WORD_BYTES = 1048576;
 
     /**
      * The dictionary of the stream just found, as tokens; the caller takes it and sets it back to null.
@@ -156,6 +178,29 @@ final class PdfTokens
      */
     public array $catalogs = [];
 
+    /**
+     * With $pageFacts on: the dictionary of every object => what it means for the page count, keyed as $catalogs is.
+     *
+     * @var array<int, int|array{bool, string|null, int|null}>
+     */
+    public array $facts = [];
+
+    /**
+     * With $pageFacts on: the objects an /OpenAction names, to be resolved once the xref is checked.
+     *
+     * @var array<string, array{int, int}> "number generation" => both
+     */
+    public array $openActions = [];
+
+    /** With $pageFacts on, in the file itself: header offsets of the objects opens() allows, packed (J), ascending. */
+    public string $openings = '';
+
+    /** The same while an object is read: '' nothing yet, 'D' one value opens() allows, anything else is not. */
+    private string $kind = '';
+
+    /** The file calls itself linearized: some readers then start at its first xref section, not at the last startxref. */
+    public bool $linearized = false;
+
     /** @var list<int> offsets of the startxref keywords recorded in */
     public array $startxrefAt = [];
 
@@ -167,8 +212,8 @@ final class PdfTokens
 
     /**
      * Object stream content only: every top-level token in order, packed as offset (N) and kind (a: "d" a whole
-     * number, "R" the reference keyword, "o" anything else), five bytes each, so the stream's header can be matched
-     * to where its objects really start.
+     * number, "R" the reference keyword, "D" a value opens() allows, "o" anything else), five bytes each, so the stream's
+     * header can be matched to where its objects really start.
      */
     public string $topLevel = '';
 
@@ -180,6 +225,33 @@ final class PdfTokens
     /** The last token was the name /URI or /Base. */
     private bool $afterLinkName = false;
 
+    /** Of the token the last piece cut: how many bytes were searched for its end, and the "(" open there. */
+    private int $cutSearched = 0;
+
+    private int $cutDepth = 0;
+
+    /**
+     * Page content only: the offset of the token from where the bytes cannot be page content (a text or an inline image
+     * that never ends, nesting or a list past its cap); null while they can.
+     */
+    public ?int $brokenAt = null;
+
+    /**
+     * With $pageFacts on, in the file itself: every /Root value a top-level dictionary names (trailers, xref streams, and
+     * any other: a reader that rebuilds the file takes a dictionary that stands alone for a trailer).
+     *
+     * @var array<string, true>
+     */
+    public array $roots = [];
+
+    /** Object stream content: dictionaries at the top level so far, and the most (the caller shares one cap per file). */
+    private int $streamObjects = 0;
+
+    public int $objectLimit = self::MAX_STREAM_OBJECTS;
+
+    /** The most memory_get_usage() may say while tokens are read (the caller shares one limit per file). */
+    public int $memoryLimit = PHP_INT_MAX;
+
     /** Object syntax (the file, object streams): brackets must match. Page content is another language. */
     private readonly bool $strict;
 
@@ -187,11 +259,13 @@ final class PdfTokens
      * @param  bool  $recordStructure  the file itself: note object headers, xref tables, trailers, startxref
      * @param  bool  $pageContent  page content: inline image data ("ID" to "EI") is data, not syntax
      * @param  bool  $encryptionOnly  look for /Encrypt only; active names are left to the full pass
+     * @param  bool  $pageFacts  the pages are counted: note $facts, and judge what an open action does
      */
     public function __construct(
         private readonly bool $recordStructure = false,
         private readonly bool $pageContent = false,
         private readonly bool $encryptionOnly = false,
+        private readonly bool $pageFacts = false,
     ) {
         $this->strict = ! $pageContent;
         $this->objectStream = ! $recordStructure && ! $pageContent && ! $encryptionOnly;
@@ -218,8 +292,11 @@ final class PdfTokens
     public function read(string $bytes, int $at, bool $final): int
     {
         $length = strlen($bytes);
+        [$cutAt, $searched, $this->cutSearched] = [$at, $this->cutSearched, 0];
         while ($at < $length) {
             $char = $bytes[$at];
+            // Where the search for the end of this token starts.
+            $from = $at === $cutAt ? $at + $searched : $at;
 
             if (str_contains(self::WHITESPACE, $char)) {
                 if ($this->spaceTo !== $this->base + $at) {
@@ -232,9 +309,9 @@ final class PdfTokens
             }
 
             if ($char === '%') {
-                $end = $at + strcspn($bytes, "\r\n", $at);
+                $end = $from + strcspn($bytes, "\r\n", $from);
                 if ($end >= $length && ! $final) {
-                    return $at;
+                    return $this->cut($at, $end);
                 }
                 $this->spend();
                 if ($this->recordStructure) {
@@ -248,9 +325,9 @@ final class PdfTokens
             $this->tokenAt = $this->base + $at;
 
             if ($char === '(') {
-                $end = self::stringEnd($bytes, $at);
+                $end = $this->stringEnd($bytes, $at, $from);
                 if ($end === null) {
-                    return $final ? throw FileRefused::pdfUnreadable('a text string is never closed') : $at;
+                    return $final ? throw $this->broken('a text string is never closed') : $at;
                 }
                 if ($this->recordStructure) {
                     PdfHiddenStructure::text(substr($bytes, $at + 1, $end - $at - 2), comment: false);
@@ -275,9 +352,9 @@ final class PdfTokens
                     continue;
                 }
                 if ($char === '<') {
-                    $end = strpos($bytes, '>', $at);
+                    $end = strpos($bytes, '>', $from);
                     if ($end === false) {
-                        return $final ? throw FileRefused::pdfUnreadable('a hex string is never closed') : $at;
+                        return $final ? throw $this->broken('a hex string is never closed') : $this->cut($at, $length);
                     }
                     if ($this->recordStructure) {
                         PdfHiddenStructure::text(substr($bytes, $at, $end - $at), comment: false);
@@ -298,22 +375,16 @@ final class PdfTokens
             }
 
             if ($char === '/') {
-                $size = strcspn($bytes, self::ENDS_TOKEN, $at + 1);
-                if ($at + 1 + $size >= $length && ! $final) {
-                    return $at;
+                $from = max($from, $at + 1);
+                $end = $from + strcspn($bytes, self::ENDS_TOKEN, $from);
+                if ($end >= $length && ! $final) {
+                    return $this->cut($at, $end);
                 }
-                $name = self::decodeName(substr($bytes, $at + 1, $size));
-                if ($name === 'Encrypt') {
-                    // Encrypted strings and streams can not be read by this check.
-                    throw FileRefused::pdfEncrypted();
-                }
-                if (! $this->encryptionOnly && in_array($name, self::ACTIVE_NAMES, true)) {
-                    throw FileRefused::activeContent();
-                }
+                $name = $this->name(substr($bytes, $at + 1, min($end - $at - 1, self::MAX_NAME_BYTES)));
                 $this->value('/'.$name);
                 // Whatever the dictionary tracking makes of it, a string right after /URI or /Base is checked.
                 $this->afterLinkName = ! $this->encryptionOnly && in_array($name, self::LINK_KEYS, true);
-                $at += 1 + $size;
+                $at = $end;
 
                 continue;
             }
@@ -334,9 +405,13 @@ final class PdfTokens
                 continue;
             }
 
-            $size = strcspn($bytes, self::ENDS_TOKEN, $at);
-            if ($at + $size >= $length && ! $final) {
-                return $at;
+            $end = $from + strcspn($bytes, self::ENDS_TOKEN, $from);
+            if ($end >= $length && ! $final) {
+                return $this->cut($at, $end);
+            }
+            $size = $end - $at;
+            if ($size > self::MAX_WORD_BYTES) {
+                throw $this->broken('a word longer than 1 MB');
             }
             $word = substr($bytes, $at, $size);
 
@@ -366,11 +441,11 @@ final class PdfTokens
                 // Inline image in page content: its bytes run to the "EI" operator and are data, not syntax.
                 $dataAt = $at + $size + 1;
                 if ($dataAt > $length
-                    || preg_match('/\sEI(?=[\0\t\n\f\r \/\[<(%]|$)/', $bytes, $end, PREG_OFFSET_CAPTURE, $dataAt) !== 1) {
-                    return $final ? throw FileRefused::pdfUnreadable('an inline image never ends') : $at;
+                    || preg_match('/\sEI(?=[\0\t\n\f\r \/\[<(%]|$)/', $bytes, $operator, PREG_OFFSET_CAPTURE, $dataAt) !== 1) {
+                    return $final ? throw $this->broken('an inline image never ends') : $at;
                 }
                 $this->value('ID');
-                $at = $end[0][1] + 3;
+                $at = $operator[0][1] + 3;
 
                 continue;
             }
@@ -380,6 +455,86 @@ final class PdfTokens
         }
 
         return $at;
+    }
+
+    /**
+     * A name as the file spec reads it, judged as the real readers read it too: PDFium ends it at a raw 0x80 or 0xFF,
+     * poppler at an escaped NUL ("#00"). Refused when either reading is active. In object syntax a plain name with such
+     * a tail is refused whatever it says: "/Kids" to one reader is another key to the next. A name in Bangla or Chinese
+     * letters is not plain where it is cut, and passes.
+     */
+    private function name(string $raw): string
+    {
+        $name = self::decodeName($raw);
+        $cut = self::cutName($raw);
+        foreach ([$name, $cut] as $read) {
+            if ($read === 'Encrypt') {
+                // Encrypted strings and streams can not be read by this check.
+                throw FileRefused::pdfEncrypted();
+            }
+            // An open action is judged when its dictionary closes; outside one, or spelled for one reader only, it is not.
+            $opens = $this->pageFacts && $read === self::OPEN_ACTION && ($this->depth === 0 || $read !== $name);
+            if ($opens || (! $this->encryptionOnly && in_array($read, self::ACTIVE_NAMES, true))) {
+                throw FileRefused::activeContent();
+            }
+        }
+        if ($this->strict && $cut !== $name && preg_match('/^[\x21-\x7E]+$/D', $cut) === 1) {
+            throw FileRefused::pdfUnreadable('a name that readers end in different places');
+        }
+
+        return $name;
+    }
+
+    /** The name as the shortest reading of the real readers has it. */
+    private static function cutName(string $raw): string
+    {
+        $name = self::decodeName(substr($raw, 0, strcspn($raw, self::ENDS_TOKEN_IN_PDFIUM)));
+
+        return substr($name, 0, strcspn($name, "\0"));
+    }
+
+    /** The token at $at goes on in the next piece: its bytes up to $searchedTo need no second search for its end. */
+    private function cut(int $at, int $searchedTo): int
+    {
+        $this->cutSearched = $searchedTo - $at;
+
+        return $at;
+    }
+
+    /** A refusal that also notes from which token on the bytes are no page content (see $brokenAt). */
+    private function broken(string $why): FileRefused
+    {
+        $this->brokenAt = $this->tokenAt;
+
+        return FileRefused::pdfUnreadable($why);
+    }
+
+    /**
+     * Bytes that are no page content cannot be read as tokens, so they are searched: an active name, plain or with "#xx"
+     * escapes, is active content, an open action with them (nobody can say what it does there). A link or /Encrypt there
+     * cannot be judged: it leaves the refusal the bytes already earned.
+     *
+     * @throws FileRefused
+     */
+    public static function searchBroken(string $bytes, int $from, FileRefused $refusal): void
+    {
+        static $pattern = null;
+        $pattern ??= '~/('.implode('|', array_map(
+            // Each byte as itself or as its "#xx" escape.
+            fn (string $name): string => implode('', array_map(
+                fn (string $byte): string => sprintf('(?:%s|#(?i:%s))', $byte, bin2hex($byte)), str_split($name),
+            )),
+            [...self::ACTIVE_NAMES, self::OPEN_ACTION, ...self::LINK_KEYS, 'Encrypt'],
+        )).')(?=['.preg_quote(self::ENDS_TOKEN.self::ENDS_TOKEN_IN_PDFIUM, '~').']|#00|\z)~';
+
+        $found = preg_match($pattern, $bytes, $match, 0, $from);
+        if ($found === 0) {
+            return;
+        }
+        $name = self::decodeName($match[1] ?? '');
+
+        throw $found === 1 && ($name === self::OPEN_ACTION || in_array($name, self::ACTIVE_NAMES, true))
+            ? FileRefused::activeContent() : $refusal;
     }
 
     /** "#xx" escapes decoded, as a reader sees the name. */
@@ -396,6 +551,14 @@ final class PdfTokens
     {
         $topLevel = $this->depth === 0 && $this->arrayDepth === 0;
 
+        if ($this->pageFacts && $this->recordStructure && $word !== 'obj'
+            && preg_match('/(?<![A-Za-z_])obj(?![A-Za-z_])/', $word) === 1) {
+            // "0obj", or "obj" and a byte that is white space to some readers only: an object header to those.
+            throw FileRefused::pdfUnreadable('an "obj" glued to other bytes');
+        }
+        if ($this->strict && strpbrk($word, self::ENDS_TOKEN_IN_PDFIUM) !== false) {
+            throw FileRefused::pdfUnreadable('a word that readers end in different places');
+        }
         if ($this->strict && $this->frames !== [] && in_array($word, self::STRUCTURE_WORDS, true)) {
             throw FileRefused::pdfUnreadable("\"{$word}\" inside a dictionary or array that is never closed");
         }
@@ -425,11 +588,18 @@ final class PdfTokens
                 [$this->awaitTrailer, $this->trailerSection] = [true, null];
             } elseif ($word === 'obj') {
                 $this->objectHeader();
+                if ($this->pageFacts && $this->lastHeader === null) {
+                    // "2.0 0 obj" and "+2 0 obj" are headers to a reader that rebuilds the file.
+                    throw FileRefused::pdfUnreadable('an "obj" with no plain object number before it');
+                }
             } elseif ($word === 'endobj') {
                 // "obj 42 endobj" with nothing else between: the object is one direct whole number.
                 if ($this->lastHeader !== null && count($this->recent) === 2 && $this->recent[0][0] === 'obj'
                     && ctype_digit($this->recent[1][0])) {
                     $this->objectIntegers[$this->lastHeader[2]] = (int) $this->recent[1][0];
+                }
+                if ($this->lastHeader !== null && $this->kind === 'D') {
+                    $this->openings .= pack('J', $this->lastHeader[2]);
                 }
                 $this->lastHeader = null;
             }
@@ -467,6 +637,9 @@ final class PdfTokens
             [[$number, $offset], [$generation]] = $this->recent;
             if ((int) $number > 0xFFFFFFFF || (int) $generation > 0xFFFF) {
                 return;
+            }
+            if (count($this->objectHeaders) >= self::MAX_OBJECTS) {
+                throw FileRefused::pdfUnreadable('more than '.self::MAX_OBJECTS.' objects');
             }
             $this->objectHeaders[$offset] = self::objectKey((int) $number, (int) $generation);
             $this->headerLeadIn[$offset] = $this->recent[0][2];
@@ -583,6 +756,9 @@ final class PdfTokens
         if (++$this->tokenCount > $this->tokenLimit) {
             throw FileRefused::pdfUnreadable('too many tokens');
         }
+        if ($this->tokenCount % 1024 === 0 && memory_get_usage() > $this->memoryLimit) {
+            throw FileRefused::pdfUnreadable('it takes too much memory to check');
+        }
     }
 
     private function nest(int $step): void
@@ -602,7 +778,7 @@ final class PdfTokens
             $this->frames[] = [false, false, null];
         }
         if ($this->depth + $this->arrayDepth > self::MAX_DEPTH) {
-            throw FileRefused::pdfUnreadable('nesting deeper than '.self::MAX_DEPTH.' levels');
+            throw $this->broken('nesting deeper than '.self::MAX_DEPTH.' levels');
         }
         if ($this->depth === 0 && $this->arrayDepth === 0) {
             $this->containerTokens = 0;
@@ -619,6 +795,9 @@ final class PdfTokens
         if ($this->depth === 0) {
             $this->tokens = [];
             if ($this->arrayDepth === 0) {
+                if ($this->objectStream && ++$this->streamObjects > $this->objectLimit) {
+                    throw FileRefused::pdfUnreadable('object streams with more than '.self::MAX_STREAM_OBJECTS.' objects');
+                }
                 $this->topLevel('<<', $offset);
                 // The object this dictionary is the value of: the header just read in the file, or (in an object
                 // stream's content) its own offset, which the header of the object stream names.
@@ -632,6 +811,7 @@ final class PdfTokens
                 $this->recent = [];
             } else {
                 $this->dictionaryOf = null;
+                $this->lastKind('o');
             }
         } else {
             $this->containerToken('<<');
@@ -641,7 +821,7 @@ final class PdfTokens
         $this->depth++;
         $this->closed = null;
         if ($this->depth + $this->arrayDepth > self::MAX_DEPTH) {
-            throw FileRefused::pdfUnreadable('nesting deeper than '.self::MAX_DEPTH.' levels');
+            throw $this->broken('nesting deeper than '.self::MAX_DEPTH.' levels');
         }
     }
 
@@ -664,11 +844,29 @@ final class PdfTokens
         }
         if ($this->depth === 0) {
             $this->closed = $this->tokens;
+            if ($this->pageFacts && $this->arrayDepth === 0 && in_array('/GoTo', $this->tokens, true) && self::opens(['<<', ...$this->tokens, '>>'])) {
+                $this->lastKind('D');
+            }
+            if ($this->pageFacts && in_array('/'.self::OPEN_ACTION, $this->tokens, true)) {
+                $this->openAction();
+            }
+            if ($this->recordStructure && in_array('/Linearized', $this->tokens, true)) {
+                $this->linearized = true;
+            }
             if ($this->dictionaryOf !== null && $this->arrayDepth === 0 && in_array('/Catalog', $this->tokens, true)) {
                 $entries = self::entries($this->tokens);
                 if (($entries['Type'] ?? null) === ['/Catalog']) {
                     // Only the /Pages value is kept: a few tokens, never the whole dictionary.
                     $this->catalogs[$this->dictionaryOf] = array_slice($entries['Pages'] ?? [], 0, 4);
+                }
+            }
+            if ($this->pageFacts && $this->dictionaryOf !== null && $this->arrayDepth === 0) {
+                $this->facts[$this->dictionaryOf] = PdfPageCount::fact($this->tokens);
+            }
+            if ($this->pageFacts && $this->recordStructure && $this->arrayDepth === 0 && in_array('/Root', $this->tokens, true)) {
+                $root = self::entries($this->tokens)['Root'] ?? null;
+                if ($root !== null) {
+                    $this->roots[implode(' ', $root)] = true;
                 }
             }
             if ($this->awaitTrailer && $this->recordStructure && $this->arrayDepth === 0) {
@@ -685,14 +883,85 @@ final class PdfTokens
 
     private function topLevel(string $token, int $offset): void
     {
-        if ($this->objectStream) {
-            $kind = match (true) {
-                ctype_digit($token) => 'd',
-                $token === 'R' => 'R',
-                default => 'o',
-            };
-            $this->topLevel .= pack('Na', $offset, $kind);
+        if (! $this->objectStream) {
+            if ($token === 'obj') {
+                $this->kind = '';
+
+                return;
+            }
+            if ($this->lastHeader === null || ! $this->pageFacts || ! $this->recordStructure) {
+                return;
+            }
         }
+        $kind = match (true) {
+            ctype_digit($token) => 'd',
+            $token === 'R' => 'R',
+            // One token is a place by itself; an array is one until a dictionary in it says otherwise.
+            $token === '[' || self::isPlace($token) => 'D',
+            default => 'o',
+        };
+        if ($this->objectStream) {
+            $this->topLevel .= pack('Na', $offset, $kind);
+        } else {
+            // A second value in one object, which no reader reads alike, is none.
+            $this->kind = $this->kind === '' ? $kind : 'x';
+        }
+    }
+
+    /** The top-level value being read turns out to be this kind: an array that holds a dictionary, a "go to" action. */
+    private function lastKind(string $kind): void
+    {
+        if ($this->objectStream) {
+            $this->topLevel[strlen($this->topLevel) - 1] = $kind;
+        } elseif ($this->kind !== 'x') {
+            $this->kind = $kind;
+        }
+    }
+
+    /**
+     * What a file may do when it is opened: go to a place in itself. The place is an array, a name or a text; or the value
+     * is an action /S /GoTo with such a place as its /D, and no /Next that starts another action.
+     *
+     * @param  list<string>  $value
+     */
+    private static function opens(array $value): bool
+    {
+        if ($value[0] !== '<<') {
+            return $value[0] === '[' ? ! in_array('<<', $value, true)
+                : count($value) === 1 && self::isPlace($value[0]);
+        }
+        try {
+            $action = self::entries(array_slice($value, 1, -1));
+        } catch (FileRefused) {
+            return false;
+        }
+
+        return ($action['S'] ?? null) === ['/GoTo'] && ! isset($action['Next'])
+            && isset($action['D']) && $action['D'][0] !== '<<' && self::opens($action['D']);
+    }
+
+    /** A named place: a name or a text. */
+    private static function isPlace(string $token): bool
+    {
+        return $token[0] === '/' || $token === '(string)' || $token === '<hex>';
+    }
+
+    /** The dictionary that just closed names an open action: allowed, kept until the object it names is known, or refused. */
+    private function openAction(): void
+    {
+        $names = count(array_keys($this->tokens, '/'.self::OPEN_ACTION, true));
+        try {
+            $value = $names === 1 && $this->dictionaryOf !== null ? self::entries($this->tokens)[self::OPEN_ACTION] ?? null : null;
+        } catch (FileRefused) {
+            $value = null;
+        }
+        if ($value !== null && self::opens($value)) {
+            return;
+        }
+        if ($value === null || count($value) !== 3 || $value[2] !== 'R') {
+            throw FileRefused::activeContent();
+        }
+        $this->openActions["{$value[0]} {$value[1]}"] = [(int) $value[0], (int) $value[1]];
     }
 
     /** @return string|null the link key (URI, Base) when this token is a link text to check */
@@ -731,7 +1000,7 @@ final class PdfTokens
     private function containerToken(string $token): void
     {
         if (++$this->containerTokens > self::MAX_CONTAINER_TOKENS) {
-            throw FileRefused::pdfUnreadable('a dictionary or array with more than '.self::MAX_CONTAINER_TOKENS.' items');
+            throw $this->broken('a dictionary or array with more than '.self::MAX_CONTAINER_TOKENS.' items');
         }
         if ($this->depth > 0) {
             $this->tokens[] = $token;
@@ -834,26 +1103,33 @@ final class PdfTokens
         return (string) hex2bin($digits);
     }
 
-    /** Offset just after the ")" that closes the string opened at $at; strings nest and "\" escapes one byte. */
-    private static function stringEnd(string $bytes, int $at): ?int
+    /**
+     * Offset just after the ")" that closes the string opened at $at; strings nest and "\" escapes one byte. $from is
+     * where the last piece stopped searching. Null when the end is not in $bytes: how far this search came is noted.
+     */
+    private function stringEnd(string $bytes, int $at, int $from): ?int
     {
         $length = strlen($bytes);
-        $depth = 0;
-        while ($at < $length) {
-            $at += strcspn($bytes, '\\()', $at);
-            if ($at >= $length) {
-                return null;
+        $depth = $from > $at ? $this->cutDepth : 0;
+        $next = $from;
+        while (true) {
+            $next += strcspn($bytes, '\\()', $next);
+            // A "\" waits for the byte it escapes.
+            if ($next >= $length || ($bytes[$next] === '\\' && $next + 1 >= $length)) {
+                break;
             }
-            match ($bytes[$at]) {
-                '\\' => $at++,
+            match ($bytes[$next]) {
+                '\\' => $next++,
                 '(' => $depth++,
                 default => $depth--,
             };
-            $at++;
+            $next++;
             if ($depth === 0) {
-                return $at;
+                return $next;
             }
         }
+        $this->cutDepth = $depth;
+        $this->cut($at, $next);
 
         return null;
     }

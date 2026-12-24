@@ -1319,7 +1319,7 @@ function opsPermissions(): RolePermissionRow[] {
         permission('foundation.users.lock', 'M01', 'R'),
         permission('accounts.assist.lookup_phone', 'M02', 'R'),
         permission('accounts.phone_move.approve', 'M02', 'A'),
-        permission('doctors.applications.decide', 'M03', 'A'),
+        permission('doctors.applications.decide', 'M03', 'N'),
         permission('doctors.roster.manage', 'M03', 'A'),
         permission('doctors.bank_details.read', 'M03', 'N'),
         permission('prescriptions.prescriptions.read', 'M06', 'N', {

@@ -49,5 +49,8 @@
     "admin_nav.data_requests": "ডেটা অধিকারের অনুরোধ",
     "admin_nav.legal_holds": "আইনি সংরক্ষণ",
     "admin_nav.consent_texts": "সম্মতির লেখা",
-    "admin_nav.consent_log": "সম্মতির লগ"
+    "admin_nav.consent_log": "সম্মতির লগ",
+    "admin_nav.doctor_applications": "ডাক্তারদের আবেদন",
+    "admin_nav.duty_roster": "ডিউটি রোস্টার",
+    "admin_nav.specialities_fees": "বিশেষত্ব ও ফি"
 }

@@ -29,7 +29,6 @@ use Throwable;
  *
  * @mixin Model
  */
-// @phpstan-ignore trait.unused (no app model uses it before the first module; tests/Fixtures/Core/KitTicket does. Remove with the first user.)
 trait HasStateMachine
 {
     private bool $statusTransitionRunning = false;
