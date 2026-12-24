@@ -4,45 +4,119 @@ declare(strict_types=1);
 
 namespace App\Modules\Vault\Http\Controllers\Web;
 
-use App\Modules\Vault\Http\Controllers\NotBuiltYet;
+use App\Core\Http\ListQuery;
+use App\Core\Settings\SettingsService;
+use App\Modules\Accounts\Http\Middleware\BindPerson;
+use App\Modules\Vault\Actions\Shares\ExtendShare;
+use App\Modules\Vault\Actions\Shares\ListShares;
+use App\Modules\Vault\Actions\Shares\PaperToShare;
+use App\Modules\Vault\Actions\Shares\ShareEnd;
+use App\Modules\Vault\Actions\Shares\ShareGuard;
+use App\Modules\Vault\Actions\Shares\ShareItemsWithDoctor;
+use App\Modules\Vault\Actions\Shares\StopShare;
+use App\Modules\Vault\Actions\Shares\StopSharesWithDoctor;
+use App\Modules\Vault\Contracts\ShareableDoctors;
+use App\Modules\Vault\Http\Requests\DoctorSearchWord;
+use App\Modules\Vault\Http\Requests\ExtendShareRequest;
+use App\Modules\Vault\Http\Requests\ShareItemsRequest;
+use App\Modules\Vault\Http\Resources\ShareResource;
+use App\Modules\Vault\Support\VaultPages;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Inertia\Response;
 
-/** My shares: the list, share with a doctor, extend, stop (plan-WP-18 decisions 39 to 43; group D). */
+/**
+ * My shares: the list, share with a doctor, extend, stop (plan-WP-18 decisions 39 to 43). For the own side only: the route lets a
+ * reader of the vault in, so every page asks ShareGuard, and every write asks it again in its Action.
+ */
 final class SharesController
 {
-    use NotBuiltYet;
+    private const int DOCTORS_SHOWN = 20;
 
-    public function index(): never
+    public function __construct(private readonly ShareGuard $guard) {}
+
+    public function index(Request $request, ListShares $shares, SettingsService $settings): Response
     {
-        self::notBuiltYet();
+        $person = BindPerson::person($request);
+        $this->guard->authorize(VaultPages::user($request), $person->id);
+        ['live' => $live, 'ended' => $ended, 'titles' => $titles] = $shares->handle($person->id);
+        VaultPages::logRead($request);
+
+        return VaultPages::patient('shares', [
+            'personName' => $person->display_name,
+            'live' => ShareResource::liveRows($person->id, $live, $titles),
+            'ended' => ShareResource::endedRows($ended, $titles),
+            'shareWindow' => ShareEnd::offered($settings),
+            'newUrl' => self::url($person->id).'/new',
+            'backUrl' => "/app/people/{$person->id}/vault",
+        ]);
     }
 
-    public function create(): never
+    public function create(Request $request, SettingsService $settings): Response
     {
-        self::notBuiltYet();
+        $person = BindPerson::person($request);
+        $this->guard->authorize(VaultPages::user($request), $person->id);
+        $wanted = $request->query('item');
+        $chosen = is_string($wanted) && Str::isUuid($wanted) ? PaperToShare::of($person->id)->whereKey(strtolower($wanted))->first() : null;
+        $papers = ListQuery::from($request)->defaultSort('-occurred_on')->cursor(PaperToShare::of($person->id));
+        VaultPages::logRead($request);
+
+        return VaultPages::patient('share-new', [
+            'personName' => $person->display_name,
+            'chosen' => $chosen === null ? null : ShareResource::paper($chosen),
+            'items' => $papers->through(ShareResource::paper(...)),
+            'maxItems' => $settings->int('vault.share_max_items'),
+            'shareWindow' => ShareEnd::offered($settings),
+            'searchUrl' => self::url($person->id).'/doctors',
+            'shareUrl' => self::url($person->id),
+            'backUrl' => self::url($person->id),
+        ]);
     }
 
-    public function doctors(): never
+    public function doctors(Request $request, ShareableDoctors $doctors): JsonResponse
     {
-        self::notBuiltYet();
+        $this->guard->authorize(VaultPages::user($request), BindPerson::person($request)->id);
+        $found = $doctors->search(DoctorSearchWord::of($request), self::DOCTORS_SHOWN);
+
+        return new JsonResponse(['data' => array_map(ShareResource::doctor(...), $found)], headers: ['Cache-Control' => 'no-store, private']);
     }
 
-    public function store(): never
+    public function store(ShareItemsRequest $request, ShareItemsWithDoctor $share): RedirectResponse
     {
-        self::notBuiltYet();
+        $personId = BindPerson::person($request)->id;
+        $share->handle(VaultPages::user($request), $personId, $request->itemIds(), $request->doctorId(), $request->end());
+
+        return redirect(self::url($personId), 303);
     }
 
-    public function extend(): never
+    public function extend(ExtendShareRequest $request, ExtendShare $extend): RedirectResponse
     {
-        self::notBuiltYet();
+        $personId = BindPerson::person($request)->id;
+        $extend->handle(VaultPages::user($request), $personId, (string) $request->route('grant'), $request->end());
+
+        return redirect(self::url($personId), 303);
     }
 
-    public function destroy(): never
+    public function destroy(Request $request, StopShare $stop): RedirectResponse
     {
-        self::notBuiltYet();
+        $personId = BindPerson::person($request)->id;
+        $stop->handle(VaultPages::user($request), $personId, (string) $request->route('grant'));
+
+        return redirect(self::url($personId), 303);
     }
 
-    public function destroyDoctor(): never
+    public function destroyDoctor(Request $request, StopSharesWithDoctor $stop): RedirectResponse
     {
-        self::notBuiltYet();
+        $personId = BindPerson::person($request)->id;
+        $stop->handle(VaultPages::user($request), $personId, (string) $request->route('doctor'));
+
+        return redirect(self::url($personId), 303);
+    }
+
+    private static function url(string $personId): string
+    {
+        return "/app/people/{$personId}/vault/shares";
     }
 }
