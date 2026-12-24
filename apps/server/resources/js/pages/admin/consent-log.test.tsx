@@ -273,6 +273,26 @@ describe('consent log', () => {
         expect(screen.queryByRole('table')).toBeNull();
     });
 
+    it('says not given for a consent that had never been given', () => {
+        renderKit(
+            <ConsentLog
+                {...found}
+                records={
+                    found.records && {
+                        ...found.records,
+                        data: found.records.data.map((row) => ({
+                            ...row,
+                            action: 'not_given' as const,
+                        })),
+                    }
+                }
+            />,
+        );
+
+        expect(screen.getAllByText('Not given').length).toBeGreaterThan(0);
+        expect(screen.queryByText('Withdrawn')).toBeNull();
+    });
+
     it('a row says what, the version and language, how, by whom and when', () => {
         renderKit(<ConsentLog {...found} />);
         const table = within(screen.getByRole('table'));
