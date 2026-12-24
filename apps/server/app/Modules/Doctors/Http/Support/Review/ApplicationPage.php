@@ -79,7 +79,7 @@ final class ApplicationPage
             'credentials' => $this->credentials->of($reader, $doctor, $isOwn),
             'missingDocuments' => $this->credentials->missing($doctor),
             'isConsentCurrent' => $this->consent->isCurrent($doctor->id),
-            'checklist' => $this->checklist->items(),
+            'checklist' => $this->checklist->forPage(),
             'reviews' => $isOwn ? [] : ReviewRows::of($doctor->id),
             'secondApproval' => $canDecide ? $this->secondApproval($reader, $doctor) : null,
             'isOwnApplication' => $isOwn,

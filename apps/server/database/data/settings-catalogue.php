@@ -1074,7 +1074,7 @@ return [
     // 2.11 Doctors, shifts and payouts
     [
         'key' => 'doctors.approval_checklist', 'spec_row' => 'doctors.approval_checklist', 'type' => 'text_list',
-        'default' => ['BMDC number checked (Sample)', 'degree certificate seen', 'NID seen', 'photo matches', 'speciality evidence', 'signed terms'],
+        'default' => ['BMDC number checked', 'degree certificate seen', 'NID seen', 'photo matches', 'speciality evidence', 'signed terms'],
         'min' => 1, 'max' => 20, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'new_records',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',

@@ -310,7 +310,7 @@ function Renewals({ rows }: { rows: Paginated<RenewalRow> }) {
                         {row.daysUntilTimesLost <= 0
                             ? t('doctors_admin.times_lost.begun')
                             : t('doctors_admin.times_lost.soon', {
-                                  days: format.number(row.daysUntilTimesLost),
+                                  count: row.daysUntilTimesLost,
                               })}
                     </span>
                 ),
