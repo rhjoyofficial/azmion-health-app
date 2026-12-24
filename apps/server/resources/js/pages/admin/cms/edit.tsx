@@ -260,6 +260,7 @@ export default function CmsEdit({
     const { run, dialog } = useAdminRun();
     const previewId = useId();
     const scheduleId = useId();
+    const saveFirstId = useId();
 
     const text = useVersionedForm(textOf(draft), sameText);
     const { title, summary, blocks, seoTitle, seoDescription } = text.typed;
@@ -287,6 +288,13 @@ export default function CmsEdit({
     const newest =
         versions.find((version) => version.versionNo === draft.versionNo) ??
         versions[0];
+    // What goes online is the newest saved version. With typing on top of it the screen shows another
+    // text, so every publish waits for the save.
+    const unsaved = text.touched;
+    const cannotPublish = {
+        disabled: !newest || busy || unsaved,
+        'aria-describedby': unsaved ? saveFirstId : undefined,
+    };
     const language = t(`common.language.${entry.locale}`);
     const sortValue = Number(sort);
     const sortValid =
@@ -606,9 +614,17 @@ export default function CmsEdit({
                                 })}
                             </p>
                         ) : null}
+                        {unsaved ? (
+                            <p
+                                id={saveFirstId}
+                                className="text-body text-text-warning"
+                            >
+                                {t('admin_cms.publish.save_first')}
+                            </p>
+                        ) : null}
                         <div className="flex flex-wrap gap-3">
                             <Button
-                                disabled={!newest || busy}
+                                {...cannotPublish}
                                 onClick={() => publish({})}
                             >
                                 {t('admin_cms.publish.now')}
@@ -655,7 +671,10 @@ export default function CmsEdit({
                             <Button
                                 variant="secondary"
                                 className="self-start"
-                                disabled={!newest || scheduleAt === '' || busy}
+                                {...cannotPublish}
+                                disabled={
+                                    cannotPublish.disabled || scheduleAt === ''
+                                }
                                 onClick={() =>
                                     publish({
                                         scheduledFor: scheduleAt.replace(
@@ -676,7 +695,7 @@ export default function CmsEdit({
                                 <Button
                                     variant="secondary"
                                     className="self-start"
-                                    disabled={!newest || busy}
+                                    {...cannotPublish}
                                     onClick={() => publish({ asFinal: true })}
                                 >
                                     {t('admin_cms.publish.as_final')}
@@ -698,7 +717,16 @@ export default function CmsEdit({
                                     {t('admin_cms.legal_draft')}
                                 </Badge>
                             ) : null}
-                            {entry.isLegalDraft && canClearLegalDraft ? (
+                            {entry.isLegalDraft &&
+                            canClearLegalDraft &&
+                            entry.scheduledVersionNo !== null ? (
+                                <p className="text-body text-text-secondary">
+                                    {t('admin_cms.error.schedule_waiting')}
+                                </p>
+                            ) : null}
+                            {entry.isLegalDraft &&
+                            canClearLegalDraft &&
+                            entry.scheduledVersionNo === null ? (
                                 <Button
                                     variant="secondary"
                                     className="self-start"
@@ -902,10 +930,17 @@ export default function CmsEdit({
                         {
                             method: 'post',
                             url: actions.legalDraft,
-                            data: { set: !entry.isLegalDraft, reason },
+                            // The row version of the page: no text is called final that came after it.
+                            data: {
+                                set: !entry.isLegalDraft,
+                                reason,
+                                version: entry.version,
+                            },
                         },
                         {
                             onSuccess: () => setLegalDialog(false),
+                            // The page behind it says why, and shows what changed: that is read first.
+                            onError: () => setLegalDialog(false),
                             onDeferred: () => setLegalDialog(false),
                         },
                     );
