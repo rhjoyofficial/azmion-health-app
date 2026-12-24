@@ -141,12 +141,11 @@ it('clears the flag on the next request of a person who is already current, and 
 
 it('asks no patient again when a new text for doctors is published', function (): void {
     [$holder, $own, $child] = crhFamily();
-    // WP-11 seeds this text later: the case makes its own, version 1 retired and version 2 published now.
-    ConsentDocument::factory()->published()->create(['key' => 'doctor_onboarding', 'audience' => 'doctor', 'signup_tick' => null, 'purposes' => ['recording'], 'version' => 1])
-        ->forceFill(['status' => 'retired'])->save();
+    // Version 1 is seeded (WP-11): it retires, and version 2 is published now.
+    ConsentDocument::query()->where('key', 'doctor_onboarding')->where('status', 'published')->update(['status' => 'retired']);
     $this->clock->advance('1 minute');
     $doctors = ConsentDocument::factory()->published()->create(['key' => 'doctor_onboarding', 'audience' => 'doctor', 'signup_tick' => null,
-        'purposes' => ['recording'], 'version' => 2]);
+        'purposes' => ['terms', 'recording', 'ai_listening'], 'version' => 2]);
     // Even with the flag set by mistake, nothing is due for a patient or a dependant.
     $holder->forceFill(['consent_check_due' => true])->save();
 

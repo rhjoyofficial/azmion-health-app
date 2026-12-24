@@ -160,7 +160,7 @@ it('refuses a text that is not published, and a text that is not for patients', 
 
             return $old->refresh();
         })(),
-        'doctor' => ConsentDocument::factory()->published()->create(['key' => 'doctor_onboarding', 'audience' => 'doctor', 'signup_tick' => null, 'purposes' => ['recording']]),
+        'doctor' => ConsentFixtures::document('doctor_onboarding'),
         'partner' => ConsentDocument::factory()->published()->create(['key' => 'partner_terms', 'audience' => 'partner', 'signup_tick' => null, 'purposes' => ['terms']]),
     };
     $before = DB::table('consent_records')->count();

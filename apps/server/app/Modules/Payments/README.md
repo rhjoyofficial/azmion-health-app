@@ -17,3 +17,10 @@ Prices, checkouts, gateway payments, refunds, patient dues, receipts and invoice
 - A refund that fails is retried as a NEW row; a failed or rejected row frees its cause for the retry.
 - The deferred checks (checkout settle, dues sum, run total) run at COMMIT; tests run them with `SET CONSTRAINTS ALL IMMEDIATE`.
 - Deleting a succeeded refund is refused, so the finance retention job (later WP) needs its own path for rows past `retention.finance.years`.
+
+## Doctor fees (WP-11)
+
+- `doctor_fee_offers` (migration 011020): the exchange about one fee. The rows are the history both sides see; an answered row is frozen.
+- `Contracts/FeeLookup`: the price of a consult at one instant (the doctor's own, else the speciality's), as `FeeQuote`; null means no price, so the consult is not offered. Nothing is bound to it before group C. Other modules ask this and never read `fee_schedules`.
+- `Actions/Fees/CloseOpenOffer`: takes the open offer of an application back when that application is rejected; the rejection calls it inside its own transaction, and nothing else does.
+- `PaymentsServiceProvider` registers the policy of the offers.

@@ -32,6 +32,9 @@ use App\Modules\Accounts\Settings\DeletionWaitWithinSecurityLog;
 use App\Modules\Accounts\Settings\ExportLinkWithinRetention;
 use App\Modules\AI\Settings\AdapterIsActiveVendor;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Settings\FeeRangeInOrder;
+use App\Modules\Doctors\Settings\ReapplyWithinRetention;
+use App\Modules\Doctors\Settings\SlotsCoverBookingDays;
 use App\Modules\Education\Settings\LowDataBelowStandard;
 use App\Modules\Vault\Settings\ShareCustomMaxCoversPresets;
 use App\Modules\Vault\Settings\UploadTargetReadable;
@@ -91,6 +94,9 @@ it('registers the spec/08 section 4 checks and the format checks in the Core pro
         ExportLinkWithinRetention::class, DeletionWaitWithinSecurityLog::class, AdapterIsActiveVendor::class, LowDataBelowStandard::class,
         // AdminServiceProvider: brand.logo_file names a live uploaded logo (plan-WP-09 decision 25).
         BrandLogoFile::class,
+        // DoctorsServiceProvider: the fee range, the days free times are made ahead (plan-WP-11 decision 53) and the wait
+        // after a rejection (R7 (5)).
+        FeeRangeInOrder::class, SlotsCoverBookingDays::class, ReapplyWithinRetention::class,
         // VaultServiceProvider (plan-WP-18 decision 48).
         ShareCustomMaxCoversPresets::class, UploadTargetReadable::class,
     ]);

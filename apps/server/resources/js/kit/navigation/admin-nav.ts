@@ -65,6 +65,44 @@ export const adminNav: NavNode[] = [
                 href: '/admin/legal-holds',
                 permissions: ['foundation.legal_holds.manage'],
             },
+            // WP-11 group B: the applications (AD-10) and the doctors (AD-12; any key that opens one of its tabs).
+            {
+                key: 'doctor-applications',
+                labelKey: 'admin_nav.doctor_applications',
+                href: '/admin/doctor-applications',
+                permissions: ['doctors.applications.decide'],
+            },
+            {
+                key: 'doctors',
+                labelKey: 'admin_nav.doctors',
+                href: '/admin/doctors',
+                permissions: [
+                    'doctors.applications.decide',
+                    'doctors.doctors.suspend',
+                    'doctors.credentials.approve',
+                    'doctors.schedules.edit_any',
+                    'doctors.roster.manage',
+                    'payments.settings.change',
+                    'foundation.roles.manage',
+                ],
+            },
+            // WP-11 group C: departments, specialities and their fees (AD-13; either key, the route's can_any).
+            {
+                key: 'specialities',
+                labelKey: 'admin_nav.specialities_fees',
+                href: '/admin/specialities',
+                permissions: [
+                    'doctors.specialities.manage',
+                    'payments.settings.change',
+                ],
+            },
+            // WP-11 (group E1): the duty roster, planned by OPS, ML and ADM.
+            {
+                key: 'duty-roster',
+                labelKey: 'admin_nav.duty_roster',
+                href: '/admin/roster',
+                permissions: ['doctors.roster.manage'],
+            },
         ],
     },
     {

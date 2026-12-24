@@ -98,7 +98,9 @@ it('answers per person: a dependant is due after a new required version, after a
 it('reads a withdrawn required tick of a dependant as due, and a text for doctors never', function (): void {
     [$holder, , $child] = drcFamily();
     $status = app(ConsentStatus::class);
-    ConsentDocument::factory()->published()->create(['key' => 'doctor_onboarding', 'audience' => 'doctor', 'signup_tick' => null, 'purposes' => ['recording'], 'version' => 3]);
+    // The seeded text for doctors is version 1 (WP-11): it retires first, and a new version drops no purpose.
+    ConsentDocument::query()->where('key', 'doctor_onboarding')->where('status', 'published')->update(['status' => 'retired']);
+    ConsentDocument::factory()->published()->create(['key' => 'doctor_onboarding', 'audience' => 'doctor', 'signup_tick' => null, 'purposes' => ['terms', 'recording', 'ai_listening'], 'version' => 3]);
     expect($status->isCurrentFor($child->id))->toBeTrue();
 
     $this->clock->advance('2 minutes');

@@ -14,9 +14,14 @@ use Tests\Support\ArrayDoctorDirectory;
 use Tests\Support\DoctorDirectoryContract;
 
 /*
- * Shared base of WP-10 and WP-11 (plan-WP-10 decision 27 and "Shared base" item 2): until the Doctors module binds
- * its adapter, the public read of doctors is the empty default. A build without the adapter shows no doctor at all.
+ * Shared base of WP-10 and WP-11 (plan-WP-10 decision 27 and "Shared base" item 2): the public read of doctors is the
+ * empty default until a module binds its adapter. A build without the adapter shows no doctor at all. The Doctors module
+ * binds one now (DoctorDirectoryBoundTest), so its binding is taken away here first.
  */
+beforeEach(function (): void {
+    app()->offsetUnset(PublicDoctorDirectory::class);
+    (new CoreServiceProvider(app()))->register();
+});
 
 // Every rule of the contract that holds with no doctor holds for the default too.
 DoctorDirectoryContract::runWithoutDoctors('the empty default', fn (): PublicDoctorDirectory => app(PublicDoctorDirectory::class));
