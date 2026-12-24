@@ -3032,7 +3032,7 @@ paths:
         post:
             operationId: sendUploadPage
             summary: 'Send one reduced page.'
-            description: 'Problems: page_too_large, page_too_wide, image_too_small, wrong_type, image_unreadable, cannot_reach_target (422), upload_closed (409), one_upload_at_a_time (429), busy_try_again (503); the last two with Retry-After.'
+            description: 'A page number that has arrived stays as it is; to change a picture, start a new upload. Problems: page_too_large, page_too_wide, image_too_small, wrong_type, image_unreadable, cannot_reach_target (422), upload_closed (409), one_upload_at_a_time (429), busy_try_again (503); the last two with Retry-After.'
             tags: [Vault]
             security:
                 - bearer: []
