@@ -2,15 +2,18 @@
 
 declare(strict_types=1);
 
+use App\Core\Ui\Words;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Foundation\SignIn\Surface;
 use Tests\Support\FlowsFixtures;
 use Tests\Support\RosterFixtures;
 use Tests\Support\SettingsFixtures;
+use Tests\Support\SwapFixtures;
 
 /*
- * Browser walk L9: the list of colleagues for a swap offered a doctor whose registration ends before the shift, and the
- * request was then refused with words that say no more. Who cannot take any shift of the list is not offered.
+ * Browser walk L9: the list of colleagues for a hand-over holds a doctor whose registration ends before the shift. It stays so:
+ * a list that followed the shifts of a week would tell, by turning the weeks, when the registration of a colleague ends. Who
+ * cannot take the shift is refused when they are asked, with words that name the way on and never the reason.
  */
 
 beforeEach(function (): void {
@@ -20,32 +23,41 @@ beforeEach(function (): void {
     $this->duty = RosterFixtures::doctor(['DUT'], 'Duty');
 });
 
-/** @return list<string> the names this doctor may ask in the week of Monday 11 January 2027 */
-function wp11r6_colleagues(Doctor $doctor): array
+/** @return list<string> the names this doctor may ask, on the page of the week of this Monday */
+function wp11r6_colleagues(Doctor $doctor, string $monday): array
 {
     $user = RosterFixtures::login($doctor);
     test()->actingAs($user)->withSession(FlowsFixtures::webSession($user, Surface::Console));
-    $page = test()->withHeaders(SettingsFixtures::inertia())->get('/console/shifts?week=2027-01-11')->assertOk();
+    $page = test()->withHeaders(SettingsFixtures::inertia())->get("/console/shifts?week={$monday}")->assertOk();
     test()->flushHeaders();
 
     return array_column($page->json('props.colleagues'), 'name');
 }
 
-it('offers a colleague whose registration lasts to the day of the shift, and none whose ends before', function (): void {
+it('shows the same names in every week, so the weeks do not tell when a registration ends', function (): void {
     RosterFixtures::live($this->boss, [$this->duty], '2027-01-17 08:00', '2027-01-17 12:00');
-    RosterFixtures::doctor(['DUT'], 'Ends Before', '2027-01-16');
-    RosterFixtures::doctor(['DUT'], 'Ends That Day', '2027-01-17');
+    RosterFixtures::live($this->boss, [$this->duty], '2027-01-26 08:00', '2027-01-26 12:00');
+    RosterFixtures::doctor(['DUT'], 'Ends Between', '2027-01-20');
+    RosterFixtures::doctor(['DUT'], 'Ended', '2027-01-14');
     RosterFixtures::doctor(['DUT'], 'Lasts', '2027-12-31');
 
-    expect(wp11r6_colleagues($this->duty))->toBe(['Dr. Ends That Day', 'Dr. Lasts']);
+    expect(wp11r6_colleagues($this->duty, '2027-01-11'))->toBe(['Dr. Ends Between', 'Dr. Lasts'])
+        ->and(wp11r6_colleagues($this->duty, '2027-01-25'))->toBe(['Dr. Ends Between', 'Dr. Lasts']);
 });
 
-it('counts the last day of a shift through the night, and not the midnight it ends at', function (string $to, array $names): void {
-    RosterFixtures::live($this->boss, [$this->duty], '2027-01-16 20:00', $to);
-    RosterFixtures::doctor(['DUT'], 'Ends', '2027-01-16');
+it('refuses the colleague whose registration ends before the shift, and says nothing of the reason', function (): void {
+    $shift = RosterFixtures::live($this->boss, [$this->duty], '2027-01-26 08:00', '2027-01-26 12:00');
+    $ends = RosterFixtures::doctor(['DUT'], 'Ends Between', '2027-01-20');
 
-    expect(wp11r6_colleagues($this->duty))->toBe($names);
-})->with([
-    'to the next morning' => ['2027-01-17 02:00', []],
-    'to midnight' => ['2027-01-17 00:00', ['Dr. Ends']],
+    expect(RosterFixtures::refused(fn () => SwapFixtures::ask($shift, $this->duty, $ends)))->toBe(['colleague_not_available', 422, []]);
+});
+
+it('names the way on and not the reason', function (string $key, string $locale, string $another): void {
+    app()->setLocale($locale);
+
+    expect(Words::get($key))->toContain($another)
+        ->not->toMatch('/registration|BMDC|approved|suspend|রেজিস্ট্রেশন|বিএমডিসি|মেয়াদ|অনুমোদ|স্থগিত/iu');
+})->with(['roster.problem.doctor_not_available', 'roster_swaps.problem.colleague_not_available'])->with([
+    'en' => ['en', 'Choose another'],
+    'bn' => ['bn', 'বেছে নিন'],
 ]);
