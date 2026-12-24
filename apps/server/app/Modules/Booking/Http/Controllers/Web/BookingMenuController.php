@@ -10,25 +10,23 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /** The two entries of the patient menu. A menu names no person, so they send on to the chosen one. */
-final readonly class BookingMenuController
+final class BookingMenuController
 {
-    public function __construct(private ChosenPerson $chosen) {}
-
-    public function bookings(Request $request): RedirectResponse
+    public function bookings(Request $request, ChosenPerson $chosen): RedirectResponse
     {
-        return $this->to($request, 'bookings');
+        return $this->to($request, $chosen, 'bookings');
     }
 
-    public function book(Request $request): RedirectResponse
+    public function book(Request $request, ChosenPerson $chosen): RedirectResponse
     {
-        return $this->to($request, 'book');
+        return $this->to($request, $chosen, 'book');
     }
 
-    private function to(Request $request, string $page): RedirectResponse
+    private function to(Request $request, ChosenPerson $chosen, string $page): RedirectResponse
     {
         /** @var User $viewer the route asks for a sign-in */
         $viewer = $request->user();
 
-        return redirect()->to("/app/people/{$this->chosen->idFor($request, $viewer)}/{$page}");
+        return redirect()->to("/app/people/{$chosen->idFor($request, $viewer)}/{$page}");
     }
 }
