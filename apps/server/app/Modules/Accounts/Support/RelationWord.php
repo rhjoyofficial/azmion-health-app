@@ -17,9 +17,9 @@ final class RelationWord
      *
      * @param  literal-string  $member
      * @param  literal-string  $person
-     * @return array{0: literal-string, 1: list<string>} the SQL and its bindings
+     * @return array{0: literal-string, 1: list<string|null>} the SQL and its bindings
      */
-    public static function sql(string $member, string $person, string $viewerId): array
+    public static function sql(string $member, string $person, ?string $viewerId): array
     {
         return [<<<SQL
             CASE WHEN {$person}.user_id IS DISTINCT FROM ? AND coalesce(

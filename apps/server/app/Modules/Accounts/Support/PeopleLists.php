@@ -72,15 +72,16 @@ final class PeopleLists
     }
 
     /**
-     * The same people for the picker of the home page (decision 2), by name after the own person.
+     * The same people for the picker of the home page (decision 2), by name after the own person. The relation of a
+     * dependant stands there for whoever added them alone (RelationWord).
      *
      * @return list<array{personId: string, name: string, kind: string, relationship: string|null}> kind: self, dependant or cared_for
      */
     public function pickable(User $viewer): array
     {
         $rows = $this->peopleOf($viewer)
-            ->selectRaw("(SELECT d.relationship FROM family_members d WHERE d.person_id = persons.id AND d.member_role = 'dependant'
-                AND d.left_at IS NULL ORDER BY d.joined_at, d.id LIMIT 1) AS relationship")
+            ->selectRaw("CASE WHEN persons.created_by = ? THEN (SELECT d.relationship FROM family_members d WHERE d.person_id = persons.id
+                AND d.member_role = 'dependant' AND d.left_at IS NULL ORDER BY d.joined_at, d.id LIMIT 1) END AS relationship", [$viewer->id])
             ->orderBy('display_name')->orderBy('id')->limit(self::PICKER_MAX)->get();
 
         // The pick asks for `profile` (routes/web.php). It comes with every link, but a returned number may take it back alone.
