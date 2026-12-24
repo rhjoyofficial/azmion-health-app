@@ -72,6 +72,7 @@ const broken = (): Promise<Answer> =>
 
 let answer: (path: string) => Promise<Answer> = offline;
 const sent: string[] = [];
+let people = 0;
 
 const item = vaultPageStates['patient/vault/item'];
 const shares = vaultPageStates['patient/vault/shares'];
@@ -127,8 +128,8 @@ const writes: Write[] = [
             );
             await press('Confirm and upload');
         },
-        'We cannot say whether the paper was added',
-        /without a change: it is never added twice/,
+        'We do not know yet whether your paper was saved',
+        /Press once more; nothing is saved twice/,
         'page',
     ],
     [
@@ -280,7 +281,11 @@ beforeEach(() => {
     // jsdom's own cannot read jsdom blobs; the preview only needs an address.
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:1');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
-    signedIn({}, '/app/people/p1/vault');
+    // Somebody new each time: the page of a new paper remembers a save without an answer.
+    signedIn(
+        { auth: { user: { id: `user-${++people}` }, permissions: [] } },
+        '/app/people/p1/vault',
+    );
 });
 
 afterEach(() => {

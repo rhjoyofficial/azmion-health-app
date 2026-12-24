@@ -4,7 +4,7 @@
 // rule on real colours in Light and Night. Then the parts only a browser can prove: real pictures
 // that open, stay open and get fresh links after 6 minutes.
 import { router } from '@inertiajs/react';
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import { useState } from 'react';
 import type { ReactElement } from 'react';
 import {
@@ -532,10 +532,24 @@ describe('adding a paper', () => {
             type: 'application/pdf',
         });
 
+    /** Somebody new for every test: the page remembers a save without an answer. */
+    let person = 0;
+    beforeEach(() => void person++);
+
     async function open(locale: 'bn' | 'en' = 'en', largeText = false) {
         return await renderKitPage(
             <VaultAdd {...add.props} personName={personName} />,
-            { locale, largeText, props: shared() },
+            {
+                locale,
+                largeText,
+                props: {
+                    ...shared(),
+                    auth: {
+                        user: { id: `adds-${person}`, name: personName },
+                        permissions: [],
+                    },
+                },
+            },
         );
     }
     function pick(...files: File[]) {
@@ -683,5 +697,65 @@ describe('adding a paper', () => {
         // The last one is the PDF itself.
         expect(numbers).toEqual(['1', '2', '2', '3', null]);
         expect(post.mock.lastCall?.[1]).toMatchObject({ upload_id: 'up1' });
+    });
+
+    it('a save without an answer: locked, in view, the same after a way back, and nothing is given up', async () => {
+        fetched.mockImplementation((url) =>
+            answer(
+                url === add.props.openUrl
+                    ? uploadOpened
+                    : { page: 1, kept: true },
+            ),
+        );
+        const view = await open('bn', true);
+        pick(pdf(1));
+        await picture();
+        await userEvent.type(screen.getByLabelText(/কাগজের নাম/), 'রক্ত পরীক্ষা');
+        await userEvent.selectOptions(
+            screen.getByLabelText(/কাগজের ধরন/),
+            'report',
+        );
+        await userEvent.type(screen.getByLabelText(/কাগজের তারিখ/), '01/12/2026');
+        await userEvent.click(
+            screen.getByRole('button', { name: 'নিশ্চিত করে আপলোড করুন' }),
+        );
+        await expect.poll(() => post.mock.calls.length, slow).toBe(1);
+        const first = post.mock.lastCall!;
+        act(() => {
+            void first[2]?.onNetworkError?.(new Error('offline'));
+            first[2]?.onFinish?.({} as never);
+        });
+
+        const inView = (element: HTMLElement) => {
+            const { top, bottom } = element.getBoundingClientRect();
+
+            return top >= 0 && bottom <= window.innerHeight;
+        };
+        const expectLocked = async () => {
+            const alert = await screen.findByRole('alert');
+            expect(alert).toHaveTextContent(
+                'আপনার কাগজটি সেভ হয়েছে কি না, এখনো জানা যায়নি',
+            );
+            await expect.poll(() => inView(alert)).toBe(true);
+            expect(screen.getByLabelText(/কাগজের নাম/)).toBeDisabled();
+            expect(document.querySelector('input[type=file]')).toBeNull();
+        };
+        await expectLocked();
+        expectFits(360);
+        await expectNoAxeViolationsAll();
+        await shoot('add-locked-360-bn.png', 360, 'wp-18');
+
+        fetched.mockClear();
+        view.unmount();
+        await open('bn', true);
+        await expectLocked();
+        const shown = await picture();
+        await expect.poll(() => shown.naturalWidth).toBe(1500);
+        await userEvent.click(
+            screen.getByRole('button', { name: 'আবার চেষ্টা করুন' }),
+        );
+        expect(post).toHaveBeenCalledTimes(2);
+        expect(post.mock.lastCall?.slice(0, 2)).toEqual(first.slice(0, 2));
+        expect(fetched).not.toHaveBeenCalled();
     });
 });

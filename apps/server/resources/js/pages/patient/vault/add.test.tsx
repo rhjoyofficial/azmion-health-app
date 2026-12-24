@@ -1,7 +1,7 @@
 // PA-55 and PA-56, adding a paper (plan-WP-18 decisions 7 to 11): nothing leaves the phone before
 // "Confirm and upload", every page is seen first, and a broken line loses nothing.
 import { router } from '@inertiajs/react';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
     afterEach,
@@ -83,6 +83,13 @@ const sent = () =>
 
 /** The addresses of pictures whose memory is free again. */
 let givenBack: string[] = [];
+/** A new person signs in for every test: the page remembers a save without an answer. */
+let people = 0;
+const signInAs = (id: string) =>
+    signedIn(
+        { auth: { user: { id, name: 'Rahima Begum' }, permissions: [] } },
+        `${vault}/add`,
+    );
 
 useLooks();
 
@@ -111,7 +118,7 @@ beforeEach(() => {
         toFake: ['Date'],
         now: new Date('2026-12-24T06:00:00Z'),
     });
-    signedIn({}, `${vault}/add`);
+    signInAs(`user-${++people}`);
 });
 
 afterEach(() => {
@@ -452,6 +459,201 @@ describe('after Confirm', () => {
         await press('Confirm and upload');
         await waitFor(() => expect(post).toHaveBeenCalledTimes(3));
         expect(sent()[0]).toBe('POST /uploads');
+    });
+
+    describe('when the save gets no answer, the paper may be there already', () => {
+        const unsure = 'We do not know yet whether your paper was saved';
+        type Options = NonNullable<Parameters<typeof router.post>[2]>;
+        /** Ends the last save as Inertia does; the callback says whether Inertia goes on by itself. */
+        const end = (how: (options: Options) => unknown) => {
+            let goesOn: unknown;
+            act(() => {
+                const options = post.mock.lastCall![2]!;
+                goesOn = how(options);
+                options.onFinish?.({} as never);
+            });
+
+            return goesOn;
+        };
+        const offline = (options: Options) =>
+            options.onNetworkError?.(new Error('offline'));
+        const status = (code: number) => (options: Options) =>
+            options.onHttpException?.({ status: code } as never);
+        const landsOn = (component: string) => (options: Options) =>
+            options.onSuccess?.({ component } as never);
+
+        async function save(times = 1) {
+            await readyToSend(photo('a.jpg'), photo('b.jpg'));
+            await press('Confirm and upload');
+            await waitFor(() => expect(post).toHaveBeenCalledTimes(times));
+        }
+        function expectLocked() {
+            expect(screen.getByRole('alert')).toHaveTextContent(unsure);
+            expect(screen.getByLabelText(/Name of the paper/)).toBeDisabled();
+            expect(screen.getByLabelText(/Name of the paper/)).toHaveValue(
+                'Blood test',
+            );
+            expect(screen.getByLabelText(/Kind of paper/)).toBeDisabled();
+            expect(screen.getByLabelText(/Date on the paper/)).toBeDisabled();
+            expect(document.querySelector('input[type=file]')).toBeNull();
+
+            for (const name of [
+                'Remove this page',
+                'Choose another paper',
+                'Confirm and upload',
+            ]) {
+                expect(
+                    screen.queryByRole('button', { name }),
+                ).not.toBeInTheDocument();
+            }
+
+            expect(
+                screen.queryByRole('link', { name: 'Cancel' }),
+            ).not.toBeInTheDocument();
+        }
+        const expectOpen = () => {
+            expect(screen.queryByText(unsure)).not.toBeInTheDocument();
+            expect(screen.getByLabelText(/Name of the paper/)).toBeEnabled();
+        };
+
+        it.each([
+            ['a dead line', offline],
+            ['a fault of the server', status(500)],
+        ])(
+            'locks the form, and sends the very same again: %s',
+            async (_name, how) => {
+                await save();
+                const first = post.mock.lastCall!.slice(0, 2);
+
+                // The page says it itself: Inertia fires no event for all.
+                expect(end(how)).toBe(false);
+                expectLocked();
+                expect(screen.getByRole('alert')).toHaveTextContent(
+                    'Press once more; nothing is saved twice.',
+                );
+                // Looking is allowed.
+                await press('Next page');
+                expect(screen.getByText('Page 2 of 2')).toBeInTheDocument();
+
+                fetchMock.mockClear();
+                await press('Try again');
+                expect(post).toHaveBeenCalledTimes(2);
+                expect(post.mock.lastCall!.slice(0, 2)).toEqual(first);
+                expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+                end(offline);
+                expectLocked();
+                expect(fetchMock).not.toHaveBeenCalled();
+            },
+        );
+
+        it('gives nothing up when the person leaves to look, and is still locked when they come back', async () => {
+            await save();
+            end(offline);
+            fetchMock.mockClear();
+            const look = screen.getByRole('link', {
+                name: 'Look in my papers',
+            });
+            expect(look).toHaveAttribute('href', vault);
+            document.addEventListener(
+                'click',
+                (event) => event.preventDefault(),
+                { capture: true, once: true },
+            );
+            await userEvent.click(look);
+            cleanup();
+
+            renderKit(<VaultAdd {...props} />);
+            expectLocked();
+            expect(screen.getByRole('img')).toBeInTheDocument();
+            await press('Try again');
+            expect(post.mock.lastCall?.[1]).toMatchObject({ upload_id: 'up1' });
+            expect(fetchMock).not.toHaveBeenCalled();
+        });
+
+        it('is locked too when the person left before the answer came', async () => {
+            await save();
+            cleanup();
+            renderKit(<VaultAdd {...props} />);
+
+            expectLocked();
+        });
+
+        it.each([
+            ['the paper', 'patient/vault/item', false],
+            ['the sign-in page', 'patient/auth/sign-in', true],
+        ])(
+            'after an answer that leads to %s',
+            async (_name, component, locked) => {
+                await save();
+                end(offline);
+                await press('Try again');
+                end(landsOn(component));
+                cleanup();
+                renderKit(<VaultAdd {...props} />);
+
+                if (locked) {
+                    expectLocked();
+                } else {
+                    expect(
+                        screen.getByRole('button', {
+                            name: 'Choose photos or a PDF',
+                        }),
+                    ).toBeInTheDocument();
+                }
+            },
+        );
+
+        it('opens the form again when the server says no to the paper', async () => {
+            await save();
+            end(offline);
+            await press('Try again');
+            end((options) =>
+                options.onError?.({ title: 'This name is too long.' }),
+            );
+
+            expectOpen();
+            expect(
+                screen.getByText('This name is too long.'),
+            ).toBeInTheDocument();
+        });
+
+        it('stays open after a limit, but a limit does not open a locked form', async () => {
+            await save();
+            end(status(429));
+            expectOpen();
+            await press('Confirm and upload');
+            await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+            end(offline);
+            await press('Try again');
+            end(status(429));
+
+            expectLocked();
+        });
+
+        it('shows it to nobody else, and not for another person', async () => {
+            await save();
+            end(offline);
+            cleanup();
+            const empty = () =>
+                expect(
+                    screen.getByRole('button', {
+                        name: 'Choose photos or a PDF',
+                    }),
+                ).toBeInTheDocument();
+            renderKit(
+                <VaultAdd {...props} saveUrl="/app/people/p2/vault/items" />,
+            );
+            empty();
+            cleanup();
+            signInAs('somebody-else');
+            renderKit(<VaultAdd {...props} />);
+            empty();
+            cleanup();
+            // Their sign-in has wiped it: it does not come back for the first one either.
+            signInAs(`user-${people}`);
+            renderKit(<VaultAdd {...props} />);
+            empty();
+        });
     });
 
     it('keeps the way back to the list', async () => {
