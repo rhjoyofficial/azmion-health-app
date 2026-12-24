@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 /** Something of this module needs a pair of eyes: one notice in the app to every active operations and admin login. */
 final class OperationsNotices
 {
-    public const string SEAT_EMPTY = 'staff.duty_seat_empty';
+    private const string SEAT_EMPTY = 'staff.duty_seat_empty';
 
     private const string NOT_ERASED = 'staff.doctor_application_not_erased';
 

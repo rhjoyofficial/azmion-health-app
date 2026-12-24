@@ -36,8 +36,9 @@ final class EmptySeats
     }
 
     /**
-     * As late as possible in the transaction of the change. Two changes on one shift wait for each other here, so the second
-     * one sees the first; without that both would find the other doctor still there, and nobody would be told.
+     * In the transaction of the change, after it. The caller holds the rows of these shifts (ShiftLock): two changes on one
+     * shift wait for each other there, so the second one sees the first. Without that both would find the other doctor still
+     * there, and nobody would be told.
      *
      * @param  list<array{shiftId: string, role: string}>  $lost  the seats that lost their doctor
      */
@@ -46,8 +47,6 @@ final class EmptySeats
         if ($lost === []) {
             return;
         }
-        DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [OperationsNotices::SEAT_EMPTY]);
-
         $shifts = DutyShift::query()->whereKey(array_unique(array_column($lost, 'shiftId')))->with('members')->orderBy('starts_at')->orderBy('id')->get();
         $problems = $this->working->problems($shifts);
         $first = $shifts->first(function (DutyShift $shift) use ($lost, $problems): bool {

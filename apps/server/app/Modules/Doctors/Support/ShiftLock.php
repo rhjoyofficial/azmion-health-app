@@ -79,6 +79,21 @@ final class ShiftLock
         return $shiftIds;
     }
 
+    /**
+     * For a doctor who is stopped: the shifts whose seats lose their doctor, before the seats (decision 31). Two doctors of
+     * one shift who are stopped at the same moment meet here (EmptySeats).
+     *
+     * @param  list<string>  $shiftIds
+     */
+    public static function takeRows(array $shiftIds): void
+    {
+        $shiftIds = array_unique($shiftIds);
+        sort($shiftIds);
+        foreach ($shiftIds as $shiftId) {
+            self::lockRow($shiftId);
+        }
+    }
+
     /** After every change of a member or of the times: the shift gets a new version, so an older page is refused. */
     public static function touch(string $shiftId): string
     {

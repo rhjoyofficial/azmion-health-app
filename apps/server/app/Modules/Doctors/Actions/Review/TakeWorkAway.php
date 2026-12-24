@@ -11,6 +11,7 @@ use App\Modules\Doctors\Enums\DutyAvailability;
 use App\Modules\Doctors\Models\DutyShiftMember;
 use App\Modules\Doctors\Support\DutyMove;
 use App\Modules\Doctors\Support\EmptySeats;
+use App\Modules\Doctors\Support\ShiftLock;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
@@ -43,6 +44,9 @@ final class TakeWorkAway
         }
         $changes = $this->recompute->handle($doctorId, $was);
 
+        $lost ??= $this->empty->of($doctorId);
+        ShiftLock::takeRows(array_column($lost, 'shiftId'));
+
         $seats = array_column(DB::select(<<<'SQL'
             SELECT m.id FROM duty_shift_members m JOIN duty_shifts s ON s.id = m.duty_shift_id
              WHERE m.doctor_id = ?::uuid AND s.published_at IS NOT NULL AND s.status IN ('planned','active') ORDER BY m.id
@@ -56,7 +60,7 @@ final class TakeWorkAway
             }
         }
         ScheduleClash::tell($doctorId, $cause, $changes);
-        $this->empty->tell($lost ?? $this->empty->of($doctorId));
+        $this->empty->tell($lost);
 
         return $changes;
     }
