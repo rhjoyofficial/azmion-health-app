@@ -3246,6 +3246,132 @@ components:
                         expires_at:
                             { type: [string, 'null'], format: date-time }
                         downloads_left: { type: integer }
+        VaultItem:
+            description: >-
+                A paper in the health records of a person (VaultItemResource). What a reader may not have is absent, never
+                null. The names map one to one to FHIR DocumentReference, named with each field.
+            type: object
+            additionalProperties: false
+            required: [id, kind, title, occurred_on, page_count]
+            properties:
+                id:
+                    description: 'The address of the paper, and its name in a share. Who: every reader. FHIR identifier.'
+                    type: string
+                    format: uuid
+                kind:
+                    description: 'What the paper is. Who: every reader. FHIR type.'
+                    type: string
+                    enum:
+                        [
+                            report,
+                            image,
+                            prescription,
+                            consult_note,
+                            lab_result,
+                            discharge,
+                            other,
+                        ]
+                title:
+                    description: 'What the person called it. Who: every reader. FHIR description.'
+                    type: string
+                occurred_on:
+                    description: 'The day on the paper. Who: every reader. FHIR context.period.start.'
+                    type: string
+                    format: date
+                page_count:
+                    description: 'How many pictures. Who: every reader. FHIR: the number of content entries.'
+                    type: integer
+                pages:
+                    description: 'The pictures as signed links; only when one paper is asked for, never in a list. Who: every reader. FHIR content.attachment.'
+                    type: array
+                    items: { $ref: '#/components/schemas/VaultItemPage' }
+                may_download:
+                    description: 'Whether the app shows Download; only when one paper is asked for. Who: the patient app (false for an adult with a family share); absent for a doctor. Not in FHIR.'
+                    type: boolean
+                source:
+                    description: 'Only an upload can be edited or deleted; only when one paper is asked for. Who: the own side; absent for everybody else. FHIR author, when it is not a person.'
+                    type: string
+                    enum: [upload, consult, system, partner_lab, ocr]
+                uploaded_by:
+                    description: 'The display name, null when nobody names that login any more; only when one paper is asked for. Who: the own side; absent for everybody else. FHIR author.'
+                    type: [string, 'null']
+                original:
+                    description: 'The kept original PDF, null when the paper was not added as one; only when one paper is asked for. Who: the own side; absent for everybody else. FHIR content.attachment.'
+                    type: [object, 'null']
+                    additionalProperties: false
+                    required: [url]
+                    properties:
+                        url:
+                            description: 'A signed link, null when the original was not kept. Who: the own side. FHIR content.attachment.url.'
+                            type: [string, 'null']
+                duplicate_of:
+                    description: 'Another paper with the same first page, or null; only when one paper is asked for or was just added. Who: the own side; absent for everybody else. Not in FHIR.'
+                    type: [object, 'null']
+                    additionalProperties: false
+                    required: [id, title]
+                    properties:
+                        id:
+                            description: 'The other paper. Who: the own side.'
+                            type: string
+                            format: uuid
+                        title:
+                            description: 'Its title. Who: the own side.'
+                            type: string
+                hidden_rule_id:
+                    description: 'The rule that hides it from everyone but the own side (Show again names it), or null; only when one paper is asked for. Who: the own side; absent for everybody else. Not in FHIR.'
+                    type: [string, 'null']
+                    format: uuid
+        VaultItemPage:
+            description: One picture of a paper.
+            type: object
+            additionalProperties: false
+            required: [page, width, height, url]
+            properties:
+                page:
+                    description: 'Its place, from 1. Who: every reader.'
+                    type: integer
+                width:
+                    description: 'In pixels, to keep its place while it loads. Who: every reader.'
+                    type: integer
+                height:
+                    description: 'In pixels. Who: every reader.'
+                    type: integer
+                url:
+                    description: 'A signed link that lives files.url_minutes. Who: every reader. FHIR content.attachment.url.'
+                    type: string
+        VaultShare:
+            description: >-
+                One paper shared with one doctor (ShareResource). For the own side only: every other reader gets a 404. The
+                three fields of an ended share are absent while it is live.
+            type: object
+            additionalProperties: false
+            required: [id, doctor_name, item_title, ends_at]
+            properties:
+                id:
+                    description: 'Extend and stop name it. Who: the own side.'
+                    type: string
+                    format: uuid
+                doctor_name:
+                    description: 'Null when that doctor is gone. Who: the own side.'
+                    type: [string, 'null']
+                item_title:
+                    description: 'Null when the paper was deleted since or cannot be named. Who: the own side.'
+                    type: [string, 'null']
+                ends_at:
+                    description: 'The end as it was given. Who: the own side.'
+                    type: string
+                    format: date-time
+                started_at:
+                    description: 'The first day; only of an ended share. Who: the own side.'
+                    type: string
+                    format: date-time
+                ended_at:
+                    description: 'The real end, the stop or the last moment; only of an ended share. Who: the own side.'
+                    type: string
+                    format: date-time
+                shared_by:
+                    description: 'The display name of who shared, null when that person is gone; only of an ended share. Who: the own side.'
+                    type: [string, 'null']
         Problem:
             description: RFC 9457 problem details (spec/05 1.4), code from lang/json/auth_errors.
             type: object
