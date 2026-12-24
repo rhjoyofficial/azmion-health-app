@@ -35,6 +35,8 @@ import SharedPerson from './person';
 const reload = vi.mocked(router.reload);
 // oxlint-disable-next-line typescript/unbound-method
 const get = vi.mocked(router.get);
+// oxlint-disable-next-line typescript/unbound-method
+const on = vi.mocked(router.on);
 
 type Options = {
     onStart?: () => void;
@@ -67,19 +69,19 @@ function serverSays(how: 'nothing yet' | 'offline' | number) {
 
 /** The doctor pressed a row, and the server answered that it is not there any more. */
 function pressedRowIsGone() {
-    const heard = vi
-        .mocked(router.on)
-        .mock.calls.findLast(([event]) => event === 'httpException');
-
     act(() => {
-        (heard?.[1] as (event: unknown) => unknown)({
-            detail: { response: { status: 404, headers: {} } },
-        });
+        for (const [event, listener] of on.mock.calls) {
+            if (event === 'httpException') {
+                (listener as (event: unknown) => unknown)({
+                    detail: { response: { status: 404, headers: {} } },
+                });
+            }
+        }
     });
 }
 
 afterEach(() => {
-    vi.mocked(router.on).mockClear();
+    on.mockClear();
     reload.mockReset();
     get.mockReset();
 });
