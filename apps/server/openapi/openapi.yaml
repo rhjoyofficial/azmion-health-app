@@ -2178,8 +2178,7 @@ paths:
                 - { $ref: '#/components/parameters/Limit' }
                 - { $ref: '#/components/parameters/Cursor' }
             responses:
-                '200':
-                    description: 'One page of papers.'
+                '200': { $ref: '#/components/responses/VaultItems' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2223,8 +2222,7 @@ paths:
                                     }
                                 occurred_on: { type: string, format: date }
             responses:
-                '201':
-                    description: 'The new paper; duplicate_of when it looks the same as another one.'
+                '201': { $ref: '#/components/responses/VaultPaper' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2241,8 +2239,7 @@ paths:
                 - { $ref: '#/components/parameters/Limit' }
                 - { $ref: '#/components/parameters/Cursor' }
             responses:
-                '200':
-                    description: 'One page of events.'
+                '200': { $ref: '#/components/responses/TimelineEntries' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2254,15 +2251,11 @@ paths:
             tags: [Vault shares]
             security:
                 - bearer: []
-            parameters:
-                - { $ref: '#/components/parameters/Cursor' }
             responses:
-                '200':
-                    description: 'The shares.'
+                '200': { $ref: '#/components/responses/VaultShares' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
-                '422': { $ref: '#/components/responses/Problem' }
         post:
             operationId: createOwnShare
             summary: 'Share chosen papers with one doctor until an end time. No step-up.'
@@ -2301,8 +2294,7 @@ paths:
                                         description: An end of their own; send this or hours.,
                                     }
             responses:
-                '201':
-                    description: 'The shares that now live.'
+                '201': { $ref: '#/components/responses/VaultShares' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2334,8 +2326,7 @@ paths:
                 - { $ref: '#/components/parameters/Limit' }
                 - { $ref: '#/components/parameters/Cursor' }
             responses:
-                '200':
-                    description: 'One page of papers.'
+                '200': { $ref: '#/components/responses/VaultItems' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2380,8 +2371,7 @@ paths:
                                     }
                                 occurred_on: { type: string, format: date }
             responses:
-                '201':
-                    description: 'The new paper; duplicate_of when it looks the same as another one.'
+                '201': { $ref: '#/components/responses/VaultPaper' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2399,8 +2389,7 @@ paths:
                 - { $ref: '#/components/parameters/Limit' }
                 - { $ref: '#/components/parameters/Cursor' }
             responses:
-                '200':
-                    description: 'One page of events.'
+                '200': { $ref: '#/components/responses/TimelineEntries' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2414,14 +2403,11 @@ paths:
                 - bearer: []
             parameters:
                 - { $ref: '#/components/parameters/Id' }
-                - { $ref: '#/components/parameters/Cursor' }
             responses:
-                '200':
-                    description: 'The shares.'
+                '200': { $ref: '#/components/responses/VaultShares' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
-                '422': { $ref: '#/components/responses/Problem' }
         post:
             operationId: createProfileShare
             summary: 'Share chosen papers with one doctor until an end time. No step-up.'
@@ -2461,8 +2447,7 @@ paths:
                                         description: An end of their own; send this or hours.,
                                     }
             responses:
-                '201':
-                    description: 'The shares that now live.'
+                '201': { $ref: '#/components/responses/VaultShares' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2482,8 +2467,7 @@ paths:
                   required: true
                   schema: { type: string, format: uuid }
             responses:
-                '200':
-                    description: 'The paper, with its ETag.'
+                '200': { $ref: '#/components/responses/VaultPaper' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2529,8 +2513,7 @@ paths:
                                     }
                                 occurred_on: { type: string, format: date }
             responses:
-                '200':
-                    description: 'The paper.'
+                '200': { $ref: '#/components/responses/VaultPaperChanged' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2573,8 +2556,7 @@ paths:
                   required: true
                   schema: { type: string, format: uuid }
             responses:
-                '200':
-                    description: 'The links, in reading order.'
+                '200': { $ref: '#/components/responses/VaultItemPages' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2600,8 +2582,7 @@ paths:
                                 from_pdf: { type: boolean }
                                 original_bytes: { type: integer, minimum: 1 }
             responses:
-                '201':
-                    description: 'The open upload.'
+                '201': { $ref: '#/components/responses/UploadOpened' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2632,8 +2613,7 @@ paths:
                                 page_no: { type: integer, minimum: 1 }
                                 file: { type: string, format: binary }
             responses:
-                '200':
-                    description: 'The page is kept.'
+                '200': { $ref: '#/components/responses/UploadPageKept' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2666,8 +2646,7 @@ paths:
                             properties:
                                 file: { type: string, format: binary }
             responses:
-                '200':
-                    description: 'The original is kept.'
+                '200': { $ref: '#/components/responses/UploadOriginalKept' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2729,8 +2708,7 @@ paths:
                                         description: An end of their own; send this or hours.,
                                     }
             responses:
-                '200':
-                    description: 'The share with its new end.'
+                '200': { $ref: '#/components/responses/VaultShareExtended' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2797,8 +2775,7 @@ paths:
                 - { $ref: '#/components/parameters/Limit' }
                 - { $ref: '#/components/parameters/Cursor' }
             responses:
-                '200':
-                    description: 'One page of patients.'
+                '200': { $ref: '#/components/responses/SharedPeople' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2812,12 +2789,14 @@ paths:
                 - bearer: []
             parameters:
                 - { $ref: '#/components/parameters/Id' }
+                - { $ref: '#/components/parameters/Limit' }
+                - { $ref: '#/components/parameters/Cursor' }
             responses:
-                '200':
-                    description: 'The papers.'
+                '200': { $ref: '#/components/responses/SharedItems' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
     /doctor/shared-with-me/{id}/items/{itemId}:
         get:
             operationId: getSharedItem
@@ -2832,8 +2811,7 @@ paths:
                   required: true
                   schema: { type: string, format: uuid }
             responses:
-                '200':
-                    description: 'The paper.'
+                '200': { $ref: '#/components/responses/OpenSharedItem' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -3256,6 +3234,146 @@ components:
                                 type: array
                                 items:
                                     { $ref: '#/components/schemas/HiddenItem' }
+        VaultItems:
+            description: 'One page of papers, the newest first.'
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [data, meta, links]
+                        properties:
+                            data:
+                                type: array
+                                items:
+                                    { $ref: '#/components/schemas/VaultItem' }
+                            meta: { $ref: '#/components/schemas/CursorMeta' }
+                            links: { $ref: '#/components/schemas/CursorLinks' }
+        VaultPaper:
+            description: 'The paper; its ETag for the own side only. The own side gets VaultItemOwn, a caregiver or an adult with a family share gets VaultItem.'
+            headers:
+                ETag:
+                    description: 'The version to send back as If-Match. For the own side only: any other reader gets no such header, because it would tell them of a change.'
+                    schema:
+                        type: string
+            content:
+                application/json:
+                    schema:
+                        oneOf:
+                            - { $ref: '#/components/schemas/VaultItem' }
+                            - { $ref: '#/components/schemas/VaultItemOwn' }
+        VaultPaperChanged:
+            description: 'The changed paper, for the own side, which alone may change it.'
+            headers:
+                ETag:
+                    description: 'The new version to send back as If-Match.'
+                    schema:
+                        type: string
+            content:
+                application/json:
+                    schema: { $ref: '#/components/schemas/VaultItemOwn' }
+        VaultItemPages:
+            description: 'The pages of one paper as signed links, in reading order.'
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [data]
+                        properties:
+                            data:
+                                type: array
+                                items:
+                                    {
+                                        $ref: '#/components/schemas/VaultItemPage',
+                                    }
+        TimelineEntries:
+            description: 'One page of events, the newest first.'
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [data, meta, links]
+                        properties:
+                            data:
+                                type: array
+                                items:
+                                    {
+                                        $ref: '#/components/schemas/TimelineEntry',
+                                    }
+                            meta: { $ref: '#/components/schemas/CursorMeta' }
+                            links: { $ref: '#/components/schemas/CursorLinks' }
+        VaultShares:
+            description: 'The shares, one row for a paper and a doctor: the live ones by their end, the soonest first, then the ended ones, the newest end first. A new share answers with the rows it made.'
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [data]
+                        properties:
+                            data:
+                                type: array
+                                items:
+                                    { $ref: '#/components/schemas/VaultShare' }
+        VaultShareExtended:
+            description: 'The share with its new end and a new id: the old one was stopped in the same moment.'
+            content:
+                application/json:
+                    schema: { $ref: '#/components/schemas/VaultShare' }
+        UploadOpened:
+            description: 'The open upload.'
+            content:
+                application/json:
+                    schema: { $ref: '#/components/schemas/UploadOpened' }
+        UploadPageKept:
+            description: 'The page is kept.'
+            content:
+                application/json:
+                    schema: { $ref: '#/components/schemas/UploadPageKept' }
+        UploadOriginalKept:
+            description: 'The original PDF is kept.'
+            content:
+                application/json:
+                    schema: { $ref: '#/components/schemas/UploadOriginalKept' }
+        SharedPeople:
+            description: 'One page of patients with a live share to this doctor.'
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [data, meta, links]
+                        properties:
+                            data:
+                                type: array
+                                items:
+                                    {
+                                        $ref: '#/components/schemas/SharedPerson',
+                                    }
+                            meta: { $ref: '#/components/schemas/CursorMeta' }
+                            links: { $ref: '#/components/schemas/CursorLinks' }
+        SharedItems:
+            description: 'One page of the papers this patient shares with this doctor now.'
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [data, meta, links]
+                        properties:
+                            data:
+                                type: array
+                                items:
+                                    { $ref: '#/components/schemas/SharedItem' }
+                            meta: { $ref: '#/components/schemas/CursorMeta' }
+                            links: { $ref: '#/components/schemas/CursorLinks' }
+        OpenSharedItem:
+            description: 'One shared paper with signed links to its pages.'
+            content:
+                application/json:
+                    schema: { $ref: '#/components/schemas/OpenSharedItem' }
         HiddenItem:
             description: The hidden item.
             content:

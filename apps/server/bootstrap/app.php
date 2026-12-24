@@ -71,8 +71,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'totp_code', 'recovery_code', 'ticket', 'trust_token',
             'substance', 'generic_name', 'reaction', 'severity', 'condition', 'onset_date', 'status', 'blood_group',
             'old_phone', 'details', 'note', 'outcome', 'reason', 'name', 'birth_date',
-            // The fields of a paper in the vault (props review 18a, L5).
-            'title', 'occurred_on', 'kind',
+            // The fields of a paper in the vault, and a search word, which can name an illness (props reviews 18a: L5, N2).
+            'title', 'occurred_on', 'kind', 'search',
         ]);
 
         $exceptions->shouldRenderJsonWhen(
