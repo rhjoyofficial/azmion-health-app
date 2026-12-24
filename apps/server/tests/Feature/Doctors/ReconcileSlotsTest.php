@@ -96,6 +96,7 @@ it('voids and remakes the free slots of a block whose length, modes or specialit
     'modes' => [fn (string $doctor) => DB::table('schedule_templates')->where('doctor_id', $doctor)->update(['modes' => '{audio}']), ['09:00', '09:30', '10:00', '10:30'], '{audio}'],
     'speciality' => [function (string $doctor): void {
         CalendarFixtures::fee($speciality = CalendarFixtures::speciality(), 'video');
+        DB::table('doctor_specialities')->insert(['doctor_id' => $doctor, 'speciality_id' => $speciality, 'is_primary' => false]);
         DB::table('schedule_templates')->where('doctor_id', $doctor)->update(['speciality_id' => $speciality]);
     }, ['09:00', '09:30', '10:00', '10:30'], '{video}'],
 ]);
@@ -121,6 +122,7 @@ it('gives a slot only the modes that have a price, and opens it when the first p
 
 it('offers nothing in a speciality that is switched off, keeps what patients took, and offers it again when it is on', function (): void {
     CalendarFixtures::fee($skin = CalendarFixtures::speciality(), 'video');
+    DB::table('doctor_specialities')->insert(['doctor_id' => $this->doctor, 'speciality_id' => $skin, 'is_primary' => false]);
     CalendarFixtures::block($this->doctor, 7, '09:00', '10:00');
     CalendarFixtures::block($this->doctor, 7, '14:00', '15:00', values: ['speciality_id' => $skin]);
     CalendarFixtures::exception($this->doctor, 'extra_hours', '2027-01-17 20:00', '2027-01-17 21:00', ['speciality_id' => $skin]);
@@ -145,6 +147,16 @@ it('offers nothing in a speciality that is switched off, keeps what patients too
         ->and(CalendarFixtures::state($booked))->toBe(['booked', 'open']);
 });
 
+it('offers nothing in a speciality the doctor does not have, though a block or extra hours name it', function (): void {
+    CalendarFixtures::fee($skin = CalendarFixtures::speciality(), 'video');
+    CalendarFixtures::block($this->doctor, 7, '09:00', '10:00');
+    CalendarFixtures::block($this->doctor, 7, '14:00', '15:00', values: ['speciality_id' => $skin]);
+    CalendarFixtures::exception($this->doctor, 'extra_hours', '2027-01-17 20:00', '2027-01-17 21:00', ['speciality_id' => $skin]);
+    wp11cReconcile($this->doctor);
+
+    expect(CalendarFixtures::starts($this->doctor, '2027-01-17'))->toBe(['09:00', '09:30']);
+});
+
 /*
  * Every path that changes a calendar, against a slot a patient holds and one a patient has booked. Each path makes the slot
  * of Sunday 10:00 unwanted, or the doctor not bookable; the third value is what the slot becomes when the patient lets go.
@@ -158,6 +170,7 @@ $paths = [
     'the block loses a mode' => [fn (string $doctor) => DB::table('schedule_templates')->where('doctor_id', $doctor)->update(['modes' => '{audio}']), 'void'],
     'the block gets another speciality' => [function (string $doctor): void {
         CalendarFixtures::fee($speciality = CalendarFixtures::speciality(), 'video');
+        DB::table('doctor_specialities')->insert(['doctor_id' => $doctor, 'speciality_id' => $speciality, 'is_primary' => false]);
         DB::table('schedule_templates')->where('doctor_id', $doctor)->update(['speciality_id' => $speciality]);
     }, 'void'],
     'the primary speciality changes' => [function (string $doctor): void {
