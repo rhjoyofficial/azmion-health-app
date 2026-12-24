@@ -30,7 +30,9 @@ final readonly class StayOffer
             return null;
         }
         $until = $person->own_account_moved_at->addDays(app(SettingsService::class)->int('accounts.invite_valid_days'));
-        $left = FamilyMember::query()->where('person_id', $person->id)->where('member_role', 'dependant')->where('left_at', $person->own_account_moved_at)->first();
+        // Written out: the query builder drops the microseconds of a Carbon value, and the two times are equal to the last one.
+        $moved = $person->own_account_moved_at->format('Y-m-d H:i:s.uP');
+        $left = FamilyMember::query()->where('person_id', $person->id)->where('member_role', 'dependant')->where('left_at', $moved)->first();
         if ($left === null || $until->lessThanOrEqualTo(app(Clock::class)->now())) {
             return null;
         }

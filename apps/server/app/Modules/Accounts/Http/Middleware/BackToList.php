@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * On the web forms that act on one member, invitation or link: a button in an old tab, on
+ * On the web forms that act on one member, invitation, link or record: a button in an old tab, on
  * something that is gone meanwhile, brings the person back to that list with one sentence instead of a bare 404. It reads
  * the finished answer and never why it was refused, so an id of a stranger and an id nobody has look the same. A page that
  * is opened keeps its 404, and so does the app, which has routes of its own.
@@ -22,6 +22,9 @@ final class BackToList
 
     public const string CAREGIVERS = self::class.':/app/caregivers';
 
+    /** Back to the record itself, for a row of it. Stands inside FAMILY, which takes over when the record is gone too. */
+    public const string RECORD = self::class.':/app/people/{person}';
+
     /** @param  Closure(Request): Response  $next */
     public function handle(Request $request, Closure $next, string $list): Response
     {
@@ -30,6 +33,8 @@ final class BackToList
             return $answer;
         }
 
-        return redirect()->to($list, 303)->withErrors(['form' => (new AccountsProblem('list_changed', 404))->words()]);
+        $person = $request->route('person');
+
+        return redirect()->to(str_replace('{person}', is_string($person) ? $person : '', $list), 303)->withErrors(['form' => (new AccountsProblem('list_changed', 404))->words()]);
     }
 }

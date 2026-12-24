@@ -79,19 +79,19 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
         Route::get('account/preferences', [PreferencesController::class, 'show'])->middleware([$profile, 'throttle:api', 'person:profile'])->name('account.preferences');
         Route::get('people/{person}', [ProfileController::class, 'show'])->middleware([$profile, 'throttle:api', 'person:profile'])->name('people.show');
         // Decision 2: for the picker and the bar only; the pick opens nothing.
-        Route::post('people/{person}/pick', PickPersonController::class)->middleware([$profile, 'throttle:api', 'person:profile'])->name('people.pick');
-        Route::put('people/{person}/profile', [ProfileController::class, 'update'])->middleware([$profile, 'throttle:api', 'person:manage,act_for'])->name('people.profile');
+        Route::post('people/{person}/pick', PickPersonController::class)->middleware([BackToList::FAMILY, $profile, 'throttle:api', 'person:profile'])->name('people.pick');
+        Route::put('people/{person}/profile', [ProfileController::class, 'update'])->middleware([BackToList::FAMILY, $profile, 'throttle:api', 'person:manage,act_for'])->name('people.profile');
         // The NID tries are counted inside SaveIdentity (`nid_save`): an address alone is no try (decision 7).
-        Route::put('people/{person}/identity', [ProfileController::class, 'saveIdentity'])->middleware([$profile, 'throttle:api', 'person:manage', 'step_up'])->name('people.identity');
+        Route::put('people/{person}/identity', [ProfileController::class, 'saveIdentity'])->middleware([BackToList::FAMILY, $profile, 'throttle:api', 'person:manage', 'step_up'])->name('people.identity');
         Route::get('people/{person}/identity', [ProfileController::class, 'showIdentity'])->middleware([$profile, 'throttle:api', 'person:manage'])->name('people.identity.show');
 
-        Route::middleware([$profile, 'throttle:api', 'person:manage'])->whereUuid(['allergy', 'condition'])->group(function (): void {
+        Route::middleware([BackToList::FAMILY, $profile, 'throttle:api', 'person:manage'])->whereUuid(['allergy', 'condition'])->group(function (): void {
             Route::post('people/{person}/allergies', [HealthRowsController::class, 'addAllergy'])->name('people.allergies.store');
-            Route::put('people/{person}/allergies/{allergy}', [HealthRowsController::class, 'updateAllergy'])->name('people.allergies.update');
-            Route::delete('people/{person}/allergies/{allergy}', [HealthRowsController::class, 'removeAllergy'])->name('people.allergies.destroy');
+            Route::put('people/{person}/allergies/{allergy}', [HealthRowsController::class, 'updateAllergy'])->middleware(BackToList::RECORD)->name('people.allergies.update');
+            Route::delete('people/{person}/allergies/{allergy}', [HealthRowsController::class, 'removeAllergy'])->middleware(BackToList::RECORD)->name('people.allergies.destroy');
             Route::post('people/{person}/conditions', [HealthRowsController::class, 'addCondition'])->name('people.conditions.store');
-            Route::put('people/{person}/conditions/{condition}', [HealthRowsController::class, 'updateCondition'])->name('people.conditions.update');
-            Route::delete('people/{person}/conditions/{condition}', [HealthRowsController::class, 'removeCondition'])->name('people.conditions.destroy');
+            Route::put('people/{person}/conditions/{condition}', [HealthRowsController::class, 'updateCondition'])->middleware(BackToList::RECORD)->name('people.conditions.update');
+            Route::delete('people/{person}/conditions/{condition}', [HealthRowsController::class, 'removeCondition'])->middleware(BackToList::RECORD)->name('people.conditions.destroy');
         });
 
         Route::middleware(['can:'.AccountPermissions::FAMILY, 'throttle:api'])->group(function (): void {
