@@ -12,9 +12,11 @@ use App\Modules\Doctors\Models\DutyShiftMember;
 use App\Modules\Doctors\Support\DoctorProblem;
 use App\Modules\Doctors\Support\DoctorRows;
 use App\Modules\Doctors\Support\EmptySeats;
+use App\Modules\Doctors\Support\NotSelfRule;
 use App\Modules\Doctors\Support\ShiftDesk;
 use App\Modules\Doctors\Support\ShiftLock;
 use App\Modules\Doctors\Support\ShiftSeats;
+use App\Modules\Doctors\Support\SwapRequests;
 use App\Modules\Doctors\Support\WorkingSeats;
 use App\Modules\Foundation\Support\PermissionKeys;
 
@@ -29,6 +31,8 @@ final class RemoveShiftMember
     public function __construct(
         private readonly ShiftDesk $desk,
         private readonly ShiftSeats $seats,
+        private readonly SwapRequests $requests,
+        private readonly NotSelfRule $self,
         private readonly WorkingSeats $working,
         private readonly EmptySeats $empty,
     ) {}
@@ -46,6 +50,11 @@ final class RemoveShiftMember
                 ?? throw new StaleWrite;
             if ($shift->isLive() && $seat->role === MemberRole::Supervisor->value) {
                 throw ShiftDesk::refuse('supervisor_needed');
+            }
+
+            // Their own open request is settled by somebody else, or withdrawn first (decision 45).
+            if ($this->requests->isOpenFor($shift, $seat->id)) {
+                $this->self->assertNotSelf($actor, $seat->doctor_id);
             }
 
             // Somebody who could not work was missing before, and operations know that already.

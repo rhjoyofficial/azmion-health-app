@@ -65,6 +65,13 @@ final class SwapRequests
             && DutyShiftSwapRequest::query()->where('duty_shift_id', $shift->id)->where('status', 'open')->exists();
     }
 
+    /** The same question for one seat of the shift. */
+    public function isOpenFor(DutyShift $shift, string $memberId): bool
+    {
+        return $shift->starts_at > $this->clock->now()
+            && DutyShiftSwapRequest::query()->where('duty_shift_member_id', $memberId)->where('status', 'open')->exists();
+    }
+
     /**
      * The hours of the shift or the role of the seat changed: a yes was given for something else, so the named colleague is
      * asked again. The version of every open request moves, so an answer or a decision from the older page is stale. The

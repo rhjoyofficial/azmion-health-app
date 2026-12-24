@@ -28,7 +28,8 @@ use Illuminate\Support\Facades\Gate;
  * without. A duty doctor of the shift may become its supervisor; a seat that was ended is opened again.
  *
  * Planners may put themselves on a shift (somebody must be able to step in at night), but not while a swap or give-up
- * request is open on it: that would decide the request in their own favour (decision 45, 403 `own_record`).
+ * request is open on it: that would decide the request in their own favour (decision 45, 403 `own_record`). Nor do they
+ * name another supervisor in their own place while the request for that seat is open: that would settle it by themselves.
  */
 final class AddShiftMember
 {
@@ -69,12 +70,18 @@ final class AddShiftMember
             }
             $this->rules->assertFits($actor, $doctorId, $role, $shift->speciality_id, $shift->starts_at, $shift->ends_at, $shift->id);
 
+            $old = $role === MemberRole::Supervisor
+                ? DutyShiftMember::query()->where('duty_shift_id', $shift->id)->where('role', MemberRole::Supervisor->value)->first()
+                : null;
+            if ($old !== null && $this->requests->isOpenFor($shift, $old->id)) {
+                $this->self->assertNotSelf($actor, $old->doctor_id);
+            }
+
             $gone = [];
             if ($role === MemberRole::Supervisor) {
                 if ($seat !== null && $shift->isLive()) {
                     $this->requests->askAgain($shift, $seat->id); // the yes was for a duty doctor's seat
                 }
-                $old = DutyShiftMember::query()->where('duty_shift_id', $shift->id)->where('role', MemberRole::Supervisor->value)->first();
                 if ($old !== null) {
                     $this->seats->vacate($old, $actor, $reason);
                     $gone = [$old->doctor_id];
