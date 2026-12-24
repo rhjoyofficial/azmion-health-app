@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Database\RowVersion;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\DB;
  * - 50 is the hard ceiling of the schema; the business value is the setting vault.item_max_pages.
  * - page_count: how many pages were announced. Without it a report whose last page is missing passes as complete.
  * - original_file_id: the kept original PDF (CR-30), first of the session, then of the item.
+ * - zz_row_version on vault_items: Edit and Delete compare the version of the page the person saw (App\Core\Http\ETag).
  * - purged_at: title and bytes of a deleted upload are gone for good, so the purge never reads a finished item again.
  */
 return new class extends Migration
@@ -76,6 +78,7 @@ return new class extends Migration
             CREATE INDEX vault_items_purge_index ON vault_items (deleted_at)
                 WHERE status = 'deleted' AND source = 'upload' AND purged_at IS NULL;
             SQL);
+        RowVersion::guard('vault_items');
     }
 
     public function down(): void
@@ -89,6 +92,7 @@ return new class extends Migration
                 .'migrate:fresh.');
         }
 
+        RowVersion::unguard('vault_items');
         DB::unprepared(<<<'SQL'
             DROP INDEX vault_items_purge_index;
             ALTER TABLE vault_items DROP COLUMN purged_at, DROP COLUMN original_file_id;
