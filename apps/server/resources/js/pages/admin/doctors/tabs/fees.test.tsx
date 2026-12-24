@@ -5,7 +5,14 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { LOOKS, applyTheme, lookName, setAdminPage } from '@/kit/test/admin';
-import { doctorPage, feesTab, offerStep, talk } from '@/kit/test/fee-fixtures';
+import {
+    GENERAL,
+    doctorPage,
+    feeRow,
+    feesTab,
+    offerStep,
+    talk,
+} from '@/kit/test/fee-fixtures';
 import { like, w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
@@ -98,6 +105,63 @@ it('sets a fee in the speciality it was asked for', async () => {
             fee_taka: 700,
             reason: 'Agreed',
         },
+    ]);
+});
+
+it('shows a waiting fee of a speciality the doctor no longer has: said in words, to withdraw, never to set', async () => {
+    const url = '/admin/doctors/d-1/fees/f-lost';
+    renderKit(
+        <FeesTab
+            data={{
+                ...feesTab,
+                specialities: [
+                    ...feesTab.specialities,
+                    {
+                        id: 's-gp',
+                        name: GENERAL,
+                        isPrimary: false,
+                        isCurrent: false,
+                        ownFees: [
+                            feeRow({
+                                id: 'f-lost',
+                                feeTaka: 900,
+                                validFrom: '2027-01-31T18:00:00Z',
+                                isFuture: true,
+                                withdraw: { url, stepUp: true },
+                            }),
+                        ],
+                        specialityFees: [],
+                    },
+                ],
+            }}
+            page={doctorPage()}
+        />,
+    );
+
+    expect(screen.getAllByText(w('en', 'fees.doctor.not_theirs'))).toHaveLength(
+        1,
+    );
+    expect(
+        screen.queryByRole('button', {
+            name: w('en', 'fees.set_of', { name: 'General practice' }),
+        }),
+    ).toBeNull();
+    expect(button('fees.set_of', { name: 'Heart' })).toBeVisible();
+
+    await userEvent.click(
+        screen.getByRole('button', { name: /^Withdraw the waiting fee/ }),
+    );
+    const dialog = within(screen.getByRole('alertdialog'));
+    await userEvent.type(dialog.getByRole('textbox'), 'Not theirs any more');
+    await userEvent.click(
+        dialog.getByRole('button', { name: w('en', 'fees.withdraw') }),
+    );
+    expect(vi.mocked(router).visit.mock.calls[0]).toEqual([
+        url,
+        expect.objectContaining({
+            method: 'delete',
+            data: { reason: 'Not theirs any more' },
+        }),
     ]);
 });
 

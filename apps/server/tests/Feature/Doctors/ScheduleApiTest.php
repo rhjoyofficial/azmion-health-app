@@ -78,6 +78,18 @@ it('adds a leave once per key, with the consults that stand inside it, and takes
     wp11d_api('DELETE', "/leaves/{$id}")->assertNotFound();
 });
 
+it('takes a leave of 366 days and names the field of one that is a second longer', function (string $endsAt, int $status): void {
+    $answer = wp11d_api('POST', '/leaves', ['kind' => 'leave', 'starts_at' => '2027-01-16T18:00:00Z', 'ends_at' => $endsAt], ['Idempotency-Key' => (string) Str::uuid()]);
+
+    $answer->assertStatus($status);
+    expect(array_keys($answer->json('errors') ?? []))->toBe($status === 201 ? [] : ['ends_at'])
+        ->and(DB::table('schedule_exceptions')->where('doctor_id', $this->doctor)->count())->toBe($status === 201 ? 1 : 0);
+})->with([
+    '366 days' => ['2028-01-17T18:00:00Z', 201],
+    'a second longer' => ['2028-01-17T18:00:01Z', 422],
+    '59 seconds longer' => ['2028-01-17T18:00:59Z', 422],
+]);
+
 it('lists what is not over in pages, with the own notes only', function (): void {
     $staff = AccessFixtures::staff(['OPS']);
     foreach (['leave' => '17', 'blocked' => '18'] as $kind => $day) {

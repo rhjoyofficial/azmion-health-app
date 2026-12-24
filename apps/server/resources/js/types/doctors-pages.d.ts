@@ -474,6 +474,14 @@ export type KeptConsult = {
     status: 'held' | 'booked';
 };
 
+/** A speciality of the doctor in the plan. */
+export type PlanSpeciality = {
+    id: string;
+    name: Bilingual;
+    /** False when it is switched off: hours in it give no times to book. */
+    isActive: boolean;
+};
+
 /** The plan with what the editor needs, the same for the doctor and for staff. */
 export type WeeklyPlan = {
     /** `doctor_calendars.version`, sent back with the save. */
@@ -482,7 +490,7 @@ export type WeeklyPlan = {
     exceptions: PlanException[];
     keptConsults: KeptConsult[];
     /** The doctor's own specialities. */
-    specialities: SpecialityChoice[];
+    specialities: PlanSpeciality[];
     /** `consult.default_minutes` for this doctor. */
     defaultSlotMinutes: number;
     /** The days a new plan may start on: today to the last day of the horizon. */
@@ -1015,11 +1023,13 @@ export type FeeRow = {
 
 /** Tab `fees` (key `payments.settings.change`; group C). */
 export type DoctorFeesTab = {
-    /** One entry for each speciality of the doctor. */
+    /** One entry for each speciality of the doctor, then each one the doctor no longer has while an own fee is left. */
     specialities: {
         id: string;
         name: Bilingual;
         isPrimary: boolean;
+        /** False: the doctor no longer has it. A waiting fee can be withdrawn, none can be set. */
+        isCurrent: boolean;
         /** The doctor's own fees. */
         ownFees: FeeRow[];
         /** What applies where the doctor has none. */

@@ -178,6 +178,25 @@ describe('the fees tab of a doctor', function (): void {
             ]);
     });
 
+    it('keeps a speciality the doctor no longer has as long as an own price is there, so it can be withdrawn', function (): void {
+        $lost = Speciality::factory()->create(['name_en' => 'Skin', 'name_bn' => 'ত্বক']);
+        FeeFixtures::price($lost->id, 300);
+        $waiting = FeeFixtures::price($lost->id, 900, $this->doctor->id, '2027-02-01 00:00:00+00');
+        FeeFixtures::price(Speciality::factory()->create()->id, 800, $this->doctor->id, '2026-01-01 00:00:00+00', ['valid_to' => '2026-12-01 00:00:00+00']); // over: history
+        $tab = ($this->tab)($this->admin);
+
+        expect(DoctorsPagesContract::typeMismatches('DoctorFeesTab', $tab))->toBe([])
+            ->and(array_column($tab['specialities'], 'isCurrent', 'id'))->toBe([$this->speciality->id => true, $lost->id => false])
+            ->and($tab['specialities'][1]['name'])->toBe(['bn' => 'ত্বক', 'en' => 'Skin'])
+            ->and($tab['specialities'][1]['isPrimary'])->toBeFalse()
+            ->and($tab['specialities'][1]['specialityFees'])->toBe([]) // no patient pays it to this doctor
+            ->and(array_column($tab['specialities'][1]['ownFees'], 'id'))->toBe([$waiting->id]);
+
+        $this->deleteJson($tab['specialities'][1]['ownFees'][0]['withdraw']['url'], ['reason' => 'Not theirs any more'])->assertStatus(303);
+        expect(array_column(($this->tab)($this->admin)['specialities'], 'id'))->toBe([$this->speciality->id])
+            ->and(DB::table('fee_schedules')->where('id', $waiting->id)->exists())->toBeFalse();
+    });
+
     it('offers what the status allows', function (string $status, ?string $offerOf, array $possible): void {
         $doctor = FeeFixtures::doctor($status, $this->speciality);
         if ($offerOf !== null) {

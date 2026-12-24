@@ -206,6 +206,7 @@ final class CalendarFixtures
         return [
             'doctor_id' => $doctorId,
             'primary' => self::primary($doctorId) ?: null,
+            'specialities' => DB::table('doctor_specialities')->where('doctor_id', $doctorId)->pluck('speciality_id')->all(),
             'valid_until' => $doctor->credentials_valid_until,
             'switched_off' => DB::table('specialities')->where('is_active', false)->pluck('id')->all(),
             'blocks' => DB::table('schedule_templates')->where('doctor_id', $doctorId)->get()

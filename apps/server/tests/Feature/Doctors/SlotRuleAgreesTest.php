@@ -102,6 +102,10 @@ function wp11cRandomDoctor(Randomizer $random, CarbonImmutable $now): string
     if ($random->getInt(1, 4) === 1) {
         DB::table('specialities')->where('id', $pick([$primary, $second, $second]))->update(['is_active' => false]);
     }
+    // Now and then the second speciality is not the doctor's own; asked last, so the plans before it stay as they were.
+    if ($random->getInt(1, 4) > 1) {
+        DB::table('doctor_specialities')->insert(['doctor_id' => $doctorId, 'speciality_id' => $second, 'is_primary' => false]);
+    }
 
     return $doctorId;
 }

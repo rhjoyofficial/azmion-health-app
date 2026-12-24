@@ -83,6 +83,7 @@
     "schedule.block.minutes": "{n} minutes",
     "schedule.block.consults": "{n} consults of {minutes} minutes",
     "schedule.block.primary": "Main speciality: {name}",
+    "schedule.block.switched_off": "This speciality is switched off, so patients can not book these times.",
     "schedule.block.change": "Done",
     "schedule.block.remove": "Remove this time",
     "schedule.block.open": "Change",
