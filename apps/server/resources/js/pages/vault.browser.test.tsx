@@ -734,7 +734,7 @@ describe('adding a paper', () => {
         const expectLocked = async () => {
             const alert = await screen.findByRole('alert');
             expect(alert).toHaveTextContent(
-                'আপনার কাগজটি সেভ হয়েছে কি না, এখনো জানা যায়নি',
+                'কাগজটি সেভ হয়েছে কি না, এখনো জানা যায়নি',
             );
             await expect.poll(() => inView(alert)).toBe(true);
             expect(screen.getByLabelText(/কাগজের নাম/)).toBeDisabled();

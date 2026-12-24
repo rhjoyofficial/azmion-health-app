@@ -128,7 +128,7 @@ const writes: Write[] = [
             );
             await press('Confirm and upload');
         },
-        'We do not know yet whether your paper was saved',
+        'We do not know yet whether the paper was saved',
         /Press once more; nothing is saved twice/,
         'page',
     ],

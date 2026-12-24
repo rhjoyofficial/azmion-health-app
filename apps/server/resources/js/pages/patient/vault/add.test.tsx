@@ -462,7 +462,7 @@ describe('after Confirm', () => {
     });
 
     describe('when the save gets no answer, the paper may be there already', () => {
-        const unsure = 'We do not know yet whether your paper was saved';
+        const unsure = 'We do not know yet whether the paper was saved';
         type Options = NonNullable<Parameters<typeof router.post>[2]>;
         /** Ends the last save as Inertia does; the callback says whether Inertia goes on by itself. */
         const end = (how: (options: Options) => unknown) => {
@@ -551,7 +551,7 @@ describe('after Confirm', () => {
             end(offline);
             fetchMock.mockClear();
             const look = screen.getByRole('link', {
-                name: 'Look in my papers',
+                name: 'Look in the papers',
             });
             expect(look).toHaveAttribute('href', vault);
             document.addEventListener(
