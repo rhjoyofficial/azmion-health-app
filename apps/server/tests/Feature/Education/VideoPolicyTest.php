@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Directory\DoctorIdentityCheck;
 use App\Core\Http\StaleWrite;
 use App\Models\User;
 use App\Modules\Education\Models\HealthVideo;
@@ -76,6 +77,64 @@ it('gives each member of staff what the role has', function (string $role, array
     'a content editor' => ['CE', ['view'], ['view', 'changeCompany', 'moderate', 'watch']],
     'operations' => ['OPS', [], []],
 ]);
+
+/** The stand-in says that this login is, or is not, the doctor. */
+function videoPolicyIsTheDoctor(bool $isSelf): void
+{
+    app()->instance(DoctorIdentityCheck::class, new class($isSelf) implements DoctorIdentityCheck
+    {
+        public function __construct(private readonly bool $isSelf) {}
+
+        public function isSelf(User $user, string $doctorId): bool
+        {
+            return $this->isSelf;
+        }
+    });
+}
+
+it('opens what is in a video of a doctor to staff only when it was sent', function (string $state, bool $isSent, bool $isPublished): void {
+    videoPolicyIsTheDoctor(false);
+    $video = VideoFixtures::video($this->doctor, $state);
+    $lead = AccessFixtures::staff(['ML']);
+    $editor = AccessFixtures::staff(['CE']);
+
+    // That it is there, and "try again" and "give up", in every state.
+    expect(videoPolicyMay($lead, $video))->toBe($isSent
+        ? ['view', 'readContent', 'readHistory', 'seeCover', 'moderate', 'decide', 'watch'] : ['view', 'moderate', 'decide'])
+        ->and(videoPolicyMay($editor, $video))->toBe(match (true) {
+            $isPublished => ['view', 'readContent', 'seeCover'], $isSent => ['view', 'readContent'], default => ['view'],
+        })
+        // The list asks the same question in its query.
+        ->and(HealthVideo::query()->openToStaff()->whereKey($video->id)->exists())->toBe($isSent)
+        ->and($this->own->can('watchOwn', $video))->toBeTrue();
+})->with([
+    ['draft', false, false], ['processing', false, false], ['failed', false, false], ['ready', false, false],
+    ['in_review', true, false], ['rejected', true, false], ['published', true, true], ['unpublished', true, false],
+]);
+
+it('closes a video again that the doctor took back', function (): void {
+    videoPolicyIsTheDoctor(false);
+    $this->video->update(['status' => 'ready']);
+
+    expect(videoPolicyMay(AccessFixtures::staff(['ML']), $this->video))->toBe(['view', 'moderate', 'decide']);
+});
+
+it('opens every company video to whoever reads the library', function (string $state): void {
+    $video = VideoFixtures::company($state);
+
+    expect(videoPolicyMay(AccessFixtures::staff(['CE']), $video))
+        ->toBe(['view', 'readContent', 'readHistory', 'seeCover', 'changeCompany', 'moderate', 'watch'])
+        ->and(HealthVideo::query()->openToStaff()->whereKey($video->id)->exists())->toBeTrue();
+})->with(['draft', 'processing', 'failed', 'published', 'unpublished']);
+
+it('shows nobody the history of an own video: it names who judged', function (): void {
+    videoPolicyIsTheDoctor(true);
+    $lead = AccessFixtures::staff(['ML']);
+
+    expect($lead->can('readHistory', $this->video))->toBeFalse()
+        ->and($lead->can('readContent', $this->video))->toBeTrue()
+        ->and($lead->can('readHistory', $this->company))->toBeTrue();
+});
 
 it('meets no doctor who holds a staff role on the same login: the database refuses the role', function (): void {
     schemaRefuses(fn () => UserRole::factory()->code('ML')->create(['user_id' => $this->own->id]), 'role ML needs a staff account');

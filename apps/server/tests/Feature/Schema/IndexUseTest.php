@@ -363,6 +363,9 @@ it('serves each hot query with its own index', function (string $sql, array $bin
         "SELECT id FROM health_videos WHERE status NOT IN ('published','in_review') AND updated_at < now() - interval '90 days' ORDER BY updated_at LIMIT 200",
         [], 'health_videos_unused_index',
     ],
+    'films that show a person and are not removed yet' => [
+        'SELECT id FROM health_videos WHERE person_shown_at IS NOT NULL AND files_removed_at IS NULL ORDER BY id LIMIT 100', [], 'health_videos_person_shown_index',
+    ],
     'videos of a person that are not sent yet' => [
         "SELECT count(*) FROM health_videos WHERE uploaded_by = ? AND status IN ('draft','processing','ready','failed')", [INDEX_USE_ID],
         ['health_videos_uploaded_by_index', 'health_videos_unused_index', 'health_videos_status_topic_language_published_index'],

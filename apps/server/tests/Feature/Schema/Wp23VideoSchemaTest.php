@@ -288,6 +288,35 @@ describe('the film', function (): void {
     })->with(['draft', 'processing', 'failed', 'ready', 'in_review', 'published']);
 });
 
+describe('a person who may not be shown', function (): void {
+    it('is marked only where staff said no, once and for good', function (string $status): void {
+        $video = wp23At($status);
+        schemaAccepts(fn () => wp23Set($video, ['person_shown_at' => wp23Time()]));
+
+        schemaRefuses(fn () => wp23Set($video, ['person_shown_at' => null]), "health video {$video->id}: the mark that a person is shown stays");
+        schemaRefuses(fn () => wp23Set($video, ['person_shown_at' => wp23Time(9)]), "health video {$video->id}: the mark that a person is shown stays");
+        foreach (['ready', 'draft'] as $to) {
+            expect(wp23Refusal(fn () => wp23Move($video, $to)))->toContain('its film is closed, it stays '.$status)
+                ->and(wp23Refusal(fn () => wp23Move($video, $to, ['person_shown_at' => null])))->toContain('the mark that a person is shown stays');
+        }
+        // The clean-up empties the cover and the subtitles, takes the versions and says when.
+        schemaAccepts(function () use ($video): void {
+            DB::table('health_video_renditions')->where('video_id', $video->id)->delete();
+            wp23Set($video, ['cover_file_id' => null, 'caption_file_id' => null, 'source_removed_at' => wp23Time(), 'files_removed_at' => wp23Time()]);
+        });
+    })->with(['rejected', 'unpublished']);
+
+    it('may be marked in the statement that takes the video off', function (): void {
+        $video = wp23At('published', 'company');
+        schemaAccepts(fn () => wp23Move($video, 'unpublished', ['person_shown_at' => wp23Time()]));
+        expect(wp23Refusal(fn () => wp23Move($video, 'published')))->toContain('its film is closed, it stays unpublished');
+    });
+
+    it('is never marked in another state', function (string $status): void {
+        schemaRefuses(fn () => wp23Set(wp23At($status), ['person_shown_at' => wp23Time()]), 'health_videos_person_shown_check');
+    })->with(['draft', 'processing', 'failed', 'ready', 'in_review', 'published']);
+});
+
 describe('what somebody approves or watches does not move', function (): void {
     it('refuses every change of a doctor\'s video that waits or can be seen', function (string $status): void {
         $video = wp23At($status);
