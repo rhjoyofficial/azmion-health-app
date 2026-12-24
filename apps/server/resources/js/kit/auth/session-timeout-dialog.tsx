@@ -13,6 +13,7 @@ import {
     FileText,
     House,
     ShieldCheck,
+    Stethoscope,
     TimerReset,
     UserRound,
 } from 'lucide-react';
@@ -173,6 +174,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: CalendarClock,
             href: '/console/shifts',
             permission: 'doctors.duty_status.set_own',
+        },
+        // WP-12: the own booked consults of a doctor.
+        {
+            key: 'bookings',
+            labelKey: 'nav.console.consults',
+            icon: Stethoscope,
+            href: '/console/bookings',
+            permission: 'booking.intake.read',
         },
         {
             // No key: an applicant has no role, and the page answers 404 to a login without an application.

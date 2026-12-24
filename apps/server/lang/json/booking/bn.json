@@ -28,6 +28,7 @@
     "booking.paid.cancelled_before": "টাকা আসার আগেই বুকিং বাতিল হয়েছে। পুরো টাকা ফেরত পাবেন।",
     "booking.readers.line": "{names} এটিও পড়তে পারেন, কারণ {person}-এর হয়ে বুক করার অনুমতি তাঁদের আছে।",
     "booking.readers.nameless": "একজন সহায়তাকারী",
+    "booking.consent_waits": "নতুন শর্ত অপেক্ষায় আছে। শুধু সেই মানুষ নিজে বা পরিবারের দায়িত্বে থাকা মানুষ এতে সম্মতি দিতে পারেন।",
     "booking.refund.reason.patient_cancel": "রোগী বাতিল করেছেন",
     "booking.refund.reason.doctor_unavailable": "ডাক্তার আসতে পারেননি",
     "booking.refund.reason.office_cancel": "অফিস বাতিল করেছে",

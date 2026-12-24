@@ -718,11 +718,12 @@ paths:
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
         put:
             operationId: saveIntake
             summary: 'Save the form as a whole.'
-            description: 'If-Match is the ETag of the last read, also before the first save. Problems: intake_closed (409), stale_write (412).'
+            description: 'If-Match is the ETag of the last read, also before the first save. Problems: intake_closed and form_not_agreed (409), stale_write (412).'
             tags: [Bookings]
             security:
                 - bearer: []
@@ -771,7 +772,7 @@ paths:
         post:
             operationId: addVoiceNote
             summary: 'Add the recording of a booking; a new one takes the place of the old one.'
-            description: 'Problems: voice_not_sound, voice_too_long and voice_too_big (422); intake_closed (409).'
+            description: 'Problems: voice_not_sound, voice_too_long and voice_too_big (422); intake_closed and form_not_agreed (409).'
             tags: [Bookings]
             security:
                 - bearer: []
@@ -811,8 +812,8 @@ paths:
     /bookings/{booking}/voice-notes/{note}:
         get:
             operationId: getVoiceNote
-            summary: 'The recording, with a link that plays it for a few minutes.'
-            description: 'For the side of the patient and the doctor of the booking.'
+            summary: 'The recording, with the address of its sound.'
+            description: 'For the side of the patient and the doctor of the booking. `url` is the address below: ask it with the same token. Problems: form_not_agreed (409).'
             tags: [Bookings]
             security:
                 - bearer: []
@@ -841,6 +842,34 @@ paths:
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /bookings/{booking}/voice-notes/{note}/sound:
+        get:
+            operationId: playVoiceNote
+            summary: 'The sound of a recording.'
+            description: 'For the side of the patient and the doctor of the booking; asked again at every play. Never cached.'
+            tags: [Bookings]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/BookingId' }
+                - {
+                      name: note,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+            responses:
+                '200':
+                    description: The sound.
+                    content:
+                        audio/*:
+                            schema: { type: string, format: binary }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
     /bookings/{booking}/consent:
         post:

@@ -300,9 +300,18 @@ export type IntakeAnswer = {
     answer: string;
 };
 
+/** What this viewer wrote for this person in a booking that ran out unpaid. Nobody else is ever offered it. */
+export type EarlierWords = {
+    /** Why: fills the new form when the viewer says so; nothing is saved before that. Who: the login that wrote it. Basis: D27. */
+    answers: IntakeAnswer[];
+    /** Why: "you wrote this at 10:02". Who: the login that wrote it. Basis: D27. */
+    writtenAt: string;
+};
+
 /**
  * PUT `saveUrl` with { answers: { [question]: string }, version } and the header X-Inertia; goes back (303).
- * Refusals: errors.answers.<question>, errors.form (`intake_closed`, `stale_write`).
+ * Refusals: errors.answers.<question>, errors.form (`intake_closed`, `stale_write`). An old `version` goes back to the form like any
+ * other refusal: what was typed stays in the boxes, `answers` and `version` are the saved ones, and the next save is the viewer's word.
  */
 export type IntakeStep = {
     /** Why: the questions of the template the form was begun with, or of the published one. Who: side. Basis: D27. */
@@ -313,6 +322,8 @@ export type IntakeStep = {
     version: string | null;
     /** Why: saves; null from the start of the consult on. Who: side. Basis: D27. */
     saveUrl: string | null;
+    /** Why: nobody types it twice because the ten minutes were over; only while this form was never saved, else null. Who: the login that wrote it. Basis: D27. */
+    earlier: EarlierWords | null;
 };
 
 /** A stored recording. */
@@ -465,8 +476,10 @@ export type BookingStartPage = {
     outsideText: string | null;
     /** Why: puts the area right; null for a viewer who may not change the profile. Who: side. Basis: FR-ACC-02. */
     profileUrl: string | null;
-    /** Why: the sign-up text of this person must be accepted first; null when it is current. Who: side. Basis: FR-ACC-06. */
+    /** Why: the sign-up text of this person must be accepted first; null when it is current, or when `consentWaits` says why there is no link. Who: side. Basis: FR-ACC-06. */
     consentUrl: string | null;
+    /** Why: new terms wait, and this viewer may not agree to them: the sentence `booking.consent_waits` in place of the link; null when they are current or `consentUrl` is there. Who: side. Basis: FR-ACC-06. */
+    consentWaits: string | null;
     /** Why: the questions; null when the list cannot be read: then 999 and "continue" (D10). Who: side. Basis: D7, D10. */
     dangerList: DangerList | null;
     /**
@@ -908,6 +921,7 @@ export type OfficeBookingPage = {
 //   PUT  /bookings/{id}/intake { answers }       { data: ApiIntake }                     If-Match: version, `W/"0"` before the first save
 //   POST /bookings/{id}/voice-notes (file recording)  201 { data: ApiVoiceNote }
 //   GET  /bookings/{id}/voice-notes/{note}       { data: ApiVoiceNote }                  side, doctor
+//   GET  /bookings/{id}/voice-notes/{note}/sound the sound itself, with the token       side, doctor
 //   POST /bookings/{id}/consent { consent, version, shown_locale }  201 { data: { consent_record_id } }                built
 //   POST /bookings/{id}/pay { practice }         { data: { answer, booking: ApiHeldBooking } }                          built
 
@@ -1131,7 +1145,7 @@ export type ApiIntake = {
 export type ApiVoiceNote = {
     /** Why: names it. Who: side; doctor. Basis: D24. */
     id: string;
-    /** Why: a signed link that lives `files.url_minutes`. Who: side; doctor. Basis: D24. */
+    /** Why: plays it: the address of the sound in the API, asked with the same token. Who: side; doctor. Basis: D24. */
     url: string;
     /** Why: how long. Who: side; doctor. Basis: D24. */
     seconds: number;

@@ -46,4 +46,5 @@ Route::prefix('bookings/{booking}')->middleware(['auth:sanctum', 'token-fresh', 
         Route::get('/', [BookingsController::class, 'show'])->name('show');
         Route::get('intake', [IntakeController::class, 'show'])->name('intake.show');
         Route::get('voice-notes/{note}', [VoiceNotesController::class, 'show'])->name('voice-notes.show');
+        Route::get('voice-notes/{note}/sound', [VoiceNotesController::class, 'sound'])->name('voice-notes.sound');
     });
