@@ -29,10 +29,9 @@ it('has no sample mark in the list that comes with the product', function (): vo
 });
 
 it('shows the items in the language of the page and takes the same ticks', function (): void {
-    app()->setLocale('en');
-    $this->reviewer->forceFill(['locale' => 'en'])->save();
+    $this->withUnencryptedCookie('locale', 'en');
     $english = ($this->items)();
-    $this->reviewer->forceFill(['locale' => 'bn'])->save();
+    $this->withUnencryptedCookie('locale', 'bn');
     $bangla = ($this->items)();
 
     expect($english)->toHaveCount(6)
@@ -58,7 +57,7 @@ it('shows an old decision in the language of the page and keeps what was stored'
             ['key' => 'a', 'text' => 'BMDC number checked (Sample)', 'is_ticked' => true], ['key' => 'b', 'text' => 'my own question', 'is_ticked' => false],
         ]], JSON_THROW_ON_ERROR),
     ]);
-    $this->reviewer->forceFill(['locale' => 'bn'])->save();
+    $this->withUnencryptedCookie('locale', 'bn');
 
     $shown = ReviewPages::open($this, $this->url, 'admin/doctor-applications/show')['reviews'][0]['checklist'];
 

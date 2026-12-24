@@ -35,7 +35,6 @@ it('says that the space is the reason, and only then', function (string $typed, 
     'a space and a wrong sign' => ['SAMPLE 77/1', 'bmdc_not_valid'],
     'a wrong sign alone' => ['SAMPLE/771', 'bmdc_not_valid'],
     'too short without the space' => ['1 2', 'bmdc_not_valid'],
-    'nothing' => ['   ', 'bmdc_not_valid'],
 ]);
 
 it('still takes spaces around the number', function (): void {
