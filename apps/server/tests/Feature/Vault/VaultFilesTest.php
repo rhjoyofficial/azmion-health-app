@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use App\Core\Files\FileStore;
-use App\Core\Files\ObjectPath;
 use App\Core\Files\Models\StoredFile;
+use App\Core\Files\ObjectPath;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Foundation\SignIn\Surface;
