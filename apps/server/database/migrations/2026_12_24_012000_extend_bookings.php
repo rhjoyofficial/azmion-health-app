@@ -56,7 +56,7 @@ return new class extends Migration
 
         Schema::create('booking_moves', function (Blueprint $table): void {
             $table->uuid('id')->primary()->default(DB::raw('uuidv7()'));
-            // CASCADE as in booking_status_history: the append-only trigger refuses it, so a moved booking is never deleted.
+            // CASCADE as in booking_status_history: its guard refuses it, so a moved booking is never deleted by itself.
             $table->foreignUuid('booking_id')->constrained('bookings')->cascadeOnDelete();
             $table->timestampTz('from_start', 6);
             $table->timestampTz('to_start', 6);
@@ -114,8 +114,25 @@ return new class extends Migration
             CREATE INDEX bookings_noshow_index ON bookings (scheduled_start) WHERE status = 'confirmed';
 
             ALTER TABLE booking_moves ADD CONSTRAINT booking_moves_cause_check CHECK (cause IN ('patient','doctor_out'));
+
+            -- The history and the moves of a booking are append-only, with one door (plan-WP-11 decision 49): while the reset of
+            -- sample data has its flag on, the rows of a SAMPLE PERSON may be deleted. A sample doctor is not enough. The reset
+            -- deletes them before their booking: in a cascade the booking is gone when this asks, and the answer is no.
+            CREATE OR REPLACE FUNCTION booking_history_guard() RETURNS trigger
+            LANGUAGE plpgsql AS $$
+            BEGIN
+                IF TG_OP = 'DELETE' AND coalesce(current_setting('dorodi.sample_reset', true), '') = 'on'
+                   AND EXISTS (SELECT 1 FROM bookings b JOIN persons p ON p.id = b.person_id WHERE b.id = OLD.booking_id AND p.is_sample) THEN
+                    RETURN OLD;
+                END IF;
+                RAISE EXCEPTION 'append-only table %: % refused', TG_TABLE_NAME, TG_OP USING ERRCODE = 'restrict_violation';
+            END;
+            $$;
             CREATE TRIGGER booking_moves_append_only BEFORE UPDATE OR DELETE ON booking_moves
-                FOR EACH ROW EXECUTE FUNCTION core_refuse_change();
+                FOR EACH ROW EXECUTE FUNCTION booking_history_guard();
+            DROP TRIGGER booking_status_history_append_only ON booking_status_history;
+            CREATE TRIGGER booking_status_history_append_only BEFORE UPDATE OR DELETE ON booking_status_history
+                FOR EACH ROW EXECUTE FUNCTION booking_history_guard();
             CREATE TRIGGER booking_moves_no_truncate BEFORE TRUNCATE ON booking_moves
                 FOR EACH STATEMENT EXECUTE FUNCTION core_refuse_change();
             SQL);
@@ -144,6 +161,10 @@ return new class extends Migration
         $this->slotGuard('');
         DB::unprepared(<<<'SQL'
             DROP TABLE booking_moves;
+            DROP TRIGGER booking_status_history_append_only ON booking_status_history;
+            CREATE TRIGGER booking_status_history_append_only BEFORE UPDATE OR DELETE ON booking_status_history
+                FOR EACH ROW EXECUTE FUNCTION core_refuse_change();
+            DROP FUNCTION booking_history_guard();
             DROP INDEX bookings_pay_by_index, bookings_newest_index, bookings_office_index, bookings_refund_due_index, bookings_noshow_index;
             CREATE INDEX bookings_pending_payment_index ON bookings (status, created_at) WHERE status = 'pending_payment';
             -- The CHECKs of the new columns go with them.
@@ -166,7 +187,11 @@ return new class extends Migration
             SQL);
     }
 
-    /** bookings_slot_guard() word for word as 2026_12_12_000400 wrote it, with $lastRule before its end. */
+    /**
+     * bookings_slot_guard() word for word as 2026_12_12_000400 wrote it, with $lastRule before its end.
+     *
+     * @param  literal-string  $lastRule
+     */
     private function slotGuard(string $lastRule): void
     {
         DB::unprepared(<<<SQL
