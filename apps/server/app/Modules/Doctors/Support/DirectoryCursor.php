@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Doctors\Support;
 
+use App\Core\Directory\PublicDoctorDirectory;
 use DateTimeImmutable;
 use JsonException;
 
@@ -30,15 +31,18 @@ final readonly class DirectoryCursor
         public bool $isBackward,
     ) {}
 
+    /** The name stays as it is written: as `\u....` the longest one would not fit into MAX_CURSOR. */
     public function encode(): string
     {
-        return rtrim(strtr(base64_encode(json_encode([$this->sort, $this->key, $this->name, $this->id, $this->isBackward ? 'p' : 'n'], JSON_THROW_ON_ERROR)), '+/', '-_'), '=');
+        $parts = [$this->sort, $this->key, $this->name, $this->id, $this->isBackward ? 'p' : 'n'];
+
+        return rtrim(strtr(base64_encode(json_encode($parts, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)), '+/', '-_'), '=');
     }
 
     /** @param  'free'|'fee'|'name'  $sort  the sort of the list that is asked now */
     public static function decode(?string $given, string $sort): ?self
     {
-        if ($given === null || strlen($given) > 2_000 || preg_match('/\A[A-Za-z0-9_-]+\z/', $given) !== 1) {
+        if ($given === null || strlen($given) > PublicDoctorDirectory::MAX_CURSOR || preg_match('/\A[A-Za-z0-9_-]+\z/', $given) !== 1) {
             return null;
         }
         try {

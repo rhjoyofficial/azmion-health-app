@@ -56,7 +56,7 @@ final class DoctorSearchRequest extends FormRequest
             'filter.fee_min' => $fee,
             'filter.fee_max' => $fee,
             'filter.available_from' => ['bail', 'nullable', 'string', 'date_format:Y-m-d', "after_or_equal:{$this->days['first']}", "before_or_equal:{$this->days['last']}"],
-            'cursor' => ['bail', 'nullable', 'string', 'regex:/\A[A-Za-z0-9_-]{1,512}\z/'],
+            'cursor' => ['bail', 'nullable', 'string', 'regex:/\A[A-Za-z0-9_-]{1,'.PublicDoctorDirectory::MAX_CURSOR.'}\z/'],
         ];
     }
 
