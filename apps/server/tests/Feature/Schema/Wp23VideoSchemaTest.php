@@ -312,6 +312,16 @@ describe('a person who may not be shown', function (): void {
         expect(wp23Refusal(fn () => wp23Move($video, 'published')))->toContain('its film is closed, it stays unpublished');
     });
 
+    it('keeps a reason only with the mark, and never another one', function (): void {
+        $video = wp23At('unpublished');
+        schemaRefuses(fn () => wp23Set($video, ['person_shown_reason' => 'A patient is seen']), 'health_videos_person_shown_reason_check');
+        foreach (['abcd', '  ab  ', str_repeat('a', 501)] as $reason) {
+            schemaRefuses(fn () => wp23Set($video, ['person_shown_at' => wp23Time(), 'person_shown_reason' => $reason]), 'health_videos_person_shown_reason_check');
+        }
+        schemaAccepts(fn () => wp23Set($video, ['person_shown_at' => wp23Time(), 'person_shown_reason' => 'A patient is seen']));
+        schemaRefuses(fn () => wp23Set($video, ['person_shown_reason' => 'Something else']), 'the mark that a person is shown stays');
+    });
+
     it('is never marked in another state', function (string $status): void {
         schemaRefuses(fn () => wp23Set(wp23At($status), ['person_shown_at' => wp23Time()]), 'health_videos_person_shown_check');
     })->with(['draft', 'processing', 'failed', 'ready', 'in_review', 'published']);
