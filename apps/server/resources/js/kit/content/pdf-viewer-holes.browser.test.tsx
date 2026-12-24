@@ -374,7 +374,7 @@ describe('a loss one level deeper', () => {
         page: string;
         inPattern?: string;
         inStamp?: string;
-        /** Makes the stamp a box to tick, of a form that asks the reader to draw its fields. */
+        /** Makes the stamp a box to tick. Without its tick the form asks the reader to draw the fields. */
         box?: 'Yes' | 'Off';
         glyphs?: [string, string];
         secondFont?: string;
@@ -384,8 +384,7 @@ describe('a loss one level deeper', () => {
                 [
                     buildPdf({
                         pages: [page, BLACK_BOX],
-                        catalog:
-                            '/AcroForm << /Fields [] /NeedAppearances true /DA (/F 12 Tf 0 g) >>',
+                        catalog: `/AcroForm << /Fields [] /NeedAppearances ${box === 'Off'} /DA (/F 12 Tf 0 g) >>`,
                         resources:
                             '/Font << /F 3 0 R /T 15 0 R /U 17 0 R >> /Pattern << /P 12 0 R >>',
                         page:
