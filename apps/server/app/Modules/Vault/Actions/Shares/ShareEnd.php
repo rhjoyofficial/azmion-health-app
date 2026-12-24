@@ -18,10 +18,6 @@ use Carbon\CarbonImmutable;
  */
 final readonly class ShareEnd
 {
-    private const string PRESETS = 'vault.share_window_presets';
-
-    private const string LONGEST = 'vault.share_custom_max_hours';
-
     private const int SHORTEST_HOURS = 1;
 
     private const int CLOCK_AHEAD_SECONDS = 300;
@@ -47,7 +43,7 @@ final readonly class ShareEnd
      */
     public static function offered(SettingsService $settings): array
     {
-        return ['presetHours' => array_map(intval(...), $settings->list(self::PRESETS)), 'maxHours' => $settings->int(self::LONGEST)];
+        return ['presetHours' => array_map(intval(...), $settings->list('vault.share_window_presets')), 'maxHours' => $settings->int('vault.share_custom_max_hours')];
     }
 
     /**
