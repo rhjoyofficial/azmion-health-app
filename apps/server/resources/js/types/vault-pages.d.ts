@@ -2,9 +2,12 @@
 // privacy before a controller or a page is built. Tests\Support\VaultPagesContract is its reader;
 // VaultPagesContractTest repeats every field, so a new one needs a change there and a new review.
 // The measured values and the alerts are 18b and are not here. The apps get the same fields through
-// the schemas VaultItem, VaultItemPage and VaultShare of openapi/openapi.yaml.
+// schemas of openapi/openapi.yaml: VaultItem for every reader and VaultItemOwn for the own side,
+// VaultItemPage, VaultShare, TimelineEntry, UploadOpened, UploadPageKept, UploadOriginalKept, and for
+// a doctor SharedPerson, SharedItem and OpenSharedItem.
 //
 // Rules every type below follows:
+// - Every exported type is one object or one list of quoted words, so the test reads every field.
 // - Every field says Why the page needs it, Who sees it, and the Basis (a decision "D21" of
 //   plan-WP-18, or a rule of the spec). A field without a use in 18a is not here.
 // - Who, in these words:
@@ -14,22 +17,44 @@
 //     readers      = these three; the doctor = one with a live share of that paper.
 //   Anybody else gets a 404 and no props.
 // - What only the own side may know stands in the ONE group `own`. For a caregiver and a family
-//   adult the key is ABSENT, never null and never empty. The console types have no such group and
-//   no field that may be absent, so nothing on a doctor's page differs because a paper was hidden
-//   or came from a PDF.
-// - A list never says that something was left out: no count of hidden papers, no "3 of 5".
+//   adult the key is ABSENT, never null and never empty; the page tests ask
+//   VaultPagesContract::mismatchesFor() with the viewer. The console types have no such group and no
+//   field that may be absent, so no field on a doctor's page differs because a paper was hidden or
+//   came from a PDF.
+// - A list never says that something was left out: no count of hidden papers, no total, no "3 of 5".
+// - The ORDER of a list is fixed here and in VaultPagesContract::ORDER, and the client cannot choose
+//   one: its cursor holds the last row's value in plain text and stands in an address. So a list is
+//   never sorted by a name or a title, and never by a value that the row does not show (the time of
+//   an upload is in no row). Equal values are ordered by the id.
+// - The DOCUMENT TITLE (the tab, which stays in the browser history after a sign-out) is one fixed
+//   word for the kind of page: never the title of a paper, a person's name or a doctor's name. The
+//   name and the title belong in the heading. kit/test/vault-titles.test.tsx looks at every page.
+// - A NAME comes from the display-name resolvers (DisplayNamesForKind) without the fallback of
+//   AccountDisplayName: where nobody has a name the field is null, never a masked phone number.
 // - Every address a page opens or posts to arrives as a prop; the pages never build one. An id
 //   stands beside an address only where the body of a request must name it.
 // - A file is only ever a signed link that lives `files.url_minutes`. No file id of its own, no
 //   file name, no size, no hash.
+// - Ids are UUIDv7 and so hold the time a row was made. Accepted (lead, 24 Dec 2026): the upload time
+//   says little beside the paper itself.
 // - Times are ISO 8601 strings from the server, shown in Dhaka time; a day is `YYYY-MM-DD`.
 // - A refusal (VaultProblem) comes back in Inertia's shared `errors`, so no page has a prop for it;
 //   only the item page has `problem`, for the PIN of its two step-up actions. No title and no name
 //   ever goes into a flash.
-// - The state of a list (kind, dates, search word, cursor) is read from the page's own address by
-//   kit/data/list-query.ts; the server does not send it back.
+// - A JSON write answers with the types of this file and nothing else. Giving up an upload answers
+//   204 without a body; every other write of a page is an Inertia visit that goes back or on.
+// - The filters of a list stand in the page's own address, as filter[kind], filter[from], filter[to]
+//   and cursor (kit/data/list-query.ts); the server does not send them back.
+// - A SEARCH WORD is never in an address, neither for a paper (it can name an illness) nor for a
+//   doctor (beside the person's id it does the same). It travels in the request header
+//   `X-Dorodi-Search`, percent-encoded UTF-8 (encodeURIComponent), 2 to 60 characters after
+//   decoding, on the same GET. The page keeps the word in its own state only, not in the address and
+//   not in history state, so a reload forgets it and shows an empty box with the whole list. The
+//   address of the next page does not carry it: the page sends the header again with the cursor and
+//   with a retry. The answer never repeats it. A word that is too short, too long or cannot be
+//   decoded comes back in `errors.search`, without the word.
 // - The person picker and the acting-for bar read their shared prop (plan-WP-08), not these props.
-import type { Paginated } from '@/kit/data/list-query';
+import type { CursorMeta } from '@/kit/data/list-query';
 import type { AccountStepUp } from '@/types/accounts-pages';
 import type { AuthProblem } from '@/types/auth-pages';
 
@@ -63,6 +88,22 @@ export type TimelineKind =
     | 'vaccination'
     | 'note';
 
+/** The next page of a list. */
+export type VaultListLinks = {
+    /** Why: the address of the next page, with the filters and the cursor, never with a search word; null on the last one. Who: as the list. Basis: spec/05 1.5. */
+    next: string | null;
+};
+
+/** One page of a list: by cursor only, so there is no total. */
+export type VaultList<T> = {
+    /** Why: the rows. Who: as the list. Basis: D21. */
+    data: T[];
+    /** Why: "Load more": limit, has_more and next_cursor, counted after the hidden papers were left out. Who: as the list. Basis: D21, spec/05 1.5. */
+    meta: CursorMeta;
+    /** Why: the same envelope as every list of the project. Who: as the list. Basis: spec/05 1.5. */
+    links: VaultListLinks;
+};
+
 /** One picture of a paper (ItemPages::links), in reading order. */
 export type SignedPage = {
     /** Why: "Page 2 of 5", also for a screen reader. Who: readers; the doctor. Basis: D14. */
@@ -82,7 +123,11 @@ export type SignedPage = {
 
 /** One paper in the list. No thumbnail (each would be a decrypt), no name of who added it. */
 export type VaultItemRow = {
-    /** Why: the icon and its word. Who: readers. Basis: D21. */
+    /**
+     * Why: the icon and its word. A paper that was not made by an upload (written by a doctor or the system) is left out for a
+     * caregiver and a family adult, on the list and on its own page, until WP-16 and WP-17 add the rule by scope
+     * (`consults`, `prescriptions`). Who: readers. Basis: D21, D24.
+     */
     kind: VaultItemKind;
     /** Why: what the person called the paper. Who: readers. Basis: D21. */
     title: string;
@@ -116,8 +161,12 @@ export type VaultIndexOwnSide = {
 export type VaultIndexPageProps = {
     /** Why: whose records these are, in the heading. Display name only. Who: readers. Basis: D21, plan-WP-08 D45. */
     personName: string;
-    /** Why: the papers, 20 a page; one that is hidden from the reader is left out without a word. Who: readers. Basis: D20, D21. */
-    items: Paginated<VaultItemRow>;
+    /**
+     * Why: the papers, 20 a page, by filter[kind], filter[from], filter[to] and the word in the header X-Dorodi-Search; one
+     * that is hidden from the reader is left out without a word. Order: occurredOn, then id, the newest first. Who: readers.
+     * Basis: D20, D21, trap 16.
+     */
+    items: VaultList<VaultItemRow>;
     /** Why: the button "Add"; null for a reader who may not. Who: own side, caregiver (a family adult gets null). Basis: D4. */
     addUrl: string | null;
     /** Why: opens the timeline. Who: readers. Basis: D24. */
@@ -172,7 +221,7 @@ export type ItemHide = {
 };
 
 export type VaultItemOwnSide = {
-    /** Why: "Added by"; null when nobody names that login any more. Who: own side. Basis: D21, plan-WP-08 D45. */
+    /** Why: "Added by"; from the resolvers of DisplayNamesForKind, null when none has a name for that login, never a masked phone. Who: own side. Basis: D21, plan-WP-08 D45. */
     uploadedByName: string | null;
     /** Why: the original PDF; null = not added as a PDF, or no longer known: the page says nothing. Who: own side. Basis: CR-30, D7. */
     original: ItemOriginal | null;
@@ -197,7 +246,7 @@ export type VaultItemOwnSide = {
 export type VaultItemPageProps = {
     /** Why: whose paper this is. Who: readers. Basis: D21. */
     personName: string;
-    /** Why: the icon and its word; the start value of Edit. Who: readers. Basis: D17. */
+    /** Why: the icon and its word; the start value of Edit. A paper not made by an upload is a 404 for a caregiver and a family adult, as in the list. Who: readers. Basis: D17, D24. */
     kind: VaultItemKind;
     /** Why: the heading; the start value of Edit. Who: readers. Basis: D17. */
     title: string;
@@ -241,7 +290,11 @@ export type VaultAddPageProps = {
     rules: UploadRules;
     /** Why: POST { page_count, from_pdf, original_bytes }, answers UploadOpened. Who: own side, caregiver. Basis: D9. */
     openUrl: string;
-    /** Why: POST { upload_id, kind: UploadKind, title, occurred_on }, then the page of the new paper. Who: own side, caregiver. Basis: D16. */
+    /**
+     * Why: POST { upload_id, kind: UploadKind, title, occurred_on }, then the page of the new paper. The same POST again finds the
+     * paper that is there and asks this reader's right to it first: hidden from them or deleted since = 404. Who: own side,
+     * caregiver. Basis: D16.
+     */
     saveUrl: string;
     /** Why: Cancel, back to the list. Who: own side, caregiver. Basis: D11. */
     backUrl: string;
@@ -251,12 +304,27 @@ export type VaultAddPageProps = {
 export type UploadOpened = {
     /** Why: `saveUrl` must name the upload. Who: the login that opened it. Basis: D16. */
     uploadId: string;
-    /** Why: POST { page_no, file }, one page a request. Who: the login that opened it. Basis: D5, D9. */
+    /** Why: POST { page_no, file }, one page a request, answers UploadPageKept. Who: the login that opened it. Basis: D5, D9. */
     pagesUrl: string;
-    /** Why: POST { file }, the original PDF; null when the upload is not from a PDF. Who: the login that opened it. Basis: D7. */
+    /** Why: POST { file }, the original PDF, answers UploadOriginalKept; null when the upload is not from a PDF. Who: the login that opened it. Basis: D7. */
     originalUrl: string | null;
     /** Why: DELETE, when the person gives up half-way. Who: the login that opened it. Basis: D9. */
     abandonUrl: string;
+};
+
+/** The JSON answer of `pagesUrl`, the same for the first POST of a page and for a second one. */
+export type UploadPageKept = {
+    /** Why: this page has arrived; the next one can go. Nothing about the stored file. Who: the login that opened it. Basis: D9. */
+    page: number;
+};
+
+/**
+ * The JSON answer of `originalUrl`, the same for the first POST and for a second one. An original that was not kept is a
+ * refusal (`pdf_not_kept`), not `false`.
+ */
+export type UploadOriginalKept = {
+    /** Why: the original is kept. No id, no size, no link: a caregiver never gets the original back. Who: the login that opened it. Basis: D7, CR-30. */
+    kept: true;
 };
 
 // ---------------------------------------------------------------- Patient: the timeline
@@ -276,8 +344,8 @@ export type TimelineRow = {
 export type VaultTimelinePageProps = {
     /** Why: whose timeline this is. Who: readers. Basis: D24. */
     personName: string;
-    /** Why: the events, the newest first; what the reader may not see is left out without a word. Who: readers. Basis: D24, D20. */
-    entries: Paginated<TimelineRow>;
+    /** Why: the events; what the reader may not see is left out without a word. Order: the time of the event (`occurred_at`), then id, the newest first. Who: readers. Basis: D24, D20. */
+    entries: VaultList<TimelineRow>;
     /** Why: back to the list. Who: readers. Basis: D21. */
     backUrl: string;
 };
@@ -296,6 +364,10 @@ export type ShareWindow = {
 export type LiveSharePaper = {
     /** Why: which paper the doctor can open; null when it cannot be named: the row stays, so it can be stopped. Who: own side. Basis: D41. */
     title: string | null;
+    /** Why: who allowed it, also while it lives: a second parent, or a young person who took over their record, may never have made this share; null when that person is gone. Who: own side. Basis: D41, CR-29. */
+    sharedByName: string | null;
+    /** Why: from when, the first day also of a share that was extended. Who: own side. Basis: D41. */
+    startedAt: string;
     /** Why: DELETE, stops this one; one tap, no PIN. Who: own side. Basis: D41, D46. */
     stopUrl: string;
     /** Why: POST { hours } or { ends_at }, a later end; no PIN. Who: own side. Basis: D41, CR-29. */
@@ -304,8 +376,10 @@ export type LiveSharePaper = {
 
 /** One line: a doctor and one end time. */
 export type LiveShareRow = {
-    /** Why: who can open the papers; null when that doctor is gone. Who: own side. Basis: D41. */
+    /** Why: who can open the papers, with the title in front ("Dr. ..."), as in the share form; null when that doctor is gone. Who: own side. Basis: D41. */
     doctorName: string | null;
+    /** Why: the register number: tells two doctors of one name apart; public; null when that doctor is gone. Who: own side. Basis: D40, D41. */
+    doctorNumber: string | null;
     /** Why: until when. Who: own side. Basis: D41. */
     endsAt: string;
     /** Why: what is shared. Who: own side. Basis: D41. */
@@ -316,8 +390,10 @@ export type LiveShareRow = {
 
 /** One line of "Ended in the last 30 days". A share that Extend replaced is not here. */
 export type EndedShareRow = {
-    /** Why: who could open the papers. Who: own side. Basis: D41 (M11). */
+    /** Why: who could open the papers, with the title in front, as in the share form; null when that doctor is gone. Who: own side. Basis: D41 (M11). */
     doctorName: string | null;
+    /** Why: the register number: tells two doctors of one name apart; public; null when that doctor is gone. Who: own side. Basis: D40, D41. */
+    doctorNumber: string | null;
     /** Why: which papers; null for one that was deleted since: a deleted paper is on no page. Who: own side. Basis: D41, D19. */
     titles: (string | null)[];
     /** Why: who shared, so a stranger with the unlocked phone leaves a trace; null when that person is gone. Who: own side. Basis: D41 (M11), CR-29. */
@@ -332,9 +408,9 @@ export type EndedShareRow = {
 export type VaultSharesPageProps = {
     /** Why: whose papers are shared. Who: own side. Basis: D41. */
     personName: string;
-    /** Why: what doctors can open now, by doctor and end. Who: own side. Basis: D41, PA-59. */
+    /** Why: what doctors can open now, one row for a doctor and an end. No cursor. Order: the end, the soonest first, never the name. Who: own side. Basis: D41, PA-59. */
     live: LiveShareRow[];
-    /** Why: the trace of a share that ended, the newest end first. Who: own side. Basis: D41 (M11). */
+    /** Why: the trace of a share that ended. No cursor. Order: the end, the newest first. Who: own side. Basis: D41 (M11). */
     ended: EndedShareRow[];
     /** Why: the choices of Extend. Who: own side. Basis: D41, D48. */
     shareWindow: ShareWindow;
@@ -358,7 +434,7 @@ export type ShareableItemRow = {
     occurredOn: string;
 };
 
-/** One row of the JSON answer { data: ShareableDoctorRow[] } of `searchUrl`. */
+/** One doctor who can be chosen. */
 export type ShareableDoctorRow = {
     /** Why: `shareUrl` must name the doctor. Who: own side. Basis: D39, D40. */
     id: string;
@@ -368,19 +444,25 @@ export type ShareableDoctorRow = {
     bmdcNumber: string;
 };
 
+/** The JSON answer of `searchUrl`. */
+export type ShareableDoctors = {
+    /** Why: the doctors whose name holds the word; the answer does not repeat the word. Who: own side. Basis: D40. */
+    data: ShareableDoctorRow[];
+};
+
 /** GET /app/people/{person}/vault/shares/new[?item={item}]: own side only. No PIN (CR-29), so no `stepUp` here. */
 export type VaultShareNewPageProps = {
     /** Why: whose papers go out. Who: own side. Basis: D39. */
     personName: string;
     /** Why: the paper the person came from, already ticked; null without one, or when it can no longer be shared. Who: own side. Basis: D39. */
     chosen: ShareableItemRow | null;
-    /** Why: the papers to choose from. Who: own side. Basis: D39, PA-58. */
-    items: Paginated<ShareableItemRow>;
+    /** Why: the papers to choose from. Order: occurredOn, then id, the newest first. Who: own side. Basis: D39, PA-58. */
+    items: VaultList<ShareableItemRow>;
     /** Why: `vault.share_max_items`. Who: own side. Basis: D39, D48. */
     maxItems: number;
     /** Why: the choices of the end. Who: own side. Basis: D39, D48. */
     shareWindow: ShareWindow;
-    /** Why: GET ?q= (2 to 60 characters of a doctor's name), answers ShareableDoctorRow. Who: own side. Basis: D40. */
+    /** Why: GET with 2 to 60 characters of a doctor's name in the header X-Dorodi-Search, never in the address; answers ShareableDoctors. Who: own side. Basis: D40, trap 16. */
     searchUrl: string;
     /** Why: POST { item_ids, doctor_id, hours } or { ..., ends_at }, after the confirm; no PIN. Who: own side. Basis: D39, CR-29. */
     shareUrl: string;
@@ -404,8 +486,8 @@ export type SharedPersonRow = {
 
 /** GET /console/shared-records. */
 export type SharedRecordsIndexPageProps = {
-    /** Why: the patients; one whose share ended is not in it. Who: the doctor. Basis: D42 (R19). */
-    people: Paginated<SharedPersonRow>;
+    /** Why: the patients; one whose share ended is not in it. Order: endsAt, the soonest first, then id. Who: the doctor. Basis: D42 (R19). */
+    people: VaultList<SharedPersonRow>;
 };
 
 /** One shared paper. */
@@ -426,8 +508,8 @@ export type SharedItemRow = {
 export type SharedPersonPageProps = {
     /** Why: whose papers these are. Who: the doctor. Basis: D42. */
     personName: string;
-    /** Why: the shared papers, and nothing that says there are others. Who: the doctor. Basis: D42. */
-    items: Paginated<SharedItemRow>;
+    /** Why: the shared papers, and nothing that says there are others. Order: occurredOn, then id, the newest first. Who: the doctor. Basis: D42. */
+    items: VaultList<SharedItemRow>;
     /** Why: back to the patients. Who: the doctor. Basis: D42. */
     backUrl: string;
 };

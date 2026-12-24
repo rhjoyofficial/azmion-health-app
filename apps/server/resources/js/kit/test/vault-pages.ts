@@ -7,14 +7,16 @@
 // (`request`), and what came back with a refusal (`errors` as Inertia shares them, `problem` for a
 // JSON call of the upload). A 404 has no props: the app's own page for it is shown.
 import type {
-    ShareableDoctorRow,
+    ShareableDoctors,
     SignedPage,
     UploadOpened,
+    UploadOriginalKept,
+    UploadPageKept,
     VaultItemOwnSide,
     VaultItemPageProps,
+    VaultList,
     VaultPageComponents,
 } from '@/types/vault-pages';
-import { cursorPage } from './account-pages';
 import { stepUp } from './accounts';
 
 export type PageExample<Props> =
@@ -41,6 +43,19 @@ const failed = <Props>(props: Props) =>
 const personName = 'Rahima Begum';
 const vault = '/app/people/p1/vault';
 const shared = '/console/shared-records';
+
+/** One page of a list as ListQuery sends it; `next` = there is another one. */
+function list<T>(path: string, data: T[], next = false): VaultList<T> {
+    return {
+        data,
+        meta: {
+            limit: 20,
+            has_more: next,
+            next_cursor: next ? 'next-1' : null,
+        },
+        links: { next: next ? `${path}?cursor=next-1` : null },
+    };
+}
 
 /** Signed links as FileStore::link() makes them. */
 function pictures(
@@ -76,12 +91,13 @@ const discharge = {
 
 const readerIndex: VaultPageComponents['patient/vault/index'] = {
     personName,
-    items: cursorPage(
+    items: list(
+        vault,
         [
             { ...bloodTest, pageCount: 3, url: `${vault}/items/i1` },
             { ...xray, pageCount: 1, url: `${vault}/items/i2` },
         ],
-        'next-1',
+        true,
     ),
     addUrl: null,
     timelineUrl: `${vault}/timeline`,
@@ -162,11 +178,16 @@ export const uploadOpened: UploadOpened = {
     abandonUrl: `${vault}/uploads/up1`,
 };
 
+/** The JSON answers of `pagesUrl` and `originalUrl`, for a first POST and a second one alike. */
+export const uploadPageKept: UploadPageKept = { page: 1 };
+export const uploadOriginalKept: UploadOriginalKept = { kept: true };
+
 // ---------------------------------------------------------------- Patient: the timeline
 
 const timeline: VaultPageComponents['patient/vault/timeline'] = {
     personName,
-    entries: cursorPage(
+    entries: list(
+        `${vault}/timeline`,
         [
             {
                 kind: 'report',
@@ -181,7 +202,7 @@ const timeline: VaultPageComponents['patient/vault/timeline'] = {
                 url: null,
             },
         ],
-        'next-1',
+        true,
     ),
     backUrl: vault,
 };
@@ -194,16 +215,21 @@ const shares: VaultPageComponents['patient/vault/shares'] = {
     personName,
     live: [
         {
-            doctorName: 'Anwar Hossain',
+            doctorName: 'Dr. Anwar Hossain',
+            doctorNumber: 'SAMPLE-1001',
             endsAt: '2026-12-27T04:00:00Z',
             papers: [
                 {
                     title: bloodTest.title,
+                    sharedByName: personName,
+                    startedAt: '2026-12-20T04:00:00Z',
                     stopUrl: `${vault}/shares/g1`,
                     extendUrl: `${vault}/shares/g1/extend`,
                 },
                 {
                     title: xray.title,
+                    sharedByName: personName,
+                    startedAt: '2026-12-20T04:00:00Z',
                     stopUrl: `${vault}/shares/g2`,
                     extendUrl: `${vault}/shares/g2/extend`,
                 },
@@ -213,7 +239,8 @@ const shares: VaultPageComponents['patient/vault/shares'] = {
     ],
     ended: [
         {
-            doctorName: 'Selina Akter',
+            doctorName: 'Dr. Selina Akter',
+            doctorNumber: 'SAMPLE-1003',
             // The second paper was deleted since.
             titles: [xray.title, null],
             sharedByName: personName,
@@ -229,14 +256,11 @@ const shares: VaultPageComponents['patient/vault/shares'] = {
 const shareNew: VaultPageComponents['patient/vault/share-new'] = {
     personName,
     chosen: { id: 'i1', ...bloodTest },
-    items: cursorPage(
-        [
-            { id: 'i1', ...bloodTest },
-            { id: 'i2', ...xray },
-            { id: 'i3', ...discharge },
-        ],
-        null,
-    ),
+    items: list(`${vault}/shares/new`, [
+        { id: 'i1', ...bloodTest },
+        { id: 'i2', ...xray },
+        { id: 'i3', ...discharge },
+    ]),
     maxItems: 20,
     shareWindow,
     searchUrl: `${vault}/shares/doctors`,
@@ -244,43 +268,39 @@ const shareNew: VaultPageComponents['patient/vault/share-new'] = {
     backUrl: `${vault}/shares`,
 };
 
-/** The rows of the JSON answer of `searchUrl`: two doctors of one name. */
-export const doctorsFound: ShareableDoctorRow[] = [
-    { id: 'd1', name: 'Dr. Anwar Hossain', bmdcNumber: 'SAMPLE-1001' },
-    { id: 'd2', name: 'Dr. Anwar Hossain', bmdcNumber: 'SAMPLE-1002' },
-];
+/** The JSON answer of `searchUrl`: two doctors of one name. */
+export const doctorsFound: ShareableDoctors = {
+    data: [
+        { id: 'd1', name: 'Dr. Anwar Hossain', bmdcNumber: 'SAMPLE-1001' },
+        { id: 'd2', name: 'Dr. Anwar Hossain', bmdcNumber: 'SAMPLE-1002' },
+    ],
+};
 
 // ---------------------------------------------------------------- Console: shared with me
 
 const people: VaultPageComponents['console/shared-records/index'] = {
-    people: cursorPage(
-        [
-            {
-                name: personName,
-                itemCount: 2,
-                endsAt: '2026-12-27T04:00:00Z',
-                url: `${shared}/p1`,
-            },
-            {
-                name: 'Kamal Hossain',
-                itemCount: 1,
-                endsAt: '2026-12-25T10:30:00Z',
-                url: `${shared}/p3`,
-            },
-        ],
-        null,
-    ),
+    people: list(shared, [
+        {
+            name: 'Kamal Hossain',
+            itemCount: 1,
+            endsAt: '2026-12-25T10:30:00Z',
+            url: `${shared}/p3`,
+        },
+        {
+            name: personName,
+            itemCount: 2,
+            endsAt: '2026-12-27T04:00:00Z',
+            url: `${shared}/p1`,
+        },
+    ]),
 };
 
 const sharedPerson: VaultPageComponents['console/shared-records/person'] = {
     personName,
-    items: cursorPage(
-        [
-            { ...bloodTest, pageCount: 3, url: `${shared}/p1/items/i1` },
-            { ...xray, pageCount: 1, url: `${shared}/p1/items/i2` },
-        ],
-        null,
-    ),
+    items: list(`${shared}/p1`, [
+        { ...bloodTest, pageCount: 3, url: `${shared}/p1/items/i1` },
+        { ...xray, pageCount: 1, url: `${shared}/p1/items/i2` },
+    ]),
     backUrl: shared,
 };
 
@@ -299,7 +319,7 @@ export const vaultPageStates = {
         full: done(index),
         empty: done({
             ...index,
-            items: cursorPage([], null),
+            items: list(vault, []),
             own: { shareLine: null, sharesUrl: `${vault}/shares` },
         }),
         loading: loading(index),
@@ -318,6 +338,11 @@ export const vaultPageStates = {
         }),
         caregiver: done({ ...readerIndex, addUrl: `${vault}/add` }),
         familyAdult: done(readerIndex),
+        // One letter in the search: the word itself is not in the answer.
+        badSearch: {
+            ...failed(index),
+            errors: { search: 'Type 2 to 60 characters.' },
+        },
     },
     'patient/vault/item': {
         full: done(ownItem()),
@@ -379,7 +404,7 @@ export const vaultPageStates = {
     },
     'patient/vault/timeline': {
         full: done(timeline),
-        empty: done({ ...timeline, entries: cursorPage([], null) }),
+        empty: done({ ...timeline, entries: list(`${vault}/timeline`, []) }),
         loading: loading(timeline),
         error: failed(timeline),
         noRight: notFound,
@@ -398,7 +423,7 @@ export const vaultPageStates = {
         empty: done({
             ...shareNew,
             chosen: null,
-            items: cursorPage([], null),
+            items: list(`${vault}/shares/new`, []),
         }),
         loading: loading(shareNew),
         error: {
@@ -411,13 +436,13 @@ export const vaultPageStates = {
     },
     'console/shared-records/index': {
         full: done(people),
-        empty: done({ people: cursorPage([], null) }),
+        empty: done({ people: list(shared, []) }),
         loading: loading(people),
         error: failed(people),
         noRight: notFound,
         // One of the two shares has ended: its patient is gone, and nothing says so.
         expired: done({
-            people: cursorPage(people.people.data.slice(0, 1), null),
+            people: list(shared, people.people.data.slice(1)),
         }),
     },
     'console/shared-records/person': {
@@ -441,3 +466,57 @@ export const vaultPageStates = {
         PageExample<VaultPageComponents[Page]>
     >;
 };
+
+const personalKeys = [
+    'title',
+    'titles',
+    'name',
+    'personName',
+    'doctorName',
+    'sharedByName',
+    'uploadedByName',
+];
+
+/** Every title of a paper and every name in the props of a page, each once. */
+export function personalWords(value: unknown, key = ''): string[] {
+    if (typeof value === 'string') {
+        return personalKeys.includes(key) ? [value] : [];
+    }
+
+    if (value === null || typeof value !== 'object') {
+        return [];
+    }
+
+    return [
+        ...new Set(
+            Object.entries(value).flatMap(([name, inner]) =>
+                personalWords(inner, Array.isArray(value) ? key : name),
+            ),
+        ),
+    ];
+}
+
+/**
+ * What is wrong with the document titles of one page, seen in several states: it is one fixed word for
+ * the kind of page, and holds no name and no title (the head of types/vault-pages.d.ts).
+ */
+export function titleProblems(
+    seen: { state: string; props: unknown; title: string }[],
+): string[] {
+    return seen.flatMap(({ state, props, title }) => {
+        if (title.trim() === '') {
+            return [`${state}: no document title`];
+        }
+
+        const held = personalWords(props)
+            .filter((word) => title.toLowerCase().includes(word.toLowerCase()))
+            .map((word) => `${state}: the document title holds "${word}"`);
+
+        return title === seen[0].title
+            ? held
+            : [
+                  ...held,
+                  `${state}: the document title is not the same in every state`,
+              ];
+    });
+}
