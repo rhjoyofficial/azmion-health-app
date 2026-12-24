@@ -334,18 +334,60 @@ it('serves each hot query with its own index', function (string $sql, array $bin
     // The plain topic index serves the topic filter too; the list index also gives the order.
     'patient topic list (CR-11)' => [
         "SELECT * FROM health_videos WHERE status = 'published' AND topic_id = ? AND language = 'bn' ORDER BY published_at DESC LIMIT 20",
-        [INDEX_USE_ID], ['health_videos_status_topic_language_published_index', 'health_videos_topic_id_index'],
+        [INDEX_USE_ID], ['health_videos_status_topic_language_published_index', 'health_videos_topic_id_index', 'health_videos_list_index'],
     ],
     'doctor My videos' => [
-        'SELECT * FROM health_videos WHERE doctor_id = ? ORDER BY created_at DESC LIMIT 20', [INDEX_USE_ID], 'health_videos_doctor_created_index',
+        'SELECT * FROM health_videos WHERE doctor_id = ? ORDER BY created_at DESC LIMIT 20', [INDEX_USE_ID],
+        // In an empty table the list of all videos costs the same. With rows: Wp23VideoSchemaTest.
+        ['health_videos_doctor_created_index', 'health_videos_library_index'],
     ],
     // The topic list index leads with status, so it serves the filter too.
     'admin video review queue' => [
         "SELECT * FROM health_videos WHERE status = 'in_review' ORDER BY submitted_at LIMIT 50", [],
         ['health_videos_review_queue_index', 'health_videos_status_topic_language_published_index'],
     ],
+    // plan-WP-23: the search compares one normal form, so the index stands on that form.
     'video search by title (trigram)' => [
-        "SELECT * FROM health_videos WHERE title ILIKE '%diabetes%'", [], 'health_videos_title_trgm_index',
+        "SELECT * FROM health_videos WHERE normalize(title, NFC) ILIKE normalize('%diabetes%', NFC)", [], 'health_videos_title_nfc_trgm_index',
+    ],
+    'patient list of all topics, newest first' => [
+        "SELECT * FROM health_videos WHERE status = 'published' AND language = 'bn' ORDER BY published_at DESC, id DESC LIMIT 20", [], 'health_videos_list_index',
+    ],
+    'library of the staff, newest first' => [
+        'SELECT * FROM health_videos ORDER BY created_at DESC, id DESC LIMIT 20', [], 'health_videos_library_index',
+    ],
+    'library of the staff with a filter' => [
+        "SELECT * FROM health_videos WHERE publisher_type = 'company' ORDER BY created_at DESC, id DESC LIMIT 20", [], 'health_videos_library_index',
+    ],
+    'videos nobody touched for long' => [
+        "SELECT id FROM health_videos WHERE status NOT IN ('published','in_review') AND updated_at < now() - interval '90 days' ORDER BY updated_at LIMIT 200",
+        [], 'health_videos_unused_index',
+    ],
+    'videos of a person that are not sent yet' => [
+        "SELECT count(*) FROM health_videos WHERE uploaded_by = ? AND status IN ('draft','processing','ready','failed')", [INDEX_USE_ID],
+        ['health_videos_uploaded_by_index', 'health_videos_unused_index', 'health_videos_status_topic_language_published_index'],
+    ],
+    'uploads whose time is over' => [
+        "SELECT id FROM health_video_uploads WHERE status = 'open' AND expires_at < now() ORDER BY expires_at LIMIT 200", [], 'health_video_uploads_open_end_index',
+    ],
+    'uploads of a person in a month' => [
+        "SELECT count(*) FROM health_video_uploads WHERE user_id = ? AND created_at >= now() - interval '1 month'", [INDEX_USE_ID], 'health_video_uploads_user_created_index',
+    ],
+    'the upload of a video that is under way' => [
+        "SELECT * FROM health_video_uploads WHERE video_id = ? AND status IN ('open','complete')", [INDEX_USE_ID],
+        ['health_video_uploads_one_under_way_unique', 'health_video_uploads_video_id_index'],
+    ],
+    'the pieces that arrived' => [
+        'SELECT number, size_bytes, sha256 FROM health_video_upload_pieces WHERE upload_id = ? ORDER BY number', [INDEX_USE_ID], 'health_video_upload_pieces_pkey',
+    ],
+    'the run that waits longest' => [
+        "SELECT * FROM health_video_runs WHERE status = 'waiting' ORDER BY created_at, id LIMIT 1", [], 'health_video_runs_waiting_index',
+    ],
+    'the newest run of a video' => [
+        'SELECT * FROM health_video_runs WHERE video_id = ? ORDER BY created_at DESC LIMIT 1', [INDEX_USE_ID], 'health_video_runs_video_created_index',
+    ],
+    'the rounds of an approval, newest first' => [
+        'SELECT * FROM health_video_reviews WHERE video_id = ? ORDER BY decided_at DESC, id DESC', [INDEX_USE_ID], 'health_video_reviews_video_decided_index',
     ],
     'video reports queue' => [
         "SELECT * FROM health_video_reports WHERE status = 'open' ORDER BY created_at LIMIT 50", [], 'health_video_reports_status_created_index',

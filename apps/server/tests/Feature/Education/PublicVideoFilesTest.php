@@ -124,9 +124,9 @@ it('never gives a guest a file that is no public stream, with the best of signat
     videoFilePiece(videoFileAddress($fileId))->assertNotFound();
 })->with([
     'the source of a public video' => [function (): string {
-        $video = Videos::draft();
-        $source = app(FileStore::class)->storeGenerated(ObjectPath::healthVideoSource($video->id), 'source-bytes', 'video/mp4');
-        DB::table('health_videos')->where('id', $video->id)->update(['source_file_id' => $source->id]);
+        $id = (string) Str::uuid7();
+        $source = app(FileStore::class)->storeGenerated(ObjectPath::healthVideoSource($id), 'source-bytes', 'video/mp4');
+        $video = Videos::draft(['id' => $id, 'source_file_id' => $source->id]);
         Videos::rendition($video, 'standard', Videos::file());
         Videos::rendition($video, 'low_data', Videos::file());
         Videos::publish($video);

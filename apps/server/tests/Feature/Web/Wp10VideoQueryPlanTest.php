@@ -60,8 +60,8 @@ function videoPlanCrowd(HealthVideo $like): void
           FROM generate_series(1, 500) n CROSS JOIN (VALUES ('standard'), ('low_data')) kinds (k)
         SQL);
     DB::statement(<<<'SQL'
-        INSERT INTO health_videos (publisher_type, uploaded_by, topic_id, language, title, source_file_id, duration_seconds, status, is_sample)
-        SELECT 'company', v.uploaded_by, v.topic_id, v.language, 'Sample: crowd ' || n, v.source_file_id, 180, 'draft', true
+        INSERT INTO health_videos (publisher_type, uploaded_by, topic_id, language, title, source_file_id, duration_seconds, status, is_sample, has_speech)
+        SELECT 'company', v.uploaded_by, v.topic_id, v.language, 'Sample: crowd ' || n, v.source_file_id, 180, 'draft', true, false
           FROM health_videos v CROSS JOIN generate_series(1, 500) n WHERE v.id = ?
         SQL, [$like->id]);
     DB::statement(<<<'SQL'

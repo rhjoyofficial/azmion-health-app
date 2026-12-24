@@ -94,12 +94,13 @@ it('hides a video that is not published, whatever its status', function (string 
 })->with(['draft', 'processing', 'failed', 'unpublished']);
 
 it("hides a doctor's video, also a reviewed and public one (WP-23 widens this)", function (): void {
-    $video = HealthVideo::factory()->create();
+    $video = HealthVideo::factory()->create(['has_speech' => false, 'public_allowed' => true]);
     foreach (['standard', 'low_data'] as $kind) {
         Videos::rendition($video, $kind, Videos::file());
     }
     $reviewer = Videos::draft()->uploaded_by;
     $video->update(['status' => 'processing']);
+    $video->update(['status' => 'ready']);
     $video->update(['status' => 'in_review', 'submitted_at' => '2027-01-10 05:00:00+00']);
     $video->update(['status' => 'published', 'published_at' => '2027-01-10 07:00:00+00', 'reviewed_by' => $reviewer, 'reviewed_at' => '2027-01-10 07:00:00+00']);
     $video->update(['is_public' => true]);
