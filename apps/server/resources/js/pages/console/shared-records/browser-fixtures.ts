@@ -60,6 +60,7 @@ export const people: SharedRecordsIndexPageProps = {
         })),
         true,
     ),
+    mayRead: true,
 };
 
 export const person: SharedPersonPageProps = {

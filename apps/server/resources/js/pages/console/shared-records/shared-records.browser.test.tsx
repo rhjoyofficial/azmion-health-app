@@ -137,7 +137,14 @@ const states: Shot[] = [
     {
         name: 'list-empty',
         url: shared,
-        render: () => <SharedRecordsIndex people={listOf([])} />,
+        render: () => <SharedRecordsIndex people={listOf([])} mayRead />,
+    },
+    {
+        name: 'list-may-not-read',
+        url: shared,
+        render: () => (
+            <SharedRecordsIndex people={listOf([])} mayRead={false} />
+        ),
     },
     {
         name: 'list-loading-more',
@@ -164,7 +171,10 @@ const states: Shot[] = [
         name: 'list-row-gone',
         url: shared,
         render: () => (
-            <SharedRecordsIndex people={listOf(people.people.data.slice(1))} />
+            <SharedRecordsIndex
+                people={listOf(people.people.data.slice(1))}
+                mayRead
+            />
         ),
         after: async (locale) => {
             serverSays('nothing yet');

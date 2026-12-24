@@ -448,7 +448,7 @@ it('gives the group `own` to the own side, and not even its key to another reade
 });
 
 it('has no own side on the console, and no other reader on "My shares" and the share form', function (): void {
-    $people = ['people' => vpcList()];
+    $people = ['people' => vpcList(), 'mayRead' => true];
     $shares = ['personName' => 'Rahima Begum', 'live' => [], 'ended' => [], 'shareWindow' => ['presetHours' => [24], 'maxHours' => 720], 'newUrl' => '/n', 'backUrl' => '/b'];
 
     expect(VaultPagesContract::mismatchesFor('console/shared-records/index', $people, false))->toBe([])

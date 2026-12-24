@@ -6,6 +6,7 @@ import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { looks, signedIn, useLooks, wear } from '@/kit/test/accounts';
+import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import { vaultPageStates } from '@/kit/test/vault-pages';
@@ -35,7 +36,7 @@ beforeEach(() => {
 });
 
 describe.each(looks)('Shared with me, %s, %s', (locale, theme) => {
-    it.each(['full', 'empty', 'expired'] as const)(
+    it.each(['full', 'empty', 'expired', 'mayNotRead'] as const)(
         'has no axe violation: %s',
         async (name) => {
             wear(theme);
@@ -98,6 +99,34 @@ describe('Shared with me', () => {
         expect(screen.queryByRole('table')).not.toBeInTheDocument();
     });
 
+    it.each(['bn', 'en'] as const)(
+        'tells a doctor who may not read now, and does not say that nobody shares (%s)',
+        (locale) => {
+            renderKit(<SharedRecordsIndex {...states.mayNotRead.props} />, {
+                locale,
+            });
+
+            const said = within(screen.getByRole('alert'));
+            expect(
+                said.getByText(w(locale, 'console_vault.people.closed')),
+            ).toBeInTheDocument();
+            expect(
+                said.getByText(w(locale, 'console_vault.people.closed_hint')),
+            ).toBeInTheDocument();
+            for (const key of ['empty', 'empty_hint', 'intro']) {
+                expect(
+                    screen.queryByText(
+                        w(locale, `console_vault.people.${key}`),
+                    ),
+                ).toBeNull();
+            }
+            const main = within(screen.getByRole('main'));
+            for (const role of ['table', 'searchbox', 'button', 'link']) {
+                expect(main.queryByRole(role)).toBeNull();
+            }
+        },
+    );
+
     it('says nothing about a patient whose share has ended', () => {
         renderKit(<SharedRecordsIndex {...states.expired.props} />);
 
@@ -108,6 +137,7 @@ describe('Shared with me', () => {
     it('asks for the next page by the cursor alone, and says when that failed', async () => {
         renderKit(
             <SharedRecordsIndex
+                mayRead
                 people={{
                     ...states.full.props.people,
                     meta: { limit: 20, has_more: true, next_cursor: 'next-1' },

@@ -332,7 +332,10 @@ describe('a share that ends while a page is open', () => {
                 ? {
                       status: 200,
                       component: 'console/shared-records/index',
-                      props: { people: listOf(people.people.data.slice(1)) },
+                      props: {
+                          people: listOf(people.people.data.slice(1)),
+                          mayRead: true,
+                      },
                   }
                 : undefined;
         await openAt('console/shared-records/index', shared, people);
@@ -345,6 +348,30 @@ describe('a share that ends while a page is open', () => {
         ).toBeVisible();
         await expect.poll(() => screen.queryByText('Kamal Hossain')).toBeNull();
         expect(screen.getByText('Farid Ahmed')).toBeVisible();
+    });
+
+    it('takes every patient off the list when the doctor may not read any more', async () => {
+        // The page asks for the rows alone; the server sends the reason with them (Inertia::always).
+        server = ({ only }) =>
+            only === 'people'
+                ? {
+                      status: 200,
+                      component: 'console/shared-records/index',
+                      props: { people: listOf([]), mayRead: false },
+                  }
+                : undefined;
+        await openAt('console/shared-records/index', shared, people);
+        await userEvent.click(
+            await screen.findByRole('button', { name: 'Load more' }),
+        );
+
+        expect(
+            await screen.findByText(w('en', 'console_vault.people.closed')),
+        ).toBeVisible();
+        expect(document.body.textContent).not.toContain('Kamal Hossain');
+        expect(
+            screen.queryByText(w('en', 'console_vault.people.empty')),
+        ).toBeNull();
     });
 
     it('takes the pictures away, and says it plainly when nothing is left behind the way back', async () => {
