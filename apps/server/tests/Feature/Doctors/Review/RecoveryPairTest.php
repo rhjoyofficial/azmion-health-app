@@ -77,7 +77,7 @@ describe('the reset', function (): void {
 
         auth()->logout();
         $this->flushSession();
-        FlowsFixtures::webSignIn($applicant->user, 'console', pin: null)->assertRedirect('/console/sign-in/gates/enrol');
+        FlowsFixtures::webSignIn($applicant->user, 'console', pin: null)->assertRedirect('/console/sign-in/gates/set-pin');
     });
 
     it('is only for an admin with the key and a fresh second step, and never for oneself', function (): void {
@@ -259,7 +259,7 @@ it('is the only way to the reset of Foundation for a doctor: no other route reac
         /** @var RoutingRoute $route */
         [$class, $method] = [...explode('@', $route->getActionName()), '__invoke'];
         $seen = [];
-        if (class_exists($class) && method_exists($class, $method)
+        if ($class !== Closure::class && class_exists($class) && method_exists($class, $method)
             && (wp11r3_reaches($class, ResetSecondStep::class, $seen) || wp11r3_asks(new ReflectionMethod($class, $method), ResetSecondStep::class, $seen))) {
             $found[] = $route->getName();
         }

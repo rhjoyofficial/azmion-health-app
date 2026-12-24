@@ -14,6 +14,7 @@ use App\Modules\Foundation\Models\AuthTicket;
 use App\Modules\Foundation\Models\DeviceSession;
 use App\Modules\Foundation\Models\UserTwoFactor;
 use App\Modules\Foundation\Support\AuthProblem;
+use App\Modules\Foundation\Support\CodeProblem;
 use App\Modules\Foundation\Support\PermissionKeys;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -98,8 +99,8 @@ it('writes down who, why and the last three digits, and tells WP-13 without aski
         ->and([$rows[0]->subject_type, $rows[0]->subject_id, $rows[0]->actor_user_id, $rows[0]->reason])
         ->toBe(['doctors', $this->doctor->id, $this->admin->id, 'Lost SIM, called back'])
         ->and(json_decode((string) $rows[0]->after, true))->toBe(['new_phone_masked' => '*******222', 'old_phone_masked' => '*******111']);
-    foreach (DB::table('audit_logs')->get() as $row) {
-        expect(json_encode($row, JSON_THROW_ON_ERROR))->not->toContain('1711111111')->not->toContain('1922222222');
+    foreach (DB::table('audit_logs')->selectRaw('row_to_json(audit_logs)::text AS line')->pluck('line') as $line) {
+        expect($line)->not->toContain('1711111111')->not->toContain('1922222222');
     }
     foreach (['error', 'warning', 'info', 'debug', 'log', 'notice', 'critical'] as $level) {
         $log->shouldNotHaveReceived($level);
@@ -121,7 +122,7 @@ it('texts the new number, and the old one the link that locks the account once',
     $link = wp11r3_link(Recovery::OLD);
     app(FreezeFromLink::class)->handle($link);
     expect($this->doctor->user->refresh()->status)->toBe('locked')
-        ->and(AccessFixtures::problem(fn () => app(FreezeFromLink::class)->handle($link)))->toBe('ticket_used');
+        ->and(fn () => app(FreezeFromLink::class)->handle($link))->toThrow(CodeProblem::class, 'ticket_used');
 });
 
 it('writes the text to the old number in the language of the doctor', function (string $locale, string $word): void {
