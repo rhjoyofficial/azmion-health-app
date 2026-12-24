@@ -1,13 +1,19 @@
 // The parts of a duty shift that DC-18 (a doctor's own shifts), AD-14 (the roster) and the duty tab
 // of AD-12 show alike: its times in Dhaka, what kind it is, its status, and the way to another week.
 import { Link } from '@inertiajs/react';
-import { ChevronLeft, ChevronRight, UserMinus } from 'lucide-react';
+import {
+    ChevronLeft,
+    ChevronRight,
+    TriangleAlert,
+    UserMinus,
+    UserX,
+} from 'lucide-react';
 import { Button } from '@/kit/actions/button';
 import { Badge } from '@/kit/display/badge';
 import type { BadgeTone } from '@/kit/display/badge';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
-import type { ShiftFacts, ShiftSeat } from '@/types/doctors-pages';
+import type { SeatProblem, ShiftFacts, ShiftSeat } from '@/types/doctors-pages';
 
 const DAY_MS = 86_400_000;
 
@@ -123,28 +129,49 @@ export function WeekNav({
     );
 }
 
+/** The roles nobody holds who can work: a seat whose doctor cannot work is empty. */
+export function missingRoles(seats: ShiftSeat[]): ShiftSeat['role'][] {
+    return (['supervisor', 'duty_doctor'] as const).filter(
+        (role) => !seats.some((seat) => seat.role === role && !seat.cannotWork),
+    );
+}
+
+/** Why the doctor of a seat cannot work, in words and with a mark. */
+export function CannotWork({ why }: { why: SeatProblem | null | undefined }) {
+    const { t } = useI18n();
+
+    return why ? (
+        <Badge tone="danger" icon={UserX}>
+            {t(`roster.cannot_work.${why}`)}
+        </Badge>
+    ) : null;
+}
+
 /** What a shift lacks, until it is over. A published one without a duty doctor has nobody to call: red. */
 export function MissingSeats({
     shift,
-    seats,
+    lacks,
     isDraft = false,
 }: {
     shift: ShiftFacts;
-    seats: ShiftSeat[];
+    lacks: ShiftSeat['role'][];
     isDraft?: boolean;
 }) {
     const { t } = useI18n();
-    const lacks = (role: ShiftSeat['role']) =>
-        !seats.some((seat) => seat.role === role);
     const isOver = shift.status === 'closed' || shift.status === 'cancelled';
 
-    return isOver || !(lacks('supervisor') || lacks('duty_doctor')) ? null : (
+    return isOver || lacks.length === 0 ? null : (
         <div className="flex flex-wrap gap-2">
-            {lacks('supervisor') ? (
-                <Badge tone="warning">{t('roster.seats.no_supervisor')}</Badge>
+            {lacks.includes('supervisor') ? (
+                <Badge tone="warning" icon={TriangleAlert}>
+                    {t('roster.seats.no_supervisor')}
+                </Badge>
             ) : null}
-            {lacks('duty_doctor') ? (
-                <Badge tone={isDraft ? 'warning' : 'danger'}>
+            {lacks.includes('duty_doctor') ? (
+                <Badge
+                    tone={isDraft ? 'warning' : 'danger'}
+                    icon={TriangleAlert}
+                >
                     {t('roster.seats.no_duty_doctor')}
                 </Badge>
             ) : null}
@@ -166,7 +193,10 @@ export function TakeOffWords({
     const isLast =
         !isDraft &&
         seat.role === 'duty_doctor' &&
-        seats.filter((other) => other.role === 'duty_doctor').length === 1;
+        !seat.cannotWork &&
+        missingRoles(seats.filter((other) => other !== seat)).includes(
+            'duty_doctor',
+        );
 
     return (
         <>
@@ -198,11 +228,12 @@ export function SeatList({
             {seats.map((seat) => (
                 <li
                     key={seat.memberId}
-                    className="flex min-h-touch items-center gap-3 py-1"
+                    className="flex min-h-touch flex-wrap items-center gap-x-3 gap-y-1 py-1"
                 >
                     <span className="min-w-0 flex-1 text-body break-words text-text-primary">
                         {seat.doctorName}
                     </span>
+                    <CannotWork why={seat.cannotWork} />
                     <Badge
                         tone={
                             seat.role === 'supervisor' ? 'primary' : 'neutral'
