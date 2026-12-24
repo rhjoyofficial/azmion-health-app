@@ -1,7 +1,7 @@
 # Plan: WP-13 Payments (sandbox): checkout, ledger, refunds, wallet, dues, receipts, payouts, reconciliation
 
 - Change id: 0001-health-app-build, WP-13 (reads build-readiness.md sections 3 to 9; requirements.md M08, BR-08, BR-11, DR-07, DR-12, CR-08, CR-26, CR-28; spec/01 to spec/08; plan-WP-04, 05, 08, 11, 12; the repo CLAUDE.md; the built code on `plan/wp-12` 10e45732)
-- Status: DRAFT. Review R1 (1 blocker, 11 high, 8 medium, 10 low) is folded in: table "Review R1" at the end. The money rules were played by a model, the guards tried on a database (`H:/WORK/AZMION/wp08-scratch/p13/`). WP-12 is accepted with all defaults. Next: the reviewer reads the changed places, then Joy's answers to the three questions, then "accept plan"
+- Status: DRAFT, reviewed twice. Review R1 (30 findings) and the second reading R2 (0 blocker, 3 high, 6 medium, 7 low) are folded in: tables at the end. The money rules were played by a model, the guards tried on a database with a real way back (`H:/WORK/AZMION/wp08-scratch/p13/`). WP-12 is accepted with all defaults. Next: the lead checks the R2 edits, then Joy's answers to the three questions, then "accept plan"
 - Branches: `wp/13a-pay`, `wp/13b-wallet-dues`, `wp/13c-payouts`, each cut from `main` after the one before is merged. 13a needs WP-12a on `main`; its queue half needs 12b
 - Size: L (build-readiness.md l.103), so **three pull requests**:
   - **13a, money in and money back:** the price step, the bank page, the bank's answer, the ledger, the wallet as a way to pay, refunds, receipts
@@ -52,7 +52,7 @@ Your three questions stand near the end, each with a default. Under them stands 
 |---|---|
 | Coupons, tokens, loyalty, perks (FR-PAY-12, FR-BNC-*). The price lines and the posting rules leave the places for them | WP-14 |
 | SMS, push and mail about money | WP-15. Here: the notice inside the app |
-| The end of the consult; "not enough service" (FR-CALL-04) | WP-16, through the door `RefundDoor` with the reason `call_not_enough` |
+| The end of the consult; "not enough service" (FR-CALL-04) | WP-16, through the door `RefundDoor` with the reasons `call_not_enough` and `consent_refused` |
 | The doctor's button "pass on" and the page that moves the booking | WP-19. It calls `PassMoney` (Interfaces) |
 | Packages, plans, partner orders, doctor chat as things to buy | WP-20 (chat), WP-22. They implement `CheckoutPurpose` |
 | Reports, exports as a file, the reminder that a batch is due | WP-24. Here: plain working pages for finance |
@@ -79,13 +79,13 @@ Your three questions stand near the end, each with a default. Under them stands 
 - **Settings are there:** `payments.*`, `refunds.*`, `payouts.*`, `dues.*`, `documents.*`, `money.two_person_threshold_taka` (2,000), `rate_limits.webhooks` (300 a minute). **Rights:** the rows `payments.*` in `permission-matrix.php` l.593 to 695
 - **Missing:** every Action except the fee ones, every route, a client for the gateway, a PDF maker (none in `composer.json`), a queue for urgent work (12b adds `critical`; 13a adds it if 12b is not there)
 
-**Six places where the built database stops honest money, and one where it lets money get stuck.** Each was tried on a database of its own (`dorodi_test_p13`: 102 built migrations, real commits), first as built, then with the repairs as draft SQL. Everything lies in `H:/WORK/AZMION/wp08-scratch/p13/`: `guards.php`, `repair.sql`, `down.sql`, `trial.txt` (73 cases, all as expected: 25 on the built schema, 43 with the repairs, 5 on the way back). The build writes a failing test first; the repairs go into 013000 to 013010:
+**Six places where the built database stops honest money, and one where it lets money get stuck.** Each was tried on a database of its own (`dorodi_test_p13`: 102 built migrations, real commits), first as built, then with the repairs as draft SQL. Everything lies in `H:/WORK/AZMION/wp08-scratch/p13/`: `guards.php`, `repair.sql`, `down.sql`, `trial2.txt` (122 cases, all as expected: 25 on the built schema, 2 on the first draft to see the hole of R2-M2, 83 with the repairs, 12 on the way back with a real `migrate:rollback`). One connection, one migration in the place of six; not in the draft: `money_approvals`, `money_differences`, `doctor_earnings`, `refund_requests`, `unused_reason`, `unused_entry_id`, `debt_entry_id`, the new accounts. The build writes a failing test first; the repairs go into 013000 to 013010:
 
 | # | What happens today | Repair |
 |---|---|---|
 | G1 | 500 paid by card, the patient wants it in the wallet. `refunds_assert_covered` (l.336) refuses: "more than the wallet used" (0). It also refuses each difference of a cheaper doctor | a refund says where its money CAME from (`from_payment_taka`, the rest is wallet money). The caps look at that, no longer at where it goes |
 | G2 | A due arises (a pass) while another booking of the person waits at the bank. The money comes, `checkouts_settle_check` (000900 l.246) finds the open due and refuses. **The bank has the money, our books do not show it** | open dues are asked for where the money goes TO the bank: at each new attempt (INSERT of a payment row), and once when a basket closes without the bank. When the money comes, only the dues inside the basket count |
-| G3 | A payment that the bank marks as risky has no state: `on_hold` is refused by `payments_status_check` (000910 l.90) | `on_hold` with a reason; from there only to `paid` or `failed` |
+| G3 | A payment that the bank marks as risky has no state: `on_hold` is refused by `payments_status_check` (000910 l.90) | `on_hold` with a reason; from there only to `paid` or `closed` |
 | G4 | A late payment can go back only to the card (`refunds_money_guard` l.375). If the card is closed, the money can go nowhere | into the wallet after a failed try. Never above that payment |
 | G5 | 500 for the first doctor and 100 for the dearer one are two baskets. The doctor does not come: `refunds_one_live_per_cause_unique` (l.266) refuses the second row, nothing goes back, the job tries for ever | unique on (reason_code, cause_ref, checkout_id): one debt, one row per basket |
 | G6 | `1000-bank` may not go below zero (`LedgerPoster` l.26, trigger 000700 l.196). The first money we pay out by hand is refused as long as no bank file was read, because the books do not know what the company had before | `1000-bank` joins the two accounts that may |
@@ -125,10 +125,10 @@ Every time is `timestampTz(..., 6)`, every function `CREATE OR REPLACE`, every C
 
 | Column or rule | Shape | Why |
 |---|---|---|
-| `payments.status` | + `on_hold` | G3. `payments_guard` and `payments_delete_guard` are widened for it: a held payment is money too |
+| `payments.status` | + `on_hold`, `closed` | G3. `closed` = a person has decided and nothing in whole taka is left (15). It is the end: no news, no question, no other state. `payments_guard` and `payments_delete_guard` are widened: a held or closed payment was money too |
 | `payments.gateway` | + `practice` | the built CHECK knows `sslcommerz` only. A row of the practice bank says what it is; the question to the real bank and the file never touch it |
-| `hold_reason` | text NULL: `risk`, `amount`, `currency` | why a person must look. Needed while `on_hold` |
-| `confirmed_paisa` | bigint NULL, >= 0 | what the bank says it took. In an honest payment = amount x 100. CHECK: a payment with the reason `amount` or `currency` becomes `paid` only as unused money, and only when this covers `amount_taka` x 100 |
+| `hold_reason` | text NULL: `risk`, `amount`, `currency` | why a person must look. Needed while `on_hold`; once set it never changes |
+| `confirmed_paisa` | bigint NULL, >= 0, never changes once set; needed while `on_hold` | what the bank says it took (0 for another currency). CHECK for every paid payment, whatever the reason: empty, or equal to `amount_taka` x 100; only unused money may be written smaller. CHECK: `closed` only below 1 taka |
 | `session_key`, `page_address_enc` | text NULL | to ask the bank by session; the bank page for a second tap, encrypted, wiped when the attempt ends |
 | `gateway_bank_tran_id` (built) | + UNIQUE | one money of the bank stands in one row, also when it is asked about twice |
 | `unused_reason` | text NULL: `too_late`, `cancelled_before`, `paid_twice`, `basket_changed`, `held_refused` | why paid money buys nothing. CHECK: a paid payment has it exactly when `late_after_hold` is set |
@@ -147,7 +147,7 @@ Every time is `timestampTz(..., 6)`, every function `CREATE OR REPLACE`, every C
 | `debt_entry_id` | uuid NULL, FK, not unique | the entry that made it a debt (P5, P6, P10); several rows may share it. The built `journal_entry_id` (unique) is the entry that ends it (P7, or into the wallet by a follower) |
 | `booking_id` | uuid NULL, FK bookings | the booking it is for; not always the one of the basket (22) |
 | `from_payment_taka` | bigint NOT NULL, between `cash_taka` and the amount; needs `payment_id` when above 0 | G1 |
-| `base_taka` | bigint NOT NULL | what was given back "as the rule", netted dues included; 0 for `fee_difference` and "we alone" (20) |
+| `base_taka` | bigint NOT NULL | the base "as the rule" of this row (20): price x `refund_bp` for a debt (the same on each of its rows), the amount for a refund by hand; 0 for `fee_difference`, "we alone" and unused money |
 | `to_send_taka` | bigint NOT NULL, 0 to `cash_taka` | what still stands in `2210` for this row. 0 once it is sent or handed to a follower, so nothing is carried twice |
 | `second_person_needed` | boolean NOT NULL | fixed when the row is born; a changed setting changes nothing |
 | `refunds_two_people` | trigger: with `second_person_needed` the approver is set and is not the asker; a human asker or approver is never the payer | holds also without our code |
@@ -164,11 +164,11 @@ Every time is `timestampTz(..., 6)`, every function `CREATE OR REPLACE`, every C
 - NEW `money_approvals`: `kind` (`due_waiver`, `wallet_adjustment`, `wallet_payout`, `held_payment`, `bank_panel`, `item_failed`, `payout_hold_lift`), `subject_id`, `amount_taka`, `beneficiary_user_id` NULL, `reason` (10 characters or more), `payload_hash`, `requested_by`, `status` (`pending`, `approved`, `refused`, `expired`, `cancelled`), `decided_by`, `decided_at`. CHECKs: the decider is not the asker; neither is the beneficiary. One pending per kind and subject. The pattern is `staff_approvals` (`2026_12_19_009100` l.37 to 76); that table knows only a staff member as its target
 
 **`013015` earnings and differences (13a; its nightly job writes the second one, 13c shows both).**
-- NEW `doctor_earnings`: `doctor_id`, `kind` (`consult`, `shift`), `booking_id` (consult only), `duty_shift_id` (shift only), `share_taka` >= 0, `clawed_back_taka` between 0 and the share, `base_taka` (the sum of what was given back as the rule), `earned_at`, `release_at` NULL, `released_at` NULL, `ended_at` NULL (the booking went to another doctor), `posted_entry_id`, `released_entry_id`. UNIQUE (booking_id) WHERE kind = `consult` AND ended_at IS NULL; UNIQUE (duty_shift_id, doctor_id). A trigger: the share never changes, claw-back and base only grow. Without this table nobody could say which bookings a doctor's balance is made of
-- NEW `money_differences`: `kind` (decision 41), `payment_id`, `refund_id`, `settlement_row_id`, `ledger_account_id` (one at least), `expected_paisa`, `found_paisa`, `found_at`, `last_seen_at`, `status` (`open`, `solved`, `gone`), `solved_by`, `solved_at`, `note` (10 characters or more when solved). One open row per kind and subject
+- NEW `doctor_earnings`: `doctor_id`, `kind` (`consult`, `shift`), `booking_id` (consult only), `duty_shift_id` (shift only), `share_taka` >= 0, `clawed_back_taka` between 0 and the share, `base_taka` (the running base of 20), `earned_at`, `release_at` NULL, `released_at` NULL, `ended_at` NULL (the booking went to another doctor), `posted_entry_id`, `released_entry_id`. UNIQUE (booking_id) WHERE kind = `consult` AND ended_at IS NULL; UNIQUE (duty_shift_id, doctor_id). A trigger: the share never changes, claw-back and base only grow. Without this table nobody could say which bookings a doctor's balance is made of
+- NEW `money_differences`: `kind` (decision 41), `payment_id`, `refund_id`, `wallet_payout_id` (added by 013020), `settlement_row_id`, `ledger_account_id` (one at least), `expected_paisa`, `found_paisa`, `found_at`, `last_seen_at`, `status` (`open`, `solved`, `gone`), `solved_by`, `solved_at`, `note` (10 characters or more when solved). One open row per kind and subject
 
 **`013020` holds, wallet money out (13b).**
-- NEW `wallet_payouts`: `user_id`, `amount_taka` > 0, `payment_id` NULL (back to this card; a trigger holds: never more than this payment has given to the wallet), `account_name`, `account_enc`, `account_last4`, `status` (`requested`, `approved`, `paid`, `refused`, `failed`), `pay_after`, two entry ids, `reference`
+- NEW `wallet_payouts`: `user_id`, `amount_taka` > 0, `payment_id` NULL (back to this card; a trigger holds: never more than this payment has given to the wallet), `account_name`, `account_enc`, `account_last4`, `status` (`requested`, `approved`, `initiated`, `paid`, `refused`, `failed`), `pay_after`, two entry ids, `reference`. With a `payment_id` it is a refund call to the bank and has what a refund has: `gateway_refund_no` (UNIQUE, needed before `initiated`, then frozen), `next_check_at`, `checks`; only the bank's answer or the panel leads from `initiated` to `paid` or `failed`
 - `payout_holds` (used by 13c): `doctor_id`, `reason` (`recovery_paired`, `by_hand`), `opened_at`, `opened_by` NULL, `lifted_at`, `lifted_by`, `lift_note`; one open row per doctor and reason
 - `payout_items` + `account_enc`, `account_last4`: copied when the batch is made, so a later change cannot redirect it. `returned_at`, `return_entry_id`: the bank sent a paid one back (40). (`doctors.payout_account_changed_at` is there already, `2026_12_12_000300` l.37; nobody writes it yet)
 
@@ -181,7 +181,7 @@ Every time is `timestampTz(..., 6)`, every function `CREATE OR REPLACE`, every C
 | # | Query | Index |
 |---|---|---|
 | Q1 | the payment of a `tran_id` | `payments_tran_id_unique` (is there) |
-| Q2 | payments and refunds to ask the bank about | NEW (next_check_at) WHERE next_check_at IS NOT NULL, on both tables |
+| Q2 | payments and refunds to ask the bank about | NEW (next_check_at) WHERE next_check_at IS NOT NULL, on both tables and on `wallet_payouts` |
 | Q3 | the open attempt of a basket | the new partial UNIQUE |
 | Q4 | the basket of a booking | `checkouts_purpose_index` (is there) |
 | Q5 | bookings that owe money | `bookings_refund_due_index` (WP-12, 012000) |
@@ -244,28 +244,28 @@ Nothing of this is measured yet. The builders measure each one on a filled datab
     - An unknown `tran_id` gets 200, a log line and no row, so nobody can fill our disk.
     - The diary keeps a fixed list of fields. The first six and last four digits of a card, the name of the card holder and the bank's address fields are thrown away before writing. The rest is stored encrypted: the payload becomes one field `sealed` in the jsonb.
 12. **`CheckPaymentJob` asks the bank, always and only here.** With `val_id` it asks the validation, else it asks by `tran_id`. It runs on the queue `critical`, unique per payment. If several tries come back for one number, one VALID try counts. A second VALID try with another `bank_tran_id` gets a payment row of its own with a number of ours, marked as unused money, and goes back (S5).
-    - **Until a payment is paid it is asked about**, also when it is `failed`, `cancelled` or `expired` here, because one number may have several tries: asked again after 2, 5, 15 and 60 minutes, then every hour for a day, then once a night for 7 days (NEW `payments.check_plan`). After a day an open one becomes `expired`. Each of them may still become `paid`.
+    - **Until a payment is paid it is asked about**, also when it is `failed`, `cancelled` or `expired` here, because one number may have several tries: asked again after 2, 5, 15 and 60 minutes, then every hour for a day, then once a night for 7 days (NEW `payments.check_plan`). After a day an open one becomes `expired`. Each of them may still become `paid`. A `closed` one is never asked about again; only another money of the bank (another `bank_tran_id`) gets a row of its own.
     - An answer that we cannot read, a wrong certificate, a 500: nothing changes, asked again.
 13. **`SettlePayment` is one transaction and decides everything.** Under the locks it reads again and goes down this table; the first line that fits counts:
 
 | # | What we see | What happens |
 |---|---|---|
-| S1 | the payment is `paid` or later, or the news says what already stands here | nothing |
+| S1 | the payment is `paid` or later, or `closed`, or the news says what already stands here | nothing |
 | S2 | the bank says failed, cancelled, expired, or UNATTEMPTED after the kept time; or it does not know the number after 15 minutes (NEW `payments.unknown_after_minutes`) | payment `failed`, `cancelled` or `expired`; dues and wallet part are let go (P4), the basket is `open` again; the patient may try again while the time runs |
 | S3 | another amount or currency than ours | `on_hold`, dues and wallet part let go, a difference on the list. No entry yet (15) |
 | S4 | risk 1 | `on_hold`, dues and wallet part let go, entry P5 (the bank has it, we owe it) (15) |
 | S5 | the basket is already paid | `paid`, unused, reason `paid_twice`, P5, goes back |
 | S6 | the basket is not what this payment was for: another sum to pay now, a due settled elsewhere, or let go and the wallet no longer holds its part | `paid`, unused, reason `basket_changed`, P5, goes back. `ConfirmBooking` is not asked |
 | S7 | `ConfirmBooking` says `confirmed` or `retaken` | the basket is `paid`, entries P2 and P3, dues `paid`, earning row. Another open attempt of the basket is closed. Was the wallet part let go before, P2 takes it from `2200` |
-| S8 | it says `too_late` or `cancelled_before` | `paid`, unused, with that reason, P5. The booking now carries the debt; decision 21 pays it back |
+| S8 | it says `too_late` or `cancelled_before` | `paid`, unused, with that reason, P5. The booking now carries the debt; decision 21 pays it back. A fee difference that comes too late (32) has no such booking: it goes back like S5 |
 | S9 | it says `already` | as S5 |
 
    - Why S6 stands before the question to the booking: a booking must never be confirmed by a basket that cannot be closed.
-   - S5, S6 and S9 write the refund row in the same transaction, so no worker that dies can lose it.
+   - **Every payment that becomes unused gets its refund row in the same transaction,** also a refused held one (15) and a fee difference (32). The only exception is a booking that now carries the debt.
    - In the lines S5 to S9 the money is recorded in every case. There is no way out of this method that forgets a payment the bank confirmed; a test walks through every line and adds up the ledger.
 14. **Late is normal.** The hold ends, the job of WP-12 frees the time, the basket becomes `expired` and lets go of wallet and dues. That is a listener after WP-12's transaction; `SweepMoneyJob` (every 5 minutes, Q15) finds what a dead worker left. The bank has no field to end its session, so the money may still come: S6, S7 or S8.
 15. **A payment that the bank calls risky confirms nothing.** The page says: "the bank wants us to look at this payment; your time is not kept; you hear from us within 24 hours, or all the money goes back". Finance releases it (then line S5 to S9, with `2210` in the place of `1100`) or refuses it (`held_refused`, goes back). Nobody decides in 24 hours (NEW `payments.held_hours`): refused by the system. A release above the threshold needs the second person.
-    - **A wrong amount or currency is another matter: no clock, no release.** "Refuse" first writes into `amount_taka` the whole taka that the bank confirmed, then P5 and the refund, both with that sum. Paisa and other currencies are given back in the bank's panel by two people, and the difference row closes with their note. A payment of which nothing is left in whole taka becomes `failed`.
+    - **A wrong amount or currency is another matter: no clock, no release.** "Refuse" first writes into `amount_taka` the whole taka that the bank confirmed, then P5 and the refund, both with that sum. Paisa and other currencies are given back in the bank's panel by two people, and the difference row closes with their note. A payment of which nothing is left in whole taka becomes `closed`.
 16. **We never cancel a paid payment and never delete one.** The database refuses both.
 
 ### The books
@@ -282,6 +282,7 @@ Nothing of this is measured yet. The builders measure each one on a filled datab
 | P6 | a late cancel (6 to 24 hours before), half of 500 back, to the card | 2100 doctor 200; 4110 revenue 50 | 2210 refunds owed 250 |
 | P6b | a complaint, all 500 back, "we alone" bear it (26): the doctor keeps the 400 | 4110 revenue 100; 5150 goodwill 400 | 2210 refunds owed 500 |
 | P6c | the same late cancel after a pass: price 600, share 480, paid 500, due 100 | 2100 doctor 240; 4110 revenue 60 | 1200 dues 100; 2210 refunds owed 200 |
+| P6d | `pass_through` (18), 500 + 100 charge, a complaint, 150 back, "we alone" | 4100 charge 100; 5150 goodwill 50 | 2210 refunds owed 150 |
 | P7 | the bank says the refund is done | 2210 refunds owed 250 | 1100 clearing 250 |
 | P8 | the same half into the wallet: one entry, done at once | 2100 doctor 200; 4110 revenue 50 | 2200 wallet 250 |
 | P9 | dearer doctor (600), difference kept as a due | 2100 first doctor 400; 1200 dues 100 | 2100 new doctor 480; 4110 revenue 20 |
@@ -298,15 +299,16 @@ Nothing of this is measured yet. The builders measure each one on a filled datab
 | P18 | wallet money is paid out: agreed, then sent | 2200 wallet; 2210 owed | 2210 owed; 1100 clearing (to the card) or 1000 bank (to an account) |
 | P19 | goodwill by hand | 5150 goodwill 200 | 2200 wallet 200 |
 
-   - The source of P1 and P4 is the payment, not the basket: each attempt puts aside once and gives back once (one entry per kind and source). A basket paid by the wallet alone (9) has no P1; its P2 takes from `2200` directly.
+   - **The source of each entry** (one entry per kind and source): P1, P4, P5 the payment (each attempt puts aside once and gives back once); P2, P3 the basket; P6, P6c, P8 of a debt the booking; a refund by hand an id made with the request, which all its rows carry as `cause_ref`, so two refunds by hand of one booking are two entries; P7 the refund row; P9, P9b, P10 the pass (`booking_interventions`); P11, P12 the due; P13, P16 the earning row; P14 the request, then the item; P15, P15b the item, before a batch the request; P17 the file; P18 the wallet payout; P19 an id made with the request, kept in the audit row.
+   - A basket paid by the wallet alone (9) has no P1; its P2 takes from `2200` directly.
    - **`2210` = all the money we still have to send back**, and exactly this list: `to_send_taka` of the live refunds, held payments with an entry, unused payments whose refund row is not written yet (S8), wallet payouts that are agreed. The number stands on the first finance page.
-   - **Our line** in P6 to P10 is the rest. It takes from `4110` only what this booking still leaves to us (what the patient has paid and owes for it, minus the doctor's part), then from `5150`. When it comes out the other way, `4110` gets it.
+   - **Our line** in P6 to P10 is the rest. It takes from `4110` only what this booking still leaves to us (what the patient has paid and owes for it, minus the doctor's part), then from `5150`. When it comes out the other way, `4110` gets it. "What it leaves to us" is read under the locks of the transaction that writes the entry, without a difference that is just being paid. With `pass_through` our line is `4100`, then `5150`.
    - The `1200` account is that of the login that owes (`patient_dues.payer_user_id`), whoever pays the next basket.
    - spec/02 books a refund in one entry when the bank says yes. Between our promise and that yes the books would show money as ours that is not. So two entries (CR-13-02).
    - A due inside a basket takes the cash first (P11), the consult takes the rest. With 550 from the wallet, 50 by card, a due of 100 and a fee of 500: P11 has 50 from `1100` and 50 from `2220`.
-18. **`pass_through`** (the patient pays the doctor through us, plus a charge): 1100 clearing 600 to 2100 doctor 500 and 4100 service charge 100, one entry, nothing passes through `4110`. Refunds take both back in the same part: half of 600 is 2100 doctor 250 and 4100 charge 50 to 2210 owed 300. A pass keeps the charge as it was paid, because the difference in `booking_interventions` is between the two fees: to 600 is 2100 first doctor 500 and 1200 dues 100 to 2100 new doctor 600; to 400 is 2100 first doctor 500 to 2100 new doctor 400 and 2200 wallet 100. P11 is the same in both models. Changing the setting touches new baskets only.
+18. **`pass_through`** (the patient pays the doctor through us, plus a charge): 1100 clearing 600 to 2100 doctor 500 and 4100 service charge 100, one entry, nothing passes through `4110`. Refunds take both back in the same part: half of 600 is 2100 doctor 250 and 4100 charge 50 to 2210 owed 300. A pass keeps the charge as it was paid, because the difference in `booking_interventions` is between the two fees: to 600 is 2100 first doctor 500 and 1200 dues 100 to 2100 new doctor 600; to 400 is 2100 first doctor 500 to 2100 new doctor 400 and 2200 wallet 100. P11 is the same in both models. Our line is `4100` here, never `4110` (P6d). Changing the setting touches new baskets only.
 19. **A doctor on duty is paid by the hour** (Question 1, default): an instant booking has no line P3, the whole fee is ours, and the hours are paid with P16. In this case the model is always `platform_collects`: at the time of paying there is no doctor yet to pass money to.
-20. **Rounding.** Our share is rounded half up, the doctor gets the rest (`Money::split`). Several refunds of one booking run on a base: the doctor's part of a refund = share x base so far / price, half up, minus what was taken before, never below 0. The base counts only what was given back "as the rule" at today's price, netted dues included; not `fee_difference`, not "we alone". The refund row shows its own base, the earning row holds the sum (a debt that is netted whole has no refund row). So three thirds make exactly one whole.
+20. **Rounding.** Our share is rounded half up, the doctor gets the rest (`Money::split`). Several refunds of one booking run on a base: the doctor's part of a refund = share x base so far / price, half up, minus what was taken before, never below 0. **A debt of a rule lifts the base to price x `refund_bp` and never lowers it. A refund by hand "as the rule" adds its amount. What was given or waived before does not make the base smaller.** Example: fee 500, share 400, 100 goodwill by hand, then the doctor does not come: 400 go back, the base is 500, the doctor keeps 0. `fee_difference` and "we alone" do not touch it. The refund row shows its own base, the earning row holds the running one (a debt that is netted whole has no refund row). So three thirds make exactly one whole.
 
 ### Money back
 
@@ -316,7 +318,7 @@ Nothing of this is measured yet. The builders measure each one on a filled datab
     - a refund that the bank refuses is tried again from the refund row, never from the booking;
     - **unused money (S5, S6, S8, a refused held payment) goes back in full:** the base is that payment's own amount, never the basket's (it holds 0). P5 has booked it already: the refund row points at `unused_entry_id` and nothing more is booked until P7;
     - nothing to give back (0 %, or a free booking): the stamp and no refund row. The doctor's part of the base is taken all the same, with the booking as the source of the entry;
-    - a due of this booking lies in a basket at the bank: the debt waits until that basket is closed.
+    - a due of this booking lies in a basket at the bank: the debt waits until that basket is closed, a day at most. The page of the booking says so: "your refund is counted as soon as your other payment is finished".
     - Approved by the system, no person. Exception: the office gave back more than the rule (`office_cancel`) and the sum is above the threshold: then it waits for a second person, and the stamp is written at the approval. If that person says no, the booking keeps the share of the rule, never less.
 22. **What comes back.** One sum for every case: the consult costs the patient price - (price x `refund_bp`, half up). What they have paid for it, minus what they got back already, plus what they still owe for it, may not be more. The rest goes back: **first the open due, then money.** So nobody gets back more than they paid, and refunds by hand and waived dues of before are counted.
     - "Paid for it" is asked over all baskets: the consult's own, the fee difference, and any basket in which a due of this booking was paid. The money goes back in the same way, basket by basket, each part to the login that paid it, from each basket the card part first.
@@ -327,7 +329,7 @@ Nothing of this is measured yet. The builders measure each one on a filled datab
     - The way it was paid means: cash first to the bank, then the wallet part to the wallet, at once.
     - A person who may not be booked for any more (removed, on the way to deletion) and every extra payment: always the way it was paid.
     - A setting of `original_method` or `wallet` takes the choice away; an extra payment still goes back to the card.
-24. **Sending.** `SendRefundJob` (and `SweepMoneyJob` for an approved one that nobody sent): first `gateway_refund_no` is stored and the row becomes `initiated`, then the bank is called. `success` books P7; `processing` is asked again after 6 hours and then daily; `failed` is decision 25.
+24. **Sending.** The jobs for sending, asking and sweeping know two tables: refunds, and wallet money that goes back to a card (29). `SendRefundJob` (and `SweepMoneyJob` for an approved one that nobody sent): first `gateway_refund_no` is stored and the row becomes `initiated`, then the bank is called. `success` books P7; `processing` is asked again after 6 hours and then daily; `failed` is decision 25.
     - **No answer:** the refund may or may not have been made. We never invent a second number and never send blindly again. We ask first. If the bank cannot say, the row stands on the list of differences with one action, **"the bank's panel says: arrived / not arrived"**: PIN, a note, always a second person. "Arrived" books P7, "not arrived" makes it `failed` with its follower. Only if step 0 shows that the bank takes one number twice without paying twice, `/again` may send the SAME number.
 25. **A refund that failed** gets a follower (`retry_of_id`) in the same transaction, so the debt never disappears. It carries the same amount and origin, the approver of the first one, and `to_send_taka`. The system tries 3 times (setting `refunds.retry_count`), a day apart, then finance sees it. From then on finance may send it again or, with the patient's yes noted, put it into the wallet (`2210` to `2200`). No third way in this package.
 26. **By hand** (AD-42): finance or admin, amount or all, reason word `complaint` or `admin`, a text of 10 characters or more, and who bears it: "as the rule" (the doctor's part comes back too) or "we alone" (P6b). It follows 22: the open due first, then money, basket by basket. **Before the consult is over only "we alone" is possible**, because a pass still moves the whole share to another doctor; a patient who wants all back cancels, or the office does.
@@ -341,7 +343,7 @@ Nothing of this is measured yet. The builders measure each one on a filled datab
 28. **It is a debt of ours, not income** (`2200`, liability, per login). It has no end date. The page shows balance, held part, movements with a plain word each. **No loading:** a wallet that people can load is money business, which may need a licence of Bangladesh Bank (Law). spec/02 row 16 stays unbuilt, and `wallet_topup` is refused by `StartPayment`.
 29. **The money can come out** (Question 2, default yes). Without it, an account with 40 taka in the wallet could never be deleted. The patient asks on the wallet page, with the PIN. Then, in this order:
     - open dues are paid from the wallet;
-    - money that came from a card or bKash goes back there, as long as the bank takes it: per payment at most what it has given to the wallet and not yet got back;
+    - money that came from a card or bKash goes back there, as long as the bank takes it: per payment at most what it has given to the wallet and not yet got back. That is a refund call: it runs as in 24, with a number stored before the call, no second number, asking again, and the panel with two people. Nothing moves back into the wallet while the bank has not answered;
     - only the rest, or what the bank refuses, goes to an account **in the payer's own name**: 48 hours (the setting of the doctors), a notice on every channel, two people always. Finance pays by hand and types the reference. A failed one puts the money back.
 30. **By hand** (`payments.balances.adjust`): up is goodwill (P19), down only to correct a mistake, never below zero, reason and second person as in 26. The patient sees the line and gets a notice.
 
@@ -364,11 +366,12 @@ Nothing of this is measured yet. The builders measure each one on a filled datab
 35. **What is on it:** our name and address (NEW `documents.issuer`), number, date, "for" with the word "health consultation" and the booking number, lines, how it was paid, total in digits and words, "not a VAT invoice (Mushak 6.3)", "test, no real money" while sample mode is on. **Not on it:** speciality, reason, form; the doctor's name only on the copy of the patient's own side, because a payer who left the family should not learn which doctor was seen.
 36. **The PDF is made once, by a worker, and stored** as a file with its hash; asked for again it is the same file. **First choice: a small Chromium container without internet** behind `Core\Documents\PdfMaker`, fed with our own page only. Reasons: it shows Bangla exactly as our pages do, and WP-17 needs the same for prescriptions.
     - The other way, mPDF (8.3.2 of 1 Dec 2026), needs no container and its documentation names Bengali among the scripts it can do. But its licence is GPL-2.0-only (packagist, read 24 Dec 2026), and this code goes to a client. Whether that is a problem is a lawyer's question; the container avoids it.
+    - **It lies encrypted with our own key.** The file store locks nothing (Garage answers 501 to bucket encryption, measured for plan-WP-16), and a receipt holds a name and money. So `Bucket::ClinicalDocs` changes to `Encryption::Envelope`, as for vault files, before the first paper is stored. `ObjectPath::invoice()` and `::prescription()` need no change: an envelope asks only for the file id, and both keys carry it. Nothing has been written to this bucket so far, so nothing has to be encrypted afterwards. WP-17 finds it done.
     - Step 0 prints 30 hard Bangla words with both and looks at memory on the server. If the container is too heavy, mPDF is the fallback and the lawyer is asked.
 
 ### The doctor's money (13c)
 
-37. **Earned, waiting, ready.** The share is written at the payment (`2100`). It is released (`2110`) when the consult is over (completed, or the patient did not come and the fee is kept, or a late cancel left a share; there the days count from the cancel) and `payouts.earnings_hold_days` (7) have passed, and no refund of this booking is open. Share minus what was taken back is released. A refund after the release takes from `2110`, which may go below zero; the next earnings fill it. The page says so in words.
+37. **Earned, waiting, ready.** The share is written at the payment (`2100`). It is released (`2110`) when the consult is over (`consults.ended_at` is set, or the patient did not come and the fee is kept, or a late cancel left a share; there the days count from the cancel) and `payouts.earnings_hold_days` (7) have passed since then, and the booking owes no debt that is not settled yet. **An end that is `unknown` (WP-16) holds the money until the office has decided.** A refund that only waits for the bank holds back nothing: the doctor's part of it has been taken already. Share minus what was taken back is released. A refund after the release takes from `2110`, which may go below zero; the next earnings fill it. The page says so in words.
     - Before WP-16 no consult ends, so only what a late cancel left is released. The job is built and tested with factories.
 38. **Withdrawal** (FR-PAY-10): the ready balance must reach `payouts.min_withdrawal_taka` (1,000), else 422 with "N taka more". Any amount up to the balance. One open request. Step-up PIN. Approval locks the `2110` row of the doctor, reads again, books P14. A request that is no longer covered goes back with a note. The doctor may take a request back until it is in a batch; was it approved, P15. Nobody decides on a request of their own side.
 39. **The account.** The doctor enters it (bank: name, bank, branch, number; or bKash / Nagad number), with PIN and a fresh second step. Stored encrypted, shown as the last four digits, the whole number only to finance on the page of a batch (access log row each time). The name of the account must be the doctor's name; finance compares when approving. **Every change:** a notice to the doctor on every channel we have, an audit row, and no payout for `payouts.bank_change_cooloff_hours` (48).
@@ -381,7 +384,7 @@ Nothing of this is measured yet. The builders measure each one on a filled datab
 
 ### Comparing with the bank
 
-41. **One list of differences, seven kinds:**
+41. **One list of differences, eight kinds:**
 
 | Word | Meaning | Usual end |
 |---|---|---|
@@ -389,13 +392,15 @@ Nothing of this is measured yet. The builders measure each one on a filled datab
 | `ours_only` | paid here, unknown at the bank or in the file | a person, at once |
 | `amount` | another amount or currency | the whole taka go back (15), the rest in the bank's panel |
 | `twice` | two paid tries on one number | a sign only: the second one has its own row and goes back (12) |
-| `refund_unknown` | sent, and nobody can say whether it arrived | look into the bank's panel |
-| `refund_amount` | the file has another refund than we do | a person |
+| `refund_unknown` | sent (a refund, or wallet money to a card), and nobody can say whether it arrived | look into the bank's panel |
+| `unused_waits` | unused money without a refund row for more than an hour | a programmer, at once |
+| `refund_amount` | the file has another refund than we do (refunds and wallet money to a card) | a person |
 | `ledger` | the balances and the lines do not agree (`BalanceAudit`), or a sum of decision 42 is wrong | a programmer, at once |
 
    A row closes with a note, or by itself when the next run finds both sides equal (`gone`). A row older than 2 days turns red on the first finance page.
-42. **Every night:** ask the bank about every payment of the last 7 days that is not paid here and every paid one of yesterday; ask about open refunds; run `BalanceAudit`; compare `2210` with its list (17), `2220` with the baskets at the bank, `1200` with the open dues, `2100` with the earning rows. The last four cost one query each and find a mistake of ours within a day. The result has a line on the health page, with the time of the last run.
+42. **Every night:** ask the bank about every payment of the last 7 days that is not paid here and every paid one of yesterday; ask about open refunds and wallet money on its way to a card; look for `unused_waits`; run `BalanceAudit`; compare `2210` with its list (17), `2220` with the baskets at the bank, `1200` with the open dues, `2100` with the earning rows. The last four cost one query each and find a mistake of ours within a day. The result has a line on the health page, with the time of the last run.
 43. **The bank's file** (AD-43): CSV or XLSX, at most 5 MB, read as data (no formula is ever run), the same file twice is refused by its hash. A map of columns is chosen; a file that does not fit shows the first wrong line and imports nothing. Rows stay in paisa. One entry per file (P17): the sum the bank paid, rounded half up; the fee is the rest. Paisa that are lost by rounding, less than one taka per file, stand on the import page.
+    - Until the accountant has named the balance with which the books start (A7), the money page says in one line: "The bank account may stand below zero here: the books do not know what was in it before they began."
     - spec/02 books each row alone. With paisa in each row that would drift from the bank account by up to half a taka per payment (CR-13-05).
     - A cell that begins with `=`, `+`, `-` or `@` gets a quote mark in every export of ours.
 
@@ -453,7 +458,7 @@ WP-12's order stays (person, login, slots, seat, booking, queue entry, consult).
 9. the baskets (`checkouts`), by id
 10. dues, by id
 11. payments, by id
-12. refunds, by id
+12. refunds, then wallet payouts, by id
 13. earning rows
 14. withdrawal request, then batch, then its items (the built `payout_items_guard` goes request, then batch, 000930 l.282 ff; the Action locks both before it touches an item)
 15. ledger balances. `LedgerPoster` takes them in the order of the account ids. One exception: whoever must read a doctor's ready balance before deciding locks that `2110` row first. No circle: `2120` is only ever reached with `2110` of the same doctor in hand
@@ -465,10 +470,11 @@ WP-12's order stays (person, login, slots, seat, booking, queue entry, consult).
 | `SettlePayment` | 1, 3, 5, 6, 7 (through `CheckoutPurpose::lock`), then 9, 10, 11, then S6 is judged, then `ConfirmBooking` (it takes rows we already hold), then 12, 13, 15 |
 | the hold ends (WP-12's job, then our listener or the sweep) | WP-12's transaction first; ours after it: 9, 10, 11, 15 |
 | `SettleBookingDebts` (all baskets in which this booking was paid) | 5, 9, 10, 11, 12, 13, 15 |
-| refund by hand: asked, approved, refused | 2 (the payer's row is written: the sum of 24 hours is read under it), 5, 9, 11, 12, 13, 15 |
-| refund sent, done, failed | 9, 11, 12, 15 |
+| refund by hand: asked, approved, refused | 2 (the payer's row is written: the sum of 24 hours is read under it), 5, 9, 10, 11, 12, 13, 15 |
+| refund sent, done, failed; wallet money to a card the same | 9, 11, 12, 15 |
 | waive a due | 10, 15 (a due that a basket holds is refused under this lock) |
-| wallet by hand, wallet money out | 2, 15 |
+| wallet by hand | 2, 15 |
+| wallet money out: asked, approved | 2, 9, 10, 11, 12, 15 |
 | `PassMoney::settle` | inside WP-19's transaction, which holds 1 to 7: 9, 10, 12, 13, 15 |
 | release of earnings | 5, 13, 15 |
 | approve a withdrawal; make, approve, mark a batch | 14, 15 (`2110` first) |
@@ -498,6 +504,7 @@ The built triggers go from the payment to its basket (`payments_guard` l.126, `p
 | M16 | wallet payout against wallet used in a basket | one |
 | M17 | a new tap against the answer to the old attempt | one buys; the other is closed or goes back |
 | M18 | the debt job against a basket that takes the due of this booking | netted, or in the basket; never both |
+| M19 | two workers send one wallet payout to a card | one call with one number |
 
 ## Routes: who may call each one (deny by default)
 
@@ -562,6 +569,7 @@ Web routes of patients carry the same middleware as in plan-WP-12. "PIN" = step-
 - `app/Modules/Booking/Support/BookingPurpose.php` (13a, the lead); `Defaults/PracticePayments.php` removed
 - `app/Modules/Doctors/Actions/ChangePayoutAccount.php` (13c)
 - `app/Core/Documents/PdfMaker.php` with its binding; `deploy/` + compose: the PDF container; `app/Core/Ledger/{ChartOfAccounts,EntryKind,LedgerPoster}.php` MODIFIED
+- `app/Core/Files/Bucket.php` MODIFIED: `ClinicalDocs` to `Envelope`, and the comment above `encryption()`, which says today that generated PDFs rely on bucket encryption; `app/Core/README.md` MODIFIED (same sentence); `tests/Unit/Core/Files/ObjectPathTest.php` l.61 MODIFIED. `ObjectPath.php` and `FileStore.php` stay as they are
 - `config/payments.php` (names of the environment variables only); `.env.example` MODIFIED (empty values)
 - `resources/js/pages/patient/payments/{pay,wait,index,show}.tsx`, `pages/patient/{wallet,dues}.tsx`, `pages/console/earnings/{index,account}.tsx`, `pages/admin/money/*.tsx`; `resources/js/kit/money/{price-lines,refund-track,amount}.tsx` with tests and gallery entries
 - `resources/js/types/payment-pages.d.ts`; words `lang/json/{payments,payment_errors,wallet,earnings,money_office,papers}/{bn,en}.json`
@@ -589,7 +597,7 @@ Web routes of patients carry the same middleware as in plan-WP-12. "PIN" = step-
 5. With K1: pay 20 minutes after the session was opened. Is there an end that the page does not name?
 6. With K1: how the report in the panel looks, if the sandbox has one.
 
-**1. 13a, lead alone:** migrations 013000 to 013015, the repairs G1 to G6 and M4 (each red first), `Postings` against the table of decision 17, `StartPayment`, `SettlePayment` with S1 to S9, `MoneyStoriesTest` from the first day, M1 to M8, M17, the practice bank page. After this step a booking can be paid and paid back in a test, without a single page.
+**1. 13a, lead alone:** migrations 013000 to 013015, the repairs G1 to G6 and M4 (each red first), `Postings` against the table of decision 17, `StartPayment`, `SettlePayment` with S1 to S9, `MoneyStoriesTest` from the first day, M1 to M8, M17, the practice bank page, `ClinicalDocs` to `Envelope`. After this step a booking can be paid and paid back in a test, without a single page.
 
 **2. 13a, side by side,** each in its own worktree with its own test database:
 
@@ -603,7 +611,7 @@ Web routes of patients carry the same middleware as in plan-WP-12. "PIN" = step-
 
 **3. Stitching, two browsers, verify, pull request** (lead). On the practice bank: pay, fail and pay again, close the browser and be paid all the same, late with the time free, late with the time gone, twice, risky, cancel to the card, cancel to the wallet, pay with the wallet. With K1 the first four again on the real sandbox. Bangla and phone width first.
 
-**4. 13b** (migration 013020): lead: `PassMoney` with M5, M10, M16, M18. Then F `wallet` (`dorodi_test_wp13b_f`): page, money out, by hand; G `dues` (`dorodi_test_wp13b_g`): page, pay, waive, `PassMoneyDesk` against factories.
+**4. 13b** (migration 013020): lead: `PassMoney` with M5, M10, M16, M18, M19. Then F `wallet` (`dorodi_test_wp13b_f`): page, money out, by hand; G `dues` (`dorodi_test_wp13b_g`): page, pay, waive, `PassMoneyDesk` against factories.
 
 **5. 13c** (migration 013025): lead: `ReleaseEarnings`, `DecideWithdrawal`, `MakeBatch`, the own-payout trigger, M11 to M14. Then H `doctor` (`dorodi_test_wp13c_h`): earnings, account, withdrawal, statement, duty hours; I `payouts` (`dorodi_test_wp13c_i`): decide, batch, items, holds; J `bank` (`dorodi_test_wp13c_j`): file, differences, ledger page.
 
@@ -617,16 +625,16 @@ Rules for every group: as in plan-WP-12 (red commit first, `slot.sh`, `Clock`, n
 |---|---|
 | Each new rule refuses one bad row and lets one good row through; G1 to G6 and M4 red on the old schema; up, down, up with rows | `PHP tests/Feature/Schema/Wp13SchemaTest.php` |
 | Every line P1 to P19: accounts, sums, second call refused | `PHP tests/Feature/Payments/PostingsTest.php` |
-| Random stories (pay, late, twice, wrong amount, two baskets, pass, due, cancel, by hand "alone" and "as the rule", wallet out, payout). After every step: entries balance; no account below zero but the three that may; per payment, basket and booking never more back than paid; the doctor's part between 0 and the share; `2210` = its list. At the end: no debt open, the books equal what the bank holds, and what the patient gave = what the consults cost - what they owe + the wallet | `PHP tests/Feature/Payments/MoneyStoriesTest.php` (seed printed; 200 stories in the daily run, 10,000 before each pull request) |
-| The same rules without a database, before a line of code: with each old rule alone (seed 20261224, 5,000 stories each) it breaks on every known mistake; with the new rules on 0 of 200,000 (seeds 20261224 to 20261233) | `python model.py` in `wp08-scratch/p13`; the output is `model.txt` |
-| The cases on which the old rules broke, by name: refund over two baskets; a due paid in another basket; share smaller than the due; "alone" then "as the rule"; netted, then the doctor's part; too late with a part from the wallet; wallet alone, then refunded; into the wallet instead, with a wallet part; failed, then valid; twice on one number; bank silent, then a new tap; wrong amount and 24 hours; approved and never sent; numbered and no answer; by hand before a pass; the offer over, then a tap | the same file, one case each |
+| Random stories (pay, late, twice, wrong amount, two baskets, pass, due, cancel, by hand "alone" and "as the rule", wallet out, payout). After every step: entries balance; no account below zero but the three that may; per payment, basket and booking never more back than paid; the doctor's part between 0 and the share, and 0 when a rule gave back 100 %; no booking takes from `4110` or `4100` what another one left there; `2210` = its list. The doctors have different shares, some bookings run with `pass_through`. At the end: no debt open, the books equal what the bank holds, and what the patient gave = what the consults cost - what they owe + the wallet | `PHP tests/Feature/Payments/MoneyStoriesTest.php` (seed printed; 200 stories in the daily run, 10,000 before each pull request) |
+| The same rules without a database, before a line of code: with each of the 26 old rules alone (seed 20261224, 5,000 stories each) it breaks; `OVER` and "what is left to us, read at the offer" only once in 5,000, so each of them has a named test. With the new rules 0 of 100,000 (seeds 20261224 to 20261233, 10,000 each, about a minute). **It does not play:** two transactions at once, more than one login (the due of one parent paid by the other), two people, how long we ask the bank, papers, duty hours, a real database | `python model.py` in `wp08-scratch/p13`; the output is `model.txt` |
+| The cases on which the old rules broke, by name: refund over two baskets; a due paid in another basket; share smaller than the due; "alone" then "as the rule"; netted, then the doctor's part; too late with a part from the wallet; wallet alone, then refunded; into the wallet instead, with a wallet part; failed, then valid; twice on one number; bank silent, then a new tap; wrong amount and 24 hours; approved and never sent; numbered and no answer; by hand before a pass; the offer over, then a tap; goodwill, then 100 % by a rule; a due waived, then 100 %; by hand "as the rule", then a rule; lost answer of wallet money to a card; a fee difference too late; a held payment refused; 50 paisa, closed, asked again; `pass_through` and "we alone"; a pass between doctors with different shares | the same file, one case each |
 | The worker dies after each commit; the sweep ends every story | `PHP tests/Feature/Payments/KilledWorkerTest.php` |
-| M1 to M18 | `PHP tests/Feature/Schema/Concurrency/Wp13MoneyRaceTest.php` |
+| M1 to M19 | `PHP tests/Feature/Schema/Concurrency/Wp13MoneyRaceTest.php` |
 | Start and settle: S1 to S9, each twice and out of order | `PHP tests/Feature/Payments/Settle` |
 | The bank's client against stored answers: each state, broken JSON, 500, no answer, false certificate; exact fields sent | `PHP tests/Feature/Payments/Gateway` |
 | No row is locked while the bank is asked | `PHP tests/Feature/Payments/NoCallInTransactionTest.php` |
 | Refunds: base, parts, cash before wallet, three thirds, unknown answer, retry, by hand, second person; cancel, settle, pay | `PHP tests/Feature/Payments/Refunds` |
-| Numbers and papers | `PHP tests/Feature/Payments/Papers` |
+| Numbers and papers. The stored bytes of a receipt do not begin with `%PDF` and hold no readable name; the download gives the same PDF, byte for byte | `PHP tests/Feature/Payments/Papers tests/Unit/Core/Files/ObjectPathTest.php` |
 | Wallet, dues, pass | `PHP tests/Feature/Payments/Wallet tests/Feature/Payments/Dues` |
 | Earnings, withdrawal, account, batch, holds, hours | `PHP tests/Feature/Payments/Payouts` |
 | File, differences, nightly sums | `PHP tests/Feature/Payments/Bank` |
@@ -645,8 +653,8 @@ Existing tests that change, by the lead, each with its reason: the pinned lists 
 ## Rollback
 
 - **First step is always the switch:** `PAYMENTS_GATEWAY=off`. New payments stop; notices, checks and refunds go on. Nobody's money is stuck by going back.
-- **Code goes back, money rows stay.** The old code (WP-12 with its practice door) ignores the new tables and columns. What it would not understand: `on_hold`, `netted`, the new reason words. It only shows them.
-- **A migration goes back only while its new words are unused.** `down()` of 013005, 013010 and 013000 looks for `on_hold`, netted dues, new reasons, new kinds of entries, a debt with rows in several baskets, baskets with more refunds into the wallet than wallet used, late payments refunded into the wallet, and `1000-bank` below zero. It stops with the counts (tried, `down.sql`). It never deletes or rewrites a money row. With real rows the way is forward: a repair.
+- **Code goes back, money rows stay.** The old code (WP-12 with its practice door) ignores the new tables and columns. What it would not understand: `on_hold`, `closed`, `netted`, the new reason words. It only shows them.
+- **A migration goes back only while its new words are unused.** `down()` of 013000 to 013020 first counts what the old rules would refuse or misread: payments on hold or closed, payments of the practice bank, netted dues, debts with rows in several baskets, baskets with more refunds into the wallet than wallet used, late payments refunded into the wallet, new reasons, new kinds of entries, wallet payouts, `1000-bank` below zero. It stops with the counts and changes nothing. A database on which the practice bank was used goes back only by being made new. Tried as one real migration with `migrate:rollback`; afterwards the schema was compared with the built one, object by object (7,718 columns, rules, indexes, triggers and functions, 0 different). It never deletes or rewrites a money row. With real rows the way is forward: a repair.
 - **After a restore of a backup** the nightly comparison asks the bank for the last 7 days; for an older gap the same job is started with a date. A payment that the bank has and the restored database lost shows as `bank_only`. The restore drill (WP-26) must include this step.
 - Papers and numbers are never taken back. A wrong receipt is answered with a credit note.
 
@@ -683,6 +691,7 @@ I am not an accountant or a lawyer. This list says what was read, where and when
 - A4. Must tax be held back when we pay a doctor, per share or per hour? Today nothing is held back; a line for it fits between P14's two steps.
 - A5. The fee of SSLCommerz that is lost on a refund: our cost, as booked?
 - A6. What must stand on a receipt (BIN, address, words)?
+- A7. With which balance do the books start (bank account, on which day)? After that opening entry `1000-bank` need not stand below zero any more, and G6 can go again.
 
 **For the lawyer**
 
@@ -703,6 +712,7 @@ I am not an accountant or a lawyer. This list says what was read, where and when
 | Share of an instant consult | spec/02 rule 4: split at the payment | no doctor is known then; shifts are paid by the hour (spec/02 l.464) | no share (Question 1) |
 | `late_after_hold` | spec/01 l.295: also when the time was free again | built guard: outside the basket only | the built one |
 | Fee difference paid apart | spec/02 l.857: refunded with its parent | built: one live row per cause | one row per basket (G5) |
+| How receipts are locked | spec/01 l.350: bucket encryption | the file store has none | our own envelope (36) |
 | Credit note | spec/02: for every refund | money that bought nothing never had a receipt | only for paid baskets (34) |
 | Notice of the bank | spec/05 3.1: store the raw notice | no card data, no names we do not need | a fixed list, encrypted (11) |
 | Way back from the bank | spec/05 l.329: GET | the bank sends a POST | both (10) |
@@ -712,14 +722,15 @@ I am not an accountant or a lawyer. This list says what was read, where and when
 
 ## Spec changes this plan carries
 
-CR-13-01 four accounts and nine kinds of entries; `1000-bank` may stand below zero (G6). CR-13-02 a refund is two entries. CR-13-03 `on_hold`, reasons for unused money. CR-13-04 `doctor_earnings`, `money_approvals`, `money_differences`, `wallet_payouts`, `payout_holds`, `refund_requests`. CR-13-05 one entry per bank file. CR-13-06 a refund names the origin of its money (G1), one debt may have a row per basket (G5), the settle check of dues (G2), a late payment into the wallet after a failed try (G4). CR-13-07 dues are netted, `owed_taka` counts. CR-13-08 no wallet top-up. CR-13-09 three permissions, ten settings. CR-13-10 issued papers are frozen. CR-13-11 a second person looks at the sum of 24 hours. CR-13-12 no share for duty doctors (with Question 1).
+CR-13-01 four accounts and nine kinds of entries; `1000-bank` may stand below zero (G6). CR-13-02 a refund is two entries. CR-13-03 `on_hold`, `closed`, reasons for unused money. CR-13-04 `doctor_earnings`, `money_approvals`, `money_differences`, `wallet_payouts`, `payout_holds`, `refund_requests`. CR-13-05 one entry per bank file. CR-13-06 a refund names the origin of its money (G1), one debt may have a row per basket (G5), the settle check of dues (G2), a late payment into the wallet after a failed try (G4). CR-13-07 dues are netted, `owed_taka` counts. CR-13-08 no wallet top-up. CR-13-09 three permissions, ten settings. CR-13-10 issued papers are frozen. CR-13-11 a second person looks at the sum of 24 hours. CR-13-12 no share for duty doctors (with Question 1). CR-13-13 `clinical-docs` gets the envelope encryption (spec/01 l.350, spec/03 l.534).
 
 ## Interfaces: what the next packages may rely on
 
 - **WP-12:** `GatewayDoor` binds `PaymentDoor`. It is open when a danger list is published (kept from WP-12) and the gateway is bound. We read `refund_to` and never write it. `refund_settled_at` is ours alone.
 - **WP-14:** put discounts between the lines of `PriceLines`; the columns of the basket are there. Extend P2 and P6 in `Postings` with `5100`, `5105`, `5130` and the token book; the fraction of a refund stands on the refund row. A coupon or token must be put aside like the wallet (decision 8).
 - **WP-15:** the events `CheckoutPaid`, `RefundDecided`, `RefundDone`, `MoneyNeedsYou`; ids and sums only.
-- **WP-16:** `RefundDoor::owe(bookingId, basisPoints, reason)` for "not enough service"; it writes the debt on the booking and nothing else. The end of the consult sets `consults.closed_at`; the release counts from there.
+- **WP-16:** `RefundDoor::owe(bookingId, basisPoints, reason)` is the only way for "not enough service" and "no consent"; the door writes the debt on the booking, WP-16 writes no `refund_bp` itself. The end of the call writes `consults.ended_at`; the release counts from there, not from `closed_at`, which only WP-17 writes. An end that is `unknown` holds the money until the office has decided.
+- **WP-17:** `Bucket::ClinicalDocs` is `Envelope` already (36); prescriptions need nothing more.
 - **WP-19:** `PassMoney::offer / settle / credit / lapse` (32), inside your transaction and in our lock order. DC-23 is built here.
 - **WP-20, WP-22:** implement `CheckoutPurpose`, add your purpose to `StartPayment`'s list and your lines to P2. Partner shares need `2300`.
 - **WP-24:** reads `doctor_earnings`, `money_differences`, `payout_runs`; never the ledger lines directly, `Postings` has readers.
@@ -743,7 +754,7 @@ It is free, it is a test shop, and no paper of the company is needed for the tes
 Three. Each has an answer we use if you say "default".
 
 1. **How is a duty doctor paid for "a doctor now"?** You have settings for the pay per hour (400, 600 and 300 taka) and a setting for our share of a fee. Nobody has said yet whether both count for the same work.
-   - (a) By the hour only. The fee of the patient is ours.
+   - (a) By the hour only. The fee of the patient is ours. If a patient leaves the line and gets half back, the other half is ours too.
    - (b) A share of each patient's fee, no pay per hour.
    - (c) Both.
    - **Default: (a).** With (b) nobody wants the quiet night shift; with (c) we pay twice for one patient. If you want (b) or (c), tell us before the build starts: the books get one more account.
@@ -756,7 +767,7 @@ Three. Each has an answer we use if you say "default".
 
 **Told to you. Say no if you disagree:**
 
-- T1. The doctor keeps a part of a late cancel: with 6 to 24 hours to go half goes back to the patient, and of the other half the doctor gets 80 %, we get 20 %. In the last 6 hours nothing goes back (your answer in WP-12), and the doctor keeps the whole share, as when the patient does not come. It follows from spec/02, rows 7 and 8.
+- T1. The doctor keeps a part of a late cancel: with 6 to 24 hours to go half goes back to the patient, and of the other half the doctor gets 80 % as set today, we get 20 %. In the last 6 hours nothing goes back (your answer in WP-12), and the doctor keeps the whole share, as when the patient does not come. It follows from spec/02, rows 7 and 8.
 - T2. A patient who does not come pays all, and the doctor gets their share (your setting `noshow.patient_fee_kept_bp`).
 - T3. What SSLCommerz keeps for a payment we lose when we pay back. Your setting says so (`payments.gateway_fee_on_refund`).
 - T4. At least two people must have the finance or admin right, or no payout can be approved.
@@ -768,6 +779,7 @@ Three. Each has an answer we use if you say "default".
 - T10. If the bank says that another amount came than we asked for, there is no consult for it and nobody waits for a clock: a person gives back exactly what came.
 - T11. After a pass to a much dearer doctor a late cancel can leave a debt. Example: the first fee was 200 and is paid, the new one is 1,000, 800 are owed. A late cancel costs half, 500. The patient has paid 200, so 300 stay owed. You can waive it.
 - T12. Before the consult is over a refund by hand is always our own cost. The doctor's part is touched only by a rule or after the consult.
+- T13. If we gave a patient something back for a complaint, it is counted when they cancel later. Example: 500 paid, 100 given back, a late cancel costs 250, so 150 more go back. Goodwill that should stay on top goes into the wallet.
 
 ## Gate
 
@@ -819,3 +831,26 @@ Before real money (not before the build):
 | L10 | READ COMMITTED is named | What breaks as we grow |
 
 **Not in the review, found while folding:** G6 (our bank account may not go below zero, tried on the database). Found by the model: our part of a refund may ask more from `4110` than the booking left there (17); a refund by hand "as the rule" before a pass breaks the first doctor's share (26); a basket whose offer is over could still be paid from the wallet (32; rare, 2 of 120,000 stories).
+
+## Review R2 (24 Dec 2026): what was done
+
+| Finding | Done | Where |
+|---|---|---|
+| H1 the word "base" | a rule lifts the base to price x `refund_bp`, never lowers it; by hand adds. New question in the model: 100 % leaves the doctor 0 | 20, `base_taka` |
+| H2 wallet money to the card | number before the call, `initiated`, asking, panel; jobs and differences know both tables; M19 | 013020, 24, 29, 41, 42, Lock order |
+| H3 unused money without a row | the row is written in the same transaction, one exception; `unused_waits` after an hour | 13, S8, 41, 42 |
+| M1 the refused payment comes back | end state `closed` | 013005, 12, S1, 15 |
+| M2 the CHECK and the reason | the CHECK does not look at the reason; reason and confirmed sum never change. The hole was seen on the first draft, then closed. **Stricter than asked:** a normal payment must be equal, not only covered | 013005 |
+| M3 `pass_through` | our line is `4100`, then `5150`; P6d; played by the model | 17, 18 |
+| M4 when it is read | under the locks of the entry; different shares in the model | 17 |
+| M5 what the model shows | two new checks of the state find `DUE` and `OVER`; what it does not play is written down | Proof |
+| M6 goodwill and a later cancel | T13 | Told to you |
+| L1 sources | named for every entry | 17 |
+| L2 dues in the lock line | done | Lock order |
+| L3 watcher of `1000-bank` | A7, one line on the money page | 43, For the accountant |
+| L4 way back | practice bank, reasons, kinds, wallet payouts are counted; real rollback tried | Rollback |
+| L5 a refund that waits | holds back nothing | 37 |
+| L6 a debt that waits a day | a sentence on the page | 21 |
+| L7 flags `odd` and `alone` | out of the checks | `model.py` |
+
+**Also folded in, from the review of plan-WP-16:** the release counts from `consults.ended_at`, an `unknown` end holds the money (37, Interfaces); `ClinicalDocs` gets our own encryption before the first paper (36, Files).
