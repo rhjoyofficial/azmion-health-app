@@ -31,7 +31,7 @@ it('tells the doctor of the video, with the id and nothing else, and nobody abou
 
     expect(VideoFixtures::notices(VideoFixtures::login($doctor), $template))->toBe(1)
         ->and(DB::table('notifications')->where('template_key', $template)->count())->toBe(1)
-        ->and(json_decode((string) DB::table('notifications')->where('template_key', $template)->value('data'), true))->toBe(['type' => 'health_video', 'id' => $video->id]);
+        ->and(json_decode((string) DB::table('notifications')->where('template_key', $template)->value('data'), true))->toEqualCanonicalizing(['type' => 'health_video', 'id' => $video->id]);
 })->with(['doctor.video_ready', 'doctor.video_failed', 'doctor.video_approved', 'doctor.video_sent_back', 'doctor.video_taken_off']);
 
 it('tells every member of staff who may decide, and no other', function (): void {

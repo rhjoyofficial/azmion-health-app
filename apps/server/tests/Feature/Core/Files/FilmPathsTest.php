@@ -7,6 +7,7 @@ use App\Core\Files\FileStore;
 use App\Core\Files\Models\StoredFile;
 use App\Core\Files\ObjectPath;
 use App\Core\Time\TestClock;
+use App\Modules\Accounts\Models\Person;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -26,7 +27,7 @@ beforeEach(function (): void {
     $this->files = app(FileStore::class);
     foreach (['yes' => true, 'no' => false, 'truthy' => 1] as $name => $answer) {
         Route::get("/_kit/private/{$name}/{file}", fn (Request $request, string $file) => app(FileStore::class)
-            ->servePrivate(StoredFile::query()->findOrFail($file), fn (StoredFile $stored): mixed => $answer));
+            ->servePrivate($request, StoredFile::query()->findOrFail($file), fn (StoredFile $stored): mixed => $answer));
     }
 });
 
@@ -67,7 +68,7 @@ it('never sends a health file, a film or a deleted file this way', function (Obj
 
     $this->get("/_kit/private/yes/{$file->id}")->assertNotFound();
 })->with([
-    'a file of a person' => fn (): array => [ObjectPath::vault((string) Str::uuid7()), 'text/vtt'],
+    'a file of a person' => fn (): array => [ObjectPath::vault(Person::factory()->create()->id), 'text/vtt'],
     'an original film' => fn (): array => [ObjectPath::healthVideoSource((string) Str::uuid()), 'video/mp4'],
     'a piece' => fn (): array => [ObjectPath::healthVideoPiece((string) Str::uuid7(), 1), 'application/octet-stream'],
 ]);

@@ -58,7 +58,7 @@ it('lets a suspended doctor look and take off, but not change or send', function
 
 it('knows no videos of a doctor who has left, or was never approved', function (string $status): void {
     DB::statement('ALTER TABLE doctors DISABLE TRIGGER USER');
-    DB::table('doctors')->where('id', $this->doctor->id)->update(['status' => $status, 'is_bookable' => false]);
+    DB::table('doctors')->where('id', $this->doctor->id)->update(['status' => $status, 'is_bookable' => false, 'submitted_at' => now()]);
     DB::statement('ALTER TABLE doctors ENABLE TRIGGER USER');
 
     expect(videoPolicyMay($this->own, $this->video))->toBe([])
@@ -77,10 +77,8 @@ it('gives each member of staff what the role has', function (string $role, array
     'operations' => ['OPS', [], []],
 ]);
 
-it('gives nothing to a doctor who holds a staff role on the same login', function (): void {
-    UserRole::factory()->code('ML')->create(['user_id' => $this->own->id]);
-
-    expect(array_intersect(videoPolicyMay($this->own->refresh(), $this->video), ['view', 'moderate', 'decide']))->toBe([]);
+it('meets no doctor who holds a staff role on the same login: the database refuses the role', function (): void {
+    schemaRefuses(fn () => UserRole::factory()->code('ML')->create(['user_id' => $this->own->id]), 'role ML needs a staff account');
 });
 
 it('finds a video for whoever may have it, and is not there for everybody else', function (): void {

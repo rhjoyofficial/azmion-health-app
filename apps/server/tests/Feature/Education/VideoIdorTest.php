@@ -102,7 +102,7 @@ it('lets no patient, no guest and nobody of the other surface in', function (): 
     $video = VideoFixtures::video(VideoFixtures::doctor(), 'ready');
     VideoFixtures::send('GET', "/console/videos/{$video->id}")->assertUnauthorized();
 
-    test()->actingAs($patient = FactorsFixtures::user(['PAT']))->withSession(FlowsFixtures::webSession($patient, Surface::App));
+    test()->actingAs($patient = FactorsFixtures::user(['PAT']))->withSession(FlowsFixtures::webSession($patient, Surface::PatientWeb));
     foreach (['/console/videos', '/admin/videos'] as $address) {
         expect(VideoFixtures::send('GET', $address)->getStatusCode())->toBeGreaterThanOrEqual(400);
     }
