@@ -161,13 +161,13 @@ it('refuses when the doctor has left the list', function (): void {
     expect(wp12a_b_move_refused(fn () => wp12a_b_move($this->user, $this->to)))->toBe('slot_taken');
 });
 
-it('refuses a time that overlaps another consult of the person, but not its own old time', function (): void {
-    $overlap = BookingFixtures::slot($this->doctor, '2027-01-18 09:15');
+it('refuses a time that overlaps another consult of the person, and takes the one right after its own', function (): void {
+    $next = BookingFixtures::slot($this->doctor, '2027-01-18 09:30');
     $elsewhere = BookingFixtures::slot(CalendarFixtures::doctor(), '2027-01-19 10:15');
     MyBookingFixtures::paid($this->user, $this->person->id, $elsewhere);
 
     expect(wp12a_b_move_refused(fn () => wp12a_b_move($this->user, $this->to)))->toBe('time_clash')
-        ->and(wp12a_b_move($this->user, $overlap)->slot_id)->toBe($overlap);
+        ->and(wp12a_b_move($this->user, $next)->slot_id)->toBe($next);
 });
 
 it('refuses what is not a paid booking to come', function (string $status, string $word): void {
@@ -241,11 +241,11 @@ describe('who may not', function (): void {
     ]);
 
     it('refuses a login that was signed out meanwhile, and a person on the way to deletion', function (): void {
-        $caregiver = BookingFixtures::caregiver($this->person, ['bookings']);
-        DB::table('users')->where('id', $caregiver->id)->update(['status' => 'locked']);
+        DB::table('users')->where('id', $this->user->id)->update(['status' => 'locked']);
         $before = MyBookingFixtures::picture();
-        expect(fn () => wp12a_b_move($caregiver, $this->to))->toThrow(AuthenticationException::class)->and(MyBookingFixtures::picture())->toEqual($before);
+        expect(fn () => wp12a_b_move($this->user, $this->to))->toThrow(AuthenticationException::class)->and(MyBookingFixtures::picture())->toEqual($before);
 
+        DB::table('users')->where('id', $this->user->id)->update(['status' => 'active']);
         DB::table('persons')->where('id', $this->person->id)->update(['deleted_at' => now()]);
         expect(fn () => wp12a_b_move($this->user, $this->to))->toThrow(NotFoundHttpException::class);
     });

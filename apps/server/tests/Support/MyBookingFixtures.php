@@ -13,6 +13,7 @@ use App\Modules\Booking\Actions\Booking\ConfirmBooking;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Support\CancelBy;
 use App\Modules\Booking\Support\PaidBy;
+use App\Modules\Foundation\Models\UserRole;
 use Illuminate\Support\Facades\DB;
 
 /** Bookings that are paid, for the tests of WP-12a group B: list, page, move, cancel and "the doctor cannot come". */
@@ -86,5 +87,15 @@ final class MyBookingFixtures
         app()->forgetScopedInstances();
 
         return $reader;
+    }
+
+    /** The headers of the app of a doctor. @return array<string, string> */
+    public static function doctorApp(User $login): array
+    {
+        if (DB::table('user_roles')->where('user_id', $login->id)->doesntExist()) {
+            UserRole::factory()->code('DOC')->create(['user_id' => $login->id]);
+        }
+
+        return ['Authorization' => 'Bearer '.FlowsFixtures::bareToken($login, ['app:doctor']), 'Accept-Language' => 'en'];
     }
 }

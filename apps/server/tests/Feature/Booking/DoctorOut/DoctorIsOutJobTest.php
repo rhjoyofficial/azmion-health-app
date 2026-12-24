@@ -185,7 +185,7 @@ it('looks at once when the Doctors module says that times cannot be kept', funct
 
 it('tells the caregiver of today, and nobody whose access has ended or from whom it is hidden', function (): void {
     [$now, $ended, $hidden] = [BookingFixtures::caregiver($this->person, ['bookings']), BookingFixtures::caregiver($this->person, ['bookings']), BookingFixtures::caregiver($this->person, ['bookings'])];
-    DB::table('access_grants')->where('grantee_id', $ended->id)->update(['revoked_at' => now(), 'revoked_by' => $this->user->id]);
+    DB::table('access_grants')->where('grantee_id', $ended->id)->update(['revoked_at' => now()]);
     MyBookingFixtures::hide($this->booking, $hidden);
     wp12a_b_leave();
     wp12a_b_look();

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Time\TestClock;
 use App\Models\User;
+use App\Modules\Booking\Actions\Booking\BookConsult;
 use App\Modules\Booking\Actions\Booking\CancelBooking;
 use App\Modules\Booking\Actions\Booking\ConfirmBooking;
 use App\Modules\Booking\Actions\Booking\MoveBooking;
@@ -111,6 +112,7 @@ it('counts a double press of cancel, and of move, once', function (string $level
 it('two people cancel at one moment: one debt, and the second hears that the page is old', function (string $level): void {
     $caregiver = $this->pair->committed(function (): User {
         $caregiver = User::factory()->create();
+
         // The right to act is not what is raced: the office stands in for the second person.
         return $caregiver;
     });
@@ -153,7 +155,7 @@ it('a move and another patient want one time: one gets it, the other keeps what 
     $book = function () use ($other, $otherId, $order): string {
         app()->forgetScopedInstances();
 
-        return app(App\Modules\Booking\Actions\Booking\BookConsult::class)->handle($other, $otherId, $order)->status;
+        return app(BookConsult::class)->handle($other, $otherId, $order)->status;
     };
 
     $answer = $moveFirst ? $this->pair->raceThenAgain($level, $move, $book) : $this->pair->raceThenAgain($level, $book, $move);

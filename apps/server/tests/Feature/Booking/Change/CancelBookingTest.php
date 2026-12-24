@@ -16,6 +16,7 @@ use App\Modules\Booking\Support\BookingNotices;
 use App\Modules\Booking\Support\BookingProblem;
 use App\Modules\Booking\Support\CancelBy;
 use App\Modules\Booking\Support\PaidBy;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -249,7 +250,7 @@ describe('when it is refused', function (): void {
         'a caregiver without the scope' => [fn (object $test): User => BookingFixtures::caregiver($test->person, ['payments', 'act_for'])],
         'a caregiver whose access has ended' => [function (object $test): User {
             $caregiver = BookingFixtures::caregiver($test->person, ['bookings']);
-            DB::table('access_grants')->where('grantee_id', $caregiver->id)->update(['revoked_at' => now(), 'revoked_by' => $test->user->id]);
+            DB::table('access_grants')->where('grantee_id', $caregiver->id)->update(['revoked_at' => now()]);
 
             return $caregiver;
         }],
@@ -262,6 +263,19 @@ describe('when it is refused', function (): void {
     ]);
 });
 
+it('cancels nothing in the name of a login that was locked or signed out meanwhile', function (string $who): void {
+    $login = $who === 'the office' ? AccessFixtures::staff() : $this->user;
+    $by = $who === 'the office'
+        ? CancelBy::office($login, false, 10000, 'The patient asked by phone', MyBookingFixtures::version($this->booking->id))
+        : CancelBy::side($login, 10000, null, MyBookingFixtures::version($this->booking->id));
+    DB::table('users')->where('id', $login->id)->update(['status' => 'locked']);
+    $before = MyBookingFixtures::picture();
+    app()->forgetScopedInstances();
+
+    expect(fn () => app(CancelBooking::class)->handle($this->booking->id, $by))->toThrow(AuthenticationException::class)
+        ->and(MyBookingFixtures::picture())->toEqual($before);
+})->with(['the patient', 'the office']);
+
 describe('the office', function (): void {
     it('gives what the rule gives now, or everything, and keeps its reason to itself', function (bool $all, ?int $shown, int $bp): void {
         $this->clock->set($this->start->subHours(10));
@@ -271,7 +285,8 @@ describe('the office', function (): void {
             ->and($done->cancel_reason)->toBe('The patient asked by phone')
             ->and(AccessFixtures::notices($this->user, BookingNotices::CANCELLED))->toBe(1)
             ->and(DB::table('booking_status_history')->where('to_status', 'cancelled')->value('reason'))->toBe('office_cancel')
-            ->and(json_encode(DB::table('audit_logs')->where('action', 'booking.cancelled')->get()))->not->toContain('asked by phone');
+            // The log keeps a hash of the words, never the words.
+            ->and(implode(' ', (array) DB::table('audit_logs')->where('action', 'booking.cancelled')->sole(['before', 'after', 'reason'])))->toContain('"cancel_reason":')->not->toContain('asked by phone');
     })->with(['the rule' => [false, 5000, 5000], 'everything' => [true, null, 10000]]);
 
     it('may end a consult that has begun and that nobody closed', function (): void {
