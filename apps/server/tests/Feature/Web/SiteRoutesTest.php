@@ -56,6 +56,9 @@ const SITE_ROUTES = [
     'public.brand.logo' => ['brand/logo/{file}', [SiteRobotsHeader::class, 'throttle:media']],
     'public.video.play' => ['media/videos/{file}', [SiteRobotsHeader::class, SignedPlayAddress::class, 'throttle:site_video']],
     'public.video.cover' => ['media/video-covers/{video}/{width}', [SiteRobotsHeader::class, 'throttle:media']],
+    // The photo of a listed doctor (plan-WP-11 decision 18).
+    'doctors.photo' => ['doctor-media/{file}', [SiteRobotsHeader::class, 'throttle:media']],
+    'doctors.photo.small' => ['doctor-media/{file}/small', [SiteRobotsHeader::class, 'throttle:media']],
 ];
 
 /** The name (or address) of the route that answers GET $path: 'none' for no route, '405' for one that takes another method. */

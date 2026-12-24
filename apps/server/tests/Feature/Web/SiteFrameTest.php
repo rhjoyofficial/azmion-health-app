@@ -157,16 +157,15 @@ it('reads the menu in three queries, two while videos are switched off, and the 
 
 it('links the buttons of other work packages once their routes exist', function (): void {
     expect(SiteLinks::seeDoctorNow())->toBeNull()
-        ->and(SiteLinks::doctorSignUp())->toBeNull()
+        // The sign-up of doctors is there since WP-11.
+        ->and(SiteLinks::doctorSignUp())->toBe('/console/sign-up')
         ->and(SiteLinks::book(SiteFixtures::DOCTOR))->toBe('/app');
 
     Route::get('/app/instant', fn (): string => '')->name(SiteLinks::INSTANT_ROUTE);
     Route::get('/app/book/{doctor}', fn (): string => '')->name(SiteLinks::BOOK_ROUTE);
-    Route::get('/console/sign-up', fn (): string => '')->name(SiteLinks::DOCTOR_SIGN_UP_ROUTE);
     Route::getRoutes()->refreshNameLookups();
 
     expect(SiteLinks::seeDoctorNow())->toBe('/app/instant')
-        ->and(SiteLinks::doctorSignUp())->toBe('/console/sign-up')
         ->and(SiteLinks::book(SiteFixtures::DOCTOR))->toBe('/app/book/'.SiteFixtures::DOCTOR);
 });
 
