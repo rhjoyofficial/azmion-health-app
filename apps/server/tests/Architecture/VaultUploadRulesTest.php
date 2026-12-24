@@ -23,3 +23,10 @@ test('in the Vault only StoreUploadPage redraws pictures', function (): void {
 
     expect(vaultFilesNaming($vault, 'ImageReencoder'))->toBe(['app/Modules/Vault/Actions/Uploads/StoreUploadPage.php']);
 });
+
+test('only the two upload Actions store under the pages of a person', function (): void {
+    $files = vaultFilesNaming(SourceScan::appFiles(), '::vaultPage(');
+    sort($files);
+
+    expect($files)->toBe(['app/Modules/Vault/Actions/Uploads/AddOriginalPdf.php', 'app/Modules/Vault/Actions/Uploads/StoreUploadPage.php']);
+});
