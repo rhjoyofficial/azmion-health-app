@@ -33,6 +33,53 @@ const wayfinderCommand =
         ? 'docker compose -f ../../infra/local/compose.yaml exec -T app php artisan wayfinder:generate'
         : 'php artisan wayfinder:generate');
 
+// Which modules travel together (Rolldown's `output.codeSplitting`). Left to itself the build makes one file per set
+// of pages that share something, and a first view of the website asked for 36 small files, most of them after a
+// wait of a whole round on a phone. A group takes what its test names WITH everything that needs, less what a
+// group above it has. Names of our own files, so a name that is gone shows as a page that grows:
+// kit/test/site-weight.browser.test.tsx holds the size and the number of files.
+const ours = (names: string) =>
+    new RegExp(`[\\\\/]resources[\\\\/]js[\\\\/](?:${names.replaceAll('/', '[\\\\/]')})\\.tsx$`);
+const chunkGroups = [
+    // React, Inertia and the root of every page.
+    {
+        name: 'start',
+        test: ours('kit/theme/kit-root'),
+        priority: 50,
+    },
+    // The icons: 0.2 kB each, and every page wants another handful.
+    {
+        name: 'icons',
+        test: /[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/]/,
+        minShareCount: 2,
+        priority: 40,
+    },
+    // What stands in the frame of every area: the sheet, the button, the banners.
+    {
+        name: 'frame',
+        test: ours(
+            'components/ui/sheet|kit/actions/button|kit/layouts/slots|kit/navigation/bars',
+        ),
+        priority: 30,
+    },
+    // The fields of a form.
+    {
+        name: 'fields',
+        test: ours(
+            'kit/forms/(?:form-field|text-input|select|radio-group|money-input|date-input)',
+        ),
+        priority: 20,
+    },
+    // The website: its frame and the parts its pages are made of.
+    {
+        name: 'site',
+        test: ours(
+            'site/(?:site-shell|content-page|section|more-link|site-photo|post-card|question-list|emergency-strip|doctor-strip)|kit/content/content-blocks',
+        ),
+        priority: 10,
+    },
+];
+
 // Component tests (vp test) need React only: no Laravel, Inertia page glob or Wayfinder run.
 const testing = process.env.VITEST !== undefined;
 
@@ -58,6 +105,9 @@ export default defineConfig({
         alias: {
             '@': fileURLToPath(new URL('./resources/js', import.meta.url)),
         },
+    },
+    build: {
+        rolldownOptions: { output: { codeSplitting: { groups: chunkGroups } } },
     },
     // Two projects: `unit` (jsdom, `pnpm test`) and `browser` (headless Chromium through
     // Playwright, `pnpm test:browser`, plan-WP-06 R16): real layout, so axe runs with the contrast
