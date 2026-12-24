@@ -135,6 +135,7 @@ Each repair has its test first, seen red for the reason named, in a commit of te
 | L4, L6 | Words only: the comment of `SeatRules`, and the answers 429, 409 and 422 in `openapi.yaml`. |
 | L7 | It was possible: a planner approved a swap that gave the seat to the same person's doctor login. Now 403 `own_record` for yes and for no, on both sides, and no button. |
 | Lead, after L7 | A planner cannot go around that rule by adding themselves: 403 `own_record` while a request is open on the shift, seen also when it is made at the same moment (race test at both levels). Without an open request planners may step in, with a reason and an audit row (plan, decision 45). |
+| Security review, after L7 | The other side: a planner cannot end their own seat while the request for that seat is open, neither by taking themselves off nor by naming another supervisor: 403 `own_record`, the request stays open. Withdrawn first, or done by another planner, it is allowed. |
 | L8 | A seat that has ended holds the doctor no longer: other shifts, own free times and "mark as left" pass it by, in the code and in the triggers of 011040. |
 | L9 | `no-store` on the roster, the own shifts, the swaps and the two addresses of the app (`auth-page`). |
 | Website review | A doctor whose sign-in is locked or closed is out of every public read until it is unlocked (`ListedDoctors`). |
@@ -158,6 +159,7 @@ Runs of 24 Dec 2026, chosen files only; the whole suite is for GitHub:
 - M2 and L1, before the code of the later groups: 319 passed; the 17 that failed were the red tests of L7, L9 and the locked sign-in.
 - L7, L9, L4, L6 and the locked sign-in with their neighbours, the route, contract, index and architecture tests: 708 passed, 1 failed (4399 assertions). The one was a fault of the test: it expected a 2xx where a web form answers 303. Repaired, and green in the next run.
 - The race of two last duty doctors and the planner who adds themselves, with the race files of the roster, the swap, roster and console tests, the reviews of doctors and the architecture tests: 837 passed (5383 assertions). Both rules taken out first: 9 failed, for the reason named.
+- The planner's own seat that goes, with the swap, roster, console, own-seat and race files and the architecture tests: 382 passed (3121 assertions). The rule taken out first: 5 failed, 303 instead of 403.
 - Pages: 222 unit tests passed and 1 red test of L7; after its code the roster pages and the words 135 passed. Types, lint and format clean.
 - Pint and Larastan clean on the Doctors module.
 - The public list read with 20,000 doctors, 2,000 of them listed: still through `doctors_bookable_index`, 10 ms instead of 3.5 ms, because it now reads the sign-ins too; one doctor by id stays below 0.1 ms.
