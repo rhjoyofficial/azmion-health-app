@@ -19,6 +19,8 @@ const ACTIONS = [
     'doctor.bmdc_corrected',
     'doctor.phone_changed',
     'doctor.second_step_reset',
+    'doctor.login_unlocked',
+    'doctor.looked_up',
     'doctor.duty_roles_changed',
 ];
 const FIELDS = [

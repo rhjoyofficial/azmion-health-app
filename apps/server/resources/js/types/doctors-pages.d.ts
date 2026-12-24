@@ -869,8 +869,8 @@ export type DoctorApplicationPageProps = {
         startReview: string | null;
         /** POST { decision, checklist, credentials, reason? } with the version; null when it cannot be decided. */
         decide: StaffWrite | null;
-        /** POST { reason }; null without the key `foundation.second_step.reset`. */
-        resetSecondStep: StaffWrite | null;
+        /** The page of this person with the card `account`, which resets the PIN; null without a key of that card and on the own row. */
+        resetSecondStep: string | null;
         back: string;
     };
 };
@@ -1135,6 +1135,15 @@ export type DoctorShowPageProps = {
         /** For the call-back before a number is changed (decision 50). Null without the key `foundation.roles.manage`. */
         contactPhone: string | null;
         recovery: AccountRecovery;
+        /** The login is locked and nobody can sign in with it, as a rule by the link "this was not me"; null when it is not. */
+        lock: {
+            /** Null when the row of that moment is not kept any more. */
+            since: IsoTime | null;
+            /** Goes back as `version` with `unlock`: it changes with every lock and with the number. */
+            version: string;
+            /** POST { reason }; null without `foundation.users.unlock`. Refused to whoever changed the number before the lock. */
+            unlock: StaffWrite | null;
+        } | null;
         /** Goes back as `version` with `changePhone`: it changes with the number alone, not with the row of the doctor. */
         phoneVersion: string;
         /** The same for `resetSecondStep`. */

@@ -1,7 +1,7 @@
 // AD-11 one application (plan-WP-11 decisions 11, 14, 16, 20, 21; R9; group B; no Figma frame yet, built from the kit).
 // An approval lets somebody treat patients, so the page puts what a reviewer must look at above the decision, and says
 // what an approval still needs. It hides nothing the server sent and decides nothing: the server asks every rule again.
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
@@ -147,6 +147,13 @@ export default function DoctorApplicationShow(
                         </Fact>
                     )}
                 </dl>
+                {actions.resetSecondStep === null ? null : (
+                    <Button variant="secondary" asChild>
+                        <Link href={actions.resetSecondStep}>
+                            {t('doctors_admin.account.open')}
+                        </Link>
+                    </Button>
+                )}
             </AdminCard>
 
             <AdminCard title={t('doctors_admin.identity.title')}>
