@@ -6,6 +6,7 @@ import { Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import type { RunAction } from '@/kit/auth/step-up-dialog';
+import { ScrollBox } from '@/kit/data/data-table';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
@@ -79,7 +80,7 @@ export function FeeTable({
                                     size="sm"
                                     variant="ghost"
                                     icon={Undo2}
-                                    className="-ml-3"
+                                    className="-mr-2 -ml-3"
                                     aria-label={t('fees.table.withdraw_of', {
                                         kind: kindOf(kind),
                                         mode: modeOf(mode),
@@ -101,7 +102,7 @@ export function FeeTable({
 
     return (
         <>
-            <div className="overflow-x-auto">
+            <ScrollBox label={t('fees.table.caption', { name })}>
                 <table className="w-full border-collapse text-left text-body">
                     <caption className="sr-only">
                         {t('fees.table.caption', { name })}
@@ -110,7 +111,7 @@ export function FeeTable({
                         <tr>
                             <th
                                 scope="col"
-                                className="h-11 px-3 text-label text-text-secondary"
+                                className="h-11 px-2 text-label text-text-secondary sm:px-3"
                             >
                                 {t('fees.field.kind')}
                             </th>
@@ -118,7 +119,7 @@ export function FeeTable({
                                 <th
                                     key={mode}
                                     scope="col"
-                                    className="h-11 px-3 text-label text-text-secondary"
+                                    className="h-11 px-2 text-label text-text-secondary sm:px-3"
                                 >
                                     {modeOf(mode)}
                                 </th>
@@ -133,12 +134,15 @@ export function FeeTable({
                             >
                                 <th
                                     scope="row"
-                                    className="px-3 py-3 text-body font-normal text-text-primary"
+                                    className="px-2 py-3 text-body font-normal text-text-primary sm:px-3"
                                 >
                                     {kindOf(kind)}
                                 </th>
                                 {FEE_MODES.map((mode) => (
-                                    <td key={mode} className="px-3 py-3">
+                                    <td
+                                        key={mode}
+                                        className="px-2 py-3 sm:px-3"
+                                    >
                                         {cell(kind, mode)}
                                     </td>
                                 ))}
@@ -146,7 +150,7 @@ export function FeeTable({
                         ))}
                     </tbody>
                 </table>
-            </div>
+            </ScrollBox>
             <ConfirmDialog
                 open={leaving !== null}
                 onOpenChange={(open) => {
