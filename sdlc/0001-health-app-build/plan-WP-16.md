@@ -1,7 +1,7 @@
 # Plan: WP-16 Calls (video and sound, recording, replay, quality review)
 
 - Change id: 0001-health-app-build, WP-16 (reads build-readiness.md line 106; requirements.md FR-CALL-01 to 12, FR-ACC-04, 05, 07, 18, FR-DOC-07, FR-ADM-05, BR-06, BR-07, DR-05, DR-07, DR-08, DR-23, CR-07, CR-10, NFR-04; spec/01 to 06 and 08; plan-WP-12.md; plan-WP-23.md)
-- Status: review R1 folded on 24 Dec 2026 (table at the end); the same reviewer reads the changed places next. No code.
+- Status: reviews R1 and R2 folded on 24 Dec 2026 (tables at the end). No third reading: the lead reads the changed lines. No code.
 - Code read: branch `plan/wp-12` at 3a18d406, paths under `apps/server`; the playing in pieces (`playLink`, `play`) on `wp/12-r4-join`. WP-12 is a plan today, not code: what this plan takes from it stands in "Interfaces".
 - Measured on 24 Dec 2026 with LiveKit 1.14.1 and Egress 1.16.0 in containers of our own, with made-up pictures (see "Measured").
 - Branch for the build: `wp/16-calls`, after WP-12 is on `main`.
@@ -17,7 +17,7 @@
 
 **Family.** For a child an adult who looks after the profile must be in the call. The patient can invite a family member who has an account, with a code of six digits. A link alone lets nobody in.
 
-**A bad network.** When it gets weak, the picture goes first and the sound stays. When it breaks, the page tries for 20 seconds by itself. If the doctor is gone, the time is held for 15 minutes and the doctor can call again. After every broken call the doctor answers: did the patient get enough? "No" leads to a new call or money back. If the doctor does not answer, a clock ends the waiting; nothing stays open for ever.
+**A bad network.** When it gets weak, the picture goes first and the sound stays. When it breaks, the page tries for 20 seconds by itself. If the doctor is gone, the time is held for 15 minutes and the doctor can call again. After every broken call the doctor answers: did the patient get enough? "No" leads to a new call or money back. If the doctor does not answer, a clock ends the waiting. What only a person can decide goes on a list for the office, with a reminder.
 
 **Recording.** Every call is recorded from start to end, on our own server, with picture and sound of each person in files of their own. Nobody hears anybody before the recorder runs. When a phone changes its network in the middle, the page says "Recording starts again" and the voice comes back at most 3 seconds later. Both are told at the start: "This call is recorded." The files are locked with a key; who steals the disk sees nothing.
 
@@ -106,18 +106,18 @@
 | Table | Column or rule | Why |
 |---|---|---|
 | `call_sessions` | `opened_by_role`; `gate_opened_at`, `gate_reason` (`recording`, `mode_off`, `without_recorder`, `practice`) set together; `last_seen_at` (last time the call server answered about this room); `closed_at` (room deleted there) | the gate (8), "unknown" for no-shows (11), finding forgotten rooms |
-| `call_sessions` | `together_seconds integer NOT NULL DEFAULT 0`; `decide_until`, `decided_at`, `decision` (`enough`, `not_enough`, `called_again`, `cancelled`, `to_office`), `decided_by` FK users or `decided_by_system`, the last four set together; only `to_office` may be replaced, once, by the office | **the clock of the one open question.** `call_drops.hold_until` cannot be it: `call_drops_hold_check` allows it for the doctor only (`2026_12_13_000610` line 120) |
+| `call_sessions` | `together_seconds integer NOT NULL DEFAULT 0`; `decide_until`, `decided_at`, `decision` (`enough`, `not_enough`, `called_again`, `cancelled`, `to_office`), `decided_by` FK users or `decided_by_system`, the last four set together; only `to_office` may be replaced, once, by the office; `doctor_statement` (`enough`, `not_enough`) with `doctor_statement_note` and `doctor_statement_at` | **the clock of the one open question.** `call_drops.hold_until` cannot be it: `call_drops_hold_check` allows it for the doctor only (`2026_12_13_000610` line 120). "Together" of a consult is the sum over all its rooms. The statement is what a doctor says after the clock has run out |
 | `call_sessions` | partial UNIQUE (`consult_id`) `WHERE ended_at IS NULL` | one open room per consult, held by the database |
-| `call_sessions` | `end_reason` gets `consent_refused`, `time_limit`, `before_gate` | three ends that exist |
+| `call_sessions` | `end_reason` gets `consent_refused`, `consent_withdrawn`, `time_limit`, `before_gate` | four ends that exist |
 | `call_participants` | partial UNIQUE (`call_session_id`, `user_id`) `WHERE user_id IS NOT NULL` | one person, one place |
 | `call_participants` | `connected boolean NOT NULL DEFAULT false`, `token_at`, `tried_at`, `tried_reason`, `seen_at`, `removed_at`, `removed_reason`, `video_seconds integer NOT NULL DEFAULT 0`, `device_session_id` | who is there now; who wanted to come in and was never seen (11); who was taken out; seconds of picture (12); which device |
 | NEW `call_rings` | `id`, `call_session_id` FK, `rung_by` FK users, `rung_at`, `sms_at`, `answered_at`, `declined_at`, `ended_at`; at most one of the last three "answers"; partial UNIQUE (`call_session_id`) `WHERE ended_at IS NULL` | the proof that the doctor called; one ring at a time; one SMS per ring |
-| NEW `call_look_gaps` | `call_session_id` FK or NULL (NULL = no room was open), `started_at`, `ended_at`; append-only | more than 60 seconds between two good looks: "unknown" instead of a no-show (11), whether the call server or our own job stood still |
+| NEW `call_look_gaps` | `call_session_id` FK or NULL (NULL = no room was open), `reason` (`silent`, `door_shut`), `started_at`, `ended_at` (empty only while the door is shut) | more than 60 seconds between two good looks, whether the call server or our own job stood still; or nobody could come in, because the switch or the lock of 16a was shut: "unknown" instead of a no-show (11) |
 | NEW `call_look_state` | one row: `last_good_at`, `livekit_started_at` | the look before this one, also when no room is open; a new start of LiveKit (10) |
 | `call_drops` | partial UNIQUE (`call_session_id`, `party`) `WHERE reconnected_at IS NULL AND outcome IS NULL` | one open break per side; its `outcome` follows from `call_sessions.decision` |
 | `call_invites` | `wrong_tries smallint NOT NULL DEFAULT 0`, `terms_version`, CHECK `accepted_at IS NULL OR terms_version IS NOT NULL` | six digits need a limit; the terms were ticked |
 | `consults` | `RowVersion` is not used here: the call moves too often. `service_outcome` needs `service_outcome_note` when it is `not_enough` (CHECK) | "no" needs a sentence (DA-21); when the system decides, it writes a fixed one |
-| `bookings` | refund words of plan-WP-12 decision 29 plus `call_not_enough`, `consent_refused` | both exist in `refunds_reason_code_check` already (`2026_12_13_000910` line 252) |
+| `bookings` | refund words of plan-WP-12 decision 29 plus `call_not_enough`, `consent_refused`, `call_not_started` | the first two exist in `refunds_reason_code_check` already (`2026_12_13_000910` line 252); `call_not_started` is NEW, the word of the system when no call came about ("Every end", row 4). WP-13 adds it there |
 | `consent_records` | `heard_by_doctor_id` FK doctors; CHECK it is set exactly when the method is `doctor_verbal` | who heard the spoken yes (24) |
 
 **`016010_extend_recording_tables.php` (16b)**
@@ -143,6 +143,7 @@
 | Rooms ended by us, but not yet deleted at the call server | `call_sessions_unclosed_index (ended_at) WHERE ended_at IS NOT NULL AND closed_at IS NULL` |
 | Who is in this room | `call_participants_session_identity_unique` |
 | Is this person in a call now (second consult at the same time) | `call_participants_user_id_index` |
+| "Waits for the office" | NEW `consults_no_outcome_index (ended_at) WHERE status = 'ended' AND service_outcome IS NULL` |
 | Open questions whose clock has run out | NEW `call_sessions_decide_index (decide_until) WHERE decide_until IS NOT NULL AND decided_at IS NULL` |
 | A hole inside a judged window | NEW `call_look_gaps_session_started_index (call_session_id, started_at)` |
 | Rings to end or to send as SMS | the partial UNIQUE of `call_rings` |
@@ -183,7 +184,7 @@ Counted from "Measured", where three calls with twelve recordings took about 1.2
 3. **LiveKit learns no names.** The identity in a room is the id of the `call_participants` row; no name, no metadata. The names come from our own server. So neither the logs of LiveKit nor the paths of the recorder hold a person's name.
 4. **One person, one place in a room.** The same person gets the same identity again. A second device pushes the first one out: measured, the first gets `DUPLICATE_IDENTITY` at once. The page says "You moved this call to another device" and does not come back by itself (else the two devices push each other out for ever). The page asks before it takes over. spec/05 wants person plus device; two devices of one person would whistle, and one could listen unseen.
 5. **What a token allows.** Every right is named, because LiveKit grants what is left out: this one room, `canPublish` false until "Start" (8), then camera and microphone only (an audio consult: microphone only), `canPublishData` false, `canUpdateOwnMetadata` false, `canSubscribe` false until the gate is open (8). It is signed by a small class of our own (HS256, `Support/CallToken`); there is no official PHP library, and the community one (agence104, 1.3.5) brings more than we need. Life: `calls.token_minutes` (10). That limits the first entry only: LiveKit gives everybody who is connected fresh tokens.
-    - **Taken out means out.** `token_revocation` is switched on in our LiveKit file (new in 1.14.0, off by default) and kept for 30 minutes, longer than any token lives. We remove a person with `revoke_token_ts` = now. **Without that time a token younger than one minute stays good:** measured, one of 17 seconds was still let in after the removal. With it our own token and those LiveKit had given were all refused, and a new one from our server let the person in. For this our tokens say `nbf` = the second they were made.
+    - **Taken out means out.** `token_revocation` is switched on in our LiveKit file (new in 1.14.0, off by default) and kept for 30 minutes. LiveKit forgets the removal after that, so no token may live longer: the largest value of `calls.token_minutes` goes from 60 to 20 (catalogue line 522), and `RemovedTest` compares the two. We remove a person with `revoke_token_ts` = now. **Without that time a token younger than one minute stays good:** measured, one of 17 seconds was still let in after the removal. With it our own token and those LiveKit had given were all refused, and a new one from our server let the person in. For this our tokens say `nbf` = the second they were made.
     - **Every change of rights does the same to older tokens,** the opening of the gate too. Measured: a phone without network at that moment came back with its old token, was refused and put out without a reason, and LiveKit's library did not try again. So the page asks our server for a new token at once, after every end that is not "removed", "other device" or "call over": back in 2.7 seconds, with new tracks. The same cut without a change of rights healed by itself, with the same tracks.
 6. **Who may enter,** asked by our server at every token, in one class (`Support/MayEnter`):
 
@@ -204,10 +205,10 @@ Counted from "Measured", where three calls with twelve recordings took about 1.2
 7. **Consent before the door.** With a consent row: token. Without one: only when a caregiver, a health worker or an acting adult booked, then the call waits for the voice (24). Every other case: 422 `consent_required`, with the tick on the same page.
 8. **Nobody hears anybody before we say so: the gate.** Everybody enters without any right: may not send, may not hear. So whoever waits alone sends nothing, and there is nothing that could be recorded. The page tests camera, microphone and the way to the call server, all without sending.
    - **"Start":** the doctor has pressed it and the patient's side is in the room. Our server gives both the right to send, the pages send, the recordings begin (22).
-   - **`OpenGate`** runs when the child rule holds, consent is there, and **the recorder has written "started" for every sound track** (or the mode is `off`). Then one call per person to LiveKit opens hearing and seeing, the consult goes to `in_progress`, the booking to `in_call`, `started_at` is set. This is how "start to end" (FR-CALL-09) is kept.
+   - **`OpenGate`** runs when the child rule holds, consent is there, and **the recorder has written "started" for every sound track** (or the mode is `off`). Then one call per person to LiveKit opens hearing and seeing, the consult goes to `in_progress`, the booking to `in_call`; `started_at` is set at the first gate only, the database lets it change never again. This is how "start to end" (FR-CALL-09) is kept.
    - Measured exactly this way with two browsers: from the right to send until both tracks were out 0.21 and 0.26 seconds; four recordings answered within 0.6 seconds; 12 seconds with the gate shut, and neither browser got a track; after the opening the picture was there in 0.12 and 0.16 seconds.
    - **A new track inside an open gate** (a phone changed its network, the camera is switched on, a guest comes): the pages do not take new tracks by themselves (`autoSubscribe: false`); they take a track when our server says it is being recorded. The browser tells our server the moment it has published (`/call/published`), because a notice can come 27 seconds late. It waits at most `recordings.track_wait_seconds` (3); then the track is heard anyway, the page says "Recording starts again", and the hole goes to `gap_ms`. A page that was changed could hear those seconds earlier; it hears nothing it may not hear.
-   - **16a has no recorder, so two locks stand at the token route, the same as in plan-WP-12 decision 23:** `APP_ENV` is local or testing AND sample mode is on. Otherwise 503. The gate opens there with the reason `practice`, never with `mode_off`: that word belongs to a rule somebody made. 16b takes the lock away in the pull request that brings the recorder.
+   - **16a has no recorder, so two locks stand at the token route, and at "Start", "ring" and "call again", or a phone rings for a call that cannot be; they are those of plan-WP-12 decision 23:** `APP_ENV` is local or testing AND sample mode is on. Otherwise 503. The gate opens there with the reason `practice`, never with `mode_off`: that word belongs to a rule somebody made. 16b takes the lock away in the pull request that brings the recorder.
 
 ### What the server believes (16a)
 
@@ -218,7 +219,9 @@ Counted from "Measured", where three calls with twelve recordings took about 1.2
     - **The answer is `unknown`** when one of these is true. Then no money moves, nobody gets a mark, and the office decides:
       - a hole of more than 60 seconds between two good looks lies inside the judged time, whoever stood still, LiveKit or we;
       - the last good look is older than 60 seconds;
-      - that side asked for a token or sent "tried" inside the time and was never seen (no microphone, no network).
+      - that side asked for a token or sent "tried" inside the time and was never seen (no microphone, no network);
+      - the door was shut at any moment of the judged time (`calls.enabled` off, or the lock of 16a). Then it is `unknown` for both sides. The look writes this too.
+    - **Who waits for the office stands on a list,** `/admin/consults/waiting`, the oldest first: presence `unknown`, row 2 of "Every end", and every consult that ended without an outcome. The office gets a notice at once. The health page shows how many and how old the oldest is, red after `calls.office_answer_hours` (24).
 12. **Seconds of picture** (spec RT-32, WP-17 needs them for some medicines) are counted from what the server sees every 15 seconds: the doctor's and the patient's picture are both sent and not switched off. Numbers a browser sends are never used for it. They land in `consults.video_seconds` at the end.
 
 ### The page (16a)
@@ -235,9 +238,12 @@ Counted from "Measured", where three calls with twelve recordings took about 1.2
     - Doctor gone: the patient sees "The connection to the doctor broke. We hold your time until 18:45" (`booking.doctor_drop_hold_minutes`, 15).
     - The consult is `interrupted` from the 20th second on, and `in_progress` again when both are back.
     - A call-back opens a new room (2) and rings (17). After three calls without an answer the page tells the doctor to end.
-17. **"Did the patient get enough?"** After every end that was not the doctor's own "End", the doctor must answer before anything else on that page. Yes: the consult goes to `ended`. No, with one sentence: "call again" as long as the clock runs, or money back through WP-13's one door, `RefundDoor::owe(booking, refunds.not_enough_service_bp, 'call_not_enough')`, in the same transaction.
-    - **The clock** (`decide_until`) runs for `booking.doctor_drop_hold_minutes` (15) after every such end, whoever went. `DecideOverdueJob` looks every minute.
-    - **No answer when it has run out.** Doctor and patient were together for at least `calls.enough_minutes` (5), counted by our looks: the consult counts as held. Less: the system does not judge; the office decides and the money waits. **Was it the doctor who went and never came back, the office decides in every case:** a doctor who vanishes after six minutes must not be paid by silence.
+17. **"Did the patient get enough?"** The doctor is asked after every end but one: the doctor's own "End" in a running call, when both were together for at least `calls.enough_minutes` (5). A shorter call that the doctor ends asks the same question in the same dialog. Yes: the consult goes to `ended`. No, with one sentence: "call again" as long as the clock runs, or money back through WP-13's one door, `RefundDoor::owe(booking, refunds.not_enough_service_bp, 'call_not_enough')`, in the same transaction.
+    - **"Together"** is counted by our looks and is the sum over all rooms of the consult: 4 minutes, a break and 4 more are 8.
+    - **The clock** (`decide_until`) runs for `booking.doctor_drop_hold_minutes` (15) from every such end. "Call again" answers the old question and opens a new room **with a clock of its own from its first second.** The consult stays `interrupted` until both are in it and its gate is open.
+    - **Our own hole does not count.** `DecideOverdueJob` looks every minute, but judges only after a good look. A hole (`silent`) inside a running clock moves `decide_until` by its length.
+    - **No answer when it has run out.** Together for 5 minutes or more: the consult counts as held. Less: the office decides and the money waits. **The office also decides, however long the call was,** when the doctor went and did not come back, when both never came back after a stand-still of our call server, and when the patient took the consent back.
+    - **The doctor answers too late:** the answer is kept as a statement (`doctor_statement`) and stands beside the case on the office's list. The office still decides.
 18. **The end.** The doctor can always end the call, whatever is still open (RT-24). After `calls.max_minutes` (120) the system ends the room, with a word 5 minutes before. **An empty room has two clocks at LiveKit,** and our server sets both to `calls.room_empty_seconds` (300) when it makes the room: `empty_timeout` counts until somebody comes, `departure_timeout` after everybody has left. The second is 20 seconds if nobody sets it; the room would be gone before we looked. **At the end our server deletes the room and looks again** that it is gone; a room it could not delete is tried every 15 seconds and is red on the health page.
     - What an end does to consult, booking, seat and money stands in ONE table, "Every end". Also written then: `video_seconds`, `quality_summary`, the event `ConsultCallEnded`.
     - **The call page counts as use.** While a person is in a room, its question `/call/state` keeps the login alive, for the patient and for the doctor (`IdleTimeout` gets this one exception). Else a doctor is signed out after 30 minutes and cannot answer 17.
@@ -258,8 +264,9 @@ Counted from "Measured", where three calls with twelve recordings took about 1.2
     - **Does a recording run?** Only when both say so: `ListEgress`, which calls a dead recorder `ACTIVE` for good, and its place in the room (gone 20 seconds after its death, but still there after a new start of LiveKit). Else new recordings are started at once and the hole is written down.
     - **`EGRESS_FAILED` does not mean "no file".** When LiveKit was killed, every recording ended by itself; two of four were called failed, and all four files held everything up to the kill. We judge the file, not the word.
     - A release never stops the recorder hard: asked to stop, it finishes its running recordings first (measured). The new one is started before the old one goes.
-24. **Consent by voice** (RL-16 d, FL-09 5b to 5d). The gate opens for the talk, the consult stays `waiting`, nothing is recorded, the AI is off. The doctor presses "Patient agreed": the recorder starts, a clock of `calls.spoken_consent_seconds` (120) runs. The doctor asks once more on the recording and presses "Confirmed": `RecordConsent` writes `doctor_verbal` with the place in the recording; then `in_progress`. **The giver is the login of the patient, or of the family manager** (the class takes no other); the doctor who heard it stands in `heard_by_doctor_id`. Who has neither a login nor a manager cannot consent by voice: a signed paper first, taken in by WP-24, and it is on the lawyer's list.
-    - No, or the clock runs out: the recorder stops, the files are deleted (also the clear ones, and the job looks that they are gone), the call ends with `consent_refused`, consult `cancelled`, booking `cancelled` with everything owed back. The database has no way from `in_progress` to `cancelled`, which is why the consult waits.
+24. **Consent by voice** (RL-16 d, FL-09 5b to 5d). The gate opens for the talk, the consult stays `waiting`, nothing is recorded, the AI is off. **This talk has a clock too:** `calls.consent_talk_minutes` (5) from the opening of the gate to "Patient agreed", with a word one minute before. The doctor presses "Patient agreed": the recorder starts, a clock of `calls.spoken_consent_seconds` (120) runs. The doctor asks once more on the recording and presses "Confirmed": `RecordConsent` writes `doctor_verbal` with the place in the recording; then `in_progress`. **The giver is the login of the patient, or of the family manager** (the class takes no other); the doctor who heard it stands in `heard_by_doctor_id`. Who has neither a login nor a manager cannot consent by voice: a signed paper first, taken in by WP-24, and it is on the lawyer's list.
+    - No, or one of the two clocks runs out, or somebody goes and is not back when it does, or the doctor ends: the recorder stops, the files are deleted (also the clear ones, and the job looks that they are gone), the call ends with `consent_refused`, consult `cancelled`, booking `cancelled` with everything owed back. The database has no way from `in_progress` to `cancelled`, which is why the consult waits.
+    - **"I take my consent back" in the running call:** the doctor or the patient's side presses it, the recorder stops, the call ends (`consent_withdrawn`) and cannot be called again. The consult has begun, so it cannot be `cancelled`; it goes the way of row 13. The recorded part stays locked until the lawyer has answered (list, 7).
     - In the mode `off` the database still wants the place in the recording. So only the sound of the consent is recorded and kept (`keep_from_ms`), and the recorder stops at "Confirmed".
 25. **Is there room, for the recorder and on the disk?** Asked before the doctor's "Start".
     - **The recorder at the full hour.** Egress takes new work up to 80 percent of its processors and holds the cost we configure for 15 seconds. Eight calls that begin together are 32 starts. With 3 processors and a cost of 0.15 only 16 fit, the rest wait. So the cost is what we measured, 0.07 (2.4 / 0.07 = 34), sound tracks are asked before pictures, because the gate waits for sound only, and the change of pieces is spread (23). The test: 32 starts in 20 rooms.
@@ -308,14 +315,14 @@ Counted from "Measured", where three calls with twelve recordings took about 1.2
 38. **The sample.** Every night, from the consults that ended the day before with a recording: `quality.sample_bp` (500 = 5 of 100), at least one when there was any, drawn by the server's random numbers, evenly over the doctors. Handed out in turn to active medical leads, never to the doctor of the consult. If there is no medical lead, the sample waits and the page says so.
     - The page: the film, the list `quality.review_criteria` with "no, partly, yes" each, a remark (sealed). Points = share of what could be reached, 0 to 100. The list is stored with the review.
     - The doctor sees the own points and remarks, without the name of the reviewer. Nothing happens to a doctor by itself.
-39. **Sizes are watched.** The health page shows: free room **and in how many days the disk is full** at the pace of the last week, clear files in `intake` and in the cutter's folders, tracks that did not end, recorder full, gaps per 100 calls.
+39. **Sizes are watched.** The health page shows: free room **and in how many days the disk is full** at the pace of the last week, clear files in `intake` and in the cutter's folders, what waits for the office and since when (11), tracks that did not end, recorder full, gaps per 100 calls.
 
 ### Network (16a prepares, the deploy opens)
 
 40. **Way in, in this order:** UDP on one port (7882), then TCP (7881), then TURN with TLS on 5349, TURN/UDP on 3478 (docs.livekit.io, "Ports and firewall"). Mobile networks often put many people behind one address. Which way works in Bangladesh nobody has measured yet: list for two phones, point 1. LiveKit's own TURN is used, no second program. It needs an own name (`turn.`) and a certificate.
     - **On the real server TURN with TLS answers on 443,** as spec/01 lines 121 and 387 promise, because some networks let only 443 through. One address is enough: a program in front reads the name (SNI) and sends `turn.` to LiveKit and the rest to the website. LiveKit's guide "Virtual machine" does it so. That is WP-25; 5349 is for our own machines. It is tried with "TURN only", everything else shut, before the first patient.
 41. **The page's address and ours differ.** Phones go to `wss://calls.<our name>`, PHP to `http://livekit:7880` inside. Two settings of the environment, `LIVEKIT_PUBLIC_URL` and `LIVEKIT_URL`.
-42. **New settings:** `calls.enabled` (**no** until 16b, the sample data of practice machines switch it on; later the door of "Rollback"), `calls.enough_minutes` 5 (1 to 30), `recordings.track_wait_seconds` 3 (1 to 10), `recordings.min_free_gb` 25 (5 to 500), `calls.open_before_minutes` 10 (0 to 60), `calls.max_people` 6 (2 to 10), `calls.video_lines` 540 (360 or 540 or 720), `calls.video_kbps` 900 (300 to 2500), `calls.reconnect_seconds` 20 (10 to 60), `calls.spoken_consent_seconds` 120 (60 to 300), `calls.max_minutes` 120 (30 to 240), `recordings.copy_hours` 24 (1 to 168), `recordings.request_days` 3 (1 to 14), `recordings.piece_minutes` 5 (2 to 15), `recordings.wait_seconds` 30 (10 to 120, Question 2). The words, the 15 seconds of the look and the 60 seconds of "unknown" are fixed in code: no-shows depend on them.
+42. **New settings:** `calls.enabled` (**no** until 16b, the sample data of practice machines switch it on; later the door of "Rollback"), `calls.enough_minutes` 5 (1 to 30), `calls.office_answer_hours` 24 (1 to 72), `calls.consent_talk_minutes` 5 (2 to 15), `recordings.track_wait_seconds` 3 (1 to 10), `recordings.min_free_gb` 25 (5 to 500), `calls.open_before_minutes` 10 (0 to 60), `calls.max_people` 6 (2 to 10), `calls.video_lines` 540 (360 or 540 or 720), `calls.video_kbps` 900 (300 to 2500), `calls.reconnect_seconds` 20 (10 to 60), `calls.spoken_consent_seconds` 120 (60 to 300), `calls.max_minutes` 120 (30 to 240), `recordings.copy_hours` 24 (1 to 168), `recordings.request_days` 3 (1 to 14), `recordings.piece_minutes` 5 (2 to 15), `recordings.wait_seconds` 30 (10 to 120, Question 2). The words, the 15 seconds of the look and the 60 seconds of "unknown" are fixed in code: no-shows depend on them.
 
 ## States
 
@@ -328,31 +335,38 @@ Counted from "Measured", where three calls with twelve recordings took about 1.2
 | open, gate open | ended | one of the ends below | as the table says; `decide_until` when a question is open |
 | ended | closed | the look has seen that the room is gone there | none |
 
-**Every end.** Before the gate the consult is `waiting`, and the database lets it go to `cancelled` only, never to `ended` or `interrupted` (`2026_12_13_000600` line 125). A seat exists only for "a doctor now"; it is freed through `PatientLine::end()`, the one name for it.
+**Every end.** Divided by the state of the consult, because that is what the database asks (`consults_guard`, `2026_12_13_000600` lines 122 to 131). It knows these steps and no other: `waiting` > `in_progress`, `cancelled`; `in_progress` > `interrupted`, `ended`; `interrupted` > `in_progress`, `ended`. The column "Step" names what it sees. A seat exists only for "a doctor now" and is freed through `PatientLine::end()`, the one name for it.
 
-| # | What happens | Consult | Booking | Seat | Money | WP-17 |
+| # | What happens | Step | Booking | Seat | Money | WP-17 |
 |---|---|---|---|---|---|---|
-| | **Before the gate** | | | | | |
-| 1 | One side or both were never in after the start | `waiting`, until WP-12's no-show rule has judged after the grace minutes | `no_show_*`; on `unknown` it waits for the office | the same rule | as plan-WP-12 decision 29; `unknown`: nothing moves | nothing to do |
-| 2 | One side was in after the start, goes, and is not back when `decide_until` (15 minutes) has run out | `cancelled` | `cancelled` | free | all back, `office_cancel`, a line for the office | nothing |
-| 3 | The doctor ends (`before_gate`), or 120 minutes are over and nobody pressed "Start" | `cancelled` | `cancelled` | free | all back, `doctor_unavailable` | nothing |
-| 4 | "No" to the recording, or its clock of 120 seconds (`consent_refused`) | `cancelled` | `cancelled` | free | all back, `consent_refused` | nothing |
-| 5 | Our call server stands still or starts anew | `waiting`; the same room goes on | stays | kept | the hole makes 1 `unknown` | nothing |
-| | **After the gate** | | | | | |
-| 6 | The doctor ends (`normal`), or 120 minutes are over (`time_limit`) | `ended`, outcome `enough` | `completed` | free | the doctor's share counts from `ended_at` | begins |
-| 7 | The patient's side is gone for 20 seconds (`patient_dropped`) | `interrupted`, clock | `in_call` | kept | waits | waits |
-| 8 | The doctor is gone for 20 seconds (`doctor_dropped`) | the same; the patient is told how long we hold | `in_call` | kept | waits | waits |
-| 9 | Both are gone for 300 seconds (`timeout`) | as 7 or 8, whoever went first | `in_call` | kept | waits | waits |
-| 10 | Our call server stands still for longer than 20 seconds | `interrupted`, clock; the same room goes on when it is back | `in_call` | kept | waits | waits |
-| | **The open question of 7 to 10** | | | | | |
-| 11 | Both are back, or "call again" | `in_progress` | `in_call` | kept | waits | waits |
-| 12 | "Yes, enough"; or no answer, together for 5 minutes or more, and it was not row 8 | `ended`, outcome `enough` | `completed` | free | as 6 | begins |
-| 13 | "No", money back | `ended`, `not_enough` | `completed` | free | `RefundDoor`, `call_not_enough` | closes it as `unable_to_complete` |
-| 14 | No answer, and less than 5 minutes or row 8 | `ended`, outcome empty | `completed` | free | **waits until the office has said 12 or 13** | begins when the office has decided |
+| | **The consult is `waiting`** | | | | | |
+| 1 | One side or both were never in after the start | none; then WP-12's no-show rule: `waiting` > `cancelled` | `no_show_*` | the same rule | as plan-WP-12 decision 29. `unknown`: no step, the office's list, nothing moves | nothing |
+| 2 | The patient's side was in and went first, while the doctor was there; or the patient's side was in and the gate could not open because of it (no adult, no consent), and the doctor ends | none until the office has said "did not come" or "all back"; then `waiting` > `cancelled` | stays; then as the office says | free at once | waits for the office | nothing |
+| 3 | The patient's side was in, and the doctor went first or pressed "End" before the gate opened (`before_gate`), and is not back after `noshow.doctor_grace_minutes` (5) | booked: `waiting` > `cancelled`. A doctor now: no step, the consult loses its doctor | `no_show_doctor`, with the mark; a doctor now: `in_queue`, first place (`backInLine`) | `away` | all back, `doctor_no_show`; in the line nothing moves | nothing |
+| 4 | Both went, no look can say who was first, and neither is back after 15 minutes; or the gate never opened in 120 minutes | `waiting` > `cancelled` | `cancelled` | free | all back, `call_not_started` | nothing |
+| 5 | Consent by voice: "no", or one of its two clocks, or an end or a break that lasts until the clock runs out (`consent_refused`) | `waiting` > `cancelled` | `cancelled` | free | all back, `consent_refused` | nothing |
+| 6 | Our call server stands still or starts anew | none; the same room goes on | stays | kept | the hole makes 1 to 4 `unknown` | nothing |
+| | **The consult is `in_progress`** | | | | | |
+| 7 | The doctor ends (`normal`), or 120 minutes are over (`time_limit`), together for 5 minutes or more | `in_progress` > `ended`, outcome `enough` | `completed` | free | released by the rule of WP-13, from `ended_at` | begins |
+| 8 | The same, together for less | `in_progress` > `interrupted`, clock, the question | `in_call` | kept | waits | waits |
+| 9 | The patient's side is gone for 20 seconds (`patient_dropped`) | the same | `in_call` | kept | waits | waits |
+| 10 | The doctor is gone for 20 seconds (`doctor_dropped`); the patient is told how long we hold | the same | `in_call` | kept | waits | waits |
+| 11 | Both are gone. Who went first decides between 9 and 10; **if no look and no notice can say it, it was the doctor.** After 300 seconds the room closes (`timeout`) | the same | `in_call` | kept | waits | waits |
+| 12 | Our call server stands still for more than 20 seconds | the same; the same room goes on when it is back | `in_call` | kept | waits | waits |
+| 13 | Consent taken back in the call (`consent_withdrawn`) | the same, but no "call again" | `in_call` | kept | waits | waits |
+| | **The consult is `interrupted`** | | | | | |
+| 14 | Both are back in the same room | `interrupted` > `in_progress` | `in_call` | kept | waits | waits |
+| 15 | "Call again" | none; a new room with a clock of its own. Both in and the gate open: `interrupted` > `in_progress` | `in_call` | kept | waits | waits |
+| 16 | The doctor presses "End" | none; the question, the clock goes on | `in_call` | kept | waits | waits |
+| 17 | "Yes, enough"; or no answer and together for 5 minutes or more. Not without an answer after 10, 13, or 12 when both never came back | `interrupted` > `ended`, outcome `enough` | `completed` | free | as 7 | begins |
+| 18 | "No", money back | `interrupted` > `ended`, `not_enough` | `completed` | free | `RefundDoor`, `call_not_enough` | begins; `unable_to_complete` is possible |
+| 19 | No answer in every other case | `interrupted` > `ended`, outcome empty | `completed` | free | **waits, on the office's list,** until the office says 17 or 18 | begins: a patient who was examined does not wait for the office |
 
-**A new start of LiveKit is not an end.** Measured: the room lives on in its Valkey with the same id, and both browsers come back by themselves. `service_down` is written only when LiveKit answers, does not know the room, and our last good look had people in it (its Valkey was lost too); then both get a new room at once, and rows 5 and 10 hold. A room that is gone because everybody had left is row 9.
+After 15 without an answer rows 17 and 19 hold like after any other room.
 
-**The consult** (guard of WP-04): `waiting` > `in_progress` at the gate or at "Confirmed"; `closed` by WP-17.
+**A new start of LiveKit is not an end.** Measured: the room lives on in its Valkey with the same id, and both browsers come back by themselves. `service_down` is written only when LiveKit answers, does not know the room, and our last good look had people in it (its Valkey was lost too); then both get a new room at once, and rows 6 and 12 hold. A room that is gone because everybody had left is row 11.
+
+**The consult** besides: `waiting` > `in_progress` at the first gate or at "Confirmed"; `ended` > `closed` by WP-17.
 
 **A recording:** `recording` > `processing` (call over) > `ready`, or `partial` (something is missing, `gap_ms` says how much), or `failed` (nothing usable); `not_recorded` from the start; `deleted` at the end of its time. A late track makes `partial` into `ready` only when the gap is closed.
 
@@ -380,6 +394,7 @@ LiveKit and Egress are **never** called inside a transaction: write what we want
 | C8 | delete at the end of the time against a request or a legal hold | the hold wins, or the file was gone before the hold |
 | C9 | the clock of the open question against the doctor's "yes, enough", and against both coming back | one answer |
 | C10 | the same person on two devices at once | one place |
+| C11 | a call-back whose clock runs out against its gate opening | `in_progress`, or ended; never both |
 
 ## Threat model
 
@@ -410,7 +425,7 @@ Patient pages carry `auth`, `device-session`, `surface:app`, `idle`, `consent-cu
 | Route | Key and rule | Limiter | Writes and answers |
 |---|---|---|---|
 | GET P`/call` | `calls.join_token.get`, `MayEnter` | `api` | the page before and during the call; `no-store` |
-| POST P`/call/token` | the same | `call_token` | session if none is open, participant; `{url, token, place}`; 409 `too_early`, `call_over`, `other_device` (goes on with `take_over: true`), `room_full`; 422 `consent_required`, `adult_missing`; 503 `call_service_unavailable`, the time stays held, the try is written; 503 `practice_only` (16a, decision 8) |
+| POST P`/call/token` | the same | `call_token` | session if none is open, participant; `{url, token, place}`; 409 `too_early`, `call_over`, `other_device` (goes on with `take_over: true`), `room_full`; 422 `consent_required`, `adult_missing`; 503 `call_service_unavailable`, the time stays held, the try is written; 503 `practice_only` (16a, decision 8; the same at `start`, `ring`, `call-again`). A shut door is in `call_look_gaps`, so nobody is judged |
 | GET P`/call/state` | the same | `api` | state, people, ring, held until; the page asks every 10 seconds, the channel is the fast way |
 | POST P`/call/tried` | the same | `call_write` | "wanted to join and could not", with a word from a list; makes a no-show `unknown` (11) |
 | POST P`/call/published` | a person of this call | `call_write` | starts one look at this room; the browser's word itself is not believed |
@@ -430,10 +445,11 @@ Patient pages carry `auth`, `device-session`, `surface:app`, `idle`, `consent-cu
 | POST `.../ring` | the same; one ring at a time | `call_write` | ring, notice, SMS after 30 seconds |
 | POST `.../end` | `calls.call.end`; always allowed | `call_write` | the end (18), audit |
 | PUT `.../checklist` | `calls.checklist.fill` | `call_write` | one point |
-| POST `.../enough` | the same; after a break only | `call_write`, `Idempotency` | decision, consult, `RefundDoor`; 409 `already_decided` |
-| POST `.../call-again` | the same; as long as the time is held | `call_write` | new session, ring |
+| POST `.../enough` | the same; after an end that asks (17) | `call_write`, `Idempotency` | decision, consult, `RefundDoor`. After the clock: 200, kept as a statement; 409 `already_decided` when the office has answered |
+| POST `.../call-again` | the same; as long as the time is held | `call_write` | new session with its clock, ring; 409 `consent_withdrawn` |
 | GET `/admin/consults`, GET `/admin/consults/{consult}/call` | `calls.quality.read`; supervisor only the own shift | `api` | states, breaks, numbers, "tried", holes; no name of an illness |
-| POST `/admin/consults/{consult}/enough` | `booking.no_shows.override` (as in WP-12 decision 42), a reason | `api`, `Idempotency` | the office answers an open question (row 14 of "Every end"); audit |
+| POST `/admin/consults/{consult}/enough` | `booking.no_shows.override` (as in WP-12 decision 42), a reason | `api`, `Idempotency` | the office answers row 19 of "Every end"; audit. Row 2 and `unknown` go through WP-12's route |
+| GET `/admin/consults/waiting` | `booking.no_shows.override`: who answers sees the list | `api` | what waits for the office (11), since when, together for how long, what the doctor stated |
 | POST `/webhooks/livekit` | signature (9); no session, no CSRF | `webhook_calls` | one job |
 
 **16b**
@@ -486,7 +502,7 @@ All NEW unless marked. Module path `app/Modules/Calls/`.
 
 **0. Before anything (lead).** WP-12 on `main`; Joy: "accept plan"; **LiveKit 1.14.1 in the compose file as an own small commit** (CR-16-01), its check green. **Two real phones and a cheap one with Android 10, one afternoon, with a page of 100 lines** (list below): this can change decisions 14, 16 and 30, so it comes first. Answers into `verify-WP-16.md`.
 
-**1. Lead alone (16a):** migrations, `CallServer` with its stand-in, `MayEnter`, states, doors, routes, all words of the shared lists. Failing tests first, races C1 to C4, C6, C9, C10 red with the wrong shape.
+**1. Lead alone (16a):** migrations, `CallServer` with its stand-in, `MayEnter`, states, doors, routes, all words of the shared lists. Failing tests first, races C1 to C4, C6, C9 to C11 red with the wrong shape.
 
 **2. Side by side,** each in an own worktree, own test database: A `dorodi_test_wp16a_a`, B `..._b`, C `..._c`, D `..._d`. B and C work against the stand-in; A alone uses the real LiveKit of its own container.
 
@@ -503,15 +519,15 @@ Failing test first. `PHP` = `php artisan test` in the image on the builder's own
 | Check | Command |
 |---|---|
 | Every rule of the three migrations refuses a bad row and lets a good one through; the way back with rows inside | `PHP tests/Feature/Schema/Wp16SchemaTest.php` |
-| Races C1 to C10 | `PHP tests/Feature/Schema/Concurrency/Wp16RaceTest.php` |
+| Races C1 to C11 | `PHP tests/Feature/Schema/Concurrency/Wp16RaceTest.php` |
 | Each query uses its index | `PHP tests/Feature/Schema/IndexUseTest.php --filter=Wp16` |
 | The token: exact rights for each role; nothing left out; none for supervisor, stranger, ended link, child alone, locked doctor | `PHP tests/Feature/Calls/TokenTest.php` |
 | Notices: wrong signature, changed body, **a patient's own token as signature,** old, twice, backwards, none at all: the tables end the same | `PHP tests/Feature/Calls/HookTest.php` |
 | The gate does not open one condition short, each condition alone; **the browser of the patient gets no sound before it**; the patient alone for one minute: no track, no recording row, no file | `PHP tests/Feature/Calls/GateTest.php`; `npx playwright test calls/gate` |
 | **Taken out is out** (real server): the old token and the token LiveKit gave are refused, a new one from us lets in; a phone without network while the gate opens comes back | `PHP tests/Feature/Calls/RemovedTest.php` (group `livekit`); `npx playwright test calls/removed` |
 | **The locks of 16a:** under `APP_ENV=production`, and without sample mode, no token; no row says `mode_off` by itself | `PHP tests/Feature/Calls/PracticeLockTest.php` |
-| Presence: there, gone, unknown (server away; LiveKit started anew with a dead browser still in its list; **our own job stood still for 13 minutes, then one good look; asked for a token and never seen**); from the start and from `assigned_at`; a guest alone; a no-show is never written on "unknown" | `PHP tests/Feature/Calls/PresenceTest.php` |
-| **Every end:** one case for each of the 14 rows; both leave and the look comes after 30 and after 310 seconds; the clock with 4 and with 6 minutes together | `PHP tests/Feature/Calls/EveryEndTest.php` |
+| Presence: there, gone, unknown (server away; LiveKit started anew with a dead browser still in its list; **the door shut by switch or lock for one minute;** **our own job stood still for 13 minutes, then one good look; asked for a token and never seen**); from the start and from `assigned_at`; a guest alone; a no-show is never written on "unknown" | `PHP tests/Feature/Calls/PresenceTest.php` |
+| **Every end, against the real guards:** one case for each of the 19 rows; and: a call-back that nobody answers; two parts of 4 minutes; a break and an end in the talk before "Patient agreed"; consent taken back; "End" while `interrupted`; both leave and the look comes after 30 and after 310 seconds; 20 minutes of stand-still in a running clock; an answer in minute 16; the red line after 24 hours | `PHP tests/Feature/Calls/EveryEndTest.php` |
 | Second device: the first says so and stays out | `npx playwright test calls/two-devices` |
 | Invitation: wrong five times, too late, another account, terms not ticked | `PHP tests/Feature/Calls/InviteTest.php` |
 | Weak network, 200 kbps down only: from the fifth second on 95 of 100 sound packets arrive for one minute | `npx playwright test calls/weak` |
@@ -547,7 +563,7 @@ The same in Barguna, on the networks people have there: WP-26.
 
 ## Rollback
 
-- **The door:** the setting `calls.enabled`. Off: no new tokens, running calls go on, bookings say "calls are not possible at the moment", nobody is written as a no-show.
+- **The door:** the setting `calls.enabled`. Off: no new tokens, running calls go on, bookings say "calls are not possible at the moment", nobody is written as a no-show (the fourth reason in 11).
 - **16a:** revert, `migrate:rollback` to 016000 (tried with rows). WP-12's "unknown" and "practice" come back.
 - **16b alone:** with real patients never by going back: without the recorder no call. Old code cannot read sealed pieces, so `FileStore` with `PieceCipher` goes out one release before the first sealed file.
 - **LiveKit back to 1.13:** no. It opens the holes again, and people who were taken out could come back (5).
@@ -591,9 +607,9 @@ The same in Barguna, on the networks people have there: WP-26.
 ## Interfaces: what the next packages may rely on
 
 - **WP-12** gives: `OpenConsult`, `MoveConsult`, `RecordingModeFor`, `ServesConsult`, `CallPresence`, `PatientLine::end()`, `CancelBooking` for the system, the booking states. WP-16 binds `CallPresence`, asked with the moment it counts from (`doctor`, `patient`, `both`, `nobody`, `unknown`, each with the times), and `ServesConsult`, and takes out "practice: end".
-- **WP-13:** WP-16 owes money only through `RefundDoor::owe(...)`, with `call_not_enough` or `consent_refused`. **The release of the doctor's share counts from `consults.ended_at`** (not `closed_at`, which WP-17 writes) **and only when `service_outcome` is `enough`;** empty means the office has not decided.
+- **WP-13:** WP-16 owes money only through `RefundDoor::owe(...)`, with `call_not_enough` or `consent_refused`. The rule of the release, word for word as in plan-WP-13 decision 37: **"Released when (the consult has `ended_at` AND `service_outcome` is not empty) OR a patient's no-show with the fee kept OR a late cancel; 7 days; no debt open."** Empty means: the office has not decided. NEW reason word of the system: `call_not_started`.
 - **WP-15:** the SMS "your doctor is calling" goes through its sender; binds `RecordingBasis` for complaints.
-- **WP-17:** `consults.status = 'ended'` with a `service_outcome` is the start of its work (empty = the office has not decided yet); `consults.video_seconds` (12); `ChecklistState::open(consult)`; it closes the consult. Notes may be written while the call runs.
+- **WP-17:** `consults.status = 'ended'` is the start of its work, with or without a `service_outcome`: only the money waits for that; `consults.video_seconds` (12); `ChecklistState::open(consult)`; it closes the consult. Notes may be written while the call runs.
 - **WP-19:** the call as a component `kit/call/room` with no page around it; `DoctorCallState`; the event `ConsultCallEnded`.
 - **WP-20:** `ListenerToken::for(consult)`: hidden, may hear, may not send, only after the gate, only when `AiListeningStatus` said yes at the start and `DoctorConsentStatus` holds; the map from track to person and role; the events `ConsultCallStarted`, `ConsultCallEnded`, `AiListeningChanged`, at which the listener is removed. Its text lines use the clock of the recording (`offset_ms`), so a line can open the recording at its place. If the listener fails, the call goes on.
 - **WP-23:** builds the locked container (32); `FreeRoom` is asked here too, with the floor of recordings.
@@ -694,34 +710,36 @@ Prices read on 24 Dec 2026: Hetzner Object Storage (6.49 euro with 1 TB, then 0.
 
 ## Questions for Joy
 
-Three. Each has our recommendation; "default" is a full answer. The modes (CR-10), 7 days, stream only, who may watch (DR-23) and the sign for the AI (D1) stand as you decided.
+Three questions. Each has a recommended answer. If you agree with all three, "default" is enough.
 
-1. **How long do we keep the picture of a call?** You decided 5 years for recordings. The sound is small; the picture is nearly the whole cost. For 100 consults a day:
-   - (a) Picture 1 year, sound 5 years. About 7,500 to 20,100 BDT a month. **Recommended,** if the lawyer agrees.
-   - (b) Both 5 years. It grows to about 33,600 to 90,000 BDT a month.
-   - (c) Picture 90 days, sound 5 years. About 2,600 to 6,900 BDT a month.
-   - It stays a setting. Until your answer both stay 5 years.
-2. **The recorder does not work. May the consult go on?** You want every call recorded from start to end. But a patient may need the doctor now.
-   - (a) We try for 30 seconds. Then the doctor may start without a recording. Both see "This call is not recorded", the office is told at once. When the recorder fails in the middle, the call goes on in the same way. **Recommended.**
-   - (b) No recording, no call. The time is held; if it does not work after 15 minutes, all the money goes back.
-3. **Does the doctor see the points of the quality review?**
-   - (a) Yes, the points and the remark, without the name of the reviewer. **Recommended:** nobody gets better without knowing.
-   - (b) Only the medical lead sees them and talks to the doctor.
+1. **How long do we keep the video of a call?** Every call is recorded, video and sound. You decided to keep recordings for 5 years. Video takes nearly all the space, sound almost none. The sums are what the space costs per month if we rent it from a storage company, for 100 calls a day of 15 minutes each.
+   - (a) **Recommended:** video 1 year, sound 5 years. Grows to 7,500 to 20,100 BDT a month. The sound keeps every word, and it costs less than a quarter of (b). The lawyer must agree before real patients come.
+   - (b) Video and sound 5 years. Grows to 33,600 to 90,000 BDT a month.
+   - (c) Video 90 days, sound 5 years. Grows to 2,600 to 6,900 BDT a month.
+   - You can change it later. As long as you have not answered, we keep both for 5 years.
+2. **The recording does not work. May the doctor and the patient still talk?** You want every call recorded. But a patient may need the doctor now.
+   - (a) **Recommended:** yes. The computer tries for 30 seconds to start the recording. Then the doctor may begin without it. Both read "This call is not recorded", and our office is told at once. If the recording stops in the middle, the call also goes on.
+   - (b) No. Without a recording there is no call. If it still does not work after 15 minutes, the patient gets all the money back.
+3. **May doctors see how their calls were judged?** Every night the computer picks 5 of 100 calls. Your senior doctor watches them, gives 0 to 100 points and writes a remark.
+   - (a) **Recommended:** yes. Doctors see the points and the remark for their own calls, but not who wrote them. Nobody gets better without knowing.
+   - (b) No. Only the senior doctor sees them and talks to the doctor.
 
-**Told to you, say no if you disagree:**
-- **Nobody can stop the recording during a call.** Who does not want it ends the call. For an examination the doctor can ask the patient to switch the camera off.
-- **When a call breaks and the doctor never says whether it was enough,** a clock of 15 minutes ends it. Were both together for 5 minutes or more, it counts as held. Less, or it was the doctor who went: the office decides, and the money waits.
-- **Who tried to come in and could not, pays nothing by itself.** The office looks and decides.
-- **The disk:** with N GB free it is full after N/21 days at 100 consults a day. Recordings stop before it is full, prescriptions go on.
-- **When a phone changes its network in the middle,** up to 3 seconds of the talk can be missing on the recording; the page says it.
-- **A patient can use one device at a time.** The second one takes the call over from the first.
-- **On the website a call rings only while our page is open.** Otherwise an SMS comes. Real ringing comes with the app.
-- **After the 7 days the patient gets a new look for 3 days when you approve,** no file. A file that has left us cannot be taken back.
+**Already decided this way. Say no if you disagree:**
+- **Nobody can switch the recording off during a call.** Who does not want it ends the call. For an examination the doctor can ask the patient to switch the camera off.
+- **A call breaks off, and the doctor does not tell us whether the patient got enough.** We wait 15 minutes. If they had talked for 5 minutes or more, the call counts and the doctor is paid. If it was shorter, or if it was the doctor who left, our office decides. Until then nobody gets the money.
+- **A patient tried to come into the call and could not, or left before it began.** The patient does not lose the money by itself. Our office looks at it and decides.
+- **Your office gets a list of these cases.** It turns red when one waits longer than 24 hours. Somebody must look at it every day.
+- **The disk fills up.** 100 calls a day need 21 GB. With 1,000 GB free it is full after about 47 days. Before that we stop recording, and prescriptions still work. So the size of the disk must be decided before real patients come.
+- **The patient walks from Wi-Fi to mobile data during a call.** Up to 3 seconds can be missing in the recording. The page says so.
+- **One device at a time.** If the patient opens the call on a second phone, the first one leaves the call.
+- **On the website a call rings only while our page is open.** Otherwise the patient gets an SMS. Real ringing comes with the app.
+- **Patients can watch their recording for 7 days.** After that they can ask, and if the senior doctor or an admin agrees, they can watch it for 3 more days on our page. They never get a file, because nobody can take a file back.
 
 ## Gate
 
 - [x] Plan review R1 in a fresh context; findings folded (table at the end)
-- [ ] The same reviewer has read the changed places
+- [x] The same reviewer has read the changed places (R2); findings folded
+- [ ] The lead has read the lines changed after R2
 - [x] The lead: CR-16-01 to CR-16-06; WP-23a builds the locked container (32)
 - [ ] Joy: questions 1 to 3
 - [ ] Joy: "accept plan"
@@ -730,7 +748,7 @@ Three. Each has our recommendation; "default" is a full answer. The modes (CR-10
 
 Before real patients (not before the build):
 
-- [ ] The lawyer: the five points; `invitee_call` and the words about the recording read
+- [ ] The lawyer: the seven points; `invitee_call` and the words about the recording read
 - [ ] The medical lead: the five points
 - [ ] Encrypted disk; TURN on 443 tried with "TURN only"; a password on the app's Valkey; the recorder on a machine without the database (WP-25)
 - [ ] The network test in Barguna
@@ -748,8 +766,8 @@ By a fresh reader, 24 Dec 2026: NOT READY, 0 BLOCKER, 8 HIGH, 11 MEDIUM, 7 LOW. 
 | H1 A removed person comes back | LiveKit takes tokens back; needs our own time, or one minute stays open; a phone that reconnects while the gate opens IS put out and fetches a new token: all measured | 2, 5, 6; test "Taken out is out" |
 | H2 The recorder reaches queue and sessions | own Valkey, own network; the table says that it holds LiveKit's secret | 21, threat model, WP-25 |
 | H3 Recorded while waiting alone | nobody may send before "Start" | 8, 22, `GateTest` |
-| H4 Three ends hang for ever | one table of 14 ends, one clock in its own column. **Other than the ruling in one point:** when it was the doctor who went and never answered, the office decides, also after 5 minutes | "Every end", 17, 016000 |
-| H5 Empty room read as "server down" | `departure_timeout` from our setting. **Narrower than the ruling:** a new start of LiveKit is no end at all, because the room lives on (measured) | 18, "Every end" row 9 |
+| H4 Three ends hang for ever | one table of every end, one clock in its own column. **Other than the ruling in one point:** when it was the doctor who went and never answered, the office decides, also after 5 minutes | "Every end", 17, 016000 |
+| H5 Empty room read as "server down" | `departure_timeout` from our setting. **Narrower than the ruling:** a new start of LiveKit is no end at all, because the room lives on (measured) | 18, "Every end" row 11 |
 | H6 Our own side stood still | a hole of 60 seconds between two looks = `unknown`, also when no room was open | 10, 11, `call_look_gaps` |
 | H7 Tried and could not get in | `unknown`, the office decides, no money moves | 11, "Told to you" |
 | H8 16a alone on a real website | two locks, reason `practice`, `calls.enabled` off until 16b | 8, 42, `PracticeLockTest` |
@@ -757,7 +775,7 @@ By a fresh reader, 24 Dec 2026: NOT READY, 0 BLOCKER, 8 HIGH, 11 MEDIUM, 7 LOW. 
 | M2 New track in an open gate | heard when it is recorded, at most 3 seconds later, and the page says it | 8, 26, `/call/published` |
 | M3 TURN on 443 | the normal case, sorted by name; reason corrected | 40, "Where the documents disagree", phones 1 |
 | M4 Sound first | `allow_pause` on, the received picture goes first, a number in the test | 15 |
-| M5 Call server killed | measured three times. Found on the way: its list of people is not true afterwards | "Measured", 10, "Every end" rows 5 and 10 |
+| M5 Call server killed | measured three times. Found on the way: its list of people is not true afterwards | "Measured", 10, "Every end" rows 6 and 12 |
 | M6 Giver of the spoken consent | login of the patient or manager; the doctor in an own column; without a login paper first | 24, 016000, lawyer 6 |
 | M7 Promises to WP-13 | `RefundDoor`, `ended_at`, `PatientLine::end()` | 17, "Every end", Interfaces |
 | M8 Presence for "a doctor now" | asked with the moment it counts from; who counts as the patient's side | 11 |
