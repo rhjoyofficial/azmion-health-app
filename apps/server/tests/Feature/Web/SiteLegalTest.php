@@ -19,11 +19,13 @@ beforeEach(function (): void {
     $this->clock = SiteFixtures::boot();
 });
 
-/** A published consent text for patients. */
+/** A published consent text for patients. As in the app, one text of a key and one text of a tick is published at a time (plan-WP-08 decision 25). */
 function siteLegalConsent(string $key, int $version, string $title, string $body = 'Final words.', string $locale = 'bn', bool $required = true): void
 {
+    ConsentDocument::query()->where(['key' => $key, 'locale' => $locale, 'status' => 'published'])->update(['status' => 'retired']);
     ConsentDocument::factory()->published()->create([
         'key' => $key, 'version' => $version, 'title' => $title, 'body' => $body, 'locale' => $locale, 'is_required' => $required,
+        'signup_tick' => $key === 'optional' ? 2 : 1,
     ]);
 }
 

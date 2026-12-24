@@ -68,10 +68,9 @@ const SAMPLE_DATA_TABLES = [
  */
 const SAMPLE_DATA_MENUS = [
     'PAT' => null, 'FAD' => null, 'CG' => null, 'DOC' => null, 'DUT' => null, 'SUP' => null,
-    // The key of the consent log is also the right to one's own history, so its item shows to a health worker and a
-    // partner; the page itself lets in admins and, with a reason, operations (plan-WP-08 decision 28).
-    'HW' => ['home', 'consent-log', 'security'],
-    'PU' => ['home', 'consent-log', 'security'],
+    // The consent log has a key of its own (accounts.consent_log.read): operations and admins only (plan-WP-08 decision 28).
+    'HW' => ['home', 'security'],
+    'PU' => ['home', 'security'],
     'OPS' => [
         'home', 'patient-lookup', 'phone-moves', 'data-requests', 'medicine-rules', 'danger-signs', 'critical-values',
         'staff', 'areas', 'helplines', 'hospitals', 'consent-log', 'security',
