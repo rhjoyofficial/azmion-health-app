@@ -148,6 +148,21 @@ All of them passed. They ran before the repair 0fcf3ff1, which changes one switc
 
 The server answers in about 0.2 s. The slow processor alone goes over the ceiling: the page starts 1,088,831 bytes of script (335,549 packed). The journey stands as the plan words it, so the served run, the gate and the CI job are red until this is measured on a quiet PC and decided.
 
+**What was done about it (24 Dec 2026).** The weights of measure 1 and the 335,549 above were those of a build with the React of a developer: the weighing build took over `NODE_ENV=test` from Vitest. That is repaired, and these are bytes of a production build:
+
+| Script a page starts, packed, without its words | Before | Now |
+|---|---|---|
+| `/bn` | 247,564 in 36 files | 182,052 in 7 files |
+| `/bn/doctors` | 255,313 in 36 files | 211,891 in 10 files |
+
+- Gone from the start: the live connection (no page listens today; `lib/echo.ts` starts it for the first one that does), the toast and its library, the tooltip, the player outside the page of one video, the menus of the work areas.
+- The words and the fonts a page uses anyway are named in its head (`Core/Ui/EarlyFiles`), in low data no font. Before, each font that came after the text made the phone lay out the whole page again.
+- Processor time of the page until the menu is open, no throttling, medians of five, the two builds in turn, on a busy PC: `/bn` 379 to 282 ms, `/bn/doctors` 348 to 323 ms. An earlier run of the same measure, with a slightly older build and one font more: 476 to 323 and 478 to 317.
+- `content-visibility` was tried and left out: 28 ms on `/bn`, nothing on `/bn/doctors`.
+- `kit/test/site-weight.browser.test.tsx` holds a ceiling for every page of the website (220,000 bytes, home 190,000, 14 files) and what may never be in the start; `site/site-start.test.ts` holds the same on the imports.
+
+The time against the 3,000 ms is still to be measured on a quiet PC.
+
 Low data fetches no font file. Its largest picture is 13,514 bytes; the limit is `low_data.image_max_kb`. The HTML of measure 2 is counted without its script tags.
 
 ## 4. The served run
@@ -255,11 +270,13 @@ Pictures of the pages were made by the parts and lie in the scratch folder only 
 | # | What | State |
 |---|---|---|
 | 1 | With `APP_ENV=local` Inertia's dev tools were on. Every page held a new id, so no ETag ever matched, and the props of every request, signed-in pages too, were written to `storage/inertia-devtools`. Other environments were not touched by it | repaired in 0fcf3ff1; red and green in `304` |
-| 2 | NFR-03 is missed (section 3) | open, the lead decides |
-| 3 | WP-10 has a fourth migration, `2026_12_24_010020_add_live_key_index_to_files.php`. "Rollback" and "When WP-08 merges" in the plan name three | open: add its command to the plan |
+| 2 | NFR-03 is missed (section 3) | the pages are lighter now; the time on a quiet PC is open |
+| 3 | WP-10 has a fourth migration, `2026_12_24_010020_add_live_key_index_to_files.php`. "Rollback" and "When WP-08 merges" in the plan name three | the plan names all four since dc5750eb |
 | 4 | After a rollback and `migrate`, `sample:seed` alone leaves all sample videos private (`public videos=0`); `sample:reset` and `sample:seed` bring the 17 back | to know; the plan says the flag is forgotten |
-| 5 | The page's script writes the cookie `appearance` on the first visit, though nobody chose a theme (`hooks/use-appearance.tsx`). No answer sets a cookie | open: owner or lead |
-| 6 | One wrong line in the committed journeys (section 4) | open: apply `round-3/journeys-test.patch` |
+| 5 | The page's script writes the cookie `appearance` on the first visit, though nobody chose a theme (`hooks/use-appearance.tsx`). No answer sets a cookie | repaired in f1d24534: without a choice nothing is written; the journey asks for no cookie at all |
+| 6 | One wrong line in the committed journeys (section 4) | repaired in the committed journeys |
+| 7 | The flash of the first page could come before the page listened, and a toast said before its region stood was lost | repaired in 5b769fbe, red first |
+| 8 | The page weights were those of a developer's build (section 3) | repaired in d14609c5; it has a mark in the test |
 
 ## 9. Not proven yet
 
@@ -273,4 +290,4 @@ Pictures of the pages were made by the parts and lie in the scratch folder only 
 | The screenshot rounds beside the Figma frames, `screens.md`, the ticked usability checklist per page (round 3, step 2) | the lead |
 | The privacy review of the two contracts. `site-pages-privacy.md` says CLEAR (22 Dec 2026) for sha256 469a637a..., and `site-pages.d.ts` has changed since; `site-videos-privacy.md` was not found | a new review of both files |
 | NFR-03 on a quiet PC, and what follows from it | the lead |
-| The served run through its own starters (`site-journeys.ps1`, `ci-site-journeys.sh`), and 11 of 11 in one go | the lead, after the patch and the NFR-03 decision |
+| The served run through its own starters (`site-journeys.ps1`, `ci-site-journeys.sh`), and 11 of 11 in one go | the lead, after the NFR-03 measure |
