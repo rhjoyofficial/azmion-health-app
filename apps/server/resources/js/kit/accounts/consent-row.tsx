@@ -111,18 +111,22 @@ export function ConsentRow({
                 ))}
             </ul>
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-body">
-                <dt className="text-text-secondary">
-                    {t('accounts.consent.how')}
-                </dt>
-                <dd className="min-w-0 break-words text-text-primary">
-                    {t(`accounts.consent.method.${row.method}`)}
-                </dd>
-                <dt className="text-text-secondary">
-                    {t('accounts.consent.who')}
-                </dt>
-                <dd className="min-w-0 break-words text-text-primary">
-                    {giver}
-                </dd>
+                {row.action === 'not_given' ? null : (
+                    <>
+                        <dt className="text-text-secondary">
+                            {t('accounts.consent.how')}
+                        </dt>
+                        <dd className="min-w-0 break-words text-text-primary">
+                            {t(`accounts.consent.method.${row.method}`)}
+                        </dd>
+                        <dt className="text-text-secondary">
+                            {t('accounts.consent.who')}
+                        </dt>
+                        <dd className="min-w-0 break-words text-text-primary">
+                            {giver}
+                        </dd>
+                    </>
+                )}
                 <dt className="text-text-secondary">
                     {t('accounts.consent.when')}
                 </dt>
