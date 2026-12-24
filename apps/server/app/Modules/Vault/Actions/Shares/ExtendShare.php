@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Vault\Actions\Shares;
 
 use App\Core\Settings\SettingsService;
+use App\Core\Time\DateFormat;
 use App\Models\User;
 use App\Modules\Accounts\Support\DoctorShare;
 use App\Modules\Accounts\Support\DoctorShares;
@@ -55,15 +56,25 @@ final class ExtendShare
         }, 2);
     }
 
-    /** @throws VaultProblem share_ended @throws NotFoundHttpException not a share of one paper of this person */
+    /**
+     * The live share with this id. An id from before the last extension is refused with the end the share has now: the person
+     * chose from a page that showed another one.
+     *
+     * @throws VaultProblem share_ended or share_end_changed @throws NotFoundHttpException not a share of one paper of this person
+     */
     private static function find(DoctorShares $shares, string $personId, string $shareId): DoctorShare
     {
-        $isAsked = fn (DoctorShare $share): bool => $share->id === strtolower($shareId) && $share->scope === Scope::VaultItem->value;
-        $live = array_find($shares->live($personId), $isAsked);
-        if ($live !== null) {
-            return $live;
+        $share = $shares->standing($personId, $shareId);
+        if ($share === null || $share->scope !== Scope::VaultItem->value) {
+            throw new NotFoundHttpException;
+        }
+        if ($share->endedAt !== null) {
+            throw new VaultProblem('share_ended', 409);
         }
 
-        throw array_any($shares->ended($personId), $isAsked) ? new VaultProblem('share_ended', 409) : new NotFoundHttpException;
+        return $share->id === strtolower($shareId) ? $share : throw new VaultProblem('share_end_changed', 409, values: [
+            'time' => DateFormat::dateTime($share->endsAt),
+            'ends_at' => $share->endsAt->toIso8601String(),
+        ]);
     }
 }
