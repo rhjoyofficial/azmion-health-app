@@ -7,6 +7,7 @@ namespace App\Modules\Doctors\Http\Support;
 use App\Core\Http\PublicUrl;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Doctors\Enums\DutyAvailability;
 use App\Modules\Doctors\Enums\MemberRole;
 use App\Modules\Doctors\Models\Doctor;
@@ -41,7 +42,8 @@ final class OwnShifts
 
         $shifts = $this->own($doctor, $monday);
         $seats = $shifts->map(fn (DutyShift $shift): DutyShiftMember => $this->seat($shift, $doctor));
-        $supervised = $shifts->filter(fn (DutyShift $shift): bool => $this->seat($shift, $doctor)->role === MemberRole::Supervisor->value && $this->view->isOpen($shift))->values();
+        $runs = $doctor->status === DoctorStatus::Approved->value;
+        $supervised = $shifts->filter(fn (DutyShift $shift): bool => $runs && $this->seat($shift, $doctor)->role === MemberRole::Supervisor->value && $this->view->isOpen($shift))->values();
         $coming = $shifts->filter(fn (DutyShift $shift): bool => $shift->isLive() && ! $this->view->hasStarted($shift));
         $decisions = $this->swaps->decisions($reader);
         $handOver = array_values(array_unique($coming->map(fn (DutyShift $shift): string => $this->seat($shift, $doctor)->role)->all()));

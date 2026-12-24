@@ -57,7 +57,7 @@ final class DutyShiftSwapRequest extends Model implements DeclaresAuditFields
         $query->where(fn (Builder $q) => $q->where('requested_by', $user?->id)
             ->orWhereIn('to_doctor_id', $own)
             ->orWhereIn('duty_shift_id', DutyShiftMember::query()->select('duty_shift_id')
-                ->where('role', MemberRole::Supervisor->value)->whereIn('doctor_id', $own)));
+                ->where('role', MemberRole::Supervisor->value)->whereIn('doctor_id', DoctorRows::supervisingIds($user))));
     }
 
     /** @return array<string, string> */

@@ -7,10 +7,8 @@ namespace App\Modules\Doctors\Policies;
 use App\Core\Auth\BasePolicy;
 use App\Core\Time\Clock;
 use App\Models\User;
-use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Doctors\Enums\MemberRole;
 use App\Modules\Doctors\Enums\ShiftStatus;
-use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Doctors\Models\DutyShiftMember;
 use App\Modules\Doctors\Models\DutyShiftSwapRequest;
@@ -109,19 +107,14 @@ final class DutyShiftPolicy extends BasePolicy
         return DoctorRows::staffHolds($user, PermissionKeys::DOCTOR_ROSTER_MANAGE);
     }
 
-    /** The seat alone is not enough: a doctor who is suspended or has left keeps it on paper and manages nobody. */
     private function supervisorSeat(User $user, DutyShift $shift): ?DutyShiftMember
     {
         if ($shift->published_at === null || $shift->status === ShiftStatus::Cancelled->value || ! $user->can(PermissionKeys::DOCTOR_ROSTER_MANAGE)) {
             return null;
         }
-        $seat = $this->ownSeat($user, $shift);
 
-        if ($seat?->role !== MemberRole::Supervisor->value) {
-            return null;
-        }
-
-        return Doctor::query()->whereKey($seat->doctor_id)->where('status', DoctorStatus::Approved->value)->exists() ? $seat : null;
+        return DutyShiftMember::query()->where('duty_shift_id', $shift->id)->where('role', MemberRole::Supervisor->value)
+            ->whereIn('doctor_id', DoctorRows::supervisingIds($user))->first();
     }
 
     private function ownSeat(User $user, DutyShift $shift): ?DutyShiftMember

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Doctors\Support;
 
 use App\Models\User;
+use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Foundation\Support\PermissionKeys;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -42,5 +43,14 @@ final class DoctorRows
     public static function ownIds(?User $user): Builder
     {
         return DB::table('doctors')->select('id')->where('user_id', $user?->id)->whereNull('erased_at');
+    }
+
+    /**
+     * The doctor row of this login while it may run a duty: the seat of the supervisor alone is not enough, because a
+     * doctor who is suspended or has left keeps it on paper. Every reading and every change by a supervisor asks here.
+     */
+    public static function supervisingIds(?User $user): Builder
+    {
+        return self::ownIds($user)->where('status', DoctorStatus::Approved->value);
     }
 }
