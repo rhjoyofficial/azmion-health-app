@@ -1,0 +1,204 @@
+// Whether what is on the screen is still shared (plan-WP-18 decisions 14 and 42). Only the server
+// knows, so these pages ask it again: before the picture links end, when the doctor comes back to
+// the page, and when something could not be opened. 404 = the share is over, 403 = this doctor may
+// not read records any more; the page then takes everything of the patient off the screen.
+// Every question carries `X-Dorodi-Poll`: the page asks, not the doctor, so it is no activity and a
+// paper left open never keeps somebody signed in (IdleTimeout).
+import { router } from '@inertiajs/react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+
+const POLL = 'X-Dorodi-Poll';
+
+/** Back in the tab sooner than this: nothing is asked. */
+const AWAY_MS = 60_000;
+
+/** How often an open paper looks at its clock. After a failed question it is also the next try. */
+const LOOK_MS = 15_000;
+
+export type Refusal = 'ended' | 'forbidden';
+
+/** One question at a time: the page asks for one of its own props again. */
+export function useShareCheck() {
+    const asking = useRef(false);
+    const [busy, setBusy] = useState(false);
+    const [failed, setFailed] = useState(false);
+    const [refusal, setRefusal] = useState<Refusal | null>(null);
+
+    const ask = (prop: string) => {
+        if (asking.current) {
+            return;
+        }
+
+        asking.current = true;
+        setBusy(true);
+        router.reload({
+            only: [prop],
+            headers: { [POLL]: '1' },
+            onSuccess: () => setFailed(false),
+            onHttpException: ({ status }) => {
+                if (status === 404 || status === 403) {
+                    setRefusal(status === 404 ? 'ended' : 'forbidden');
+                } else {
+                    setFailed(true);
+                }
+
+                return false;
+            },
+            onNetworkError: () => {
+                setFailed(true);
+
+                return false;
+            },
+            onFinish: () => {
+                asking.current = false;
+                setBusy(false);
+            },
+        });
+    };
+
+    return { ask, busy, failed, refusal };
+}
+
+/**
+ * A link of this page led to a 404. The page stays and says what that means, instead of the general
+ * "we could not find this page".
+ */
+export function useDeadLink(found: () => void): void {
+    const tell = useEffectEvent(found);
+
+    useEffect(
+        () =>
+            router.on('httpException', ({ detail }) => {
+                if (detail.response.status !== 404) {
+                    return;
+                }
+
+                tell();
+
+                return false;
+            }),
+        [],
+    );
+}
+
+/** The check of a list page. `lost` = a row could not be opened, and the list was asked again. */
+export function useListCheck(
+    /** The prop with the rows. */
+    rows: 'people' | 'items',
+    /**
+     * A small prop that is refused with the rows. It tells why "Load more" got nothing and leaves
+     * the rows alone. The list of patients has none: it is never refused.
+     */
+    proof?: 'personName',
+) {
+    const { ask, refusal } = useShareCheck();
+    const [lost, setLost] = useState(false);
+    const leftAt = useRef<number | null>(null);
+
+    useDeadLink(() => {
+        setLost(true);
+        ask(rows);
+    });
+
+    const again = useEffectEvent(() => ask(rows));
+    const moreFailed = useEffectEvent(() => {
+        if (proof) {
+            ask(proof);
+        }
+    });
+
+    useEffect(() => {
+        const looked = () => {
+            if (document.hidden) {
+                leftAt.current = Date.now();
+            } else if (
+                leftAt.current !== null &&
+                Date.now() - leftAt.current >= AWAY_MS
+            ) {
+                leftAt.current = null;
+                again();
+            }
+        };
+        document.addEventListener('visibilitychange', looked);
+
+        // The history brings the old rows back without asking anybody.
+        const stopNavigate = router.on('navigate', ({ detail }) => {
+            if (detail.type === 'history') {
+                again();
+            }
+        });
+
+        // The list keeps the reason of a failure to itself (kit/data/use-list.ts), so the page
+        // sees it here: a visit for the rows that finished without a success.
+        let worked: string | undefined;
+        const stopSuccess = router.on('success', ({ detail }) => {
+            worked = detail.visitId;
+        });
+        const stopFinish = router.on('finish', ({ detail: { visit } }) => {
+            if (
+                visit.completed &&
+                visit.only.includes(rows) &&
+                !(POLL in visit.headers) &&
+                visit.id !== worked
+            ) {
+                moreFailed();
+            }
+        });
+
+        return () => {
+            document.removeEventListener('visibilitychange', looked);
+            stopNavigate();
+            stopSuccess();
+            stopFinish();
+        };
+    }, [rows]);
+
+    return { refusal, lost };
+}
+
+/**
+ * The check of an open paper: it asks for `pages` one minute before their links end, counted from
+ * their arrival, and only while somebody can see the tab.
+ */
+export function useFreshPages(pages: unknown, linkMinutes: number) {
+    const check = useShareCheck();
+    const arrivedAt = useRef(0);
+
+    useEffect(() => {
+        arrivedAt.current = Date.now();
+    }, [pages]);
+
+    const look = useEffectEvent(() => {
+        const life = Math.max(linkMinutes - 1, 0.5) * 60_000;
+
+        if (
+            !document.hidden &&
+            check.refusal === null &&
+            Date.now() - arrivedAt.current >= life
+        ) {
+            check.ask('pages');
+        }
+    });
+
+    // The history brings an old paper back without asking anybody.
+    const cameBack = useEffectEvent(() => check.ask('pages'));
+
+    useEffect(() => {
+        const clock = window.setInterval(() => look(), LOOK_MS);
+        const now = () => look();
+        document.addEventListener('visibilitychange', now);
+        const stopNavigate = router.on('navigate', ({ detail }) => {
+            if (detail.type === 'history') {
+                cameBack();
+            }
+        });
+
+        return () => {
+            stopNavigate();
+            window.clearInterval(clock);
+            document.removeEventListener('visibilitychange', now);
+        };
+    }, []);
+
+    return check;
+}
