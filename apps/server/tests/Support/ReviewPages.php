@@ -25,7 +25,7 @@ final class ReviewPages
 
     public const string PDF = "%PDF-1.7\n%wp11b\n%%EOF\n";
 
-    private const array SHARED = ['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices', 'stepUp', 'problem'];
+    private const array SHARED = ['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices', 'stepUp', 'problem', 'pickedPerson'];
 
     /** @return array<string, mixed> the props of the page itself, checked against `doctors-pages.d.ts`; the answer is never stored */
     public static function open(TestCase|HigherOrderTapProxy $test, string $url, string $component): array

@@ -34,7 +34,7 @@ final class ApplyFixtures
     public const string FORM = '/console/application';
 
     /** The shared props of every page (SharedPropsTest pins that set). */
-    private const array SHARED = ['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices', 'stepUp', 'problem'];
+    private const array SHARED = ['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices', 'stepUp', 'problem', 'pickedPerson'];
 
     public static function boot(): TestClock
     {

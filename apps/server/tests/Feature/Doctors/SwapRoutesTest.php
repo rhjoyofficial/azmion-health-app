@@ -48,7 +48,7 @@ function wp11e2_page(string $component, string $address): array
     $response = test()->withHeaders(SettingsFixtures::inertia())->get($address)->assertOk();
     test()->flushHeaders();
     expect($response->json('component'))->toBe($component)
-        ->and(DoctorsPagesContract::mismatches($component, $own = array_diff_key($response->json('props'), array_flip(['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices', 'stepUp', 'problem']))))->toBe([]);
+        ->and(DoctorsPagesContract::mismatches($component, $own = array_diff_key($response->json('props'), array_flip(['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices', 'stepUp', 'problem', 'pickedPerson']))))->toBe([]);
 
     return $own;
 }

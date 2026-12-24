@@ -48,7 +48,7 @@ function wp11e1_shifts(string $query = '?week=2027-01-11'): array
     test()->flushHeaders();
     // The page's own props: what every page is sent (HandleInertiaRequests) is not in its type.
     expect($response->json('component'))->toBe('console/shifts/index')
-        ->and(DoctorsPagesContract::mismatches('console/shifts/index', $own = array_diff_key($response->json('props'), array_flip(['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices', 'stepUp', 'problem']))))->toBe([]);
+        ->and(DoctorsPagesContract::mismatches('console/shifts/index', $own = array_diff_key($response->json('props'), array_flip(['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices', 'stepUp', 'problem', 'pickedPerson']))))->toBe([]);
 
     return $own;
 }
