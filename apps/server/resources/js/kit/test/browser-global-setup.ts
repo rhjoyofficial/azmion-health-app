@@ -14,7 +14,12 @@ export default function setup(): void {
         return;
     }
 
-    const env: NodeJS.ProcessEnv = { ...process.env, VITE_DEV_UI_KIT: 'true' };
+    const env: NodeJS.ProcessEnv = {
+        ...process.env,
+        VITE_DEV_UI_KIT: 'true',
+        // Vitest says `test`, and with that the build carries the React of a developer, 60 kB more than a visitor gets.
+        NODE_ENV: 'production',
+    };
 
     // vite.config.ts drops the Laravel plugins when VITEST is set.
     for (const name of Object.keys(env)) {

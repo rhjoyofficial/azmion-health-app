@@ -1,18 +1,52 @@
 // The outermost persistent layout of every page: brand, language, digits, large text and theme
 // from the shared props, so every component below can use t(), the formatters and the tokens.
 import { usePage } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { syncAppearance } from '@/hooks/use-appearance';
 import { I18nProvider } from '@/kit/i18n/i18n';
 import type { Messages } from '@/kit/i18n/i18n';
 import { loadMessages } from '@/kit/i18n/messages';
+import { wordSurfaceOf } from '@/kit/i18n/surfaces';
+import type { WordSurface } from '@/kit/i18n/surfaces';
 import type { Locale } from '@/types/ui-kit';
 import { KitToaster } from '@/kit/feedback/toast';
 import { BrandThemeProvider } from './brand-theme';
 
-const loaded = new Map<Locale, Messages>();
-const failed = new Set<Locale>();
+type Words = {
+    byLocale: Partial<Record<Locale, Messages>>;
+    /** `bn site`, `en admin`: the languages and areas that are here, and those that could not load. */
+    ready: ReadonlySet<string>;
+    failed: ReadonlySet<string>;
+};
+
+// Outside React: app.tsx loads the words of a page before Inertia shows it. KitRoot subscribes, so
+// words that come later show too (round 1 bug 1).
+let words: Words = { byLocale: {}, ready: new Set(), failed: new Set() };
+const listeners = new Set<() => void>();
+const currentWords = () => words;
+
+function subscribe(listener: () => void) {
+    listeners.add(listener);
+
+    return () => {
+        listeners.delete(listener);
+    };
+}
+
+function changeWords(change: Partial<Words>) {
+    words = { ...words, ...change };
+    listeners.forEach((listener) => listener());
+}
+
+const slot = (locale: Locale, surface: WordSurface) => `${locale} ${surface}`;
+
+const isReady = (
+    { ready }: Words,
+    locale: Locale,
+    surface: WordSurface,
+): boolean =>
+    ready.has(slot(locale, 'all')) || ready.has(slot(locale, surface));
 
 const otherLocale = (locale: Locale): Locale => (locale === 'bn' ? 'en' : 'bn');
 
@@ -25,15 +59,51 @@ const WORDS_FAILED: Record<Locale, string> = {
     en: 'The words of this page could not load. Check the connection and reload the page.',
 };
 
-/** Loads one language into the module map; false when it could not load (after one retry). */
-async function loadInto(locale: Locale): Promise<boolean> {
+/**
+ * While the words of the page load, or when they failed: the other language when it has the words of this
+ * area, and each language fills the gaps of the other. The words of the area before stand in `byLocale`
+ * too, so a language that is there may still lack the words of this page.
+ */
+function wordsMeanwhile(
+    state: Words,
+    locale: Locale,
+    surface: WordSurface,
+): Messages {
+    const own = state.byLocale[locale];
+    const other = state.byLocale[otherLocale(locale)];
+
+    return isReady(state, otherLocale(locale), surface)
+        ? { ...own, ...other }
+        : { ...other, ...own };
+}
+
+/** Loads the words of one language; false when they could not load (after one retry). */
+async function loadInto(
+    locale: Locale,
+    surface: WordSurface,
+): Promise<boolean> {
+    if (isReady(words, locale, surface)) {
+        return true;
+    }
+
     try {
-        loaded.set(locale, await loadMessages(locale));
-        failed.delete(locale);
+        const messages = await loadMessages(locale, surface);
+        const failed = new Set(words.failed);
+        failed.delete(slot(locale, surface));
+        changeWords({
+            byLocale: {
+                ...words.byLocale,
+                [locale]: { ...words.byLocale[locale], ...messages },
+            },
+            ready: new Set(words.ready).add(slot(locale, surface)),
+            failed,
+        });
 
         return true;
     } catch (error) {
-        failed.add(locale);
+        changeWords({
+            failed: new Set(words.failed).add(slot(locale, surface)),
+        });
         console.error(`kit: the ${locale} words could not load`, error);
 
         return false;
@@ -41,13 +111,16 @@ async function loadInto(locale: Locale): Promise<boolean> {
 }
 
 /**
- * app.tsx awaits this before mounting, so the first paint already has its words. It never throws:
+ * app.tsx awaits this before a page shows, so the first paint already has its words. It never throws:
  * when the language fails, the other one is loaded instead, and KitRoot shows a notice. A page
  * never stays blank.
  */
-export async function preloadMessages(locale: Locale): Promise<void> {
-    if (!(await loadInto(locale)) && !loaded.has(otherLocale(locale))) {
-        await loadInto(otherLocale(locale));
+export async function preloadMessages(
+    locale: Locale,
+    surface: WordSurface = 'all',
+): Promise<void> {
+    if (!(await loadInto(locale, surface))) {
+        await loadInto(otherLocale(locale), surface);
     }
 }
 
@@ -67,52 +140,22 @@ export function WordsFailedNotice({ locale }: { locale: Locale }) {
 }
 
 export function KitRoot({ children }: { children: ReactNode }) {
-    const { props } = usePage();
+    const { component, props } = usePage();
     const { brand, prefs } = props;
-    // The words live in React state, not only in the module map: the React Compiler memoises a
-    // read of a module-level Map, so a language loaded after a visit would never show (round 1
-    // bug 1). The map keeps them for the next mount.
-    const [byLocale, setByLocale] = useState<Partial<Record<Locale, Messages>>>(
-        () => Object.fromEntries(loaded),
-    );
-    const [missing, setMissing] = useState<Partial<Record<Locale, true>>>(() =>
-        Object.fromEntries([...failed].map((locale) => [locale, true])),
-    );
-    // While another language loads (or when it failed), keep showing the one already here.
-    const messages =
-        byLocale[prefs.locale] ?? byLocale[otherLocale(prefs.locale)] ?? {};
-    const wordsFailed = !byLocale[prefs.locale] && missing[prefs.locale];
+    const state = useSyncExternalStore(subscribe, currentWords, currentWords);
+    const surface = wordSurfaceOf(component);
+    const here = isReady(state, prefs.locale, surface);
+    const wordsFailed = !here && state.failed.has(slot(prefs.locale, surface));
+    const messages = here
+        ? state.byLocale[prefs.locale]!
+        : wordsMeanwhile(state, prefs.locale, surface);
 
     useEffect(() => {
-        const locale = prefs.locale;
-
         // A language that failed is not fetched again on every render (no request loop).
-        if (byLocale[locale] || missing[locale]) {
-            return;
+        if (!here && !wordsFailed) {
+            void preloadMessages(prefs.locale, surface);
         }
-
-        // A state update after a later visit is harmless: words are kept per language.
-        void loadInto(locale).then(async (ok) => {
-            if (ok) {
-                setByLocale((before) => ({
-                    ...before,
-                    [locale]: loaded.get(locale),
-                }));
-
-                return;
-            }
-
-            setMissing((before) => ({ ...before, [locale]: true }));
-            const other = otherLocale(locale);
-
-            if (!loaded.has(other) && (await loadInto(other))) {
-                setByLocale((before) => ({
-                    ...before,
-                    [other]: loaded.get(other),
-                }));
-            }
-        });
-    }, [prefs.locale, byLocale, missing]);
+    }, [prefs.locale, surface, here, wordsFailed]);
 
     useEffect(() => {
         const root = document.documentElement;
