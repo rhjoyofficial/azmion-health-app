@@ -783,8 +783,8 @@ Three. Each has an answer we use if you say "default".
 
 ## Gate
 
-- [ ] Plan review in a fresh context
-- [ ] The lead confirms: three pull requests; the repairs G1 to G6 and M4; two entries per refund; the PDF container; three permissions, ten settings
+- [x] Plan review in a fresh context: R1 and R2 on 24 Dec 2026; the edits after R2 read line by line by the lead, the model run again by the lead with other seeds (40,000 stories, 0 broken)
+- [x] The lead confirms (24 Dec 2026): three pull requests; the repairs G1 to G6 and M4; two entries per refund; the PDF container; three permissions, ten settings
 - [ ] Joy: questions 1 to 3, and a look at "Told to you"
 - [ ] Joy: "accept plan"
 - [ ] WP-12a on `main`
