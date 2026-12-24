@@ -26,6 +26,7 @@
     "vault_errors.share_end_refused": "Choose an end between 1 hour and {hours} hours from now.",
     "vault_errors.share_end_not_later": "Choose an end that is later than now and later than the end this share has.",
     "vault_errors.share_ended": "This share has already ended.",
+    "vault_errors.share_end_changed": "The end of this share has changed: it now ends on {time}. Look at My shares again, then choose.",
     "vault_errors.search_length": "Type {min} to {max} characters.",
     "vault_errors.cooloff_active": "Your PIN was reset recently. You can do this in {m} minutes."
 }

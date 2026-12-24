@@ -6,13 +6,16 @@ namespace App\Modules\Vault;
 
 use App\Core\RuleSets\RuleSetService;
 use App\Core\Settings\SettingsService;
+use App\Modules\Accounts\Events\ItemHidden;
 use App\Modules\Vault\Contracts\ShareableDoctors;
 use App\Modules\Vault\Defaults\TableDoctorDirectory;
+use App\Modules\Vault\Listeners\EndSharesOfHiddenItem;
 use App\Modules\Vault\Models\VaultItem;
 use App\Modules\Vault\Policies\VaultItemPolicy;
 use App\Modules\Vault\RuleData\CriticalValueEntries;
 use App\Modules\Vault\Settings\ShareCustomMaxCoversPresets;
 use App\Modules\Vault\Settings\UploadTargetReadable;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -34,6 +37,7 @@ final class VaultServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::policy(VaultItem::class, VaultItemPolicy::class);
+        Event::listen(ItemHidden::class, EndSharesOfHiddenItem::class);
 
         if ($this->app->routesAreCached()) {
             return;
