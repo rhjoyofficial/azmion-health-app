@@ -474,6 +474,14 @@ export type KeptConsult = {
     status: 'held' | 'booked';
 };
 
+/** A speciality of the doctor in the plan. */
+export type PlanSpeciality = {
+    id: string;
+    name: Bilingual;
+    /** False when it is switched off: hours in it give no times to book. */
+    isActive: boolean;
+};
+
 /** The plan with what the editor needs, the same for the doctor and for staff. */
 export type WeeklyPlan = {
     /** `doctor_calendars.version`, sent back with the save. */
@@ -482,7 +490,7 @@ export type WeeklyPlan = {
     exceptions: PlanException[];
     keptConsults: KeptConsult[];
     /** The doctor's own specialities. */
-    specialities: SpecialityChoice[];
+    specialities: PlanSpeciality[];
     /** `consult.default_minutes` for this doctor. */
     defaultSlotMinutes: number;
     /** The days a new plan may start on: today to the last day of the horizon. */

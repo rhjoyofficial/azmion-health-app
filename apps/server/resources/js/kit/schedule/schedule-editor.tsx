@@ -87,6 +87,9 @@ export function ScheduleEditor({
         snapshotOf(plan, plan.effectiveFrom.first),
     );
     const [seenPlan, setSeenPlan] = useState(plan);
+    // What the box "effective from" says about a day it can not read. The snapshot keeps the last good day, which must not be
+    // saved behind the back of who typed the other one.
+    const [dayProblem, setDayProblem] = useState<string | null>(null);
     const [editing, setEditing] = useState<{
         block: BlockDraft;
         index: number | null;
@@ -119,16 +122,24 @@ export function ScheduleEditor({
                 ? plan.effectiveFrom.first
                 : snapshot.day;
         const fresh = snapshotOf(plan, day);
+        const takeOver = (next: Snapshot) => {
+            setSnapshot(next);
+
+            // Another day replaces the text of the box.
+            if (next.day !== snapshot.day) {
+                setDayProblem(null);
+            }
+        };
 
         if (
             !isChanged ||
             samePlan(snapshot.blocks, fresh.blocks, specialities)
         ) {
-            setSnapshot(fresh);
+            takeOver(fresh);
         } else if (
             JSON.stringify(snapshot.read) === JSON.stringify(plan.blocks)
         ) {
-            setSnapshot({ ...fresh, blocks: snapshot.blocks });
+            takeOver({ ...fresh, blocks: snapshot.blocks });
         }
     }
 
@@ -137,6 +148,13 @@ export function ScheduleEditor({
     const isFull = snapshot.blocks.length >= plan.maxBlocks;
     const { effective_from: dayError, ...otherErrors } = planErrors;
     const refused = [...new Set(Object.values(otherErrors))];
+
+    /** No speciality means the main one, which comes first in the list. */
+    const isSwitchedOff = (block: BlockDraft) =>
+        (block.specialityId === null
+            ? specialities[0]
+            : specialities.find((one) => one.id === block.specialityId)
+        )?.isActive === false;
 
     const setBlocks = (blocks: BlockDraft[]) => {
         setPlanErrors({});
@@ -272,7 +290,7 @@ export function ScheduleEditor({
                 <FormField
                     label={t('schedule.field.effective_from')}
                     hint={t('schedule.week.from_hint')}
-                    error={dayError}
+                    error={dayProblem ?? dayError}
                     required
                     className="max-w-80"
                 >
@@ -283,11 +301,14 @@ export function ScheduleEditor({
                             max={plan.effectiveFrom.last}
                             today={plan.effectiveFrom.first}
                             value={snapshot.day}
-                            onValueChange={({ value }) => {
+                            onValueChange={({ value, error }) => {
                                 if (value === null) {
+                                    setDayProblem(error ?? t('forms.required'));
+
                                     return;
                                 }
 
+                                setDayProblem(null);
                                 setPlanErrors({});
                                 setSnapshot({
                                     ...snapshot,
@@ -396,6 +417,15 @@ export function ScheduleEditor({
                                                                   }
                                                               </span>
                                                           )}
+                                                          {isSwitchedOff(
+                                                              block,
+                                                          ) ? (
+                                                              <span className="text-text-danger">
+                                                                  {t(
+                                                                      'schedule.block.switched_off',
+                                                                  )}
+                                                              </span>
+                                                          ) : null}
                                                       </>
                                                   }
                                                   openLabel={t(
@@ -460,7 +490,10 @@ export function ScheduleEditor({
                 <div className="flex flex-wrap items-center gap-3">
                     <Button
                         loading={busy === 'preview'}
-                        disabled={!isChanged && later === null}
+                        disabled={
+                            dayProblem !== null ||
+                            (!isChanged && later === null)
+                        }
                         aria-describedby={daysId}
                         onClick={() => void askToSave()}
                     >
