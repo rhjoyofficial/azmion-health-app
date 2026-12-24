@@ -7,12 +7,21 @@ use App\Core\Database\ModuleRecord;
 use App\Core\Health\HealthCheck;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use Pest\Arch\Repositories\ObjectsRepository;
 use Tests\Architecture\Support\SourceScan;
 
 /*
  * Layer and hygiene rules (NFR-11). More rules join as modules arrive (WP-02 onward):
  * a module may use another module only through its public Actions or Events.
  */
+
+/*
+ * Pest keeps the parsed code of every namespace a rule asked for until the process ends: with all modules that is more
+ * than the 1 GB a test process has. No rule needs it from the rule before.
+ */
+afterEach(function (): void {
+    (new ReflectionProperty(ObjectsRepository::class, 'instance'))->setValue(null, null);
+});
 
 arch('no debugging calls are left in the code')
     ->expect(['dd', 'dump', 'ddd', 'ray', 'var_dump', 'print_r', 'die', 'exit'])
