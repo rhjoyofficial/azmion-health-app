@@ -82,6 +82,13 @@ function List({ papers }: { papers: Paginated<Row> }) {
             <button type="button" id="empty" onClick={() => list.search('')}>
                 Empty
             </button>
+            <button
+                type="button"
+                id="clear"
+                onClick={() => list.search('', { filters: { kind: null } })}
+            >
+                Clear
+            </button>
             <button type="button" id="more" onClick={more.loadMore}>
                 More
             </button>
@@ -222,6 +229,20 @@ it('a search and its next page leave no trace outside the header', async () => {
         encodeURIComponent(WORD),
     ]);
     expectNoTrace();
+});
+
+it('one press clears the word and the filters with one request', async () => {
+    router.visit(`${PAPERS}?filter[kind]=image`);
+    await waitFor(() => expect(window.location.search).not.toBe(''));
+    press('search');
+    await waitFor(() => expect(text('rows')).toBe(first));
+    expect(new URL(sent.at(-1)!.url).search).not.toBe('');
+    sent.length = 0;
+
+    press('clear');
+    await waitFor(() => expect(text('rows')).toBe('all-first'));
+    expect(sent).toEqual([{ url: `${window.location.origin}${PAPERS}` }]);
+    expect(text('word')).toBe('');
 });
 
 it('Back sends the word again and shows it in the box', async () => {
