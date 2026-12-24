@@ -5,10 +5,9 @@
 import type { ReactNode } from 'react';
 import { usePrefs } from '@/kit/i18n/hooks';
 import { WebsiteLayout } from '@/kit/layouts/website-layout';
-import type { LanguageHrefs } from '@/kit/navigation/preferences';
+import type { LanguageHrefs } from '@/kit/navigation/site-switches';
 import type { FooterColumn } from '@/kit/navigation/website-footer';
 import type { TopLink } from '@/kit/navigation/website-top-bar';
-import { signIn } from '@/routes/app';
 
 /** The `site` prop of every page: finished addresses, made by the server (Web\Support\SiteProps). */
 export type SiteShellFrame = {
@@ -23,6 +22,8 @@ export type SiteShellFrame = {
 };
 
 const homes: LanguageHrefs = { bn: '/bn', en: '/en' };
+/** Written out: the generated file of this route brings the addresses of the whole patient web with it. */
+const SIGN_IN = '/app/sign-in';
 
 export function SiteShell({
     frame = {},
@@ -41,7 +42,7 @@ export function SiteShell({
             links={frame.menu}
             footerColumns={frame.footer}
             homeHref={frame.homeHref}
-            signInHref={frame.signInHref ?? signIn.url()}
+            signInHref={frame.signInHref ?? SIGN_IN}
             bookHref={frame.bookHref ?? `/${locale}/doctors`}
             languageHrefs={frame.languageHrefs ?? homes}
             banner={banner}

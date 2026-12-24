@@ -2,7 +2,7 @@
 // the length in its corner, the title, who made it, the topic and the day. The whole card opens the video,
 // through the one link in its title.
 import { Link } from '@inertiajs/react';
-import { CoverTile, LengthBadge } from '@/kit/media';
+import { CoverTile, LengthBadge } from '@/kit/media/cover';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { cn } from '@/lib/utils';

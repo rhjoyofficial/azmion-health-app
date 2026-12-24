@@ -5,7 +5,7 @@
 import type { ReactNode } from 'react';
 import { usePrefs } from '@/kit/i18n/hooks';
 import { SkipLink } from '@/kit/navigation/bars';
-import type { LanguageHrefs } from '@/kit/navigation/preferences';
+import type { LanguageHrefs } from '@/kit/navigation/site-switches';
 import type { FooterColumn } from '@/kit/navigation/website-footer';
 import { WebsiteFooter } from '@/kit/navigation/website-footer';
 import {

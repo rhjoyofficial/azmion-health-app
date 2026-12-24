@@ -12,8 +12,12 @@ import { useI18n } from '@/kit/i18n/i18n';
 import { EMERGENCY_TEL } from '@/kit/feedback/emergency';
 import { Icon } from '@/kit/icons/icon';
 import { BrandLogo } from './brand-logo';
-import { LanguageToggle, LargeTextToggle, LowDataToggle } from './preferences';
-import type { LanguageHrefs } from './preferences';
+import {
+    LanguageSwitch,
+    LargeTextToggle,
+    LowDataToggle,
+} from './site-switches';
+import type { LanguageHrefs } from './site-switches';
 import type { TopLink } from './website-top-bar';
 
 export type FooterColumn = { titleKey: string; links: readonly TopLink[] };
@@ -119,7 +123,7 @@ export function WebsiteFooter({
                         <p>{t('nav.footer.photos')}</p>
                     ) : null}
                     <div className="flex flex-wrap items-center gap-2">
-                        <LanguageToggle
+                        <LanguageSwitch
                             variant="inline"
                             tone="light"
                             hrefs={languageHrefs}

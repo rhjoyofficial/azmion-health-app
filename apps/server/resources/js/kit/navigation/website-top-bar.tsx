@@ -16,8 +16,12 @@ import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import { cn } from '@/lib/utils';
 import { BrandLogo } from './brand-logo';
-import { LanguageToggle, LargeTextToggle, LowDataToggle } from './preferences';
-import type { LanguageHrefs } from './preferences';
+import {
+    LanguageSwitch,
+    LargeTextToggle,
+    LowDataToggle,
+} from './site-switches';
+import type { LanguageHrefs } from './site-switches';
 
 export type TopLink = { href: string; labelKey: string };
 
@@ -126,7 +130,7 @@ export function WebsiteTopBar({
                     />
                 </nav>
                 <div className="ml-auto flex shrink-0 items-center gap-2">
-                    <LanguageToggle variant="link" hrefs={languageHrefs} />
+                    <LanguageSwitch variant="link" hrefs={languageHrefs} />
                     <div className="hidden items-center gap-2 md:flex">
                         {signIn('sm')}
                         {book('sm')}
@@ -177,7 +181,7 @@ export function WebsiteTopBar({
                                     </div>
                                 ) : null}
                                 <div className="flex flex-wrap items-center gap-2 border-t border-border-default pt-3">
-                                    <LanguageToggle
+                                    <LanguageSwitch
                                         variant="link"
                                         hrefs={languageHrefs}
                                     />
