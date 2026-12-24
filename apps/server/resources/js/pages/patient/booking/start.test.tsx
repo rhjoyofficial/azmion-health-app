@@ -253,7 +253,7 @@ describe('what stands in the way of a booking', () => {
         show({ clearUntil: '2027-01-15T08:30:00Z' });
 
         expect(
-            screen.getByText(t('start.clear_body', { time: '2:30 PM' })),
+            screen.getByText(t('start.clear_body', { time: '2:30 pm' })),
         ).toBeVisible();
         expect(
             screen.getByRole('link', { name: t('start.go_on') }),

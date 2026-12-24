@@ -83,7 +83,7 @@ describe('choosing', () => {
     it('keeps the button shut until a time and a type are chosen, then sends exactly what was shown, once', async () => {
         renderKit(view());
         expect(book()).toBeDisabled();
-        await pick('4:00 PM');
+        await pick('4:00 pm');
         expect(book()).toBeDisabled();
         await userEvent.click(
             screen.getByRole('radio', { name: /Audio, 400৳/ }),
@@ -104,11 +104,11 @@ describe('choosing', () => {
 
     it('takes the only type of a time and the price of that time, never of the one before', async () => {
         renderKit(view());
-        await pick('4:00 PM');
+        await pick('4:00 pm');
         await userEvent.click(
             screen.getByRole('radio', { name: /Video, 500৳/ }),
         );
-        await pick('4:30 PM');
+        await pick('4:30 pm');
         await userEvent.click(book());
 
         expect(post.mock.calls[0][1]).toMatchObject({
@@ -120,7 +120,7 @@ describe('choosing', () => {
 
     it('asks for another day without sending the whole page again and forgets the time', async () => {
         renderKit(view());
-        await pick('4:30 PM');
+        await pick('4:30 pm');
         await userEvent.click(screen.getByRole('button', { name: /Sunday/ }));
 
         const [url, data, options] = get.mock.calls[0];
@@ -145,7 +145,7 @@ describe('choosing', () => {
 describe('what the server refuses', () => {
     it('drops a time that is gone and says so at the times', async () => {
         const { rerender } = renderKit(view());
-        await pick('4:30 PM');
+        await pick('4:30 pm');
         signedIn({ errors: { slot: 'This time is no longer free.' } }, HERE);
         rerender(view({ times: [page.times[0]] }));
 
@@ -155,7 +155,7 @@ describe('what the server refuses', () => {
 
     it('shows the new price and sends it only when it is pressed again', async () => {
         const { rerender } = renderKit(view());
-        await pick('4:30 PM');
+        await pick('4:30 pm');
         signedIn({ errors: { fee: 'The price has changed.' } }, HERE);
         rerender(
             view({
@@ -200,7 +200,7 @@ describe('what the server refuses', () => {
 
     it('never says that nothing happened when the line died: the time may be kept', async () => {
         renderKit(view());
-        await pick('4:30 PM');
+        await pick('4:30 pm');
         await userEvent.click(book());
         const options = post.mock.calls[0][2] as VisitOptions;
         act(() => {

@@ -81,7 +81,7 @@ describe('SlotPicker', () => {
     it('asks for another day and says which time was pressed', async () => {
         renderKit(picker());
         await userEvent.click(screen.getByRole('button', { name: /Sunday/ }));
-        await userEvent.click(screen.getByRole('button', { name: '4:30 PM' }));
+        await userEvent.click(screen.getByRole('button', { name: '4:30 pm' }));
 
         expect(onDay).toHaveBeenCalledExactlyOnceWith('2027-01-17');
         expect(onPick).toHaveBeenCalledExactlyOnceWith('t2');
@@ -92,7 +92,7 @@ describe('SlotPicker', () => {
 
         expect(
             within(timesGroup()).getByRole('button', { pressed: true }),
-        ).toHaveAccessibleName('4:00 PM, 500৳');
+        ).toHaveAccessibleName('4:00 pm, 500৳');
     });
 
     it('ties the refusal to the times and lets nothing be pressed while it is busy', () => {
