@@ -1,9 +1,9 @@
 // One row of the consent history (FR-ACC-15, PA-96, plan-WP-08 decision 28) and the reader of its
 // text. The row says which text and version, in which language, the purposes one by one, given or
-// withdrawn in words (colour is never the only signal), how, by whom and when in Dhaka time.
+// withdrawn or not given in words (colour is never the only signal), how, by whom and when in Dhaka time.
 // "Read the text" opens the frozen published text, which the server keeps and sends as JSON
 // (`{ title, body }`); nothing of it is stored in the browser.
-import { Check, FileText, Undo2 } from 'lucide-react';
+import { Check, FileText, Minus, Undo2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { requestJson } from '@/kit/admin/request-json';
@@ -26,6 +26,40 @@ const knownDocuments = [
 // Each language in its own words, whatever the page language.
 const languageWord = { bn: 'বাংলা', en: 'English' } as const;
 
+const answers = {
+    given: {
+        tone: 'success',
+        icon: Check,
+        word: 'accounts.consent.given',
+    },
+    withdrawn: {
+        tone: 'warning',
+        icon: Undo2,
+        word: 'accounts.consent.withdrawn',
+    },
+    not_given: {
+        tone: 'neutral',
+        icon: Minus,
+        word: 'accounts.consent.not_given',
+    },
+} as const;
+
+/** The answer on a text in words: given, withdrawn after it was given, or never given. */
+export function ConsentAnswerBadge({
+    answer,
+}: {
+    answer: ConsentHistoryRow['action'];
+}) {
+    const { t } = useI18n();
+    const { tone, icon, word } = answers[answer];
+
+    return (
+        <Badge tone={tone} icon={icon}>
+            {t(word)}
+        </Badge>
+    );
+}
+
 export function ConsentRow({
     row,
     onRead,
@@ -35,7 +69,6 @@ export function ConsentRow({
     onRead: (row: ConsentHistoryRow) => void;
 }) {
     const { t } = useI18n();
-    const given = row.action === 'given';
     const giver =
         row.givenBy.kind === 'guardian'
             ? t('accounts.consent.by_guardian', { name: row.givenBy.name })
@@ -51,16 +84,7 @@ export function ConsentRow({
                         ? t(`accounts.consent.document.${row.documentKey}`)
                         : row.documentKey}
                 </h3>
-                <Badge
-                    tone={given ? 'success' : 'warning'}
-                    icon={given ? Check : Undo2}
-                >
-                    {t(
-                        given
-                            ? 'accounts.consent.given'
-                            : 'accounts.consent.withdrawn',
-                    )}
-                </Badge>
+                <ConsentAnswerBadge answer={row.action} />
             </div>
             <p className="flex flex-wrap gap-x-3 gap-y-1 text-small text-text-secondary">
                 <span>{t('accounts.consent.version', { n: row.version })}</span>

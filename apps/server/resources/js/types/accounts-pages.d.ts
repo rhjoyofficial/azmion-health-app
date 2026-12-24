@@ -831,7 +831,8 @@ export type ConsentHistoryRow = {
     purposes: ConsentPurpose[];
     /** A row about one purpose (the AI listening switch) names it; null for a whole-text row. */
     purpose: ConsentPurpose | null;
-    action: 'given' | 'withdrawn';
+    /** `not_given`: a no by somebody who had never given this text; `withdrawn`: a no after a yes. */
+    action: 'given' | 'withdrawn' | 'not_given';
     method:
         | 'in_app_tick'
         | 'caregiver_on_behalf'
@@ -863,6 +864,8 @@ export type ConsentsPageProps = {
     /** The person's latest whole-text row on each sign-up tick is `given`. */
     requiredGiven: boolean;
     optionalGiven: boolean;
+    /** The person has never given this sign-up tick, in any version: it reads "not given", not "withdrawn". */
+    neverGiven: { required: boolean; optional: boolean };
     stepUp: AccountStepUp;
     problem: AuthProblem | null;
     actions: {
