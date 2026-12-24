@@ -843,7 +843,8 @@ it('passes every registered save check (cross-setting and format) on the full se
     // 26: DeletionWaitWithinSecurityLog joins (AccountsServiceProvider, plan-WP-08 decision 51); 60 days within 90.
     // 29: the fee range, the days free times are made ahead and the wait after a rejection (DoctorsServiceProvider,
     // plan-WP-11 decision 53 and R7 (5)).
-    expect($checks)->toBe(29)
+    // 30: VersionsFitTheFolder joins (EducationServiceProvider, plan-WP-23 decision 6); 15 minutes at 720 fit into 1 GB.
+    expect($checks)->toBe(30)
         ->and($problems)->toBe([]);
 });
 
