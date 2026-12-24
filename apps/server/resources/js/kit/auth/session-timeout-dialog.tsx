@@ -146,6 +146,19 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: House,
             href: '/app',
         },
+        // WP-12: both addresses send on to the person who is picked.
+        {
+            key: 'book',
+            labelKey: 'nav.patient.book',
+            icon: Stethoscope,
+            href: '/app/book',
+        },
+        {
+            key: 'bookings',
+            labelKey: 'nav.patient.consults',
+            icon: CalendarDays,
+            href: '/app/bookings',
+        },
         // WP-08: the Account area (WB-27: profile, family, caregivers, sharing, consents, data rights).
         {
             key: 'account',
@@ -249,6 +262,8 @@ export function AuthWorkArea({
     title: string;
     activeKey:
         | 'home'
+        | 'book'
+        | 'bookings'
         | 'account'
         | 'shifts'
         | 'application'

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Booking\Http\Controllers\Web\BookController;
+use App\Modules\Booking\Http\Controllers\Web\BookingMenuController;
 use App\Modules\Booking\Http\Controllers\Web\BookingStoreController;
 use App\Modules\Booking\Http\Controllers\Web\DangerCheckController;
 use App\Modules\Booking\Support\BookingPermissions;
@@ -15,6 +16,10 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
         $search = 'can:'.BookingPermissions::SEARCH;
         $check = 'can:'.BookingPermissions::DANGER_CHECK;
         $book = 'can:'.BookingPermissions::BOOK;
+
+        // The menu names no person: both send on to the one who was picked, or to the own person.
+        Route::get('book', [BookingMenuController::class, 'book'])->middleware([$book, 'throttle:api'])->name('book');
+        Route::get('bookings', [BookingMenuController::class, 'bookings'])->middleware(['can:'.BookingPermissions::CHANGE, 'throttle:api'])->name('bookings');
 
         // The button on the public page of a doctor. It names no person, so it sends on to the one who was picked last.
         Route::get('book/{doctor}', [BookController::class, 'doctor'])->middleware([$search, 'throttle:api'])->name('book.doctor');

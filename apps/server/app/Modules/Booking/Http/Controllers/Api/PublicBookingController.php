@@ -18,7 +18,7 @@ final class PublicBookingController
     }
 
     /** The districts and upazilas by name, to pick another place on the emergency page; covered or not, and without saying which. */
-    public function areas(): Response
+    public function emergencyAreas(): Response
     {
         self::notBuiltYet();
     }
