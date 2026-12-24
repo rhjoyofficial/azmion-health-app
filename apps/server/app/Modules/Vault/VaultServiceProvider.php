@@ -14,6 +14,7 @@ use App\Modules\Vault\RuleData\CriticalValueEntries;
 use App\Modules\Vault\Settings\ShareCustomMaxCoversPresets;
 use App\Modules\Vault\Settings\UploadTargetReadable;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
 /** The Vault module (M07): the danger list's entry handler of WP-09, and the vault of WP-18. */
@@ -33,5 +34,13 @@ final class VaultServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::policy(VaultItem::class, VaultItemPolicy::class);
+
+        if ($this->app->routesAreCached()) {
+            return;
+        }
+        foreach (['items', 'shares'] as $group) {
+            Route::middleware('web')->group(__DIR__."/routes/web-{$group}.php");
+            Route::middleware('api')->prefix('api/v1')->group(__DIR__."/routes/api-{$group}.php");
+        }
     }
 }

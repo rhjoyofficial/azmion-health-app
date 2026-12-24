@@ -20,9 +20,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * person_id (Accounts), reduced_file_id and original_file_id (Core files) are uuid attributes, not relations (module rule).
  * Plain model: no business rule here; the module's Actions own the rules.
  *
- * @property int $page_count
- * @property bool $from_pdf
- * @property string|null $original_file_id
+ * @property int $page_count how many pages were announced (018000)
+ * @property bool $from_pdf (018000)
+ * @property string|null $original_file_id (018000)
  */
 #[UseFactory(UploadSessionFactory::class)]
 final class UploadSession extends Model

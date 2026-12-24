@@ -2153,6 +2153,690 @@ paths:
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
                 '409': { $ref: '#/components/responses/Problem' }
+    /me/vault-items:
+        get:
+            operationId: getOwnVaultItems
+            summary: 'The papers in my own health records, newest first.'
+            tags: [Vault]
+            security:
+                - bearer: []
+            parameters:
+                - name: filter[kind]
+                  in: query
+                  schema:
+                      {
+                          type: string,
+                          enum: [report, image, prescription, discharge, other],
+                      }
+                - name: filter[from]
+                  in: query
+                  schema: { type: string, format: date }
+                - name: filter[to]
+                  in: query
+                  schema: { type: string, format: date }
+                - { $ref: '#/components/parameters/TitleSearch' }
+                - { $ref: '#/components/parameters/Limit' }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200':
+                    description: 'One page of papers.'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+        post:
+            operationId: createOwnVaultItem
+            summary: 'Confirm an upload: its pages become one paper.'
+            description: 'Problems: upload_incomplete (409, with the missing page numbers), upload_closed (409).'
+            tags: [Vault]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [upload_id, kind, title, occurred_on]
+                            properties:
+                                upload_id: { type: string, format: uuid }
+                                kind:
+                                    {
+                                        type: string,
+                                        enum:
+                                            [
+                                                report,
+                                                image,
+                                                prescription,
+                                                discharge,
+                                                other,
+                                            ],
+                                    }
+                                title:
+                                    {
+                                        type: string,
+                                        minLength: 1,
+                                        maxLength: 120,
+                                    }
+                                occurred_on: { type: string, format: date }
+            responses:
+                '201':
+                    description: 'The new paper; duplicate_of when it looks the same as another one.'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /me/timeline:
+        get:
+            operationId: getOwnTimeline
+            summary: 'The health timeline: my own health records.'
+            tags: [Vault]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Limit' }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200':
+                    description: 'One page of events.'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /me/shares:
+        get:
+            operationId: getOwnShares
+            summary: 'The shares with doctors: live, and ended in the last 30 days.'
+            tags: [Vault shares]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200':
+                    description: 'The shares.'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+        post:
+            operationId: createOwnShare
+            summary: 'Share chosen papers with one doctor until an end time. No step-up.'
+            description: 'Problems: cooloff_active (409), hidden_item (409).'
+            tags: [Vault shares]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [item_ids, doctor_id]
+                            properties:
+                                item_ids:
+                                    {
+                                        type: array,
+                                        minItems: 1,
+                                        items: { type: string, format: uuid },
+                                    }
+                                doctor_id: { type: string, format: uuid }
+                                hours:
+                                    {
+                                        type: integer,
+                                        minimum: 1,
+                                        description: One of the offered windows.,
+                                    }
+                                ends_at:
+                                    {
+                                        type: string,
+                                        format: date-time,
+                                        description: An end of their own; send this or hours.,
+                                    }
+            responses:
+                '201':
+                    description: 'The shares that now live.'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /profiles/{id}/vault-items:
+        get:
+            operationId: getProfileVaultItems
+            summary: 'The papers in the health records of a person I may read, newest first.'
+            tags: [Vault]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - name: filter[kind]
+                  in: query
+                  schema:
+                      {
+                          type: string,
+                          enum: [report, image, prescription, discharge, other],
+                      }
+                - name: filter[from]
+                  in: query
+                  schema: { type: string, format: date }
+                - name: filter[to]
+                  in: query
+                  schema: { type: string, format: date }
+                - { $ref: '#/components/parameters/TitleSearch' }
+                - { $ref: '#/components/parameters/Limit' }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200':
+                    description: 'One page of papers.'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+        post:
+            operationId: createProfileVaultItem
+            summary: 'Confirm an upload: its pages become one paper.'
+            description: 'Problems: upload_incomplete (409, with the missing page numbers), upload_closed (409).'
+            tags: [Vault]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [upload_id, kind, title, occurred_on]
+                            properties:
+                                upload_id: { type: string, format: uuid }
+                                kind:
+                                    {
+                                        type: string,
+                                        enum:
+                                            [
+                                                report,
+                                                image,
+                                                prescription,
+                                                discharge,
+                                                other,
+                                            ],
+                                    }
+                                title:
+                                    {
+                                        type: string,
+                                        minLength: 1,
+                                        maxLength: 120,
+                                    }
+                                occurred_on: { type: string, format: date }
+            responses:
+                '201':
+                    description: 'The new paper; duplicate_of when it looks the same as another one.'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /profiles/{id}/timeline:
+        get:
+            operationId: getProfileTimeline
+            summary: 'The health timeline: the health records of a person I may read.'
+            tags: [Vault]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - { $ref: '#/components/parameters/Limit' }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200':
+                    description: 'One page of events.'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /profiles/{id}/shares:
+        get:
+            operationId: getProfileShares
+            summary: 'The shares with doctors: live, and ended in the last 30 days.'
+            tags: [Vault shares]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200':
+                    description: 'The shares.'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+        post:
+            operationId: createProfileShare
+            summary: 'Share chosen papers with one doctor until an end time. No step-up.'
+            description: 'Problems: cooloff_active (409), hidden_item (409).'
+            tags: [Vault shares]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [item_ids, doctor_id]
+                            properties:
+                                item_ids:
+                                    {
+                                        type: array,
+                                        minItems: 1,
+                                        items: { type: string, format: uuid },
+                                    }
+                                doctor_id: { type: string, format: uuid }
+                                hours:
+                                    {
+                                        type: integer,
+                                        minimum: 1,
+                                        description: One of the offered windows.,
+                                    }
+                                ends_at:
+                                    {
+                                        type: string,
+                                        format: date-time,
+                                        description: An end of their own; send this or hours.,
+                                    }
+            responses:
+                '201':
+                    description: 'The shares that now live.'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /profiles/{id}/vault-items/{itemId}:
+        get:
+            operationId: getVaultItem
+            summary: 'One paper.'
+            tags: [Vault]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - name: itemId
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+            responses:
+                '200':
+                    description: 'The paper, with its ETag.'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+        patch:
+            operationId: updateVaultItem
+            summary: 'Change the title, kind or date of an own upload.'
+            description: 'Problems: clinical_document (409), stale_write (409).'
+            tags: [Vault]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - name: itemId
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+                - { $ref: '#/components/parameters/IfMatch' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            properties:
+                                kind:
+                                    {
+                                        type: string,
+                                        enum:
+                                            [
+                                                report,
+                                                image,
+                                                prescription,
+                                                discharge,
+                                                other,
+                                            ],
+                                    }
+                                title:
+                                    {
+                                        type: string,
+                                        minLength: 1,
+                                        maxLength: 120,
+                                    }
+                                occurred_on: { type: string, format: date }
+            responses:
+                '200':
+                    description: 'The paper.'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '428': { $ref: '#/components/responses/Problem' }
+        delete:
+            operationId: deleteVaultItem
+            summary: 'Step-up. Delete an own upload.'
+            description: 'Problems: step_up_required (403), clinical_document (409), stale_write (409).'
+            tags: [Vault]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - name: itemId
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+                - { $ref: '#/components/parameters/IfMatch' }
+            responses:
+                '204':
+                    description: 'Deleted.'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '428': { $ref: '#/components/responses/Problem' }
+    /profiles/{id}/vault-items/{itemId}/pages:
+        get:
+            operationId: getVaultItemPages
+            summary: 'The pages of one paper as signed links that live a few minutes.'
+            tags: [Vault]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - name: itemId
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+            responses:
+                '200':
+                    description: 'The links, in reading order.'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+    /profiles/{id}/uploads:
+        post:
+            operationId: openUpload
+            summary: 'Open an upload: how many pages will come.'
+            tags: [Vault]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [page_count, from_pdf, original_bytes]
+                            properties:
+                                page_count: { type: integer, minimum: 1 }
+                                from_pdf: { type: boolean }
+                                original_bytes: { type: integer, minimum: 1 }
+            responses:
+                '201':
+                    description: 'The open upload.'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /profiles/{id}/uploads/{uploadId}/pages:
+        post:
+            operationId: sendUploadPage
+            summary: 'Send one reduced page.'
+            description: 'Problems: page_too_large, page_too_wide, image_too_small, wrong_type, image_unreadable, cannot_reach_target (422), upload_closed (409), one_upload_at_a_time (429), busy_try_again (503); the last two with Retry-After.'
+            tags: [Vault]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - name: uploadId
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+            requestBody:
+                required: true
+                content:
+                    multipart/form-data:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [page_no, file]
+                            properties:
+                                page_no: { type: integer, minimum: 1 }
+                                file: { type: string, format: binary }
+            responses:
+                '200':
+                    description: 'The page is kept.'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '413': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '503': { $ref: '#/components/responses/Problem' }
+    /profiles/{id}/uploads/{uploadId}/original:
+        post:
+            operationId: sendUploadOriginal
+            summary: 'Send the PDF the pages were made from.'
+            description: 'Problems: pdf_not_kept (422, with reason; the pages stay), not_from_pdf (409), upload_closed (409).'
+            tags: [Vault]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - name: uploadId
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+            requestBody:
+                required: true
+                content:
+                    multipart/form-data:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [file]
+                            properties:
+                                file: { type: string, format: binary }
+            responses:
+                '200':
+                    description: 'The original is kept.'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '413': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /profiles/{id}/uploads/{uploadId}:
+        delete:
+            operationId: abandonUpload
+            summary: 'Give an upload up; its pages are deleted.'
+            tags: [Vault]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - name: uploadId
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+            responses:
+                '204':
+                    description: 'Given up.'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+    /profiles/{id}/shares/{shareId}/extend:
+        post:
+            operationId: extendShare
+            summary: 'Give a live share a later end. No step-up.'
+            description: 'Problems: cooloff_active (409), share_ended (409).'
+            tags: [Vault shares]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - name: shareId
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            properties:
+                                hours:
+                                    {
+                                        type: integer,
+                                        minimum: 1,
+                                        description: One of the offered windows.,
+                                    }
+                                ends_at:
+                                    {
+                                        type: string,
+                                        format: date-time,
+                                        description: An end of their own; send this or hours.,
+                                    }
+            responses:
+                '200':
+                    description: 'The share with its new end.'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /profiles/{id}/shares/{shareId}:
+        delete:
+            operationId: stopShare
+            summary: 'Stop a share now. No step-up.'
+            tags: [Vault shares]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - name: shareId
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+            responses:
+                '204':
+                    description: 'Stopped.'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+    /vault/files/{fileId}:
+        get:
+            operationId: getVaultFile
+            summary: 'A page, or the original PDF for its own side, behind a signed link.'
+            description: 'The links come from the other calls and are never built by an app. Both apps use this path; the token says whose rule is asked.'
+            tags: [Vault]
+            security:
+                - bearer: []
+            parameters:
+                - name: fileId
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+                - name: expires
+                  in: query
+                  schema: { type: integer }
+                - name: signature
+                  in: query
+                  schema: { type: string }
+            responses:
+                '200':
+                    description: 'The file.'
+                    content:
+                        image/jpeg:
+                            schema: { type: string, format: binary }
+                        application/pdf:
+                            schema: { type: string, format: binary }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /doctor/shared-with-me:
+        get:
+            operationId: getSharedWithMe
+            summary: 'Doctor app. The patients with a live share to me.'
+            tags: [Vault shares]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Limit' }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200':
+                    description: 'One page of patients.'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /doctor/shared-with-me/{id}/items:
+        get:
+            operationId: getSharedItems
+            summary: 'Doctor app. The papers this patient shares with me now.'
+            tags: [Vault shares]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            responses:
+                '200':
+                    description: 'The papers.'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+    /doctor/shared-with-me/{id}/items/{itemId}:
+        get:
+            operationId: getSharedItem
+            summary: 'Doctor app. One shared paper with signed links to its pages.'
+            tags: [Vault shares]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - name: itemId
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+            responses:
+                '200':
+                    description: 'The paper.'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
 components:
     securitySchemes:
         healthToken:
@@ -2201,6 +2885,14 @@ components:
             name: cursor
             in: query
             description: next_cursor of the page before.
+            schema:
+                type: string
+        TitleSearch:
+            name: X-Dorodi-Search
+            in: header
+            description: >
+                A word of the title, 2 to 60 characters, as percent-encoded UTF-8. A header and never the address,
+                because a title is health data and an address is kept in logs. Send it again with each next page.
             schema:
                 type: string
         TextLocale:

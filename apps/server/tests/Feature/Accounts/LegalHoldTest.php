@@ -65,6 +65,23 @@ it('blocks a person when a live hold names one of their consults, and not anothe
         ->and(app(LegalHolds::class)->blocks($other->id))->toBeFalse();
 });
 
+it('gives lists the same answer as one question about one person (plan-WP-18 decision 53)', function (): void {
+    $free = Person::factory()->create();
+    $held = Person::factory()->create();
+    LegalHold::factory()->create(['person_id' => $held->id]);
+    $consult = Consult::factory()->create();
+    LegalHold::factory()->onConsult($consult->id)->create();
+    $released = Person::factory()->create();
+    $hold = LegalHold::factory()->create(['person_id' => $released->id]);
+    $hold->forceFill(['released_by' => $hold->placed_by, 'released_at' => CarbonImmutable::now(), 'release_reason' => 'The court order was lifted'])->save();
+    $people = [$free->id, $held->id, (string) $consult->person_id, $released->id];
+
+    $listed = DB::table('persons')->whereIn('id', $people)->whereRaw(LegalHolds::sql('persons.id'))->pluck('id')->all();
+
+    expect($listed)->toEqualCanonicalizing([$held->id, (string) $consult->person_id])
+        ->and(array_values(array_filter($people, app(LegalHolds::class)->blocks(...))))->toEqualCanonicalizing($listed);
+});
+
 it('makes a valid hold with its factory (a person hold by default, a reason of at least 20 characters)', function (): void {
     $hold = LegalHold::factory()->create();
 
@@ -122,6 +139,7 @@ it('is asked by the callers the plan names and by no destruction that is not on 
 
     // DeletionChecks: AcceptDeletion, the last notice and RunDeletion. ErasedRecord: once more, before the first row goes.
     // OwnAccountRefusals: before the profile of the sign-up becomes a tombstone (AcceptOwnAccountMove).
+    // MayDestroy: every path of the vault that destroys something (plan-WP-18 decision 53).
     // The others count or show holds and destroy nothing.
-    expect($askers)->toBe(['DeletionChecks', 'ErasedRecord', 'LegalHoldController', 'OwnAccountRefusals', 'PruneExportsJob', 'PurgePhoneMoveEvidenceJob', 'ReleaseLegalHold']);
+    expect($askers)->toBe(['DeletionChecks', 'ErasedRecord', 'LegalHoldController', 'MayDestroy', 'OwnAccountRefusals', 'PruneExportsJob', 'PurgePhoneMoveEvidenceJob', 'ReleaseLegalHold']);
 });
