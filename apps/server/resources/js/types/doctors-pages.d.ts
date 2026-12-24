@@ -1023,11 +1023,13 @@ export type FeeRow = {
 
 /** Tab `fees` (key `payments.settings.change`; group C). */
 export type DoctorFeesTab = {
-    /** One entry for each speciality of the doctor. */
+    /** One entry for each speciality of the doctor, then each one the doctor no longer has while an own fee is left. */
     specialities: {
         id: string;
         name: Bilingual;
         isPrimary: boolean;
+        /** False: the doctor no longer has it. A waiting fee can be withdrawn, none can be set. */
+        isCurrent: boolean;
         /** The doctor's own fees. */
         ownFees: FeeRow[];
         /** What applies where the doctor has none. */

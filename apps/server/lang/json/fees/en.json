@@ -110,6 +110,7 @@
     "fees.consent.action": "Read it",
     "fees.doctor.primary": "Main speciality",
     "fees.doctor.no_speciality": "This doctor has no speciality yet, so there is no fee.",
+    "fees.doctor.not_theirs": "The doctor no longer has this speciality. A fee that is waiting here can only be withdrawn.",
     "fees.doctor.set_text": "This fee is for this doctor only. It takes the place of the fee of the speciality.",
     "fees.specialities.title": "Specialities and fees",
     "fees.specialities.text": "The departments and specialities patients can choose, and the fee of each.",

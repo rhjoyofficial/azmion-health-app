@@ -9,6 +9,8 @@ use App\Models\User;
 use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Doctors\Support\NotSelfRule;
 use App\Modules\Payments\Actions\Fees\ListFees;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
@@ -49,20 +51,29 @@ final class DoctorFeesTab
         ];
     }
 
-    /** @return list<array<string, mixed>> the primary speciality first */
+    /**
+     * The specialities of the doctor, the primary first, and after them each one the doctor no longer has while an own price is
+     * still there: without it a price that waits for its day could not be withdrawn, and would come back with the speciality.
+     *
+     * @return list<array<string, mixed>>
+     */
     private function specialities(string $doctorId, bool $mayWithdraw): array
     {
-        $rows = DB::table('doctor_specialities as l')->join('specialities as s', 's.id', '=', 'l.speciality_id')->where('l.doctor_id', $doctorId)
-            ->orderByDesc('l.is_primary')->orderBy('s.sort')->orderBy('s.name_en')->orderBy('s.id')->get(['s.id', 's.name_bn', 's.name_en', 'l.is_primary']);
-        /** @var list<string> $ids */
-        $ids = $rows->pluck('id')->all();
         $own = $this->fees->ofDoctor($doctorId, $mayWithdraw);
-        $general = $this->fees->ofSpecialities($ids);
+        $rows = DB::table('specialities as s')
+            ->leftJoin('doctor_specialities as l', fn (JoinClause $join) => $join->on('l.speciality_id', '=', 's.id')->where('l.doctor_id', $doctorId))
+            ->where(fn (Builder $query) => $query->whereNotNull('l.doctor_id')->orWhereIn('s.id', array_keys($own)))
+            ->orderByRaw('l.is_primary DESC NULLS LAST')->orderBy('s.sort')->orderBy('s.name_en')->orderBy('s.id')
+            ->get(['s.id', 's.name_bn', 's.name_en', 'l.is_primary']);
+        /** @var list<string> $held */
+        $held = $rows->whereNotNull('is_primary')->pluck('id')->values()->all();
+        $general = $this->fees->ofSpecialities($held);
 
         return array_values($rows->map(fn (stdClass $row): array => [
             'id' => $row->id,
             'name' => ['bn' => $row->name_bn, 'en' => $row->name_en],
-            'isPrimary' => $row->is_primary,
+            'isPrimary' => $row->is_primary === true,
+            'isCurrent' => $row->is_primary !== null,
             'ownFees' => $own[$row->id] ?? [],
             'specialityFees' => array_values(array_map(
                 fn (array $fee): array => ['kind' => $fee['kind'], 'mode' => $fee['mode'], 'feeTaka' => $fee['feeTaka']],
