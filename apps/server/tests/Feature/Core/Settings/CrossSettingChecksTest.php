@@ -93,11 +93,11 @@ it('registers the spec/08 section 4 checks and the format checks in the Core pro
         ExportLinkWithinRetention::class, DeletionWaitWithinSecurityLog::class, AdapterIsActiveVendor::class, LowDataBelowStandard::class,
         // AdminServiceProvider: brand.logo_file names a live uploaded logo (plan-WP-09 decision 25).
         BrandLogoFile::class,
-        // WebServiceProvider: the store addresses of the app are links to the two stores (plan-WP-10 decision 36).
-        StoreAddress::class,
         // DoctorsServiceProvider: the fee range, the days free times are made ahead (plan-WP-11 decision 53) and the wait
         // after a rejection (R7 (5)).
         FeeRangeInOrder::class, SlotsCoverBookingDays::class, ReapplyWithinRetention::class,
+        // WebServiceProvider: the store addresses of the app are links to the two stores (plan-WP-10 decision 36).
+        StoreAddress::class,
     ]);
 });
 

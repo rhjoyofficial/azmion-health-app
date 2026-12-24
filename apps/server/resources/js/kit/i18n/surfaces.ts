@@ -21,13 +21,20 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
     // Doctors.
     console: [
         'accounts',
+        'admin_common',
+        'admin_nav',
         'auth',
         'auth_errors',
         'common',
         'data',
+        'doctors',
         'feedback',
+        'fees',
         'forms',
         'nav',
+        'roster',
+        'roster_swaps',
+        'schedule',
     ],
     // Staff. The names of settings and permissions come from the server as text.
     admin: [
@@ -44,10 +51,18 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'auth',
         'auth_errors',
         'common',
+        'content',
         'data',
+        'doctors',
+        'doctors_admin',
+        'doctors_common',
         'feedback',
+        'fees',
         'forms',
         'nav',
+        'roster',
+        'roster_swaps',
+        'schedule',
     ],
 };
 

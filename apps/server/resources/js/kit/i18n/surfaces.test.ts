@@ -329,6 +329,14 @@ const OTHER_FILE: Record<string, { keys: string[]; from: string[] }> = {
         keys: ['link.labelKey'],
         from: ['kit/navigation/website-links.ts', SITE_LINKS],
     },
+    'kit/schedule/block-sheet.tsx': {
+        keys: ['problem.key'],
+        from: ['kit/schedule/plan.ts'],
+    },
+    'pages/admin/doctors/cards/account-card.tsx': {
+        keys: ['problem'],
+        from: ['kit/admin/staff-invite-form.tsx'],
+    },
     'pages/admin/home.tsx': {
         keys: ['page.labelKey'],
         from: ['kit/navigation/admin-nav.ts'],
