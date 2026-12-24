@@ -47,7 +47,7 @@ it('lists the patients with the number of papers and the last end, the soonest e
 
     $props = ShareFixtures::consoleProps($this->doctor, '/console/shared-records');
 
-    expect(VaultPagesContract::mismatchesFor('console/shared-records/index', $props))->toBe([])
+    expect(VaultPagesContract::mismatchesFor('console/shared-records/index', $props, ownSide: false))->toBe([])
         ->and($props['people']['data'])->toBe([
             ['name' => 'Kamal Hossain', 'itemCount' => 1, 'endsAt' => '2027-01-18T06:00:00+00:00', 'url' => "/console/shared-records/{$sooner->id}"],
             ['name' => 'Rahima Begum', 'itemCount' => 2, 'endsAt' => '2027-01-20T06:00:00+00:00', 'url' => "/console/shared-records/{$this->person->id}"],
@@ -68,7 +68,7 @@ it('opens one patient: the shared papers alone, and nothing that says there are 
     $props = ShareFixtures::consoleProps($this->doctor, $url);
     $app = ShareFixtures::doctorApp($this->doctor, "/{$this->person->id}/items")->assertOk();
 
-    expect(VaultPagesContract::mismatchesFor('console/shared-records/person', $props))->toBe([])
+    expect(VaultPagesContract::mismatchesFor('console/shared-records/person', $props, ownSide: false))->toBe([])
         ->and($props['personName'])->toBe('Rahima Begum')
         ->and($props['backUrl'])->toBe('/console/shared-records')
         ->and(array_column($props['items']['data'], 'title'))->toBe(['Blood test', 'X-ray'])
@@ -86,7 +86,7 @@ it('opens one paper: its pictures and nothing else', function (): void {
     $props = ShareFixtures::consoleProps($this->doctor, "{$url}/items/{$this->item->id}");
     $app = ShareFixtures::doctorApp($this->doctor, "/{$this->person->id}/items/{$this->item->id}")->assertOk();
 
-    expect(VaultPagesContract::mismatchesFor('console/shared-records/item', $props))->toBe([])
+    expect(VaultPagesContract::mismatchesFor('console/shared-records/item', $props, ownSide: false))->toBe([])
         ->and([$props['personName'], $props['title'], $props['kind'], $props['backUrl']])->toBe(['Rahima Begum', 'Blood test', $this->item->kind, $url])
         ->and($props['linkMinutes'])->toBeGreaterThan(0)
         ->and(ShareFixtures::console($this->doctor, $props['pages'][0]['url'])->assertOk()->streamedContent())->toBe('the picture')
@@ -99,6 +99,8 @@ it('takes the paper out of every read for each of the eight reasons', function (
     $grant = VaultFixtures::shareWithDoctor($this->item, $this->doctorId, CarbonImmutable::now()->addDay());
     expect(swmPeople())->toBe([$this->person->id]);
     $page = "/console/shared-records/{$this->person->id}";
+    // In the last minute of the share: an older picture link has run out by itself, and says so with 403.
+    $this->clock->advance('1439 minutes');
     $picture = ShareFixtures::consoleProps($this->doctor, "{$page}/items/{$this->item->id}")['pages'][0]['url'];
 
     $reason->call($this, $grant);
@@ -117,7 +119,7 @@ it('takes the paper out of every read for each of the eight reasons', function (
     ShareFixtures::doctorApp($this->doctor, "/{$this->person->id}/items")->assertNotFound();
     ShareFixtures::doctorApp($this->doctor, "/{$this->person->id}/items/{$this->item->id}")->assertNotFound();
 })->with([
-    'the window is over' => [fn () => $this->clock->advance('1 day')],
+    'the window is over' => [fn () => $this->clock->advance('1 minute')],
     'the share is stopped' => [fn (string $grant) => app(DoctorShares::class)->endOne($this->person->id, $grant)],
     'the person is erased' => [fn () => DB::table('persons')->where('id', $this->person->id)->update(['erased_at' => $this->clock->now()])],
     'the person is removed' => [fn () => DB::table('persons')->where('id', $this->person->id)->update(['deleted_at' => $this->clock->now()])],

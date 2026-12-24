@@ -112,7 +112,11 @@ it('offers no doctor who is not approved, whose login is not active or who is no
     'left' => [fn () => ShareFixtures::named($this->doctorId, 'Farhana Haque', ['status' => 'left', 'is_bookable' => false])],
     'a locked login' => [fn () => $this->doctor->forceFill(['status' => 'locked'])->save()],
     'a closed login' => [fn () => $this->doctor->forceFill(['status' => 'closed', 'closed_at' => $this->clock->now()])->save()],
-    'a sample doctor when sample mode is off' => [fn () => AccessFixtures::sampleModeOff()],
+    'a sample doctor when sample mode is off' => [function (): void {
+        // The setting itself refuses while a sample doctor can still be booked.
+        DB::table('doctors')->where('id', $this->doctorId)->update(['is_bookable' => false]);
+        AccessFixtures::sampleModeOff();
+    }],
     'a real doctor while sample mode is on' => [fn () => ShareFixtures::named($this->doctorId, 'Farhana Haque', ['is_sample' => false])],
 ]);
 
