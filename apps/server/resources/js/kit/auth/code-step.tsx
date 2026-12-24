@@ -58,9 +58,13 @@ export function usePageErrors(): FieldErrors {
 
 /** The `problem` of a page that came back from a visit, if any. */
 export function problemOf(page: Page): AuthProblem | null {
-    const problem = (page.props as { problem?: AuthProblem | null }).problem;
+    const props = page.props as {
+        problem?: AuthProblem | null;
+        /** The item page of the vault: everything of the own side stands in one group. */
+        own?: { problem?: AuthProblem | null };
+    };
 
-    return problem ?? null;
+    return props.problem ?? props.own?.problem ?? null;
 }
 
 /** The first message of a visit's errors for one of the given fields. */

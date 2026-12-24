@@ -1,0 +1,66 @@
+// The picture and the original PDF come by signed links that live a few minutes (plan-WP-18 decision
+// 14). This asks for new ones when somebody USES a link that is about to end: turns a page, presses
+// Download. It never asks by itself on a clock: every request counts as activity (IdleTimeout), so
+// a clock would keep a phone signed in for as long as the page lies open.
+import { router } from '@inertiajs/react';
+import type { Page } from '@inertiajs/core';
+import { useEffect, useRef, useState } from 'react';
+
+type Links = 'pages' | 'own';
+
+export function useFreshLinks(
+    /** The props with the links: a new object means new links. */
+    links: unknown,
+    linkMinutes: number,
+) {
+    const arrivedAt = useRef(0);
+    const [busy, setBusy] = useState(false);
+    const [failed, setFailed] = useState(false);
+    // The server says no to a reader who had the page open: hidden, deleted, or the right has ended.
+    const [gone, setGone] = useState(false);
+
+    useEffect(() => {
+        arrivedAt.current = Date.now();
+    }, [links]);
+
+    const refresh = (only: Links, then?: (page: Page) => void) => {
+        setFailed(false);
+        router.reload({
+            only: [only],
+            onStart: () => setBusy(true),
+            onFinish: () => setBusy(false),
+            onSuccess: (page) => then?.(page),
+            onHttpException: ({ status }) => {
+                if (status === 403 || status === 404) {
+                    setGone(true);
+                } else {
+                    setFailed(true);
+                }
+
+                return false;
+            },
+            onNetworkError: () => {
+                setFailed(true);
+
+                return false;
+            },
+        });
+    };
+
+    return {
+        /** One minute before their end the links are not used any more. */
+        old: () =>
+            Date.now() - arrivedAt.current >= (linkMinutes - 1) * 60 * 1000,
+        refresh,
+        busy,
+        failed,
+        gone,
+    };
+}
+
+/** Starts a download without leaving the page: the server sends the file as an attachment. */
+export function download(url: string): void {
+    const link = document.createElement('a');
+    link.href = url;
+    link.click();
+}
