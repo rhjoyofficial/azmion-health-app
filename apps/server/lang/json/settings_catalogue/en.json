@@ -523,5 +523,17 @@
     "settings_catalogue.rate_limits.patient_lookup.label": "Patient look-ups per staff user",
     "settings_catalogue.rate_limits.patient_lookup.description": "How many patient look-ups one staff user may make: a count per number of minutes.",
     "settings_catalogue.site.indexing_enabled.label": "Search engines may show the website",
-    "settings_catalogue.site.indexing_enabled.description": "Search engines (Google and others) may show the public website. Off by default. While sample mode is on, the website stays closed to search engines whatever this says. Change needs step-up."
+    "settings_catalogue.site.indexing_enabled.description": "Search engines (Google and others) may show the public website. Off by default. While sample mode is on, the website stays closed to search engines whatever this says. Change needs step-up.",
+    "settings_catalogue.vault.item_max_pages.label": "Pages of one paper",
+    "settings_catalogue.vault.item_max_pages.description": "Most pages one paper of the vault may have.",
+    "settings_catalogue.vault.pdf_original_max_mb.label": "Largest kept original PDF",
+    "settings_catalogue.vault.pdf_original_max_mb.description": "Largest original PDF the vault keeps beside its pages, in MB.",
+    "settings_catalogue.vault.share_max_items.label": "Papers in one share",
+    "settings_catalogue.vault.share_max_items.description": "Most papers one share with a doctor may hold.",
+    "settings_catalogue.vault.share_custom_max_hours.label": "Longest share window",
+    "settings_catalogue.vault.share_custom_max_hours.description": "Longest time a person may share a paper with a doctor, in hours. Never below the largest share window choice.",
+    "settings_catalogue.rate_limits.upload_pages.label": "Uploaded pages",
+    "settings_catalogue.rate_limits.upload_pages.description": "Rate limit on uploaded pages, per user: [count, minutes].",
+    "settings_catalogue.rate_limits.vault_files.label": "Opened vault pictures",
+    "settings_catalogue.rate_limits.vault_files.description": "Rate limit on opening pictures and PDFs of the vault, per user: [count, minutes]."
 }

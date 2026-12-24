@@ -523,5 +523,17 @@
     "settings_catalogue.rate_limits.patient_lookup.label": "প্রতি স্টাফের রোগী খোঁজা",
     "settings_catalogue.rate_limits.patient_lookup.description": "একজন স্টাফ কতবার রোগী খুঁজতে পারেন: কত মিনিটে কতবার।",
     "settings_catalogue.site.indexing_enabled.label": "সার্চ ইঞ্জিনে ওয়েবসাইট দেখানো",
-    "settings_catalogue.site.indexing_enabled.description": "সার্চ ইঞ্জিন (গুগল ও অন্যান্য) পাবলিক ওয়েবসাইট দেখাতে পারবে। শুরুতে বন্ধ। নমুনা মোড চালু থাকলে এখানে যা-ই থাকুক, ওয়েবসাইট সার্চ ইঞ্জিনের জন্য বন্ধ থাকে। বদলাতে স্টেপ-আপ লাগে।"
+    "settings_catalogue.site.indexing_enabled.description": "সার্চ ইঞ্জিন (গুগল ও অন্যান্য) পাবলিক ওয়েবসাইট দেখাতে পারবে। শুরুতে বন্ধ। নমুনা মোড চালু থাকলে এখানে যা-ই থাকুক, ওয়েবসাইট সার্চ ইঞ্জিনের জন্য বন্ধ থাকে। বদলাতে স্টেপ-আপ লাগে।",
+    "settings_catalogue.vault.item_max_pages.label": "একটি কাগজের পাতা",
+    "settings_catalogue.vault.item_max_pages.description": "স্বাস্থ্য রেকর্ডের একটি কাগজে সবচেয়ে বেশি যত পাতা থাকতে পারে।",
+    "settings_catalogue.vault.pdf_original_max_mb.label": "রাখা মূল PDF-এর সর্বোচ্চ আকার",
+    "settings_catalogue.vault.pdf_original_max_mb.description": "পাতার ছবির পাশে সবচেয়ে বড় যে মূল PDF রাখা হয়, MB-তে।",
+    "settings_catalogue.vault.share_max_items.label": "একবারের শেয়ারে কাগজ",
+    "settings_catalogue.vault.share_max_items.description": "একজন ডাক্তারের সাথে একবারে সবচেয়ে বেশি যত কাগজ শেয়ার করা যায়।",
+    "settings_catalogue.vault.share_custom_max_hours.label": "শেয়ারের সবচেয়ে লম্বা সময়",
+    "settings_catalogue.vault.share_custom_max_hours.description": "একজন মানুষ সবচেয়ে বেশি যত ঘণ্টার জন্য ডাক্তারের সাথে কাগজ শেয়ার করতে পারেন। শেয়ারের সময়ের সবচেয়ে বড় বিকল্পের চেয়ে কম হতে পারে না।",
+    "settings_catalogue.rate_limits.upload_pages.label": "আপলোড করা পাতা",
+    "settings_catalogue.rate_limits.upload_pages.description": "একজন কতগুলো পাতা আপলোড করতে পারেন: কত মিনিটে কতটি।",
+    "settings_catalogue.rate_limits.vault_files.label": "স্বাস্থ্য রেকর্ডের ছবি খোলা",
+    "settings_catalogue.rate_limits.vault_files.description": "একজন স্বাস্থ্য রেকর্ডের কতগুলো ছবি ও PDF খুলতে পারেন: কত মিনিটে কতটি।"
 }
