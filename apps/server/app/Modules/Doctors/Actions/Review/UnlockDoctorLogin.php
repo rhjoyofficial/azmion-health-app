@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * An admin opens the login of a doctor or an applicant that was locked, as a rule by the link "this was not me" that a change
  * of the number sends to the old one (plan-WP-11 decision 50). Foundation's UnlockAccount behind the rule of the two admins:
- * the lock says that the change may have been wrong, so whoever made it a short time ago is not the one who lifts it. The
+ * the lock says that the change may have been wrong, so whoever made it is never the one who lifts it. The
  * number, the PIN and the second step stay as they are and every device stays forgotten.
  */
 final class UnlockDoctorLogin

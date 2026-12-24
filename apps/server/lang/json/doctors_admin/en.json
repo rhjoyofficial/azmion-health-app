@@ -241,7 +241,7 @@
     "doctors_admin.account.locked.hint": "After a change of the number, the old number gets a link that locks the login. Find out who pressed it before you unlock.",
     "doctors_admin.account.unlock": "Unlock the login",
     "doctors_admin.account.unlock.title": "Unlock the login of {name}?",
-    "doctors_admin.account.unlock.body": "The doctor can sign in again with the number above and the PIN they have. The PIN stays and every device stays signed out. First make sure it is the doctor: call the contact phone or check a document on file. If the number above is wrong, change it first. Whoever changed the number a short time ago cannot unlock it.",
+    "doctors_admin.account.unlock.body": "The doctor can sign in again with the number above and the PIN they have. The PIN stays and every device stays signed out. First make sure it is the doctor: call the contact phone or check a document on file. If the number above is wrong, change it first. If you changed the number yourself, another admin must do both.",
     "doctors_admin.account.phone.change": "Change the number",
     "doctors_admin.account.phone.change.title": "Change the sign-in number of {name}?",
     "doctors_admin.account.phone.change.body": "Only the number changes. The PIN and the second step stay, every device is signed out, and both numbers get a text. First make sure it is the doctor: call the contact phone or check a document on file. Never check by calling the number that is being replaced.",
@@ -442,6 +442,6 @@
     "doctors_admin.problem.phone_own": "This is your own number. Type the number of the doctor.",
     "doctors_admin.problem.phone_in_use": "Another doctor account has this number. It may be a closed one.",
     "doctors_admin.problem.login_not_locked": "This login is not locked any more.",
-    "doctors_admin.problem.unlock_other_admin": "Another admin must unlock this login: you changed its number a short time ago.",
-    "doctors_admin.problem.second_admin_required": "Another admin must do this: you did the other step for this doctor a short time ago."
+    "doctors_admin.problem.unlock_other_admin": "Another admin must unlock this login: it was locked after you changed its number.",
+    "doctors_admin.problem.second_admin_required": "Another admin must do this: you changed the number or reset the PIN of this doctor yourself."
 }

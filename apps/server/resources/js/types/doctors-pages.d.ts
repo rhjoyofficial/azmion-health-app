@@ -1130,7 +1130,7 @@ export type DoctorShowPageProps = {
             since: IsoTime | null;
             /** Goes back as `version` with `unlock`: it changes with every lock and with the number. */
             version: string;
-            /** POST { reason }; null without `foundation.users.unlock`. Refused to whoever changed the number a short time ago. */
+            /** POST { reason }; null without `foundation.users.unlock`. Refused to whoever changed the number before the lock. */
             unlock: StaffWrite | null;
         } | null;
         /** Goes back as `version` with `changePhone`: it changes with the number alone, not with the row of the doctor. */

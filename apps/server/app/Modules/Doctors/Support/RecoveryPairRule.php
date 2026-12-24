@@ -30,8 +30,9 @@ use Illuminate\Support\Facades\DB;
  * else one admin could reset, wait, change the number and set the PIN on the new one. Each Action calls open() first and
  * close() last, inside one transaction.
  *
- * A login that was locked after a change of the number (the link "this was not me") is opened again by another admin than the
- * one who changed it, inside the same window: openLocked().
+ * A login that was locked after a change of the number (the link "this was not me") is the alarm of the owner about that
+ * change. The admin who made it does not answer it, however much time went by: no unlock (openLocked), no new PIN and no
+ * further number (open) while the login is locked. With one active admin it stays locked until there is a second one.
  */
 final class RecoveryPairRule
 {
@@ -49,12 +50,13 @@ final class RecoveryPairRule
     ) {}
 
     /**
-     * Takes the login and then the doctor (decision 31), and says whether this is the second half of a pair.
+     * Takes the login and then the doctor (decision 31), and says whether this is the second half of a pair. Also says no while
+     * the owner's alarm about a change by this admin stands: one more change would make the lock older than the last one.
      *
      * @param  string|null  $expected  the version of this step the page showed
      * @return array{0: Doctor, 1: bool} the doctor as read under the locks; true: another admin did the other step just now
      *
-     * @throws DoctorProblem 409 `second_admin_required` when that admin is this one, 403 `own_record`
+     * @throws DoctorProblem 409 `second_admin_required` when that admin is this one or the alarm is about them, 403 `own_record`
      * @throws AuthorizationException|ModelNotFoundException|StaleWrite
      */
     public function open(User $actor, string $doctorId, RecoveryStep $step, ?string $expected): array
@@ -65,13 +67,15 @@ final class RecoveryPairRule
         if (! ETag::matches($expected, self::version($doctorId, $step))) {
             throw new StaleWrite;
         }
-        $by = $this->doneLately($doctor, $step->other());
+        if (self::isAlarmAbout($actor, $doctor)) {
+            throw self::refuse('second_admin_required');
+        }
 
-        return [$doctor, $by === $actor->id ? throw self::refuse('second_admin_required') : $by !== null];
+        return [$doctor, $this->isPaired($actor, $doctor, $step->other())];
     }
 
     /**
-     * The same for the unlock: takes the rows and says no to a login that is not locked and to whoever changed the number.
+     * The same for the unlock: takes the rows and says no to a login that is not locked and to the admin the alarm is about.
      *
      * @param  string|null  $expected  lockVersion, as the page showed it
      *
@@ -90,7 +94,20 @@ final class RecoveryPairRule
             throw new StaleWrite;
         }
 
-        return $this->doneLately($doctor, RecoveryStep::Phone) === $actor->id ? throw self::refuse('unlock_other_admin') : $doctor;
+        return self::isAlarmAbout($actor, $doctor) ? throw self::refuse('unlock_other_admin') : $doctor;
+    }
+
+    /**
+     * Is the login locked since this admin changed its number? Every lock leaves an event, on a locked login too, so the newest
+     * one tells. When it is not kept any more (`retention.auth_events.days`) the answer is yes. A lock from before the change
+     * says nothing about it.
+     */
+    private static function isAlarmAbout(User $actor, Doctor $doctor): bool
+    {
+        return DB::table('doctors as d')->join('users as u', 'u.id', '=', 'd.user_id')
+            ->where('d.id', $doctor->id)->where('d.phone_changed_by', $actor->id)->where('u.status', 'locked')
+            ->whereRaw("coalesce((SELECT max(e.occurred_at) FROM auth_events e WHERE e.user_id = u.id AND e.event = 'account_locked') >= d.phone_changed_at, true)")
+            ->exists();
     }
 
     private function lockRows(string $doctorId): Doctor
@@ -155,16 +172,15 @@ final class RecoveryPairRule
         return ETag::ofSet(self::SET, ['login_locked', strtolower($doctorId), 'moved '.($row->moved ?? 'never'), 'locked '.($row->locked ?? 'never')]);
     }
 
-    /** Who did this step inside the window; null when nobody did. */
-    private function doneLately(Doctor $doctor, RecoveryStep $step): ?string
+    private function isPaired(User $actor, Doctor $doctor, RecoveryStep $other): bool
     {
-        $at = $doctor->getAttribute("{$step->value}_at");
+        $at = $doctor->getAttribute("{$other->value}_at");
         $hours = max($this->settings->int('doctors.account_recovery.second_admin_hours'), ResetSecondStep::ENROL_WINDOW_HOURS);
         if (! $at instanceof CarbonImmutable || ! $at->greaterThan($this->clock->now()->subHours($hours))) {
-            return null;
+            return false;
         }
 
-        return (string) $doctor->getAttribute("{$step->value}_by");
+        return $doctor->getAttribute("{$other->value}_by") !== $actor->id ? true : throw self::refuse('second_admin_required');
     }
 
     private static function refuse(string $problem): DoctorProblem
