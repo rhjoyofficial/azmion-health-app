@@ -58,7 +58,7 @@ it('makes one paper of two confirms', function (string $isolation): void {
 })->with(VaultRace::LEVELS);
 
 it('ends in one truth when an upload is saved and given up at once', function (string $isolation, bool $saveFirst): void {
-    $upload = $this->race->committed(fn (): UploadSession => VaultPapers::upload($this->user, $this->person));
+    $upload = $this->race->committed(fn (): UploadSession => VaultPapers::upload($this->user, $this->person, [1, 2]));
     $save = cirSave($this->user, $this->person, $upload);
     $giveUp = fn () => app(AbandonUpload::class)->handle($this->user, $this->person->id, $upload->id);
 
@@ -67,7 +67,10 @@ it('ends in one truth when an upload is saved and given up at once', function (s
     expect($answers)->toBe(['ok', 'upload_closed'])
         ->and($this->race->value('SELECT status FROM upload_sessions WHERE id = ?', [$upload->id]))->toBe($saveFirst ? 'confirmed' : 'abandoned')
         ->and((int) $this->race->value('SELECT count(*) FROM vault_items WHERE person_id = ?', [$this->person->id]))->toBe($saveFirst ? 1 : 0)
-        ->and((int) $this->race->value('SELECT count(*) FROM files WHERE owner_person_id = ? AND deleted_at IS NULL', [$this->person->id]))->toBe($saveFirst ? 1 : 0);
+        ->and((int) $this->race->value('SELECT count(*) FROM files WHERE owner_person_id = ? AND deleted_at IS NULL', [$this->person->id]))->toBe($saveFirst ? 2 : 0)
+        // Never a paper without its pages, and no page left of an upload that is gone.
+        ->and((int) $this->race->value('SELECT count(*) FROM vault_item_pages WHERE upload_session_id = ?', [$upload->id]))->toBe($saveFirst ? 2 : 0)
+        ->and((int) $this->race->value('SELECT count(*) FROM vault_item_pages p JOIN vault_items i ON i.id = p.vault_item_id JOIN files f ON f.id = p.file_id AND f.deleted_at IS NULL WHERE i.person_id = ?', [$this->person->id]))->toBe($saveFirst ? 2 : 0);
 })->with(VaultRace::LEVELS)->with(['save first' => [true], 'give up first' => [false]]);
 
 it('writes nothing for a person who is gone when the lock is given', function (string $isolation, string $write): void {

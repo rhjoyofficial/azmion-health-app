@@ -288,13 +288,25 @@ describe('giving up', function (): void {
         expect([VaultItemPage::query()->count(), StoredFile::query()->whereNull('deleted_at')->count()])->toBe([0, 0]);
     });
 
+    // The page gives up an upload whose save was answered but never heard: the paper is there, and nothing of it may go.
     it('never touches a paper that is there already', function (): void {
-        $upload = VaultPapers::upload($this->user, $this->person);
-        uflSave($this->user, $this->person, $upload);
+        $pdf = VaultPapers::file($this->person->id, 'the pdf', 'application/pdf');
+        $upload = VaultPapers::upload($this->user, $this->person, [1, 2], ['from_pdf' => true, 'original_file_id' => $pdf->id], withBytes: true);
+        uflSave($this->user, $this->person, $upload)->assertSessionHasNoErrors();
+        $paper = fn (): array => [VaultItem::query()->sole()->getAttributes(), VaultItemPage::query()->orderBy('page_no')->get()->map->getAttributes()->all(), $upload->refresh()->getAttributes()];
+        $before = $paper();
 
         uflJson($this->user, 'DELETE', "{$this->vault}/uploads/{$upload->id}")->assertStatus(409)->assertJsonPath('code', 'upload_closed');
+        PeopleFixtures::api('DELETE', "/api/v1/profiles/{$this->person->id}/uploads/{$upload->id}", [], PeopleFixtures::app($this->user))
+            ->assertStatus(409)->assertJsonPath('code', 'upload_closed');
+        app()->call([new ExpireUploadSessionsJob, 'handle']);
 
-        expect([$upload->refresh()->status, StoredFile::query()->whereNull('deleted_at')->count(), VaultItem::query()->sole()->pages()->count()])->toBe(['confirmed', 1, 1]);
+        $files = StoredFile::query()->whereNull('deleted_at')->get();
+        expect($paper())->toEqual($before)
+            ->and($before[1])->toHaveCount(2)
+            ->and($files)->toHaveCount(3)
+            ->and($files->every(fn (StoredFile $file): bool => VaultPapers::hasObject($file)))->toBeTrue()
+            ->and(uflAudits('vault.upload.abandoned'))->toBe([]);
     });
 
     it('finds only the uploads of this login for this person', function (): void {
