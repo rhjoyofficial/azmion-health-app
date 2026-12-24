@@ -7,10 +7,14 @@ use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Doctors\Models\DutyShiftMember;
 use App\Modules\Doctors\Models\DutyShiftSwapRequest;
+use App\Modules\Doctors\Support\SwapNotices;
+use App\Modules\Foundation\SignIn\Surface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Tests\Support\AccessFixtures;
 use Tests\Support\FactorsFixtures;
+use Tests\Support\FlowsFixtures;
+use Tests\Support\SettingsFixtures;
 
 /*
  * A supervisor who is suspended keeps the seat and the role, but manages nobody while the suspension lasts (plan-WP-11
@@ -64,4 +68,42 @@ it('leaves operations in charge of the shift of a suspended supervisor', functio
     $staff = FactorsFixtures::user(['OPS'], kind: 'staff');
 
     expect(array_slice(($this->answers)($staff), 0, 3))->toBe(['members' => 200, 'seat' => 200, 'swap' => 200]);
+});
+
+it('shows a suspended supervisor the own shift, and neither the names on it nor the requests of the others', function (): void {
+    $this->withoutVite();
+    $user = $this->boss->doctor->user;
+    $read = function () use ($user): array {
+        $this->app['auth']->forgetGuards();
+        $page = $this->actingAs($user->fresh())->withSession(FlowsFixtures::webSession($user, Surface::Console))
+            ->withHeaders(SettingsFixtures::inertia())->get('/console/shifts?week=2027-01-18')->assertOk();
+        $this->flushHeaders();
+
+        return [
+            'shifts' => count($page->json('props.shifts')),
+            'supervised' => count($page->json('props.supervised')),
+            'swapDecisions' => count($page->json('props.swapDecisions')),
+            'seatChoices' => $page->json('props.seatChoices') !== [],
+            'requests' => DutyShiftSwapRequest::query()->visibleTo($user->fresh())->count(),
+        ];
+    };
+    $status = fn (string $to): int => DB::table('doctors')->where('id', $this->boss->doctor_id)->update(['is_bookable' => false, 'status' => $to]);
+
+    expect($read())->toBe(['shifts' => 1, 'supervised' => 1, 'swapDecisions' => 1, 'seatChoices' => true, 'requests' => 1]);
+    $status('suspended');
+    expect($read())->toBe(['shifts' => 1, 'supervised' => 0, 'swapDecisions' => 0, 'seatChoices' => false, 'requests' => 0]);
+    $status('approved');
+    expect($read())->toBe(['shifts' => 1, 'supervised' => 1, 'swapDecisions' => 1, 'seatChoices' => true, 'requests' => 1]);
+});
+
+it('does not tell a suspended supervisor that a request waits', function (): void {
+    $user = $this->boss->doctor->user;
+    $told = fn (): int => DB::table('notifications')->where('user_id', $user->id)->count();
+    DB::table('doctors')->where('id', $this->boss->doctor_id)->update(['is_bookable' => false, 'status' => 'suspended']);
+    SwapNotices::waiting($this->shift, $this->member->doctor->user_id);
+    expect($told())->toBe(0);
+
+    DB::table('doctors')->where('id', $this->boss->doctor_id)->update(['status' => 'approved']);
+    SwapNotices::waiting($this->shift, $this->member->doctor->user_id);
+    expect($told())->toBe(1);
 });
