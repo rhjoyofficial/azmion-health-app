@@ -10,7 +10,6 @@
     "console_vault.people.closed": "এই মুহূর্তে আপনি শেয়ার করা কাগজ দেখতে পারছেন না",
     "console_vault.people.closed_hint": "আপনার অ্যাকাউন্ট আবার চালু হলে এগুলো এখানেই পাবেন।",
     "console_vault.people.lost": "এই রোগীর কাগজ আপনি আর খুলতে পারবেন না",
-    "console_vault.people.lost_hint": "এখন আপনার সাথে যা শেয়ার করা আছে, তা তালিকায় দেখা যাচ্ছে।",
     "console_vault.papers.title": "{name}-এর কাগজ",
     "console_vault.papers.tab": "একজন রোগীর কাগজ",
     "console_vault.papers.intro": "আপনি কখন এই কাগজ খোলেন, রোগী তা দেখতে পান।",

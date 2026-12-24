@@ -10,7 +10,6 @@
     "console_vault.people.closed": "You cannot see shared papers at the moment",
     "console_vault.people.closed_hint": "When your account is active again, they are here.",
     "console_vault.people.lost": "You can no longer open this patient's papers",
-    "console_vault.people.lost_hint": "The list shows what is shared with you now.",
     "console_vault.papers.title": "Papers of {name}",
     "console_vault.papers.tab": "Papers of a patient",
     "console_vault.papers.intro": "The patient can see when you open these papers.",

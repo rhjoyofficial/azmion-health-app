@@ -50,9 +50,7 @@ export default function SharedRecordsIndex({
                         tone="info"
                         announce
                         title={t('console_vault.people.lost')}
-                    >
-                        {t('console_vault.people.lost_hint')}
-                    </Alert>
+                    />
                 ) : null}
                 <DataTable
                     prop="people"
