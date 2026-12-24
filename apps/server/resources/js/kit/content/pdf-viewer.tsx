@@ -10,6 +10,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { Button } from '@/kit/actions/button';
 import { IconButton } from '@/kit/actions/icon-button';
+import { Alert } from '@/kit/feedback/alert';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
@@ -163,7 +164,8 @@ function empty(canvas: HTMLCanvasElement | null | undefined) {
     }
 }
 
-type PageState = 'drawing' | 'ready' | 'failed';
+/** `doubtful`: the page is there, and some of its letters may not be the ones that were written. */
+type PageState = 'drawing' | 'ready' | 'doubtful' | 'failed';
 
 /** One page as a picture in its place. The page before is emptied when the new one is ready. */
 function PdfPage({
@@ -212,7 +214,7 @@ function PdfPage({
                 drawn.canvas.className = 'block h-auto w-full';
                 place.current?.append(drawn.canvas);
                 setShare(drawn.share);
-                tell.current('ready');
+                tell.current(drawn.lettersUncertain ? 'doubtful' : 'ready');
             },
             () => {
                 if (!stop.signal.aborted) {
@@ -351,10 +353,17 @@ function Reader({ pdf, label }: { pdf: OpenedPdf; label: string }) {
             <p role="status" className="sr-only">
                 {state === 'drawing'
                     ? t('content.pdf.drawing', place)
-                    : state === 'ready'
+                    : state !== 'failed'
                       ? t('content.pdf.page', place)
                       : ''}
             </p>
+            {state === 'doubtful' ? (
+                <Alert
+                    tone="warning"
+                    title={t('content.pdf.letters_uncertain')}
+                    announce
+                />
+            ) : null}
             {/* It scrolls, so the keyboard must reach it (WCAG 2.1.1); its arrow keys turn the page. */}
             {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
             <section
