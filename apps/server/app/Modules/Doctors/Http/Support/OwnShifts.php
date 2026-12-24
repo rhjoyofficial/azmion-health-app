@@ -6,6 +6,7 @@ namespace App\Modules\Doctors\Http\Support;
 
 use App\Core\Http\PublicUrl;
 use App\Core\Time\Clock;
+use App\Core\Time\DhakaTime;
 use App\Models\User;
 use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Doctors\Enums\DutyAvailability;
@@ -14,6 +15,8 @@ use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Doctors\Models\DutyShiftMember;
 use App\Modules\Doctors\Support\DoctorConsentStatus;
+use App\Modules\Doctors\Support\SeatRules;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use LogicException;
@@ -46,6 +49,8 @@ final class OwnShifts
         $supervised = $shifts->filter(fn (DutyShift $shift): bool => $runs && $this->seat($shift, $doctor)->role === MemberRole::Supervisor->value && $this->view->isOpen($shift))->values();
         $coming = $shifts->filter(fn (DutyShift $shift): bool => $shift->isLive() && ! $this->view->hasStarted($shift));
         $decisions = $this->swaps->decisions($reader);
+        // One day for the whole list, the last of the week's coming shifts: a list for each shift would tell when a registration ends.
+        $until = $coming->map(fn (DutyShift $shift): string => SeatRules::lastDay($shift->ends_at))->max();
         $handOver = array_values(array_unique($coming->map(fn (DutyShift $shift): string => $this->seat($shift, $doctor)->role)->all()));
 
         return [
@@ -54,7 +59,7 @@ final class OwnShifts
             'duty' => $this->duty($doctor, $agreed),
             'shifts' => $this->rows($reader, $doctor, $shifts, $seats),
             'swapAsks' => $this->swaps->asks($reader),
-            'colleagues' => $this->view->choices(array_map(MemberRole::from(...), $handOver), $doctor->id),
+            'colleagues' => $this->view->choices(array_map(MemberRole::from(...), $handOver), $doctor->id, $until),
             'supervised' => $this->supervised($doctor, $supervised),
             // Also for a request that waits on a shift of another week.
             'seatChoices' => $supervised->isEmpty() && $decisions === [] ? [] : $this->view->choices([MemberRole::DutyDoctor], $doctor->id),
@@ -109,11 +114,14 @@ final class OwnShifts
         $seat = DutyShiftMember::query()->where('doctor_id', $doctor->id)->whereNull('checked_out_at')->with('dutyShift')
             ->whereHas('dutyShift', fn ($shift) => $shift->where('starts_at', '<=', $now->format('Y-m-d H:i:s.uP'))->where('ends_at', '>', $now->format('Y-m-d H:i:s.uP')))
             ->get()->first(fn (DutyShiftMember $seat): bool => $seat->dutyShift->isRunningAt($now));
+        // Who is on duty may always go off: the reasons below lock the way on, never the way off. Asked as SetDutyStatus asks.
+        $isOff = $seat === null || $seat->availability === DutyAvailability::Off->value;
         $blockedBy = match (true) {
+            $isOff && $doctor->status === DoctorStatus::Suspended->value => 'suspended',
             $seat === null => 'not_on_shift',
             $seat->availability === DutyAvailability::Busy->value => 'in_consult',
-            // Who is on duty may always go off, also when a new text waits.
-            ! $agreed && $seat->availability === DutyAvailability::Off->value => 'doctor_consent_required',
+            $isOff && (CarbonImmutable::make($doctor->credentials_valid_until)?->format('Y-m-d') ?? '') < DhakaTime::date($now) => 'registration_ended',
+            $isOff && ! $agreed => 'doctor_consent_required',
             default => null,
         };
 

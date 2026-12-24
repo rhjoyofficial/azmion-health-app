@@ -3591,6 +3591,8 @@ components:
                     enum:
                         [
                             not_on_shift,
+                            suspended,
+                            registration_ended,
                             in_consult,
                             doctor_consent_required,
                             null,

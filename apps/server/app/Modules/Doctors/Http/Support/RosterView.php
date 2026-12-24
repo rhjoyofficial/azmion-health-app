@@ -127,9 +127,10 @@ final class RosterView
      * bookings, because that would tell them.
      *
      * @param  list<MemberRole>  $roles
+     * @param  string|null  $until  the Dhaka day the registration has to last to; today when there is none
      * @return list<array{doctorId: string, name: string, roles: list<string>}> by name
      */
-    public function choices(array $roles, ?string $exceptDoctorId = null): array
+    public function choices(array $roles, ?string $exceptDoctorId = null, ?string $until = null): array
     {
         if ($roles === []) {
             return [];
@@ -140,7 +141,7 @@ final class RosterView
         }
         $rows = DB::table('doctors as d')->join('user_roles as g', 'g.user_id', '=', 'd.user_id')->join('roles as r', 'r.id', '=', 'g.role_id')
             ->where('d.status', DoctorStatus::Approved->value)->whereNull('d.erased_at')
-            ->where('d.credentials_valid_until', '>=', DhakaTime::date($this->clock->now()))
+            ->where('d.credentials_valid_until', '>=', $until ?? DhakaTime::date($this->clock->now()))
             ->whereNull('g.revoked_at')->whereIn('r.code', array_keys($codes))
             ->when($exceptDoctorId !== null, fn ($q) => $q->where('d.id', '<>', $exceptDoctorId))
             ->orderBy('r.code')->get(['d.id', 'r.code'])->groupBy('id');

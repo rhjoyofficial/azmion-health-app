@@ -112,6 +112,8 @@
     "roster.duty.hint.away": "বিরতিতে থাকলে নতুন রোগী আপনার কাছে আসেন না।",
     "roster.duty.hint.off": "আপনি ডিউটিতে নেই। ডিউটি শুরু করতে \"ডিউটিতে\" চাপুন।",
     "roster.duty.blocked.not_on_shift": "এখন আপনার কোনো শিফট চলছে না।",
+    "roster.duty.blocked.suspended": "আপনার কাজ এখন স্থগিত আছে, তাই ডিউটিতে আসা যাবে না। অপারেশনস টিমের সঙ্গে কথা বলুন।",
+    "roster.duty.blocked.registration_ended": "আপনার বিএমডিসি রেজিস্ট্রেশনের মেয়াদ শেষ, তাই এখন ডিউটিতে আসা যাবে না। \"আমার নথি\" পেজ থেকে নতুন সনদ পাঠান।",
     "roster.duty.blocked.doctor_consent_required": "ডিউটিতে আসার আগে ডাক্তারের সম্মতিপত্রে সম্মতি দিন।",
     "roster.duty.blocked.in_consult": "আপনি এখন রোগী দেখছেন। শেষ হলে অবস্থা বদলাতে পারবেন।",
     "roster.tab_duty.roles": "ডিউটির দায়িত্ব",
