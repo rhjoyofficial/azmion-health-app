@@ -115,20 +115,23 @@ it('is not got round with one more change of the number', function (): void {
     expect([wp11r5_status($this->doctor), $this->doctor->user->phone_enc])->toBe(['active', Recovery::OLD]);
 });
 
-it('does not count a lock from before the change against the admin who made it, until the owner speaks up', function (): void {
+it('does not count a lock from before the change against the admin who made it', function (): void {
     AccessFixtures::signIn($this->two);
     app(LockAccount::class)->handle($this->two, $this->doctor->user_id, 'Phone reported stolen');
     $this->clock->advance('+1 second');
     Recovery::change($this->one, $this->doctor);
     wp11r5_unlock($this->one, $this->doctor);
     expect(wp11r5_status($this->doctor))->toBe('active');
+});
 
-    // Locked, moved, and then the link on the old number: the login was locked already, and the alarm counts all the same.
+it('counts the alarm of the owner on a login that was locked already', function (): void {
+    AccessFixtures::signIn($this->two);
     app(LockAccount::class)->handle($this->two, $this->doctor->user_id, 'Phone reported stolen');
     $this->clock->advance('+1 second');
-    Recovery::change($this->one, $this->doctor, '01833-333333');
+    Recovery::change($this->one, $this->doctor);
     $this->clock->advance('+30 hours');
-    wp11r5_alarm(Recovery::NEW);
+    wp11r5_alarm(Recovery::OLD);
+
     expect(ReviewFixtures::refusal(fn () => wp11r5_unlock($this->one, $this->doctor)))->toBe(['unlock_other_admin', 409]);
 });
 
