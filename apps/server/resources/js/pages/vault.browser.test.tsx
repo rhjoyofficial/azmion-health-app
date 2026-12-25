@@ -355,7 +355,7 @@ describe('sharing on a small phone', () => {
 
         expect(question).toHaveTextContent(doctorName);
         expect(question).toHaveTextContent('Blood test');
-        expect(question).toHaveTextContent(/পর্যন্ত খুলতে পারবেন/);
+        expect(question).toHaveTextContent('পর্যন্ত খুলতে পারবেন');
         expect(question.querySelector('input')).toBeNull();
         expect(question.scrollWidth).toBeLessThanOrEqual(question.clientWidth);
         await expectNoAxeViolationsAll(question);
@@ -880,11 +880,11 @@ describe('adding a paper', () => {
     });
 
     it.each([
-        ['locked', () => fixture(locked), /locked with a password/],
+        ['locked', () => fixture(locked), 'locked with a password'],
         [
             'of 25 pages',
             () => Promise.resolve(pdf(25)),
-            /One paper can have at most 20/,
+            'One paper can have at most 20',
         ],
         [
             'that is damaged',
@@ -894,7 +894,7 @@ describe('adding a paper', () => {
                         type: 'application/pdf',
                     }),
                 ),
-            /cannot be opened/,
+            'cannot be opened',
         ],
     ])('refuses a PDF %s with words', async (_name, file, words) => {
         await open();
