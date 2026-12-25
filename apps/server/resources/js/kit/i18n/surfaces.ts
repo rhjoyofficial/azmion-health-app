@@ -17,6 +17,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'auth_errors',
         'booking',
         'booking_find',
+        'booking_mine',
         'booking_steps',
         'common',
         'data',
