@@ -118,11 +118,9 @@ function listen() {
             const isPart = visit.only.length > 0 || visit.except.length > 0;
             const of =
                 visit.method !== 'get' ? 'write' : isPart ? 'part' : 'page';
+            // A list filter cuts off a write as well, but it is no page the person went on to.
             const isKept = isCutting && of !== 'part';
-
-            if (isKept) {
-                isCutting = false;
-            }
+            isCutting = false;
 
             // The page a person went on to is not the look yet: nothing it brings takes the words away.
             if (of !== 'page' || !isKept) {
