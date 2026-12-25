@@ -1,4 +1,4 @@
-// The field for the film of a video (plan-WP-23 decisions 1 to 4). How the pieces travel is film-upload.test.ts.
+// The field for the film of a video (plan-WP-23 decisions 1 to 4). How the pieces travel is send-film.test.ts.
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
@@ -17,7 +17,7 @@ import { film, limits, uploadUrls } from '@/kit/test/video-fixtures';
 import type { Locale } from '@/types/ui-kit';
 import { FilmUpload } from './film-upload';
 import type { FilmUploadProps } from './film-upload';
-import { FakeFilmServer, filmFile } from './film-upload-server';
+import { FakeFilmServer, filmFile } from './film-server';
 
 const MB = 1024 * 1024;
 let server: FakeFilmServer;
@@ -75,7 +75,9 @@ describe('FilmUpload', () => {
                 }),
             ).toBeEnabled();
             expect(container).toHaveTextContent(
-                locale === 'en' ? /2,000 MB and 15 minutes/ : /২,০০০ MB/,
+                locale === 'en'
+                    ? /2,000 MB and 15 minutes/
+                    : /2,000 MB ও 15 মিনিট/,
             );
             expect(container).not.toHaveTextContent('videos_common');
             expect(input.accept).toContain('.mov');
@@ -104,7 +106,7 @@ describe('FilmUpload', () => {
         ).toBeEnabled();
         expect(container).toHaveTextContent(/8\.0 MB of 20\.0 MB/);
         // 06:00 UTC is noon in Dhaka.
-        expect(container).toHaveTextContent(/17 Jan.*12:00/);
+        expect(container).toHaveTextContent(/17\/01\/2027.*12:00/);
     });
 
     it('stops by hand and says what is there now', async () => {
@@ -159,7 +161,7 @@ describe('FilmUpload', () => {
     });
 
     it('says it when the line is gone', async () => {
-        server.next('PUT 1', ...Array<'dead'>(20).fill('dead'));
+        server.next('PUT 1', ...Array<string>(20).fill('dead'));
         const { choose } = show();
         choose(filmFile('a', 100));
         expect(

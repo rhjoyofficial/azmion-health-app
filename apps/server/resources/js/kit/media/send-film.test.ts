@@ -9,21 +9,23 @@ import {
     vi,
 } from 'vite-plus/test';
 import { uploadUrls } from '@/kit/test/video-fixtures';
-import { FakeFilmServer, filmFile } from './film-upload-server';
+import { FakeFilmServer, filmFile } from './film-server';
 import {
     ACTIVITY_EVENT,
     FilmStopped,
     filmExtension,
     sendFilm,
-} from './film-upload';
-import type { FilmStep, FilmThere, SendFilmOptions } from './film-upload';
+} from './send-film';
+import type { FilmStep, FilmThere, SendFilmOptions } from './send-film';
+
+const realTimeout = globalThis.setTimeout;
 
 let server: FakeFilmServer;
 let steps: FilmStep[];
 let theres: FilmThere[];
 
 beforeEach(() => {
-    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 200 });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     server = new FakeFilmServer();
     server.install();
     steps = [];
@@ -35,7 +37,7 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-function send(
+function begin(
     file: File,
     over: Partial<SendFilmOptions> = {},
 ): Promise<string> {
@@ -55,8 +57,42 @@ function send(
     );
 }
 
+/** The clock runs a second at a time until the upload has ended; the reading and the codes get real time between. */
+async function send(
+    file: File,
+    over: Partial<SendFilmOptions> = {},
+): Promise<string> {
+    let end: string | null = null;
+    void begin(file, over).then((result) => {
+        end = result;
+    });
+
+    while (end === null) {
+        await new Promise((resolve) => realTimeout(resolve, 2));
+        await vi.advanceTimersByTimeAsync(1000);
+    }
+
+    return end;
+}
+
 const waits = () =>
     steps.flatMap((step) => (step.kind === 'waiting' ? [step.why] : []));
+
+/** Waits in real time, while the clock of the test stands still. */
+async function until(check: () => void): Promise<void> {
+    for (let tries = 0; ; tries += 1) {
+        try {
+            check();
+
+            return;
+        } catch (error) {
+            if (tries === 500) {
+                throw error;
+            }
+            await new Promise((resolve) => realTimeout(resolve, 5));
+        }
+    }
+}
 
 describe('sendFilm', () => {
     it('sends every piece with its code, says it is whole, and names no file', async () => {
@@ -126,17 +162,15 @@ describe('sendFilm', () => {
     });
 
     it('wakes when the browser says that the line is back', async () => {
-        vi.useFakeTimers({ shouldAdvanceTime: false });
-        server.next('POST open', ...Array<'dead'>(1).fill('dead'));
-        const result = send(filmFile('a', 100));
-        await vi.waitFor(() => expect(waits()).toEqual(['line']));
-        vi.useRealTimers();
+        server.next('POST open', 'dead');
+        const result = begin(filmFile('a', 100));
+        await until(() => expect(waits()).toEqual(['line']));
+        // The clock stands still: only the browser ends this wait.
         window.dispatchEvent(new Event('online'));
         expect(await result).toBe('whole');
     });
 
     it('gives up a piece on which nothing moves any more, and sends it again', async () => {
-        vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 2000 });
         server.next('PUT 1', 'silent');
         expect(await send(filmFile('a', 100))).toBe('whole');
         expect(waits()).toEqual(['line']);
@@ -155,7 +189,6 @@ describe('sendFilm', () => {
     });
 
     it('waits while the store has no room, but not with a film that has not begun', async () => {
-        vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 2000 });
         server.next('PUT 2', 'storage_low');
         expect(await send(filmFile('a', 2500))).toBe('whole');
         expect(waits()).toEqual(['later']);
@@ -171,7 +204,6 @@ describe('sendFilm', () => {
         expect(await send(filmFile('a', 1500))).toBe('whole');
         expect(waits()).toEqual(['later', 'later']);
 
-        vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 5000 });
         server = new FakeFilmServer();
         server.install();
         server.next('PUT 1', ...Array<number>(20).fill(500));
@@ -241,11 +273,11 @@ describe('sendFilm', () => {
 
     it('stops at once when it is told to, also in a wait', async () => {
         const controller = new AbortController();
-        server.next('PUT 2', ...Array<'dead'>(50).fill('dead'));
-        const result = send(filmFile('a', 2500), {
+        server.next('PUT 2', ...Array<string>(50).fill('dead'));
+        const result = begin(filmFile('a', 2500), {
             signal: controller.signal,
         });
-        await vi.waitFor(() => expect(waits().length).toBeGreaterThan(0));
+        await until(() => expect(waits().length).toBeGreaterThan(0));
         controller.abort();
         expect(await result).toContain('Abort');
 

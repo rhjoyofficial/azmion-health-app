@@ -14,8 +14,8 @@ const STATUS: Record<string, number> = {
     piece_wrong_code: 422,
 };
 
-/** `dead`: no connection. `lost`: done, but the answer never came. `silent`: nothing moves. `sign-in`: led to the sign-in page. */
-export type Trouble = 'dead' | 'lost' | 'silent' | 'sign-in' | string | number;
+/** `dead`: no connection. `lost`: done, but the answer never came. `silent`: nothing moves. `sign-in`: led to the sign-in page. Else a problem code or a status. */
+export type Trouble = string | number;
 
 type Reply = { status: number; body?: unknown; from?: string };
 
@@ -83,7 +83,7 @@ export class FakeFilmServer {
                 const reply = await this.reply(name, () =>
                     this.answer(
                         name,
-                        init.body ? JSON.parse(String(init.body)) : null,
+                        init.body ? JSON.parse(init.body as string) : null,
                     ),
                 );
 
