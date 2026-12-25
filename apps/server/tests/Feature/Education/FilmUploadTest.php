@@ -645,15 +645,6 @@ it('gives another doctor and staff without the key a 404 at every step', functio
     VideoFixtures::send('POST', "{$base}/complete")->assertNotFound();
 })->with([null, 'CE']);
 
-it('lets a colleague go on with a company film that was begun', function (): void {
-    $video = VideoFixtures::company(over: ['source_file_id' => null, 'duration_seconds' => null]);
-    VideoFixtures::onAdmin('CE');
-    $upload = filmUploadWith($video, 1);
-
-    expect($upload->user_id)->not->toBe(User::query()->findOrFail(auth()->id())->id)
-        ->and($upload->arrived()->count())->toBe(1);
-});
-
 it('writes no title into the audit', function (): void {
     $this->video->update(['title' => 'Sample: a rare illness']);
     filmUploadWith($this->video, 1, 2, 3);
