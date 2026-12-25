@@ -48,7 +48,12 @@ const doctors = libraryVideo({
     },
 });
 
+const [waits, waitsToo] = videoReview().queue.data;
 const review = videoReview({
+    queue: {
+        ...videoReview().queue,
+        data: [waits!, { ...waitsToo!, href: '/admin/videos/review?video=2' }],
+    },
     open: videoToReview({ preview: watch, isKnownFilm: true }),
 });
 
