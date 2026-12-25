@@ -38,7 +38,7 @@ final class VideoCovers
         $addresses = [];
         foreach ($covers as $videoId => $coverId) {
             if (isset($widths[$coverId])) {
-                $addresses[$videoId] = $side->cover($videoId, (int) $widths[$coverId]);
+                $addresses[$videoId] = $side->cover($videoId, (int) $widths[$coverId], $coverId);
             }
         }
 

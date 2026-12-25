@@ -165,7 +165,7 @@ final class LibraryPages
             'tryAgain' => $on($moderates && $video->status === 'failed' && $video->source_file_id !== null && $video->source_removed_at === null, 'run/try-again'),
             'giveUp' => $on($moderates && $run !== null, 'run/give-up'),
             'unpublish' => $on($moderates && $video->status === 'published', 'unpublish'),
-            'markPersonShown' => null,
+            'markPersonShown' => $on($moderates && ShownPerson::mayBeSaidOf($video), 'person-shown'),
             'publishAgain' => $on($moderates && $isCompany && $video->status === 'unpublished' && ! $video->isFilmGone(), 'publish-again'),
             'remove' => $on($mayChange && $video->published_at === null && ($run === null || ! in_array($run->status, HealthVideoRun::UNFINISHED, true))),
         ];

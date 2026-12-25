@@ -35,7 +35,7 @@ final class FilmPreview
         return $versions === null ? null : [
             'play' => $side->to($video->id, 'play'),
             'coverUrl' => VideoCovers::addresses($side, [$video])[$video->id] ?? null,
-            'captionsUrl' => $video->caption_file_id === null ? null : $side->captions($video->id),
+            'captionsUrl' => $video->caption_file_id === null ? null : $side->captions($video->id, $video->caption_file_id),
             'bytes' => ['standard' => $versions['standard']->size_bytes, 'lowData' => $versions['low_data']->size_bytes],
         ];
     }

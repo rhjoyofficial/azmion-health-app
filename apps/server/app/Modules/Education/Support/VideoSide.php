@@ -57,13 +57,22 @@ enum VideoSide: string
     }
 
     /** What a page loads by itself comes from the page's own address. */
-    public function cover(string $videoId, int $width): string
+    public function cover(string $videoId, int $width, string $fileId): string
     {
-        return "/{$this->value}/media/video-covers/{$videoId}/{$width}";
+        return "/{$this->value}/media/video-covers/{$videoId}/{$width}".self::mark($fileId);
     }
 
-    public function captions(string $videoId): string
+    public function captions(string $videoId, string $fileId): string
     {
-        return "/{$this->value}/media/video-captions/{$videoId}";
+        return "/{$this->value}/media/video-captions/{$videoId}".self::mark($fileId);
+    }
+
+    /**
+     * A new file has a new address: a browser shows a picture it has under the same one, without asking. The routes do not read the
+     * mark, and it does not tell the id of the file.
+     */
+    private static function mark(string $fileId): string
+    {
+        return '?v='.substr(hash('sha256', $fileId), 0, 8);
     }
 }
