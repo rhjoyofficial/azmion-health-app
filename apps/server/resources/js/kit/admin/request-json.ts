@@ -4,6 +4,8 @@
 // as the X-XSRF-TOKEN header. Nothing is cached, nothing is retried, no URL is built here (each
 // URL arrives as a page prop).
 
+import { noteAnswer } from '@/lib/forget-history';
+
 export type JsonFailure = {
     ok: false;
     status: number;
@@ -93,6 +95,8 @@ export async function requestJson<T>(
     } catch {
         return { ok: false, status: 0, errors: {}, code: null, message: null };
     }
+
+    noteAnswer(response);
 
     let json: unknown = null;
 

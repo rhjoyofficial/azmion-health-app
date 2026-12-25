@@ -13,6 +13,7 @@ import { IconButton } from '@/kit/actions/icon-button';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
+import { noteAnswer } from '@/lib/forget-history';
 import { cn } from '@/lib/utils';
 import type { OpenedPdf } from './pdf-engine';
 
@@ -126,6 +127,8 @@ async function openDocument(
             referrerPolicy: 'no-referrer',
             signal,
         }).then((response) => {
+            noteAnswer(response);
+
             if ([401, 403, 404, 410].includes(response.status)) {
                 throw new Trouble('ended');
             }
