@@ -37,7 +37,7 @@ final class VaultSection implements PersonDataSection
 
     private const string CLINICAL = 'kept restricted under the tombstone, BR-13, plan-WP-18 decision 52';
 
-    private const string NAMED = 'another record names them: it decides how long they stay';
+    private const string NAMED = 'another record names them: it decides how long they stay, plan-WP-18 decision 52';
 
     public function __construct(
         private readonly VaultCopy $copy,
@@ -142,6 +142,8 @@ final class VaultSection implements PersonDataSection
             'vault_items' => $buried,
             'vault_item_pages' => array_values(VaultItemPage::query()->whereIn('vault_item_id', $buried)->pluck('id')->all()),
         ]);
+        // The row of a file stays after its bytes are gone, also of one deleted long ago: its name goes now.
+        DB::update('UPDATE files SET original_name_enc = NULL, updated_at = ? WHERE owner_person_id = ? AND original_name_enc IS NOT NULL AND id <> ALL (?::uuid[])', [$this->clock->now()->format('Y-m-d H:i:s.uP'), $personId, PgArray::literal($kept)]);
         $report->kept('files', count($kept), self::NAMED)->files(array_values(array_diff($files, $kept)));
     }
 
