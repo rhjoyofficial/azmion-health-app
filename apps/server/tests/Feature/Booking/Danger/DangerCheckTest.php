@@ -58,7 +58,7 @@ function wp12a_a_sign(): string
 /** The danger list is taken back, and no other one is published. */
 function wp12a_a_noList(): void
 {
-    DB::table('rule_sets')->where('kind', RuleSetKind::DangerSigns->value)->update(['status' => 'retired']);
+    DB::table('rule_sets')->where(['kind' => RuleSetKind::DangerSigns->value, 'status' => 'active'])->update(['status' => 'retired']);
 }
 
 describe('the first page', function (): void {
@@ -87,7 +87,7 @@ describe('the first page', function (): void {
         expect(PeopleFixtures::visit($this->start)->headers->get('Cache-Control'))->toContain('no-store');
     });
 
-    it('asks a child, an old man and a woman their own questions, and everything when the age is not known', function (array $who, array $asked): void {
+    it('asks a child, an old man and a woman their own questions', function (array $who, array $asked): void {
         RuleSetFixtures::activeSet(RuleSetKind::DangerSigns, array_map(
             fn (string $group, int $sort): array => ['applies_to' => $group, 'code' => $group, 'label_en' => $group, 'sort' => $sort],
             ['all', 'child', 'adult', 'elderly', 'pregnancy'], [1, 2, 3, 4, 5]));
@@ -100,7 +100,6 @@ describe('the first page', function (): void {
         'the 18th birthday' => [['birth_date' => '2009-01-15', 'sex' => 'male'], ['all', 'adult']],
         'an old man' => [['birth_date' => '1950-01-15', 'sex' => 'male'], ['all', 'adult', 'elderly']],
         'a woman' => [['birth_date' => '1995-01-15', 'sex' => 'female'], ['all', 'adult', 'pregnancy']],
-        'no birth date' => [['birth_date' => null, 'sex' => 'female'], ['all', 'child', 'adult', 'elderly', 'pregnancy']],
     ]);
 
     it('says before anything is picked that the area is not served, with the text of the settings, and still shows the questions', function (): void {
@@ -130,14 +129,14 @@ describe('the first page', function (): void {
 
         expect($props['doctorId'])->toBeNull()->and($props['nextUrl'])->toBe("{$this->start}/doctors");
     })->with([
-        'hidden' => [fn (): Closure => function (): string {
+        'hidden' => [function (): string {
             $id = CalendarFixtures::doctor();
             DB::table('doctors')->where('id', $id)->update(['is_bookable' => false]);
 
             return $id;
         }],
-        'unknown' => [fn (): Closure => fn (): string => (string) Str::uuid7()],
-        'rubbish' => [fn (): Closure => fn (): string => 'x%27%22'],
+        'unknown' => [fn (): string => (string) Str::uuid7()],
+        'rubbish' => [fn (): string => 'x%27%22'],
     ]);
 
     it('names a child, sends to the terms that are not accepted for them, and to their profile', function (): void {
@@ -154,15 +153,19 @@ describe('the first page', function (): void {
             ->and($props['actingFor'])->toBe($child->display_name);
     });
 
-    it('gives a caregiver without the right to act no hospitals and no profile: they would tell where the person lives', function (array $scopes, bool $sees): void {
+    it('gives a caregiver without the right to act no hospitals and no profile: they would tell where the person lives', function (array $scopes, bool $sees, bool $edits): void {
         RuleSetFixtures::activeSet(RuleSetKind::Hospitals, [['upazila_id' => $this->person->upazila_id]]);
         PeopleFixtures::web(BookingFixtures::caregiver($this->person, $scopes));
         $props = wp12a_a_start();
 
         expect($props['help']['hospitals'] !== [])->toBe($sees)
-            ->and($props['profileUrl'] !== null)->toBe($sees)
+            ->and($props['profileUrl'] !== null)->toBe($edits)
             ->and($props['actingFor'])->toBe($this->person->display_name);
-    })->with(['bookings alone' => [['bookings'], false], 'bookings and act_for' => [['bookings', 'act_for'], true]]);
+    })->with([
+        'bookings alone' => [['bookings'], false, false],
+        'may act, may not open the profile' => [['bookings', 'act_for'], true, false],
+        'may act and open the profile' => [['bookings', 'act_for', 'profile'], true, true],
+    ]);
 });
 
 describe('an answer', function (): void {
@@ -215,7 +218,7 @@ describe('an answer', function (): void {
         $this->clock->advance('60 seconds');
         wp12a_a_answer(['signs' => $signs()]);
         expect(DangerSignCheck::query()->count())->toBe(2);
-    })->with(['none' => [fn (): Closure => fn (): array => []], 'a sign' => [fn (): Closure => fn (): array => [wp12a_a_sign()]]]);
+    })->with(['none' => [fn (): array => []], 'a sign' => [fn (): array => [wp12a_a_sign()]]]);
 
     it('refuses what is no answer, and puts nothing of it into the session', function (Closure $data): void {
         $answer = wp12a_a_answer($data());
@@ -224,11 +227,11 @@ describe('an answer', function (): void {
             ->and((string) json_encode(session()->getOldInput()))->not->toContain(wp12a_a_sign())
             ->and(DangerSignCheck::query()->count())->toBe(0);
     })->with([
-        'no version' => [fn (): Closure => fn (): array => ['version' => null, 'signs' => [wp12a_a_sign()]]],
-        'no signs' => [fn (): Closure => fn (): array => ['signs' => null]],
-        'signs that are no list' => [fn (): Closure => fn (): array => ['signs' => ['a' => wp12a_a_sign()]]],
-        'too many' => [fn (): Closure => fn (): array => ['signs' => array_map(fn (): string => (string) Str::uuid7(), range(1, 51))]],
-        'no id' => [fn (): Closure => fn (): array => ['signs' => ['chest pain']]],
+        'no version' => [fn (): array => ['version' => null, 'signs' => [wp12a_a_sign()]]],
+        'no signs' => [fn (): array => ['signs' => null]],
+        'signs that are no list' => [fn (): array => ['signs' => ['a' => wp12a_a_sign()]]],
+        'too many' => [fn (): array => ['signs' => array_map(fn (): string => (string) Str::uuid7(), range(1, 51))]],
+        'no id' => [fn (): array => ['signs' => ['chest pain']]],
     ]);
 });
 

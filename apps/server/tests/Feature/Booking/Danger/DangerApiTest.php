@@ -139,16 +139,16 @@ describe('signed in', function (): void {
             ->and($answer->json('help.number'))->toBe('999')
             ->and(DangerSignCheck::query()->count())->toBe(0);
     })->with([
-        'a token nobody knows' => [fn (): Closure => fn (): array => ['Authorization' => 'Bearer 1|nothing'], 401, 'token_revoked'],
-        'a session that was ended' => [fn (): Closure => function (): array {
-            $head = PeopleFixtures::app($this->user);
-            DeviceSession::query()->where('user_id', $this->user->id)->update(['revoked_at' => now()]);
+        'a token nobody knows' => [fn (): array => ['Authorization' => 'Bearer 1|nothing'], 401, 'token_revoked'],
+        'a session that was ended' => [function (): array {
+            $head = PeopleFixtures::app(test()->user);
+            DeviceSession::query()->where('user_id', test()->user->id)->update(['revoked_at' => now()]);
 
             return $head;
         }, 401, 'token_revoked'],
-        'a locked login' => [fn (): Closure => function (): array {
-            $head = PeopleFixtures::app($this->user);
-            DB::table('users')->where('id', $this->user->id)->update(['status' => 'locked']);
+        'a locked login' => [function (): array {
+            $head = PeopleFixtures::app(test()->user);
+            DB::table('users')->where('id', test()->user->id)->update(['status' => 'locked']);
 
             return $head;
         }, 423, 'account_locked'],
@@ -165,21 +165,35 @@ it('brings help with every refusal', function (Closure $ask, int $status): void 
         ->and(BookingPagesContract::typeMismatches('ApiEmergencyHelp', $answer->json('help')))->toBe([])
         ->and($answer->headers->get('Cache-Control'))->toContain('no-store');
 })->with([
-    'no list named' => [fn (): Closure => fn (): TestResponse => wp12a_a_ask(['version' => null]), 422],
-    'too many answers' => [fn (): Closure => function (): TestResponse {
+    'no list named' => [fn (): TestResponse => wp12a_a_ask(['version' => null]), 422],
+    'too many answers' => [function (): TestResponse {
         foreach (range(1, 60) as $try) {
             wp12a_a_ask();
         }
 
-        return wp12a_a_ask(['signs' => [$this->sign]]);
+        return wp12a_a_ask(['signs' => [test()->sign]]);
     }, 429],
 ]);
 
 it('says in the 409 that there is no list, when none is published', function (): void {
-    DB::table('rule_sets')->where('kind', RuleSetKind::DangerSigns->value)->update(['status' => 'retired']);
+    DB::table('rule_sets')->where(['kind' => RuleSetKind::DangerSigns->value, 'status' => 'active'])->update(['status' => 'retired']);
     $answer = wp12a_a_ask()->assertStatus(409);
 
     expect($answer->json())->toHaveKey('danger_list')->and($answer->json('danger_list'))->toBeNull()->and($answer->json('help.number'))->toBe('999');
+});
+
+it('counts the answers of each login by itself: many phones share one address of the mobile network', function (): void {
+    $first = PeopleFixtures::app($this->user);
+    [$neighbour] = BookingFixtures::signedUp();
+    $second = PeopleFixtures::app($neighbour);
+    foreach (range(1, 60) as $try) {
+        if (wp12a_a_ask([], $first)->status() === 429) {
+            break;
+        }
+    }
+
+    wp12a_a_ask([], $first)->assertStatus(429)->assertJsonPath('help.number', '999');
+    wp12a_a_ask([], $second)->assertOk();
 });
 
 describe('the public numbers', function (): void {

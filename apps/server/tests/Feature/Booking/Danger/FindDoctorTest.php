@@ -85,7 +85,7 @@ it('sends back to the questions while no clear answer counts, and not when nobod
     $this->clock->advance('30 minutes');
     expect(wp12a_a_doctors($this->list)['checkUrl'])->not->toBeNull();
 
-    DB::table('rule_sets')->where('kind', RuleSetKind::DangerSigns->value)->update(['status' => 'retired']);
+    DB::table('rule_sets')->where(['kind' => RuleSetKind::DangerSigns->value, 'status' => 'active'])->update(['status' => 'retired']);
     expect(wp12a_a_doctors($this->list)['checkUrl'])->toBeNull();
 });
 
@@ -211,7 +211,7 @@ describe('the button on the public page of a doctor', function (): void {
 
     it('goes to the own page when nothing may be booked for the picked person', function (): void {
         [, $otherPerson] = BookingFixtures::signedUp();
-        $helper = BookingFixtures::caregiver($otherPerson, ['profile', 'vault']);
+        $helper = BookingFixtures::caregiver($otherPerson, ['profile', 'vault_all']);
         PeopleFixtures::web($helper);
         PeopleFixtures::form('post', "/app/people/{$otherPerson->id}/pick", [], '/app');
 

@@ -127,12 +127,12 @@ describe('the page', function (): void {
 
         expect($props['bookUrl'])->toBeNull()->and($props['times'])->not->toBe([]);
     })->with([
-        'no answer to the questions' => [fn (): Closure => fn (): int => DB::table('danger_sign_checks')->delete()],
-        'an answer that is too old' => [fn (): Closure => fn () => $this->clock->advance('30 minutes')],
-        'an area that is not served' => [fn (): Closure => fn (): string => BookingFixtures::upazila(covered: false)],
-        'no area' => [fn (): Closure => fn (): int => DB::table('persons')->where('id', $this->person->id)->update(['upazila_id' => null])],
-        'terms that are not accepted' => [fn (): Closure => fn () => FlowsFixtures::consent($this->user, $this->person->id, 'withdrawn')],
-        'booking is not open' => [fn (): Closure => fn () => app()->bind(PaymentDoor::class, fn (): PaymentDoor => new class implements PaymentDoor
+        'no answer to the questions' => [fn (): int => DB::table('danger_sign_checks')->delete()],
+        'an answer that is too old' => [fn () => test()->clock->advance('30 minutes')],
+        'an area that is not served' => [fn (): string => BookingFixtures::upazila(covered: false)],
+        'no area' => [fn (): int => DB::table('persons')->where('id', test()->person->id)->update(['upazila_id' => null])],
+        'terms that are not accepted' => [fn () => FlowsFixtures::consent(test()->user, test()->person->id, 'withdrawn')],
+        'booking is not open' => [fn () => app()->bind(PaymentDoor::class, fn (): PaymentDoor => new class implements PaymentDoor
         {
             public function isOpen(): bool
             {
@@ -148,7 +148,7 @@ describe('the page', function (): void {
 
     it('lets a person book without an answer while no list is published', function (): void {
         DB::table('danger_sign_checks')->delete();
-        DB::table('rule_sets')->where('kind', RuleSetKind::DangerSigns->value)->update(['status' => 'retired']);
+        DB::table('rule_sets')->where(['kind' => RuleSetKind::DangerSigns->value, 'status' => 'active'])->update(['status' => 'retired']);
         $props = wp12a_a_times();
 
         expect($props['bookUrl'])->not->toBeNull()->and($props['dangerCheckId'])->toBeNull();

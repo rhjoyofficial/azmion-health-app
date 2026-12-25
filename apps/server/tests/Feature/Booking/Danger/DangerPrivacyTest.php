@@ -65,7 +65,7 @@ function wp12a_a_outsider(string $who): User
     if ($who === 'stranger') {
         return PeopleFixtures::patient('Nobody To Them')[0];
     }
-    $user = BookingFixtures::caregiver($person, $who === 'ended' ? ['bookings', 'act_for'] : ['profile', 'act_for', 'vault']);
+    $user = BookingFixtures::caregiver($person, $who === 'ended' ? ['bookings', 'act_for'] : ['profile', 'act_for', 'vault_all']);
     if ($who === 'ended') {
         DB::table('access_grants')->where('grantee_id', $user->id)->update(['revoked_at' => now()]);
     }

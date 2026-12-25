@@ -88,7 +88,7 @@ it('shows 999, the helplines and the hospitals of the home, those with an emerge
 
 it('works outside the served area and with no list at all', function (): void {
     BookingFixtures::upazila(covered: false);
-    DB::table('rule_sets')->update(['status' => 'retired']);
+    DB::table('rule_sets')->where('status', 'active')->update(['status' => 'retired']);
     $props = wp12a_a_emergency();
 
     expect($props['help'])->toBe(['number' => '999', 'helplines' => [], 'hospitals' => []])
