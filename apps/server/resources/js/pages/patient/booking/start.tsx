@@ -14,7 +14,12 @@ import {
 } from '@/kit/accounts/account-page';
 import { Button } from '@/kit/actions/button';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
-import { DangerLine, Helplines, Hospitals } from '@/kit/booking/help-now';
+import {
+    DangerLine,
+    Helplines,
+    HelpInWindow,
+    Hospitals,
+} from '@/kit/booking/help-now';
 import { useBookingVisit } from '@/kit/booking/use-booking-visit';
 import { Alert } from '@/kit/feedback/alert';
 import { EmergencyBlock, EmergencyButton } from '@/kit/feedback/emergency';
@@ -289,6 +294,7 @@ export default function BookingStart(page: BookingStartPage) {
                     <ActingForPersonBar name={page.barName} />
                 )
             }
+            sessionWindow={<HelpInWindow lines={page.help.helplines} />}
         >
             <Head title={t('booking_find.start.title')} />
             <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-6">

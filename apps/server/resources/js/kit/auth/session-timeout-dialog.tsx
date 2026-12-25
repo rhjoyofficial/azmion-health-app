@@ -39,7 +39,11 @@ export function SessionTimeoutDialog({
     warnBeforeSeconds,
     keepaliveUrl,
     signOutUrl,
-}: SessionTimeoutProps) {
+    children,
+}: SessionTimeoutProps & {
+    /** Stands in the window before the end and after it: 999 on a page whose own 999 it covers. */
+    children?: ReactNode;
+}) {
     const { t } = useI18n();
     const [phase, setPhase] = useState<SessionTimerPhase>('idle');
     const [left, setLeft] = useState<number>(warnBeforeSeconds);
@@ -100,7 +104,9 @@ export function SessionTimeoutDialog({
                 title={t('auth.signed_out')}
                 description={t('auth.session.expired_body', { m: idleMinutes })}
                 closeLabel={t('auth.sign_in_again')}
-            />
+            >
+                {children}
+            </Dialog>
         );
     }
 
@@ -122,6 +128,7 @@ export function SessionTimeoutDialog({
             }
             closeLabel={t('auth.stay_signed_in')}
         >
+            {children ? <div className="mb-3">{children}</div> : null}
             {/* AD-02: an outlined Sign out beside the main Stay signed in. */}
             <Button
                 variant="secondary"
@@ -256,6 +263,7 @@ export function AuthWorkArea({
     title,
     activeKey,
     actingFor,
+    sessionWindow,
     children,
 }: {
     surface: AuthSurface;
@@ -277,6 +285,12 @@ export function AuthWorkArea({
      * `null` = no bar, a node = that bar (PatientWebLayout says the same).
      */
     actingFor?: ReactNode;
+    /**
+     * What the window "your session ends" also shows: `HelpInWindow` on the pages before a booking.
+     * `false` = no window on this page: on the emergency page nothing may cover the numbers. The
+     * server ends the session all the same.
+     */
+    sessionWindow?: ReactNode;
     children: ReactNode;
 }) {
     const { t } = useI18n();
@@ -312,7 +326,11 @@ export function AuthWorkArea({
         <>
             <RecoveryCodeBanner securityHref={securityHref} className="mb-4" />
             {children}
-            {session ? <SessionTimeoutDialog {...session} /> : null}
+            {session && sessionWindow !== false ? (
+                <SessionTimeoutDialog {...session}>
+                    {sessionWindow}
+                </SessionTimeoutDialog>
+            ) : null}
         </>
     );
 

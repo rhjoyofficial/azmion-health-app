@@ -18,6 +18,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
 import { Badge } from '@/kit/display/badge';
 import { Alert } from '@/kit/feedback/alert';
+import { EmergencyLine } from '@/kit/feedback/emergency';
 import { IconBadge } from '@/kit/feedback/overlay-parts';
 import { ErrorSummary } from '@/kit/forms/error-summary';
 import { FormField } from '@/kit/forms/form-field';
@@ -640,6 +641,8 @@ export function SignInScreen(props: SignInPageProps) {
             description={description}
             photo
         >
+            {/* Somebody who ticked a danger sign after their session had ended lands here (BR-10). */}
+            {patient ? <EmergencyLine /> : null}
             {props.notice ? (
                 <Alert
                     tone={props.notice === 'freeze_done' ? 'success' : 'info'}

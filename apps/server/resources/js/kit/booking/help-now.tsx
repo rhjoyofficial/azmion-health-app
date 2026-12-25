@@ -8,7 +8,10 @@ import type { ReactNode } from 'react';
 import { wrapButton } from '@/kit/accounts/account-page';
 import { Button } from '@/kit/actions/button';
 import { Badge } from '@/kit/display/badge';
-import { EMERGENCY_TEL } from '@/kit/feedback/emergency';
+import { EMERGENCY_TEL, EmergencyButton } from '@/kit/feedback/emergency';
+import { formatPhoneLocal } from '@/kit/forms/parse';
+import { applyDigits } from '@/kit/i18n/format';
+import { usePrefs } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import { cn } from '@/lib/utils';
@@ -19,6 +22,16 @@ const kinds = ['government', 'private', 'clinic'];
 /** What the phone dials: digits and a leading plus, whatever the row holds. */
 function telOf(number: string): string {
     return `tel:${number.replace(/[^\d+]/g, '')}`;
+}
+
+/** How a stored number stands on the page: the local form, in the digits of the page. 999 is always 999. */
+function useShownNumber(): (number: string) => string {
+    const { digits } = usePrefs();
+
+    return (number) =>
+        number.trim() === '999'
+            ? '999'
+            : applyDigits(formatPhoneLocal(number), digits);
 }
 
 /** The map of the phone at the hospital. Only the place of the hospital goes there, never whose page this is. */
@@ -74,6 +87,16 @@ export function DangerLine({
     );
 }
 
+/** 999, and the helplines where the page has them, for a window that covers the page: `sessionWindow` of AuthWorkArea. */
+export function HelpInWindow({ lines = [] }: { lines?: HelpLine[] }) {
+    return (
+        <div className="flex flex-col gap-3">
+            <EmergencyButton block className={wrapButton} />
+            <Helplines lines={lines} />
+        </div>
+    );
+}
+
 function HelpCard({ title, children }: { title: string; children: ReactNode }) {
     const id = useId();
 
@@ -92,6 +115,7 @@ function HelpCard({ title, children }: { title: string; children: ReactNode }) {
 
 export function Helplines({ lines }: { lines: HelpLine[] }) {
     const { t, locale } = useI18n();
+    const shown = useShownNumber();
 
     if (lines.length === 0) {
         return null;
@@ -124,7 +148,7 @@ export function Helplines({ lines }: { lines: HelpLine[] }) {
                                     ) : null}
                                 </span>
                                 <span className="shrink-0 text-body-strong text-text-link">
-                                    {line.number}
+                                    {shown(line.number)}
                                 </span>
                             </a>
                         </li>
@@ -144,6 +168,7 @@ export function Hospitals({
     place: string | null;
 }) {
     const { t, locale } = useI18n();
+    const shown = useShownNumber();
 
     return (
         <HelpCard
@@ -216,13 +241,13 @@ export function Hospitals({
                                             >
                                                 <a
                                                     href={telOf(hospital.phone)}
-                                                    aria-label={`${t('booking_find.help.call_of', { name })}, ${hospital.phone}`}
+                                                    aria-label={`${t('booking_find.help.call_of', { name })}, ${shown(hospital.phone)}`}
                                                 >
                                                     <Icon
                                                         icon={Phone}
                                                         size="sm"
                                                     />
-                                                    {hospital.phone}
+                                                    {shown(hospital.phone)}
                                                 </a>
                                             </Button>
                                         ) : null}

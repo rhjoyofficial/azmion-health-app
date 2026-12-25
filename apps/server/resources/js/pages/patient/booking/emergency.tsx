@@ -14,6 +14,7 @@ import { EmergencyBlock } from '@/kit/feedback/emergency';
 import { FormField } from '@/kit/forms/form-field';
 import { Select } from '@/kit/forms/select';
 import { useI18n } from '@/kit/i18n/i18n';
+import { cn } from '@/lib/utils';
 import type {
     ApiAreaDistrict,
     BookingEmergencyPage,
@@ -57,12 +58,15 @@ function PlacePicker({ areasUrl }: { areasUrl: string }) {
         router.get(
             window.location.pathname,
             { upazila },
-            visit.options({
-                only: ['help', 'place'],
-                preserveState: true,
-                preserveScroll: true,
-                replace: true,
-            }),
+            visit.options(
+                {
+                    only: ['help', 'place'],
+                    preserveState: true,
+                    preserveScroll: true,
+                    replace: true,
+                },
+                { staysAtSignIn: true },
+            ),
         );
     };
 
@@ -155,7 +159,24 @@ function PlacePicker({ areasUrl }: { areasUrl: string }) {
             >
                 {t('booking_find.emergency.show')}
             </Button>
-            {visit.failure === null ? null : (
+            {visit.failure === 'session' ? (
+                <Alert
+                    tone="warning"
+                    announce
+                    title={t('booking_find.emergency.session_over')}
+                >
+                    {/* This address again: whoever signed in meanwhile in another tab is back here at once. */}
+                    <Button
+                        asChild
+                        variant="secondary"
+                        className={cn(wrapButton, 'mt-2')}
+                    >
+                        <Link href={window.location.pathname}>
+                            {t('auth.sign_in_again')}
+                        </Link>
+                    </Button>
+                </Alert>
+            ) : visit.failure === null ? null : (
                 <Alert
                     tone="danger"
                     announce
@@ -230,6 +251,7 @@ export default function BookingEmergency({
             actingFor={
                 barName === null ? null : <ActingForPersonBar name={barName} />
             }
+            sessionWindow={false}
         >
             <Head title={t('booking_find.emergency.title')} />
             <div className="flex w-full max-w-3xl min-w-0 flex-col gap-4">
