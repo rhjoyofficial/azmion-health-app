@@ -21,6 +21,15 @@ final class VideoKeys
 
     public const string MANAGE_TOPICS = 'education.topics.manage';
 
+    /** The website and the blog. */
+    public const string EDIT_WEBSITE = 'admin.web_pages.edit';
+
+    /**
+     * Who changes a topic holds both. The medical lead holds MANAGE_TOPICS for the safety text only (spec/03 M16, note "ML A*"), and a
+     * topic is a part of the public website; that second key is with the content editor and the admin.
+     */
+    public const array TOPICS = [self::MANAGE_TOPICS, self::EDIT_WEBSITE];
+
     /** The library of the staff too. */
     public const string READ_REPORTS = 'education.reports.read';
 }

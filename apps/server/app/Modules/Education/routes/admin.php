@@ -23,7 +23,7 @@ $read = 'can:'.VideoKeys::READ_REPORTS;
 $company = 'can:'.VideoKeys::UPLOAD_COMPANY;
 $decide = 'can:'.VideoKeys::DECIDE;
 $moderate = 'can:'.VideoKeys::MODERATE;
-$topics = 'can:'.VideoKeys::MANAGE_TOPICS;
+$topics = array_map(static fn (string $key): string => 'can:'.$key, VideoKeys::TOPICS);
 $watch = 'can_any:'.VideoKeys::UPLOAD_COMPANY.','.VideoKeys::DECIDE;
 
 Route::prefix('admin/videos')->name('admin.videos.')->middleware($door)->whereUuid(['video', 'topic'])
@@ -34,9 +34,9 @@ Route::prefix('admin/videos')->name('admin.videos.')->middleware($door)->whereUu
         Route::get('review', [VideoReviewController::class, 'index'])->middleware([$decide, 'throttle:api'])->defaults('surface', 'admin')->name('review.index');
         Route::post('{video}/review', [VideoReviewController::class, 'store'])->middleware([$decide, 'throttle:api', Idempotency::class])->defaults('surface', 'admin')->name('review.store');
 
-        Route::get('topics', [VideoTopicsController::class, 'index'])->middleware([$topics, 'throttle:api'])->defaults('surface', 'admin')->name('topics.index');
-        Route::post('topics', [VideoTopicsController::class, 'store'])->middleware([$topics, 'throttle:api'])->defaults('surface', 'admin')->name('topics.store');
-        Route::patch('topics/{topic}', [VideoTopicsController::class, 'update'])->middleware([$topics, 'throttle:api'])->defaults('surface', 'admin')->name('topics.update');
+        Route::get('topics', [VideoTopicsController::class, 'index'])->middleware([...$topics, 'throttle:api'])->defaults('surface', 'admin')->name('topics.index');
+        Route::post('topics', [VideoTopicsController::class, 'store'])->middleware([...$topics, 'throttle:api'])->defaults('surface', 'admin')->name('topics.store');
+        Route::patch('topics/{topic}', [VideoTopicsController::class, 'update'])->middleware([...$topics, 'throttle:api'])->defaults('surface', 'admin')->name('topics.update');
 
         Route::get('{video}', [VideoLibraryController::class, 'show'])->middleware([$read, 'throttle:api'])->defaults('surface', 'admin')->name('show');
         Route::get('{video}/history', [VideoLibraryController::class, 'history'])->middleware([$read, 'throttle:api'])->defaults('surface', 'admin')->name('history');

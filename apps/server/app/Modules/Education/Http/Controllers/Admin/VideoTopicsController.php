@@ -14,7 +14,7 @@ use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** The topics of the videos (plan-WP-23 "Routes", topics). The key of the route is the whole right. */
+/** The topics of the videos (plan-WP-23 "Routes", topics). The two keys of the route are the whole right (VideoKeys::TOPICS). */
 final class VideoTopicsController
 {
     public function index(): Response

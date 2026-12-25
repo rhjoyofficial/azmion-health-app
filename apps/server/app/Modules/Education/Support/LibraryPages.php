@@ -71,7 +71,7 @@ final class LibraryPages
             'topics' => VideoTopics::choices($asked['topic'] ?? null),
             'create' => $staff->can(VideoKeys::UPLOAD_COMPANY) ? $this->forms->newVideo(VideoSide::Company) : null,
             'review' => $staff->can(VideoKeys::DECIDE) ? self::review() : null,
-            'topicsHref' => $staff->can(VideoKeys::MANAGE_TOPICS) ? PublicUrl::to('/admin/videos/topics') : null,
+            'topicsHref' => $staff->can(VideoKeys::TOPICS) ? PublicUrl::to('/admin/videos/topics') : null,
         ];
     }
 
