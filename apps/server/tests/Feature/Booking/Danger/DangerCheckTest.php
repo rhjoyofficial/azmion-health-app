@@ -70,7 +70,7 @@ describe('the first page', function (): void {
             ->and($props['bookingOpen'])->toBeTrue()
             ->and($props['coverage'])->toBe('covered')
             ->and($props['outsideText'])->toBeNull()
-            ->and($props['actingFor'])->toBeNull()
+            ->and($props['barName'])->toBeNull()
             ->and($props['profileUrl'])->toBe('/app/account')
             ->and($props['consentUrl'])->toBeNull()
             ->and($props['consentWaits'])->toBeNull()
@@ -151,7 +151,7 @@ describe('the first page', function (): void {
         $props = wp12a_a_start();
         expect($props['consentUrl'])->toBe("/app/people/{$child->id}/consents/renew")
             ->and($props['profileUrl'])->toBe("/app/people/{$child->id}")
-            ->and($props['actingFor'])->toBe($child->display_name);
+            ->and($props['barName'])->toBe($child->display_name);
     });
 
     it('tells a caregiver that terms wait, and gives the link only to somebody who may agree to them', function (): void {
@@ -173,7 +173,7 @@ describe('the first page', function (): void {
 
         expect($props['help']['hospitals'] !== [])->toBe($sees)
             ->and($props['profileUrl'] !== null)->toBe($edits)
-            ->and($props['actingFor'])->toBe($this->person->display_name);
+            ->and($props['barName'])->toBe($this->person->display_name);
     })->with([
         'bookings alone' => [['bookings'], false, false],
         'may act, may not open the profile' => [['bookings', 'act_for'], true, false],

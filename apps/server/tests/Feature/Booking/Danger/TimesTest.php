@@ -79,7 +79,7 @@ describe('the page', function (): void {
             ->and($props['startUrl'])->toBe("/app/people/{$this->person->id}/book?doctor={$this->doctor}")
             ->and($props['doctorsUrl'])->toBe("/app/people/{$this->person->id}/book/doctors")
             ->and($props['emergencyUrl'])->toBe("/app/people/{$this->person->id}/emergency")
-            ->and($props['actingFor'])->toBeNull();
+            ->and($props['barName'])->toBeNull();
     });
 
     it('shows the day that was asked for, empty or not, and the first free one for a day it cannot show', function (): void {

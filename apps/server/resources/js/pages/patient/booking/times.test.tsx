@@ -19,7 +19,7 @@ const get = vi.mocked(router.get);
 
 const HERE = '/app/people/p1/book/doctors/d1';
 const page: BookingTimesPage = {
-    actingFor: null,
+    barName: null,
     doctor: {
         id: 'd1',
         name: 'Sadia Islam',

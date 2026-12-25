@@ -24,7 +24,7 @@ import BookingEmergency from './emergency';
 import BookingStart from './start';
 import BookingTimes from './times';
 
-const actingFor = 'আলহাজ্ব মোহাম্মদ ফরিদ উদ্দিন আহমেদ চৌধুরী';
+const barName = 'আলহাজ্ব মোহাম্মদ ফরিদ উদ্দিন আহমেদ চৌধুরী';
 const help: BookingStartPage['help'] = {
     number: '999',
     helplines: [
@@ -83,7 +83,7 @@ const doctor: BookingTimesPage['doctor'] = {
     isSample: true,
 };
 const start: BookingStartPage = {
-    actingFor,
+    barName,
     bookingOpen: true,
     coverage: 'covered',
     outsideText: null,
@@ -115,7 +115,7 @@ const start: BookingStartPage = {
     help,
 };
 const emergency: BookingEmergencyPage = {
-    actingFor,
+    barName,
     help,
     place: { id: 'u1', nameBn: 'বরগুনা সদর', nameEn: 'Barguna Sadar' },
     areasUrl: '/areas',
@@ -123,7 +123,7 @@ const emergency: BookingEmergencyPage = {
     homeUrl: '/app',
 };
 const doctors: BookingDoctorsPage = {
-    actingFor,
+    barName,
     doctors: {
         data: [1, 2].map((one) => ({
             doctor: { ...doctor, id: `d${one}` },
@@ -142,7 +142,7 @@ const doctors: BookingDoctorsPage = {
     emergencyUrl: '/emergency',
 };
 const times: BookingTimesPage = {
-    actingFor,
+    barName,
     doctor,
     day: '2027-01-16',
     days: Array.from({ length: 14 }, (_all, index) => ({

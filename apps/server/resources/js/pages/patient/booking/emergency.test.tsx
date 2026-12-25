@@ -25,7 +25,7 @@ const post = vi.mocked(router.post);
 const get = vi.mocked(router.get);
 
 const page: BookingEmergencyPage = {
-    actingFor: null,
+    barName: null,
     help: {
         number: '999',
         helplines: [

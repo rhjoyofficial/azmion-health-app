@@ -72,7 +72,7 @@ it('sends exactly what the contract names, soonest free time first', function ()
         ->and($props['doctors']['meta'])->toBe(['limit' => 20, 'has_more' => false, 'next_cursor' => null])
         ->and($props['doctors']['links'])->toBe(['next' => null])
         ->and(array_column($props['specialities'], 'slug'))->toEqualCanonicalizing([wp12a_a_slug($late), wp12a_a_slug($soon)])
-        ->and([$props['bookingOpen'], $props['checkUrl'], $props['actingFor']])->toBe([true, null, null])
+        ->and([$props['bookingOpen'], $props['checkUrl'], $props['barName']])->toBe([true, null, null])
         ->and($props['emergencyUrl'])->toBe("/app/people/{$this->person->id}/emergency");
 });
 

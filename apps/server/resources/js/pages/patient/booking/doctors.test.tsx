@@ -40,7 +40,7 @@ const list = (rows: BookableDoctor[], next: string | null = null) => ({
     links: { next },
 });
 const page: BookingDoctorsPage = {
-    actingFor: null,
+    barName: null,
     doctors: list(
         [doctor('d1', 'Sadia Islam'), doctor('d2', 'Tanvir Ahmed')],
         `${HERE}?cursor=sealed`,

@@ -119,7 +119,7 @@ it('tells a caregiver without the right to act nothing about the home, until the
         ->and($props['help']['helplines'])->not->toBe([])
         ->and($props['help']['hospitals'])->toBe([])
         ->and((string) json_encode($props))->not->toContain($this->home)
-        ->and($props['actingFor'])->toBe($this->person->display_name)
+        ->and($props['barName'])->toBe($this->person->display_name)
         // The same for a place that does not exist: nothing says that there is a home.
         ->and(wp12a_a_emergency('?upazila='.Str::uuid7())['place'])->toBeNull()
         ->and(wp12a_a_emergency("?upazila={$this->away}")['place']['id'])->toBe($this->away);

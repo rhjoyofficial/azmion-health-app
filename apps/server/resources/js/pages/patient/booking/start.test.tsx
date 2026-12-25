@@ -17,7 +17,7 @@ import BookingStart from './start';
 const post = vi.mocked(router.post);
 
 const page: BookingStartPage = {
-    actingFor: null,
+    barName: null,
     bookingOpen: true,
     coverage: 'covered',
     outsideText: null,
@@ -319,7 +319,7 @@ describe('what stands in the way of a booking', () => {
                 backUrl: '/x',
             },
         });
-        show({ actingFor: 'Nusrat Jahan' });
+        show({ barName: 'Nusrat Jahan' });
 
         expect(screen.getByText(/Nusrat Jahan/)).toBeVisible();
         expect(screen.queryByText(/Somebody Else/)).toBeNull();
