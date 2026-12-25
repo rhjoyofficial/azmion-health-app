@@ -2,20 +2,25 @@ import { useSyncExternalStore } from 'react';
 
 const MOBILE_BREAKPOINT = 768;
 
-const mql =
-    typeof window === 'undefined'
-        ? undefined
-        : window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`);
+const QUERY = `(max-width: ${MOBILE_BREAKPOINT - 1}px)`;
 
+const mql =
+    typeof window === 'undefined' ? undefined : window.matchMedia(QUERY);
+
+/**
+ * Each listener has a list of its own, which nobody reads. Reading `matches` after a resize but before the
+ * browser has reported it uses the report up: a part that mounted in that moment left all others at the old width.
+ */
 function mediaQueryListener(callback: (event: MediaQueryListEvent) => void) {
     if (!mql) {
         return () => {};
     }
 
-    mql.addEventListener('change', callback);
+    const own = window.matchMedia(QUERY);
+    own.addEventListener('change', callback);
 
     return () => {
-        mql.removeEventListener('change', callback);
+        own.removeEventListener('change', callback);
     };
 }
 
