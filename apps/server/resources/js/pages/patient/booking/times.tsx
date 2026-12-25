@@ -25,7 +25,7 @@ import type { BookingMode, BookingTimesPage } from '@/types/booking-pages';
 const firstPageErrors = ['dangerCheck', 'area', 'form'] as const;
 
 export default function BookingTimes({
-    actingFor,
+    barName,
     doctor,
     day,
     days,
@@ -107,11 +107,9 @@ export default function BookingTimes({
         <AuthWorkArea
             surface="patient_web"
             title={t('booking_find.times.title')}
-            activeKey="home"
+            activeKey="book"
             actingFor={
-                actingFor === null ? null : (
-                    <ActingForPersonBar name={actingFor} />
-                )
+                barName === null ? null : <ActingForPersonBar name={barName} />
             }
         >
             <Head title={t('booking_find.times.title')} />

@@ -54,10 +54,18 @@ export function DangerLine({
                 <Icon icon={Siren} className="shrink-0" />
                 {t('booking_find.danger_line.title')}
             </p>
-            <Button asChild variant="danger" className={wrapButton}>
+            <Button
+                asChild
+                variant="danger"
+                className={cn(wrapButton, 'grow sm:grow-0')}
+            >
                 <a href={EMERGENCY_TEL}>{t('booking_find.danger_line.call')}</a>
             </Button>
-            <Button asChild variant="secondary" className={wrapButton}>
+            <Button
+                asChild
+                variant="secondary"
+                className={cn(wrapButton, 'grow sm:grow-0')}
+            >
                 <Link href={emergencyUrl}>
                     {t('booking_find.danger_line.help')}
                 </Link>
@@ -74,7 +82,7 @@ function HelpCard({ title, children }: { title: string; children: ReactNode }) {
             aria-labelledby={id}
             className="flex flex-col gap-2 rounded-md border border-border-default bg-surface-card p-4"
         >
-            <h2 id={id} className="text-h3 break-words text-text-primary">
+            <h2 id={id} className="text-h2 break-words text-text-primary">
                 {title}
             </h2>
             {children}

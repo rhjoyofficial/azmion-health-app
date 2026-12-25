@@ -46,7 +46,7 @@ function headersOf(search: string, speciality: string | null) {
 }
 
 export default function BookingDoctors({
-    actingFor,
+    barName,
     doctors,
     specialities,
     bookingOpen,
@@ -120,11 +120,9 @@ export default function BookingDoctors({
         <AuthWorkArea
             surface="patient_web"
             title={t('booking_find.doctors.title')}
-            activeKey="home"
+            activeKey="book"
             actingFor={
-                actingFor === null ? null : (
-                    <ActingForPersonBar name={actingFor} />
-                )
+                barName === null ? null : <ActingForPersonBar name={barName} />
             }
         >
             <Head title={t('booking_find.doctors.title')} />

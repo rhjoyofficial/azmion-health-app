@@ -3,7 +3,7 @@
 // takes the way on away. Whatever goes wrong while sending (too many tries, our server, a dead line),
 // 999 and the helplines stand on top, because they came with the page.
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { CircleAlert } from 'lucide-react';
+import { Info } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ActingForPersonBar } from '@/kit/accounts/acting-for-bar';
@@ -21,6 +21,7 @@ import { EmergencyBlock, EmergencyButton } from '@/kit/feedback/emergency';
 import { Checkbox } from '@/kit/forms/checkbox';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
+import { Icon } from '@/kit/icons/icon';
 import type { BookingStartPage, DangerList } from '@/types/booking-pages';
 
 /** What stands in the way of a booking, said before anything is picked. */
@@ -64,6 +65,9 @@ function Notices({ page }: { page: BookingStartPage }) {
                         )}
                     </div>
                 </Alert>
+            )}
+            {page.consentWaits === null ? null : (
+                <Alert tone="warning" title={page.consentWaits} />
             )}
             {page.consentUrl === null ? null : (
                 <Alert
@@ -166,7 +170,7 @@ function Questions({
                                           : 'booking_find.start.ticked_body',
                                 )}
                             </p>
-                            <EmergencyButton block />
+                            <EmergencyButton block className={wrapButton} />
                         </div>
                     </Alert>
                 ) : null}
@@ -175,7 +179,9 @@ function Questions({
                         tone={danger ? 'warning' : 'danger'}
                         title={t(`booking_find.start.failed_${visit.failure}`)}
                     >
-                        {danger ? null : <EmergencyButton block />}
+                        {danger ? null : (
+                            <EmergencyButton block className={wrapButton} />
+                        )}
                     </Alert>
                 )}
                 {refused && !stopped ? (
@@ -255,10 +261,10 @@ function Questions({
                     </Button>
                 )}
             </section>
-            <Alert
-                tone="info"
-                title={t('booking_find.start.not_a_diagnosis')}
-            />
+            <p className="flex items-start gap-2 text-body text-text-secondary">
+                <Icon icon={Info} className="mt-0.5 shrink-0" />
+                {t('booking_find.start.not_a_diagnosis')}
+            </p>
         </div>
     );
 }
@@ -277,10 +283,10 @@ export default function BookingStart(page: BookingStartPage) {
         <AuthWorkArea
             surface="patient_web"
             title={t('booking_find.start.title')}
-            activeKey="home"
+            activeKey="book"
             actingFor={
-                page.actingFor === null ? null : (
-                    <ActingForPersonBar name={page.actingFor} />
+                page.barName === null ? null : (
+                    <ActingForPersonBar name={page.barName} />
                 )
             }
         >
@@ -299,7 +305,7 @@ export default function BookingStart(page: BookingStartPage) {
                             <p className="flex items-start gap-2 text-body text-text-primary">
                                 {t('booking_find.start.no_list_body')}
                             </p>
-                            <EmergencyButton block />
+                            <EmergencyButton block className={wrapButton} />
                             {goOn}
                         </AccountCard>
                     ) : page.clearUntil !== null && !again ? (
@@ -316,7 +322,6 @@ export default function BookingStart(page: BookingStartPage) {
                                 variant="secondary"
                                 block
                                 className={wrapButton}
-                                icon={CircleAlert}
                                 onClick={() => setAgain(true)}
                             >
                                 {t('booking_find.start.again')}

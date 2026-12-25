@@ -213,7 +213,7 @@ function GoHome({
 }
 
 export default function BookingEmergency({
-    actingFor,
+    barName,
     help,
     place,
     areasUrl,
@@ -226,11 +226,9 @@ export default function BookingEmergency({
         <AuthWorkArea
             surface="patient_web"
             title={t('booking_find.emergency.title')}
-            activeKey="home"
+            activeKey="book"
             actingFor={
-                actingFor === null ? null : (
-                    <ActingForPersonBar name={actingFor} />
-                )
+                barName === null ? null : <ActingForPersonBar name={barName} />
             }
         >
             <Head title={t('booking_find.emergency.title')} />

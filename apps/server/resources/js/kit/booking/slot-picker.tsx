@@ -19,13 +19,11 @@ const weekdayOf = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay();
 
 function PickButton({
     chosen,
-    label,
     className,
     children,
     ...props
 }: {
     chosen: boolean;
-    label?: string;
     disabled?: boolean;
     onClick: () => void;
     className?: string;
@@ -35,7 +33,6 @@ function PickButton({
         <button
             type="button"
             aria-pressed={chosen}
-            aria-label={label}
             className={cn(
                 'min-h-touch rounded-md border px-3 text-label transition-colors disabled:cursor-not-allowed disabled:border-border-default disabled:bg-surface-sunken disabled:text-text-disabled motion-reduce:transition-none',
                 chosen
@@ -109,20 +106,17 @@ export function SlotPicker<T extends FreeTime>({
                     className="relative flex gap-2 overflow-x-auto p-1"
                 >
                     {days.map((one) => {
-                        const weekday = weekdayOf(one.day);
                         const free =
                             one.free > 0
                                 ? t('booking_find.times.free', {
                                       n: format.number(one.free),
                                   })
                                 : t('booking_find.times.full');
-                        const date = format.date(noonOf(one.day));
 
                         return (
                             <PickButton
                                 key={one.day}
                                 chosen={one.day === day}
-                                label={`${t(`forms.calendar.weekday_long.${weekday}`)}, ${date}, ${free}`}
                                 disabled={disabled || one.free === 0}
                                 onClick={() => onDay(one.day)}
                                 className="flex shrink-0 flex-col items-center justify-center gap-0.5 py-2 whitespace-nowrap"
@@ -131,10 +125,14 @@ export function SlotPicker<T extends FreeTime>({
                                     {one.day === day ? (
                                         <Icon icon={Check} size="sm" />
                                     ) : null}
-                                    {t(`forms.calendar.weekday.${weekday}`)}
-                                </span>
-                                {/* Day and month; the year stands in the name of the button. */}
-                                <span>{date.slice(0, 5)}</span>
+                                    {t(
+                                        `forms.calendar.weekday.${weekdayOf(one.day)}`,
+                                    )}
+                                </span>{' '}
+                                {/* Day and month; nobody books a year ahead. */}
+                                <span>
+                                    {format.date(noonOf(one.day)).slice(0, 5)}
+                                </span>{' '}
                                 <span className="text-caption">{free}</span>
                             </PickButton>
                         );
