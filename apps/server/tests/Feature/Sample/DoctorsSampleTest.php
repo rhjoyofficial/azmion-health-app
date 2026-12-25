@@ -170,7 +170,8 @@ it('has a doctor whose registration ended, a renewal and a profile change that w
 });
 
 it('keeps a real picture in the vault for every document', function (): void {
-    $papers = DB::table('doctor_credential_files')->pluck('file_id')->all();
+    // The papers of the doctors and the pages of the patients' records: no file of the sample belongs to neither.
+    $papers = DB::table('doctor_credential_files')->pluck('file_id')->merge(DB::table('vault_item_pages')->pluck('file_id'))->all();
     $files = StoredFile::query()->get();
 
     expect($files->pluck('id')->sort()->values()->all())->toBe(collect($papers)->sort()->values()->all());
