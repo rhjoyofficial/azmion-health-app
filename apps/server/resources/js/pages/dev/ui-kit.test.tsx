@@ -12,6 +12,9 @@ vi.mock('./ui-kit/sections/feedback', () => ({ default: () => null }));
 vi.mock('./ui-kit/sections/data', () => ({ default: () => null }));
 vi.mock('./ui-kit/sections/navigation', () => ({ default: () => null }));
 vi.mock('./ui-kit/sections/schedule', () => ({ default: () => null }));
+vi.mock('./ui-kit/sections/booking-steps', () => ({
+    default: () => <p>the steps</p>,
+}));
 
 const noSwitches = {
     lang: null,
@@ -80,6 +83,18 @@ describe('gallery toolbar', () => {
             'href',
             '/dev/ui-kit?theme=device',
         );
+    });
+});
+
+describe('gallery sections', () => {
+    it('shows the steps of a booking under their own heading', () => {
+        setPageProps({ prefs: prefs(), switches: noSwitches });
+        renderKit(<UiKit switches={noSwitches} />);
+
+        const section = screen.getByRole('region', {
+            name: 'The steps of a booking',
+        });
+        expect(within(section).getByText('the steps')).toBeVisible();
     });
 });
 
