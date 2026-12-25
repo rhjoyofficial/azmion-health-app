@@ -240,3 +240,87 @@ it.each(looks)('has no accessibility fault in %s %s', async (locale, theme) => {
 
     await expectNoAxeViolations(container);
 });
+
+describe('the numbers as a person here reads them', () => {
+    const withNumbers = (digits: 'latin' | 'bangla') => {
+        signedIn(
+            {
+                prefs: {
+                    locale: 'en',
+                    locales: ['bn', 'en'],
+                    digits,
+                    number_grouping: 'lakh',
+                    large_text: false,
+                    low_data: false,
+                    theme: 'light',
+                },
+            },
+            '/app/people/p1/emergency',
+        );
+        show({
+            help: {
+                ...page.help,
+                hospitals: [
+                    { ...page.help.hospitals[0], phone: '+8801712345678' },
+                ],
+            },
+        });
+    };
+    const callHospital = () =>
+        screen
+            .getAllByRole('link')
+            .find((one) => one.getAttribute('href') === 'tel:+8801712345678')!;
+
+    it('shows the number of a hospital in the local form, and dials the whole one', () => {
+        withNumbers('latin');
+
+        expect(callHospital()).toHaveTextContent('01712-345678');
+        expect(callHospital()).toHaveAccessibleName(/01712-345678$/);
+        expect(document.body).not.toHaveTextContent('+880');
+    });
+
+    it('uses Bangla digits where the page does, and 999 stays 999', () => {
+        withNumbers('bangla');
+
+        expect(callHospital()).toHaveTextContent('০১৭১২-৩৪৫৬৭৮');
+        expect(document.body).toHaveTextContent('১৬২৬৩');
+        expect(document.body).toHaveTextContent('999');
+        expect(document.body).not.toHaveTextContent('৯৯৯');
+    });
+});
+
+describe('a session that ends while somebody reads or calls', () => {
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('opens no window over the numbers, neither before the end nor after it', () => {
+        vi.useFakeTimers({ shouldAdvanceTime: false });
+        signedIn(
+            {
+                sessionTimeout: {
+                    idleMinutes: 30,
+                    warnBeforeSeconds: 120,
+                    keepaliveUrl: '/session/keepalive',
+                    signOutUrl: '/sign-out',
+                },
+            },
+            '/app/people/p1/emergency',
+        );
+        show();
+
+        for (const minutes of [29, 2, 600]) {
+            act(() => {
+                vi.advanceTimersByTime(minutes * 60_000);
+            });
+
+            expect(screen.queryByRole('dialog')).toBeNull();
+            // By role: what lies behind an open window has no role for a screen reader.
+            expect(
+                screen
+                    .getAllByRole('link')
+                    .map((one) => one.getAttribute('href')),
+            ).toEqual(expect.arrayContaining(['tel:999', 'tel:16263']));
+        }
+    });
+});

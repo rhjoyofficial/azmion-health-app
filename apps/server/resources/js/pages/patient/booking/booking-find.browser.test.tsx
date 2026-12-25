@@ -3,7 +3,7 @@
 // be pressed is 44 px high, 999 is on the first screen, and axe runs with the real colours by day and
 // at night. Each look leaves a picture in node_modules/.cache/dorodi-evidence.
 import type { ReactElement } from 'react';
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { page, userEvent } from 'vite-plus/test/browser/context';
 import { renderKitPage } from '@/kit/test/browser-pages';
 import type { Theme } from '@/kit/test/browser-pages';
@@ -23,6 +23,7 @@ import BookingDoctors from './doctors';
 import BookingEmergency from './emergency';
 import BookingStart from './start';
 import BookingTimes from './times';
+import PatientSignIn from '../auth/sign-in';
 
 const barName = 'আলহাজ্ব মোহাম্মদ ফরিদ উদ্দিন আহমেদ চৌধুরী';
 const help: BookingStartPage['help'] = {
@@ -304,6 +305,84 @@ describe.each(views)(
                 png,
                 'base64',
             );
+        });
+    },
+);
+
+// Two places a tick can meet on its way: the window that says the session ends, and the sign-in page.
+describe.each(views)(
+    'a session that ends, $width px, $locale, $theme',
+    ({ width, locale, theme, largeText }) => {
+        const see = async (name: string, area: string) => {
+            await vi.waitFor(() =>
+                expect(
+                    document.querySelector(`${area} a[href="tel:999"]`),
+                ).not.toBeNull(),
+            );
+            const call = document.querySelector<HTMLElement>(
+                `${area} a[href="tel:999"]`,
+            )!;
+
+            expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+                width,
+            );
+            expect(call.getBoundingClientRect().bottom).toBeLessThan(800);
+            expect(call.getBoundingClientRect().height).toBeGreaterThan(43);
+            expect(call.scrollWidth).toBeLessThanOrEqual(call.clientWidth);
+            await expectNoAxeViolationsAll();
+            const png = await page.screenshot({ base64: true, save: false });
+            await kitCommands.writeEvidence(
+                `w12a-a-${name}-${width}-${locale}-${theme}.png`,
+                png,
+                'base64',
+            );
+        };
+
+        it('999 can be pressed in the window over the start page', async () => {
+            await page.viewport(width, 800);
+            await renderKitPage(<BookingStart {...start} />, {
+                locale,
+                theme,
+                largeText,
+                url: '/app/people/p1/book',
+                props: {
+                    auth: { user: { id: 'u1', name: 'রহিমা খাতুন' } },
+                    sessionTimeout: {
+                        idleMinutes: 2.02,
+                        warnBeforeSeconds: 120,
+                        keepaliveUrl: '/session/keepalive',
+                        signOutUrl: '/sign-out',
+                    },
+                },
+            });
+            await see('window', '[role="dialog"]');
+        });
+
+        it('999 stands on the first screen of the sign-in page', async () => {
+            await page.viewport(width, 800);
+            await renderKitPage(
+                <PatientSignIn
+                    surface="patient_web"
+                    step="phone"
+                    phoneMasked={null}
+                    codeLength={6}
+                    resendAfterSeconds={60}
+                    codeValidMinutes={5}
+                    problem={null}
+                    devMessagesUrl={null}
+                    accounts={null}
+                    notice="signed_out_idle"
+                    actions={{
+                        sendCode: '/app/sign-in/code',
+                        verifyCode: '/app/sign-in/verify',
+                        changeNumber: '/app/sign-in/change',
+                        chooseAccount: null,
+                        forgotPin: '/app/pin/forgot',
+                    }}
+                />,
+                { locale, theme, largeText, url: '/app/sign-in' },
+            );
+            await see('sign-in', 'main');
         });
     },
 );
