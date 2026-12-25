@@ -1,0 +1,260 @@
+// The approval (plan-WP-23 decision 15; Figma AD-69): what waits on the left, one video on the right with everything the decision
+// needs, six ticks before a yes, a note before a no.
+import { router } from '@inertiajs/react';
+import type { VisitOptions } from '@inertiajs/core';
+import { act, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { LOOKS, applyTheme, lookName, setAdminPage } from '@/kit/test/admin';
+import { like, w } from '@/kit/test/lang-words';
+import { renderKit } from '@/kit/test/render';
+import { expectNoAxeViolations } from '@/kit/test/setup';
+import {
+    queueRow,
+    videoReview,
+    videoToReview,
+} from '@/kit/test/video-fixtures';
+import ReviewVideos from './review';
+
+// oxlint-disable-next-line typescript/unbound-method
+const post = vi.mocked(router.post);
+const word = (key: string, values = {}) => w('en', key, values);
+const button = (key: string) => screen.getByRole('button', { name: word(key) });
+const dialog = () => within(screen.getAllByRole('alertdialog').at(-1)!);
+const pressIn = (key: string) =>
+    userEvent.click(dialog().getByRole('button', { name: word(key) }));
+const heard = () => post.mock.calls.at(-1)![2] as Required<VisitOptions>;
+const checks = () => screen.getAllByRole('checkbox');
+const allChecked = Object.fromEntries(
+    videoToReview().checks.map(({ key }) => [key, true]),
+);
+const none = {
+    data: [],
+    meta: { limit: 20, has_more: false, next_cursor: null },
+    links: { next: null },
+};
+
+beforeEach(() => {
+    vi.clearAllMocks();
+    setAdminPage(queueRow().href);
+});
+
+describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
+    'the approval, %s',
+    (_name, look) => {
+        it('has words for everything, axe clean', async () => {
+            applyTheme(look.theme);
+            const { container } = renderKit(
+                <ReviewVideos {...videoReview()} />,
+                { locale: look.locale },
+            );
+
+            expect(container.textContent).not.toMatch(
+                /_videos\.|_common\.|null|undefined/,
+            );
+            await expectNoAxeViolations(container);
+        });
+    },
+);
+
+it('shows the queue with the open one marked, and which was sent before', () => {
+    renderKit(<ReviewVideos {...videoReview()} />);
+    const queue = within(
+        screen.getByRole('list', { name: word('admin_videos.review.queue') }),
+    );
+    const links = queue.getAllByRole('link');
+
+    expect(links).toHaveLength(2);
+    expect(links[0]).toHaveAttribute('href', queueRow().href);
+    expect(links[0]).toHaveAttribute('aria-current', 'true');
+    expect(queue.getAllByRole('listitem')[0]).toHaveTextContent(
+        word('admin_videos.review.again'),
+    );
+});
+
+it('shows before the decision what speaks against it', () => {
+    renderKit(
+        <ReviewVideos
+            {...videoReview({ open: videoToReview({ isKnownFilm: true }) })}
+        />,
+    );
+
+    expect(
+        screen.getByText(
+            word('admin_videos.review.taken_off_by', {
+                name: 'Sample Staff',
+                date: '10/01/2027',
+            }),
+        ),
+    ).toBeInTheDocument();
+    expect(
+        screen.getByText('The number for high blood pressure was wrong.'),
+    ).toBeInTheDocument();
+    expect(
+        screen.getByText(word('admin_videos.review.known')),
+    ).toBeInTheDocument();
+    expect(
+        screen.getByText(word('admin_videos.review.no_captions')),
+    ).toBeInTheDocument();
+    expect(
+        screen.getByText(
+            word('admin_videos.review.registered_until', {
+                date: '30/06/2028',
+            }),
+        ),
+    ).toBeInTheDocument();
+});
+
+describe('approving', () => {
+    it('needs every tick, says so and goes to the first that is missing', async () => {
+        renderKit(<ReviewVideos {...videoReview()} />);
+        expect(checks()).toHaveLength(6);
+        await userEvent.click(checks()[0]!);
+        await userEvent.click(button('admin_videos.review.approve'));
+
+        expect(post).not.toHaveBeenCalled();
+        expect(
+            screen.getByText(word('videos_common.problem.checks_missing')),
+        ).toBeInTheDocument();
+        expect(checks()[1]).toHaveFocus();
+    });
+
+    it('sends the ticks and the version once, with a key', async () => {
+        renderKit(<ReviewVideos {...videoReview()} />);
+        for (const box of checks()) {
+            await userEvent.click(box);
+        }
+        await userEvent.dblClick(button('admin_videos.review.approve'));
+
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(post.mock.calls[0]!.slice(0, 2)).toEqual([
+            videoToReview().answer,
+            {
+                decision: 'approved',
+                checks: allChecked,
+                note: null,
+                person_shown: false,
+                version: videoToReview().version,
+            },
+        ]);
+        expect(heard().headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/);
+    });
+
+    it('starts without ticks when the video that comes back is another version', async () => {
+        const { rerender } = renderKit(<ReviewVideos {...videoReview()} />);
+        await userEvent.click(checks()[0]!);
+        rerender(
+            <ReviewVideos
+                {...videoReview({ open: videoToReview({ version: 'W/"9"' }) })}
+            />,
+        );
+
+        expect(checks()[0]).not.toBeChecked();
+    });
+});
+
+describe('sending back', () => {
+    it('needs a note the doctor reads, and sends the ticks as they are', async () => {
+        renderKit(<ReviewVideos {...videoReview()} />);
+        await userEvent.click(checks()[0]!);
+        await userEvent.click(button('admin_videos.review.send_back'));
+        expect(
+            dialog().getByText(word('videos_common.doctor_reads')),
+        ).toBeInTheDocument();
+        await pressIn('admin_videos.review.send_back');
+        expect(post).not.toHaveBeenCalled();
+        expect(dialog().getByRole('textbox')).toHaveAccessibleDescription(
+            like('en', 'videos_common.problem.note_missing'),
+        );
+        await userEvent.type(dialog().getByRole('textbox'), 'Minute two');
+        await pressIn('admin_videos.review.send_back');
+
+        expect(post.mock.calls[0]![1]).toEqual({
+            decision: 'sent_back',
+            checks: {
+                ...Object.fromEntries(
+                    Object.keys(allChecked).map((key) => [key, false]),
+                ),
+                watched: true,
+            },
+            note: 'Minute two',
+            person_shown: false,
+            version: videoToReview().version,
+        });
+    });
+
+    it('asks once more when a person is shown', async () => {
+        renderKit(<ReviewVideos {...videoReview()} />);
+        await userEvent.click(button('admin_videos.review.send_back'));
+        await userEvent.type(dialog().getByRole('textbox'), 'A face');
+        await userEvent.click(dialog().getByRole('checkbox'));
+        await pressIn('admin_videos.review.send_back');
+        expect(post).not.toHaveBeenCalled();
+        await new Promise((done) => setTimeout(done, 450));
+        await pressIn('admin_videos.sure_confirm');
+
+        expect(post.mock.calls[0]![1]).toMatchObject({ person_shown: true });
+    });
+
+    it('says what the server refused where the reader is', async () => {
+        renderKit(<ReviewVideos {...videoReview()} />);
+        await userEvent.click(button('admin_videos.review.send_back'));
+        await userEvent.type(dialog().getByRole('textbox'), 'Minute two');
+        await pressIn('admin_videos.review.send_back');
+        act(() => {
+            heard().onError({ form: 'This video was already decided.' });
+            heard().onFinish({} as never);
+        });
+
+        expect(dialog().getByRole('alert')).toHaveTextContent(
+            'This video was already decided.',
+        );
+    });
+});
+
+it('an own video is for somebody else to decide: no ticks and no buttons', () => {
+    renderKit(
+        <ReviewVideos
+            {...videoReview({ open: videoToReview({ answer: null }) })}
+        />,
+    );
+
+    expect(
+        screen.getByText(word('videos_common.problem.own_video')),
+    ).toBeInTheDocument();
+    expect(screen.queryAllByRole('checkbox')).toEqual([]);
+    expect(
+        screen.queryByRole('button', {
+            name: word('admin_videos.review.approve'),
+        }),
+    ).toBeNull();
+});
+
+it('says that a video does not wait any more, with a way back', () => {
+    renderKit(<ReviewVideos {...videoReview({ open: null })} />);
+
+    expect(
+        screen.getByText(word('admin_videos.review.gone')),
+    ).toBeInTheDocument();
+    expect(
+        screen.getByRole('link', {
+            name: word('admin_videos.review.queue_back'),
+        }),
+    ).toHaveAttribute('href', '/admin/videos/review');
+});
+
+it('asks to choose one while none is open, and says when nothing waits', () => {
+    setAdminPage('/admin/videos/review');
+    const { rerender } = renderKit(
+        <ReviewVideos {...videoReview({ open: null })} />,
+    );
+    expect(
+        screen.getByText(word('admin_videos.review.choose')),
+    ).toBeInTheDocument();
+    rerender(<ReviewVideos queue={none} open={null} />);
+
+    expect(
+        screen.getByText(word('admin_videos.review.empty')),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(word('admin_videos.review.choose'))).toBeNull();
+});
