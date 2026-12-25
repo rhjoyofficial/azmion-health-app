@@ -7,6 +7,7 @@ import { Bell, FileText, Globe } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
+import { RefundLine } from '@/kit/booking/refund-line';
 import { AuditTrail } from '@/kit/data/audit-trail';
 import type { AuditEntry } from '@/kit/data/audit-trail';
 import { BulkActionBar } from '@/kit/data/bulk-action-bar';
@@ -520,6 +521,23 @@ export default function DataSection() {
                         delta="Same as last week"
                         trend="flat"
                     />
+                </div>
+            </Row>
+            <Row title="RefundLine: a part, all, nothing">
+                <div className="grid max-w-3xl gap-5 sm:grid-cols-3">
+                    {[600, 1200, 0].map((taka) => (
+                        <RefundLine
+                            key={taka}
+                            feeTaka={1200}
+                            refund={{
+                                taka,
+                                shareBp: (taka * 10000) / 1200,
+                                reason: 'patient_cancel',
+                                decidedAt: '2027-01-15T06:00:00Z',
+                                to: 'original_method',
+                            }}
+                        />
+                    ))}
                 </div>
             </Row>
         </div>
