@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Booking\Models\Booking;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -166,7 +167,7 @@ describe('the list', function (): void {
 
         expect($props['bookUrl'])->toBeNull()->and(wp12a_b_numbers($props))->toBe([$paid->number])
             ->and($props['bookings']['data'][0])->not->toHaveKey('own')
-            ->and(wp12a_b_reads($reader))->toBe(['persons:share']);
+            ->and(wp12a_b_reads($reader))->toBe(['bookings:share']);
     });
 
     it('writes down the reading of a caregiver and not of the person', function (): void {
@@ -175,7 +176,7 @@ describe('the list', function (): void {
         expect(wp12a_b_list($caregiver)['bookings']['data'][0])->toHaveKey('own');
         wp12a_b_list($this->user);
 
-        expect(wp12a_b_reads($caregiver))->toBe(['persons:acting_for'])->and(wp12a_b_reads($this->user))->toBe([]);
+        expect(wp12a_b_reads($caregiver))->toBe(['bookings:acting_for'])->and(wp12a_b_reads($this->user))->toBe([]);
     });
 
     it('leaves out a consult the person hid from this viewer, and is a 404 for a stranger', function (): void {
@@ -192,6 +193,27 @@ describe('the list', function (): void {
         PeopleFixtures::web(BookingFixtures::caregiver($this->person, ['vault_all']));
         PeopleFixtures::visit($this->base)->assertNotFound();
     });
+});
+
+it('names the person a helper acts for on both pages, and says why the form is closed to one with the older agreement', function (): void {
+    $booking = wp12a_b_paid('2027-01-17 09:00');
+    $closed = Words::get('booking_errors.form_not_agreed');
+    $viewers = [
+        'the person' => [$this->user, null, null],
+        'a caregiver' => [BookingFixtures::caregiver($this->person, ['bookings']), $this->person->display_name, null],
+        'a caregiver of before the form' => [BookingFixtures::caregiver($this->person, ['bookings'], 1), $this->person->display_name, $closed],
+    ];
+    foreach ($viewers as [$viewer, $name, $why]) {
+        $page = wp12a_b_page($viewer, $booking);
+        expect(wp12a_b_list($viewer)['barName'])->toBe($name)->and($page['barName'])->toBe($name)
+            ->and($page['own']['formClosed'])->toBe($why)
+            ->and(BookingPagesContract::mismatchesFor('patient/booking/show', $page))->toBe([]);
+        if ($why !== null) {
+            expect([$page['own']['intake'], $page['own']['voice']])->toBe([null, null])->and($page['own']['cancel'])->not->toBeNull();
+        }
+    }
+    $reader = MyBookingFixtures::reader($this->person);
+    expect(wp12a_b_page($reader, $booking))->not->toHaveKey('own')->toHaveKey('barName', null);
 });
 
 describe('the page of a booking', function (): void {
