@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Files\FileStore;
+use App\Core\Files\FilmRefused;
 use App\Core\Files\Models\StoredFile;
 use App\Core\Files\ObjectPath;
 use App\Core\Ids\SystemActor;
@@ -17,6 +18,7 @@ use App\Modules\Education\Models\HealthVideoRun;
 use App\Modules\Education\Models\HealthVideoStatement;
 use App\Modules\Education\Support\FilmFolder;
 use App\Modules\Education\Support\FilmOrder;
+use App\Modules\Education\Support\FilmResults;
 use App\Modules\Education\Support\VideoNotices;
 use App\Modules\Education\Support\VideoPromises;
 use Illuminate\Support\Facades\DB;
@@ -347,6 +349,20 @@ it('ends for good when PHP does not believe a result, stores nothing of it, and 
     'a film cut off' => [fn (): array => ['low.mp4' => substr(FilmFixtures::made('low.mp4'), 0, 20_000)]],
     'the clear version in the place of the small one' => [fn (): array => ['low.mp4' => FilmFixtures::made('standard.mp4')]],
     'a film of another length' => [fn (): array => ['standard.mp4' => (string) file_get_contents(base_path('tests/Fixtures/videos/test-clip-standard.mp4'))]],
+    'a film whose head is empty' => [function (): array {
+        $film = FilmFixtures::made('low.mp4');
+        $head = strpos($film, 'mvhd') - 4;
+        $moov = strpos($film, 'moov') - 4;
+        $film = substr_replace($film, pack('N', 8).'mvhd', $head, 108);
+
+        return ['low.mp4' => substr_replace($film, pack('N', unpack('N', $film, $moov)[1] - 100), $moov, 4)];
+    }],
+    'more points than the small version can have' => [fn (): array => ['low.mp4' => str_replace(
+        [pack('n2', 640, 360), pack('N2', 640 << 16, 360 << 16)], [pack('n2', 1082, 360), pack('N2', 1082 << 16, 360 << 16)], FilmFixtures::made('low.mp4'))]],
+    'a higher level than the small version can have' => [fn (): array => ['low.mp4' => str_replace(
+        ["\x01\x64\0\x1E\xFF", "\x67\x64\0\x1E"], ["\x01\x64\0\x20\xFF", "\x67\x64\0\x20"], FilmFixtures::made('low.mp4'))]],
+    'a higher level than the clear version can have' => [fn (): array => ['standard.mp4' => str_replace(
+        ["\x01\x64\0\x1F\xFF", "\x67\x64\0\x1F"], ["\x01\x64\0\x29\xFF", "\x67\x64\0\x29"], FilmFixtures::made('standard.mp4'))]],
     'no cover' => [['cover.jpg' => 3]],
     'a cover that is no picture' => [['cover.jpg' => '<svg onload="alert(1)"/>']],
     'a link to our secrets' => [['standard.mp4' => 1]],
@@ -354,6 +370,13 @@ it('ends for good when PHP does not believe a result, stores nothing of it, and 
     'a pipe' => [['low.mp4' => 2]],
     'nothing' => [['standard.mp4' => 3]],
 ]);
+
+it('takes an error of PHP while it reads a version for a refusal, so that no form of a film can hold up the next ones', function (): void {
+    $closed = fopen('php://memory', 'r');
+    fclose($closed);
+
+    expect(fn () => FilmResults::film($closed))->toThrow(FilmRefused::class, 'an unexpected form (TypeError');
+});
 
 it('tries a lost film again, three times in all, and then says that the server was the reason', function (Closure $lose): void {
     $run = FilmFixtures::whole($this->video);

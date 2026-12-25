@@ -25,6 +25,8 @@ afterEach(function (): void {
     File::deleteDirectory($this->private);
 });
 
+const FILM_BOXES_AVCC = 'moov/trak/mdia/minf/stbl/stsd/avc1/avcC';
+
 function filmBoxesRead(string $film): FilmBoxes
 {
     $stream = fopen('php://temp', 'w+b');
@@ -36,11 +38,13 @@ function filmBoxesRead(string $film): FilmBoxes
 /** Where the box of this path begins in the film, for example moov/trak/mdia; the first of its kind, or the one of $number. */
 function filmBoxesAt(string $film, string $path, int $number = 1): int
 {
+    // What stands in these in front of the boxes they hold.
+    $front = ['stsd' => 8, 'avc1' => 78, 'mp4a' => 28];
     [$from, $to] = [0, strlen($film)];
     foreach (explode('/', $path) as $name) {
         for ($at = $from, $seen = 0; $at < $to; $at += unpack('N', $film, $at)[1]) {
             if (substr($film, $at + 4, 4) === $name && ++$seen === ($name === 'trak' ? $number : 1)) {
-                [$found, $from, $to] = [$at, $at + 8, $at + unpack('N', $film, $at)[1]];
+                [$found, $from, $to] = [$at, $at + 8 + ($front[$name] ?? 0), $at + unpack('N', $film, $at)[1]];
 
                 continue 2;
             }
@@ -79,6 +83,35 @@ function filmBoxesAdd(string $film, string $box): string
     $size = unpack('N', $film, $moov)[1];
 
     return substr_replace(substr_replace($film, pack('N', $size + $by), $moov, 4), $box, $moov + $size, 0);
+}
+
+/** Another box in the place of this one, of any length: the boxes around it and the places of the samples go with it. */
+function filmBoxesReplace(string $film, string $path, string $box, int $number = 1): string
+{
+    $by = strlen($box) - strlen(filmBoxesPart($film, $path, $number));
+    if (str_starts_with($path, 'moov')) {
+        $film = filmBoxesShift(filmBoxesShift($film, 'moov/trak', $by), 'moov/trak', $by, 2);
+    }
+    $at = filmBoxesAt($film, $path, $number);
+    $film = substr_replace($film, $box, $at, unpack('N', $film, $at)[1]);
+    for ($around = dirname($path); $around !== '.'; $around = dirname($around)) {
+        $at = filmBoxesAt($film, $around, $number);
+        $film = substr_replace($film, pack('N', unpack('N', $film, $at)[1] + $by), $at, 4);
+    }
+
+    return $film;
+}
+
+/** The same box with other bytes in it. */
+function filmBoxesFill(string $film, string $path, string $body, int $number = 1): string
+{
+    return filmBoxesReplace($film, $path, pack('N', 8 + strlen($body)).basename($path).$body, $number);
+}
+
+/** What our cutter wrote into `avcC` of the small version: the box, one SPS, one PPS, and the kind of the colours. */
+function filmBoxesParameters(string $sps = "\x67\x64\0\x1E+++", string $pps = "\x68+++", string $front = "\x01\x64\0\x1E\xFF\xE1", string $end = "\xFD\xF8\xF8\0"): string
+{
+    return $front.pack('n', strlen($sps)).$sps."\x01".pack('n', strlen($pps)).$pps.$end;
 }
 
 /** A whole box out of the film. */
@@ -142,6 +175,128 @@ it('refuses everything else', function (Closure $change, string $rule): void {
     'a key picture that is not there' => [fn (string $film): string => filmBoxesWrite($film, 'moov/trak/mdia/minf/stbl/stss', 12, pack('N', 0xFFFFFF)), 'key picture'],
     'a box inside of itself without an end' => [fn (string $film): string => substr_replace($film, pack('N', 0), filmBoxesAt($film, 'moov/trak/mdia'), 4), 'a box that is cut off'],
 ]);
+
+it('refuses other parameters of the pictures than our cutter writes', function (string $avcC, string $rule): void {
+    $film = filmBoxesFill(FilmFixtures::made('low.mp4'), FILM_BOXES_AVCC, $avcC);
+
+    expect(fn () => filmBoxesRead($film))->toThrow(FilmRefused::class, $rule);
+})->with([
+    'another version of the box' => [filmBoxesParameters(front: "\x02\x64\0\x1E\xFF\xE1"), 'the parameters'],
+    'parts with a length of two bytes' => [filmBoxesParameters(front: "\x01\x64\0\x1E\xFD\xE1"), 'the parameters'],
+    'two sets for the film' => [filmBoxesParameters(front: "\x01\x64\0\x1E\xFF\xE2"), 'the parameters'],
+    'none' => [filmBoxesParameters(front: "\x01\x64\0\x1E\xFF\xE0"), 'the parameters'],
+    'an empty set for the film' => [filmBoxesParameters(sps: ''), 'the parameters'],
+    'another profile in the set than on the box' => [filmBoxesParameters(sps: "\x67\x7A\0\x1E+++"), 'the parameters'],
+    'another level in the set than on the box' => [filmBoxesParameters(sps: "\x67\x64\0\x33+++"), 'the parameters'],
+    'a set that is none' => [filmBoxesParameters(sps: "\x65\x64\0\x1E+++"), 'the parameters'],
+    'a set for the pictures that is none' => [filmBoxesParameters(pps: "\x67+++"), 'the parameters'],
+    'an empty set for the pictures' => [filmBoxesParameters(pps: ''), 'the parameters'],
+    'something behind the sets' => [filmBoxesParameters(end: "<script>\xFD\xF8\xF8\0"), 'the parameters'],
+    'a set that is longer than the box' => ["\x01\x64\0\x1E\xFF\xE1\xFF\xFF\x67\x64\0\x1E+++\xFD\xF8\xF8\0", 'too short'],
+    'other colours' => [filmBoxesParameters(end: "\xFE\xF8\xF8\0"), 'High in 4:2:0'],
+    'nothing at all' => ['', 'too short'],
+]);
+
+it('reads the level of the pictures, and takes our own parameters in another length', function (): void {
+    $film = FilmFixtures::made('low.mp4');
+
+    expect(filmBoxesRead($film)->level)->toBe(30)
+        ->and(filmBoxesRead(FilmFixtures::made('standard.mp4'))->level)->toBe(31)
+        ->and(filmBoxesRead(filmBoxesFill($film, FILM_BOXES_AVCC, filmBoxesParameters()))->level)->toBe(30);
+});
+
+/** A list that says which part of the track is shown: length, start, speed. */
+function filmBoxesShown(int $length = 6000, int $start = 1024, int $speed = 0x10000, int $count = 1, int $version = 0): string
+{
+    return pack('N2', $version << 24, $count).($version === 0 ? pack('N2', $length, $start) : pack('J2', $length, $start)).pack('N', $speed);
+}
+
+it('refuses another part of a track than the whole', function (int $track, string $body): void {
+    $film = filmBoxesFill(FilmFixtures::made('low.mp4'), 'moov/trak/edts/elst', $body, $track);
+
+    expect(fn () => filmBoxesRead($film))->toThrow(FilmRefused::class, 'the part of the track that is shown');
+})->with([1, 2])->with([
+    'half of it' => [filmBoxesShown(length: 3000)],
+    'more than there is' => [filmBoxesShown(length: 60_000)],
+    'nothing of it' => [filmBoxesShown(length: 0)],
+    'from the middle' => [filmBoxesShown(start: 100_000)],
+    'an empty part in front' => [filmBoxesShown(start: 0xFFFFFFFF)],
+    'standing still' => [filmBoxesShown(speed: 0)],
+    'twice as fast' => [filmBoxesShown(speed: 0x20000)],
+    'no entry' => [pack('N2', 0, 0)],
+    'two entries' => [filmBoxesShown(count: 2).pack('N3', 6000, 1024, 0x10000)],
+    'one entry that says it is two' => [filmBoxesShown(count: 2)],
+    'something behind it' => [filmBoxesShown().'<script>'],
+    'a version nobody knows' => [filmBoxesShown(version: 2)],
+]);
+
+it('reads the part that is shown in both ways of writing it', function (): void {
+    expect(filmBoxesRead(filmBoxesFill(FilmFixtures::made('low.mp4'), 'moov/trak/edts/elst', filmBoxesShown(version: 1)))->milliseconds)->toBe(6000);
+});
+
+it('refuses a track that names another length than its samples have', function (int $track): void {
+    $film = filmBoxesWrite(FilmFixtures::made('low.mp4'), 'moov/trak/tkhd', 20, pack('N', 60_000), $track);
+
+    expect(fn () => filmBoxesRead($film))->toThrow(FilmRefused::class, 'a length that is not the one of its samples');
+})->with([1, 2]);
+
+it('refuses pictures that are shown at another time than ours', function (string $body): void {
+    $film = filmBoxesFill(FilmFixtures::made('low.mp4'), 'moov/trak/mdia/minf/stbl/ctts', $body);
+
+    expect(fn () => filmBoxesRead($film))->toThrow(FilmRefused::class, 'the list of the times of showing');
+})->with([
+    'none' => [pack('N2', 0, 0)],
+    'fewer than there are samples' => [pack('N4', 0, 1, 149, 1024)],
+    'more than there are samples' => [pack('N4', 0, 1, 151, 1024)],
+    'an entry for no sample' => [pack('N6', 0, 2, 150, 1024, 0, 1024)],
+    'fewer entries than it says' => [pack('N4', 0, 2, 150, 1024)],
+    'more entries than it says' => [pack('N6', 0, 1, 150, 1024, 1, 1024)],
+    'an hour later' => [pack('N4', 0, 1, 150, 3600 * 12800)],
+    'before its time' => [pack('N4', 0x01000000, 1, 150, 0xFFFFFE00)],
+]);
+
+it('reads or refuses whatever stands in any box, and does nothing else', function (int $track): void {
+    // The parser itself, without the net FilmResults holds under it.
+    $film = FilmFixtures::made('low.mp4');
+    $stbl = 'moov/trak/mdia/minf/stbl';
+    $paths = ['ftyp', 'moov', 'mdat', 'moov/mvhd', 'moov/udta', 'moov/trak', 'moov/trak/tkhd', 'moov/trak/edts', 'moov/trak/edts/elst', 'moov/trak/mdia',
+        'moov/trak/mdia/mdhd', 'moov/trak/mdia/hdlr', 'moov/trak/mdia/minf', 'moov/trak/mdia/minf/dinf', 'moov/trak/mdia/minf/dinf/dref', $stbl,
+        "{$stbl}/stsd", "{$stbl}/stts", "{$stbl}/stsc", "{$stbl}/stsz", "{$stbl}/stco",
+        ...($track === 1 ? ['moov/trak/mdia/minf/vmhd', "{$stbl}/stss", "{$stbl}/ctts", "{$stbl}/stsd/avc1", "{$stbl}/stsd/avc1/avcC", "{$stbl}/stsd/avc1/pasp"]
+            : ['moov/trak/mdia/minf/smhd', "{$stbl}/stsd/mp4a", "{$stbl}/stsd/mp4a/esds", "{$stbl}/stsd/mp4a/btrt"])];
+    $others = [];
+    $tried = $read = 0;
+    foreach ($paths as $path) {
+        $box = filmBoxesPart($film, $path, $track);
+        $body = substr($box, 8);
+        $changed = ['empty' => '', 'half' => substr($body, 0, intdiv(strlen($body), 2)), 'one byte less' => substr($body, 0, -1), 'twice inside' => $body.$body];
+        for ($length = 1; $length <= min(40, strlen($body) - 1); $length++) {
+            $changed["{$length} bytes"] = substr($body, 0, $length);
+        }
+        foreach (["\0", "\x01", "\x7F", "\x80", "\xFF"] as $byte) {
+            $changed['first byte '.bin2hex($byte)] = substr_replace($body, $byte, 0, 1);
+            for ($at = 0; $at < min(40, strlen($body)); $at += 4) {
+                $changed["four bytes at {$at} ".bin2hex($byte)] = substr_replace($body, str_repeat($byte, 4), $at, 4);
+            }
+        }
+        $films = array_map(fn (string $body): string => filmBoxesFill($film, $path, $body, $track), $changed);
+        $films['the box twice'] = filmBoxesReplace($film, $path, $box.$box, $track);
+        foreach ($films as $change => $other) {
+            $tried++;
+            try {
+                filmBoxesRead($other);
+                $read++;
+            } catch (FilmRefused) {
+            } catch (Throwable $e) {
+                $others[] = "{$path}, {$change}: ".$e::class.' '.$e->getMessage();
+            }
+        }
+    }
+
+    expect($others)->toBe([])
+        ->and($tried)->toBeGreaterThan(1500)
+        ->and($read)->toBeLessThan(intdiv($tried, 2));
+})->with([1, 2]);
 
 it('tells how long the longest way between two key pictures is', function (): void {
     $film = FilmFixtures::made('low.mp4');
