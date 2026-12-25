@@ -14,7 +14,7 @@ const STATUS: Record<string, number> = {
     piece_wrong_code: 422,
 };
 
-/** `dead`: no connection. `lost`: done, but the answer never came. `silent`: nothing moves. `sign-in`: led to the sign-in page. Else a problem code or a status. */
+/** `dead`: no connection. `lost`: done, but the answer never came. `silent`: nothing moves. `slow`: on its way until release(). `sign-in`: led to the sign-in page. Else a problem code or a status. */
 export type Trouble = string | number;
 
 type Reply = { status: number; body?: unknown; from?: string };
@@ -41,6 +41,10 @@ export class FakeFilmServer {
     calls: string[] = [];
     /** Every address, header and body that was sent, without the bytes of the film. */
     said: unknown[] = [];
+    /** The calls that said nobody was at the page (`X-Dorodi-Poll`). */
+    polls: string[] = [];
+    /** Pieces the page gave up on their way. */
+    aborted: string[] = [];
     openedWith: unknown = null;
     size: number | null = null;
     pieces = new Map<number, { sizeBytes: number; sha256: string }>();
@@ -49,7 +53,13 @@ export class FakeFilmServer {
     /** This piece is lost once, before "it is whole". */
     forgets: number | null = null;
     runs = 0;
+    private held: (() => void)[] = [];
     private troubles = new Map<string, Trouble[]>();
+
+    /** Lets the pieces arrive that are on their way. */
+    release(): void {
+        this.held.splice(0).forEach((go) => go());
+    }
 
     next(call: string, ...troubles: Trouble[]): void {
         this.troubles.set(call, troubles);
@@ -80,6 +90,7 @@ export class FakeFilmServer {
                           ? 'POST complete'
                           : 'POST open';
                 this.said.push(url, init.headers, init.body);
+                this.poll(name, init.headers as Record<string, string>);
                 const reply = await this.reply(name, () =>
                     this.answer(
                         name,
@@ -126,6 +137,10 @@ export class FakeFilmServer {
 
                 send(bytes: ArrayBuffer) {
                     server.said.push(this.url, this.headers);
+                    server.poll(
+                        `PUT ${this.url.split('/').pop()}`,
+                        this.headers,
+                    );
                     void server.piece(this.url, this.headers, bytes).then(
                         (reply) => {
                             if (reply === 'silent') {
@@ -155,6 +170,9 @@ export class FakeFilmServer {
                 }
 
                 abort() {
+                    if (!this.isOver) {
+                        server.aborted.push(`PUT ${this.url.split('/').pop()}`);
+                    }
                     this.status = 0;
                     this.end();
                 }
@@ -167,6 +185,12 @@ export class FakeFilmServer {
                 }
             },
         );
+    }
+
+    poll(name: string, headers: Record<string, string>): void {
+        if (headers['X-Dorodi-Poll'] === '1') {
+            this.polls.push(name);
+        }
     }
 
     async piece(
@@ -204,6 +228,12 @@ export class FakeFilmServer {
         const trouble = this.troubles.get(name)?.shift();
 
         if (trouble === undefined) {
+            return work();
+        }
+
+        if (trouble === 'slow') {
+            await new Promise<void>((go) => this.held.push(go));
+
             return work();
         }
 

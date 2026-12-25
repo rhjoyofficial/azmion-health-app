@@ -1,5 +1,6 @@
 // The way of a film to the server (plan-WP-23 decision 1): a stand-in server that behaves like FilmUploadController, with the
 // breaks of a real line. The field that draws it is film-upload.test.tsx.
+import { fireEvent } from '@testing-library/react';
 import {
     afterEach,
     beforeEach,
@@ -9,9 +10,9 @@ import {
     vi,
 } from 'vite-plus/test';
 import { uploadUrls } from '@/kit/test/video-fixtures';
+import { ACTIVITY_EVENT, SIGNED_OUT_EVENT } from '@/lib/page-activity';
 import { FakeFilmServer, filmFile } from './film-server';
 import {
-    ACTIVITY_EVENT,
     FilmStopped,
     filmExtension,
     sendFilm,
@@ -26,6 +27,7 @@ let theres: FilmThere[];
 
 beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    fireEvent.keyDown(document.body);
     server = new FakeFilmServer();
     server.install();
     steps = [];
@@ -284,6 +286,53 @@ describe('sendFilm', () => {
         const calls = server.calls.length;
         await vi.advanceTimersByTimeAsync(60_000);
         expect(server.calls).toHaveLength(calls);
+    });
+
+    it('stops the piece on its way when the session is over, and goes on after a new sign-in', async () => {
+        const file = filmFile('a', 2500);
+        server.next('PUT 2', 'silent');
+        const result = begin(file);
+        await until(() => expect(server.calls).toContain('PUT 2'));
+        window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+        expect(await result).toBe('signed_out again');
+        expect(server.aborted).toEqual(['PUT 2']);
+
+        await vi.advanceTimersByTimeAsync(10 * 60_000);
+        expect(server.calls).toEqual(['POST open', 'PUT 1', 'PUT 2']);
+
+        server.calls = [];
+        expect(await send(file)).toBe('whole');
+        expect(server.calls).toEqual([
+            'POST open',
+            'PUT 2',
+            'PUT 3',
+            'POST complete',
+        ]);
+    });
+
+    it('goes on for hours without a touch, and tells the server that nobody is there', async () => {
+        const activity = vi.fn();
+        window.addEventListener(ACTIVITY_EVENT, activity);
+        await vi.advanceTimersByTimeAsync(60 * 60_000);
+        expect(await send(filmFile('a', 2500))).toBe('whole');
+        expect(server.polls).toEqual([
+            'POST open',
+            'PUT 1',
+            'PUT 2',
+            'PUT 3',
+            'POST complete',
+        ]);
+        expect(activity).not.toHaveBeenCalled();
+
+        // Somebody is back.
+        fireEvent.pointerDown(document.body);
+        server.isWhole = false;
+        server.pieces.clear();
+        server.polls = [];
+        expect(await send(filmFile('a', 2500))).toBe('whole');
+        window.removeEventListener(ACTIVITY_EVENT, activity);
+        expect(server.polls).toEqual([]);
+        expect(activity).toHaveBeenCalledTimes(3);
     });
 
     it('says when the phone cannot read the film any more', async () => {

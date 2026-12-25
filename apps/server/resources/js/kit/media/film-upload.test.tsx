@@ -10,6 +10,8 @@ import {
     vi,
 } from 'vite-plus/test';
 import { w } from '@/kit/test/lang-words';
+import { SIGNED_OUT_EVENT } from '@/lib/page-activity';
+import { SessionTimeoutDialog } from '@/kit/auth/session-timeout-dialog';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations, setPageProps } from '@/kit/test/setup';
 import { siteProps } from '@/kit/test/site-props';
@@ -180,6 +182,71 @@ describe('FilmUpload', () => {
             screen.getByRole('button', { name: w('en', 'forms.file.retry') }),
         );
         await waitFor(() => expect(onWhole).toHaveBeenCalledTimes(1));
+    });
+
+    it('stops when the session is over, says so, and goes on after a new sign-in', async () => {
+        server.next('PUT 2', 'silent');
+        const { choose, onWhole } = show();
+        choose(filmFile('a', 2500));
+        await waitFor(() => expect(server.calls).toContain('PUT 2'));
+        act(() => {
+            window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+        });
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+            w('en', 'videos_common.upload.signed_out'),
+        );
+        expect(server.calls).not.toContain('PUT 3');
+
+        await userEvent.click(
+            screen.getByRole('button', { name: w('en', 'forms.file.retry') }),
+        );
+        await waitFor(() => expect(onWhole).toHaveBeenCalledTimes(1));
+        expect(server.calls.filter((call) => call === 'PUT 1')).toHaveLength(1);
+    });
+
+    it('goes on undisturbed when somebody presses "Stay signed in" beside it', async () => {
+        // The warning stands there from the first second.
+        const session = {
+            idleMinutes: 2,
+            warnBeforeSeconds: 120,
+            keepaliveUrl: '/session/keepalive',
+            signOutUrl: '/sign-out',
+        };
+        server.next('PUT 2', 'slow');
+        setPageProps(siteProps('en'));
+        const onWhole = vi.fn();
+        const { container } = renderKit(
+            <>
+                <FilmUpload
+                    upload={uploadUrls()}
+                    limits={limits}
+                    film={film('none')}
+                    onWhole={onWhole}
+                />
+                <SessionTimeoutDialog {...session} />
+            </>,
+        );
+        fireEvent.change(
+            container.querySelector('input[type="file"]') as Element,
+            { target: { files: [filmFile('a', 2500)] } },
+        );
+        await waitFor(() => expect(server.calls).toContain('PUT 2'));
+        fireEvent.click(
+            await screen.findByRole('button', {
+                name: w('en', 'auth.stay_signed_in'),
+            }),
+        );
+        server.release();
+
+        await waitFor(() => expect(onWhole).toHaveBeenCalledTimes(1));
+        expect(server.calls).toEqual([
+            'POST open',
+            'PUT 1',
+            'PUT 2',
+            'PUT 3',
+            'POST complete',
+        ]);
+        expect(server.aborted).toEqual([]);
     });
 
     it('takes no company film before the three promises, except to go on', () => {
