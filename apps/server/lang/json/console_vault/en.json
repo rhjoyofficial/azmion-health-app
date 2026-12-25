@@ -20,7 +20,6 @@
     "console_vault.papers.pages": "Pages",
     "console_vault.papers.back": "Back to Shared with me",
     "console_vault.papers.lost": "This paper can no longer be opened",
-    "console_vault.papers.lost_hint": "It is not shared with you any more.",
     "console_vault.paper.tab": "A paper of a patient",
     "console_vault.paper.about": "About this paper",
     "console_vault.paper.patient": "Patient",

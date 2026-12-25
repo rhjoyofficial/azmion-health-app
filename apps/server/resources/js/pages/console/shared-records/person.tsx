@@ -43,9 +43,7 @@ export default function SharedPerson({
                         tone="info"
                         announce
                         title={t('console_vault.papers.lost')}
-                    >
-                        {t('console_vault.papers.lost_hint')}
-                    </Alert>
+                    />
                 ) : null}
                 <DataTable
                     prop="items"
