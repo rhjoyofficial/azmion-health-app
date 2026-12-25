@@ -176,7 +176,7 @@ export type MyVideoPageProps = {
         /** "For the public website this film needs subtitles." */
         needsCaptions: boolean;
     };
-    /** Only `rejected`: what the reviewer wrote. */
+    /** Only `rejected`: what the reviewer wrote. Null there when no reviewer sent it back: then `personShown` says why. */
     sentBack: { note: string; at: IsoTime } | null;
     /** Only `unpublished`. `by`: `me`, `staff`, or `system` when the doctor had left. */
     takenOff: {
