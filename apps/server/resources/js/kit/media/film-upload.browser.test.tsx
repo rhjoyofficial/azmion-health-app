@@ -1,0 +1,82 @@
+// The upload field in a real browser (plan-WP-23 decision 1): the card and its words fit a small phone in both languages and
+// both themes, at rest, on the way without a line, and refused. The server is a stand-in.
+import { fireEvent, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, it, vi } from 'vite-plus/test';
+import { page } from 'vite-plus/test/browser/context';
+import { combinations, renderKitPage } from '@/kit/test/browser-pages';
+import { expectNoAxeViolationsAll } from '@/kit/test/browser-setup';
+import { expectFits } from '@/kit/test/browser-shots';
+import { w } from '@/kit/test/lang-words';
+import { film, limits, uploadUrls } from '@/kit/test/video-fixtures';
+import type { Trouble } from './film-upload-server';
+import { FilmUpload } from './film-upload';
+import { FakeFilmServer, filmFile } from './film-upload-server';
+
+const LONG = 'my-chamber-recording-with-a-very-long-name-20270115-0830.mp4';
+const begun = film('uploading');
+begun.uploaded = {
+    bytes: 8 * 1024 * 1024,
+    ofBytes: 1900 * 1024 * 1024,
+    until: '2027-01-17T06:00:00Z',
+};
+
+let server: FakeFilmServer;
+
+beforeEach(() => {
+    server = new FakeFilmServer();
+    server.install();
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe.each(combinations)(
+    'the upload field, $theme $locale',
+    ({ theme, locale }) => {
+        const show = async () => {
+            await page.viewport(320, 700);
+            await renderKitPage(
+                <main className="bg-surface-page p-4">
+                    <h1 className="text-h1 text-text-primary">Video</h1>
+                    <FilmUpload
+                        upload={uploadUrls()}
+                        limits={limits}
+                        film={begun}
+                        onWhole={() => undefined}
+                    />
+                </main>,
+                { theme, locale },
+            );
+        };
+        const choose = (...troubles: Trouble[]) => {
+            server.next('PUT 1', ...troubles);
+            fireEvent.change(
+                document.querySelector('input[type="file"]') as Element,
+                { target: { files: [filmFile('a', 2500, LONG)] } },
+            );
+        };
+
+        it('fits at rest, waiting for the line, and refused', async () => {
+            await show();
+            await screen.findByText(
+                w(locale, 'videos_common.upload.choose_same'),
+            );
+            expectFits(320);
+            await expectNoAxeViolationsAll();
+
+            choose(...Array<Trouble>(20).fill('dead'));
+            await screen.findByText(w(locale, 'videos_common.upload.no_line'));
+            expectFits(320);
+            await expectNoAxeViolationsAll();
+
+            fireEvent.click(
+                screen.getByRole('button', {
+                    name: w(locale, 'forms.file.cancel'),
+                }),
+            );
+            choose('sign-in');
+            await screen.findByRole('alert');
+            expectFits(320);
+            await expectNoAxeViolationsAll();
+        });
+    },
+);
