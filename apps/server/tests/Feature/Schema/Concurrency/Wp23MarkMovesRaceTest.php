@@ -35,10 +35,12 @@ function wp23RaceDoctor(string $videoId, string $what): void
         $video = HealthVideo::query()->whereKey($videoId)->lockForUpdate()->firstOrFail();
         $to = ['send' => 'in_review', 'take back' => 'ready', 'open again' => 'ready', 'another film' => 'draft'][$what];
         VideoStates::assertMove($video, $to);
+        // An old review must not count: its two fields are emptied on the way to ready and to draft.
+        $noReview = ['reviewed_at' => null, 'reviewed_by' => null];
         $video->update(['status' => $to] + match ($what) {
             'send' => ['submitted_at' => now()],
-            'another film' => ['source_file_id' => null, 'duration_seconds' => null, 'cover_file_id' => null, 'caption_file_id' => null],
-            default => [],
+            'another film' => $noReview + ['source_file_id' => null, 'duration_seconds' => null, 'cover_file_id' => null, 'caption_file_id' => null],
+            default => $noReview,
         });
         if ($what === 'another film') {
             $video->renditions()->delete();
