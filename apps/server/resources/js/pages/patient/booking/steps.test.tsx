@@ -1,6 +1,6 @@
 // The page after a time was picked: one page, in the order of a consult, and paying never throws words away (plan-WP-12, decisions 16, 23,
 // 25 and 27).
-import { act, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
     afterEach,
@@ -193,5 +193,40 @@ describe('BookingSteps', () => {
         ]);
         act(() => serverAnswers());
         expect(lastVisit()[0]).toBe(stepsPage.timesUrl);
+    });
+});
+
+// The window lies over the page and its 999: so the number stands in it too.
+describe('the window that says the session ends', () => {
+    it.each([
+        ['before the end', 29],
+        ['after the end', 31],
+    ])('%s: 999 stands in it, and the words stay', (_when, minutes) => {
+        vi.useFakeTimers({ shouldAdvanceTime: false });
+        signedIn(
+            {
+                sessionTimeout: {
+                    idleMinutes: 30,
+                    warnBeforeSeconds: 120,
+                    keepaliveUrl: '/session/keepalive',
+                    signOutUrl: '/sign-out',
+                },
+            },
+            PAGE,
+        );
+        renderKit(<BookingSteps {...stepsPage} />);
+        fireEvent.change(problem(), { target: { value: 'Fever' } });
+        act(() => {
+            vi.advanceTimersByTime(minutes * 60_000);
+        });
+
+        const numbers = [
+            ...screen
+                .getByRole('dialog')
+                .querySelectorAll<HTMLAnchorElement>('a[href^="tel:"]'),
+        ].map((one) => one.getAttribute('href'));
+
+        expect(numbers).toEqual(['tel:999']);
+        expect(screen.getByDisplayValue('Fever')).toBeInTheDocument();
     });
 });
