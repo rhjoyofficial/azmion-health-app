@@ -4,26 +4,70 @@ declare(strict_types=1);
 
 namespace App\Modules\Booking\Http\Controllers\Web;
 
-use App\Modules\Booking\Http\Controllers\NotBuiltYet;
-use Symfony\Component\HttpFoundation\Response;
+use App\Core\Areas\AreaTree;
+use App\Modules\Accounts\Http\Middleware\BindPerson;
+use App\Modules\Accounts\Support\AccountPages;
+use App\Modules\Booking\Actions\Danger\CheckDangerSigns;
+use App\Modules\Booking\Actions\Danger\LeaveEmergency;
+use App\Modules\Booking\Http\Requests\DangerCheckRequest;
+use App\Modules\Booking\Http\Support\BookingParts;
+use App\Modules\Booking\Http\Support\BookingWay;
+use App\Modules\Booking\Support\BookingAccess;
+use App\Modules\Foundation\Http\AuthPages;
+use App\Modules\Support\Actions\EmergencyHelp;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Response;
 
-/** WP-12a group A: the danger check and the emergency page (decisions 7 to 11). */
+/** The danger check and the emergency page of the website (plan-WP-12 decisions 7 to 11). */
 final class DangerCheckController
 {
-    use NotBuiltYet;
+    /** Holds the id of the check that was just answered with a tick, for the one visit after it. */
+    private const string JUST_ANSWERED = 'booking.just_answered';
 
-    public function store(): Response
+    /** One danger sign leads to the emergency page and nowhere else; "none of these" goes on to the doctors. */
+    public function store(DangerCheckRequest $request, CheckDangerSigns $check, BookingParts $parts, BookingWay $way): RedirectResponse
     {
-        self::notBuiltYet();
+        $personId = BindPerson::person($request)->id;
+        $verdict = $check->handle(AccountPages::user($request), $personId, $request->version(), $request->signs());
+        if (! $verdict->isEmergency) {
+            return redirect($way->next($personId, $way->doctorId($request->input('doctor'))), 303);
+        }
+        $answer = redirect($parts->emergencyUrl($personId), 303);
+
+        return $verdict->checkId === null ? $answer : $answer->with(self::JUST_ANSWERED, $verdict->checkId);
     }
 
-    public function emergency(): Response
+    public function emergency(Request $request, BookingAccess $access, BookingParts $parts, EmergencyHelp $help, AreaTree $areas, LeaveEmergency $leave): Response
     {
-        self::notBuiltYet();
+        $user = AccountPages::user($request);
+        $personId = BindPerson::person($request)->id;
+        $basis = $access->side($user, $personId);
+
+        $asked = $request->query('upazila');
+        $place = is_string($asked) ? $areas->findUpazila(strtolower($asked)) : null;
+        if ($place === null) {
+            $home = $access->homeArea($user, $personId);
+            $place = $home === null ? null : $areas->findUpazila($home);
+        }
+        $checkId = $request->session()->get(self::JUST_ANSWERED);
+
+        return AuthPages::render('patient/booking/emergency', [
+            'barName' => $parts->nameInBar($basis, $personId),
+            'help' => $help->handle($place?->upazila->id),
+            'place' => $place === null ? null : ['id' => $place->upazila->id, 'nameBn' => $place->upazila->nameBn, 'nameEn' => $place->upazila->nameEn],
+            'areasUrl' => '/api/v1/emergency-help/areas',
+            'leftUrl' => is_string($checkId) && $leave->isOpen($user, $personId, $checkId) ? "/app/people/{$personId}/danger-checks/{$checkId}/left" : null,
+            'homeUrl' => '/app',
+        ]);
     }
 
-    public function left(): Response
+    /** "I am safe": home, and never on into a booking. */
+    public function left(Request $request, LeaveEmergency $leave, string $person, string $check): RedirectResponse
     {
-        self::notBuiltYet();
+        $request->validate(['to' => ['bail', 'required', 'string', 'in:left']]);
+        $leave->handle(AccountPages::user($request), strtolower($person), strtolower($check));
+
+        return redirect('/app', 303);
     }
 }

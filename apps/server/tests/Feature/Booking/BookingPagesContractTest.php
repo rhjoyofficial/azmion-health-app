@@ -111,7 +111,7 @@ const WP12A_FIELDS = [
     'OtherReaders' => ['names' => 'string[]', 'personName' => 'string | null'],
     'EarlierTime' => ['from' => 'string', 'to' => 'string', 'movedAt' => 'string', 'doctorCouldNotCome' => 'boolean'],
     'BookingStartPage' => [
-        'actingFor' => 'string | null',
+        'barName' => 'string | null',
         'bookingOpen' => 'boolean',
         'coverage' => 'Coverage',
         'outsideText' => 'string | null',
@@ -128,7 +128,7 @@ const WP12A_FIELDS = [
     ],
     'HelpPlace' => ['id' => 'string', 'nameBn' => 'string', 'nameEn' => 'string'],
     'BookingEmergencyPage' => [
-        'actingFor' => 'string | null',
+        'barName' => 'string | null',
         'help' => 'HelpNow',
         'place' => 'HelpPlace | null',
         'areasUrl' => 'string',
@@ -138,7 +138,7 @@ const WP12A_FIELDS = [
     'BookableDoctor' => ['doctor' => 'DoctorCardData', 'timesUrl' => 'string'],
     'SpecialityChoice' => ['slug' => 'string', 'name' => 'string'],
     'BookingDoctorsPage' => [
-        'actingFor' => 'string | null',
+        'barName' => 'string | null',
         'doctors' => 'BookingListPage<BookableDoctor>',
         'specialities' => 'SpecialityChoice[]',
         'bookingOpen' => 'boolean',
@@ -148,7 +148,7 @@ const WP12A_FIELDS = [
     'ConsultPrices' => ['video' => 'number | null', 'audio' => 'number | null'],
     'PricedTime' => ['id' => 'string', 'startsAt' => 'string', 'endsAt' => 'string', 'modes' => 'BookingMode[]', 'prices' => 'ConsultPrices'],
     'BookingTimesPage' => [
-        'actingFor' => 'string | null',
+        'barName' => 'string | null',
         'doctor' => 'DoctorCardData',
         'day' => 'string',
         'days' => 'FreeDay[]',
@@ -161,7 +161,7 @@ const WP12A_FIELDS = [
         'emergencyUrl' => 'string',
     ],
     'BookingStepsPage' => [
-        'actingFor' => 'string | null',
+        'barName' => 'string | null',
         'booking' => 'BookingFacts',
         'payBy' => 'string',
         'serverNow' => 'string',
@@ -178,7 +178,7 @@ const WP12A_FIELDS = [
     ],
     'BookingRowOwn' => ['payBy' => 'string | null'],
     'BookingRow' => ['booking' => 'BookingFacts', 'doctorCannotCome' => 'boolean', 'url' => 'string', 'own?' => 'BookingRowOwn'],
-    'BookingListViewPage' => ['actingFor' => 'string | null', 'tab' => 'BookingTab', 'bookings' => 'BookingListPage<BookingRow>', 'bookUrl' => 'string | null'],
+    'BookingListViewPage' => ['barName' => 'string | null', 'tab' => 'BookingTab', 'bookings' => 'BookingListPage<BookingRow>', 'bookUrl' => 'string | null'],
     'BookingOwnPart' => [
         'version' => 'string',
         'bookedBy' => 'ActedBy',
@@ -196,7 +196,7 @@ const WP12A_FIELDS = [
         'bookAgainUrl' => 'string | null',
     ],
     'BookingShowPage' => [
-        'actingFor' => 'string | null',
+        'barName' => 'string | null',
         'booking' => 'BookingFacts',
         'doctorCannotCome' => 'boolean',
         'earlier' => 'EarlierTime[]',

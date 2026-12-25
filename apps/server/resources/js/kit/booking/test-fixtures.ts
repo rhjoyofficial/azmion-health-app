@@ -64,7 +64,7 @@ export const consentStep: ConsentStep = {
 };
 
 export const stepsPage: BookingStepsPage = {
-    actingFor: null,
+    barName: null,
     booking: {
         number: 'BK-000123',
         doctor: {

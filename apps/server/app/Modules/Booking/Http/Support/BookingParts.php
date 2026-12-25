@@ -277,7 +277,7 @@ final class BookingParts
      * The name in the bar "acting for", of the person in the ADDRESS: an old tab must not show the person who was picked since. Null
      * for the own person, and for somebody who only reads.
      */
-    public function actingFor(PersonBasis $basis, string $personId): ?string
+    public function nameInBar(PersonBasis $basis, string $personId): ?string
     {
         return in_array($basis, [PersonBasis::FamilyManager, PersonBasis::Caregiver], true) ? $this->names->ofPerson($personId) : null;
     }
