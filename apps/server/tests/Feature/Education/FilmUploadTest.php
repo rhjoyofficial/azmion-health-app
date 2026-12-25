@@ -10,6 +10,7 @@ use App\Modules\Education\Models\HealthVideo;
 use App\Modules\Education\Models\HealthVideoRun;
 use App\Modules\Education\Models\HealthVideoUpload;
 use App\Modules\Education\Support\VideoPromises;
+use App\Modules\Foundation\SignIn\SignInFlow;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Testing\TestResponse;
@@ -71,11 +72,12 @@ function filmUploadOpen(HealthVideo $video, int $size = UPLOAD_SIZE, string $ext
     return VideoFixtures::send('POST', filmUploadUrl($video), ['size_bytes' => $size, 'extension' => $extension, ...$more]);
 }
 
-function filmUploadPut(HealthVideo $video, int $number, string $bytes, ?string $sha256 = null): TestResponse
+/** @param array<string, string> $more */
+function filmUploadPut(HealthVideo $video, int $number, string $bytes, ?string $sha256 = null, array $more = []): TestResponse
 {
     return test()->call('PUT', filmUploadUrl($video, "/{$number}"), [], [], [], [
         'HTTP_ACCEPT' => 'application/json', 'HTTP_ACCEPT_LANGUAGE' => 'en', 'CONTENT_TYPE' => 'application/octet-stream',
-        'HTTP_CONTENT_SHA256' => $sha256 ?? hash('sha256', $bytes),
+        'HTTP_CONTENT_SHA256' => $sha256 ?? hash('sha256', $bytes), ...$more,
     ], $bytes);
 }
 
@@ -392,6 +394,37 @@ it('keeps nothing of a piece the store did not take, and takes it when the store
 
     filmUploadStore($this->storage);
     filmUploadPut($this->video, 2, $second)->assertNoContent();
+});
+
+// ---- the session
+
+it('counts a piece as activity, but not one the page sent while nobody was there', function (): void {
+    filmUploadWith($this->video);
+    $began = now()->getTimestamp();
+    $film = filmUploadBytes();
+
+    $this->clock->advance('20 minutes');
+    filmUploadPut($this->video, 1, filmUploadPart($film, 1), more: ['HTTP_X_DORODI_POLL' => '1'])->assertNoContent();
+    expect(session(SignInFlow::SESSION_LAST_ACTIVITY))->toBe($began);
+
+    $this->clock->advance('5 minutes');
+    filmUploadPut($this->video, 2, filmUploadPart($film, 2))->assertNoContent();
+    expect(session(SignInFlow::SESSION_LAST_ACTIVITY))->toBe($began + 25 * 60);
+});
+
+it('takes no piece after the session has ended, though pieces kept coming, and goes on after a new sign-in', function (): void {
+    $upload = filmUploadWith($this->video);
+    $film = filmUploadBytes();
+    $poll = ['HTTP_X_DORODI_POLL' => '1'];
+
+    $this->clock->advance('29 minutes');
+    filmUploadPut($this->video, 1, filmUploadPart($film, 1), more: $poll)->assertNoContent();
+    $this->clock->advance('1 minute');
+    filmUploadPut($this->video, 2, filmUploadPart($film, 2), more: $poll)->assertRedirect('/console/sign-in');
+    expect($upload->arrived()->count())->toBe(1)->and($upload->refresh()->status)->toBe('open');
+
+    VideoFixtures::onConsole($this->doctor);
+    filmUploadPut($this->video, 2, filmUploadPart($film, 2))->assertNoContent();
 });
 
 // ---- the whole film
