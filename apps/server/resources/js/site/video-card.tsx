@@ -74,7 +74,8 @@ export function VideoCard({
                     beside ? 'py-0.5' : 'p-4',
                 )}
             >
-                <Heading className="line-clamp-2 text-body-strong break-words text-text-primary">
+                {/* Two lines keep the cards even; with large text they would cut nearly every title (decision 34). */}
+                <Heading className="line-clamp-2 text-body-strong break-words text-text-primary in-[.large-text]:line-clamp-none">
                     <Link
                         href={video.href}
                         className="underline-offset-4 group-hover:underline after:absolute after:inset-0"
