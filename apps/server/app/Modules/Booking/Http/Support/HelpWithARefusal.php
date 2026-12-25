@@ -10,6 +10,7 @@ use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use stdClass;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Throwable;
 
 /**
@@ -23,6 +24,7 @@ final class HelpWithARefusal
 {
     public function handle(RequestHandled $event): void
     {
+        /** @var SymfonyResponse $answer the event names Laravel's page answer, but every kind of answer comes by here */
         $answer = $event->response;
         if (! $answer instanceof JsonResponse || ! self::isMeant($event->request, $answer->getStatusCode())) {
             return;

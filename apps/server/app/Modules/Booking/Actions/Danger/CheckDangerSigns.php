@@ -119,7 +119,11 @@ final class CheckDangerSigns
         return $list['known'];
     }
 
-    /** Asked when nothing could be stored. When the list cannot be read either, a tick counts as a danger sign. @param  list<string>  $ticked */
+    /**
+     * Asked when nothing could be stored. When the list cannot be read either, a tick counts as a danger sign.
+     *
+     * @param  list<string>  $ticked
+     */
     private function isSign(string $version, array $ticked): bool
     {
         try {

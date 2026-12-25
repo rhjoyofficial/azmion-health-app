@@ -116,7 +116,7 @@ final class BookController
         $user = AccountPages::user($request);
         $personId = BindPerson::person($request)->id;
         $basis = $access->side($user, $personId);
-        $card = $directory->find(strtolower($doctor), App::getLocale())?->card ?? throw new NotFoundHttpException;
+        $card = ($directory->find(strtolower($doctor), App::getLocale()) ?? throw new NotFoundHttpException)->card;
 
         $now = $clock->now();
         $byDay = self::byDay($offer->of($card->id, $now, $slots->lastDayEnds($now)));

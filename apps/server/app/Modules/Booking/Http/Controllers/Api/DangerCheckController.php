@@ -29,13 +29,13 @@ final class DangerCheckController
         }
         $personId = $user === null ? null : ($request->personId() ?? $access->ownPersonId($user));
         try {
-            $verdict = $user === null || $personId === null
+            $verdict = $user === null
                 ? $check->judge($request->version(), $request->signs())
                 : $check->handle($user, $personId, $request->version(), $request->signs());
         } catch (BookingProblem $problem) {
             throw new BookingProblem($problem->problem, $problem->status, $problem->field, ['danger_list' => $questions->forApi($personId)]);
         }
-        $place = $request->upazila() ?? ($user === null || $personId === null ? null : $access->homeArea($user, $personId));
+        $place = $request->upazila() ?? ($user === null ? null : $access->homeArea($user, $personId));
 
         return new JsonResponse(['data' => [
             'result' => $verdict->isEmergency ? 'emergency' : 'clear',
