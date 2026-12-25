@@ -155,3 +155,25 @@ it('on a phone the topics scroll sideways, and the chosen one is in sight', asyn
         row.getBoundingClientRect().right + 1,
     );
 });
+
+it('with 130 % text on a narrow phone no title of "More videos" is cut', async () => {
+    await page.viewport(360, 900);
+    await renderKitPage(<Video {...siteVideoProps('bn')} />, {
+        locale: 'bn',
+        props: propsFor('bn', 'light', true),
+    });
+    const titles = [
+        ...document.querySelectorAll<HTMLElement>(
+            '[aria-labelledby="more-videos"] h3',
+        ),
+    ];
+
+    expect(titles.length).toBeGreaterThan(0);
+    expect(
+        titles
+            .filter(
+                ({ scrollHeight, clientHeight }) => scrollHeight > clientHeight,
+            )
+            .map(({ textContent }) => textContent),
+    ).toEqual([]);
+});
