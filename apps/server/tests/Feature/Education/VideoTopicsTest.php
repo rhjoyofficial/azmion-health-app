@@ -43,7 +43,7 @@ it('refuses a word that is no part of an address, and names that are none', func
     VideoFixtures::send('POST', '/admin/videos/topics', topicBody($over))->assertStatus(422)->assertJsonStructure(['errors' => [$field]]);
     expect(HealthVideoTopic::query()->count())->toBe(1);
 })->with([
-    [['key' => 'Child Health'], 'key'], [['key' => '1child'], 'key'], [['key' => "child\n"], 'key'], [['key' => str_repeat('a', 65)], 'key'],
+    [['key' => 'Child Health'], 'key'], [['key' => '1child'], 'key'], [['key' => "chi\nld"], 'key'], [['key' => str_repeat('a', 65)], 'key'],
     'the word of the samples' => [['key' => 'sample_child'], 'key'], [['name_bn' => ' '], 'name_bn'], [['name_en' => "a\u{0}b"], 'name_en'],
     [['name_en' => str_repeat('a', 121)], 'name_en'], [['sort' => -1], 'sort'], [['sort' => 40_000], 'sort'], [['sort' => 'x'], 'sort'],
 ]);

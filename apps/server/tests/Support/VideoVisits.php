@@ -109,6 +109,8 @@ final class VideoVisits
     /** Writes behind the guards of one table: a state no Action could make on its own. */
     public static function unguarded(string $table, callable $write): void
     {
+        // PostgreSQL alters no table that still has a question open for the commit.
+        self::commitChecks();
         DB::statement("ALTER TABLE {$table} DISABLE TRIGGER USER");
         $write();
         DB::statement("ALTER TABLE {$table} ENABLE TRIGGER USER");

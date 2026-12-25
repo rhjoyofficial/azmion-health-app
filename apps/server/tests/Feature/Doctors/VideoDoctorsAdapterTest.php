@@ -21,7 +21,8 @@ use Tests\Support\VideoFixtures;
 
 beforeEach(function (): void {
     $this->clock = VideoFixtures::boot();
-    $this->doctor = VideoFixtures::doctor(['title' => 'Dr.', 'credentials_valid_until' => '2027-01-15']);
+    $this->doctor = VideoFixtures::doctor(['title' => 'Dr.']);
+    DB::table('doctors')->where('id', $this->doctor->id)->update(['credentials_valid_until' => '2027-01-15']);
     $this->doctors = app(VideoDoctors::class);
     $this->shown = function (): bool {
         [$sql, $values] = app(VideoDoctors::class)->visible();

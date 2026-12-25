@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Files\FileStore;
 use App\Core\Files\Models\StoredFile;
 use App\Modules\Education\Actions\StoreVideoCover;
 use Illuminate\Support\Facades\DB;
@@ -100,3 +101,19 @@ it('puts nothing on a film that is gone or that was thrown away while the file c
     VideoVisits::file("/console/videos/{$other->id}/captions", 'captions', $this->vtt, VideoFixtures::version($other))->assertNotFound();
     expect(($this->live)())->toBe($before);
 });
+
+it('changes nothing while the storage does not answer, and the video keeps the file it has', function (string $what): void {
+    $column = $what === 'cover' ? 'cover_file_id' : 'caption_file_id';
+    $video = VideoFixtures::video($this->doctor, 'ready', [$column => VideoFixtures::file($what === 'cover' ? 'image/jpeg' : 'text/vtt')]);
+    $before = [($this->live)(), $video->getAttribute($column), VideoFixtures::version($video)];
+    $disk = config('filesystems.disks.s3');
+    config(['filesystems.disks.s3' => ['endpoint' => 'http://127.0.0.1:9'] + $disk]);
+    app()->forgetInstance(FileStore::class);
+
+    $answer = VideoVisits::file("/console/videos/{$video->id}/{$what}", $what, $what === 'cover' ? ApplyFixtures::picture() : $this->vtt, VideoFixtures::version($video));
+
+    expect($answer->getStatusCode())->toBeGreaterThanOrEqual(500)
+        ->and([($this->live)(), $video->refresh()->getAttribute($column), VideoFixtures::version($video)])->toBe($before);
+    config(['filesystems.disks.s3' => $disk]);
+    app()->forgetInstance(FileStore::class);
+})->with(['cover', 'captions']);

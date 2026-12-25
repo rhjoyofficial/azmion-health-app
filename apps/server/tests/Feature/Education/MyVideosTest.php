@@ -49,7 +49,7 @@ it('lists the own videos only, the one changed last first, 20 on a page, and ask
     VideoFixtures::video(VideoFixtures::doctor(), 'published');
     foreach (range(1, 21) as $number) {
         $this->clock->advance('1 minute');
-        VideoFixtures::video($this->doctor, over: ['title' => "Sample: number {$number}", 'topic_id' => $this->topic->id]);
+        VideoFixtures::video($this->doctor, 'unpublished', ['title' => "Sample: number {$number}", 'topic_id' => $this->topic->id]);
     }
 
     $props = VideoVisits::open('/console/videos', 'console/videos/index');

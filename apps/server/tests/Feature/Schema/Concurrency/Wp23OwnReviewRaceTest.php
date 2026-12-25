@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use App\Core\Http\ETag;
 use App\Core\Http\StaleWrite;
-use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
+use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Education\Actions\Own\CreateVideo;
@@ -22,6 +22,7 @@ use App\Modules\Education\Support\VideoProblem;
 use App\Modules\Education\Support\VideoPromises;
 use App\Modules\Education\Support\VideoSide;
 use App\Modules\Education\Support\VideoStates;
+use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Queue;
@@ -44,11 +45,21 @@ const VIDEO_RACE_MAIN = 'wp23_own_main';
 beforeEach(function (): void {
     Queue::fake();
     Gate::before(fn (): bool => true);
-    VideoFixtures::boot();
+    // Not VideoFixtures::boot(): what it seeds stands in the open transaction of the test, and the children would not see it.
+    TestClock::install('2027-01-15 06:00:00');
     $this->folder = sys_get_temp_dir().'/wp23-own-'.bin2hex(random_bytes(6));
     $this->marker = CommittedChild::marker();
     config(['database.connections.'.VIDEO_RACE_MAIN => config('database.connections.'.DB::getDefaultConnection())]);
     DB::purge(VIDEO_RACE_MAIN);
+    if (DB::connection(VIDEO_RACE_MAIN)->table('setting_definitions')->doesntExist()) {
+        // They have a key and no uuid, so the marker does not find them.
+        $this->beforeApplicationDestroyed(fn () => CommittedChild::rawChange('DELETE FROM setting_definitions'));
+        CommittedChild::run($this->folder, function (): array {
+            (new SettingDefinitionSeeder)->run();
+
+            return ['seeded' => true];
+        });
+    }
 });
 
 afterEach(function (): void {
@@ -83,9 +94,6 @@ function videoRaceSetUp(string $state, int $unfinished = 0): void
             'lead' => User::factory()->kind('staff')->create()->id, 'second' => User::factory()->kind('staff')->create()->id,
             'doctors' => DB::table('doctors')->pluck('id')->all()];
     }));
-    // The settings are read into the cache of this process, which both children inherit.
-    app(SettingsService::class)->bool('videos.doctor_needs_approval');
-    app(SettingsService::class)->int('videos.unfinished_per_person');
 }
 
 /** The version a page would hold now. */

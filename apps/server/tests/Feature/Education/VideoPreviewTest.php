@@ -49,12 +49,12 @@ it('plays both versions for the doctor and for who decides, each from its own ad
     VideoFixtures::onConsole($this->doctor);
     $own = previewPlay($this->video, 'console');
     expect($own['standard'])->toStartWith("/console/media/videos/{$this->files['standard']}?")->and($own['lowData'])->toStartWith("/console/media/videos/{$this->files['low_data']}?");
-    expect(previewPiece($own['standard'])->assertStatus(206)->streamedContent())->toBe('ss')
-        ->and(previewPiece($own['lowData'])->assertStatus(206)->streamedContent())->toBe('ll');
+    expect(previewPiece($own['standard'])->assertStatus(206)->getContent())->toBe('ss')
+        ->and(previewPiece($own['lowData'])->assertStatus(206)->getContent())->toBe('ll');
 
     VideoFixtures::onAdmin('ML');
     $staff = previewPlay($this->video, 'admin');
-    expect($staff['standard'])->toStartWith('/admin/media/videos/')->and(previewPiece($staff['standard'])->assertStatus(206)->streamedContent())->toBe('ss');
+    expect($staff['standard'])->toStartWith('/admin/media/videos/')->and(previewPiece($staff['standard'])->assertStatus(206)->getContent())->toBe('ss');
 });
 
 it('serves the original to nobody, also with a good signature', function (): void {

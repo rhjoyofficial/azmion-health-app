@@ -138,6 +138,7 @@ it('takes one answer: the second reviewer reads that it was decided', function (
 
 it('lets nobody decide about an own video: the same phone number, the same BMDC number', function (string $by): void {
     if ($by === 'phone') {
+        VideoVisits::commitChecks();
         DB::statement('ALTER TABLE users DISABLE TRIGGER USER');
         DB::table('users')->where('id', $this->lead->id)->update(['phone_hash' => DB::raw("(SELECT phone_hash FROM users WHERE id = '{$this->login->id}')")]);
         DB::statement('ALTER TABLE users ENABLE TRIGGER USER');

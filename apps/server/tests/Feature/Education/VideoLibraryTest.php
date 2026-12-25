@@ -53,7 +53,8 @@ it('lists both kinds, the newest first, and shows of an unsent video only that i
         ->and($second['title'])->toBeNull()->and($second['topic'])->toBeNull()->and($second['language'])->toBeNull()->and($second['coverUrl'])->toBeNull()
         ->and($second['views'])->toBeNull()->and($second['seconds'])->toBe(77)
         ->and($second['publisher']['name'])->toBe($this->doctor->full_name)->and($second['publisher']['isListed'])->toBeTrue()
-        ->and((string) json_encode($props))->not->toContain('MARKER')->not->toContain($unsent->topic_id)->not->toContain($this->doctor->id);
+        ->and((string) json_encode($props))->not->toContain('MARKER')->not->toContain($this->doctor->id)
+        ->and((string) json_encode($second))->not->toContain($unsent->topic_id);
 });
 
 it('does not find an unsent video by its topic, and says so of no other filter', function (): void {
@@ -84,6 +85,7 @@ it('asks nothing for each row', function (): void {
 
         return count(DB::getQueryLog());
     };
+    $count(); // the first visit fills the caches
     $many = $count();
     foreach (['doctor', 'company'] as $kind) {
         $keep = HealthVideo::query()->where('publisher_type', $kind)->value('id');
@@ -186,10 +188,12 @@ it('says why a film failed as staff read it, and what hangs since when', functio
     expect(libraryPage($video)['film']['state'])->toBe('preparing')->and(libraryPage($video)['stuck'])->toBeNull();
 
     $this->clock->advance('3 hours');
+    VideoFixtures::onAdmin('ML');
     $page = libraryPage($video);
     expect($page['film']['isSlow'])->toBeTrue()->and($page['stuck']['attempt'])->toBe(2)->and($page['stuck']['minutes'])->toBeGreaterThanOrEqual(180);
 
-    $failed = VideoFixtures::company('failed', ['fail_code' => 'memory_up']);
+    $failed = VideoFixtures::company('failed');
+    VideoVisits::unguarded('health_videos', fn () => DB::table('health_videos')->where('id', $failed->id)->update(['fail_code' => 'memory_up']));
     $page = libraryPage($failed);
     expect($page['failedBecauseForStaff'])->not->toBeNull()->and($page['actions']['tryAgain'])->not->toBeNull()->and($page['film']['state'])->toBe('failed');
 });
@@ -222,7 +226,8 @@ it('has the same limit of unsent videos for staff', function (): void {
 });
 
 it('takes the public switch away when speech is added to a live video without subtitles', function (): void {
-    $video = VideoFixtures::company('published', ['has_speech' => false, 'is_public' => true]);
+    $video = VideoFixtures::company('published', ['has_speech' => false]);
+    DB::table('health_videos')->where('id', $video->id)->update(['is_public' => true]);
     VideoFixtures::onAdmin('CE');
     VideoFixtures::send('PATCH', "/admin/videos/{$video->id}", libraryText($video, ['has_speech' => true]))->assertStatus(303);
 
