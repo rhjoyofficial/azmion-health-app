@@ -74,5 +74,7 @@
     "videos_common.upload.keep_open": "পুরো ভিডিও পৌঁছানো পর্যন্ত এই পাতাটি খোলা রাখুন।",
     "videos_common.upload.checking": "কতটুকু আগেই পৌঁছেছে, দেখা হচ্ছে।",
     "videos_common.upload.no_line": "ইন্টারনেট সংযোগ নেই। সংযোগ ফিরলে নিজে থেকেই আবার শুরু হবে।",
-    "videos_common.upload.signed_out": "আপনি সাইন আউট হয়ে গেছেন। আবার সাইন ইন করে একই ভিডিও বেছে নিন, শুধু বাকিটুকু পাঠানো হবে।"
+    "videos_common.upload.signed_out": "আপনি সাইন আউট হয়ে গেছেন। আবার সাইন ইন করে একই ভিডিও বেছে নিন, শুধু বাকিটুকু পাঠানো হবে।",
+    "videos_common.tried_again_done": "ভিডিওটি আবার তৈরি হওয়ার অপেক্ষায় আছে।",
+    "videos_common.given_up_done": "এই ভিডিওর কাজ থামানো হয়েছে।"
 }

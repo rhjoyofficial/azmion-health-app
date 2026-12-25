@@ -74,5 +74,7 @@
     "videos_common.upload.keep_open": "Keep this page open until the whole film has arrived.",
     "videos_common.upload.checking": "We are looking at what is here already.",
     "videos_common.upload.no_line": "No connection. It goes on by itself when the internet is back.",
-    "videos_common.upload.signed_out": "You are signed out. Sign in again and choose the same film: only the rest is sent."
+    "videos_common.upload.signed_out": "You are signed out. Sign in again and choose the same film: only the rest is sent.",
+    "videos_common.tried_again_done": "The film waits to be prepared again.",
+    "videos_common.given_up_done": "The work on this film was stopped."
 }
