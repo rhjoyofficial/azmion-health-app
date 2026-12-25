@@ -92,7 +92,10 @@ export function HelpInWindow({ lines = [] }: { lines?: HelpLine[] }) {
     return (
         <div className="flex flex-col gap-3">
             <EmergencyButton block className={wrapButton} />
-            <Helplines lines={lines} />
+            {/* The list has 999 too; here it stands on the button already, and the window is small. */}
+            <Helplines
+                lines={lines.filter((line) => line.number.trim() !== '999')}
+            />
         </div>
     );
 }
