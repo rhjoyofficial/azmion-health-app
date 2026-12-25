@@ -195,7 +195,7 @@ describe('another place', () => {
         );
         const options = get.mock.calls[0][2]!;
         const cancel = vi.fn(() => options.onFinish?.({} as never));
-        const forget = vi.mocked(router).clearHistory;
+        const forget = vi.spyOn(router, 'clearHistory');
         forget.mockClear();
         options.onCancelToken?.({ cancel });
 
