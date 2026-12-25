@@ -34,7 +34,7 @@ final class StepsPage
         $basis = $this->access->side($viewer, $personId);
 
         return [
-            'actingFor' => $this->parts->actingFor($basis, $personId),
+            'barName' => $this->parts->nameInBar($basis, $personId),
             'booking' => $this->parts->facts($booking),
             'payBy' => $booking->pay_by?->toIso8601ZuluString(),
             // To the millisecond: the page counts the seconds from here.
