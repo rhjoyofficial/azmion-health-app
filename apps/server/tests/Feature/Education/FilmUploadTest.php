@@ -247,8 +247,71 @@ it('keeps the promises of a company film with the upload', function (): void {
         ->and($upload->promised_at?->toIso8601ZuluString())->toBe('2027-01-15T06:00:00Z')
         ->and($upload->user_id)->toBe($staff->id);
 
-    // After a break nobody promises again.
+    // After a break nobody promises again: the pieces that are there prove that it is the same film.
+    filmUploadPut($video, 1, filmUploadBytes())->assertNoContent();
     filmUploadOpen($video)->assertOk();
+});
+
+/** A company film on its way since 20 minutes, promised with these words by the person who is signed in. */
+function filmUploadCompany(string $wording = VideoPromises::VERSION, int ...$numbers): HealthVideoUpload
+{
+    $staff = VideoFixtures::onAdmin('CE');
+    $video = VideoFixtures::company(over: ['source_file_id' => null, 'duration_seconds' => null, 'uploaded_by' => $staff->id]);
+    $upload = VideoFixtures::upload($video, UPLOAD_SIZE, over: ['piece_bytes' => UPLOAD_PIECE, 'wording_version' => $wording, 'promised_at' => now()]);
+    foreach ($numbers as $number) {
+        filmUploadPut($video, $number, filmUploadPart(filmUploadBytes(), $number))->assertNoContent();
+    }
+    test()->clock->advance('20 minutes');
+
+    return $upload;
+}
+
+it('asks for the promises again before a company film goes on with other words, another person or no piece', function (string $why): void {
+    $upload = filmUploadCompany($why === 'other words' ? '2020-01-1' : VideoPromises::VERSION, ...($why === 'no piece' ? [] : [1]));
+    if ($why === 'another person') {
+        VideoFixtures::onAdmin('CE');
+    }
+    $person = (string) auth()->id();
+    $video = HealthVideo::query()->findOrFail($upload->video_id);
+    $given = array_fill_keys(VideoPromises::KEYS, true);
+    $before = $upload->refresh()->getAttributes();
+
+    filmUploadExpect(filmUploadOpen($video), 422, 'promises_missing');
+    filmUploadExpect(filmUploadOpen($video, more: ['promises' => [...$given, 'rights' => false], 'wording_version' => VideoPromises::VERSION]), 422, 'promises_missing');
+    filmUploadExpect(filmUploadOpen($video, more: ['promises' => $given, 'wording_version' => '2020-01-1']), 409, 'wording_changed');
+    expect($upload->refresh()->getAttributes())->toBe($before);
+
+    filmUploadOpen($video, more: ['promises' => $given, 'wording_version' => VideoPromises::VERSION])
+        ->assertOk()->assertJsonCount($why === 'no piece' ? 0 : 1, 'arrived');
+    expect(HealthVideoUpload::query()->sole()->id)->toBe($upload->id)
+        ->and($upload->refresh()->wording_version)->toBe(VideoPromises::VERSION)
+        ->and($upload->promised_at?->toIso8601ZuluString())->toBe('2027-01-15T06:20:00Z')
+        ->and($upload->user_id)->toBe($person)
+        ->and($upload->expires_at->toIso8601ZuluString())->toBe('2027-01-17T06:00:00Z');
+})->with(['other words', 'another person', 'no piece']);
+
+it('counts a company film that another person goes on with as a film of that person', function (string $code): void {
+    $upload = filmUploadCompany(VideoPromises::VERSION, 1);
+    $video = HealthVideo::query()->findOrFail($upload->video_id);
+    $own = VideoFixtures::company(over: ['source_file_id' => null, 'duration_seconds' => null, 'uploaded_by' => VideoFixtures::onAdmin('CE')->id]);
+    if ($code === 'upload_running') {
+        VideoFixtures::upload($own);
+    } else {
+        SignUpFixtures::setting('videos.unfinished_per_person', 1);
+    }
+
+    filmUploadExpect(filmUploadOpen($video, more: ['promises' => array_fill_keys(VideoPromises::KEYS, true), 'wording_version' => VideoPromises::VERSION]), 409, $code);
+    expect($upload->refresh()->user_id)->toBe($video->uploaded_by)->and($upload->status)->toBe('open');
+})->with(['upload_running', 'too_many_unfinished']);
+
+it('lets the pieces and the end of a company film through when the words have changed meanwhile', function (): void {
+    $upload = filmUploadCompany('2020-01-1', 1);
+    $video = HealthVideo::query()->findOrFail($upload->video_id);
+
+    filmUploadPut($video, 2, filmUploadPart(filmUploadBytes(), 2))->assertNoContent();
+    filmUploadPut($video, 3, filmUploadPart(filmUploadBytes(), 3))->assertNoContent();
+    filmUploadComplete($video)->assertNoContent();
+    expect($upload->refresh()->status)->toBe('complete')->and($upload->wording_version)->toBe('2020-01-1');
 });
 
 it('holds staff to one film at a time and to the unsent videos, not to a number a month', function (): void {
