@@ -36,7 +36,7 @@ beforeEach(function (): void {
     $this->path = fn (string $route, User $viewer): string => match ($route) {
         'times' => "book/doctors/{$this->doctor}",
         'left' => 'danger-checks/'.DangerSignCheck::factory()->create([
-            'person_id' => $this->person->id, 'checked_by_user_id' => $viewer->id, 'outcome' => 'emergency_shown', 'emergency_shown_at' => now(),
+            'person_id' => $this->person->id, 'checked_by_user_id' => $viewer->id, 'outcome' => 'emergency_shown', 'emergency_shown_at' => now(), 'continued_to' => null,
             'rule_set_id' => RuleSetFixtures::currentActiveSet(RuleSetKind::DangerSigns),
         ])->id.'/left',
         default => $route,

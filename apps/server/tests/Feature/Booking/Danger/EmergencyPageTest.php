@@ -70,7 +70,7 @@ function wp12a_a_check(User $user, string $personId, string $outcome = 'emergenc
 {
     return DangerSignCheck::factory()->create([
         'person_id' => $personId, 'checked_by_user_id' => $user->id, 'rule_set_id' => RuleSetFixtures::currentActiveSet(RuleSetKind::DangerSigns),
-        'outcome' => $outcome, 'emergency_shown_at' => $outcome === 'clear' ? null : now(), 'created_at' => now(),
+        'outcome' => $outcome, 'emergency_shown_at' => $outcome === 'clear' ? null : now(), 'created_at' => now(), 'continued_to' => null,
     ])->id;
 }
 

@@ -121,7 +121,7 @@ describe('choosing', () => {
     it('asks for another day without sending the whole page again and forgets the time', async () => {
         renderKit(view());
         await pick('4:30 pm');
-        await userEvent.click(screen.getByRole('button', { name: /Sunday/ }));
+        await userEvent.click(screen.getByRole('button', { name: /Sun 17/ }));
 
         const [url, data, options] = get.mock.calls[0];
         expect([url, data]).toEqual([HERE, { day: '2027-01-17' }]);

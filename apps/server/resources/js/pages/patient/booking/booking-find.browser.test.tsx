@@ -168,7 +168,7 @@ const tickFirst = async () => {
     await userEvent.click(page.getByRole('checkbox').first());
 };
 const pickTime = async () => {
-    await userEvent.click(page.getByRole('button', { name: /5:30/ }));
+    await userEvent.click(page.getByRole('button', { name: /[5৫]:[3৩][0০]/ }));
 };
 
 const looks: {
@@ -251,6 +251,17 @@ function tooLow(): string[] {
         );
 }
 
+/** Buttons and links whose words spill over their own edge: on the small phone they are cut or unreadable. */
+function spilling(): string[] {
+    return [
+        ...document.querySelectorAll<HTMLElement>('main a[href], main button'),
+    ]
+        .filter(
+            (one) => one.clientWidth > 0 && one.scrollWidth > one.clientWidth,
+        )
+        .map((one) => `${one.textContent?.slice(0, 40)}`);
+}
+
 describe.each(views)(
     '$width px, $locale, $theme, large text $largeText',
     ({ width, locale, theme, largeText }) => {
@@ -270,6 +281,7 @@ describe.each(views)(
                 width,
             );
             expect(tooLow()).toEqual([]);
+            expect(spilling()).toEqual([]);
 
             if (helpFirst) {
                 window.scrollTo(0, 0);

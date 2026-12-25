@@ -58,29 +58,29 @@ beforeEach(() => {
 });
 
 describe('SlotPicker', () => {
-    it('names each day in full with what is free, and a full day cannot be pressed', () => {
+    it('names each day with what is free, in the words that are seen, and a full day cannot be pressed', () => {
         renderKit(picker());
 
         expect(
             within(daysGroup())
                 .getAllByRole('button')
-                .map((one) => one.getAttribute('aria-label')),
+                .map((one) => one.textContent),
         ).toEqual([
-            'Friday, 15/01/2027, None free',
-            'Saturday, 16/01/2027, 2 free',
-            'Sunday, 17/01/2027, 1 free',
+            'Fri 15/01 None free',
+            'Sat 16/01 2 free',
+            'Sun 17/01 1 free',
         ]);
         expect(
-            within(daysGroup()).getByRole('button', { name: /Friday/ }),
+            within(daysGroup()).getByRole('button', { name: /Fri 15/ }),
         ).toBeDisabled();
         expect(
             within(daysGroup()).getByRole('button', { pressed: true }),
-        ).toHaveAccessibleName(/Saturday/);
+        ).toHaveAccessibleName(/Sat 16/);
     });
 
     it('asks for another day and says which time was pressed', async () => {
         renderKit(picker());
-        await userEvent.click(screen.getByRole('button', { name: /Sunday/ }));
+        await userEvent.click(screen.getByRole('button', { name: /Sun 17/ }));
         await userEvent.click(screen.getByRole('button', { name: '4:30 pm' }));
 
         expect(onDay).toHaveBeenCalledExactlyOnceWith('2027-01-17');
