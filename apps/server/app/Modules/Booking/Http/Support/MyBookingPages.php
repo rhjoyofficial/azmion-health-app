@@ -93,7 +93,6 @@ final class MyBookingPages
     private function own(User $viewer, Booking $booking, mixed $day, bool $isOver): array
     {
         $consent = $this->parts->consent($viewer, $booking);
-        $formClosed = $this->parts->formClosed($viewer, $booking->person_id);
 
         return [
             'version' => ETag::forModel($booking),
@@ -105,9 +104,9 @@ final class MyBookingPages
             'cancel' => $this->parts->cancelOffer($booking),
             'rules' => $this->parts->rules($booking),
             'readers' => $this->parts->readers($viewer, $booking),
-            'intake' => $formClosed === null ? $this->intake->form($booking) : null,
-            'voice' => $formClosed === null ? $this->intake->voice($booking) : null,
-            'formClosed' => $formClosed,
+            'intake' => $this->intake->form($viewer, $booking),
+            'voice' => $this->intake->voice($viewer, $booking),
+            'formClosed' => $this->parts->formClosed($viewer, $booking->person_id),
             'consent' => $isOver && $consent['state'] !== 'given' ? null : $consent,
             'bookAgainUrl' => $isOver ? "/app/people/{$booking->person_id}/book?doctor={$booking->doctor_id}" : null,
         ];
