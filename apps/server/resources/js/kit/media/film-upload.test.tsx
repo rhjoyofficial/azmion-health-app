@@ -17,6 +17,7 @@ import { expectNoAxeViolations, setPageProps } from '@/kit/test/setup';
 import { siteProps } from '@/kit/test/site-props';
 import { film, limits, uploadUrls } from '@/kit/test/video-fixtures';
 import type { Locale } from '@/types/ui-kit';
+import { useState } from 'react';
 import { FilmUpload } from './film-upload';
 import type { FilmUploadProps } from './film-upload';
 import { FakeFilmServer, filmFile } from './film-server';
@@ -208,7 +209,7 @@ describe('FilmUpload', () => {
         // The warning stands there from the first second.
         const session = {
             idleMinutes: 2,
-            warnBeforeSeconds: 120,
+            warnBeforeSeconds: 120 as const,
             keepaliveUrl: '/session/keepalive',
             signOutUrl: '/sign-out',
         };
@@ -259,8 +260,82 @@ describe('FilmUpload', () => {
         );
         unmount();
 
-        show({ promises, film: begun });
+        const later = show({ promises, film: begun });
         expect(screen.getByRole('button')).toBeEnabled();
+        later.unmount();
+
+        // Nothing has arrived: any film of this size could come now.
+        const empty = film('uploading');
+        empty.uploaded = { ...begun.uploaded!, bytes: 0 };
+        show({ promises, film: empty });
+        expect(screen.getByRole('button')).toBeDisabled();
+    });
+
+    it.each([
+        ['PUT 1', 'upload_ended'],
+        ['POST open', 'promises_missing'],
+        ['POST open', 'wording_changed'],
+    ])(
+        'has the page ask for the promises again after %s %s',
+        async (call, code) => {
+            const onPromisesNeeded = vi.fn();
+            const onWhole = vi.fn();
+            const all = { rights: true, people: true, general: true };
+
+            function Page() {
+                const [given, setGiven] = useState(all);
+
+                return (
+                    <>
+                        <FilmUpload
+                            upload={uploadUrls()}
+                            limits={limits}
+                            film={begun}
+                            promises={{ wordingVersion: '2026-12-3', given }}
+                            onPromisesNeeded={() => {
+                                onPromisesNeeded();
+                                setGiven({ ...all, rights: false });
+                            }}
+                            onWhole={onWhole}
+                        />
+                        <button type="button" onClick={() => setGiven(all)}>
+                            tick
+                        </button>
+                    </>
+                );
+            }
+            server.next(call, code);
+            setPageProps(siteProps('en'));
+            const { container } = renderKit(<Page />);
+            fireEvent.change(
+                container.querySelector('input[type="file"]') as Element,
+                { target: { files: [filmFile('a', 100)] } },
+            );
+            expect(await screen.findByRole('alert')).toHaveTextContent(
+                w('en', `videos_common.problem.${code}`),
+            );
+            expect(onPromisesNeeded).toHaveBeenCalledTimes(1);
+            // The film waits for the ticks, not the ticks for the film.
+            const again = { name: w('en', 'forms.file.retry') };
+            expect(screen.queryByRole('button', again)).toBeNull();
+
+            await userEvent.click(screen.getByRole('button', { name: 'tick' }));
+            await userEvent.click(screen.getByRole('button', again));
+            await waitFor(() => expect(onWhole).toHaveBeenCalledTimes(1));
+            expect(onPromisesNeeded).toHaveBeenCalledTimes(1);
+        },
+    );
+
+    it('asks no doctor for promises when an upload has ended', async () => {
+        const onPromisesNeeded = vi.fn();
+        server.next('PUT 1', 'upload_ended');
+        const { choose } = show({ onPromisesNeeded });
+        choose(filmFile('a', 100));
+        expect(await screen.findByRole('alert')).toBeInTheDocument();
+        expect(onPromisesNeeded).not.toHaveBeenCalled();
+        expect(
+            screen.getByRole('button', { name: w('en', 'forms.file.retry') }),
+        ).toBeEnabled();
     });
 
     it('asks before the page is closed only while a film is on its way', async () => {
