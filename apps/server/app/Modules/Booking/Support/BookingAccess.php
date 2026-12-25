@@ -7,6 +7,7 @@ namespace App\Modules\Booking\Support;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Accounts\Support\CaregiverAgreement;
 use App\Modules\Accounts\Support\HiddenItemType;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\PersonBasis;
@@ -26,6 +27,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * BookingPolicy. Every no is a 404 with the same body as an id that does not exist.
  *
  * - the patient's side (side()): the person, a manager of the family for a dependant, a caregiver with the scope `bookings`;
+ * - the form and the recording (opensForm()): the same side, but a caregiver only when the text of their link named them; an older
+ *   link books, moves and pays, and is told why the form is closed (plan-WP-08 decision 48 as corrected on 25 Dec 2026);
  * - a reader (reader()) may also be somebody the bookings were only shared with: they read the booking and never write, and
  *   they never see the form, the voice note or the ticked signs;
  * - a consult the person hid from a viewer (plan-WP-08 decision 18) does not exist for them: not in a list, and its page, form,
@@ -39,6 +42,7 @@ final class BookingAccess
         private readonly PersonGuard $guard,
         private readonly PersonAccess $people,
         private readonly PrivacyFilter $hidden,
+        private readonly CaregiverAgreement $agreement,
         private readonly ConsultFacts $consults,
         private readonly SettingsService $settings,
         private readonly Clock $clock,
@@ -62,6 +66,29 @@ final class BookingAccess
     public function isSide(User $viewer, string $personId): bool
     {
         return in_array($this->people->basis($viewer, $personId, Scope::Bookings), [PersonBasis::Own, PersonBasis::FamilyManager, PersonBasis::Caregiver], true);
+    }
+
+    /** May this viewer read and fill in the form of the person, hear and make the recording? A plain read, for a page or a list. */
+    public function opensForm(User $viewer, string $personId): bool
+    {
+        return match ($this->people->basis($viewer, $personId, Scope::Bookings)) {
+            PersonBasis::Own, PersonBasis::FamilyManager => true,
+            PersonBasis::Caregiver => $this->agreement->covers($viewer->id, $personId, CaregiverAgreement::CONSULT_FORM),
+            default => false,
+        };
+    }
+
+    /**
+     * The question of side() for every route of the form and the recording. Somebody who has no side gets the 404 of side(); a
+     * caregiver with an older agreement sees the booking anyway, so they hear why and what to do.
+     *
+     * @throws BookingProblem form_not_agreed (409)
+     */
+    public function formSide(User $viewer, string $personId): PersonBasis
+    {
+        $basis = $this->side($viewer, $personId);
+
+        return $this->opensForm($viewer, $personId) ? $basis : throw new BookingProblem('form_not_agreed');
     }
 
     /** A booking is read through its person: the id of somebody else's booking is not found, and neither is a hidden one. */
@@ -133,6 +160,15 @@ final class BookingAccess
         $this->side($viewer, $booking->person_id);
 
         return $this->find($viewer, $booking->person_id, $booking->id);
+    }
+
+    /** The same for the form and the recording. A booking that is hidden or unknown is the 404 first. */
+    public function openAsFormSide(User $viewer, string $bookingId): Booking
+    {
+        $booking = $this->openAsSide($viewer, $bookingId);
+        $this->formSide($viewer, $booking->person_id);
+
+        return $booking;
     }
 
     /** The same for a payment: a caregiver needs the scope `payments` as well. */

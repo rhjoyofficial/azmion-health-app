@@ -215,6 +215,13 @@ export default function Caregivers(props: CaregiversPageProps) {
                                     label={t('accounts.caregivers.may')}
                                     scopes={link.scopes}
                                 />
+                                {link.formClosed ? (
+                                    <p className="text-body text-text-primary">
+                                        {t('accounts.caregivers.form_closed', {
+                                            caregiver: link.caregiverName,
+                                        })}
+                                    </p>
+                                ) : null}
                                 <p className="text-body text-text-primary">
                                     {until(link.validUntil)}
                                 </p>
@@ -343,6 +350,14 @@ export default function Caregivers(props: CaregiversPageProps) {
                                     label={t('accounts.caregivers.you_may')}
                                     scopes={cared.scopes}
                                 />
+                                {cared.formClosed ? (
+                                    <p className="text-body text-text-primary">
+                                        {t(
+                                            'accounts.caregivers.form_closed_mine',
+                                            { name: cared.person.name },
+                                        )}
+                                    </p>
+                                ) : null}
                                 <p className="text-body text-text-primary">
                                     {until(cared.validUntil)}
                                 </p>

@@ -141,7 +141,7 @@ it('refuses at the accept an invitation of a holder who lost the permission to i
 it('keeps the caregiver invitation of an old holder who still manages the dependant, and ends with the managing', function (string $side): void {
     [$group, $old, , $member, $child, $invitee] = hoiFamily();
     [$other] = PeopleFixtures::patient('Rafiq');
-    $send = fn (User $to): array => hoiInvite($old, "/api/v1/profiles/{$child->id}/caregiver-links", $to, ['scopes' => ['bookings'], 'end_preset_days' => 30, 'versions' => ['caregiver_link' => 1]]);
+    $send = fn (User $to): array => hoiInvite($old, "/api/v1/profiles/{$child->id}/caregiver-links", $to, ['scopes' => ['bookings'], 'end_preset_days' => 30, 'versions' => ['caregiver_link' => 2]]);
     [[$first, $firstCode], [$second, $secondCode]] = [$send($invitee), $send($other)];
 
     hoiHandOver($old, $group, $member, $side);

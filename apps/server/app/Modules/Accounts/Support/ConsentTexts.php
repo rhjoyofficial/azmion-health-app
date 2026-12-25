@@ -15,7 +15,7 @@ final class ConsentTexts
     public const array LOCALES = ['bn', 'en'];
 
     /** Every purpose a text may name, in the order the pages show them (the CHECK of consent_documents). */
-    public const array PURPOSES = ['terms', 'privacy', 'recording', 'ai_listening', 'improvement', 'offers', 'consult', 'sharing'];
+    public const array PURPOSES = ['terms', 'privacy', 'recording', 'ai_listening', 'improvement', 'offers', 'consult', 'sharing', 'consult_form'];
 
     /**
      * Every version of the key in both languages, newest first, locked until this transaction ends: one admin at a time

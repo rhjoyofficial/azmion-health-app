@@ -1,6 +1,7 @@
 {
     "admin_nav.home": "হোম",
     "admin_nav.operations": "অপারেশনস",
+    "admin_nav.bookings": "বুকিং",
     "admin_nav.patients": "রোগী",
     "admin_nav.patients_all": "সব রোগী",
     "admin_nav.patients_duplicates": "একই রোগী দুবার কি না",

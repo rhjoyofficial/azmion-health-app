@@ -164,9 +164,10 @@ it('changes nothing in an application that was sent', function (string $status):
     Doctor::query()->whereKey($this->doctor->id)->update(['status' => $status, 'submitted_at' => '2027-01-15 05:00:00+00', 'is_bookable' => false]);
     $id = Speciality::factory()->create()->id;
 
-    ApplyFixtures::send('PUT', '/console/application/profile', wp11a_profile())->assertNotFound();
-    ApplyFixtures::send('PUT', '/console/application/qualifications', ['qualifications' => []])->assertNotFound();
-    ApplyFixtures::send('PUT', '/console/application/specialities', ['specialities' => [$id], 'primary' => $id])->assertNotFound();
+    // Not a bare 404: an old tab ends on the page that says where the application stands (ClosedApplicationTest).
+    foreach (['profile' => wp11a_profile(), 'qualifications' => ['qualifications' => []], 'specialities' => ['specialities' => [$id], 'primary' => $id]] as $part => $data) {
+        expect(wp11a_save($part, $data))->toBe(['form' => ApplyFixtures::words('application_not_open')]);
+    }
     expect(AccessFixtures::audits('doctor.profile_updated'))->toBe([]);
 })->with(['applied', 'under_review', 'approved', 'suspended', 'left']);
 

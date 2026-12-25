@@ -8,6 +8,8 @@ use App\Core\Http\ProblemValidation;
 use App\Models\User;
 use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Doctors\Models\DutyShiftSwapRequest;
+use App\Modules\Doctors\Policies\DutyShiftPolicy;
+use App\Modules\Doctors\Support\DoctorProblem;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -29,7 +31,13 @@ final class SwapDecisionRequest extends FormRequest
         }
         $shift = $this->route('shift');
 
-        return Gate::inspect('manageMembers', [$shift instanceof DutyShift ? $shift : $request->dutyShift, $request]);
+        $answer = Gate::inspect('manageMembers', [$shift instanceof DutyShift ? $shift : $request->dutyShift, $request]);
+        if ($answer->code() === DutyShiftPolicy::OWN_REQUEST) {
+            // A page that is older than the request still has its button: say why, instead of a bare 403.
+            throw new DoctorProblem(DutyShiftPolicy::OWN_REQUEST, 403);
+        }
+
+        return $answer;
     }
 
     /** @return array<string, mixed> */

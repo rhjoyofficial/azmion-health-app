@@ -15,6 +15,7 @@ import {
     profileProps,
     statusProps,
 } from '@/kit/test/doctor-own-fixtures';
+import { expectFitsNarrow, renderNarrow } from '@/kit/test/narrow';
 import ApplicationForm from './application/form';
 import ApplicationStatus from './application/status';
 import DoctorConsent from './consent/doctor';
@@ -117,3 +118,18 @@ describe.each(pages)('%s', (name, element, step) => {
         },
     );
 });
+
+describe.each(['bn', 'en'] as const)(
+    '360 wide with large text, %s',
+    (locale) => {
+        it.each(pages)('%s', async (_name, element, step) => {
+            await renderNarrow(element, { locale });
+
+            if (step) {
+                showStep(step);
+            }
+
+            await expectFitsNarrow();
+        });
+    },
+);

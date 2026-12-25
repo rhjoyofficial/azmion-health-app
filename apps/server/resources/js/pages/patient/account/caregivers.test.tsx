@@ -28,6 +28,7 @@ const props: CaregiversPageProps = {
             person: me,
             caregiverName: 'Karim Uddin',
             scopes: ['bookings', 'consults'],
+            formClosed: false,
             // 18:00 UTC = 00:00 the next day in Dhaka.
             validUntil: '2027-03-01T17:59:59Z',
             acceptedAt: '2026-12-01T06:00:00Z',
@@ -39,6 +40,7 @@ const props: CaregiversPageProps = {
             person: child,
             caregiverName: 'Salma Khatun',
             scopes: [],
+            formClosed: false,
             validUntil: null,
             acceptedAt: '2026-12-05T06:00:00Z',
             url: '/app/caregiver-links/l2',
@@ -61,6 +63,7 @@ const props: CaregiversPageProps = {
             linkId: 'l9',
             person: { personId: 'p9', name: 'Farid Ahmed' },
             scopes: ['vault_all', 'payments'],
+            formClosed: false,
             validUntil: null,
             personUrl: '/app/people/p9',
             removeUrl: '/app/caregiver-links/l9',
@@ -131,6 +134,43 @@ describe.each(looks)('caregivers page, %s, %s', (locale, theme) => {
         renderKit(<Caregivers {...props} />, { locale });
         await user.click(within(row('Karim Uddin')).getByRole('button'));
         await expectNoAxeViolations(screen.getByRole('alertdialog'));
+    });
+});
+
+// plan-WP-08 decision 48: agreed to before the text named the form and the recording. Both sides read why, and what to do.
+describe('a link agreed to on the older text', () => {
+    it('tells the person to end the link and invite again', () => {
+        const [first, second] = props.given;
+        renderKit(
+            <Caregivers
+                {...props}
+                given={[{ ...first!, formClosed: true }, second!]}
+            />,
+        );
+
+        expect(row('Karim Uddin')).toHaveTextContent(
+            'end this link and invite Karim Uddin again',
+        );
+        expect(row('Salma Khatun')).not.toHaveTextContent('end this link');
+    });
+
+    it('tells the caregiver who can open it', () => {
+        renderKit(
+            <Caregivers
+                {...props}
+                caringFor={[{ ...props.caringFor[0]!, formClosed: true }]}
+            />,
+        );
+
+        expect(row('Farid Ahmed')).toHaveTextContent(
+            'Farid Ahmed or their family manager ends this link and invites you again',
+        );
+    });
+
+    it('says nothing of it on a newer link', () => {
+        renderKit(<Caregivers {...props} />);
+
+        expect(screen.queryByText(/stay closed|are closed to you/)).toBeNull();
     });
 });
 

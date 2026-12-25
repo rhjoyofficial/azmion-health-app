@@ -26,6 +26,7 @@ use App\Modules\Foundation\Http\Requests\EnrolRequest;
 use App\Modules\Foundation\Http\Requests\SecondStepRequest;
 use App\Modules\Foundation\SignIn\SignInFlow;
 use App\Modules\Foundation\SignIn\Surface;
+use App\Modules\Foundation\Support\PermissionKeys;
 use App\Modules\Foundation\Support\SecurityOverview;
 use App\Modules\Foundation\Support\TotpService;
 use Illuminate\Http\RedirectResponse;
@@ -48,7 +49,9 @@ final class SecurityController
         $user = self::user($request);
         $base = AuthPages::base($at);
         $devices = $overview->devices($user, self::deviceId($request));
-        $staff = in_array($user->account_kind, ['staff', 'doctor'], true);
+        // An applicant opens this page for the own devices and the own PIN (OwnLogin); the page offers no route that refuses them.
+        $full = $user->can(PermissionKeys::SECURITY_MANAGE_OWN);
+        $staff = $full && in_array($user->account_kind, ['staff', 'doctor'], true);
         $enrol = $request->session()->get('security.totp');
         $codes = $request->session()->get('security.recovery_codes');
         $move = $request->session()->get(self::PHONE_CHANGE);
@@ -75,13 +78,13 @@ final class SecurityController
             ] : null,
             'problem' => AuthPages::problem($request),
             'actions' => [
-                'disableTwoStep' => "{$base}/settings/two-step/disable",
-                'enableTwoStep' => "{$base}/settings/two-step/enable",
-                'enableTwoStepCode' => "{$base}/settings/two-step/code",
+                'disableTwoStep' => $full ? "{$base}/settings/two-step/disable" : null,
+                'enableTwoStep' => $full ? "{$base}/settings/two-step/enable" : null,
+                'enableTwoStepCode' => $full ? "{$base}/settings/two-step/code" : null,
                 'changePin' => "{$base}/settings/pin",
                 'revokeDevice' => array_column(array_map(fn (array $d): array => [$d['id'], "{$base}/settings/devices/{$d['id']}"], $devices), 1, 0),
                 'signOutOthers' => "{$base}/settings/devices/sign-out-others",
-                'startPhoneChange' => "{$base}/settings/phone",
+                'startPhoneChange' => $full ? "{$base}/settings/phone" : null,
                 'totpStart' => $staff ? "{$base}/settings/totp" : null,
                 'totpConfirm' => $staff ? "{$base}/settings/totp/confirm" : null,
                 'recoveryCodes' => $staff ? "{$base}/settings/recovery-codes" : null,

@@ -69,7 +69,7 @@ it('lets nobody in on the word of an inviter who is switched off, and again once
         $answer = ['code' => $code, 'ticks' => ['family_membership' => true], 'versions' => ['family_membership' => 1]];
     } else {
         PeopleFixtures::form('post', "/app/people/{$this->person->id}/caregivers",
-            ['phone' => (string) $guest->phone_enc, 'confirmed' => true, 'scopes' => ['bookings'], 'end_preset_days' => 30, 'versions' => ['caregiver_link' => 1]])->assertSessionHasNoErrors();
+            ['phone' => (string) $guest->phone_enc, 'confirmed' => true, 'scopes' => ['bookings'], 'end_preset_days' => 30, 'versions' => ['caregiver_link' => 2]])->assertSessionHasNoErrors();
         $answer = ['code' => (string) PeopleFixtures::page("/app/people/{$this->person->id}/caregivers/new")[1]['issuedCode']];
     }
     $row = AccountInvitation::query()->sole();

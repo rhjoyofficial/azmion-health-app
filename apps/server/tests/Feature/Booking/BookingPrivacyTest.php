@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Accounts\Models\PrivacyRule;
 use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Booking\Actions\Booking\BookConsult;
+use App\Modules\Booking\Http\Support\BookingParts;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Policies\BookingPolicy;
 use App\Modules\Booking\Support\BookingAccess;
@@ -181,4 +182,47 @@ it('keeps the answers of the form and the ticked signs out of the session when a
     $this->post('/_wp12a_refused', ['answers' => ['q' => 'chest pain'], 'signs' => ['s1'], 'day' => 'x'])->assertSessionHasErrors(['answers', 'signs', 'day']);
 
     expect(session()->getOldInput())->toBe(['day' => 'x']);
+});
+
+it('opens the form and the recording to a caregiver only on the text that says so, and booking, moving and paying on any', function (): void {
+    $old = BookingFixtures::caregiver($this->person, ['bookings', 'payments'], 1);
+    $payer = BookingFixtures::caregiver($this->person, ['payments']);
+    $reader = wp12a_reader();
+    $access = function (): BookingAccess {
+        app()->forgetScopedInstances();
+
+        return app(BookingAccess::class);
+    };
+
+    expect($access()->side($old, $this->person->id))->toBe(PersonBasis::Caregiver)
+        ->and($access()->openAsSide($old, $this->booking->id)->id)->toBe($this->booking->id)
+        ->and($access()->openAsPayer($old, $this->booking->id)->id)->toBe($this->booking->id)
+        ->and($access()->opensForm($old, $this->person->id))->toBeFalse()
+        // They see the booking anyway, so they hear why and what to do, not a bare 404.
+        ->and(fn () => $access()->formSide($old, $this->person->id))->toThrow(BookingProblem::class, 'form_not_agreed')
+        ->and(fn () => $access()->openAsFormSide($old, $this->booking->id))->toThrow(BookingProblem::class, 'form_not_agreed')
+        ->and(fn () => $access()->openAsFormSide($old, (string) Str::uuid7()))->toThrow(NotFoundHttpException::class)
+        ->and($access()->opensForm($reader, $this->person->id))->toBeFalse()
+        ->and(fn () => $access()->formSide($reader, $this->person->id))->toThrow(NotFoundHttpException::class)
+        // The text alone opens nothing: the scope is asked as before.
+        ->and($access()->opensForm($payer, $this->person->id))->toBeFalse()
+        ->and($access()->formSide($this->caregiver, $this->person->id))->toBe(PersonBasis::Caregiver)
+        ->and($access()->openAsFormSide($this->caregiver, $this->booking->id)->id)->toBe($this->booking->id)
+        ->and($access()->formSide($this->user, $this->person->id))->toBe(PersonBasis::Own);
+
+    wp12a_hide($this->booking, $this->caregiver);
+    expect(fn () => $access()->openAsFormSide($this->caregiver, $this->booking->id))->toThrow(NotFoundHttpException::class);
+});
+
+it('says to an old caregiver why the form is closed, and names only who can read it', function (): void {
+    $old = BookingFixtures::caregiver($this->person, ['bookings'], 1);
+    DB::table('persons')->where('user_id', $old->id)->update(['display_name' => 'Old Helper']);
+    app()->setLocale('en');
+    app()->forgetScopedInstances();
+    $parts = app(BookingParts::class);
+
+    expect($parts->formClosed($old, $this->person->id))->toContain('invite you again')
+        ->and($parts->formClosed($this->caregiver, $this->person->id))->toBeNull()
+        ->and($parts->formClosed($this->user, $this->person->id))->toBeNull()
+        ->and($parts->readers($this->user, $this->booking)['names'])->toBe(['Karim Uddin']);
 });

@@ -9,6 +9,8 @@ import { FeeTable } from '@/kit/fees/fee-table';
 import { FEE_KINDS, FEE_MODES, useFeeWords } from '@/kit/fees/fee-words';
 import { OfferAnswer, openStep } from '@/kit/fees/offer-answer';
 import { OfferThreads } from '@/kit/fees/offer-threads';
+import { useKeptRefusal } from '@/kit/fees/use-kept-refusal';
+import { Alert } from '@/kit/feedback/alert';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard, useAdminRun } from '@/kit/layouts/admin-page';
 import type { DoctorTabProps } from './registry';
@@ -21,6 +23,7 @@ export default function FeesTab({ data, page }: DoctorTabProps<'fees'>) {
     const [setting, setSetting] = useState<string | null>(null);
     const [isOffering, setOffering] = useState(false);
     const open = openStep(threads);
+    const offers = useKeptRefusal(run, open?.id ?? null);
     const chosen = specialities.find((item) => item.id === setting);
 
     return (
@@ -88,9 +91,13 @@ export default function FeesTab({ data, page }: DoctorTabProps<'fees'>) {
                     ) : null
                 }
             >
+                {offers.words === null ? null : (
+                    <Alert tone="danger" title={offers.words} announce />
+                )}
                 <OfferThreads threads={threads} reader="admin">
                     {open === null ? null : (
                         <OfferAnswer
+                            key={open.id}
                             reader="admin"
                             open={open}
                             answerUrl={actions.answerOffer?.url ?? null}
@@ -102,7 +109,7 @@ export default function FeesTab({ data, page }: DoctorTabProps<'fees'>) {
                             }
                             bounds={bounds}
                             days={startDays}
-                            run={run}
+                            run={offers.run}
                         />
                     )}
                 </OfferThreads>
@@ -146,7 +153,7 @@ export default function FeesTab({ data, page }: DoctorTabProps<'fees'>) {
                     }}
                     asksReason
                     url={actions.makeOffer.url}
-                    run={run}
+                    run={offers.run}
                     onClose={() => setOffering(false)}
                 />
             ) : null}

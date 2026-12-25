@@ -80,6 +80,15 @@ export function AuditTrail({
         return JSON.stringify(value);
     };
 
+    // An audit row may hold a value that stayed as it was; the list says what changed.
+    const rows = list.rows.map((entry) => ({
+        ...entry,
+        changes: entry.changes.filter(
+            ({ kind, before, after }) =>
+                kind === 'hidden' || valueText(before) !== valueText(after),
+        ),
+    }));
+
     let body;
 
     if (data === null) {
@@ -105,7 +114,7 @@ export function AuditTrail({
         body = (
             <>
                 <ol aria-label={heading} className="flex flex-col">
-                    {list.rows.map((entry, index) => (
+                    {rows.map((entry, index) => (
                         <li
                             key={entry.id}
                             data-action={entry.action}
@@ -123,7 +132,7 @@ export function AuditTrail({
                                             : 'bg-border-strong',
                                     )}
                                 />
-                                {index === list.rows.length - 1 ? null : (
+                                {index === rows.length - 1 ? null : (
                                     <span className="absolute top-5 bottom-0 w-px bg-border-default" />
                                 )}
                             </span>

@@ -13,6 +13,7 @@ import {
     FileText,
     House,
     ShieldCheck,
+    Stethoscope,
     TimerReset,
     UserRound,
 } from 'lucide-react';
@@ -145,6 +146,19 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: House,
             href: '/app',
         },
+        // WP-12: both addresses send on to the person who is picked.
+        {
+            key: 'book',
+            labelKey: 'nav.patient.book',
+            icon: Stethoscope,
+            href: '/app/book',
+        },
+        {
+            key: 'bookings',
+            labelKey: 'nav.patient.consults',
+            icon: CalendarDays,
+            href: '/app/bookings',
+        },
         // WP-08: the Account area (WB-27: profile, family, caregivers, sharing, consents, data rights).
         {
             key: 'account',
@@ -166,13 +180,21 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: House,
             href: '/console',
         },
-        // WP-11: every doctor sees it until the console menu of WP-19 asks for a key; a doctor
-        // without a duty role gets the 404 of the page.
+        // WP-11: the key of the duty roles. The page is a 404 to an applicant and to a doctor without one.
         {
             key: 'shifts',
             labelKey: 'roster.my.title',
             icon: CalendarClock,
             href: '/console/shifts',
+            permission: 'doctors.duty_status.set_own',
+        },
+        // WP-12: the own booked consults of a doctor.
+        {
+            key: 'bookings',
+            labelKey: 'nav.console.consults',
+            icon: Stethoscope,
+            href: '/console/bookings',
+            permission: 'booking.intake.read',
         },
         {
             // No key: an applicant has no role, and the page answers 404 to a login without an application.
@@ -240,6 +262,8 @@ export function AuthWorkArea({
     title: string;
     activeKey:
         | 'home'
+        | 'book'
+        | 'bookings'
         | 'account'
         | 'shifts'
         | 'application'

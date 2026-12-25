@@ -232,6 +232,7 @@ const link = {
     linkId: 'l1',
     caregiverName: 'Karim Uddin',
     scopes: ['bookings' as const],
+    formClosed: false,
     validUntil: null,
     acceptedAt: '2026-12-01T06:00:00Z',
 };

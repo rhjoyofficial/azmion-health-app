@@ -21,4 +21,10 @@ final class VoiceNotesController
     {
         self::notBuiltYet();
     }
+
+    /** The sound itself, for the app: the token is the key, and the access is asked again at every play. */
+    public function sound(): Response
+    {
+        self::notBuiltYet();
+    }
 }
