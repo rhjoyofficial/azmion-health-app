@@ -682,6 +682,7 @@ Commands are run from the group's worktree, PHP only in Docker (repo CLAUDE.md):
 - The trend chart (FR-VLT-07 as a picture): needs a chart library by CR; **WP-26** decides at the trace check or Joy cuts it.
 - Offline cache, the `since` sync, the app screens PA-53 to PA-59, PA-71 to PA-74, native PDF pages: **WP-31**. Doctor app DA-13, DA-14, DA-35 and the push `critical_value_alert`: **WP-33**, **WP-34**.
 - A real SMS gateway: the provider work package of the Notifier; on the launch gate list here.
+- **Open: a write without an answer on the pages outside the signed-in frame.** The note of `kit/feedback/failed-writes.ts` lives in the signed-in frame. The page of the freeze link says it itself. Still silent after a dead line (the button is free again, no words): sign-in and its second step (`kit/auth/code-step.tsx`, `two-step-panel.tsx`), setting up the authenticator (`admin/auth/enrol`), sign-up and its consent, a new consent, a forgotten PIN, a lost number, keeping the account (`patient/auth/*`), and the objection to a new number (`website/number-move-object`). No WP owns it yet; the objection comes first, because silence costs most there.
 - A site-wide Content-Security-Policy: **WP-25**, as a GATE item of the D2 pre-launch list (no launch without it), with the needs of pdf.js written in decision 7.
 
 ## Interfaces
