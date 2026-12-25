@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Booking\Http\Support;
 
 use App\Core\Http\ETag;
+use App\Core\Http\PublicUrl;
 use App\Models\User;
 use App\Modules\Booking\Actions\Intake\OpenForm;
 use App\Modules\Booking\Actions\Intake\ReadIntake;
@@ -70,7 +71,7 @@ final class IntakeAnswer
     {
         return [
             'id' => $note['id'],
-            'url' => route('api.bookings.voice-notes.sound', ['booking' => $booking->id, 'note' => $note['id']]),
+            'url' => PublicUrl::to("/api/v1/bookings/{$booking->id}/voice-notes/{$note['id']}/sound"),
             'seconds' => $note['seconds'],
             'recorded_at' => $note['recordedAt'],
         ];
