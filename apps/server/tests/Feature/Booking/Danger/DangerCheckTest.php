@@ -73,6 +73,7 @@ describe('the first page', function (): void {
             ->and($props['actingFor'])->toBeNull()
             ->and($props['profileUrl'])->toBe('/app/account')
             ->and($props['consentUrl'])->toBeNull()
+            ->and($props['consentWaits'])->toBeNull()
             ->and($props['clearUntil'])->toBeNull()
             ->and($props['checkUrl'])->toBe("/app/people/{$this->person->id}/danger-checks")
             ->and($props['nextUrl'])->toBe("{$this->start}/doctors/{$doctor}")
@@ -151,6 +152,18 @@ describe('the first page', function (): void {
         expect($props['consentUrl'])->toBe("/app/people/{$child->id}/consents/renew")
             ->and($props['profileUrl'])->toBe("/app/people/{$child->id}")
             ->and($props['actingFor'])->toBe($child->display_name);
+    });
+
+    it('tells a caregiver that terms wait, and gives the link only to somebody who may agree to them', function (): void {
+        FlowsFixtures::consent($this->user, $this->person->id, 'withdrawn');
+        $own = wp12a_a_start();
+        PeopleFixtures::web(BookingFixtures::caregiver($this->person, ['bookings', 'act_for', 'profile']));
+        $props = wp12a_a_start();
+
+        expect($own['consentUrl'])->toBe("/app/people/{$this->person->id}/consents/renew")->and($own['consentWaits'])->toBeNull()
+            ->and($props['consentUrl'])->toBeNull()
+            ->and($props['consentWaits'])->toBe(__('booking.consent_waits'))->not->toBe('booking.consent_waits')
+            ->and(BookingPagesContract::mismatchesFor('patient/booking/start', $props))->toBe([]);
     });
 
     it('gives a caregiver without the right to act no hospitals and no profile: they would tell where the person lives', function (array $scopes, bool $sees, bool $edits): void {

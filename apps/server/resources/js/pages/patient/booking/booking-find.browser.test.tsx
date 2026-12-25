@@ -89,6 +89,7 @@ const start: BookingStartPage = {
     outsideText: null,
     profileUrl: '/app/people/p1',
     consentUrl: null,
+    consentWaits: null,
     dangerList: {
         version: 'v1',
         signs: [

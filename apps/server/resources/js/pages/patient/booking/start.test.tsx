@@ -23,6 +23,7 @@ const page: BookingStartPage = {
     outsideText: null,
     profileUrl: '/app/account',
     consentUrl: null,
+    consentWaits: null,
     dangerList: {
         version: 'list-1',
         signs: [
@@ -293,6 +294,21 @@ describe('what stands in the way of a booking', () => {
             screen.getByRole('link', { name: t('start.to_terms') }),
         ).toHaveAttribute('href', '/app/consents/renew');
         expect(screen.getByText(t('start.not_open_title'))).toBeVisible();
+    });
+
+    it('tells a caregiver who may not agree to the terms who can, and gives no button that would refuse them', () => {
+        show({
+            consentWaits: 'Only the person or the family manager can agree.',
+        });
+
+        expect(
+            screen.getByText(
+                'Only the person or the family manager can agree.',
+            ),
+        ).toBeVisible();
+        expect(
+            screen.queryByRole('link', { name: t('start.to_terms') }),
+        ).toBeNull();
     });
 
     it('says for whom this is, from the page and never from the picked person', () => {
