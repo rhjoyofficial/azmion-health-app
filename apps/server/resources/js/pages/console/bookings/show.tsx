@@ -1,17 +1,15 @@
 // One patient of the doctor, with what they wrote and said before the consult (plan-WP-12 decisions 6,
 // 24 and 27). HEALTH DATA: nothing of it goes into the title, an address or a notice. The recording is
-// fetched only when the doctor presses play, because every play is written down; it is not offered as a file.
+// fetched only when the doctor presses "Listen", because every fetch is written down; it is not offered as a file.
 import { Head, Link, router } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
-import { useState } from 'react';
-import { Button } from '@/kit/actions/button';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { Badge } from '@/kit/display/badge';
-import { Alert } from '@/kit/feedback/alert';
 import { applyDigits } from '@/kit/i18n/format';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard } from '@/kit/layouts/admin-page';
+import { VoicePlayer } from '@/kit/media/voice-player';
 import type {
     ConsoleBookingPage,
     IntakeAnswer,
@@ -86,7 +84,7 @@ export default function ConsoleBooking({
                             {t('booking_office.own.voice_empty')}
                         </p>
                     ) : (
-                        <Recording key={voice.url} voice={voice} />
+                        <Recording voice={voice} />
                     )}
                 </AdminCard>
             </div>
@@ -134,8 +132,6 @@ function Answers({
 function Recording({ voice }: { voice: VoiceNote }) {
     const { t, digits } = useI18n();
     const format = useFormat();
-    const [failed, setFailed] = useState(false);
-    const [loading, setLoading] = useState(false);
     const length = applyDigits(
         `${Math.floor(voice.seconds / 60)}:${String(voice.seconds % 60).padStart(2, '0')}`,
         digits,
@@ -149,39 +145,27 @@ function Recording({ voice }: { voice: VoiceNote }) {
                     at: format.dateTime(voice.recordedAt),
                 })}
             </p>
-            {failed ? (
-                <Alert
-                    tone="danger"
-                    title={t('booking_office.own.voice_failed')}
-                    announce
-                >
-                    <Button
-                        variant="secondary"
-                        loading={loading}
-                        onClick={() =>
-                            router.reload({
-                                only: ['voice'],
-                                onStart: () => setLoading(true),
-                                onFinish: () => setLoading(false),
-                            })
-                        }
-                    >
-                        {t('booking_office.own.voice_again')}
-                    </Button>
-                </Alert>
-            ) : (
-                // A voice note has no captions: nobody writes down what a patient said.
-                // oxlint-disable-next-line jsx-a11y/media-has-caption
-                <audio
-                    controls
-                    preload="none"
-                    controlsList="nodownload"
-                    src={voice.url}
-                    aria-label={t('booking_office.own.voice_play')}
-                    className="w-full"
-                    onError={() => setFailed(true)}
-                />
-            )}
+            <VoicePlayer
+                url={voice.url}
+                recordedAt={voice.recordedAt}
+                label={t('booking_office.own.voice_play')}
+                renew={freshUrl}
+            />
         </div>
     );
+}
+
+/** The address of the recording as the server gives it now, or null: the login ended, or the booking is no longer theirs. */
+function freshUrl(): Promise<string | null> {
+    return new Promise((resolve) => {
+        router.reload({
+            only: ['voice'],
+            onSuccess: (page) =>
+                resolve((page.props.voice as VoiceNote | null)?.url ?? null),
+            onNetworkError: () => false,
+            onHttpException: () => false,
+            // After onSuccess this changes nothing.
+            onFinish: () => resolve(null),
+        });
+    });
 }

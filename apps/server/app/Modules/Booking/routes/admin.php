@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Booking\Http\Controllers\Admin\OfficeBookingController;
+use App\Modules\Booking\Http\Middleware\LimitOfficeSearch;
 use App\Modules\Booking\Support\BookingPermissions;
 use Illuminate\Support\Facades\Route;
 
@@ -10,7 +11,7 @@ use Illuminate\Support\Facades\Route;
 // needs both keys: patients hold the one for their own bookings, and finance reads the list but cancels nothing.
 Route::prefix('admin')->middleware(['auth', 'device-session', 'surface:admin', 'idle', 'auth-page', 'can:'.BookingPermissions::READ_OFFICE, 'throttle:api'])
     ->name('admin.bookings.')->whereUuid('booking')->group(function (): void {
-        Route::get('bookings', [OfficeBookingController::class, 'index'])->name('index');
+        Route::get('bookings', [OfficeBookingController::class, 'index'])->middleware(LimitOfficeSearch::class)->name('index');
         Route::get('bookings/{booking}', [OfficeBookingController::class, 'show'])->name('show');
         Route::post('bookings/{booking}/cancel', [OfficeBookingController::class, 'cancel'])->middleware('can:'.BookingPermissions::CHANGE)->name('cancel');
         Route::post('bookings/{booking}/called', [OfficeBookingController::class, 'called'])->middleware('can:'.BookingPermissions::CHANGE)->name('called');

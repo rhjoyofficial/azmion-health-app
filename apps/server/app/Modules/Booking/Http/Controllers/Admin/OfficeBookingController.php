@@ -13,6 +13,7 @@ use App\Modules\Booking\Actions\Office\NoteCall;
 use App\Modules\Booking\Actions\Office\ShowOfficeBooking;
 use App\Modules\Booking\Http\Requests\OfficeCancelRequest;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\Booking\Support\BookingProblem;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -44,7 +45,13 @@ final class OfficeBookingController
     {
         $id = self::changeable($booking);
         // Asked from the container, not as a parameter: until group B's class stands here, a test puts a stand-in.
-        app(CancelBooking::class)->handle($id, $request->by(self::staff($request)));
+        try {
+            app(CancelBooking::class)->handle($id, $request->by(self::staff($request)));
+        } catch (BookingProblem $problem) {
+            // The words of this code speak to the patient ("you get back"); the office reads about the patient.
+            throw $problem->problem !== 'share_changed' ? $problem : new BookingProblem($problem->problem, $problem->status, $problem->field,
+                $problem->facts, Words::get('booking_office.share_changed'));
+        }
 
         return self::back($id, 'cancelled');
     }
