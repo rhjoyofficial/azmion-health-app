@@ -32,9 +32,10 @@ it('leaves no place, phone, time, name or chapter in a version or a cover', func
     $film = (string) file_get_contents(getenv('FILM_CUTTER_FILMS').'/good.mp4');
     $marks = ['+23.0-090.0', 'SECRET-PHONE', 'SECRET-TITLE', 'SECRET-HANDLER', 'SECRET-CHAPTER', 'creation_time'];
     foreach ($marks as $mark) {
-        // The film really holds it, or this test proves nothing. The time is a number in the index and no text.
-        expect(str_contains($film, $mark))->toBe($mark !== 'creation_time', $mark);
+        // The film really holds it, or this test proves nothing.
+        expect(str_contains($film, $mark))->toBeTrue($mark);
     }
+    // The time stands there twice: as a word, and as a number in the index.
     $made = pack('N', CarbonImmutable::parse('2026-12-01T10:20:30Z')->getTimestamp() + 2_082_844_800);
     expect($film)->toContain($made);
 

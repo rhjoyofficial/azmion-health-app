@@ -137,6 +137,8 @@ it('refuses what we do not take, each with its reason', function (string $name, 
 ]);
 
 it('refuses a film that is longer than the setting, before it is cut', function (): void {
+    // At the real time: a change of the time of boot() would not be in force yet when filmCutterWait() goes back to it.
+    $this->clock->set(CarbonImmutable::createFromTimestampUTC((int) exec('date +%s')));
     SignUpFixtures::setting('videos.max_minutes', 1);
 
     expect(filmCutterRun('hard-30-60.mp4')->status)->toBe('ready');
