@@ -392,6 +392,115 @@ describe('sending', () => {
         }
     });
 
+    describe('the ticks count for one film and one wording', () => {
+        const promises = () =>
+            pages.ready.submit!.promises.map(({ text }) =>
+                screen.getByRole('checkbox', { name: text }),
+            );
+        const expectEmpty = () => {
+            for (const box of promises()) {
+                expect(box).not.toBeChecked();
+            }
+        };
+        const ticked = async () => {
+            const page = renderKit(<EditVideo {...pages.ready} />);
+            await tickAll();
+
+            for (const box of promises()) {
+                expect(box).toBeChecked();
+            }
+
+            return page;
+        };
+
+        it('another film begins with empty ticks, also when this page did not see the old one go', async () => {
+            const { rerender } = await ticked();
+            rerender(
+                <EditVideo
+                    {...pages.ready}
+                    preview={{
+                        ...pages.ready.preview!,
+                        bytes: { standard: 5_000_001, lowData: 2_000_001 },
+                    }}
+                />,
+            );
+
+            expectEmpty();
+        });
+
+        it('so does another length', async () => {
+            const { rerender } = await ticked();
+            rerender(
+                <EditVideo
+                    {...pages.ready}
+                    film={{ ...pages.ready.film, seconds: 59 }}
+                />,
+            );
+
+            expectEmpty();
+        });
+
+        it('a film that failed in between leaves no tick', async () => {
+            const { rerender } = await ticked();
+            rerender(<EditVideo {...pages.failed} />);
+            rerender(<EditVideo {...pages.ready} />);
+
+            expectEmpty();
+        });
+
+        it('new words begin with empty ticks', async () => {
+            const { rerender } = await ticked();
+            rerender(
+                <EditVideo
+                    {...pages.ready}
+                    submit={{
+                        ...pages.ready.submit!,
+                        wordingVersion: '2027-02-1',
+                    }}
+                />,
+            );
+
+            expectEmpty();
+        });
+
+        it('coming back with Back begins with empty ticks, also when the browser kept the whole page', async () => {
+            const { unmount } = await ticked();
+            act(() => {
+                window.dispatchEvent(
+                    Object.assign(new Event('pageshow'), { persisted: true }),
+                );
+            });
+            expectEmpty();
+
+            unmount();
+            renderKit(<EditVideo {...pages.ready} />);
+            expectEmpty();
+        });
+
+        it.each([
+            ['a refusal', () => heard().onError({ form: 'Not now.' })],
+            ['no answer', () => heard().onNetworkError({} as never)],
+        ])('every send begins with empty ticks: %s', async (_name, answer) => {
+            await ticked();
+            await userEvent.click(button('console_videos.send_button'));
+            act(() => {
+                answer();
+                heard().onFinish({} as never);
+            });
+
+            expectEmpty();
+        });
+
+        it('saved text keeps the ticks: it is the same film and the same words', async () => {
+            const { rerender } = await ticked();
+            rerender(<EditVideo {...pages.ready} version={'W/"new"'} />);
+
+            for (const box of promises()) {
+                expect(box).toBeChecked();
+            }
+        });
+    });
+
     it('says that it may be checked first, whether or not approval is on, and never why', () => {
         const { rerender } = renderKit(<EditVideo {...pages.ready} />);
         expect(

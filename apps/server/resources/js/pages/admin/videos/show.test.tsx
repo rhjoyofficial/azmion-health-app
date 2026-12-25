@@ -25,21 +25,31 @@ import type { LibraryVideoPageProps } from '@/types/admin-videos';
 import ShowVideo from './show';
 
 const field = vi.hoisted(() => ({
+    mounts: 0,
     props: undefined as FilmUploadProps | undefined,
 }));
 
-vi.mock('@/kit/media/film-upload', () => ({
-    FilmUpload: (props: FilmUploadProps) => {
-        field.props = props;
+vi.mock('@/kit/media/film-upload', async () => {
+    const { useEffect } = await import('react');
 
-        return <p>upload field</p>;
-    },
-}));
+    return {
+        FilmUpload: (props: FilmUploadProps) => {
+            field.props = props;
+            useEffect(() => {
+                field.mounts += 1;
+            }, []);
+
+            return <p>upload field</p>;
+        },
+    };
+});
 
 // oxlint-disable-next-line typescript/unbound-method
 const post = vi.mocked(router.post);
 // oxlint-disable-next-line typescript/unbound-method
 const visit = vi.mocked(router.visit);
+// oxlint-disable-next-line typescript/unbound-method
+const reload = vi.mocked(router.reload);
 const word = (key: string, values = {}) => w('en', key, values);
 const main = () => within(screen.getByRole('main'));
 const press = (key: string) =>
@@ -111,6 +121,7 @@ const readers: [string, LibraryVideoPageProps][] = [
 
 beforeEach(() => {
     vi.clearAllMocks();
+    field.mounts = 0;
     field.props = undefined;
     setAdminPage('/admin/videos/x');
 });
@@ -278,6 +289,150 @@ describe('a company video', () => {
         );
         await press('admin_videos.publish_again');
         expect(post.mock.calls[1]![0]).toBe('/admin/videos/x/publish-again');
+    });
+});
+
+describe('the three statements count for one film and one wording', () => {
+    const items = draft.actions.promises!.items;
+    const none = { rights: false, people: false, general: false };
+    const all = { rights: true, people: true, general: true };
+    const at = (
+        state: Parameters<typeof film>[0],
+        actions: Partial<LibraryVideoPageProps['actions']> = {},
+    ): LibraryVideoPageProps => ({
+        ...draft,
+        film: film(state),
+        actions: { ...draft.actions, ...actions },
+    });
+    const ticked = async (props: LibraryVideoPageProps) => {
+        const page = renderKit(<ShowVideo {...props} />);
+
+        for (const { text } of items) {
+            await userEvent.click(screen.getByRole('checkbox', { name: text }));
+        }
+        expect(field.props!.promises!.given).toEqual(all);
+
+        return page;
+    };
+    const expectEmpty = () => {
+        expect(field.props!.promises!.given).toEqual(none);
+
+        for (const { text } of items) {
+            expect(
+                screen.getByRole('checkbox', { name: text }),
+            ).not.toBeChecked();
+        }
+    };
+
+    it('another film begins with empty ticks', async () => {
+        const anotherFilm = '/admin/videos/x/another-film';
+        const { rerender } = await ticked(at('none'));
+        rerender(<ShowVideo {...at('uploading', { anotherFilm })} />);
+        await press('videos_common.form.another');
+        await pressIn('videos_common.form.another_confirm');
+        expect(post.mock.calls[0]![0]).toBe(anotherFilm);
+        rerender(<ShowVideo {...at('none')} />);
+
+        expectEmpty();
+    });
+
+    it('a film that failed leaves no tick for the next one', async () => {
+        const { rerender } = await ticked(at('none'));
+        rerender(<ShowVideo {...at('failed')} />);
+
+        expectEmpty();
+    });
+
+    it('nor does a film that failed before this page saw it on its way', async () => {
+        await ticked(at('failed'));
+        act(() => field.props!.onWhole());
+
+        expectEmpty();
+    });
+
+    it('new words begin with empty ticks', async () => {
+        const { rerender } = await ticked(at('none'));
+        rerender(
+            <ShowVideo
+                {...at('none', {
+                    promises: { wordingVersion: '2027-02-1', items },
+                })}
+            />,
+        );
+
+        expectEmpty();
+        expect(field.props!.promises!.wordingVersion).toBe('2027-02-1');
+    });
+
+    it('coming back with Back begins with empty ticks, also when the browser kept the whole page', async () => {
+        const { unmount } = await ticked(at('none'));
+        act(() => {
+            window.dispatchEvent(
+                Object.assign(new Event('pageshow'), { persisted: true }),
+            );
+        });
+        expectEmpty();
+
+        unmount();
+        renderKit(<ShowVideo {...at('none')} />);
+        expectEmpty();
+    });
+
+    it('an upload that ended elsewhere is forgotten by the field too', async () => {
+        const { rerender } = renderKit(<ShowVideo {...at('uploading')} />);
+        const before = field.mounts;
+        rerender(<ShowVideo {...at('none')} />);
+
+        expect(field.mounts).toBe(before + 1);
+        expectEmpty();
+    });
+
+    it('an upload that must be promised again shows the empty ticks, and the page comes fresh', async () => {
+        renderKit(<ShowVideo {...at('uploading')} />);
+        const [first] = items;
+        expect(
+            screen.queryByRole('checkbox', { name: first!.text }),
+        ).toBeNull();
+        act(() => field.props!.onPromisesNeeded!());
+
+        expectEmpty();
+        expect(reload).toHaveBeenCalledTimes(1);
+        // What is given then stays given while the page comes.
+        await userEvent.click(
+            screen.getByRole('checkbox', { name: first!.text }),
+        );
+        expect(field.props!.promises!.given).toEqual({ ...none, rights: true });
+    });
+
+    it('a field that says itself why it stopped stays, with its words, when the fresh page comes', () => {
+        const { rerender } = renderKit(<ShowVideo {...at('uploading')} />);
+        act(() => field.props!.onPromisesNeeded!());
+        rerender(<ShowVideo {...at('none')} />);
+
+        expect(field.mounts).toBe(1);
+        expectEmpty();
+    });
+
+    it('an upload that is open without a byte asks for the ticks', () => {
+        renderKit(
+            <ShowVideo
+                {...at('uploading')}
+                film={{
+                    ...film('uploading'),
+                    uploaded: { ...film('uploading').uploaded!, bytes: 0 },
+                }}
+            />,
+        );
+
+        expectEmpty();
+    });
+
+    it('saved text keeps the ticks: it is the same film and the same words', async () => {
+        const { rerender } = await ticked(at('none'));
+        rerender(<ShowVideo {...at('none')} version={'W/"new"'} />);
+
+        expect(field.props!.promises!.given).toEqual(all);
+        expect(field.mounts).toBe(1);
     });
 });
 
