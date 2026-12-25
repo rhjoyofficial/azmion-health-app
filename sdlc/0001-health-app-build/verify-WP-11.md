@@ -35,7 +35,7 @@
 | The roster week, 63 shifts of five doctors | the same two logs: p95 128 to 150 ms | measured, the plan has no budget for it |
 | A PDF of 100,000 pages | the lead's measure, three times the same, no log named: 1.7 s to check, 2.2 s to count | told by the lead |
 | Look-up by phone number, unlock, help for a forgotten PIN | merged into `wp/11-r4-join`; in the whole suite of 25 Dec; tried by hand in `verify-W11-WALK3.md` (unlock by another admin, PIN of an applicant) | proven |
-| Browser walk over all groups | `verify-W11-WALK.md`, `verify-W11-WALK3.md` on e7e3b945: from the first code to the approved swap, no 5xx, both failures of the first walk pass | walked; P1, P2 and the word of L6 repaired on `wp/11-r5-walk`, P3 to P7 below |
+| Browser walk over all groups | `verify-W11-WALK.md`, `verify-W11-WALK3.md` on e7e3b945: from the first code to the approved swap, no 5xx, both failures of the first walk pass | walked; P1, P2 and the word of L6 repaired and joined, P3 to P7 below |
 | Screens beside the Figma frames | given out by the lead | open |
 | Bangla by a native reader | needs a person | open |
 | Full gate and CI | needs the pull request | open |
@@ -65,7 +65,20 @@ Run by the lead in parts at the same time, logs in `out/f11/`.
 |---|---|---|
 | `AdminNavTest`, "points every item at a page" | The page of the own security asks `own_login.pin` since N13; the test read only the plain key. No applicant gets into the panel (`ApplicantReachTest`). | the test reads the ability by its key (d54b5053) |
 | `LockedDoctorNotListedTest`, the index | Two doctors in the table: PostgreSQL may take any index. | 2,000 doctors in the test (d54b5053) |
-| `page-weight.browser.test.tsx`, 711,665 of 680,000 bytes | Every page loaded the words of all areas, and the test weighed the developer version of React. | words by area, taken over from WP-10 (`wp/11-r5-words`); the ceiling is unchanged |
+| `page-weight.browser.test.tsx`, 711,665 of 680,000 bytes | Every page loaded the words of all areas, and the test weighed the developer version of React. | words by area, taken over from WP-10 and joined: 571,866 bytes; the ceiling is unchanged |
+
+### Again after the three last joins, 25 Dec 2026
+
+On c87ec7f3 (repairs of the walk, words by area), logs in `out/f11b/`. The PHP classes changed since e7e3b945 are the two tests above and `AdminNavRules`; so the PHP run is a choice, not the whole suite.
+
+| Part | Result |
+|---|---|
+| Build, types, lint, format, Larastan, Pint | clean |
+| PHP: Ui, Admin, Directory, Apply, Architecture | 1,124 passed |
+| Unit tests of the pages, all 291 files | 3,403 passed |
+| Browser tests, all 36 files | 1,124 passed |
+
+Four browser tests were red first: a test in the folder of the patient opened a staff page and now gets the words of the patient only. The four stand beside the staff page now (9bdc8604), unchanged in what they ask. One part of the browser tests broke because two runs wrote the same build folder; it ran again alone.
 
 ### Found by the last walk and left
 
