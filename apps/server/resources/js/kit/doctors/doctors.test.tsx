@@ -136,6 +136,28 @@ describe('who a doctor is', () => {
 });
 
 describe('the documents of a doctor', () => {
+    it.each([
+        ['en', 1, 'PDF, 1 page'],
+        ['en', 2, 'PDF, 2 pages'],
+        ['bn', 1, 'পিডিএফ, 1 পাতা'],
+        ['bn', 2, 'পিডিএফ, 2 পাতা'],
+    ] as const)(
+        'counts the pages of a PDF in words: %s, %i',
+        (locale, pageCount, words) => {
+            renderKit(
+                <CredentialRow
+                    credential={sampleCredential({
+                        files: [sampleFile({ pageCount })],
+                    })}
+                    onRenew={renew}
+                />,
+                { locale, digits: 'latin' },
+            );
+
+            expect(screen.getByText(words)).toBeInTheDocument();
+        },
+    );
+
     it('opens nothing by itself: a file is asked for by a press, and there is no link, frame or new tab', async () => {
         const { container } = renderKit(
             <CredentialRow

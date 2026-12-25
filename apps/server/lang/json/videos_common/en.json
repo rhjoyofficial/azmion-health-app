@@ -63,7 +63,18 @@
     "videos_common.gone.person_shown": "The film was removed, because a person is shown who may not be shown.",
     "videos_common.gone.unused": "The film was removed, because the video was not used for a long time.",
     "videos_common.person_shown": "A person is shown who may not be shown. The film is removed at once and for good.",
-    "videos_common.doctor_reads": "The doctor reads this. Name nobody.",
+    "videos_common.doctor_reads": "The doctor reads this. Do not write that somebody complained, and name nobody.",
     "videos_common.may_be_checked": "It may be checked first.",
-    "videos_common.person_shown_done": "Nobody can play the film any more. Its files are being removed."
+    "videos_common.person_shown_done": "Nobody can play the film any more. Its files are being removed.",
+    "videos_common.problem.picture_unreadable": "This picture cannot be used. Choose a JPEG or PNG picture.",
+    "videos_common.upload.choose": "Choose a film",
+    "videos_common.upload.choose_same": "Choose the same film again",
+    "videos_common.upload.hint": "MP4 or MOV, up to {mb} MB and {minutes} minutes.",
+    "videos_common.upload.go_on": "{done} of {total} is here already. Choose the same film again and only the rest is sent. You have time until {until}.",
+    "videos_common.upload.keep_open": "Keep this page open until the whole film has arrived.",
+    "videos_common.upload.checking": "We are looking at what is here already.",
+    "videos_common.upload.no_line": "No connection. It goes on by itself when the internet is back.",
+    "videos_common.upload.signed_out": "You are signed out. Sign in again and choose the same film: only the rest is sent.",
+    "videos_common.tried_again_done": "The film waits to be prepared again.",
+    "videos_common.given_up_done": "The work on this film was stopped."
 }

@@ -1,6 +1,6 @@
 // The pages of a deletion (plan-WP-08 decisions 33 and 51, CR-28) in a real browser: they fit a
 // 360 px phone in Bangla with large text and in English, pass axe with real colours, and on the
-// keep page "Keep my account" is the biggest button.
+// keep page "Keep my account" is the biggest button. The page of the staff: admin/data-rights/switched-off.browser.test.tsx.
 import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vite-plus/test';
 import { page } from 'vite-plus/test/browser/context';
@@ -11,18 +11,15 @@ import {
     familyProps,
     noRows,
 } from '@/kit/test/account-pages';
-import { correctionRequest } from '@/kit/test/accounts-admin';
 import { renderKitPage } from '@/kit/test/browser-pages';
 import { expectNoAxeViolationsAll } from '@/kit/test/browser-setup';
 import { expectFits } from '@/kit/test/browser-shots';
-import DataRequest from '@/pages/admin/data-rights/show';
 import KeepAccount from '@/pages/patient/auth/keep-account';
 import type {
     DataRightsPageProps,
     FamilyPageProps,
     KeepAccountPageProps,
 } from '@/types/accounts-pages';
-import type { DataRequestPageProps } from '@/types/admin-pages';
 import Caregivers from './caregivers';
 import DataRights from './data-rights';
 import Family from './family';
@@ -107,48 +104,6 @@ const family: FamilyPageProps = {
     })),
 };
 
-const asked: DataRequestPageProps = {
-    ...correctionRequest,
-    correction: null,
-    request: {
-        ...correctionRequest.request,
-        requestId: '019b3f6e-0000-7000-8000-0000000091ad',
-        type: 'deletion',
-        origin: 'operations',
-        details: null,
-    },
-    actions: {
-        ...correctionRequest.actions,
-        acceptDeletion: '/admin/data-requests/r1/accept-deletion',
-        undoAccept: null,
-    },
-};
-
-const off: DataRequestPageProps = {
-    ...asked,
-    request: {
-        ...asked.request,
-        status: 'switched_off' as never,
-        switchedOff: {
-            acceptedAt: '2026-12-22T10:00:00+06:00',
-            eraseAfter: DAY,
-            lastNoticeAt: null,
-            stopped: {
-                at: '2027-02-20T11:00:00+06:00',
-                reason: 'A legal hold is on this person. Nothing can be deleted until it is released.',
-            },
-        },
-    },
-    nextStatuses: [],
-    actions: {
-        ...asked.actions,
-        update: null,
-        assignToMe: null,
-        acceptDeletion: null,
-        undoAccept: '/admin/data-requests/r1/undo-accept',
-    },
-};
-
 const pages: { name: string; element: ReactElement }[] = [
     { name: 'keep-account', element: <KeepAccount {...keep} /> },
     {
@@ -172,8 +127,6 @@ const pages: { name: string; element: ReactElement }[] = [
             />
         ),
     },
-    { name: 'staff, to accept', element: <DataRequest {...asked} /> },
-    { name: 'staff, switched off', element: <DataRequest {...off} /> },
 ];
 
 const props = { auth: { user: { id: 'u1', name: NAME }, permissions: [] } };

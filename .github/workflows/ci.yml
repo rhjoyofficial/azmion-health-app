@@ -18,7 +18,7 @@ jobs:
   # Everything but the PHP tests: spec, style, static analysis, page tests and browser tests.
   server:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: apps/server
@@ -163,7 +163,7 @@ jobs:
   php:
     name: php ${{ matrix.shard }}/4
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:

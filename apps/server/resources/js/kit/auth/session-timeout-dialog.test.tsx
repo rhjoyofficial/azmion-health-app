@@ -121,6 +121,38 @@ describe('SessionTimeoutDialog', () => {
         expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
 
+    // A film goes up in pieces; the server counts each of them as activity (IdleTimeout::counts).
+    it('a page that says "dorodi:activity" restarts the clock and closes the warning, without a call', () => {
+        const { unmount } = renderKit(<SessionTimeoutDialog {...session} />);
+
+        advance(28 * 60_000);
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        act(() => {
+            window.dispatchEvent(new Event('dorodi:activity'));
+        });
+        expect(screen.queryByRole('dialog')).toBeNull();
+        advance(27 * 60_000);
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(post).not.toHaveBeenCalled();
+
+        unmount();
+        expect(() =>
+            window.dispatchEvent(new Event('dorodi:activity')),
+        ).not.toThrow();
+    });
+
+    it('activity does not bring back a session that has ended', () => {
+        renderKit(<SessionTimeoutDialog {...session} />);
+
+        advance(30 * 60_000);
+        act(() => {
+            window.dispatchEvent(new Event('dorodi:activity'));
+        });
+        expect(
+            screen.getByRole('heading', { name: 'You were signed out' }),
+        ).toBeInTheDocument();
+    });
+
     it('at the end says "You were signed out" and offers to sign in again', () => {
         renderKit(<SessionTimeoutDialog {...session} />);
 

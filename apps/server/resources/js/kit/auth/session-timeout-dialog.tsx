@@ -59,13 +59,18 @@ export function SessionTimeoutDialog({
         clock.start();
 
         // R28: every page visit (a navigation or a form POST) is activity; prefetches are not.
-        const stop = router.on('navigate', () => {
+        const active = () => {
             clock.reset();
             setPhase(clock.phase());
-        });
+        };
+        const stop = router.on('navigate', active);
+        // A page that works without a visit says so itself, after an answer of the server: each piece of a film counts there as
+        // activity (IdleTimeout::counts), and this clock must not end before the server's.
+        window.addEventListener('dorodi:activity', active);
 
         return () => {
             stop();
+            window.removeEventListener('dorodi:activity', active);
             clock.stop();
             timer.current = null;
         };

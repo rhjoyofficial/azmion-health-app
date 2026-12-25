@@ -108,9 +108,19 @@ export type LibraryVideoPageProps = {
     submittedAt: IsoTime | null;
     publishedAt: IsoTime | null;
     views: number | null;
-    /** `by` null: it is the reader's own video. */
-    takenOff: { by: string | null; reason: string; at: IsoTime } | null;
-    /** Staff said that a person is shown who may not be shown. `reason` null: it was said with "sent back" or "taken off". */
+    /**
+     * `by` null: it is the reader's own video. `reason` null: a doctor's video, and the reader does not decide about them (as
+     * `rounds`): it can tell what is in the film.
+     */
+    takenOff: {
+        by: string | null;
+        reason: string | null;
+        at: IsoTime;
+    } | null;
+    /**
+     * Staff said that a person is shown who may not be shown. `reason` null: it was said with "sent back" or "taken off", or the
+     * reader does not decide about this doctor's video.
+     */
     personShown: { reason: string | null; at: IsoTime } | null;
     /** Every round of the approval, newest first. Null: the reader does not decide about doctors' videos, or a company video. */
     rounds: ReviewRound[] | null;
@@ -162,8 +172,9 @@ export type LibraryVideoActions = {
     unpublish: string | null;
     /**
      * POST { reason, version }: "a person is shown who may not be shown", said about a video that is `rejected` or `unpublished`
-     * already. Reason 5 to 500 characters; the doctor reads it. The film is gone for everybody at once; the page asks once more
-     * before it sends. Null too when it was said before.
+     * already, or `ready` with a film that was sent before (the doctor has it back): `text` and `preview` are null then, and the
+     * video goes to `rejected`. Reason 5 to 500 characters; the doctor reads it. The film is gone for everybody at once; the page
+     * asks once more before it sends. Null when it was said before.
      */
     markPersonShown: string | null;
     /** POST: a company video that was taken off. */
@@ -254,7 +265,7 @@ export type VideoTopicRow = {
     name: Bilingual;
     sort: number;
     isActive: boolean;
-    /** Videos under it in any state. */
+    /** Videos under it whose topic staff may read: a doctor's video that was not sent is not counted (decision 32). */
     videos: number;
     version: string;
     /** PATCH { name_bn, name_en, sort, is_active, version }. A topic is never deleted: it is switched off. */

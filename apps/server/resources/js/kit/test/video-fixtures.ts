@@ -189,7 +189,7 @@ export function myVideo(
         isHiddenWithDoctor: false,
         submit: {
             url: `${base}/submit`,
-            wordingVersion: '2026-12-2',
+            wordingVersion: '2026-12-3',
             promises: [
                 {
                     key: 'rights',
@@ -220,6 +220,38 @@ export function myVideo(
         },
         ...over,
     };
+}
+
+/** Staff said that a person is shown who may not be shown: the page stays, the film is gone, and nothing brings it back. */
+export function myVideoMarked(
+    over: Partial<MyVideoPageProps> = {},
+): MyVideoPageProps {
+    return myVideo({
+        state: 'rejected',
+        topics: [],
+        film: film('gone'),
+        preview: null,
+        website: { isAllowed: false, isPublicNow: false, needsCaptions: false },
+        personShown: {
+            reason: 'A person in the background can be recognised.',
+            at: '2027-01-14T10:30:00Z',
+        },
+        submittedAt: '2027-01-13T04:00:00Z',
+        submit: null,
+        actions: {
+            save: null,
+            upload: null,
+            anotherFilm: null,
+            cover: null,
+            captions: null,
+            website: `/console/videos/${VIDEO}/public-allowed`,
+            takeBack: null,
+            withdraw: null,
+            remove: null,
+            back: '/console/videos',
+        },
+        ...over,
+    });
 }
 
 export function libraryRow(over: Partial<LibraryRow> = {}): LibraryRow {
@@ -379,6 +411,98 @@ export function libraryVideoNotSent(
             publishAgain: null,
             remove: null,
         },
+        ...over,
+    });
+}
+
+const noActions: LibraryVideoPageProps['actions'] = {
+    back: '/admin/videos',
+    history: null,
+    review: null,
+    save: null,
+    upload: null,
+    promises: null,
+    anotherFilm: null,
+    cover: null,
+    captions: null,
+    tryAgain: null,
+    giveUp: null,
+    unpublish: null,
+    markPersonShown: null,
+    publishAgain: null,
+    remove: null,
+};
+
+/** A doctor's video that was taken off, as a content editor sees it: what it is about, but no picture, no reason and no history. */
+export function libraryVideoForEditor(
+    over: Partial<LibraryVideoPageProps> = {},
+): LibraryVideoPageProps {
+    return libraryVideo({
+        state: 'unpublished',
+        publisher: libraryRow().publisher,
+        text: {
+            title: 'Sample: how to measure your blood pressure at home',
+            description: 'Sit quietly for five minutes first.',
+            topicId: PRESSURE.id,
+            language: 'bn',
+            hasSpeech: true,
+        },
+        topics: [],
+        preview: null,
+        isPublic: false,
+        submittedAt: '2027-01-13T04:00:00Z',
+        takenOff: {
+            by: 'Sample Staff',
+            reason: null,
+            at: '2027-01-15T04:00:00Z',
+        },
+        rounds: null,
+        actions: noActions,
+        ...over,
+    });
+}
+
+/** The same video for a medical lead who is its doctor: no name of a colleague, and no history. */
+export function libraryVideoOwn(
+    over: Partial<LibraryVideoPageProps> = {},
+): LibraryVideoPageProps {
+    return libraryVideoForEditor({
+        preview: { ...preview('admin'), captionsUrl: null },
+        takenOff: {
+            by: null,
+            reason: 'The number for high blood pressure was wrong.',
+            at: '2027-01-15T04:00:00Z',
+        },
+        rounds: [
+            {
+                decision: 'approved',
+                by: null,
+                at: '2027-01-14T09:00:00Z',
+                note: null,
+            },
+        ],
+        actions: {
+            ...noActions,
+            markPersonShown: `/admin/videos/${VIDEO}/person-shown`,
+        },
+        ...over,
+    });
+}
+
+/** The same video with the mark, as a medical lead sees it. */
+export function libraryVideoMarked(
+    over: Partial<LibraryVideoPageProps> = {},
+): LibraryVideoPageProps {
+    return libraryVideoForEditor({
+        state: 'rejected',
+        film: film('gone'),
+        takenOff: null,
+        personShown: {
+            reason: 'A person in the background can be recognised.',
+            at: '2027-01-14T10:30:00Z',
+        },
+        rounds: [],
+        actions: { ...noActions, history: `/admin/videos/${VIDEO}/history` },
         ...over,
     });
 }
