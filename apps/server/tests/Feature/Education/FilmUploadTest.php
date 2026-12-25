@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Core\Files\FileStore;
 use App\Core\Files\Models\StoredFile;
-use App\Models\User;
 use App\Modules\Education\Actions\Upload\EndUpload;
 use App\Modules\Education\Models\HealthVideo;
 use App\Modules\Education\Models\HealthVideoRun;
