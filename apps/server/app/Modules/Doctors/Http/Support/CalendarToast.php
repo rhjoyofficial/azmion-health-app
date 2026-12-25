@@ -16,7 +16,7 @@ final class CalendarToast
         $message = Words::get($words);
         Inertia::flash('toast', $kept === 0
             ? ['type' => 'success', 'message' => $message]
-            : ['type' => 'warning', 'message' => $message.' '.Words::get('schedule.toast.kept', ['n' => $kept])]);
+            : ['type' => 'warning', 'message' => $message.' '.Words::get('schedule.toast.kept.'.($kept === 1 ? 'one' : 'other'), ['count' => $kept])]);
 
         return back(303);
     }

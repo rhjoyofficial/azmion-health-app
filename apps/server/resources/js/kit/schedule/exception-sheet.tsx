@@ -7,9 +7,11 @@ import { Sheet } from '@/kit/feedback/sheet';
 import { Checkbox } from '@/kit/forms/checkbox';
 import { DateInput } from '@/kit/forms/date-input';
 import { FormField } from '@/kit/forms/form-field';
+import { isoToDisplay, parseDate } from '@/kit/forms/parse';
 import { Select } from '@/kit/forms/select';
 import { Textarea } from '@/kit/forms/textarea';
 import { TimeInput } from '@/kit/forms/time-input';
+import { applyDigits } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import type {
     ConsultMode,
@@ -74,15 +76,49 @@ export function ExceptionSheet({
     const [note, setNote] = useState('');
     const [reason, setReason] = useState('');
     const [missing, setMissing] = useState<Record<string, string>>({});
+    // What stands in a box and can not be read, as the box itself says it. Nothing is sent while there is one: a last day
+    // that is wrong is not a last day left empty.
+    const [unread, setUnread] = useState<{
+        first?: string;
+        last?: string;
+        start?: string;
+        end?: string;
+    }>({});
 
     // Days off and a blocked time may cover days; a break and extra hours are times of one day.
     const isLong = kind === 'leave' || kind === 'blocked';
     const isWhole = isLong && isWholeDays;
     const isExtra = kind === 'extra_hours';
     const said = { ...errors, ...missing };
+    // Asked anew each time, because the first day may move after the last day was typed.
+    const lastBeforeFirst =
+        fromDay !== null && toDay !== null && toDay < fromDay
+            ? t('forms.date.before_min', {
+                  date: applyDigits(isoToDisplay(fromDay), digits),
+              })
+            : undefined;
+    const lastProblem = unread.last ?? lastBeforeFirst;
+    const isUnreadable =
+        unread.first !== undefined ||
+        (isLong && lastProblem !== undefined) ||
+        (!isWhole && (unread.start ?? unread.end) !== undefined);
     const other = Object.entries(errors)
         .filter(([field]) => !FIELDS.includes(field))
         .map(([, words]) => words);
+
+    /** The kind or "whole days" changes: a box that goes away takes what was wrong in it along. */
+    const reshape = (nextKind: Kind, nextWholeDays: boolean) => {
+        const willBeLong = nextKind === 'leave' || nextKind === 'blocked';
+        const willBeWhole = willBeLong && nextWholeDays;
+        setKind(nextKind);
+        setIsWholeDays(nextWholeDays);
+        setUnread({
+            first: unread.first,
+            last: willBeLong ? unread.last : undefined,
+            start: willBeWhole ? undefined : unread.start,
+            end: willBeWhole ? undefined : unread.end,
+        });
+    };
 
     const submit = () => {
         const found: Record<string, string> = {};
@@ -92,12 +128,18 @@ export function ExceptionSheet({
         const lastDay = isLong ? (toDay ?? fromDay) : fromDay;
 
         if (fromDay === null) {
-            found.starts_at = t('schedule.error.no_date');
-        } else if (!isWhole && fromTime === null) {
+            if (unread.first === undefined) {
+                found.starts_at = t('schedule.error.no_date');
+            }
+        } else if (
+            !isWhole &&
+            fromTime === null &&
+            unread.start === undefined
+        ) {
             found.start_time = noTime;
         }
 
-        if (!isWhole && toTime === null) {
+        if (!isWhole && toTime === null && unread.end === undefined) {
             found.ends_at = noTime;
         }
 
@@ -112,6 +154,7 @@ export function ExceptionSheet({
         setMissing(found);
 
         if (
+            isUnreadable ||
             Object.keys(found).length > 0 ||
             fromDay === null ||
             lastDay === null
@@ -199,7 +242,7 @@ export function ExceptionSheet({
                             placeholder={false}
                             value={kind}
                             onChange={(event) =>
-                                setKind(event.target.value as Kind)
+                                reshape(event.target.value as Kind, isWholeDays)
                             }
                             options={(isStaff
                                 ? ([
@@ -221,7 +264,7 @@ export function ExceptionSheet({
                         label={t('schedule.exceptions.whole_days')}
                         checked={isWholeDays}
                         onCheckedChange={(checked) =>
-                            setIsWholeDays(checked === true)
+                            reshape(kind, checked === true)
                         }
                     />
                 ) : null}
@@ -236,7 +279,7 @@ export function ExceptionSheet({
                             ? t('schedule.exceptions.today_hint')
                             : undefined
                     }
-                    error={said.starts_at}
+                    error={unread.first ?? said.starts_at}
                     required
                 >
                     {(control) => (
@@ -245,23 +288,27 @@ export function ExceptionSheet({
                             min={firstDay}
                             today={firstDay}
                             value={fromDay}
-                            onValueChange={({ value }) => setFromDay(value)}
+                            onValueChange={({ value, error }) => {
+                                setFromDay(value);
+                                setUnread({ ...unread, first: error });
+                            }}
                         />
                     )}
                 </FormField>
                 {isWhole ? null : (
                     <FormField
                         label={t('schedule.field.start')}
-                        error={said.start_time}
+                        error={unread.start ?? said.start_time}
                         required
                     >
                         {(control) => (
                             <TimeInput
                                 {...control}
                                 value={fromTime}
-                                onValueChange={({ value }) =>
-                                    setFromTime(value)
-                                }
+                                onValueChange={({ value, error }) => {
+                                    setFromTime(value);
+                                    setUnread({ ...unread, start: error });
+                                }}
                             />
                         )}
                     </FormField>
@@ -270,7 +317,9 @@ export function ExceptionSheet({
                     <FormField
                         label={t('schedule.exceptions.last_day')}
                         hint={t('schedule.exceptions.last_day_hint')}
-                        error={isWhole ? said.ends_at : undefined}
+                        error={
+                            lastProblem ?? (isWhole ? said.ends_at : undefined)
+                        }
                         optional
                     >
                         {(control) => (
@@ -279,7 +328,17 @@ export function ExceptionSheet({
                                 min={fromDay ?? firstDay}
                                 today={firstDay}
                                 value={toDay}
-                                onValueChange={({ value }) => setToDay(value)}
+                                onValueChange={({ value, text, error }) => {
+                                    // A real day before the first one stays a day: lastBeforeFirst speaks about it.
+                                    const day = parseDate(text, {
+                                        min: firstDay,
+                                    });
+                                    setToDay(day.ok ? day.iso : value);
+                                    setUnread({
+                                        ...unread,
+                                        last: day.ok ? undefined : error,
+                                    });
+                                }}
                             />
                         )}
                     </FormField>
@@ -290,14 +349,17 @@ export function ExceptionSheet({
                         hint={t('schedule.block.end_hint', {
                             time: clockText('24:00', digits),
                         })}
-                        error={said.ends_at}
+                        error={unread.end ?? said.ends_at}
                         required
                     >
                         {(control) => (
                             <TimeInput
                                 {...control}
                                 value={toTime}
-                                onValueChange={({ value }) => setToTime(value)}
+                                onValueChange={({ value, error }) => {
+                                    setToTime(value);
+                                    setUnread({ ...unread, end: error });
+                                }}
                             />
                         )}
                     </FormField>

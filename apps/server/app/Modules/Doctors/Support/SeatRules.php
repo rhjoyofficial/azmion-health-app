@@ -20,8 +20,9 @@ use stdClass;
  * booked time in those hours. Asked under the doctor's calendar lock when a seat is given, when the shift changes and at
  * publish.
  *
- * Operations read the whole reason and the times. A supervisor is a colleague: they learn only that this doctor cannot be
- * chosen, never about a registration, a status or an hour of another plan.
+ * Operations read the whole reason and the times. A supervisor is a colleague: they learn that this doctor has another shift
+ * (`shift_overlap`) or patients (`slot_clash`) in the hours of this shift, without a time, a place or a name, and for every
+ * other reason only that the doctor cannot be chosen: never about a registration or a status (privacy review M4).
  */
 final class SeatRules
 {
@@ -36,8 +37,7 @@ final class SeatRules
         if ($doctor === null || $doctor->status !== DoctorStatus::Approved->value || $doctor->erased_at !== null) {
             return new SeatRefusal($doctorId, SeatRefusal::NOT_APPROVED);
         }
-        // A shift that ends at midnight has its last day before that midnight.
-        $lastDay = DhakaTime::date($endsAt->subMicrosecond());
+        $lastDay = self::lastDay($endsAt);
         if ($doctor->credentials_valid_until === null || (string) $doctor->credentials_valid_until < $lastDay) {
             return new SeatRefusal($doctorId, SeatRefusal::CREDENTIALS_END);
         }
@@ -53,7 +53,7 @@ final class SeatRules
         $window = [self::moment($startsAt), self::moment($endsAt)];
         $shifts = DB::select(<<<'SQL'
             SELECT s.starts_at, s.ends_at, s.status FROM duty_shift_members m JOIN duty_shifts s ON s.id = m.duty_shift_id
-             WHERE m.doctor_id = ?::uuid AND s.status <> ? AND s.id IS DISTINCT FROM ?::uuid
+             WHERE m.doctor_id = ?::uuid AND m.checked_out_at IS NULL AND s.status <> ? AND s.id IS DISTINCT FROM ?::uuid
                AND tstzrange(s.starts_at, s.ends_at) && tstzrange(?::timestamptz, ?::timestamptz) ORDER BY s.starts_at
             SQL, [$doctorId, ShiftStatus::Cancelled->value, $exceptShiftId, ...$window]);
         if ($shifts !== []) {
@@ -84,6 +84,12 @@ final class SeatRules
         $aboutTimes = in_array($refusal->reason, [SeatRefusal::SHIFT_OVERLAP, SeatRefusal::SLOT_CLASH], true);
 
         return new DoctorProblem($aboutTimes ? $refusal->reason : 'doctor_not_available', 422, 'doctor_id', 'roster');
+    }
+
+    /** The Dhaka day a registration has to last to. A shift that ends at midnight has its last day before that midnight. */
+    public static function lastDay(CarbonImmutable $endsAt): string
+    {
+        return DhakaTime::date($endsAt->subMicrosecond());
     }
 
     /** An active grant of the role this seat asks for. */

@@ -13,6 +13,7 @@
 // - What cannot be drawn whole is an error, never a page with a hole in it: somebody decides on it.
 import {
     AnnotationMode,
+    OPS,
     PDFWorker,
     VerbosityLevel,
     getDocument,
@@ -140,9 +141,125 @@ class OwnHelperFiles {
 /** The kind of a message of pdf.js that ends a stream with an error. */
 const STREAM_ERROR = 5;
 
+type Orders = { fnArray: number[]; argsArray: unknown[][] };
+type Glyph = { operatorListId: unknown; unicode: string };
+
+const isOrders = (value: unknown): value is Orders =>
+    typeof value === 'object' && value !== null && 'fnArray' in value;
+
+/** Orders that lay the pen aside with the font it holds, and orders that take it up again. */
+const LAYS_PEN_ASIDE = new Set<number>([
+    OPS.save,
+    OPS.paintFormXObjectBegin,
+    OPS.beginGroup,
+    OPS.beginAnnotation,
+]);
+const TAKES_PEN_UP = new Set<number>([
+    OPS.restore,
+    OPS.paintFormXObjectEnd,
+    OPS.endGroup,
+    OPS.endAnnotation,
+]);
+/** A letter that a person would miss: not a space and not a control sign. */
+const VISIBLE = /[^\s\p{Cc}\p{Cf}]/u;
+
+/**
+ * The letters of a font that are drawings of their own (Type3), as far as pdf.js has no drawing for them: font => names.
+ * That alone is no loss: a space that draws nothing arrives in exactly the same way as a letter that broke off.
+ */
+type EmptyLetters = Map<unknown, Set<unknown>>;
+
+/**
+ * Whether these orders, or a pattern among them, write a letter that a person would miss. `fonts` is the font the pen
+ * holds and, before it, those it was laid aside with; it goes on from one part of a page's orders to the next.
+ */
+function missesLetter(
+    { fnArray, argsArray }: Orders,
+    empty: EmptyLetters,
+    fonts: unknown[] = [null],
+): boolean {
+    let isMissing = false;
+
+    fnArray.forEach((order, index) => {
+        const args = argsArray[index] ?? [];
+
+        if (LAYS_PEN_ASIDE.has(order)) {
+            fonts.push(fonts.at(-1));
+        } else if (TAKES_PEN_UP.has(order)) {
+            if (fonts.length > 1) {
+                fonts.pop();
+            }
+        } else if (order === OPS.setFont) {
+            fonts[fonts.length - 1] = args[0];
+        } else if (order === OPS.setGState) {
+            for (const [name, value] of args[0] as [string, unknown][]) {
+                if (name === 'Font') {
+                    fonts[fonts.length - 1] = (value as [string, number])[0];
+                }
+            }
+        } else if (order === OPS.showText) {
+            const names = empty.get(fonts.at(-1));
+
+            isMissing ||= (args[0] as (Glyph | number)[]).some(
+                (glyph) =>
+                    typeof glyph === 'object' &&
+                    names?.has(glyph.operatorListId) === true &&
+                    VISIBLE.test(glyph.unicode),
+            );
+        } else if (
+            order === OPS.setFillColorN ||
+            order === OPS.setStrokeColorN
+        ) {
+            isMissing ||= args.some(
+                (arg) => isOrders(arg) && missesLetter(arg, empty),
+            );
+        }
+    });
+
+    return isMissing;
+}
+
+/** What pdf.js tells about a stamp, a note or a field of a form. */
+type Stamp = {
+    id: string;
+    rect: number[];
+    annotationFlags: number;
+    hasAppearance: boolean;
+    checkBox?: boolean;
+    radioButton?: boolean;
+    fieldValue?: unknown;
+    exportValue?: unknown;
+    buttonValue?: unknown;
+};
+
+const HIDDEN = 2;
+
+function mustBeDrawn(stamp: Stamp): boolean {
+    const [left, bottom, right, top] = stamp.rect as [
+        number,
+        number,
+        number,
+        number,
+    ];
+    // A box without a tick may have no picture at all.
+    const isEmptyBox =
+        (stamp.checkBox && stamp.fieldValue !== stamp.exportValue) ||
+        (stamp.radioButton && stamp.fieldValue !== stamp.buttonValue);
+
+    return (
+        stamp.hasAppearance &&
+        !(stamp.annotationFlags & HIDDEN) &&
+        !isEmptyBox &&
+        right > left &&
+        top > bottom
+    );
+}
+
 /**
  * Listens to what the worker says beside pdf.js, which goes on when a part of a page is lost: it draws the rest and calls
- * the page done. A lost part is either an error in the middle of the drawing orders or a picture sent as nothing.
+ * the page done. A lost part is an error in the middle of the drawing orders, a picture sent as nothing, words in a font
+ * that cannot be read or a letter whose own drawing broke off (pdf.js leaves their place empty), or a stamp or a filled
+ * field that never comes.
  *
  * A loss belongs to its page for as long as the document is open. pdf.js keeps the orders of a drawing that was stopped,
  * so the next drawing of that page may hear of no loss again; and a loss may arrive while another page is drawn. Both
@@ -153,6 +270,11 @@ function watchForHoles(port: Worker) {
     const lostPages = new Set<number>();
     const pageOfStream = new Map<unknown, number>();
     const pageOfProxy = new Map<unknown, number>();
+    // A font is sent once, so every page that names it later is held against this list.
+    const brokenFonts = new Set<unknown>();
+    const emptyLetters: EmptyLetters = new Map();
+    const fontsOfStream = new Map<unknown, unknown[]>();
+    const stampsOfPage = new Map<number, Set<unknown>>();
     // Also for a picture that several pages share: it is sent once, so after that no page is trusted.
     let isDocumentLost = false;
 
@@ -183,8 +305,57 @@ function watchForHoles(port: Worker) {
         ask(message, transfer as Transferable[] | undefined);
     };
 
+    const learnFont = (
+        font: unknown,
+        sent: { error?: string; charProcOperatorList?: Map<string, Orders> },
+    ) => {
+        const letters = [...(sent.charProcOperatorList ?? [])];
+        emptyLetters.set(
+            font,
+            new Set(
+                letters
+                    .filter(([, { fnArray }]) => fnArray.length === 0)
+                    .map(([name]) => name),
+            ),
+        );
+
+        if (
+            sent.error ||
+            letters.some(([, orders]) => missesLetter(orders, emptyLetters))
+        ) {
+            brokenFonts.add(font);
+        }
+    };
+
+    const follow = (streamId: unknown, orders: Orders) => {
+        const page = pageOfStream.get(streamId);
+        const fonts = fontsOfStream.get(streamId) ?? [null];
+        fontsOfStream.set(streamId, fonts);
+
+        // pdf.js names here everything a page needs, also the fonts inside its patterns and inside drawn letters.
+        const needsBrokenFont = orders.fnArray.some(
+            (order, index) =>
+                order === OPS.dependency &&
+                brokenFonts.has(orders.argsArray[index]![0]),
+        );
+
+        if (missesLetter(orders, emptyLetters, fonts) || needsBrokenFont) {
+            lose(page);
+        }
+
+        if (page !== undefined) {
+            const stamps = stampsOfPage.get(page) ?? new Set();
+            stampsOfPage.set(page, stamps);
+            orders.fnArray.forEach((order, index) => {
+                if (order === OPS.beginAnnotation) {
+                    stamps.add(orders.argsArray[index]![0]);
+                }
+            });
+        }
+    };
+
     port.addEventListener('message', ({ data }: MessageEvent) => {
-        const { action, stream, streamId, data: sent } = data ?? {};
+        const { action, stream, streamId, data: sent, chunk } = data ?? {};
 
         if (stream === STREAM_ERROR) {
             lose(pageOfStream.get(streamId));
@@ -196,11 +367,20 @@ function watchForHoles(port: Worker) {
             !sent[2]
         ) {
             isDocumentLost = true;
+        } else if (action === 'commonobj' && sent?.[1] === 'Font') {
+            learnFont(sent[0], sent[2]);
+        } else if (isOrders(chunk)) {
+            follow(streamId, chunk);
         }
     });
 
     return {
-        isWhole: (page: number) => !isDocumentLost && !lostPages.has(page),
+        isWhole: (page: number, stamps: Stamp[]) =>
+            !isDocumentLost &&
+            !lostPages.has(page) &&
+            stamps
+                .filter(mustBeDrawn)
+                .every(({ id }) => stampsOfPage.get(page)?.has(id)),
     };
 }
 
@@ -339,8 +519,13 @@ export async function openPdf(
 
                 try {
                     await within(task.promise, timeLimitMs, stop);
+                    const stamps = await within(
+                        page.getAnnotations(),
+                        timeLimitMs,
+                        stop,
+                    );
 
-                    if (!holes.isWhole(number)) {
+                    if (!holes.isWhole(number, stamps)) {
                         throw new PdfRefused('broken');
                     }
                 } catch (error) {

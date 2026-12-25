@@ -18,7 +18,7 @@ const WP11W12_STEP_ROUTES = [
     'POST admin/doctors/{doctor}/fees', 'DELETE admin/doctors/{doctor}/fees/{fee}',
     'POST admin/specialities/{speciality}/fees', 'DELETE admin/specialities/{speciality}/fees/{fee}',
     'POST admin/doctors/{doctor}/fee-offers', 'POST admin/doctors/{doctor}/fee-offers/{offer}/answer', 'DELETE admin/doctors/{doctor}/fee-offers/{offer}',
-    'PUT admin/doctors/{doctor}/duty-roles', 'POST admin/doctors/{doctor}/second-step/reset', 'POST admin/doctors/{doctor}/phone',
+    'PUT admin/doctors/{doctor}/duty-roles', 'POST admin/doctors/{doctor}/second-step/reset', 'POST admin/doctors/{doctor}/phone', 'POST admin/doctors/{doctor}/unlock',
     'POST admin/doctor-document-types', 'PATCH admin/doctor-document-types/{type}',
 ];
 

@@ -12,11 +12,13 @@ import type {
 export const GP = {
     id: '0199a000-0000-7000-8000-000000000001',
     name: { bn: 'জেনারেল ফিজিশিয়ান', en: 'General physician' },
+    isActive: true,
 };
 
 export const CARDIOLOGY = {
     id: '0199a000-0000-7000-8000-000000000002',
     name: { bn: 'হৃদরোগ', en: 'Cardiology' },
+    isActive: true,
 };
 
 export function planBlock(change: Partial<PlanBlock> = {}): PlanBlock {

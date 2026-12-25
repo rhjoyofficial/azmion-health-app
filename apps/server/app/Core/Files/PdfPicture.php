@@ -40,6 +40,12 @@ final class PdfPicture
     /** Segments before the size of a JPEG: a photo has a handful, and up to some hundreds with a depth map in them. */
     private const int MAX_SEGMENTS = 10_000;
 
+    /** Later heights (FF DC) in one JPEG: an honest one has at most one, and a reader takes only the first. */
+    private const int MAX_LATER_HEIGHTS = 100;
+
+    /** Places in one JPEG that look like a size where the viewer can not be followed: see everySize(). */
+    private const int MAX_PLACES = 10_000;
+
     /** Boxes in front of the size of a JPEG 2000 picture: programs write about five, some with a few pieces of XML. */
     private const int MAX_BOXES = 1000;
 
@@ -59,6 +65,10 @@ final class PdfPicture
     private string $head = '';
 
     private int $segments = 0;
+
+    private int $laterHeights = 0;
+
+    private int $places = 0;
 
     /** Where the next box of a JPEG 2000 picture starts in $head, and how many were passed over. */
     private int $box = 0;
@@ -113,6 +123,46 @@ final class PdfPicture
             $codec !== null => PdfActiveContent::STREAM_CAP_BYTES,
             default => $this->bytes($entries),
         };
+    }
+
+    /**
+     * A stream that has a width or a height and does not say it is a picture, or says it only by reference: named as a soft
+     * mask it is drawn all the same, and the viewer makes room for the size it says. Where one side is missing it takes that
+     * of the picture with the mask, which is not known here: refused. Other streams with a size (a halftone) have both and
+     * a small one, so only the size is judged.
+     *
+     * @param  array<string, list<string>>  $entries
+     */
+    public static function assertSize(array $entries): void
+    {
+        if (array_intersect_key($entries, array_flip(['Width', 'Height', 'W', 'H'])) === []) {
+            return;
+        }
+        if (isset($entries['W']) || isset($entries['H'])) {
+            throw self::refusal('a short key that readers understand in different ways');
+        }
+        [$width, $height] = [$entries['Width'] ?? null, $entries['Height'] ?? null];
+        if ($width === ['0'] && $height === ['0']) {
+            return;
+        }
+        if (self::side($width) > intdiv(self::MAX_BYTES, self::side($height))) {
+            throw FileRefused::pdfPictureTooLarge();
+        }
+    }
+
+    /**
+     * An object stream or an xref stream that says it is a picture as well. The viewer (pdf.js 6.5.438) goes by /Subtype,
+     * or takes any stream named as a mask, and looks at no /Type. No program writes these keys there but /W, which every
+     * xref stream has: a list, so no width to the viewer, which gives such a mask the width of its picture.
+     *
+     * @param  array<string, list<string>>  $entries
+     */
+    public static function assertNone(array $entries, bool $xref): void
+    {
+        $keys = ['Width', 'Height', ...($xref ? array_diff(self::SHORT_KEYS, ['W']) : self::SHORT_KEYS)];
+        if (($entries['Subtype'] ?? null) === ['/Image'] || array_intersect_key($entries, array_flip($keys)) !== []) {
+            throw FileRefused::pdfUnreadable('a stream that holds objects and is a picture too');
+        }
     }
 
     /** Bytes of the picture itself, in pieces, once the filters before its own are undone. */
@@ -241,6 +291,9 @@ final class PdfPicture
 
                 return;
             }
+            if (++$this->laterHeights > self::MAX_LATER_HEIGHTS) {
+                throw self::refusal('a JPEG with more heights than any program writes');
+            }
             if (substr($this->head, $at + 2, 2) !== "\0\4") {
                 throw self::refusal('a JPEG whose later height is not as long as it says');
             }
@@ -319,6 +372,11 @@ final class PdfPicture
     private function everySize(string $bytes): void
     {
         $bytes = $this->seen.$bytes;
+        // Counted before any is copied: four megabytes at once may come out of a few kilobytes of the file.
+        $this->places += (int) preg_match_all('/\xFF[\xC0-\xC2\xDC]/', $bytes);
+        if ($this->places > self::MAX_PLACES) {
+            throw self::refusal('a JPEG with more places that look like a size than any program writes');
+        }
         preg_match_all('/\xFF(?=[\xC0-\xC2].{3}(..)(..)(.))/s', $bytes, $headers, PREG_SET_ORDER);
         foreach ($headers as [, $height, $width, $parts]) {
             if ($width !== "\0\0" && $parts !== "\0") {

@@ -27,6 +27,7 @@ Route::prefix('admin')
         $files = 'can_any:'.PermissionKeys::DOCTOR_APPLICATIONS_DECIDE.','.PermissionKeys::DOCTOR_CREDENTIALS_APPROVE;
         $phone = 'can:'.PermissionKeys::ROLES_MANAGE;
         $reset = 'can:'.PermissionKeys::SECOND_STEP_RESET;
+        $unlock = 'can:'.PermissionKeys::USERS_UNLOCK;
         $doctors = 'can_any:'.implode(',', DoctorAdminPolicy::OPENED_BY);
 
         Route::get('doctor-applications', [DoctorApplicationController::class, 'index'])->middleware([$decide, 'throttle:api'])->defaults('surface', 'admin')->name('doctor-applications.index');
@@ -39,6 +40,7 @@ Route::prefix('admin')
         Route::get('doctors/credential-files/{file}', [CredentialFileController::class, 'show'])->middleware([$files, 'throttle:api'])->defaults('surface', 'admin')->name('doctors.credential-file');
 
         Route::get('doctors', [DoctorController::class, 'index'])->middleware([$doctors, 'throttle:api'])->defaults('surface', 'admin')->name('doctors.index');
+        Route::post('doctors/find', [DoctorAccountController::class, 'find'])->middleware([$reset, 'throttle:patient_lookup'])->defaults('surface', 'admin')->name('doctors.find');
         Route::get('doctors/{doctor}', [DoctorController::class, 'show'])->middleware([$doctors, 'throttle:api'])->defaults('surface', 'admin')->name('doctors.show');
         Route::patch('doctors/{doctor}/status', [DoctorController::class, 'status'])->middleware([$suspend, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('doctors.status');
         Route::patch('doctors/{doctor}/identity', [DoctorController::class, 'identity'])->middleware([$decide, 'throttle:api'])->defaults('surface', 'admin')->name('doctors.identity');
@@ -49,6 +51,7 @@ Route::prefix('admin')
         Route::patch('doctors/{doctor}/credentials/{credential}/dates', [DoctorController::class, 'credentialDates'])->middleware([$approve, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('doctors.credentials.dates');
         Route::post('doctors/{doctor}/phone', [DoctorAccountController::class, 'phone'])->middleware([$phone, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('doctors.phone');
         Route::post('doctors/{doctor}/second-step/reset', [DoctorAccountController::class, 'resetSecondStep'])->middleware([$reset, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('doctors.second-step.reset');
+        Route::post('doctors/{doctor}/unlock', [DoctorAccountController::class, 'unlock'])->middleware([$unlock, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('doctors.unlock');
 
         Route::get('doctor-document-types', [DocumentTypeController::class, 'index'])->middleware([$types, 'throttle:api'])->defaults('surface', 'admin')->name('doctor-document-types.index');
         Route::post('doctor-document-types', [DocumentTypeController::class, 'store'])->middleware([$types, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('doctor-document-types.store');

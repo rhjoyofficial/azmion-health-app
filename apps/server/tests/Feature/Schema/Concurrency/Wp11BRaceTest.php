@@ -16,10 +16,14 @@ use App\Modules\Doctors\Actions\Review\EraseDoctorApplication;
 use App\Modules\Doctors\Actions\Review\ExpireCredentials;
 use App\Modules\Doctors\Actions\Review\SetApplicationRetention;
 use App\Modules\Doctors\Actions\Review\SetDoctorStatus;
+use App\Modules\Doctors\Actions\Review\UpdateDoctorIdentity;
 use App\Modules\Doctors\Actions\Roster\SetDutyStatus;
+use App\Modules\Doctors\Actions\Schedule\AddScheduleException;
 use App\Modules\Doctors\Actions\Schedule\ReconcileSlots;
+use App\Modules\Doctors\Actions\Schedule\SaveWeeklyPlan;
 use App\Modules\Doctors\Enums\DutyAvailability;
 use App\Modules\Doctors\Enums\ErasureOutcome;
+use App\Modules\Doctors\Enums\ExceptionKind;
 use App\Modules\Doctors\Jobs\DeleteApplicationFilesJob;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\Speciality;
@@ -39,6 +43,7 @@ use Tests\Support\CalendarFixtures;
 use Tests\Support\FactorsFixtures;
 use Tests\Support\ReviewFixtures;
 use Tests\Support\ReviewRaces;
+use Tests\Support\ScheduleFixtures;
 
 /*
  * The races of the review (plan-WP-11, Proof, numbers 1, 2, 16, 17, 21, 22, 27, 30, 37 and 40): two connections that commit, at
@@ -388,6 +393,45 @@ it('a speciality is switched off while a doctor comes back to work with it: not 
     expect([$answer['waited'], $answer['value'], $answer['error']])->toBe([true, 'done', null])
         ->and(ReviewRaces::onFirst(fn (): array => array_slice(wp11b_raceState($doctor), 0, 2)))->toBe(['approved', false]);
 });
+
+/** The doctor puts working hours or extra hours in this speciality into the calendar, the real Actions. */
+function wp11b_raceHours(string $doctorId, string $specialityId, bool $isExtra): string
+{
+    $doctor = User::query()->findOrFail(DB::table('doctors')->where('id', $doctorId)->value('user_id'));
+    $isExtra
+        ? app(AddScheduleException::class)->handle($doctorId, ScheduleFixtures::exception(ExceptionKind::ExtraHours, '2027-01-20 18:00', '2027-01-20 19:00', ['speciality_id' => $specialityId]), $doctor)
+        : app(SaveWeeklyPlan::class)->handle($doctorId, '2027-01-15', [ScheduleFixtures::block(3, '18:00', '19:00', values: ['speciality_id' => $specialityId])], '0', $doctor);
+
+    return 'saved';
+}
+
+it('a speciality is taken away while the doctor plans hours in it: never on sale in one that is not theirs', function (string $level, bool $isExtra, bool $hoursFirst): void {
+    [$doctor, $main, $second] = ReviewRaces::committed(function (): array {
+        $doctor = wp11b_raceDoctor();
+        DB::table('doctor_specialities')->insert(['doctor_id' => $doctor, 'speciality_id' => $second = CalendarFixtures::speciality(), 'is_primary' => false]);
+        CalendarFixtures::fee($second, 'video');
+        app(ReconcileSlots::class)->handle($doctor);
+
+        return [$doctor, CalendarFixtures::primary($doctor), $second];
+    });
+    $page = ReviewRaces::onFirst(fn (): string => ReviewFixtures::version('doctors', $doctor));
+    $hours = fn (): string => wp11b_raceHours($doctor, $second, $isExtra);
+    $takeAway = function () use ($doctor, $main, $page): string {
+        app(UpdateDoctorIdentity::class)->specialities($this->one, $doctor, [$main], $main, 'no certificate', $page);
+
+        return 'taken away';
+    };
+    $seen = fn (): array => [
+        'has it' => DB::table('doctor_specialities')->where('doctor_id', $doctor)->where('speciality_id', $second)->exists(),
+        'is planned' => DB::table($isExtra ? 'schedule_exceptions' : 'schedule_templates')->where('doctor_id', $doctor)->where('speciality_id', $second)->exists(),
+        'is on sale' => DB::table('slots')->where('doctor_id', $doctor)->where('speciality_id', $second)->where('status', 'open')->exists(),
+    ];
+
+    $answer = ReviewRaces::run($level, $hoursFirst ? $hours : $takeAway, $hoursFirst ? $takeAway : $hours, $seen);
+
+    expect([$answer['waited'], $answer['value'], $answer['error']])->toBe([true, null, $hoursFirst ? 'speciality_in_plan' : 'not_own_speciality'])
+        ->and(ReviewRaces::onFirst($seen))->toBe(['has it' => $hoursFirst, 'is planned' => $hoursFirst, 'is on sale' => $hoursFirst]);
+})->with(ReviewRaces::LEVELS)->with(['the weekly plan' => false, 'extra hours' => true])->with(['the hours first' => true, 'taken away first' => false]);
 
 it('a reviewer loses the right while the decision waits for the row: nothing is decided', function (string $level, string $act, string $how): void {
     $doctor = ReviewRaces::committed(fn (): string => $act === 'approve' ? wp11b_raceApplication() : wp11b_raceDoctor());

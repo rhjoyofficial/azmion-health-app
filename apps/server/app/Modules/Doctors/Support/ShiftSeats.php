@@ -17,8 +17,9 @@ use Illuminate\Support\Facades\DB;
 /**
  * Takes a doctor off a shift (plan-WP-11 decision 45, review F10). Who never switched on leaves no trace: the seat goes.
  * Who did has a duty history that nobody may delete, and pay is counted from it: that seat stays, off, as a duty doctor
- * seat with `checked_out_at`. A seat with that mark is over: SetDutyStatus and DoctorsOnDuty pass it by, and only a
- * planner opens it again by adding the doctor once more.
+ * seat with `checked_out_at`. A seat with that mark is over: SetDutyStatus and DoctorsOnDuty pass it by, it
+ * keeps neither the own patients nor another shift away (SlotRule, SeatRules), and only a planner opens it again by adding
+ * the doctor once more.
  *
  * The caller holds the calendars and the shift row (ShiftLock). The open request of the seat is closed first.
  */

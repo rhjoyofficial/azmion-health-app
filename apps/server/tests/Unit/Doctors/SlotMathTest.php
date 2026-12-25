@@ -156,6 +156,17 @@ it('offers nothing in a speciality that is switched off, the primary or another 
         ->and(wp11cStarts($plan + ['switched_off' => [WP11C_GP]]))->toBe(['01-17 10:00', '01-17 20:00']);
 });
 
+it('offers nothing in a speciality the doctor does not have, in a block or in extra hours', function (): void {
+    $plan = [
+        'blocks' => [wp11cBlock(['end_time' => '09:30:00']), wp11cBlock(['id' => 'block-2', 'start_time' => '10:00:00', 'end_time' => '10:30:00', 'speciality_id' => 'skin'])],
+        'exceptions' => [wp11cException('extra_hours', '2027-01-17 20:00', '2027-01-17 20:30', ['speciality_id' => 'skin'])],
+        'fees' => [wp11cFee('video'), wp11cFee('video', ['speciality_id' => 'skin'])],
+    ];
+
+    expect(wp11cStarts($plan + ['specialities' => [WP11C_GP, 'skin']]))->toBe(['01-17 09:00', '01-17 10:00', '01-17 20:00'])
+        ->and(wp11cStarts($plan + ['specialities' => [WP11C_GP]]))->toBe(['01-17 09:00']);
+});
+
 it('keeps the weekly plan before extra hours when two rows overlap', function (): void {
     $slots = wp11cWanted(['blocks' => [wp11cBlock()], 'exceptions' => [wp11cException('extra_hours', '2027-01-17 08:45', '2027-01-17 10:45')]]);
 

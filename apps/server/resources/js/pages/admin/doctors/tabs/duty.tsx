@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { Badge } from '@/kit/display/badge';
 import {
+    CannotWork,
+    MissingSeats,
     ShiftStatusBadge,
     dhakaDay,
     useShiftWords,
@@ -56,25 +58,36 @@ export default function DutyTab({ data }: DoctorTabProps<'duty'>) {
                     </p>
                 ) : (
                     <ul className="flex flex-col divide-y divide-border-default">
-                        {data.shifts.map(({ shift, role }) => (
-                            <li
-                                key={shift.id}
-                                className="flex flex-wrap items-center justify-between gap-3 py-3"
-                            >
-                                <div className="min-w-0">
-                                    <p className="text-body text-text-primary">
-                                        {words.day(dhakaDay(shift.startsAt))}
-                                    </p>
-                                    <p className="text-small text-text-secondary">
-                                        {`${words.time(shift)} · ${words.kind(shift)}`}
-                                    </p>
-                                </div>
-                                <span className="flex flex-wrap gap-2">
-                                    <Badge>{t(`roster.role.${role}`)}</Badge>
-                                    <ShiftStatusBadge shift={shift} />
-                                </span>
-                            </li>
-                        ))}
+                        {data.shifts.map(
+                            ({ shift, role, cannotWork, lacks }) => (
+                                <li
+                                    key={shift.id}
+                                    className="flex flex-wrap items-center justify-between gap-3 py-3"
+                                >
+                                    <div className="min-w-0">
+                                        <p className="text-body text-text-primary">
+                                            {words.day(
+                                                dhakaDay(shift.startsAt),
+                                            )}
+                                        </p>
+                                        <p className="text-small text-text-secondary">
+                                            {`${words.time(shift)} · ${words.kind(shift)}`}
+                                        </p>
+                                    </div>
+                                    <span className="flex flex-wrap gap-2">
+                                        <CannotWork why={cannotWork} />
+                                        <MissingSeats
+                                            shift={shift}
+                                            lacks={lacks ?? []}
+                                        />
+                                        <Badge>
+                                            {t(`roster.role.${role}`)}
+                                        </Badge>
+                                        <ShiftStatusBadge shift={shift} />
+                                    </span>
+                                </li>
+                            ),
+                        )}
                     </ul>
                 )}
             </AdminCard>

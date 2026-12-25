@@ -14,6 +14,7 @@ import {
     SeatList,
     ShiftStatusBadge,
     TakeOffWords,
+    missingRoles,
     WeekNav,
     dhakaDay,
     useShiftWords,
@@ -228,7 +229,10 @@ function Supervised({
                                     setRemoving({ shift: row, seat })
                                 }
                             />
-                            <MissingSeats shift={row.shift} seats={row.seats} />
+                            <MissingSeats
+                                shift={row.shift}
+                                lacks={missingRoles(row.seats)}
+                            />
                             {row.addMemberUrl === null ? null : (
                                 <Button
                                     variant="secondary"

@@ -38,7 +38,7 @@ final class UpdateApplicationDraft
      */
     public function handle(User $user, array $values): void
     {
-        $number = BmdcNumber::tryFrom($values['bmdc_number']) ?? throw new DoctorProblem('bmdc_not_valid', 422, 'bmdc_number', 'doctors');
+        $number = BmdcNumber::tryFrom($values['bmdc_number']) ?? throw new DoctorProblem(BmdcNumber::whyNot($values['bmdc_number']), 422, 'bmdc_number', 'doctors');
         $values['bmdc_number'] = $number->value;
 
         DB::transaction(function () use ($user, $values, $number): void {

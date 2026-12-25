@@ -65,6 +65,15 @@ final class PdfTokens
     /** In the plain file: each costs memory until the end, and no honest document comes near. */
     private const int MAX_OBJECTS = 200_000;
 
+    /**
+     * The highest object number the file format promises readers will take (ISO 32000-1, annex C). It bounds the time too:
+     * PHP finds a whole-number key by its low bits, so a file free to name any number could give 100,000 objects one place
+     * in a list, and every look-up would walk them all.
+     */
+    public const int MAX_OBJECT_NUMBER = 8_388_607;
+
+    private const int MAX_GENERATION = 0xFFFF;
+
     /** White space to PDFium (Chrome, Edge), ordinary bytes to the file spec and to other readers. */
     private const string ENDS_TOKEN_IN_PDFIUM = "\x80\xFF";
 
@@ -416,8 +425,10 @@ final class PdfTokens
             $word = substr($bytes, $at, $size);
 
             if ($word === 'stream') {
-                $dataAt = $at + $size;
                 // The keyword ends with CRLF or LF (a lone CR is tolerated); a CR at the end may still have its LF coming.
+                // Readers pass over spaces before it. On anything else they differ (PDFium and pdf.js take the data from the
+                // next line on), and would then read other bytes than this check: refused.
+                $dataAt = $at + $size + strspn($bytes, ' ', $at + $size);
                 if (($dataAt >= $length || ($bytes[$dataAt] === "\r" && $dataAt + 1 >= $length)) && ! $final) {
                     return $at;
                 }
@@ -428,7 +439,7 @@ final class PdfTokens
                 $dataAt += match (true) {
                     substr($bytes, $dataAt, 2) === "\r\n" => 2,
                     in_array($bytes[$dataAt] ?? '', ["\n", "\r"], true) => 1,
-                    default => 0,
+                    default => throw FileRefused::pdfUnreadable('a stream whose data does not start on a new line'),
                 };
                 $this->streamDictionary = $this->closed;
                 $this->closed = null;
@@ -612,16 +623,35 @@ final class PdfTokens
         }
     }
 
-    /** One number per object: generation in the low 16 bits. */
+    /**
+     * One number per object: its own number in the low 32 bits, the generation above them. Never the other way round: PHP
+     * finds a whole-number key by its low bits, and nearly every generation is 0.
+     */
     public static function objectKey(int $number, int $generation): int
     {
-        return $number * 65536 + $generation;
+        return $generation << 32 | $number;
+    }
+
+    public static function keyNumber(int $key): int
+    {
+        return $key & 0xFFFFFFFF;
+    }
+
+    public static function keyGeneration(int $key): int
+    {
+        return $key >> 32;
+    }
+
+    /** Can an object have this number and generation (both only digits)? See MAX_OBJECT_NUMBER. */
+    public static function isObject(string $number, string $generation = '0'): bool
+    {
+        return (int) $number <= self::MAX_OBJECT_NUMBER && (int) $generation <= self::MAX_GENERATION;
     }
 
     /** One packed xref entry (see ENTRY_BYTES); values that can not be real offsets or numbers are refused. */
     public static function xrefEntry(int $kind, int $number, int $field, int $generation, int $section): string
     {
-        if ($number > 0xFFFFFFFF || $field > 0xFFFFFFFF || $generation > 0xFFFF) {
+        if ($number > self::MAX_OBJECT_NUMBER || $field > 0xFFFFFFFF || $generation > self::MAX_GENERATION) {
             throw FileRefused::pdfUnreadable('an xref entry with values out of range');
         }
 
@@ -635,8 +665,8 @@ final class PdfTokens
         if (count($this->recent) === 2 && ctype_digit($this->recent[0][0]) && ctype_digit($this->recent[1][0])
             && strlen($this->recent[0][0]) <= 10 && strlen($this->recent[1][0]) <= 5) {
             [[$number, $offset], [$generation]] = $this->recent;
-            if ((int) $number > 0xFFFFFFFF || (int) $generation > 0xFFFF) {
-                return;
+            if (! self::isObject($number, $generation)) {
+                throw FileRefused::pdfUnreadable('an object number no reader has to take');
             }
             if (count($this->objectHeaders) >= self::MAX_OBJECTS) {
                 throw FileRefused::pdfUnreadable('more than '.self::MAX_OBJECTS.' objects');
@@ -865,7 +895,8 @@ final class PdfTokens
             }
             if ($this->pageFacts && $this->recordStructure && $this->arrayDepth === 0 && in_array('/Root', $this->tokens, true)) {
                 $root = self::entries($this->tokens)['Root'] ?? null;
-                if ($root !== null) {
+                // Two are as bad as many; the check looks once everything is read.
+                if ($root !== null && count($this->roots) < 2) {
                     $this->roots[implode(' ', $root)] = true;
                 }
             }
@@ -961,7 +992,10 @@ final class PdfTokens
         if ($value === null || count($value) !== 3 || $value[2] !== 'R') {
             throw FileRefused::activeContent();
         }
-        $this->openActions["{$value[0]} {$value[1]}"] = [(int) $value[0], (int) $value[1]];
+        // One past the cap is enough for the refusal, which comes once everything is read.
+        if (count($this->openActions) <= self::MAX_OPEN_ACTIONS) {
+            $this->openActions["{$value[0]} {$value[1]}"] = [(int) $value[0], (int) $value[1]];
+        }
     }
 
     /** @return string|null the link key (URI, Base) when this token is a link text to check */

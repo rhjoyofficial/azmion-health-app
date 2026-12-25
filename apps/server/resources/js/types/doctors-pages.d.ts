@@ -288,6 +288,8 @@ export type ApplicationFormPageProps = {
         /** POST { pin }: erases the draft and signs out. Null unless `draft`. */
         withdraw: string | null;
     };
+    /** Why the PIN of `withdraw` was refused; the page itself has to send it, the shared prop is for the admin panel. */
+    problem: AuthProblem | null;
 };
 
 /** component `console/application/status` (DC-03: the owner, while the application waits or is decided) */
@@ -474,6 +476,14 @@ export type KeptConsult = {
     status: 'held' | 'booked';
 };
 
+/** A speciality of the doctor in the plan. */
+export type PlanSpeciality = {
+    id: string;
+    name: Bilingual;
+    /** False when it is switched off: hours in it give no times to book. */
+    isActive: boolean;
+};
+
 /** The plan with what the editor needs, the same for the doctor and for staff. */
 export type WeeklyPlan = {
     /** `doctor_calendars.version`, sent back with the save. */
@@ -482,7 +492,7 @@ export type WeeklyPlan = {
     exceptions: PlanException[];
     keptConsults: KeptConsult[];
     /** The doctor's own specialities. */
-    specialities: SpecialityChoice[];
+    specialities: PlanSpeciality[];
     /** `consult.default_minutes` for this doctor. */
     defaultSlotMinutes: number;
     /** The days a new plan may start on: today to the last day of the horizon. */
@@ -587,6 +597,8 @@ export type SwapDecisionRow = {
     shift: ShiftFacts;
     role: ShiftRole;
     requesterName: string;
+    /** Gives the seat away, so the form does not offer them for it. */
+    requesterDoctorId: string | null;
     kind: 'swap' | 'give_up';
     /** The form says who reads it: the named colleague, the supervisor and operations. */
     note: string | null;
@@ -599,6 +611,9 @@ export type SwapDecisionRow = {
     decideUrl: string | null;
 };
 
+/** Why the doctor of a seat cannot work: the seat counts as empty. For operations only. */
+export type SeatProblem = 'not_approved' | 'credentials_end' | 'login_locked';
+
 /** One seat as a planner sees it. */
 export type ShiftSeat = {
     memberId: string;
@@ -606,6 +621,8 @@ export type ShiftSeat = {
     role: ShiftRole;
     /** DELETE with the version; null when the reader may not take this doctor off. */
     removeUrl: string | null;
+    /** Sent on AD-14 only; a supervisor is never told. */
+    cannotWork?: SeatProblem | null;
 };
 
 /** A shift the reader supervises (decision 42: only its duty doctors, never its times). */
@@ -629,6 +646,8 @@ export type ShiftsPageProps = {
         /** Why the switch is off; null when it can be used. */
         blockedBy:
             | 'not_on_shift'
+            | 'suspended'
+            | 'registration_ended'
             | 'doctor_consent_required'
             | 'in_consult'
             | null;
@@ -639,8 +658,8 @@ export type ShiftsPageProps = {
     /** Requests that wait for the reader's yes or no. */
     swapAsks: SwapAsk[];
     /**
-     * Everybody who holds a duty role the reader has a seat in and may work now (approved, registration in date), never
-     * the reader. NOT narrowed by other shifts or bookings: the list would tell them. Empty when the reader has no seat
+     * Everybody who holds a duty role the reader has a seat in and may work now (approved, registration in date today),
+     * never the reader. NOT narrowed by the shown week, other shifts or bookings: the list would tell them. Empty when the reader has no seat
      * to hand over.
      */
     colleagues: ShiftDoctorChoice[];
@@ -856,8 +875,8 @@ export type DoctorApplicationPageProps = {
         startReview: string | null;
         /** POST { decision, checklist, credentials, reason? } with the version; null when it cannot be decided. */
         decide: StaffWrite | null;
-        /** POST { reason }; null without the key `foundation.second_step.reset`. */
-        resetSecondStep: StaffWrite | null;
+        /** The page of this person with the card `account`, which resets the PIN; null without a key of that card and on the own row. */
+        resetSecondStep: string | null;
         back: string;
     };
 };
@@ -1015,11 +1034,13 @@ export type FeeRow = {
 
 /** Tab `fees` (key `payments.settings.change`; group C). */
 export type DoctorFeesTab = {
-    /** One entry for each speciality of the doctor. */
+    /** One entry for each speciality of the doctor, then each one the doctor no longer has while an own fee is left. */
     specialities: {
         id: string;
         name: Bilingual;
         isPrimary: boolean;
+        /** False: the doctor no longer has it. A waiting fee can be withdrawn, none can be set. */
+        isCurrent: boolean;
         /** The doctor's own fees. */
         ownFees: FeeRow[];
         /** What applies where the doctor has none. */
@@ -1057,7 +1078,13 @@ export type DoctorDutyTab = {
     /** The hash of the active roles, sent back as `expected`. */
     rolesVersion: string;
     /** Live shifts that have not ended, soonest first. */
-    shifts: { shift: ShiftFacts; role: ShiftRole }[];
+    shifts: {
+        shift: ShiftFacts;
+        role: ShiftRole;
+        cannotWork?: SeatProblem | null;
+        /** The roles nobody on this shift can fill now. */
+        lacks?: ShiftRole[];
+    }[];
     /** PUT { roles, expected, reason }; null without `foundation.roles.manage`, unless approved, or on oneself. */
     saveRoles: StaffWrite | null;
 };
@@ -1114,6 +1141,15 @@ export type DoctorShowPageProps = {
         /** For the call-back before a number is changed (decision 50). Null without the key `foundation.roles.manage`. */
         contactPhone: string | null;
         recovery: AccountRecovery;
+        /** The login is locked and nobody can sign in with it, as a rule by the link "this was not me"; null when it is not. */
+        lock: {
+            /** Null when the row of that moment is not kept any more. */
+            since: IsoTime | null;
+            /** Goes back as `version` with `unlock`: it changes with every lock and with the number. */
+            version: string;
+            /** POST { reason }; null without `foundation.users.unlock`. Refused to whoever changed the number before the lock. */
+            unlock: StaffWrite | null;
+        } | null;
         /** Goes back as `version` with `changePhone`: it changes with the number alone, not with the row of the doctor. */
         phoneVersion: string;
         /** The same for `resetSecondStep`. */

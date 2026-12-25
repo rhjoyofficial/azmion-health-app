@@ -9,6 +9,7 @@ use App\Modules\Doctors\Http\Controllers\Own\OwnCredentialsController;
 use App\Modules\Doctors\Http\Controllers\Own\OwnFileController;
 use App\Modules\Doctors\Http\Controllers\Own\OwnProfileController;
 use App\Modules\Doctors\Http\Controllers\SignUp\DoctorSignUpController;
+use App\Modules\Doctors\Http\Middleware\ClosedApplication;
 use App\Modules\Doctors\Http\Middleware\OneUploadAtATime;
 use App\Modules\Doctors\Http\Middleware\RegistrationOpen;
 use App\Modules\Doctors\Http\Support\CredentialFileAnswer;
@@ -23,7 +24,8 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('console')->name('console.')->middleware(['auth', 'device-session', 'surface:console', 'idle', 'throttle:api'])->group(function (): void {
     Route::get('application', [ApplicationController::class, 'show'])->middleware(['auth-page', 'can:doctor_application_view'])->name('application');
 
-    Route::prefix('application')->name('application.')->middleware('can:doctor_application_edit')->group(function (): void {
+    // A form of an old tab, on an application that was sent meanwhile, ends on its page and not on a bare 404 (ClosedApplication).
+    Route::prefix('application')->name('application.')->middleware([ClosedApplication::class, 'can:doctor_application_edit'])->group(function (): void {
         Route::put('profile', [ApplicationController::class, 'saveProfile'])->name('profile');
         Route::put('qualifications', [ApplicationController::class, 'saveQualifications'])->name('qualifications');
         Route::put('specialities', [ApplicationController::class, 'saveSpecialities'])->name('specialities');
@@ -33,11 +35,11 @@ Route::prefix('console')->name('console.')->middleware(['auth', 'device-session'
     });
     // The key first: after the first answer the application is closed, and a retry of that press must get the answer again, not a 404.
     Route::post('application/submit', [ApplicationController::class, 'submit'])
-        ->middleware([Idempotency::class, 'can:doctor_application_submit'])->name('application.submit');
+        ->middleware([ClosedApplication::class, Idempotency::class, 'can:doctor_application_submit'])->name('application.submit');
 
     // The PIN is in the form, not in a step before it: an applicant is asked once, for the thing that cannot be undone.
     Route::post('application/withdraw', [ApplicationController::class, 'withdraw'])
-        ->middleware(['throttle:second_step', 'can:doctor_application_withdraw'])->name('application.withdraw');
+        ->middleware([ClosedApplication::class, 'throttle:second_step', 'can:doctor_application_withdraw'])->name('application.withdraw');
 
     Route::middleware('can:doctor_consent_give')->group(function (): void {
         Route::get('consent/doctor', [DoctorConsentController::class, 'show'])->middleware('auth-page')->name('consent.doctor');

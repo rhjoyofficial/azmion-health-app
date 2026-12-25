@@ -216,7 +216,7 @@ function FileOfDocument({
             : file.pageCount === null
               ? t('doctors_admin.file.pdf')
               : t('doctors_admin.file.pdf.pages', {
-                    pages: format.number(file.pageCount),
+                    count: file.pageCount,
                 });
     const name = `${document}, ${kind}`;
 

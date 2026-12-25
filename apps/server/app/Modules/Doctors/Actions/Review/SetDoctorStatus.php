@@ -17,6 +17,7 @@ use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Doctors\Models\DutyShiftMember;
 use App\Modules\Doctors\Support\DoctorNotices;
 use App\Modules\Doctors\Support\DoctorProblem;
+use App\Modules\Doctors\Support\EmptySeats;
 use App\Modules\Doctors\Support\LeftDoctorData;
 use App\Modules\Doctors\Support\NotSelfRule;
 use App\Modules\Doctors\Support\ReviewGuard;
@@ -71,6 +72,7 @@ final class SetDoctorStatus
         private readonly TakeWorkAway $takeAway,
         private readonly SupervisedShifts $supervised,
         private readonly SwapRequests $swaps,
+        private readonly EmptySeats $empty,
         private readonly RevokeRole $revoke,
         private readonly LeftDoctorData $leftData,
         private readonly AuditLogger $audit,
@@ -158,6 +160,8 @@ final class SetDoctorStatus
             throw new DoctorProblem('on_shift_now', 409, namespace: 'doctors_admin');
         }
 
+        // A suspended doctor's seats were empty already, and operations were told then.
+        $lost = $doctor->status === DoctorStatus::Approved->value ? $this->empty->of($doctor->id) : [];
         foreach ($shifts as $shift) {
             foreach (DutyShiftMember::query()->where('duty_shift_id', $shift->id)->where('doctor_id', $doctor->id)->orderBy('id')->get() as $seat) {
                 $this->swaps->closeForMember($seat->id, $actor, SwapCloseReason::DoctorLeft);
@@ -172,7 +176,7 @@ final class SetDoctorStatus
         DB::table('schedule_exceptions')->where('doctor_id', $doctor->id)->where('ends_at', '>', $now->format('Y-m-d H:i:s.uP'))->delete();
 
         $this->move($doctor, DoctorStatus::Left, $actor, $reason);
-        $this->takeAway->handle($doctor->id, 'left', $was, $actor);
+        $this->takeAway->handle($doctor->id, 'left', $was, $actor, $lost);
         $user = $doctor->user()->sole();
         foreach (self::ROLES as $role) {
             $this->revoke->handle($user, $role);

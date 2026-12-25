@@ -100,7 +100,9 @@ final class DoctorDataSection implements UserDataSection
             WHERE c.doctor_id = ? AND f.deleted_at IS NULL ORDER BY p.sort', [$doctorId]) as $file) {
             $files[(string) data_get($file, 'credential_id')][] = self::plain(array_diff_key((array) $file, ['credential_id' => true]));
         }
-        $documents = $this->rows('SELECT id, type, number, issued_on, expires_on, status, check_note, created_at FROM doctor_credentials
+        // The note of a document that was not refused is for colleagues (CredentialChoice): the form of the reviewer says so.
+        $documents = $this->rows('SELECT id, type, number, issued_on, expires_on, status,
+            CASE WHEN status = \'rejected\' THEN check_note END AS check_note, created_at FROM doctor_credentials
             WHERE doctor_id = ? ORDER BY created_at, id', $doctorId);
 
         return array_map(fn (array $document): array => [...$document, 'files' => $files[(string) $document['id']] ?? []], $documents);

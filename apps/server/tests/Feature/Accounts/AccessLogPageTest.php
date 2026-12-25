@@ -131,13 +131,15 @@ it('shows a viewer by role and label only: no phone, no address of the device, n
 
     foreach ([(string) json_encode($props['entries']['data']), (string) json_encode($app->json('data'))] as $shown) {
         expect($shown)->not->toContain((string) $viewer->phone_enc)
-            ->not->toContain(substr((string) $viewer->phone_enc, -3))
             ->not->toContain('203.0.113.7')
             ->not->toContain((string) $row->subject_id)
             ->not->toContain('vault_items')
             ->not->toContain($viewer->id)
             // Nor the end of it, which a staff trail shows for an account nobody names.
             ->not->toContain(substr($viewer->id, -8));
+        // The last digits, as a masked number would show them. Ids and times hold any three digits by chance, so without them.
+        expect(preg_replace('/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|\d{4}-\d{2}-\d{2}T[0-9:.]+(Z|\+\d{2}:\d{2})/', '', $shown))
+            ->not->toContain(substr((string) $viewer->phone_enc, -3));
     }
     // Nobody names this account, so the role stands alone.
     expect($props['entries']['data'][0]['viewerLabel'])->toBeNull()

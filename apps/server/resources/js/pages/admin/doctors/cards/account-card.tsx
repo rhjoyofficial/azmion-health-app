@@ -1,27 +1,38 @@
 // AD-12, the card "account" (plan-WP-11 decision 50). Owner: the lead. The sign-in number and the PIN of a doctor who lost
-// one of them. The number is always masked; the contact phone is there for the call-back before it is changed.
+// one of them, and the way back from a locked login. The number is always masked; the contact phone is there for the
+// call-back before anything is done.
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
 import { phonePairProblem } from '@/kit/admin/staff-invite-form';
 import { RestOfErrors } from '@/kit/doctors/form-parts';
+import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
-import { FormField } from '@/kit/forms/form-field';
-import { PhoneInput } from '@/kit/forms/phone-input';
 import { applyDigits } from '@/kit/i18n/format';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard, useAdminRun } from '@/kit/layouts/admin-page';
 import type { DoctorShowPageProps, StaffWrite } from '@/types/doctors-pages';
+import { NumberField, emptyPhone } from './number-field';
+import type { Phone } from './number-field';
 
 type AccountData = NonNullable<DoctorShowPageProps['account']>;
 
+type Step = 'phone' | 'reset' | 'unlock';
+
 /** What is being done, and the version of the moment it was opened: what came later must be seen first. */
-type Open = { step: 'phone' | 'reset'; write: StaffWrite; version: string };
+type Open = { step: Step; write: StaffWrite; version: string };
 
-type Phone = { value: string | null; text: string };
-
-const emptyPhone: Phone = { value: null, text: '' };
+/** The words of each dialog, below `doctors_admin.account`. */
+const DIALOG: Record<Step, { title: string; body: string; button: string }> = {
+    phone: {
+        title: 'phone.change.title',
+        body: 'phone.change.body',
+        button: 'phone.change',
+    },
+    reset: { title: 'reset.title', body: 'reset.body', button: 'reset' },
+    unlock: { title: 'unlock.title', body: 'unlock.body', button: 'unlock' },
+};
 
 /** The fields of the dialog that show their own message. */
 const PHONE_FIELDS = ['phone', 'phone_confirmation'] as const;
@@ -41,7 +52,8 @@ export default function AccountCard({
     const [again, setAgain] = useState<Phone>(emptyPhone);
     const [isBusy, setIsBusy] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
-    const { changePhone, resetSecondStep, recovery } = data;
+    const { changePhone, resetSecondStep, recovery, lock } = data;
+    const unlock = lock?.unlock ?? null;
     const word = (key: string, values = {}) =>
         t(`doctors_admin.account.${key}`, values);
     const number = (text: string) => applyDigits(text, digits);
@@ -107,6 +119,18 @@ export default function AccountCard({
     return (
         <AdminCard title={word('title')}>
             {open === null ? <RestOfErrors errors={errors} /> : null}
+            {lock === null ? null : (
+                <Alert tone="danger" title={word('locked')}>
+                    <p>
+                        {lock.since === null
+                            ? word('locked.no_time')
+                            : word('locked.since', {
+                                  when: format.dateTime(lock.since),
+                              })}
+                    </p>
+                    <p>{word('locked.hint')}</p>
+                </Alert>
+            )}
             <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Fact label={word('phone')}>
                     <span dir="ltr">{number(data.signInPhoneMasked)}</span>
@@ -160,26 +184,31 @@ export default function AccountCard({
                         {word('reset')}
                     </Button>
                 )}
+                {lock === null || unlock === null ? null : (
+                    <Button
+                        variant="secondary"
+                        onClick={() =>
+                            start({
+                                step: 'unlock',
+                                write: unlock,
+                                version: lock.version,
+                            })
+                        }
+                    >
+                        {word('unlock')}
+                    </Button>
+                )}
             </div>
             {open === null ? null : (
                 <ConfirmDialog
                     open
                     onOpenChange={(next) => (next ? undefined : close())}
-                    title={word(
-                        open.step === 'phone'
-                            ? 'phone.change.title'
-                            : 'reset.title',
-                        { name: page.doctor.name },
-                    )}
-                    description={word(
-                        open.step === 'phone'
-                            ? 'phone.change.body'
-                            : 'reset.body',
-                    )}
-                    confirmLabel={word(
-                        open.step === 'phone' ? 'phone.change' : 'reset',
-                    )}
-                    tone={open.step === 'phone' ? 'confirm' : 'danger'}
+                    title={word(DIALOG[open.step].title, {
+                        name: page.doctor.name,
+                    })}
+                    description={word(DIALOG[open.step].body)}
+                    confirmLabel={word(DIALOG[open.step].button)}
+                    tone={open.step === 'reset' ? 'danger' : 'confirm'}
                     reasonRequired={{ minLength: 1, maxLength: 500 }}
                     busy={isBusy}
                     onConfirm={send}
@@ -219,40 +248,5 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
             <dt className="text-small text-text-secondary">{label}</dt>
             <dd className="text-body text-text-primary">{children}</dd>
         </div>
-    );
-}
-
-function NumberField({
-    label,
-    error,
-    disabled,
-    value,
-    onChange,
-}: {
-    label: string;
-    error?: string;
-    disabled: boolean;
-    value: Phone;
-    onChange: (phone: Phone) => void;
-}) {
-    return (
-        <FormField
-            label={label}
-            error={error}
-            required
-            disabled={disabled}
-            className="w-full max-w-72"
-        >
-            {(control) => (
-                <PhoneInput
-                    {...control}
-                    autoComplete="off"
-                    value={value.value}
-                    onValueChange={(result) =>
-                        onChange({ value: result.value, text: result.text })
-                    }
-                />
-            )}
-        </FormField>
     );
 }

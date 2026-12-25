@@ -14,6 +14,7 @@ use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\DoctorDocumentType;
 use App\Modules\Doctors\Models\DoctorQualification;
+use App\Modules\Doctors\Support\CalendarLock;
 use App\Modules\Doctors\Support\DoctorProblem;
 use App\Modules\Doctors\Support\NotSelfRule;
 use App\Modules\Doctors\Support\RequiredDocuments;
@@ -84,6 +85,8 @@ final class UpdateDoctorIdentity
         $primaryId = strtolower($primaryId);
 
         $this->change($actor, $doctorId, $reason, $version, function (Doctor $doctor, string $reason) use ($wanted, $primaryId): void {
+            // Before the plan is read: a plan or extra hours being saved right now are seen, or see what is taken away here.
+            CalendarLock::take($doctor->id);
             $held = $this->linksOf($doctor->id);
             $this->assertPossible($doctor->id, $wanted, $primaryId, array_keys($held));
 

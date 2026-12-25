@@ -19,10 +19,12 @@ use App\Modules\Doctors\Support\ApprovalChecklist;
 use App\Modules\Doctors\Support\ApprovalRound;
 use App\Modules\Doctors\Support\CredentialChoice;
 use App\Modules\Doctors\Support\DoctorConsentStatus;
+use App\Modules\Doctors\Support\DoctorRows;
 use App\Modules\Doctors\Support\ErasureHold;
 use App\Modules\Doctors\Support\NotSelfRule;
 use App\Modules\Doctors\Support\NumberClash;
 use App\Modules\Doctors\Support\RejectionDays;
+use App\Modules\Foundation\Support\PermissionKeys;
 use Illuminate\Support\Arr;
 
 /**
@@ -77,7 +79,7 @@ final class ApplicationPage
             'credentials' => $this->credentials->of($reader, $doctor, $isOwn),
             'missingDocuments' => $this->credentials->missing($doctor),
             'isConsentCurrent' => $this->consent->isCurrent($doctor->id),
-            'checklist' => $this->checklist->items(),
+            'checklist' => $this->checklist->forPage(),
             'reviews' => $isOwn ? [] : ReviewRows::of($doctor->id),
             'secondApproval' => $canDecide ? $this->secondApproval($reader, $doctor) : null,
             'isOwnApplication' => $isOwn,
@@ -85,8 +87,9 @@ final class ApplicationPage
             'actions' => [
                 'startReview' => $canDecide && $doctor->status === DoctorStatus::Applied->value ? PublicUrl::to("{$base}/start-review") : null,
                 'decide' => $canDecide ? ReviewWords::write("{$base}/decision") : null,
-                // The route of the PIN reset of a doctor account is written in the lead's round 3 (R11); the line is added with it.
-                'resetSecondStep' => null,
+                // The two keys of AccountCard, which stands on that page and does the reset (decisions 4 and 50).
+                'resetSecondStep' => ! $isOwn && DoctorRows::staffHolds($reader, PermissionKeys::SECOND_STEP_RESET, PermissionKeys::ROLES_MANAGE)
+                    ? PublicUrl::to("/admin/doctors/{$doctor->id}") : null,
                 'back' => PublicUrl::to('/admin/doctor-applications'),
             ],
         ];
