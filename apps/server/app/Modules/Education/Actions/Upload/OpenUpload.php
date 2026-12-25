@@ -20,7 +20,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Opens the upload of a film, or gives the one that is open (plan-WP-23 decisions 1, 2 and 4). Going on after a break is the normal
- * case: a film of the same size gets the open upload again, and nothing else is asked, no limit, no room and no promise.
+ * case: a film of the same size gets the open upload again, and nothing else is asked, no limit and no room. The promises of a
+ * company film belong to one person, one wording and one film, so they are asked again when one of these is not certain.
  */
 final class OpenUpload
 {
@@ -52,16 +53,22 @@ final class OpenUpload
             VideoStates::assertChangeable($video);
 
             $open = HealthVideoUpload::query()->where('video_id', $video->id)->where('status', 'open')->first();
+            $isStaff = $ability === UploadDoor::STAFF;
             if ($open !== null && ! $this->time->isOver($open)) {
-                return $open->size_bytes === $sizeBytes ? $open : throw VideoProblem::of('upload_running');
+                if ($open->size_bytes !== $sizeBytes) {
+                    throw VideoProblem::of('upload_running');
+                }
+                if ($isStaff && ! self::isPromised($open, $user)) {
+                    $this->promiseAgain($open, $user, $video, $given, $wordingVersion);
+                }
+
+                return $open;
             }
 
             $this->assertTakesAFilm($video);
             $this->assertKind($sizeBytes, $extension);
-            $isStaff = $ability === UploadDoor::STAFF;
             if ($isStaff) {
-                // Without a version no words were shown, so nothing was promised.
-                VideoPromises::assertGiven($wordingVersion === null ? [] : $given, $wordingVersion ?? VideoPromises::VERSION);
+                self::assertPromised($given, $wordingVersion);
             }
             // What is left of an earlier film: its time is over, or it failed before it was stored.
             $this->end->ofVideo($video->id);
@@ -77,6 +84,39 @@ final class OpenUpload
                 'wording_version' => $isStaff ? $wordingVersion : null, 'promised_at' => $isStaff ? $now : null,
             ]);
         }, 2);
+    }
+
+    /** The same person, the words of today, and pieces: the page compares them, so it is the film that was promised. */
+    private static function isPromised(HealthVideoUpload $open, User $user): bool
+    {
+        return $open->user_id === $user->id && $open->wording_version === VideoPromises::VERSION && $open->arrived()->exists();
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $given
+     *
+     * @throws VideoProblem
+     */
+    private static function assertPromised(array $given, ?string $wordingVersion): void
+    {
+        // Without a version no words were shown, so nothing was promised.
+        VideoPromises::assertGiven($wordingVersion === null ? [] : $given, $wordingVersion ?? VideoPromises::VERSION);
+    }
+
+    /**
+     * What has arrived stays, and so does its time. Another person takes the upload over, within the numbers of that person.
+     *
+     * @param  array<array-key, mixed>  $given
+     *
+     * @throws VideoProblem
+     */
+    private function promiseAgain(HealthVideoUpload $open, User $user, HealthVideo $video, array $given, ?string $wordingVersion): void
+    {
+        self::assertPromised($given, $wordingVersion);
+        if ($open->user_id !== $user->id) {
+            $this->assertPersonMay($user, $video, UploadDoor::STAFF);
+        }
+        $open->update(['user_id' => $user->id, 'wording_version' => $wordingVersion, 'promised_at' => $this->clock->now()]);
     }
 
     /** With an original in the store the cutter would take that one again: there it is "try again" or "another film". */
