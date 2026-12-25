@@ -1,86 +1,86 @@
 {
     "website/blog": {
         "files": 8,
-        "raw": 586517,
-        "gzip": 181984,
+        "raw": 586558,
+        "gzip": 182009,
         "holds": []
     },
     "website/cms-page": {
         "files": 7,
-        "raw": 583660,
-        "gzip": 180581,
+        "raw": 583701,
+        "gzip": 180600,
         "holds": []
     },
     "website/doctor": {
         "files": 10,
-        "raw": 682206,
-        "gzip": 216580,
+        "raw": 682247,
+        "gzip": 216601,
         "holds": []
     },
     "website/doctors": {
         "files": 10,
-        "raw": 675137,
-        "gzip": 214402,
+        "raw": 675178,
+        "gzip": 214424,
         "holds": []
     },
     "website/error": {
         "files": 7,
-        "raw": 585051,
-        "gzip": 181182,
+        "raw": 585092,
+        "gzip": 181203,
         "holds": []
     },
     "website/faq": {
         "files": 9,
-        "raw": 661272,
-        "gzip": 208784,
+        "raw": 661313,
+        "gzip": 208810,
         "holds": []
     },
     "website/home": {
         "files": 7,
-        "raw": 595224,
-        "gzip": 184521,
+        "raw": 595265,
+        "gzip": 184541,
         "holds": []
     },
     "website/legal-consent": {
         "files": 9,
-        "raw": 586567,
-        "gzip": 182105,
+        "raw": 586608,
+        "gzip": 182126,
         "holds": []
     },
     "website/legal-index": {
         "files": 7,
-        "raw": 584781,
-        "gzip": 180860,
+        "raw": 584822,
+        "gzip": 180881,
         "holds": []
     },
     "website/legal-page": {
         "files": 9,
-        "raw": 587743,
-        "gzip": 182824,
+        "raw": 587784,
+        "gzip": 182844,
         "holds": []
     },
     "website/post": {
         "files": 9,
-        "raw": 589609,
-        "gzip": 183559,
+        "raw": 589650,
+        "gzip": 183588,
         "holds": []
     },
     "website/services": {
         "files": 7,
-        "raw": 586017,
-        "gzip": 181628,
+        "raw": 586058,
+        "gzip": 181648,
         "holds": []
     },
     "website/video": {
         "files": 13,
-        "raw": 603392,
-        "gzip": 190066,
+        "raw": 603433,
+        "gzip": 190103,
         "holds": []
     },
     "website/videos": {
         "files": 12,
-        "raw": 671341,
-        "gzip": 213576,
+        "raw": 671382,
+        "gzip": 213603,
         "holds": []
     }
 }

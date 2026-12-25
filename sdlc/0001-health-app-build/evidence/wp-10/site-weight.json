@@ -1,11 +1,11 @@
 {
     "website/home lowData": {
-        "transfer": 217295,
+        "transfer": 217315,
         "ceiling": 283000,
         "js": {
             "files": 14,
-            "raw": 634075,
-            "gzip": 195814
+            "raw": 634116,
+            "gzip": 195834
         },
         "css": {
             "files": 1,
@@ -20,12 +20,12 @@
         }
     },
     "website/videos lowData": {
-        "transfer": 246350,
+        "transfer": 246377,
         "ceiling": 283000,
         "js": {
             "files": 19,
-            "raw": 710192,
-            "gzip": 224869
+            "raw": 710233,
+            "gzip": 224896
         },
         "css": {
             "files": 1,
@@ -40,12 +40,12 @@
         }
     },
     "website/video lowData": {
-        "transfer": 222840,
+        "transfer": 222877,
         "ceiling": 283000,
         "js": {
             "files": 20,
-            "raw": 642243,
-            "gzip": 201359
+            "raw": 642284,
+            "gzip": 201396
         },
         "css": {
             "files": 1,
@@ -60,12 +60,12 @@
         }
     },
     "website/home normal": {
-        "transfer": 479787,
+        "transfer": 479807,
         "ceiling": 585000,
         "js": {
             "files": 14,
-            "raw": 634075,
-            "gzip": 195814
+            "raw": 634116,
+            "gzip": 195834
         },
         "css": {
             "files": 1,
@@ -87,12 +87,12 @@
         }
     },
     "website/videos normal": {
-        "transfer": 508842,
+        "transfer": 508869,
         "ceiling": 585000,
         "js": {
             "files": 19,
-            "raw": 710192,
-            "gzip": 224869
+            "raw": 710233,
+            "gzip": 224896
         },
         "css": {
             "files": 1,
@@ -114,12 +114,12 @@
         }
     },
     "website/video normal": {
-        "transfer": 485332,
+        "transfer": 485369,
         "ceiling": 585000,
         "js": {
             "files": 20,
-            "raw": 642243,
-            "gzip": 201359
+            "raw": 642284,
+            "gzip": 201396
         },
         "css": {
             "files": 1,

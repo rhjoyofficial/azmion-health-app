@@ -14,10 +14,10 @@ Rounds. Round 1 was made page by page while the pages were built (23 Dec, parts 
 
 | # | Where | Found | Outcome |
 |---|---|---|---|
-| R2-1 | one video, 360 px, large text | the titles of "More videos" stopped after two short lines ("নমুনা: রক্তচাপ...") and could not be told apart. Decision 34 allows no cut text at 130 % | Repaired, seen red first; **the green run is still owed** (`verify-WP-10.md`, section 10): with large text a title takes all its lines. The picture `VIDEOS-one-360-bn-large.jpg` is from before the fix |
+| R2-1 | one video, 360 px, large text | the titles of "More videos" stopped after two short lines ("নমুনা: রক্তচাপ...") and could not be told apart. Decision 34 allows no cut text at 130 % | Repaired, seen red first and green after (`verify-WP-10.md`, section 10): with large text a title takes all its lines. The picture `VIDEOS-one-360-bn-large.jpg` was taken again after the repair |
 | R2-2 | footer, phone | the one-word link "সুবিধা" / "Perks" is 44 px high but only 35 / 43 px wide | Kept, small: nothing stands beside it, and the lines above and below are 44 px high. Proposed: a least width of 44 px in the kit's footer |
 | R2-3 | every page, 360 px, large text | the bar shows the mark without the name | Kept, on purpose: language and menu need the room; the name is there for a screen reader and in the footer |
-| R2-4 | video list, 390 and 360 px | the last one or two covers are grey in the picture | Open: probably only the fast scroll of the script, which asks for a cover when it comes near. Not checked yet by a slow scroll |
+| R2-4 | video list, 390 and 360 px | the last one or two covers are grey in the picture | Not a fault of the page: a cover is asked for when it comes near, and the script scrolled too fast. With a slow scroll all eleven covers loaded (25 Dec). The two pictures were not taken again |
 | R2-5 | doctor list and strip, Bangla | the names of the doctors are in English letters, some with the "নমুনা" tag on a second line | Kept: sample names are made by a generator. A real doctor has a name in both languages |
 | R2-6 | low data, Bangla | the taka sign and some letters look different | Kept: low data uses the font of the device (decision 32), here the one of this PC |
 
@@ -56,7 +56,7 @@ Yes / no from the pictures and from `checklist.json`. The six points are those o
 | legal list | yes | yes, a line opens the text | yes | yes, but R2-2 | yes | in the footer |
 | consent texts | yes | yes, reading and print | yes | yes, but R2-2 | yes | in the footer |
 | video list | yes | yes, a card opens the video | yes | yes, but R2-2 | yes: topics are taps, the search is a choice | in the footer |
-| one video | yes | yes, play | **no**, repaired after the picture (R2-1) | yes, but R2-2 | yes | in the footer |
+| one video | yes | yes, play | yes, since the repair of R2-1 | yes, but R2-2 | yes | in the footer |
 | not found | yes | yes, "Find a doctor" | yes | yes, but R2-2 | yes | yes, on the first screen |
 
 - "Targets": the title of a card is a line of 20 to 32 px in the measure, but the whole card is the target. At 1440, for a mouse, the links of the footer are 32 px high.
