@@ -250,6 +250,7 @@ describe('what the reading rests on', () => {
         expect(odd).toEqual([]);
     });
 
+    // Reads every file the pages reach: about 2 seconds alone, more than the usual 5 on a busy PC.
     it('a page shows the menu of its own area', () => {
         // The two frames with a menu: AuthWorkArea takes the area, AccountPage is always the patient's.
         const framesOf = (file: string) =>
@@ -279,7 +280,7 @@ describe('what the reading rests on', () => {
 
         expect(wrong).toEqual([]);
         expect(framesOf(join(jsRoot, ACCOUNT_PAGE))).toEqual(['"patient_web"']);
-    });
+    }, 30_000);
 });
 
 // A key in a variable. The reading sees the key where it is written, not where t() gets it. So each such t() is
@@ -400,6 +401,7 @@ function keysInVariables(file: string): string[] {
 describe('a key in a variable', () => {
     const everyFile = [...new Set(pages.flatMap((page) => reachedBy(page)))];
 
+    // Reads every file the pages reach: about 2 seconds alone, more than the usual 5 on a busy PC.
     it('is on the list with the file that holds its keys', () => {
         const listed = Object.fromEntries([
             ...Object.entries(SAME_FILE),
@@ -418,7 +420,7 @@ describe('a key in a variable', () => {
             found,
             'A t() with a key in a variable: write in SAME_FILE or OTHER_FILE of surfaces.test.ts where its keys are written.',
         ).toEqual(listed);
-    });
+    }, 30_000);
 
     it('t() has no other name, so that no call is overlooked', () => {
         const other = everyFile.filter((file) => {

@@ -258,7 +258,8 @@ describe('raw colours', () => {
         }
     });
 
+    // Reads every one of those files: about 3 seconds alone, more than the usual 5 on a busy PC.
     it('finds none in the kit, its pages and layouts, and what they import', () => {
         expect(findings()).toEqual([]);
-    });
+    }, 30_000);
 });
