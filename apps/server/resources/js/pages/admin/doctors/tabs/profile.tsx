@@ -9,7 +9,7 @@ import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
 import { IconButton } from '@/kit/actions/icon-button';
 import type { RunAction } from '@/kit/auth/step-up-dialog';
-import { keepUnlessStale } from '@/kit/data/stale-write';
+import { keepUnlessStale, unlessExpired } from '@/kit/data/stale-write';
 import { DoctorIdentity } from '@/kit/doctors/doctor-identity';
 import { RestOfErrors } from '@/kit/doctors/form-parts';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
@@ -224,11 +224,12 @@ function PendingChange({
                             },
                             preserveScroll: true,
                             preserveState: keepUnlessStale,
-                            onError: setErrors,
-                            onFinish: () => {
+                            onSuccess: () => setAsking(null),
+                            onError: unlessExpired((found) => {
+                                setErrors(found);
                                 setAsking(null);
-                                setIsBusy(false);
-                            },
+                            }),
+                            onFinish: () => setIsBusy(false),
                         });
                     }}
                 />

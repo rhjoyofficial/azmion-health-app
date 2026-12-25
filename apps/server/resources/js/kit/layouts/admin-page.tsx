@@ -19,6 +19,7 @@ import {
     useStepUp,
 } from '@/kit/auth/step-up-dialog';
 import type { RunAction, RunOptions } from '@/kit/auth/step-up-dialog';
+import { FailedNote } from '@/kit/feedback/failed';
 import { toast } from '@/kit/feedback/toast';
 import { Icon } from '@/kit/icons/icon';
 import { useI18n } from '@/kit/i18n/i18n';
@@ -200,6 +201,7 @@ export function AdminPage({
                         ) : null}
                     </div>
                 ) : null}
+                <FailedNote look={back} />
                 {children}
             </div>
             {dialog}

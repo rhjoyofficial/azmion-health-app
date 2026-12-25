@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Modules\Foundation\SignIn\SignInFlow;
 use App\Modules\Foundation\SignIn\SignOut;
 use App\Modules\Foundation\SignIn\Surface;
+use App\Modules\Foundation\Support\LostStep;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Http\Request;
@@ -48,7 +49,7 @@ final class EnsureDeviceSessionActive
 
         if (! is_object($row) || $row->revoked_at !== null || $row->ended_at !== null || $row->status !== 'active') {
             $surface = Surface::tryFrom((string) $request->session()->get(SignInFlow::SESSION_SURFACE)) ?? Surface::webFor($kind);
-            $this->signOut->web($request, 'signed_out');
+            $this->signOut->web($request, 'signed_out', LostStep::in($request));
 
             return redirect('/'.$surface->prefix().'/sign-in');
         }

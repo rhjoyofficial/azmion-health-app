@@ -10,6 +10,7 @@ use App\Modules\Foundation\SignIn\SignInFlow;
 use App\Modules\Foundation\SignIn\SignOut;
 use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Foundation\Support\IdleLimits;
+use App\Modules\Foundation\Support\LostStep;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -40,7 +41,7 @@ final class IdleTimeout
         $last = $request->session()->get(SignInFlow::SESSION_LAST_ACTIVITY);
         $idleSeconds = $this->limits->minutes($user, $surface) * 60;
         if (! is_int($last) || $now - $last >= $idleSeconds) {
-            $this->signOut->web($request, 'signed_out_idle');
+            $this->signOut->web($request, 'signed_out_idle', LostStep::in($request));
 
             return redirect('/'.$surface->prefix().'/sign-in');
         }

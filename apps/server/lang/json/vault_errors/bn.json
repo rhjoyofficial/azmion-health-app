@@ -23,7 +23,7 @@
     "vault_errors.too_many_items": "একবারে সর্বোচ্চ {max}টি কাগজ শেয়ার করুন।",
     "vault_errors.doctor_not_found": "এই ডাক্তারকে এখন বেছে নেওয়া যাচ্ছে না। আবার খুঁজুন।",
     "vault_errors.doctor_is_you": "নিজের কাগজ নিজের সাথে শেয়ার করা যায় না।",
-    "vault_errors.share_end_refused": "এখন থেকে ১ ঘণ্টা থেকে {hours} ঘণ্টার মধ্যে একটি শেষ সময় বেছে নিন।",
+    "vault_errors.share_end_refused": "এখন থেকে 1 ঘণ্টা থেকে {hours} ঘণ্টার মধ্যে একটি শেষ সময় বেছে নিন।",
     "vault_errors.share_end_not_later": "এখনকার এবং এই শেয়ারের আগের শেষ সময়ের চেয়ে পরের একটি সময় বেছে নিন।",
     "vault_errors.share_ended": "এই শেয়ার আগেই শেষ হয়ে গেছে।",
     "vault_errors.share_end_changed": "এই শেয়ারের শেষ সময় বদলেছে: এখন এটি {time} পর্যন্ত চলবে। আমার শেয়ার আবার দেখে তারপর বেছে নিন।",

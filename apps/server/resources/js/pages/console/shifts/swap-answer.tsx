@@ -3,7 +3,7 @@
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
-import { keepUnlessStale } from '@/kit/data/stale-write';
+import { keepUnlessStale, unlessExpired } from '@/kit/data/stale-write';
 import { dhakaDay, useShiftWords } from '@/kit/doctors/shift-parts';
 import { SwapDecisions } from '@/kit/doctors/swap-parts';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
@@ -62,7 +62,7 @@ function Asks({ asks }: { asks: SwapAsk[] }) {
                 preserveState: keepUnlessStale,
                 // The answer, yes or no, stands on the page: the dialog closes either way.
                 onSuccess: close,
-                onError: close,
+                onError: unlessExpired(close),
                 onFinish: () => setBusy(false),
             },
         );

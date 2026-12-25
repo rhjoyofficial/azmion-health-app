@@ -1,9 +1,10 @@
 // Small parts the doctor's own pages share (plan-WP-11 group A: DC-02, DC-03, DC-26, the consent and
 // the own profile): a card with a heading, the banner about a new consent text, the languages, the
 // two bio texts.
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { isExpired } from '@/kit/data/stale-write';
 import { Banner } from '@/kit/feedback/banner';
 import { Checkbox } from '@/kit/forms/checkbox';
 import { FieldError, FormField } from '@/kit/forms/form-field';
@@ -178,6 +179,8 @@ export function BioFields({
  * whether the errors on the page came from THIS form (a page holds several).
  */
 export function useOwnForm() {
+    const { t } = useI18n();
+    const { component } = usePage();
     const [busy, setBusy] = useState(false);
     const [submits, setSubmits] = useState(0);
     const [errors, setErrors] = useState<Record<string, string>>({});
@@ -189,8 +192,12 @@ export function useOwnForm() {
         options: {
             headers?: Record<string, string>;
             onSaved?: () => void;
+            /** The server has answered, yes or no; not called when nobody knows. */
+            onAnswer?: () => void;
         } = {},
     ) => {
+        let isReplayed = false;
+
         setSubmits((count) => count + 1);
         router[method](url, data, {
             preserveScroll: true,
@@ -199,10 +206,51 @@ export function useOwnForm() {
             onStart: () => setBusy(true),
             onSuccess: () => {
                 setErrors({});
+                options.onAnswer?.();
                 options.onSaved?.();
             },
-            onError: (found) => setErrors(found),
-            onFinish: () => setBusy(false),
+            onError: (found) => {
+                setErrors(found);
+
+                // The page was open too long: an earlier try is as unknown as it was.
+                if (!isExpired(found)) {
+                    options.onAnswer?.();
+                }
+            },
+            // The first try had arrived: its kept answer comes back empty, so the page is opened anew. The
+            // same when the server knows the key with other words.
+            onHttpException: ({ headers, data: answer }) => {
+                const { code } = (
+                    typeof answer === 'object' && answer !== null ? answer : {}
+                ) as { code?: unknown };
+                isReplayed =
+                    code === 'idempotency_key_reused' ||
+                    Object.keys(headers).some(
+                        (name) => name.toLowerCase() === 'idempotent-replayed',
+                    );
+
+                return isReplayed ? false : undefined;
+            },
+            onFinish: () => {
+                setBusy(false);
+
+                if (isReplayed) {
+                    router.visit(window.location.pathname, {
+                        preserveScroll: true,
+                        preserveState: (page) => page.component === component,
+                        // Only now it is known. The same form again: neither a success nor nothing.
+                        onSuccess: (page) => {
+                            options.onAnswer?.();
+
+                            if (page.component === component) {
+                                setErrors({
+                                    form: t('feedback.failed.not_done'),
+                                });
+                            }
+                        },
+                    });
+                }
+            },
         });
     };
 

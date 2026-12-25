@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Http\ListQuery;
+use App\Modules\Accounts\Support\DoctorShares;
 use App\Modules\Vault\Models\VaultItem;
 use App\Modules\Vault\Support\VaultItemKind;
 use Illuminate\Http\Request;
@@ -655,4 +656,11 @@ it('pages the papers a doctor sees by cursor, and the shares not at all', functi
     expect($takes('/doctor/shared-with-me/{id}/items'))->toBe(['Id', 'Limit', 'Cursor'])
         ->and($takes('/me/shares'))->toBe([])
         ->and($takes('/profiles/{id}/shares'))->toBe(['Id']);
+});
+
+// The page says "Ended in the last 30 days"; the server is what cuts the list.
+it('names on My shares the same number of days as the server keeps', function (): void {
+    preg_match('/const ENDED_DAYS = (\d+);/', (string) file_get_contents(resource_path('js/pages/patient/vault/shares.tsx')), $found);
+
+    expect((int) ($found[1] ?? 0))->toBe(DoctorShares::ENDED_DAYS);
 });

@@ -1,7 +1,7 @@
 // AD-12, what group B draws on the page of one doctor (plan-WP-11 decisions 12, 16, 23, 47; R9): the card "status" and the
 // tabs profile, credentials and history. Each form sends the values and the version of the moment it opened.
 import { router } from '@inertiajs/react';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
@@ -425,6 +425,31 @@ describe('the tab "profile"', () => {
                 version: 'W/"1"',
             },
         });
+    });
+
+    it('keeps the reason of a no until the server has decided', async () => {
+        renderKit(
+            <DoctorShow
+                {...page({ profile: { ...profile, pendingChange } })}
+            />,
+        );
+        await press(word('profile.pending.decline'));
+        await confirmWith(word('profile.pending.decline'), 'Not about work');
+        const options = visited() as unknown as {
+            onError: (errors: Record<string, string>) => void;
+            onFinish: () => void;
+        };
+
+        // Too old, or no answer at all: nothing was decided that this page knows of.
+        act(() => {
+            options.onError({ expired: '' });
+            options.onFinish();
+        });
+        expect(screen.getByDisplayValue('Not about work')).toBeVisible();
+
+        act(() => options.onError({ form: 'Somebody was faster.' }));
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+        expect(screen.getByText('Somebody was faster.')).toBeVisible();
     });
 
     it("offers no change of the reader's own record", () => {

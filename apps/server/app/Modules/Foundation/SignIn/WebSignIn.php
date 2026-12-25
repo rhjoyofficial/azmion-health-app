@@ -31,7 +31,10 @@ final class WebSignIn
     /** The flow: `sign_in` or `pin_reset` (forgot PIN, R1). */
     public const string FLOW = 'sign_in.flow';
 
-    /** A notice for the next sign-in page (`signed_out`, `signed_out_idle`, `signed_out_other_surface`, `freeze_done`). */
+    /**
+     * A notice for the next sign-in page (`signed_out`, `signed_out_idle`, `signed_out_unsaved`,
+     * `signed_out_other_surface`, `freeze_done`).
+     */
     public const string NOTICE = 'sign_in.notice';
 
     /** An authenticator enrolment to show once on the enrol page (flash). */

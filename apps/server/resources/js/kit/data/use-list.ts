@@ -104,12 +104,13 @@ export function useListVisit(
     const visit = (change: ListChange) =>
         ask(nextListState(state, change), word);
 
-    const search = (typed: string) => {
+    /** `change` goes with the word in the same request: "Clear" empties the word and the filters. */
+    const search = (typed: string, change: ListChange = {}) => {
         const next = cleanWord(typed);
         setWord(next);
         rememberWord(viewer, memory, next);
         // As for a filter: a new word starts on the first page.
-        ask(nextListState(state, { filters: {} }), next);
+        ask(nextListState(state, { filters: {}, ...change }), next);
     };
 
     // A searching list asks with `ask`, not with a reload: a reload runs beside a later visit, and

@@ -13,7 +13,7 @@ import type {
 import { router } from '@inertiajs/react';
 import { ShieldCheck } from 'lucide-react';
 import { useCallback, useState } from 'react';
-import { keepUnlessStale } from '@/kit/data/stale-write';
+import { keepUnlessStale, unlessExpired } from '@/kit/data/stale-write';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { AuthProblem, SecondStepMethod } from '@/types/auth-pages';
@@ -60,6 +60,8 @@ export function sendAction(action: PendingAction, options: VisitOptions = {}) {
         // A stale save comes back as the fresh page: start again from its props (kit/data/stale-write.ts).
         preserveState: keepUnlessStale,
         ...options,
+        // Nothing was refused when the page was only open too long: the caller hears just the end of it.
+        onError: unlessExpired(options.onError),
     };
     const data = (action.data ?? {}) as RequestPayload;
 
@@ -131,6 +133,15 @@ export function StepUpDialog({
             return;
         }
 
+        // No answer, so the action was not sent either: the dialog stays and says so. A used-up limit
+        // (429) goes on to the toast of the app.
+        const noAnswer = () => {
+            setValue('');
+            setError(t('auth.problem.generic'));
+
+            return false as const;
+        };
+
         setError(undefined);
         router.post(stepUpUrl, { [field]: typed } as RequestPayload, {
             preserveScroll: true,
@@ -149,6 +160,9 @@ export function StepUpDialog({
 
                 onConfirmed();
             },
+            onNetworkError: noAnswer,
+            onHttpException: ({ status }) =>
+                status >= 500 ? noAnswer() : undefined,
             onError: (errors: Errors) => {
                 setValue('');
                 setError(

@@ -1,0 +1,324 @@
+// PA-58, sharing papers with a doctor (plan-WP-18 decisions 39 to 41, CR-29): papers, one doctor and an
+// end, then one question that names all three. No PIN. The doctor's name never stands in an address.
+import { router } from '@inertiajs/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import {
+    afterEach,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vite-plus/test';
+import { looks, signedIn, useLooks, wear } from '@/kit/test/accounts';
+import { renderKit } from '@/kit/test/render';
+import { expectNoAxeViolations } from '@/kit/test/setup';
+import { doctorsFound, vaultPageStates } from '@/kit/test/vault-pages';
+import VaultShareNew from './share-new';
+
+/* oxlint-disable typescript/unbound-method */
+const get = vi.mocked(router.get);
+const post = vi.mocked(router.post);
+/* oxlint-enable typescript/unbound-method */
+const states = vaultPageStates['patient/vault/share-new'];
+const full = states.full.props;
+const vault = '/app/people/p1/vault';
+const fetchMock = vi.fn<typeof fetch>();
+
+const answer = (body: object, status = 200) =>
+    new Response(JSON.stringify(body), {
+        status,
+        headers: { 'Content-Type': 'application/json' },
+    });
+const paper = (name: string) => screen.getByRole('checkbox', { name });
+const next = () =>
+    userEvent.click(
+        screen.getByRole('button', { name: 'Look over and share' }),
+    );
+
+async function chooseDoctor() {
+    await userEvent.type(screen.getByLabelText(/Name of the doctor/), 'আনোয়ার');
+    await userEvent.click(
+        await screen.findByRole('button', { name: /SAMPLE-1002/ }),
+    );
+}
+
+useLooks();
+
+beforeEach(() => {
+    vi.clearAllMocks();
+    fetchMock
+        .mockReset()
+        .mockImplementation(() => Promise.resolve(answer(doctorsFound)));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.useFakeTimers({
+        toFake: ['Date'],
+        now: new Date('2026-12-24T06:00:00Z'),
+    });
+    signedIn({}, `${vault}/shares/new?item=i1`);
+});
+
+afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+});
+
+describe.each(looks)('the share form, %s, %s', (locale, theme) => {
+    it.each(['full', 'empty', 'error'] as const)(
+        'has no axe violation: %s',
+        async (name) => {
+            const state = states[name];
+            wear(theme);
+            signedIn({ errors: 'errors' in state ? state.errors : {} });
+
+            const { container } = renderKit(
+                <VaultShareNew {...state.props} />,
+                { locale },
+            );
+
+            await expectNoAxeViolations(container);
+        },
+    );
+});
+
+describe('the share form', () => {
+    it('ticks the paper the person came from, and tells papers apart by kind and day', () => {
+        renderKit(<VaultShareNew {...full} />);
+
+        expect(paper('Blood test')).toBeChecked();
+        expect(paper('Blood test')).toHaveAccessibleDescription(
+            'Report · 01/12/2026',
+        );
+        expect(paper('Hospital paper')).not.toBeChecked();
+        expect(
+            screen.getByRole('link', { name: 'Back to my shares' }),
+        ).toHaveAttribute('href', `${vault}/shares`);
+    });
+
+    it('shows that paper first when it stands on a later page', () => {
+        renderKit(
+            <VaultShareNew
+                {...full}
+                items={{ ...full.items, data: full.items.data.slice(1) }}
+            />,
+        );
+
+        expect(screen.getAllByRole('checkbox')[0]).toBe(paper('Blood test'));
+        expect(screen.getAllByRole('checkbox')).toHaveLength(3);
+    });
+
+    it('takes no more papers than the server does', async () => {
+        renderKit(<VaultShareNew {...full} maxItems={2} />);
+        await userEvent.click(paper('Hospital paper'));
+
+        expect(paper('X-ray of the left hand')).toBeDisabled();
+        expect(paper('Blood test')).toBeEnabled();
+        expect(
+            screen.getByText('That is the most you can share at once.'),
+        ).toBeInTheDocument();
+        await userEvent.click(paper('Blood test'));
+        expect(paper('X-ray of the left hand')).toBeEnabled();
+    });
+
+    it('sends the name of a doctor as a header, and tells two of one name apart', async () => {
+        renderKit(<VaultShareNew {...full} />);
+        await userEvent.type(
+            screen.getByLabelText(/Name of the doctor/),
+            'আনোয়ার',
+        );
+
+        const found = await screen.findByRole('list', {
+            name: 'Doctors found',
+        });
+
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        const [url, init] = fetchMock.mock.lastCall ?? [];
+        expect(url).toBe(`${vault}/shares/doctors`);
+        expect(init?.method).toBe('GET');
+        expect(init?.headers).toMatchObject({
+            'X-Dorodi-Search': encodeURIComponent('আনোয়ার'),
+        });
+        expect(
+            within(found)
+                .getAllByRole('button')
+                .map((button) => button.textContent),
+        ).toEqual([
+            'Dr. Anwar HossainBMDC registration no. SAMPLE-1001',
+            'Dr. Anwar HossainBMDC registration no. SAMPLE-1002',
+        ]);
+    });
+
+    it('asks nothing for one letter, and does not send the form on Enter', async () => {
+        renderKit(<VaultShareNew {...full} />);
+        await userEvent.type(
+            screen.getByLabelText(/Name of the doctor/),
+            'A{Enter}',
+        );
+        await new Promise((resolve) => setTimeout(resolve, 400));
+
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(screen.queryByText('Choose a doctor.')).not.toBeInTheDocument();
+    });
+
+    it('says when no doctor is found, when a word is refused, and when the search failed', async () => {
+        fetchMock.mockResolvedValueOnce(answer({ data: [] }));
+        renderKit(<VaultShareNew {...full} />);
+        const box = screen.getByLabelText(/Name of the doctor/);
+        await userEvent.type(box, 'xy');
+        expect(
+            await screen.findByText('No doctor with this name.'),
+        ).toBeInTheDocument();
+
+        fetchMock.mockResolvedValueOnce(
+            answer({ errors: { search: ['Type 2 to 60 characters.'] } }, 422),
+        );
+        await userEvent.type(box, 'z');
+        expect(
+            await screen.findByText('Type 2 to 60 characters.'),
+        ).toBeInTheDocument();
+
+        fetchMock.mockRejectedValueOnce(new Error('offline'));
+        await userEvent.type(box, 'a');
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+            'Could not search.',
+        );
+        await userEvent.click(
+            screen.getByRole('button', { name: 'Try again' }),
+        );
+        expect(
+            await screen.findByRole('list', { name: 'Doctors found' }),
+        ).toBeInTheDocument();
+    });
+
+    it('says what is missing, and asks nothing', async () => {
+        renderKit(<VaultShareNew {...full} chosen={null} />);
+        await next();
+
+        expect(
+            screen.getByText('Choose at least one paper.'),
+        ).toBeInTheDocument();
+        expect(screen.getByText('Choose a doctor.')).toBeInTheDocument();
+        expect(screen.getByText('Choose how long.')).toBeInTheDocument();
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
+
+    it('names the doctor, the papers and the end before it sends, and asks for no PIN', async () => {
+        renderKit(<VaultShareNew {...full} />);
+        await userEvent.click(paper('Hospital paper'));
+        await chooseDoctor();
+        await userEvent.click(screen.getByRole('radio', { name: '7 days' }));
+        await next();
+
+        const question = screen.getByRole('alertdialog', {
+            name: 'Share these papers?',
+        });
+
+        expect(question).toHaveTextContent(
+            'Dr. Anwar Hossain (BMDC registration no. SAMPLE-1002) can open these papers until 31/12/2026 12:00 pm',
+        );
+        expect(
+            within(question)
+                .getAllByRole('listitem')
+                .map((item) => item.textContent),
+        ).toEqual([
+            'Blood test (Report · 01/12/2026)',
+            'Hospital paper (Discharge paper · 09/08/2026)',
+        ]);
+        expect(question).not.toHaveTextContent(/PIN/);
+        expect(within(question).queryByRole('textbox')).not.toBeInTheDocument();
+        expect(post).not.toHaveBeenCalled();
+
+        // The question lay open for an hour: what was read is what is sent.
+        vi.setSystemTime(Date.now() + 60 * 60 * 1000);
+        await userEvent.click(
+            within(question).getByRole('button', { name: 'Yes, share' }),
+        );
+        expect(post.mock.lastCall?.slice(0, 2)).toEqual([
+            `${vault}/shares`,
+            {
+                item_ids: ['i1', 'i3'],
+                doctor_id: 'd2',
+                ends_at: '2026-12-31T06:00:00.000Z',
+            },
+        ]);
+    });
+
+    it('sends a day of their own as its last minute in Dhaka', async () => {
+        renderKit(<VaultShareNew {...full} />);
+        await chooseDoctor();
+        await userEvent.click(
+            screen.getByRole('radio', { name: 'Choose the last day' }),
+        );
+        await next();
+        expect(screen.getByText('Write the last day.')).toBeInTheDocument();
+
+        await userEvent.type(screen.getByLabelText(/Last day/), '26/12/2026');
+        await next();
+        await userEvent.click(
+            screen.getByRole('button', { name: 'Yes, share' }),
+        );
+        expect(post.mock.lastCall?.[1]).toMatchObject({
+            ends_at: '2026-12-26T17:59:00.000Z',
+        });
+    });
+
+    it('closes the question on a refusal and keeps everything that was chosen', async () => {
+        const { rerender } = renderKit(<VaultShareNew {...full} />);
+        await chooseDoctor();
+        await userEvent.click(screen.getByRole('radio', { name: '24 hours' }));
+        await next();
+        await userEvent.click(
+            screen.getByRole('button', { name: 'Yes, share' }),
+        );
+        signedIn({ errors: states.error.errors }, `${vault}/shares/new`);
+        rerender(<VaultShareNew {...full} />);
+        act(() => {
+            const { onError, onFinish } = post.mock.lastCall![2] as unknown as {
+                onError: (errors: object) => void;
+                onFinish: () => void;
+            };
+            onError(states.error.errors);
+            onFinish();
+        });
+
+        await waitFor(() =>
+            expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+        );
+        expect(screen.getByRole('alert')).toHaveTextContent('42 minutes');
+        expect(paper('Blood test')).toBeChecked();
+        expect(screen.getByText('Dr. Anwar Hossain')).toBeInTheDocument();
+        expect(screen.getByRole('radio', { name: '24 hours' })).toBeChecked();
+    });
+
+    it('keeps the ticks when more papers are loaded', async () => {
+        renderKit(
+            <VaultShareNew
+                {...full}
+                items={{
+                    ...full.items,
+                    meta: { limit: 20, has_more: true, next_cursor: 'c2' },
+                }}
+            />,
+        );
+        await userEvent.click(paper('Hospital paper'));
+        await userEvent.click(
+            screen.getByRole('button', { name: 'Load more' }),
+        );
+
+        expect(get.mock.lastCall?.[1]).toEqual({ item: 'i1', cursor: 'c2' });
+        expect(paper('Hospital paper')).toBeChecked();
+    });
+
+    it('says when there is nothing to share', () => {
+        renderKit(<VaultShareNew {...states.empty.props} />);
+
+        expect(
+            screen.getByText('There is no paper to share'),
+        ).toBeInTheDocument();
+        expect(screen.queryByRole('form')).not.toBeInTheDocument();
+        expect(
+            screen.queryByRole('button', { name: 'Look over and share' }),
+        ).not.toBeInTheDocument();
+    });
+});

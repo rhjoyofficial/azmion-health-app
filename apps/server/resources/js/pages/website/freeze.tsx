@@ -6,6 +6,7 @@ import { CircleCheck, Link2Off, Snowflake } from 'lucide-react';
 import { useState } from 'react';
 import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button, buttonVariants } from '@/kit/actions/button';
+import { Alert } from '@/kit/feedback/alert';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
@@ -15,6 +16,14 @@ import type { FreezePageProps } from '@/types/auth-pages';
 export default function Freeze({ state, actions }: FreezePageProps) {
     const { t } = useI18n();
     const [busy, setBusy] = useState(false);
+    /** No answer came: the account may be frozen, and nobody knows. */
+    const [isUnknown, setIsUnknown] = useState(false);
+    // No frame of a signed-in page listens here (kit/feedback/failed-writes.ts), so this page says it.
+    const unanswered = () => {
+        setIsUnknown(true);
+
+        return false as const;
+    };
     const home = (
         <Link
             href={actions.home}
@@ -43,6 +52,15 @@ export default function Freeze({ state, actions }: FreezePageProps) {
                             <li>{t('auth.freeze.effect_support')}</li>
                         </ul>
                         <LimitLine sending={busy} />
+                        {isUnknown ? (
+                            <Alert
+                                tone="danger"
+                                announce
+                                title={t('auth.freeze.unknown_title')}
+                            >
+                                {t('auth.freeze.unknown_body')}
+                            </Alert>
+                        ) : null}
                         <div className="flex flex-wrap gap-3">
                             <Button
                                 variant="danger"
@@ -53,7 +71,15 @@ export default function Freeze({ state, actions }: FreezePageProps) {
                                             actions.confirm,
                                             {},
                                             {
-                                                onStart: () => setBusy(true),
+                                                onStart: () => {
+                                                    setBusy(true);
+                                                    setIsUnknown(false);
+                                                },
+                                                onNetworkError: unanswered,
+                                                onHttpException: ({ status }) =>
+                                                    status >= 500
+                                                        ? unanswered()
+                                                        : undefined,
                                                 onFinish: () => setBusy(false),
                                             },
                                         );

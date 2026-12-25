@@ -202,7 +202,64 @@ it('stops at twenty documents that wait or are accepted; a refused one does not 
     ApplyFixtures::paper($this->doctor, 'other', 'rejected');
 
     expect(wp11a_send([ApplyFixtures::pdf()]))->toBe([])
-        ->and(wp11a_send([ApplyFixtures::pdf()]))->toBe(['files' => ApplyFixtures::words('too_many_documents')]);
+        ->and(wp11a_send([ApplyFixtures::picture()]))->toBe(['files' => ApplyFixtures::words('too_many_documents')]);
+});
+
+/*
+ * The line can break after the document was kept, and the page then offers "Try again" (review of wp/18a-failed, M3): the
+ * same file of the same type is the same document, whatever the browser believes.
+ */
+describe('the same file once more', function (): void {
+    it('stays one document, and no second object is kept', function (Closure $file): void {
+        expect(wp11a_send([$file()]))->toBe([])->and(wp11a_send([$file()]))->toBe([]);
+
+        expect(DoctorCredential::query()->count())->toBe(1)
+            ->and(DoctorCredentialFile::query()->count())->toBe(1)
+            ->and(wp11a_live())->toBe(1)
+            ->and(StoredFile::query()->get()->filter(fn (StoredFile $one): bool => ApplyFixtures::objectExists($one)))->toHaveCount(1)
+            ->and(AccessFixtures::audits('doctor_credential.uploaded'))->toHaveCount(1);
+    })->with([
+        'a PDF' => [fn (): string => ApplyFixtures::pdf()],
+        'a picture' => [fn (): string => ApplyFixtures::picture()],
+    ]);
+
+    it('puts the number and the day right that were typed anew', function (): void {
+        $send = fn (array $data): array => wp11a_send([ApplyFixtures::pdf()], ['type' => 'bmdc_registration', ...$data]);
+        $send(['number' => 'A-12354', 'issued_on' => '2020-02-01']);
+        $before = DoctorCredential::query()->sole();
+        expect($send(['number' => 'A-12345', 'issued_on' => '2020-02-02']))->toBe([]);
+
+        $paper = DoctorCredential::query()->sole();
+        expect([$paper->number, $paper->issued_on?->toDateString()])->toBe(['A-12345', '2020-02-02'])
+            ->and($paper->updated_at->greaterThan($before->updated_at))->toBeTrue()
+            ->and(AccessFixtures::audits('doctor_credential.uploaded'))->toHaveCount(2)
+            ->and(ApplyFixtures::logText('doctor_credential.uploaded'))->not->toContain('A-12345');
+    });
+
+    it('is no second page of its document, also when there is no more room', function (): void {
+        wp11a_send([ApplyFixtures::picture()]);
+        $paper = DoctorCredential::query()->sole();
+        foreach ([2, 2, 3, 4, 4] as $seed) {
+            expect(wp11a_send([ApplyFixtures::picture(seed: $seed)], ['credential_id' => $paper->id]))->toBe([]);
+        }
+
+        expect(DoctorCredentialFile::query()->orderBy('sort')->pluck('sort')->all())->toBe([1, 2, 3, 4])->and(wp11a_live())->toBe(4);
+    });
+
+    it('is a document of its own for another type, for another doctor, and after a refusal', function (): void {
+        wp11a_send([ApplyFixtures::pdf()]);
+        wp11a_send([ApplyFixtures::pdf()], ['type' => 'other']);
+        expect(DoctorCredential::query()->count())->toBe(2);
+
+        DoctorCredential::query()->where('type', 'other')->update(['status' => 'rejected', 'check_note' => 'Not readable']);
+        wp11a_send([ApplyFixtures::pdf()], ['type' => 'other']);
+        expect(DoctorCredential::query()->count())->toBe(3);
+
+        $other = ApplyFixtures::applicant();
+        ApplyFixtures::signIn($other);
+        wp11a_send([ApplyFixtures::pdf()]);
+        expect(DoctorCredential::query()->where('doctor_id', $other->id)->count())->toBe(1)->and(wp11a_live())->toBe(4);
+    });
 });
 
 it('ignores a renewal on the application route', function (): void {

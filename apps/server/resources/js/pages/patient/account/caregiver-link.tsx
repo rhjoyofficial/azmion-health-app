@@ -176,6 +176,7 @@ export default function CaregiverLink(props: CaregiverLinkPageProps) {
 
     return (
         <AccountPage
+            failedWrite={link === null ? 'create' : 'change'}
             title={
                 link === null
                     ? t('accounts.caregiver_link.title_new')

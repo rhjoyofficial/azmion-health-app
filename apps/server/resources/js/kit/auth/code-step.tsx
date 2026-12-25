@@ -58,9 +58,13 @@ export function usePageErrors(): FieldErrors {
 
 /** The `problem` of a page that came back from a visit, if any. */
 export function problemOf(page: Page): AuthProblem | null {
-    const problem = (page.props as { problem?: AuthProblem | null }).problem;
+    const props = page.props as {
+        problem?: AuthProblem | null;
+        /** The item page of the vault: everything of the own side stands in one group. */
+        own?: { problem?: AuthProblem | null };
+    };
 
-    return problem ?? null;
+    return props.problem ?? props.own?.problem ?? null;
 }
 
 /** The first message of a visit's errors for one of the given fields. */
@@ -595,6 +599,7 @@ export function CodeStep({
 const noticeKey = {
     signed_out: 'auth.signed_out',
     signed_out_idle: 'auth.notice.signed_out_idle',
+    signed_out_unsaved: 'auth.notice.signed_out_unsaved',
     signed_out_other_surface: 'auth.notice.signed_out_other_surface',
     freeze_done: 'auth.notice.freeze_done',
 } as const;

@@ -6,6 +6,8 @@
 import type { ReactNode } from 'react';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { PickedPersonBar } from '@/kit/accounts/acting-for-bar';
+import { FailedNote } from '@/kit/feedback/failed';
+import { useFailedWrites } from '@/kit/feedback/failed-writes';
 import { useI18n } from '@/kit/i18n/i18n';
 import { UserMenu } from '@/kit/navigation/account';
 import { SampleDataRibbon, SkipLink } from '@/kit/navigation/bars';
@@ -73,6 +75,9 @@ function WorkArea({
 }) {
     const initialOpen = useInitialSidebarOpen();
 
+    // A write without an answer is told on every signed-in page, whoever sent it.
+    useFailedWrites();
+
     return (
         <SidebarProvider defaultOpen={initialOpen} className="bg-surface-page">
             <SkipLink />
@@ -100,6 +105,7 @@ function WorkArea({
                     tabIndex={-1}
                     className="flex-1 p-6 outline-none max-md:p-4"
                 >
+                    <FailedNote place="frame" className="mb-6" />
                     {children}
                 </main>
             </div>

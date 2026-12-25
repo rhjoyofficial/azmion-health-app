@@ -4,7 +4,7 @@
 // what was typed and not saved is still there after a look at another step.
 import { Head, Link } from '@inertiajs/react';
 import { Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
@@ -27,6 +27,7 @@ import {
 } from '@/kit/doctors/own-upload';
 import { WithdrawApplication } from '@/kit/doctors/withdraw-application';
 import { Alert } from '@/kit/feedback/alert';
+import { FailedNote } from '@/kit/feedback/failed';
 import { Checkbox } from '@/kit/forms/checkbox';
 import { ErrorSummary } from '@/kit/forms/error-summary';
 import { FieldError, FormField } from '@/kit/forms/form-field';
@@ -668,10 +669,16 @@ function SendStep({
     back,
     focusKey,
     goTo,
-}: Omit<StepProps, 'onSaved'> & { goTo: (step: number) => void }) {
+    onAsked,
+}: Omit<StepProps, 'onSaved'> & {
+    goTo: (step: number) => void;
+    /** true = sent, false = the server has answered. */
+    onAsked: (isWaiting: boolean) => void;
+}) {
     const { t } = useI18n();
     const nameOf = useName();
     const { busy, submits, errors, send } = useOwnForm();
+    const unanswered = useRef<{ words: string; key: string } | null>(null);
     const [ticked, setTicked] = useState<number | null>(null);
     const { consent, actions } = page;
     const isTicked = ticked === consent.version;
@@ -761,14 +768,26 @@ function SendStep({
                         return;
                     }
 
-                    // A new key for every press: a kept answer would come back empty and the page would
-                    // stand still. A double press is stopped by `busy`, and by the server.
-                    send(
-                        'post',
-                        actions.submit,
-                        { consent: isTicked, consent_version: consent.version },
-                        { headers: { 'Idempotency-Key': newKey() } },
-                    );
+                    // The same key again only while no answer has come to the same words: then the server
+                    // does it once at the most. After an answer the next press is a new request.
+                    const body = {
+                        consent: isTicked,
+                        consent_version: consent.version,
+                    };
+                    const words = JSON.stringify(body);
+
+                    if (unanswered.current?.words !== words) {
+                        unanswered.current = { words, key: newKey() };
+                    }
+
+                    onAsked(true);
+                    send('post', actions.submit, body, {
+                        headers: { 'Idempotency-Key': unanswered.current.key },
+                        onAnswer: () => {
+                            unanswered.current = null;
+                            onAsked(false);
+                        },
+                    });
                 }}
             >
                 <ConsentText consent={consent} />
@@ -814,6 +833,7 @@ function newKey(): string {
 export default function ApplicationForm(page: ApplicationFormPageProps) {
     const { t, digits, grouping } = useI18n();
     const [step, setStep] = useState(1);
+    const [isAsked, setAsked] = useState(false);
     const [moves, setMoves] = useState(0);
     const goTo = (next: number) => {
         setStep(next);
@@ -872,8 +892,9 @@ export default function ApplicationForm(page: ApplicationFormPageProps) {
                 <div hidden={step !== 4}>
                     <DocumentsStep {...shared(4)} />
                 </div>
+                {step === 5 && isAsked ? <FailedNote what="repeat" /> : null}
                 <div hidden={step !== 5}>
-                    <SendStep {...shared(5)} goTo={goTo} />
+                    <SendStep {...shared(5)} goTo={goTo} onAsked={setAsked} />
                 </div>
                 {page.eraseOn ? (
                     <p className="max-w-2xl text-caption-regular text-text-secondary">

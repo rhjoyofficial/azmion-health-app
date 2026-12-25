@@ -3,6 +3,7 @@
 // Same session and CSRF rules as every web route: the XSRF-TOKEN cookie Laravel sets goes back
 // as the X-XSRF-TOKEN header. Nothing is cached, nothing is retried, no URL is built here (each
 // URL arrives as a page prop).
+import { searchHeaders } from '@/kit/data/list-search';
 
 export type JsonFailure = {
     ok: false;
@@ -49,16 +50,20 @@ export async function requestJson<T>(
     {
         method = 'POST',
         body,
+        search,
         signal,
     }: {
         method?: Method;
         body?: Record<string, unknown> | FormData;
+        /** A private search word: it goes as the header of kit/data/list-search.ts, never in `url`. */
+        search?: string;
         signal?: AbortSignal;
     } = {},
 ): Promise<JsonResult<T>> {
     const headers: Record<string, string> = {
         Accept: 'application/json',
         'X-Requested-With': 'XMLHttpRequest',
+        ...searchHeaders(search).headers,
     };
     const token = xsrfToken();
 
