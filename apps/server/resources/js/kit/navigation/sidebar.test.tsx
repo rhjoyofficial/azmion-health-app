@@ -145,6 +145,55 @@ describe('NavSidebar, expanded', () => {
         expect(within(menu).getByText('Admin panel')).toBeInTheDocument();
     });
 
+    it('shows the number of waiting work the server sent, and on a folded group the sum of what is in it', async () => {
+        const user = userEvent.setup();
+        setPageProps(
+            {
+                auth: { user: { id: 'u1' }, permissions: allPermissions },
+                menuCounts: { payouts: 4, refunds: 2, fraud: 0 },
+            },
+            '/admin',
+        );
+        renderKit(
+            <TooltipProvider>
+                <SidebarProvider defaultOpen>
+                    <NavSidebar nodes={tree} areaLabel="Admin panel" />
+                </SidebarProvider>
+            </TooltipProvider>,
+        );
+        const finance = screen.getByRole('button', { name: /^Finance/ });
+
+        expect(finance).toHaveTextContent('6 waiting');
+
+        await user.click(finance);
+        expect(finance).not.toHaveTextContent('waiting');
+        expect(screen.getByRole('link', { name: /Payouts/ })).toHaveTextContent(
+            '4 waiting',
+        );
+        expect(screen.getByRole('link', { name: /Refunds/ })).toHaveTextContent(
+            '2 waiting',
+        );
+    });
+
+    it('shows no number of an item the reader does not see', () => {
+        setPageProps(
+            {
+                auth: { user: { id: 'u1' }, permissions: ['fraud.view'] },
+                menuCounts: { payouts: 4 },
+            },
+            '/admin',
+        );
+        renderKit(
+            <TooltipProvider>
+                <SidebarProvider defaultOpen>
+                    <NavSidebar nodes={tree} areaLabel="Admin panel" />
+                </SidebarProvider>
+            </TooltipProvider>,
+        );
+
+        expect(screen.queryByText('4 waiting')).toBeNull();
+    });
+
     it('finds the active item from a detail page under a list link', () => {
         renderSidebar({ url: '/admin/doctors/0193-7f3k' });
 

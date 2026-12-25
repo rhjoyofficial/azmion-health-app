@@ -51,6 +51,9 @@ const ADMIN_NAV_LEAVES = [
     'blog' => ['content > blog', '/admin/cms/posts', ['admin.web_pages.edit']],
     // WP-10 (decision 22a): the topics of the blog.
     'blog-topics' => ['content > blog-topics', '/admin/cms/topics', ['admin.web_pages.edit']],
+    // WP-23: the health videos (AD-67) and the approval (AD-69); the topics are reached from the first one.
+    'videos' => ['content > videos', '/admin/videos', ['education.reports.read']],
+    'video-reviews' => ['content > video-reviews', '/admin/videos/review', ['education.doctor_videos.decide']],
     'consent-texts' => ['content > consent-texts', '/admin/consent-texts', ['accounts.consent_texts.publish']],
     'settings-all' => ['settings > settings-all', '/admin/settings', [
         'settings.edit', 'settings.edit_clinical', 'settings.edit_medical_lead', 'settings.edit_content',

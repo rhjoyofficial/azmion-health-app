@@ -36,7 +36,8 @@ it('makes a topic that can be chosen at once, and shows all in their order', fun
     expect($made->is_active)->toBeTrue()->and(VideoVisits::audits($made->id))->toBe(['video_topic.created'])
         ->and(array_column(VideoVisits::open('/admin/videos/topics', 'admin/videos/topics')['topics'], 'key'))->toBe(['child_health', $this->topic->key]);
     // Pressed twice from two tabs: the word is taken.
-    VideoFixtures::send('POST', '/admin/videos/topics', topicBody())->assertStatus(422)->assertJsonStructure(['errors' => ['key']]);
+    VideoFixtures::send('POST', '/admin/videos/topics', topicBody())->assertStatus(422)
+        ->assertJsonPath('errors.key.0', 'This word is already used by another topic. Choose another one.');
 });
 
 it('refuses a word that is no part of an address, and names that are none', function (array $over, string $field): void {

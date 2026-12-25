@@ -26,6 +26,7 @@ function menu(permissions: string[]) {
 
 const shifts = w('en', 'roster.my.title');
 const security = w('en', 'auth.security.title');
+const videos = w('en', 'nav.console.videos');
 
 it('shows an applicant the security page, and no duty shifts', () => {
     const entries = menu([]);
@@ -36,4 +37,12 @@ it('shows an applicant the security page, and no duty shifts', () => {
 
 it('shows the shifts to a doctor with a duty role', () => {
     expect(menu(['doctors.duty_status.set_own'])).toContain(shifts);
+});
+
+it('shows "My videos" to a doctor who may make videos, and not to an applicant', () => {
+    expect(menu(['education.videos.manage_own'])).toContain(videos);
+});
+
+it('shows an applicant no "My videos"', () => {
+    expect(menu([])).not.toContain(videos);
 });
