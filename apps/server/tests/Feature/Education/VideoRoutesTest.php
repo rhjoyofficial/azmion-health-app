@@ -42,6 +42,9 @@ const VIDEO_CONSOLE_ROUTES = [
     'GET console/media/video-covers/{video}/{width}' => ['throttle:media'],
 ];
 
+/** Both keys: the medical lead holds the first one for the safety text only (spec/03 M16, note "ML A*"), and never the second. */
+const VIDEO_TOPIC_KEYS = ['can:education.topics.manage', 'can:admin.web_pages.edit'];
+
 /** Method and address => what stands after VIDEO_ADMIN. */
 const VIDEO_ADMIN_ROUTES = [
     'GET admin/videos' => ['can:education.reports.read', 'throttle:api'],
@@ -65,9 +68,9 @@ const VIDEO_ADMIN_ROUTES = [
     'POST admin/videos/{video}/unpublish' => ['can:education.videos.moderate', 'throttle:api'],
     'POST admin/videos/{video}/person-shown' => ['can:education.videos.moderate', 'throttle:api'],
     'POST admin/videos/{video}/publish-again' => ['can:education.videos.moderate', 'throttle:api'],
-    'GET admin/videos/topics' => ['can:education.topics.manage', 'throttle:api'],
-    'POST admin/videos/topics' => ['can:education.topics.manage', 'throttle:api'],
-    'PATCH admin/videos/topics/{topic}' => ['can:education.topics.manage', 'throttle:api'],
+    'GET admin/videos/topics' => [...VIDEO_TOPIC_KEYS, 'throttle:api'],
+    'POST admin/videos/topics' => [...VIDEO_TOPIC_KEYS, 'throttle:api'],
+    'PATCH admin/videos/topics/{topic}' => [...VIDEO_TOPIC_KEYS, 'throttle:api'],
     'GET admin/media/videos/{file}' => ['can_any:education.company_videos.upload,education.doctor_videos.decide', SignedPlayAddress::class, 'throttle:video_play'],
     'GET admin/media/video-captions/{video}' => ['can_any:education.company_videos.upload,education.doctor_videos.decide', 'throttle:video_play'],
     'GET admin/media/video-covers/{video}/{width}' => ['can:education.reports.read', 'throttle:media'],
@@ -116,9 +119,11 @@ it('asks no route for a key that is not one of the module', function (): void {
     $keys = (new ReflectionClass(VideoKeys::class))->getConstants();
     foreach (videoRoutes() as $address => $route) {
         $asked = preg_grep('/^can(_any)?:/', $route->gatherMiddleware());
-        expect($asked)->toHaveCount(1, $address);
-        foreach (explode(',', explode(':', (string) reset($asked))[1]) as $key) {
-            expect($keys)->toContain($key);
+        expect($asked)->not->toBeEmpty($address);
+        foreach ($asked as $middleware) {
+            foreach (explode(',', explode(':', $middleware)[1]) as $key) {
+                expect($keys)->toContain($key);
+            }
         }
     }
 });
