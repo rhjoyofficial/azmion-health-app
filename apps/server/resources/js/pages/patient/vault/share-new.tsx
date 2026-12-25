@@ -18,13 +18,13 @@ import { StateBlock } from '@/kit/feedback/state-block';
 import { Checkbox } from '@/kit/forms/checkbox';
 import { FieldError } from '@/kit/forms/form-field';
 import { useI18n } from '@/kit/i18n/i18n';
+import { VaultFrame } from '@/kit/vault/vault-frame';
 import type {
     ShareableDoctorRow,
     ShareableItemRow,
     VaultShareNewPageProps,
 } from '@/types/vault-pages';
 import { DoctorSearch } from './parts/doctor-search';
-import { VaultFrame } from './parts/frame';
 import { useMoment } from './parts/moment';
 import { usePaperLine } from './parts/paper';
 import { ShareEndField, endOf, noEnd, useEndProblem } from './parts/share-end';

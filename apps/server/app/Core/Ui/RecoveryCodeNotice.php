@@ -104,6 +104,12 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'patient/account/sharing',
         'patient/home',
         'patient/settings/security',
+        'patient/vault/add',
+        'patient/vault/index',
+        'patient/vault/item',
+        'patient/vault/share-new',
+        'patient/vault/shares',
+        'patient/vault/timeline',
     ];
 
     /**

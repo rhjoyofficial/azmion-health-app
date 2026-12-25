@@ -20,6 +20,7 @@ import { Alert } from '@/kit/feedback/alert';
 import { Progress } from '@/kit/feedback/spinner';
 import { formatBytes } from '@/kit/forms/parse';
 import { useI18n } from '@/kit/i18n/i18n';
+import { VaultFrame } from '@/kit/vault/vault-frame';
 import { PdfPagesRefused } from '@/lib/pdf-pages';
 import {
     OriginalNotArrived,
@@ -27,7 +28,6 @@ import {
     VaultUpload,
 } from '@/lib/vault-upload';
 import type { VaultAddPageProps } from '@/types/vault-pages';
-import { VaultFrame } from './parts/frame';
 import { heldSaves } from './parts/held-save';
 import type { HeldSave, Paper } from './parts/held-save';
 import { PageFrame } from './parts/page-frame';

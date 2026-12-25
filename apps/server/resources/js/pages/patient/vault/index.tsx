@@ -14,12 +14,12 @@ import { StateBlock } from '@/kit/feedback/state-block';
 import { formatDate } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
+import { VaultFrame } from '@/kit/vault/vault-frame';
 import type {
     VaultIndexOwnSide,
     VaultIndexPageProps,
     VaultItemRow,
 } from '@/types/vault-pages';
-import { VaultFrame } from './parts/frame';
 import { PaperIcon, uploadKinds, usePaperLine } from './parts/paper';
 
 const ALLOWED = { filters: ['kind', 'from', 'to'], sorts: [] };

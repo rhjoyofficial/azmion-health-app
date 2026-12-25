@@ -9,8 +9,8 @@ import { Timeline, TimelineItem } from '@/kit/display/timeline';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { applyDigits, formatDate } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
+import { VaultFrame } from '@/kit/vault/vault-frame';
 import type { TimelineRow, VaultTimelinePageProps } from '@/types/vault-pages';
-import { VaultFrame } from './parts/frame';
 
 const ALLOWED = { filters: [], sorts: [] };
 
