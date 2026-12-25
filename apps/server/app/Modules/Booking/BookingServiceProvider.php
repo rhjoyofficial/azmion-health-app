@@ -8,8 +8,11 @@ use App\Modules\Booking\Contracts\CallPresence;
 use App\Modules\Booking\Contracts\PaymentDoor;
 use App\Modules\Booking\Defaults\PracticePayments;
 use App\Modules\Booking\Defaults\PresenceUnknown;
+use App\Modules\Booking\Http\Support\HelpWithARefusal;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Policies\BookingPolicy;
+use Illuminate\Foundation\Http\Events\RequestHandled;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -29,6 +32,7 @@ final class BookingServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::policy(Booking::class, BookingPolicy::class);
+        Event::listen(RequestHandled::class, HelpWithARefusal::class);
 
         if ($this->app->routesAreCached()) {
             return;

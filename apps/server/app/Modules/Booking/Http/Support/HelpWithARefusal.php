@@ -1,0 +1,56 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Booking\Http\Support;
+
+use App\Modules\Booking\Http\Resources\HelpAnswer;
+use App\Modules\Support\Actions\EmergencyHelp;
+use Illuminate\Foundation\Http\Events\RequestHandled;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use stdClass;
+use Throwable;
+
+/**
+ * Whoever asks about danger signs gets 999 and the helplines, also when the answer is no (plan-WP-12 decision 11, T19): every
+ * refusal of POST /danger-checks carries `help`, and so does the "too often" of the public numbers. A listener on RequestHandled
+ * and no middleware, because the limiter, the sign-in and an unexpected error answer before and outside of any controller.
+ *
+ * It names the numbers of the country only: a refusal never says where the person lives.
+ */
+final class HelpWithARefusal
+{
+    public function handle(RequestHandled $event): void
+    {
+        $answer = $event->response;
+        if (! $answer instanceof JsonResponse || ! self::isMeant($event->request, $answer->getStatusCode())) {
+            return;
+        }
+        $body = $answer->getData();
+        if (! $body instanceof stdClass) {
+            return;
+        }
+        $body->help = self::help();
+        $answer->setData($body);
+        $answer->headers->set('Cache-Control', 'no-store, private');
+    }
+
+    private static function isMeant(Request $request, int $status): bool
+    {
+        return ($status >= 400 && $request->isMethod('POST') && $request->is('api/v1/danger-checks'))
+            || ($status === 429 && $request->is('api/v1/emergency-help', 'api/v1/emergency-help/*'));
+    }
+
+    /** @return array<string, mixed> 999 stands in the code: it comes also when nothing can be read. */
+    private static function help(): array
+    {
+        try {
+            return app(HelpAnswer::class)->of();
+        } catch (Throwable $failure) {
+            report($failure);
+
+            return ['number' => EmergencyHelp::NUMBER, 'helplines' => [], 'hospitals' => []];
+        }
+    }
+}

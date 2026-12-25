@@ -10,6 +10,7 @@ use App\Core\RuleSets\RuleSetService;
 use App\Core\RuleSets\RuleSetStatus;
 use App\Modules\Support\Models\DangerSign;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * The danger signs to ask now (plan-WP-12 decision 9, FR-BKG-11): the published list, in its order, for one person's age and
@@ -54,6 +55,27 @@ final class DangerSignsNow
         } catch (NoActiveRuleSet) {
             return null;
         }
+    }
+
+    /**
+     * What a ticked sign means on the list that the page showed (plan-WP-12 decision 7 and its exception): is it the published
+     * list of now, and which of these ids are signs of exactly this list? Null for a list that was never published. The caller
+     * decides what follows. Inside a transaction the list is held: it is not replaced before the answer is stored.
+     *
+     * @param  list<string>  $ids
+     * @return array{isCurrent: bool, known: list<string>}|null
+     */
+    public function answered(string $version, array $ids): ?array
+    {
+        // Active and retired are the two states only a publish leads to (a check of the table).
+        $status = Str::isUuid($version) ? DB::table('rule_sets')->where('id', $version)->where('kind', RuleSetKind::DangerSigns->value)
+            ->whereIn('status', [RuleSetStatus::Active->value, RuleSetStatus::Retired->value])->sharedLock()->value('status') : null;
+        if ($status === null) {
+            return null;
+        }
+        $known = $ids === [] ? [] : DangerSign::query()->where('rule_set_id', $version)->whereIn('id', $ids)->orderBy('sort')->orderBy('id')->pluck('id')->all();
+
+        return ['isCurrent' => $status === RuleSetStatus::Active->value, 'known' => array_values($known)];
     }
 
     /** Was a list ever published? A website that never had one sells no time (plan-WP-12 decision 11). */

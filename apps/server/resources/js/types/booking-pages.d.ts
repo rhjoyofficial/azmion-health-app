@@ -466,8 +466,8 @@ export type EarlierTime = {
  * 429 (`danger_check`), 500 and no connection: the page shows `help`, which it already holds.
  */
 export type BookingStartPage = {
-    /** Why: the bar "acting for", from the person in the address and never from the picked one (BookingParts::actingFor()); null for the own person and a reader: pass the null on to the layout. Who: side; reader. Basis: FR-ACC-04. */
-    actingFor: string | null;
+    /** Why: the bar "acting for", from the person in the address and never from the picked one (BookingParts::nameInBar()); null for the own person and a reader: pass the null on to the layout. Who: side; reader. Basis: FR-ACC-04. */
+    barName: string | null;
     /** Why: "booking opens soon" before anything is picked. Who: side. Basis: D23. */
     bookingOpen: boolean;
     /** Why: "we do not serve this area yet" before anything is picked. Who: side. Basis: D13, G20. */
@@ -514,8 +514,8 @@ export type HelpPlace = {
  * there is no way into a booking (D8). Nothing here says what was ticked.
  */
 export type BookingEmergencyPage = {
-    /** Why: the bar "acting for", from the person in the address and never from the picked one (BookingParts::actingFor()); null for the own person and a reader: pass the null on to the layout. Who: side; reader. Basis: FR-ACC-04. */
-    actingFor: string | null;
+    /** Why: the bar "acting for", from the person in the address and never from the picked one (BookingParts::nameInBar()); null for the own person and a reader: pass the null on to the layout. Who: side; reader. Basis: FR-ACC-04. */
+    barName: string | null;
     /** Why: 999 and the helplines, always, first and at once; the hospitals of the place, none without one. Who: side. Basis: D9. */
     help: HelpNow;
     /**
@@ -556,8 +556,8 @@ export type SpecialityChoice = {
  * can tell the field or the word from it. Type, language and free day may stand in the address.
  */
 export type BookingDoctorsPage = {
-    /** Why: the bar "acting for", from the person in the address and never from the picked one (BookingParts::actingFor()); null for the own person and a reader: pass the null on to the layout. Who: side; reader. Basis: FR-ACC-04. */
-    actingFor: string | null;
+    /** Why: the bar "acting for", from the person in the address and never from the picked one (BookingParts::nameInBar()); null for the own person and a reader: pass the null on to the layout. Who: side; reader. Basis: FR-ACC-04. */
+    barName: string | null;
     /** Why: the doctors on the list now. Who: side. Basis: FR-BKG-01. */
     doctors: BookingListPage<BookableDoctor>;
     /** Why: the filter. Who: side. Basis: FR-BKG-01. */
@@ -603,8 +603,8 @@ export type PricedTime = {
  * `too_many_unpaid`, `payments_not_open`).
  */
 export type BookingTimesPage = {
-    /** Why: the bar "acting for", from the person in the address and never from the picked one (BookingParts::actingFor()); null for the own person and a reader: pass the null on to the layout. Who: side; reader. Basis: FR-ACC-04. */
-    actingFor: string | null;
+    /** Why: the bar "acting for", from the person in the address and never from the picked one (BookingParts::nameInBar()); null for the own person and a reader: pass the null on to the layout. Who: side; reader. Basis: FR-ACC-04. */
+    barName: string | null;
     /** Why: whom this is about. Who: side. Basis: FR-BKG-02. */
     doctor: DoctorCardData;
     /** Why: the day that is shown. Who: side. Basis: D12. */
@@ -631,8 +631,8 @@ export type BookingTimesPage = {
 
 /** patient/booking/steps: GET P/bookings/{booking} while the booking waits for its payment. For the side only: a reader gets `show`. */
 export type BookingStepsPage = {
-    /** Why: the bar "acting for", from the person in the address and never from the picked one (BookingParts::actingFor()); null for the own person and a reader: pass the null on to the layout. Who: side; reader. Basis: FR-ACC-04. */
-    actingFor: string | null;
+    /** Why: the bar "acting for", from the person in the address and never from the picked one (BookingParts::nameInBar()); null for the own person and a reader: pass the null on to the layout. Who: side; reader. Basis: FR-ACC-04. */
+    barName: string | null;
     /** Why: what is being paid for. Who: side. Basis: FR-BKG-02. */
     booking: BookingFacts;
     /** Why: the clock runs to this moment. Who: side. Basis: D16. */
@@ -683,8 +683,8 @@ export type BookingRow = {
 
 /** patient/booking/list. Coming: soonest first. Past: newest first. The tab is ?tab= of the page. */
 export type BookingListViewPage = {
-    /** Why: the bar "acting for", from the person in the address and never from the picked one (BookingParts::actingFor()); null for the own person and a reader: pass the null on to the layout. Who: side; reader. Basis: FR-ACC-04. */
-    actingFor: string | null;
+    /** Why: the bar "acting for", from the person in the address and never from the picked one (BookingParts::nameInBar()); null for the own person and a reader: pass the null on to the layout. Who: side; reader. Basis: FR-ACC-04. */
+    barName: string | null;
     /** Why: which tab is shown. Who: side; reader. Basis: route table. */
     tab: BookingTab;
     /** Why: the consults. Who: side; reader. Basis: FR-BKG-02. */
@@ -727,8 +727,8 @@ export type BookingOwnPart = {
 
 /** patient/booking/show. */
 export type BookingShowPage = {
-    /** Why: the bar "acting for", from the person in the address and never from the picked one (BookingParts::actingFor()); null for the own person and a reader: pass the null on to the layout. Who: side; reader. Basis: FR-ACC-04. */
-    actingFor: string | null;
+    /** Why: the bar "acting for", from the person in the address and never from the picked one (BookingParts::nameInBar()); null for the own person and a reader: pass the null on to the layout. Who: side; reader. Basis: FR-ACC-04. */
+    barName: string | null;
     /** Why: the consult. Who: side; reader. Basis: FR-BKG-02. */
     booking: BookingFacts;
     /** Why: "your doctor cannot come": two buttons, or the plain fact for a reader. Asked now, not read from the mark. Who: side; reader. Basis: D31. */
