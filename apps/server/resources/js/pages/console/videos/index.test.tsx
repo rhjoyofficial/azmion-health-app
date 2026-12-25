@@ -52,7 +52,7 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
             expect(
                 screen.getByText(PRESSURE.name[look.locale], {
                     exact: false,
-                    selector: 'td *',
+                    selector: 'td span',
                 }),
             ).toBeInTheDocument();
             expect(container.textContent).not.toMatch(/_videos\.|_common\./);
