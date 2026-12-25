@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * The film is whole (plan-WP-23 decision 2): the upload is complete, the video is at work and one run waits for the cutter, all in one
  * transaction or not at all. The cutter finds the run by itself. Said twice, or once more because the answer got lost, it is done once.
+ * Only the person the upload belongs to says it: that person promised, in the words that were valid at the opening (TakePiece).
  */
 final class CompleteUpload
 {
@@ -29,7 +30,7 @@ final class CompleteUpload
      * @param  string  $ability  UploadDoor::DOCTOR or UploadDoor::STAFF
      *
      * @throws ModelNotFoundException 404
-     * @throws VideoProblem 409 `pieces_missing` with `missing`, `upload_ended`, or what the state of the video says
+     * @throws VideoProblem 409 `pieces_missing` with `missing`, `upload_ended`, `upload_of_somebody_else`, or what the state of the video says
      */
     public function handle(User $user, string $videoId, string $ability): void
     {
@@ -43,10 +44,11 @@ final class CompleteUpload
             VideoStates::assertMove($video, 'processing');
 
             // Changed first and looked at after: a late piece and the clean-up wait here, and whoever was faster is seen.
-            $isOpen = $upload !== null && HealthVideoUpload::query()->whereKey($upload->id)->where('status', 'open')
+            $isOpen = $upload !== null && HealthVideoUpload::query()->whereKey($upload->id)->where('status', 'open')->where('user_id', $user->id)
                 ->update(['status' => 'complete', 'waiting_since' => null]) === 1;
             if (! $isOpen) {
-                throw VideoProblem::of('upload_ended');
+                $isOfAnother = $upload !== null && $upload->status === 'open' && $upload->user_id !== $user->id && ! $this->time->isOver($upload);
+                throw VideoProblem::of($isOfAnother ? 'upload_of_somebody_else' : 'upload_ended');
             }
             $missing = $this->missing($upload);
             if ($missing !== []) {

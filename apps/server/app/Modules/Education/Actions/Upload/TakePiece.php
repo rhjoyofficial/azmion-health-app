@@ -21,6 +21,9 @@ use Illuminate\Support\Facades\DB;
  * One piece of a film (plan-WP-23 decisions 1, 2 and 4). The bytes go to the store first and the row is written after that, so no lock
  * is held while a slow store works. Whoever finds at the writing that the piece is there already, or that the upload has ended,
  * deletes the own file again; what a killed worker left behind, EndOldUploadsJob finds by its address.
+ *
+ * Only the person the upload belongs to sends pieces: a company film is published as soon as it is ready, and its promises name that
+ * person. The words may have changed since: that person promised what was valid at the opening, and the row says which words.
  */
 final class TakePiece
 {
@@ -51,7 +54,7 @@ final class TakePiece
      */
     public function handle(User $user, string $videoId, string $ability, int $number, string $sha256, mixed $body): void
     {
-        $upload = $this->openUpload($this->door->video($user, $videoId, $ability)->id);
+        $upload = $this->openUpload($this->door->video($user, $videoId, $ability)->id, $user);
         if ($number < 1 || $number > $upload->pieces) {
             throw VideoProblem::of('piece_unknown', 'number');
         }
@@ -82,15 +85,19 @@ final class TakePiece
         }
     }
 
-    /** @throws VideoProblem 409 `upload_ended`; `video_state_changed`: the film is whole already */
-    private function openUpload(string $videoId): HealthVideoUpload
+    /** @throws VideoProblem 409 `upload_ended`; `upload_of_somebody_else`; `video_state_changed`: the film is whole already */
+    private function openUpload(string $videoId, User $user): HealthVideoUpload
     {
         $upload = HealthVideoUpload::query()->where('video_id', $videoId)->orderByDesc('created_at')->orderByDesc('id')->first();
         if ($upload !== null && in_array($upload->status, ['complete', 'used'], true)) {
             throw VideoProblem::of('video_state_changed');
         }
 
-        return $upload !== null && $upload->status === 'open' && ! $this->time->isOver($upload) ? $upload : throw VideoProblem::of('upload_ended');
+        if ($upload === null || $upload->status !== 'open' || $this->time->isOver($upload)) {
+            throw VideoProblem::of('upload_ended');
+        }
+
+        return $upload->user_id === $user->id ? $upload : throw VideoProblem::of('upload_of_somebody_else');
     }
 
     /** @throws VideoProblem 409 `other_film`: this number arrived with other bytes */
@@ -147,7 +154,8 @@ final class TakePiece
             return;
         }
         DB::transaction(function () use ($upload): void {
-            $isOpen = HealthVideoUpload::query()->whereKey($upload->id)->where('status', 'open')->update(['status' => 'ended', 'waiting_since' => null]) === 1;
+            $isOpen = HealthVideoUpload::query()->whereKey($upload->id)->where('status', 'open')->where('user_id', $upload->user_id)
+                ->update(['status' => 'ended', 'waiting_since' => null]) === 1;
             if ($isOpen && ! $upload->arrived()->exists()) {
                 HealthVideoUpload::query()->whereKey($upload->id)->delete();
             }
@@ -160,8 +168,9 @@ final class TakePiece
     private function keep(HealthVideoUpload $upload, int $number, string $sha256, StoredFile $file): bool
     {
         // Held: two equal pieces, the clean-up and "it is whole" come one after the other from here on.
-        if (DB::update("UPDATE health_video_uploads SET updated_at = updated_at WHERE id = ? AND status = 'open'", [$upload->id]) === 0) {
-            throw VideoProblem::of('upload_ended');
+        if (DB::update("UPDATE health_video_uploads SET updated_at = updated_at WHERE id = ? AND status = 'open' AND user_id = ?", [$upload->id, $upload->user_id]) === 0) {
+            $isTakenOver = HealthVideoUpload::query()->whereKey($upload->id)->where('status', 'open')->exists();
+            throw VideoProblem::of($isTakenOver ? 'upload_of_somebody_else' : 'upload_ended');
         }
         if ($this->isThere($upload, $number, $sha256)) {
             return false;

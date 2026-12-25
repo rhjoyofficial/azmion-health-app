@@ -25,7 +25,9 @@ General health and lifestyle videos (spec/02 section 17, CR-11, FR-EDU-01 to 06)
 - `health_video_statements` and `health_video_reviews`: who promised what for which film, and who answered. APPEND-ONLY; only the sample reset may empty them.
 - The film is cut in the container `film-cutter`, which has no network and no secret (`infra/local/README.md`). PHP and the cutter talk through three folders (`core.films.folder`): `in`, `out`, `signs`. PHP trusts nothing that comes out of `out`.
 - The original has no address anywhere: people get the two versions only.
-- `Support\FilmRoom` keeps `videos.min_free_gb` free for everything else in the same store, and refuses films when nobody knows how much is free.
+- `Support\FilmRoom` keeps `videos.min_free_gb` free for everything else in the same store, and refuses films when nobody knows how much is free. At REPEATABLE READ two people who open an upload at the same moment may not see each other there; the app runs at READ COMMITTED, and the floor is a big reserve.
+- Waiting for room stops the clock of an upload, for at most `videos.upload_hours` in one go (`Actions\Upload\UploadTime`, the one place that decides). Then it is over, so films that wait never keep the disk full.
+- Pieces and "it is whole" are taken only from the person the upload belongs to. A colleague opens it anew with the own promises and goes on from what is there.
 
 **Words of the promises.** `Support\VideoPromises::VERSION` and `WORDS_SHA256` belong to the six texts `videos_common.promise.*`. Changing one needs a new version and a new sum, and the old words are kept here:
 

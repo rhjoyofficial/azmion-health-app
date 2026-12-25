@@ -149,9 +149,7 @@ final class OpenUpload
         $now = $this->clock->now();
 
         // An upload whose time is over does not count, also when the job that ends it has not come by yet.
-        $isRunning = HealthVideoUpload::query()->where('user_id', $user->id)->where('status', 'open')
-            ->where(fn ($query) => $query->whereNotNull('waiting_since')->orWhere('expires_at', '>', $now))->exists();
-        if ($isRunning) {
+        if ($this->time->running(HealthVideoUpload::query()->where('user_id', $user->id))->exists()) {
             throw VideoProblem::of('upload_running');
         }
 
