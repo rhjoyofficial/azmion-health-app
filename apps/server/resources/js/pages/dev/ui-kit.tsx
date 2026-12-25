@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { useI18n } from '@/kit/i18n/i18n';
 import { cn } from '@/lib/utils';
 import BasicsSection from './ui-kit/sections/basics';
+import BookingStepsSection from './ui-kit/sections/booking-steps';
 import DataSection from './ui-kit/sections/data';
 import DoctorsSection from './ui-kit/sections/doctors';
 import FeedbackSection from './ui-kit/sections/feedback';
@@ -218,6 +219,12 @@ export default function UiKit({ switches }: { switches: Switches }) {
                 </Section>
                 <Section id="doctors" title={t('dev.sections.doctors')}>
                     <DoctorsSection />
+                </Section>
+                <Section
+                    id="booking-steps"
+                    title={t('dev.sections.booking_steps')}
+                >
+                    <BookingStepsSection />
                 </Section>
                 <Section id="navigation" title={t('dev.sections.navigation')}>
                     <NavigationSection />
