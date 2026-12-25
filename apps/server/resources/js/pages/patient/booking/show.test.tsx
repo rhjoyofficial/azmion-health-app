@@ -264,7 +264,7 @@ describe('moving', () => {
         const user = userEvent.setup();
         const { rerender } = renderKit(<BookingShow {...show} />);
         await user.click(screen.getByRole('button', { name: /11:00/ }));
-        await user.click(screen.getByRole('button', { name: /Tuesday, 19/ }));
+        await user.click(screen.getByRole('button', { name: /Tue.*19\/01/ }));
         expect(get.mock.calls[0]?.slice(0, 2)).toEqual([
             '/app/people/p1/bookings/b1',
             { day: '2027-01-19' },
