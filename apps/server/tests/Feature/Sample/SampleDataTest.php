@@ -26,6 +26,7 @@ use Database\Sample\MedicineSample;
 use Database\Sample\PartnerSample;
 use Database\Sample\PeopleSample;
 use Database\Sample\RuleDataSample;
+use Database\Sample\VaultSample;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -40,7 +41,7 @@ use Tests\Support\SettingsFixtures;
 /*
  * The sample data set of WP-05 (plan-WP-05 decisions 21 to 27, R7, R8, R15, R16, R23): reference data from db:seed,
  * then `php artisan sample:seed` in tag order Catalogue > Partner > Logins > People > Doctors > Medicine > RuleData > Admin
- * (plan-WP-09 decision 51: the staff profiles and the website entries).
+ * (plan-WP-09 decision 51: the staff profiles and the website entries) > Vault (plan-WP-18 decision 55: VaultSampleTest).
  * The login secrets come from phpunit.xml (throwaway test values), never from git.
  */
 
@@ -56,6 +57,7 @@ const SAMPLE_DATA_TABLES = [
     'medicine_interactions', 'rule_sets', 'medicine_rules', 'danger_signs', 'helplines', 'hospitals',
     'critical_value_rules', 'areas', 'setting_definitions', 'ai_vendors', 'ledger_accounts',
     'staff_profiles', 'cms_entries', 'cms_entry_versions',
+    'vault_items', 'vault_item_pages', 'timeline_entries', 'access_grants',
 ];
 
 /**
@@ -345,7 +347,7 @@ describe('sample:seed', function (): void {
     it('writes the WP-09 seed version on the run', function (): void {
         sampleDataSeed();
 
-        expect(SampleDataRun::query()->where('action', 'seed')->sole()->seed_version)->toBe('wp11-1');
+        expect(SampleDataRun::query()->where('action', 'seed')->sole()->seed_version)->toBe('wp11-wp18-1');
     });
 
     it('adds no row on a second seed (idempotent, R8: no new rule set version)', function (): void {
@@ -488,7 +490,7 @@ describe('production guards (decision 26, RT-07)', function (): void {
         app(SettingsService::class)->set('system.sample_mode', false, SettingScope::global(), 'Going live in the test');
 
         expect(fn () => app($class)->seed(new SampleTally))->toThrow(SampleModeRefusal::class);
-    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class]);
+    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, VaultSample::class]);
 
     it('refuses when a login secret is missing or malformed, and rolls every part back', function (string $key, ?string $value): void {
         config(["core.sample.{$key}" => $value]);
@@ -504,8 +506,8 @@ describe('production guards (decision 26, RT-07)', function (): void {
         'PIN all one digit' => ['login_pin', '777777'],
     ]);
 
-    it('registers the eight parts in tag order in local and testing, and nothing in production', function (): void {
-        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class];
+    it('registers the nine parts in tag order in local and testing, and nothing in production', function (): void {
+        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, VaultSample::class];
 
         expect(SampleDataServiceProvider::partsFor('production'))->toBe([])
             ->and(SampleDataServiceProvider::partsFor('staging'))->toBe([])

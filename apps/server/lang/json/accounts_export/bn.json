@@ -25,6 +25,7 @@
     "accounts_export.label.shared_with": "যার সাথে শেয়ার",
     "accounts_export.label.shared_with_doctors": "ডাক্তারের সাথে শেয়ার",
     "accounts_export.label.vault_item": "কাগজ",
+    "accounts_export.label.vault_value": "মান",
     "accounts_export.made_on": "{name}-এর জন্য {date} তারিখে তৈরি।",
     "accounts_export.readme": "এই ফাইলে আপনার তথ্য আছে।\n\ndata.json: আপনার তথ্য, যা অন্য স্বাস্থ্য সিস্টেম পড়তে পারে (FHIR R4 ছাঁচ)।\nsummary.html: একই তথ্য, পড়া ও প্রিন্ট করার পাতা হিসেবে। ব্রাউজারে খুলুন।\nfiles: আপনার স্বাস্থ্য রেকর্ডের ছবি ও PDF।\nconsents: আপনি যে লেখাগুলোতে সম্মতি দিয়েছেন, প্রতিটির জন্য একটি ফাইল।\n\nএই ফাইলে নেই: কলের রেকর্ডিং। রেকর্ডিং চাইলে যে পরামর্শের রেকর্ডিং, সেখান থেকে অনুরোধ করুন।\nকে আপনার তথ্য দেখেছে, সেই তালিকা আপনার অ্যাকাউন্টের \"কে আমার তথ্য দেখেছে\" পাতায় আছে।\n\nফাইলটি নিরাপদে রাখুন। যার কাছে এটি থাকবে, সে আপনার তথ্য পড়তে পারবে।",
     "accounts_export.section.accounts_caregivers": "পরিচর্যাকারী ও শেয়ার",
@@ -112,6 +113,7 @@
     "accounts_export.value.type.deletion": "মুছে ফেলা",
     "accounts_export.value.type.export": "তথ্যের কপি",
     "accounts_export.value.until": "শেষ",
+    "accounts_export.value.vault_danger": "বিপজ্জনক মান",
     "accounts_export.value.vault_kind.consult_note": "পরামর্শের নোট",
     "accounts_export.value.vault_kind.discharge": "ছাড়পত্র",
     "accounts_export.value.vault_kind.image": "ছবি",
@@ -124,5 +126,10 @@
     "accounts_export.value.vault_source.partner_lab": "ল্যাব থেকে",
     "accounts_export.value.vault_source.system": "অ্যাপের তৈরি",
     "accounts_export.value.vault_source.upload": "আপলোড করা",
+    "accounts_export.value.vault_value_source.doctor": "ডাক্তারের লেখা",
+    "accounts_export.value.vault_value_source.ocr": "ছবি থেকে পড়া",
+    "accounts_export.value.vault_value_source.partner_lab": "ল্যাব থেকে",
+    "accounts_export.value.vault_value_source.report": "রিপোর্ট থেকে",
+    "accounts_export.value.vault_value_source.wellness": "বাড়িতে মাপা",
     "accounts_export.value.version": "সংস্করণ"
 }

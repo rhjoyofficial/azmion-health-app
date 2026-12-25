@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Core\DataRights\ErasureContext;
 use App\Core\DataRights\ErasureReport;
 use App\Core\DataRights\ExportBundle;
-use App\Core\DataRights\PersonDataRegistry;
 use App\Core\DataRights\PersonDataSection;
 use App\Core\Files\Bucket;
 use App\Core\Files\FileStore;
@@ -17,6 +16,7 @@ use App\Modules\Accounts\Support\Export\FhirShape;
 use App\Modules\Accounts\Support\Export\ZipWriter;
 use App\Modules\Accounts\Support\Sections\SectionPart;
 use App\Modules\Foundation\Models\ExportJob;
+use App\Modules\Vault\DataRights\VaultSection;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -44,10 +44,10 @@ afterEach(function (): void {
     RightsFixtures::cleanFiles();
 });
 
-/** Registers the section `vault.items`, as the Vault will name it. @param Closure(ExportBundle): void $give */
+/** Puts a section in the place of the one of the Vault, which has its own test. @param Closure(ExportBundle): void $give */
 function xfiSection(Closure $give): void
 {
-    app()->instance('xfi.section', new class($give) implements PersonDataSection
+    app()->instance(VaultSection::class, new class($give) implements PersonDataSection
     {
         public function __construct(private readonly Closure $give) {}
 
@@ -71,7 +71,6 @@ function xfiSection(Closure $give): void
             return new ErasureReport;
         }
     });
-    app()->tag(['xfi.section'], PersonDataRegistry::SECTIONS);
 }
 
 function xfiPage(Person $owner, string $bytes, string $mime = 'image/jpeg'): StoredFile

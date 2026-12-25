@@ -69,9 +69,7 @@ final class PurgeDeletedVaultFilesJob implements ShouldQueue
     /** @return Builder<VaultItem> */
     private static function due(): Builder
     {
-        return VaultItem::query()->where('vault_items.status', 'deleted')->where('vault_items.source', 'upload')->whereNull('vault_items.purged_at')
-            ->whereNull('vault_items.consult_id')
-            ->whereNotExists(fn ($evidence) => $evidence->from('prescription_items')->whereColumn('prescription_items.prior_evidence_vault_item_id', 'vault_items.id'));
+        return ItemTombstone::free(VaultItem::query())->where('vault_items.status', 'deleted');
     }
 
     /** @return int how many files were deleted */

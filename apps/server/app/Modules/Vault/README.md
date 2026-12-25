@@ -14,3 +14,7 @@ The health record vault (spec/02 section 8): vault items, upload sessions, the t
 - The alert escalation job (RT-35) and the follow-up booking Action set `bookings.critical_alert_id` and `critical_alerts.followup_booking_id` in one transaction: the booking first (it names the alert), then the alert.
 - `critical_alerts.rule_id` may point at a rule of a rule set that is no longer active (carried, plan-WP-04 R8): the alert keeps the rule it was raised under.
 - `timeline_entries.ref_type` has no CHECK list; the timeline listeners own the set of source types.
+
+## The rights of the person (plan-WP-18 decisions 51 to 53)
+
+`DataRights/VaultSection` is the one section of the vault (`vault.items`): `VaultCopy` puts the papers with their files and the values into the copy of the data, and `erase()` empties what the person's side gave and keeps what a doctor or a lab made or rested a decision on. It deletes no file itself: `DeleteErasedFilesJob` does, and what that job leaves behind is finished by the purge (files of papers) and the sweep (files no paper names). `ItemTombstone::free()` is the one rule for which paper may be emptied; the purge and the erasure both ask it.

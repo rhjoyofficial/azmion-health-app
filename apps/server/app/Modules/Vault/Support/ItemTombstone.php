@@ -6,6 +6,7 @@ namespace App\Modules\Vault\Support;
 
 use App\Modules\Vault\Models\VaultItem;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * What stays of an uploaded item that is gone for good (plan-WP-18 decisions 19 and 52): the row, because values, alerts
@@ -16,6 +17,19 @@ final class ItemTombstone
 {
     /** Stored, not shown: a deleted item is on no page. */
     public const string TITLE = 'Deleted item';
+
+    /**
+     * The uploads that can be emptied for good and are not yet: a paper care rests on stays, one that is the evidence of a
+     * prescription or belongs to a consult.
+     *
+     * @param  Builder<VaultItem>  $items
+     * @return Builder<VaultItem>
+     */
+    public static function free(Builder $items): Builder
+    {
+        return $items->where('vault_items.source', 'upload')->whereNull('vault_items.purged_at')->whereNull('vault_items.consult_id')
+            ->whereNotExists(fn ($evidence) => $evidence->from('prescription_items')->whereColumn('prescription_items.prior_evidence_vault_item_id', 'vault_items.id'));
+    }
 
     /** The erasure: the item is deleted and its title gone. `purged_at` stays empty until its files are gone too. */
     public static function bury(VaultItem $item, CarbonImmutable $at): void

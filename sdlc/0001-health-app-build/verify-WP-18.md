@@ -108,3 +108,27 @@ Every row was found with `git grep` and read. "As planned" = the name and the sh
 | A2 (names of the migrations) | holds | last is `2026_12_22_003090` | `2026_12_23_018000` sorts after it |
 | A3 (person index of `access_grants`) | the index exists | `database/migrations/2026_12_12_000220_create_access_tables.php` 22 | whether it is enough: EXPLAIN, open |
 | A4, A5, A6 (screens, sample values, shift kind) | not a question to the code | | stay as written |
+
+## 18a group E: how long one deletion takes
+
+Asked by plan-WP-08 line 730 and point 9 of plan-WP-18: under 3.5 seconds on average on the one `maintenance` worker, timed with 100 papers of two pages.
+
+**Result: 3.76 s on average, over the 3.5 s of the plan. Accepted by the lead as a deviation on 25 Dec 2026.** Four runs: 3.02, 3.13, 3.89 and 5.00 s. A fifth, after the last repair (57c0701f) and after the acceptance, took 4.88 s; with it the average is 3.98 s. Condition: a full PC, with the runs of several builders beside it; the objects lie in the object storage of the same PC. The time is `RunDeletion` plus every `DeleteErasedFilesJob` it queues. Logs in `H:/WORK/AZMION/wp08-scratch/w18e/out/`: `green1`, `names`, `grow`, `fix`.
+
+| Papers of two pages | Files | Erasure | Files deleted | Together |
+|---|---|---|---|---|
+| 1 | 2 | 0.37 s | 0.03 s | 0.40 s |
+| 10 | 20 | 0.25 s | 0.23 s | 0.49 s |
+| 50 | 100 | 0.40 s | 1.42 s | 1.82 s |
+| 100 | 200 | 0.45 and 0.72 s | 2.58 and 3.18 s | 3.02 and 3.89 s |
+| 200 | 400 | 0.98 s | 5.92 s | 6.90 s |
+| 400 | 800 | 1.60 s | 11.74 s | 13.34 s |
+
+- What grows is the files, in a straight line: six queries and one delete in the storage for each, about 15 ms. A paper adds one query to the erasure.
+- 3.5 s is a number for planning, nothing in the app stops at it: slower deletions make the queue of the one worker longer.
+- What does stop a job is the 60 seconds of the worker (`config/horizon.php`). **Read in the code, not tried:** an erasure that is cut off rolls back as a whole, is tried three times, is then marked `failed` with a word to staff, and is tried again the next morning at 10:00; so a vault too big for 60 seconds would never be erased (an estimate from the table: above 15,000 papers). A job of files that is cut off keeps what it has deleted, because each file has its own transaction, and the next try does the rest.
+- Tried: a job of files that is lost, and a storage that refuses a page. The purge and the sweep finish both (`VaultErasureTest`).
+
+### Open before launch
+
+- Measure again on the server, with its own storage.
