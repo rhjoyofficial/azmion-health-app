@@ -26,8 +26,14 @@ const IMPORT =
     /(?:^|\n)\s*(?:import|export)\s+(type\s)?[^'"`;]*?from\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]|(?:^|\n)import\s*['"]([^'"]+)['"]/g;
 // A key starts with the name of its file, also where the rest is filled in: `auth_errors.${code}`.
 const WORD = new RegExp(`['"\`](${namespaces.join('|')})\\.[a-z0-9_$]`, 'g');
+// The key of a permission in a menu looks like a word (`vault.records.read`) and is none.
+const PERMISSION = /\bpermission: '[^']+'/g;
 const wordsIn = (text: string) => [
-    ...new Set([...text.matchAll(WORD)].map((match) => match[1]!)),
+    ...new Set(
+        [...text.replace(PERMISSION, '').matchAll(WORD)].map(
+            (match) => match[1]!,
+        ),
+    ),
 ];
 
 /**
