@@ -47,37 +47,48 @@ final class TellPatientsDoctorIsOutJob implements ShouldQueue
     /** A mark older than this has been looked at by people: before WP-16 a past consult stays `confirmed` for ever. */
     private const int LOOK_BACK_DAYS = 7;
 
-    public int $timeout = 240;
+    /** Below the time after which the queue gives a job to a second worker. What is left waits for the next run: each booking is finished alone. */
+    public int $timeout = 80;
 
     /** @param  list<string>|null  $slotIds */
     public function __construct(public readonly ?array $slotIds = null) {}
 
     public function handle(CannotCome $cannotCome, SlotDesk $slots, CancelBooking $cancel, BookingNotices $notices, AuditLogger $audit, Clock $clock): void
     {
-        $now = $clock->now();
-        if ($this->slotIds === null) {
-            $marked = fn (): Builder => Booking::query()->where('status', BookingStatus::Confirmed->value)->whereNotNull('doctor_out_since')
-                ->where('scheduled_start', '>', $now->subDays(self::LOOK_BACK_DAYS));
-            $rows = $marked()->orderBy('scheduled_start')->limit(self::AT_ONCE)->get(['id', 'slot_id']);
-            $out = array_flip($cannotCome->among($rows->pluck('slot_id')->all()));
-            $this->each($rows->reject(fn (Booking $one): bool => isset($out[$one->slot_id])), $slots, $cannotCome,
-                fn (Booking $booking, bool $isOut) => $isOut ? null : $this->unmark($booking, $audit));
-        }
+        if ($this->slotIds !== null) {
+            $this->tell($this->slotIds, $cannotCome, $slots, $notices, $audit, $clock);
 
-        $candidates = $this->slotIds ?? $cannotCome->candidates($now->subMinutes(self::JUST_BEGUN_MINUTES), self::AT_ONCE);
-        if (count($candidates) >= self::AT_ONCE) {
-            Log::warning('booking.many_times_outside_the_plan', ['count' => count($candidates)]);
+            return;
+        }
+        $rows = $this->marked($clock)->orderBy('scheduled_start')->limit(self::AT_ONCE)->get(['id', 'slot_id']);
+        $out = array_flip($cannotCome->among(array_values($rows->pluck('slot_id')->all())));
+        $this->each($rows->reject(fn (Booking $one): bool => isset($out[(string) $one->slot_id])), $slots, $cannotCome,
+            fn (Booking $booking, bool $isOut) => $isOut ? null : $this->unmark($booking, $audit));
+
+        $this->tell($cannotCome->candidates($clock->now()->subMinutes(self::JUST_BEGUN_MINUTES), self::AT_ONCE), $cannotCome, $slots, $notices, $audit, $clock);
+
+        foreach ($this->marked($clock)->where('scheduled_start', '<=', $clock->now())->orderBy('scheduled_start')->limit(self::AT_ONCE)->pluck('id') as $bookingId) {
+            $this->end((string) $bookingId, $cancel);
+        }
+    }
+
+    /** @return Builder<Booking> */
+    private function marked(Clock $clock): Builder
+    {
+        return Booking::query()->where('status', BookingStatus::Confirmed->value)->whereNotNull('doctor_out_since')
+            ->where('scheduled_start', '>', $clock->now()->subDays(self::LOOK_BACK_DAYS));
+    }
+
+    /** @param  list<string>  $slotIds */
+    private function tell(array $slotIds, CannotCome $cannotCome, SlotDesk $slots, BookingNotices $notices, AuditLogger $audit, Clock $clock): void
+    {
+        if (count($slotIds) >= self::AT_ONCE) {
+            Log::warning('booking.many_times_outside_the_plan', ['count' => count($slotIds)]);
         }
         $rows = Booking::query()->where('status', BookingStatus::Confirmed->value)->whereNull('doctor_out_since')
-            ->where('scheduled_start', '>', $now->subMinutes(self::JUST_BEGUN_MINUTES))->whereIn('slot_id', $cannotCome->among($candidates))
+            ->where('scheduled_start', '>', $clock->now()->subMinutes(self::JUST_BEGUN_MINUTES))->whereIn('slot_id', $cannotCome->among($slotIds))
             ->orderBy('scheduled_start')->get(['id', 'slot_id']);
         $this->each($rows, $slots, $cannotCome, fn (Booking $booking, bool $isOut) => $isOut ? $this->mark($booking, $clock, $notices, $audit) : null);
-
-        if ($this->slotIds === null) {
-            foreach ($marked()->where('scheduled_start', '<=', $now)->orderBy('scheduled_start')->limit(self::AT_ONCE)->pluck('id') as $bookingId) {
-                $this->end((string) $bookingId, $cancel);
-            }
-        }
     }
 
     /**

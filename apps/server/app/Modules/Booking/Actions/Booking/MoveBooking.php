@@ -94,7 +94,7 @@ final class MoveBooking
     /** Both times by their ids, as everybody who takes two. A time that is not there is not free. */
     private function lockTimes(string $oldSlotId, string $newSlotId): void
     {
-        $ids = array_unique([$oldSlotId, $newSlotId]);
+        $ids = array_values(array_unique([$oldSlotId, $newSlotId]));
         if (count($this->times->ends($ids)) !== count($ids)) {
             throw new BookingProblem('slot_taken', field: 'slot');
         }
