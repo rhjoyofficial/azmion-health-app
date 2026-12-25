@@ -365,7 +365,7 @@ describe('what each reader is told', () => {
 
         later(4);
         await userEvent.click(button);
-        expect(asked().only).toContain('own');
+        expect(asked().only).toEqual(['own', 'title', 'kind', 'occurredOn']);
         const next = fresh(full);
         act(() =>
             asked().onSuccess?.({

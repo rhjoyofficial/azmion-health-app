@@ -705,6 +705,26 @@ describe('after Confirm', () => {
             expectLocked();
         });
 
+        it('stays open after a page that was open too long, but that does not open a locked form', async () => {
+            const tooLong = (options: Options) =>
+                options.onError?.({ expired: '' });
+            await save();
+            end(tooLong);
+            expectOpen();
+            fetchMock.mockClear();
+            await press('Confirm and upload');
+            await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+            end(offline);
+            await press('Try again');
+            end(tooLong);
+
+            expectLocked();
+            await press('Try again');
+            // The same upload each time: the paper can never be there twice.
+            expect(post.mock.lastCall?.[1]).toMatchObject({ upload_id: 'up1' });
+            expect(fetchMock).not.toHaveBeenCalled();
+        });
+
         it('shows it to nobody else, and not for another person', async () => {
             await save();
             end(offline);

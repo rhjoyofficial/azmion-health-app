@@ -100,6 +100,19 @@ function Plain() {
     );
 }
 
+/** A page that is only the form: what it makes stands on another page. */
+function Making() {
+    return (
+        <AccountPage
+            title="Test"
+            back={{ href: '/list', label: 'The list' }}
+            failedWrite="create"
+        >
+            <Go run={usePlainRun()} />
+        </AccountPage>
+    );
+}
+
 function WithSecondStep() {
     const { run, dialog } = useAccountRun(stepUp);
 
@@ -143,14 +156,22 @@ const senders: [string, ReactElement][] = [
     ],
 ];
 
-describe.each(senders)('a write through %s', (_name, page) => {
+describe.each(senders)('a write through %s', (name, page) => {
+    const isRaw = name === 'the router itself';
     const seen = useBroughtIntoView();
 
     it('without an answer: says once that nobody knows, and where to look', async () => {
         renderKit(page);
+        let isStopped: boolean | undefined;
+        const off = router.on('networkError', (event) => {
+            isStopped = event.defaultPrevented;
+        });
         await press('Go');
         const alert = await once();
+        off();
 
+        // Or else the browser reports an error that nobody caught.
+        expect(isStopped).toBe(true);
         expect(alert).toHaveTextContent('The connection broke off.');
         expect(alert).toHaveTextContent('It may have worked all the same.');
         expect(alert).not.toHaveTextContent(/not saved/i);
@@ -187,8 +208,11 @@ describe.each(senders)('a write through %s', (_name, page) => {
         await press('Go');
         await waitFor(() => expect(said).toHaveBeenCalledWith('over'));
 
-        expect(said).toHaveBeenCalledWith('refused');
-        expect(said).not.toHaveBeenCalledWith('saved');
+        // What a page does on a refusal (it closes the window, it empties the PIN) is wrong here: only a
+        // page with a router call of its own hears it at all.
+        expect(said.mock.calls.flat()).toEqual(
+            isRaw ? ['refused', 'over'] : ['over'],
+        );
         // The toast of the server says it (ErrorPages); the page adds nothing.
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
@@ -240,6 +264,29 @@ describe('the words', () => {
         expect(
             within(await once()).getByRole('link', { name: 'The list' }),
         ).toHaveAttribute('href', '/list');
+    });
+
+    it('lead to the list first when the page is only a form', async () => {
+        renderKit(<Making />);
+        await press('Go');
+        const alert = await once();
+        expect(within(alert).queryByRole('link')).toBeNull();
+
+        network.reply = pageAnswer();
+        await press(LOOK);
+        await waitFor(() => expect(network.sent.at(-1)).toBe('get /list'));
+    });
+
+    it.each([
+        ['a page', <Plain key="1" />],
+        ['a form', <Making key="2" />],
+    ])('say that the look takes what was typed: %s', async (_name, page) => {
+        renderKit(page);
+        await press('Go');
+
+        expect(await once()).toHaveTextContent(
+            'What you typed and did not save is not kept then.',
+        );
     });
 
     it('stay when the look fails too', async () => {
@@ -346,6 +393,10 @@ describe('an open window', () => {
                 alert.closest('[role=dialog], [role=alertdialog]'),
             ).not.toBeNull();
             expect(alert).toHaveTextContent('Close this window and look');
+            // The button would open the page under the window, and the typed reason would go.
+            expect(
+                within(alert).queryByRole('button', { name: LOOK }),
+            ).toBeNull();
 
             await press('Cancel');
             await waitFor(() => expect(alert).not.toBeInTheDocument());
@@ -433,7 +484,7 @@ describe('a page that is left before the answer came', () => {
 });
 
 describe('the application of a doctor, sent with a key', () => {
-    it('may simply be sent once more', async () => {
+    async function openLastStep() {
         network.reply = pageAnswer();
         renderKit(<ApplicationForm {...formProps} missingDocuments={[]} />);
 
@@ -444,6 +495,10 @@ describe('the application of a doctor, sent with a key', () => {
                 }),
             );
         }
+    }
+
+    it('may simply be sent once more', async () => {
+        await openLastStep();
 
         network.reply = noAnswer;
         await userEvent.click(
@@ -454,6 +509,39 @@ describe('the application of a doctor, sent with a key', () => {
 
         expect(alert).toHaveTextContent('nothing is sent twice');
         expect(within(alert).queryByRole('button')).toBeNull();
+    });
+
+    // The first try had arrived, and its kept answer comes again. When the form still opens after that, it is
+    // neither a success nor nothing.
+    it('says that it is not sent when the kept answer leads back to the form', async () => {
+        await openLastStep();
+        await userEvent.click(
+            await screen.findByRole('checkbox', { name: /I agree/ }),
+        );
+        network.reply = noAnswer;
+        await press('Send application');
+        await once();
+
+        const kept = rawAnswer(303);
+        network.reply = async (path, method) =>
+            method === 'post'
+                ? {
+                      ...(await kept(path, method)),
+                      headers: { 'idempotent-replayed': 'true' },
+                  }
+                : pageAnswer()(path, method);
+        await press('Send application');
+
+        expect(
+            await screen.findByText(
+                'This did not go through. Look the page over, then press the button once more.',
+            ),
+        ).toBeVisible();
+        expect(screen.queryByText(UNKNOWN)).not.toBeInTheDocument();
+        expect(network.sent.at(-1)).toMatch(/^get /);
+        expect(
+            screen.getByRole('button', { name: 'Send application' }),
+        ).toBeEnabled();
     });
 });
 

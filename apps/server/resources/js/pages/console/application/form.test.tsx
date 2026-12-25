@@ -19,6 +19,7 @@ type Options = {
     onHttpException?: (response: {
         status: number;
         headers: Record<string, string>;
+        data?: unknown;
     }) => boolean | void;
     headers?: Record<string, string>;
     forceFormData?: boolean;
@@ -429,8 +430,107 @@ describe('the last step', () => {
             }),
         ).toBe(false);
         act(() => optionsOf(post.mock.lastCall).onFinish?.());
-        expect(visit).toHaveBeenCalledWith(window.location.pathname);
+        expect(visit).toHaveBeenCalledWith(
+            window.location.pathname,
+            expect.anything(),
+        );
         expect(onHttpException?.({ status: 500, headers: {} })).not.toBe(false);
+    });
+
+    it('keeps the key until the page that must tell has come, and after a page that was open too long', async () => {
+        const user = userEvent.setup();
+        const visit = vi.fn();
+        Object.assign(router, { visit });
+        show({ missingDocuments: [] });
+        await openStep(user, 5);
+        await user.click(screen.getByRole('checkbox', { name: /I agree/ }));
+        const send = async () => {
+            await user.click(
+                screen.getByRole('button', { name: 'Send application' }),
+            );
+
+            return optionsOf(post.mock.lastCall).headers?.['Idempotency-Key'];
+        };
+        const first = await send();
+        answer(post, { expired: '' });
+        const second = await send();
+        // The kept answer came, the page after it did not.
+        act(() => {
+            const options = optionsOf(post.mock.lastCall);
+            options.onHttpException?.({
+                status: 303,
+                headers: { 'Idempotent-Replayed': 'true' },
+            });
+            options.onFinish?.();
+        });
+        const third = await send();
+        const opened = visit.mock.lastCall![1] as {
+            onSuccess: (page: { component: string }) => void;
+        };
+        act(() => opened.onSuccess({ component: 'test' }));
+        const fourth = await send();
+
+        expect(second).toBe(first);
+        expect(third).toBe(first);
+        expect(fourth).not.toBe(first);
+    });
+
+    it('takes a new key when the words changed, though no answer has come', async () => {
+        const user = userEvent.setup();
+        show({ missingDocuments: [] });
+        await openStep(user, 5);
+        const send = async () => {
+            await user.click(
+                screen.getByRole('button', { name: 'Send application' }),
+            );
+            const { headers } = optionsOf(post.mock.lastCall);
+            // The line broke.
+            act(() => optionsOf(post.mock.lastCall).onFinish?.());
+
+            return headers?.['Idempotency-Key'];
+        };
+        const first = await send();
+        await user.click(screen.getByRole('checkbox', { name: /I agree/ }));
+        const ticked = await send();
+
+        expect(ticked).not.toBe(first);
+        expect(await send()).toBe(ticked);
+    });
+
+    it('is not stuck when the server knows the key with other words', async () => {
+        const user = userEvent.setup();
+        const visit = vi.fn();
+        Object.assign(router, { visit });
+        show({ missingDocuments: [] });
+        await openStep(user, 5);
+        await user.click(screen.getByRole('checkbox', { name: /I agree/ }));
+        await user.click(
+            screen.getByRole('button', { name: 'Send application' }),
+        );
+        const first = optionsOf(post.mock.lastCall);
+        act(() => {
+            // No raw answer on the screen: the page is opened as it is now.
+            expect(
+                first.onHttpException?.({
+                    status: 409,
+                    headers: {},
+                    data: { code: 'idempotency_key_reused' },
+                }),
+            ).toBe(false);
+            first.onFinish?.();
+        });
+        const opened = visit.mock.lastCall![1] as {
+            onSuccess: (page: { component: string }) => void;
+        };
+        act(() => opened.onSuccess({ component: 'test' }));
+        expect(screen.getByText(/^This did not go through\./)).toBeVisible();
+
+        await user.click(
+            screen.getByRole('button', { name: 'Send application' }),
+        );
+        expect(
+            optionsOf(post.mock.lastCall).headers?.['Idempotency-Key'],
+        ).not.toBe(first.headers?.['Idempotency-Key']);
     });
 
     it('starts a newer text without the tick', async () => {
