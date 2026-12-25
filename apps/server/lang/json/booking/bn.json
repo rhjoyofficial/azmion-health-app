@@ -32,5 +32,15 @@
     "booking.refund.reason.patient_cancel": "রোগী বাতিল করেছেন",
     "booking.refund.reason.doctor_unavailable": "ডাক্তার আসতে পারেননি",
     "booking.refund.reason.office_cancel": "অফিস বাতিল করেছে",
-    "booking.refund.reason.hold_expired_paid": "সময় চলে যাওয়ার পর টাকা এসেছে"
+    "booking.refund.reason.hold_expired_paid": "সময় চলে যাওয়ার পর টাকা এসেছে",
+    "booking.refund.reason.instant_queue_timeout": "সময়মতো কোনো ডাক্তার পাওয়া যায়নি",
+    "booking.refund.reason.queue_left": "রোগী অপেক্ষার সারি ছেড়ে গেছেন",
+    "booking.refund.reason.doctor_no_show": "ডাক্তার আসেননি",
+    "booking.refund.reason.patient_no_show": "রোগী আসেননি",
+    "booking.sound.listen": "শুনুন",
+    "booking.sound.try_again": "আবার চেষ্টা করুন",
+    "booking.sound.expired": "এই লিংক আর কাজ করছে না। সময় শেষ হয়ে গেছে, অথবা রেকর্ডটি শোনার অনুমতি আর নেই।",
+    "booking.sound.gone": "এই রেকর্ডটি আর নেই।",
+    "booking.sound.lost": "রেকর্ডটি আসেনি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।",
+    "booking.sound.unplayable": "এই ডিভাইসে রেকর্ডটি বাজবে না। কম্পিউটারে বা অন্য ফোনে খুলুন।"
 }

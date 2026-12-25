@@ -132,14 +132,25 @@ describe('the cancel', function (): void {
         'no choice' => ['gives', null], 'another choice' => ['gives', 'half'], 'a share above all' => ['share_bp', 10001], 'a share below nothing' => ['share_bp', -1], 'no version' => ['version', null],
     ]);
 
-    it('brings a refusal back to the page in words', function (string $problem): void {
+    it('brings a refusal back to the page in words', function (string $problem, string $words): void {
         OfficeFixtures::standInCancel(new BookingProblem($problem));
         $answer = OfficeFixtures::post("{$this->url}/cancel", ($this->send)(), $this->url);
 
         $answer->assertStatus(303)->assertRedirect(url($this->url));
-        expect(PeopleFixtures::errors($answer)['form'] ?? '')->toBe(Words::get("booking_errors.{$problem}"))
+        expect(PeopleFixtures::errors($answer)['form'] ?? '')->toBe(Words::get($words))
             ->and($this->booking->refresh()->status)->toBe('confirmed');
-    })->with(['share_changed', 'not_open_any_more', 'too_late_to_cancel']);
+    })->with([
+        // The words of the patient say "you get back"; the office reads about the patient.
+        ['share_changed', 'booking_office.share_changed'], ['not_open_any_more', 'booking_errors.not_open_any_more'], ['too_late_to_cancel', 'booking_errors.too_late_to_cancel'],
+    ]);
+
+    it('keeps the code of the refusal for a caller that reads JSON', function (): void {
+        OfficeFixtures::standInCancel(new BookingProblem('share_changed', facts: ['shareBp' => 5000]));
+
+        app()->forgetScopedInstances();
+        $this->postJson("{$this->url}/cancel", ($this->send)())->assertStatus(409)
+            ->assertJson(['code' => 'share_changed', 'title' => Words::get('booking_office.share_changed'), 'shareBp' => 5000]);
+    });
 
     it('keeps the typed reason out of the session', function (): void {
         OfficeFixtures::standInCancel(new BookingProblem('share_changed'));

@@ -1,7 +1,7 @@
 // One patient of the doctor (plan-WP-12 decisions 6, 24 and 27, group D): the answers in the language of
 // the page, the recording that is fetched only on play, and what is said when there is nothing.
 import { router } from '@inertiajs/react';
-import { fireEvent, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { LOOKS, applyTheme, lookName } from '@/kit/test/admin';
@@ -19,8 +19,8 @@ beforeEach(() => {
     setPageProps({ auth: { user: { name: 'Dr. Karim Uddin' } } });
 });
 
-const player = (locale: 'bn' | 'en' = 'en') =>
-    screen.getByLabelText(w(locale, 'booking_office.own.voice_play'));
+const listen = (locale: 'bn' | 'en' = 'en') =>
+    screen.getByRole('button', { name: w(locale, 'booking.sound.listen') });
 
 describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
     'one patient, %s',
@@ -32,7 +32,7 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
                 { locale },
             );
 
-            expect(player(locale)).toBeInTheDocument();
+            expect(listen(locale)).toBeInTheDocument();
             await expectNoAxeViolations(container);
         });
     },
@@ -61,17 +61,37 @@ describe('one patient', () => {
         );
     });
 
-    it('fetches no sound before play, and offers a new link when the old one is over', async () => {
+    it('fetches no sound before "Listen", and takes a new link by itself when the old one is over', async () => {
+        const fetched = vi
+            .fn<typeof fetch>()
+            .mockResolvedValueOnce(new Response('', { status: 403 }))
+            .mockResolvedValue(new Response('', { status: 404 }));
+        vi.stubGlobal('fetch', fetched);
+        reload.mockImplementation((options) => {
+            const { onSuccess, onFinish } = options as unknown as {
+                onSuccess: (page: unknown) => void;
+                onFinish: () => void;
+            };
+            onSuccess({
+                props: { voice: { ...onePatient.voice, url: '/new-link' } },
+            });
+            onFinish();
+        });
         renderKit(<ConsoleBooking {...onePatient} />);
 
-        expect(player()).toHaveAttribute('preload', 'none');
-        expect(player()).toHaveAttribute('controlslist', 'nodownload');
-        fireEvent.error(player());
-        await userEvent.click(
-            screen.getByRole('button', { name: 'Get a new link' }),
-        );
+        expect(fetched).not.toHaveBeenCalled();
+        expect(document.querySelector('audio')).toBeNull();
+        await userEvent.click(listen());
 
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+            w('en', 'booking.sound.gone'),
+        );
+        expect(fetched.mock.calls.map(([url]) => url)).toEqual([
+            onePatient.voice?.url,
+            '/new-link',
+        ]);
         expect(reload.mock.lastCall?.[0]).toMatchObject({ only: ['voice'] });
+        vi.unstubAllGlobals();
     });
 
     it.each([

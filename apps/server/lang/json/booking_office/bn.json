@@ -63,6 +63,7 @@
     "booking_office.called.at_by": "ফোন করা হয়েছে: {at}, {name}",
     "booking_office.line_dead": "কোনো উত্তর আসেনি। ইন্টারনেট দেখে আবার চাপুন। দুবার চাপলে ক্ষতি নেই।",
     "booking_office.toast.called": "ফোন করার কথা লেখা হয়েছে।",
+    "booking_office.share_changed": "রোগী কত টাকা ফেরত পাবেন, তা বদলেছে। বাতিলের আগে আবার দেখে নিন।",
     "booking_office.toast.cancelled": "বুকিং বাতিল হয়েছে।",
     "booking_office.one.title": "একটি বুকিং",
     "booking_office.one.back": "সব বুকিং",
@@ -115,7 +116,5 @@
     "booking_office.own.voice": "রোগী যা বলেছেন",
     "booking_office.own.voice_length": "{length}, রেকর্ড করা হয়েছে {at}",
     "booking_office.own.voice_empty": "কোনো রেকর্ড নেই।",
-    "booking_office.own.voice_play": "রোগীর রেকর্ড",
-    "booking_office.own.voice_failed": "রেকর্ডটি বাজছে না। লিংকটি মাত্র কয়েক মিনিট কাজ করে।",
-    "booking_office.own.voice_again": "নতুন লিংক নিন"
+    "booking_office.own.voice_play": "রোগীর রেকর্ড"
 }

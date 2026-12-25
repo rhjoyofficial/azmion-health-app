@@ -63,6 +63,7 @@
     "booking_office.called.at_by": "Called: {at}, {name}",
     "booking_office.line_dead": "No answer came. Check your connection and press again. Pressing twice does no harm.",
     "booking_office.toast.called": "Written down that you called.",
+    "booking_office.share_changed": "The amount the patient gets back has changed. Look at it again before you cancel.",
     "booking_office.toast.cancelled": "The booking is cancelled.",
     "booking_office.one.title": "One booking",
     "booking_office.one.back": "All bookings",
@@ -115,7 +116,5 @@
     "booking_office.own.voice": "What the patient said",
     "booking_office.own.voice_length": "{length}, recorded on {at}",
     "booking_office.own.voice_empty": "There is no recording.",
-    "booking_office.own.voice_play": "The recording of the patient",
-    "booking_office.own.voice_failed": "The recording does not play. The link lives only a few minutes.",
-    "booking_office.own.voice_again": "Get a new link"
+    "booking_office.own.voice_play": "The recording of the patient"
 }
