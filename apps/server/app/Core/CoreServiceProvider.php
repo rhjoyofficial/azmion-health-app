@@ -37,6 +37,8 @@ use App\Core\Directory\EmptyDoctorDirectory;
 use App\Core\Directory\PublicDoctorDirectory;
 use App\Core\Files\FileStore;
 use App\Core\Http\Middleware\CanAny;
+use App\Core\Logging\FailedJobsWithoutValues;
+use App\Core\Logging\HorizonJobsWithoutValues;
 use App\Core\Notify\ChannelRegistry;
 use App\Core\Notify\Channels\InAppChannel;
 use App\Core\Notify\Channels\LogChannel;
@@ -82,8 +84,10 @@ use App\Core\Time\Clock;
 use App\Core\Time\SystemClock;
 use App\Core\Ui\Contracts\AuditActorLabels;
 use Illuminate\Contracts\Database\ConcurrencyErrorDetector;
+use Illuminate\Queue\Failed\DatabaseUuidFailedJobProvider;
 use Illuminate\Routing\Router;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Horizon\Contracts\JobRepository;
 
 /**
  * Wires the Core kit (WP-02). Each tool adds its own binding below, one block per tool, nothing else.
@@ -99,6 +103,15 @@ final class CoreServiceProvider extends ServiceProvider
         // nested transaction (WP-07 round 4; plan-WP-09 decision 4 needs the same); the framework's own detector loses
         // its SQLSTATE there.
         $this->app->singleton(ConcurrencyErrorDetector::class, NestedConcurrencyErrorDetector::class);
+
+        // A failed job is written into its table and into what Horizon keeps past the log: with a safe error text (plan-WP-12, T11).
+        $this->app->singleton(JobRepository::class, HorizonJobsWithoutValues::class);
+        $this->app->extend('queue.failer', function (object $failer): object {
+            $table = config('queue.failed.table');
+
+            return $failer instanceof DatabaseUuidFailedJobProvider && is_string($table)
+                ? new FailedJobsWithoutValues($this->app->make('db'), config()->string('queue.failed.database'), $table) : $failer;
+        });
 
         // Audit + access log: one context per request or job (scoped, so a queue worker never reuses the last job's).
         $this->app->scoped(AuditContext::class);
