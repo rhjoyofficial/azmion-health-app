@@ -7,9 +7,12 @@ use App\Core\Files\Models\StoredFile;
 use App\Core\Files\ObjectPath;
 use App\Core\Ids\SystemActor;
 use App\Modules\Education\Actions\StoreVideoCover;
+use App\Modules\Education\Jobs\DeleteVideoFilesJob;
 use App\Modules\Education\Support\VideoFiles;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Queue;
 use Tests\Support\ContentFixtures;
 use Tests\Support\VideoFixtures;
 
@@ -62,4 +65,36 @@ it('deletes when the change is written, and not when it was rolled back; twice d
     DB::transaction(fn () => $this->files->deleteAfterCommit([$file->id, null, $file->id], 'film_replaced'));
     $this->files->deleteAfterCommit([$file->id], 'film_replaced');
     expect(videoFilesLive([$file->id]))->toBe(0);
+});
+
+it('leaves the store to a job of its own, so a store that is away breaks no answer', function (): void {
+    Queue::fake();
+    $ids = array_map(fn (): string => VideoFixtures::file(), range(1, 3));
+
+    DB::beginTransaction();
+    $this->files->deleteAfterCommit($ids, 'film_replaced');
+    DB::rollBack();
+    Queue::assertNothingPushed();
+
+    DB::transaction(fn () => $this->files->deleteAfterCommit($ids, 'film_replaced'));
+    expect(videoFilesLive($ids))->toBe(3);
+    Queue::assertPushedOn('media', DeleteVideoFilesJob::class, fn (DeleteVideoFilesJob $job): bool => $job->fileIds === $ids && $job->reason === 'film_replaced');
+});
+
+it('goes on with the other files when one fails, and does the rest with the next try', function (): void {
+    $ids = array_map(fn (): string => VideoFixtures::file(), range(1, 3));
+    $isDown = true;
+    DB::listen(function (QueryExecuted $query) use ($ids, &$isDown): void {
+        if ($isDown && str_starts_with($query->sql, 'update "files"') && in_array($ids[1], $query->bindings, true)) {
+            throw new RuntimeException('the storage is down');
+        }
+    });
+    $job = fn () => app()->call([new DeleteVideoFilesJob($ids, 'video_deleted'), 'handle']);
+
+    expect($job)->toThrow(RuntimeException::class, 'the storage is down');
+    expect(videoFilesLive($ids))->toBe(1);
+
+    $isDown = false;
+    $job();
+    expect(videoFilesLive($ids))->toBe(0);
 });

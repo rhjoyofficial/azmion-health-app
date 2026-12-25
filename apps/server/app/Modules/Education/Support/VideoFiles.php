@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Education\Support;
 
-use App\Core\Files\FileStore;
-use App\Core\Files\Models\StoredFile;
 use App\Modules\Education\Actions\StoreVideoCover;
+use App\Modules\Education\Jobs\DeleteVideoFilesJob;
 use App\Modules\Education\Models\HealthVideo;
 use App\Modules\Education\Models\HealthVideoRendition;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +16,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class VideoFiles
 {
-    public function __construct(private readonly FileStore $files) {}
+    /** A piece has 8 MB and a film up to 250 of them: a job stays short, and a failed one is tried again without the others. */
+    private const int A_JOB = 50;
 
     /**
      * Everything that belongs to the film the video has now: the original, both versions, the subtitles, the cover and its copies.
@@ -48,6 +48,9 @@ final class VideoFiles
     }
 
     /**
+     * The change is saved when the files go, so a store that does not answer must not turn it into an error: a job deletes them and
+     * tries again (DeleteVideoFilesJob).
+     *
      * @param  array<array-key, string|null>  $fileIds  an id that is empty, unknown or deleted already is passed over
      * @param  string  $reason  one word for the audit row, never what somebody typed
      */
@@ -57,9 +60,9 @@ final class VideoFiles
         if ($ids === []) {
             return;
         }
-        DB::afterCommit(function () use ($ids, $reason): void {
-            foreach (StoredFile::query()->whereIn('id', $ids)->whereNull('deleted_at')->orderBy('id')->get() as $file) {
-                $this->files->delete($file, $reason);
+        DB::afterCommit(static function () use ($ids, $reason): void {
+            foreach (array_chunk($ids, self::A_JOB) as $some) {
+                DeleteVideoFilesJob::dispatch($some, $reason);
             }
         });
     }

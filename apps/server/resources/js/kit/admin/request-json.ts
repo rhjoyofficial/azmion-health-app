@@ -18,7 +18,8 @@ export type JsonResult<T> = { ok: true; status: number; data: T } | JsonFailure;
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-function xsrfToken(): string | null {
+/** Also for a call that fetch cannot make: a piece of a film goes with XMLHttpRequest, which tells how far it is. */
+export function xsrfToken(): string | null {
     const match = document.cookie
         .split(';')
         .map((part) => part.trim())

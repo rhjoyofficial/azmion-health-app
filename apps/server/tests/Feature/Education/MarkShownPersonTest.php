@@ -7,9 +7,12 @@ use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Education\Actions\Staff\MarkShownPerson;
 use App\Modules\Education\Jobs\RemoveShownFilmsJob;
 use App\Modules\Education\Models\HealthVideo;
+use App\Modules\Education\Models\HealthVideoStatement;
 use App\Modules\Education\Support\FilmRemoval;
+use App\Modules\Education\Support\ShownPerson;
 use App\Modules\Education\Support\VideoFiles;
 use App\Modules\Education\Support\VideoNotices;
+use App\Modules\Education\Support\VideoPromises;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
@@ -104,6 +107,57 @@ it('refuses a video that is not off, with one code', function (string $state): v
         ->assertStatus(409)->assertJsonPath('code', 'video_state_changed');
     expect($video->refresh()->person_shown_at)->toBeNull();
 })->with(['draft', 'failed', 'ready', 'in_review', 'published']);
+
+it('marks a film that was sent before while the doctor has it back, and sends the video back with it', function (): void {
+    $video = VideoFixtures::video($this->doctor, 'ready');
+    VideoFixtures::promise($video);
+    $lead = VideoFixtures::onAdmin('ML');
+    // The doctor's own again (decision 32): the staff see no title and no film, and can still close it.
+    expect($lead->can('readContent', $video))->toBeFalse()->and($lead->can('watch', $video))->toBeFalse();
+
+    expect(markShown($video, ['reason' => MARK_REASON], ['If-Match' => VideoFixtures::version($video)]))->toBe(303);
+
+    $video->refresh();
+    $audit = DB::table('audit_logs')->where('subject_id', $video->id)->where('action', 'video.person_shown')->sole();
+    expect($video->status)->toBe('rejected')
+        ->and($video->person_shown_reason)->toBe(MARK_REASON)
+        // No reviewer said it: the note and the names of a review stay empty.
+        ->and([$video->review_note, $video->reviewed_by, $video->reviewed_at])->toBe([null, null, null])
+        ->and($this->login->can('watchOwn', $video))->toBeFalse()
+        ->and(json_decode((string) $audit->before, true)['status'])->toBe('ready')
+        ->and(json_decode((string) $audit->after, true)['status'])->toBe('rejected')
+        ->and(VideoFixtures::notices($this->login, VideoNotices::TAKEN_OFF))->toBe(1);
+    Queue::assertPushedOn('media', RemoveShownFilmsJob::class);
+
+    app()->call([new RemoveShownFilmsJob, 'handle']);
+    expect($video->refresh()->files_removed_at)->not->toBeNull();
+});
+
+it('leaves a film alone that was never sent, also when another film of the same video was', function (): void {
+    $video = VideoFixtures::video($this->doctor, 'ready');
+    HealthVideoStatement::query()->create(['video_id' => $video->id, 'user_id' => $video->uploaded_by, 'source_file_id' => VideoFixtures::file(),
+        'wording_version' => VideoPromises::VERSION, 'accepted_at' => now()]);
+    VideoFixtures::onAdmin('ML');
+
+    VideoFixtures::send('POST', "/admin/videos/{$video->id}/person-shown", ['reason' => MARK_REASON, 'version' => VideoFixtures::version($video)])
+        ->assertStatus(409)->assertJsonPath('code', 'video_state_changed');
+    expect($video->refresh()->person_shown_at)->toBeNull()->and($video->status)->toBe('ready');
+});
+
+it('has one answer to "may it be said of this video", for the button and for the Action', function (): void {
+    foreach (['draft', 'failed', 'ready', 'in_review', 'published'] as $state) {
+        expect([$state, ShownPerson::mayBeSaidOf(VideoFixtures::video($this->doctor, $state))])->toBe([$state, false]);
+    }
+    foreach (['rejected', 'unpublished'] as $state) {
+        expect([$state, ShownPerson::mayBeSaidOf(VideoFixtures::video($this->doctor, $state))])->toBe([$state, true]);
+    }
+    $video = VideoFixtures::video($this->doctor, 'ready');
+    VideoFixtures::promise($video);
+    expect(ShownPerson::mayBeSaidOf($video))->toBeTrue();
+
+    DB::transaction(fn () => app(ShownPerson::class)->mark($video, MARK_REASON));
+    expect(ShownPerson::mayBeSaidOf($video->refresh()))->toBeFalse();
+});
 
 it('is for whoever may take the video off: a content editor has the company videos', function (): void {
     $doctors = VideoFixtures::video($this->doctor, 'unpublished');

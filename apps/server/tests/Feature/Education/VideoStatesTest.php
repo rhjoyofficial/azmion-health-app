@@ -183,6 +183,25 @@ it('has the words of the corrections 31 and 34 in both languages, and none about
     }
 });
 
+it('promises in Bangla too that no name of a patient is spoken or shown, and warns the staff about both', function (): void {
+    expect(videoCommonWord('promise.people', 'bn'))->toContain('নামও বলা বা দেখানো হয়নি')
+        ->and(VideoFixtures::refusal(fn () => VideoPromises::assertGiven(array_fill_keys(VideoPromises::KEYS, true), '2026-12-2')))->toBe('wording_changed')
+        ->and(videoCommonWord('doctor_reads', 'en'))->toContain('that somebody complained')->toContain('name nobody')
+        ->and(videoCommonWord('doctor_reads', 'bn'))->toContain('অভিযোগ')->toContain('নাম');
+});
+
+it('has the words of the upload field, with the same numbers in both languages', function (): void {
+    foreach (['choose', 'choose_same', 'hint', 'go_on', 'keep_open', 'checking', 'no_line', 'signed_out'] as $key) {
+        $holes = array_map(function (string $locale) use ($key): array {
+            preg_match_all('/\{(\w+)\}/', videoCommonWord("upload.{$key}", $locale), $found);
+            sort($found[1]);
+
+            return $found[1];
+        }, ['bn', 'en']);
+        expect($holes[0])->toBe($holes[1]);
+    }
+});
+
 /** The word of videos_common in one language; the test fails with its key when it is not there. */
 function videoCommonWord(string $key, string $locale): string
 {

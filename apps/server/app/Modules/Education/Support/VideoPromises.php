@@ -11,10 +11,10 @@ namespace App\Modules\Education\Support;
  */
 final class VideoPromises
 {
-    public const string VERSION = '2026-12-2';
+    public const string VERSION = '2026-12-3';
 
     /** SHA-256 of the six texts of VERSION; VideoStatesTest compares it. */
-    public const string WORDS_SHA256 = '6952f9092878f365add0df1e96e723c631779f82257a67621c9b201b7c650385';
+    public const string WORDS_SHA256 = 'a8605083dfeb53538685bc57a9fbcd22817946a10e196dc6daf2250c7be44531';
 
     public const array KEYS = ['rights', 'people', 'general'];
 

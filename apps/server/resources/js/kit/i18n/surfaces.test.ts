@@ -313,7 +313,11 @@ const SAME_FILE: Record<string, string[]> = {
 };
 // The only keys the server sends: the menu and the footer of the website. All other words of the server are text.
 const SITE_LINKS = 'app/Modules/Web/Support/SiteLinks.php';
-const OTHER_FILE: Record<string, { keys: string[]; from: string[] }> = {
+// `drawnBy`: only a page with this file shows those keys; the others carry the file for something else in it.
+const OTHER_FILE: Record<
+    string,
+    { keys: string[]; from: string[]; drawnBy?: string }
+> = {
     'kit/layouts/lite-layout.tsx': {
         keys: ['node.labelKey'],
         from: ['pages/dev/ui-kit/demo-menus.ts'],
@@ -321,6 +325,8 @@ const OTHER_FILE: Record<string, { keys: string[]; from: string[] }> = {
     'kit/navigation/sidebar.tsx': {
         keys: ['node.labelKey'],
         from: [MENUS, 'kit/navigation/admin-nav.ts'],
+        // The top bar of the website takes its menu button from the same file.
+        drawnBy: 'kit/layouts/work-area-layouts.tsx',
     },
     'kit/navigation/website-footer.tsx': {
         keys: ['column.titleKey', 'link.labelKey'],
@@ -435,7 +441,7 @@ describe('a key in a variable', () => {
 
     it.each(Object.entries(OTHER_FILE))(
         '%s: a page that uses it has the keys or their words',
-        (file, { from }) => {
+        (file, { from, drawnBy = file }) => {
             const wordsFrom = from
                 .filter((source) => source !== SITE_LINKS)
                 .map((source) =>
@@ -451,7 +457,7 @@ describe('a key in a variable', () => {
                     const loaded = loadedBy(wordSurfaceOf(page));
 
                     return (
-                        reached.includes(file) &&
+                        reached.includes(drawnBy) &&
                         !from.some((source) => reached.includes(source)) &&
                         // The work areas carry the top bar of the website in a shared file, and show their own.
                         !wordsFrom.every((words) =>

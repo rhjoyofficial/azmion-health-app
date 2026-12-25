@@ -49,66 +49,74 @@ function DeviceItem({
               : t('auth.devices.platform_web');
 
     return (
-        <li className="flex flex-wrap items-start gap-3 border-b border-border-default py-4 last:border-b-0">
+        <li className="flex items-start gap-3 border-b border-border-default py-4 last:border-b-0">
             <Icon
                 icon={device.platform === 'web' ? Monitor : Smartphone}
                 tone="default"
                 className="mt-0.5"
             />
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <p
-                    id={nameId}
-                    className="text-body-strong break-words text-text-primary"
-                >
-                    {device.name}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                    {device.isThisDevice ? (
-                        <Badge tone="primary">{t('auth.this_device')}</Badge>
-                    ) : null}
-                    {device.state === 'signed_in' ? (
-                        <Badge tone="success">
-                            {t('auth.devices.signed_in')}
-                        </Badge>
-                    ) : (
-                        <Badge tone="neutral">
-                            {t('auth.devices.signed_out')}
-                        </Badge>
-                    )}
+            {/* The words ask for three fifths of the row: where the button does not fit beside that (a
+                phone), it goes to a line of its own under them. */}
+            <div className="flex min-w-0 flex-1 flex-wrap items-start gap-3">
+                <div className="flex min-w-0 grow basis-3/5 flex-col gap-1">
+                    <p
+                        id={nameId}
+                        className="text-body-strong break-words text-text-primary"
+                    >
+                        {device.name}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                        {device.isThisDevice ? (
+                            <Badge tone="primary">
+                                {t('auth.this_device')}
+                            </Badge>
+                        ) : null}
+                        {device.state === 'signed_in' ? (
+                            <Badge tone="success">
+                                {t('auth.devices.signed_in')}
+                            </Badge>
+                        ) : (
+                            <Badge tone="neutral">
+                                {t('auth.devices.signed_out')}
+                            </Badge>
+                        )}
+                    </div>
+                    <p className="text-caption-regular text-text-secondary">
+                        {app} · {platform}
+                    </p>
+                    <p className="text-caption-regular text-text-secondary">
+                        {t('auth.devices.last_active', {
+                            time: format.dateTime(device.lastSeenAt),
+                        })}
+                    </p>
+                    <p className="text-caption-regular text-text-secondary">
+                        {t('auth.devices.signed_in_at', {
+                            time: format.dateTime(device.signedInAt),
+                        })}
+                        {device.ipMasked ? (
+                            <>
+                                {' · '}
+                                {t('auth.devices.network', {
+                                    ip: device.ipMasked,
+                                })}
+                            </>
+                        ) : null}
+                    </p>
                 </div>
-                <p className="text-caption-regular text-text-secondary">
-                    {app} · {platform}
-                </p>
-                <p className="text-caption-regular text-text-secondary">
-                    {t('auth.devices.last_active', {
-                        time: format.dateTime(device.lastSeenAt),
-                    })}
-                </p>
-                <p className="text-caption-regular text-text-secondary">
-                    {t('auth.devices.signed_in_at', {
-                        time: format.dateTime(device.signedInAt),
-                    })}
-                    {device.ipMasked ? (
-                        <>
-                            {' · '}
-                            {t('auth.devices.network', {
-                                ip: device.ipMasked,
-                            })}
-                        </>
-                    ) : null}
-                </p>
+                {!device.isThisDevice && revokeUrl ? (
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        icon={LogOut}
+                        aria-describedby={nameId}
+                        // Large text on a small phone: the words of the button wrap inside the row.
+                        className="max-w-full py-1.5 whitespace-normal"
+                        onClick={() => onRevoke(device, revokeUrl)}
+                    >
+                        {t('auth.sign_out_device')}
+                    </Button>
+                ) : null}
             </div>
-            {!device.isThisDevice && revokeUrl ? (
-                <Button
-                    variant="secondary"
-                    size="sm"
-                    icon={LogOut}
-                    aria-describedby={nameId}
-                    onClick={() => onRevoke(device, revokeUrl)}
-                >
-                    {t('auth.sign_out_device')}
-                </Button>
-            ) : null}
         </li>
     );
 }
@@ -161,6 +169,7 @@ export function DeviceList({
                     <Button
                         variant="secondary"
                         size="sm"
+                        className="max-w-full py-1.5 whitespace-normal"
                         onClick={() => setOthersOpen(true)}
                     >
                         {t('auth.sign_out_others')}
