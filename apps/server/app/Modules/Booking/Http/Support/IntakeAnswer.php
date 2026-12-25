@@ -70,7 +70,7 @@ final class IntakeAnswer
     {
         return [
             'id' => $note['id'],
-            'url' => route('api.bookings.voice-notes.sound', ['booking' => $booking->id, 'note' => $note['id']]),
+            'url' => "/api/v1/bookings/{$booking->id}/voice-notes/{$note['id']}/sound",
             'seconds' => $note['seconds'],
             'recorded_at' => $note['recordedAt'],
         ];
