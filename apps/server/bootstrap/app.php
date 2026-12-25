@@ -14,6 +14,11 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 
+// No exception keeps the arguments of its calls: a PIN or a phone number would stand in every error text (plan-WP-12, T11). Said here,
+// where a request, artisan and every worker begin, so that a server with another php.ini is safe as well.
+ini_set('zend.exception_ignore_args', '1');
+ini_set('zend.exception_string_param_max_len', '0');
+
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',

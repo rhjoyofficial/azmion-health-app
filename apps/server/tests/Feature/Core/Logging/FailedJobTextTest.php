@@ -85,6 +85,22 @@ it('leaves nothing of the row and the values of a write that failed', function (
     }
 });
 
+it('leaves nothing of a write that a full disk stops, nor of a search that fails', function (string $code, Closure $run): void {
+    failedJobArgumentsKept();
+    DB::unprepared("CREATE TABLE core_text_rows (id integer PRIMARY KEY, title text);
+        CREATE FUNCTION core_text_full() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'could not extend file: No space left on device' USING ERRCODE = '53100'; END; $$;
+        CREATE TRIGGER core_text_full BEFORE INSERT ON core_text_rows FOR EACH ROW EXECUTE FUNCTION core_text_full();");
+
+    $traces = FailedJobFixtures::failing(fn () => DB::transaction($run));
+
+    foreach ($traces as $text) {
+        expect($text)->toContain("SQLSTATE[{$code}]", 'core_text_rows')->not->toContain('Zqx')->not->toContain('positive');
+    }
+})->with([
+    'disk full' => ['53100', fn () => DB::table('core_text_rows')->insert(['id' => 1, 'title' => 'Zqxtest positive'])],
+    'a search' => ['42703', fn () => DB::table('core_text_rows')->where('gone', 'ilike', '%Zqxtest positive%')->get()],
+]);
+
 it('leaves nothing of a write that lost against another one at REPEATABLE READ, wrapped as a deadlock', function (string $typed): void {
     failedJobArgumentsKept();
     $config = config('database.connections.'.config('database.default'));

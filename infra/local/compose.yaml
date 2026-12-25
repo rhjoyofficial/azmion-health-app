@@ -26,7 +26,11 @@ services:
     image: postgres:18.7
     # 147 tables + 600 indexes after WP-04: `migrate:fresh` drops them all in one transaction, one lock each.
     # 12 parallel test processes at the default 64 x 100 lock slots ran out ("out of shared memory", 13 Dec).
-    command: ["postgres", "-c", "max_locks_per_transaction=256"]
+    # The three log settings: by itself the server adds the whole row to every write that fails ("DETAIL: Failing row contains ..."),
+    # a name or a word about health in plain text (plan-WP-12, T11). `terse` leaves DETAIL, HINT, QUERY and CONTEXT out; the two others
+    # keep bound values out. The database of the real website needs the same: the health page asks for it (DatabaseLogCheck).
+    command: ["postgres", "-c", "max_locks_per_transaction=256", "-c", "log_error_verbosity=terse",
+      "-c", "log_parameter_max_length=0", "-c", "log_parameter_max_length_on_error=0"]
     environment:
       POSTGRES_USER: ${DB_USERNAME:-dorodi}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?run scripts/setup-local.ps1 first}

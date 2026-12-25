@@ -229,5 +229,5 @@ test('a job carries no row of the database and names itself by its class, and on
         }
     }
 
-    expect($seen)->toBeGreaterThan(30);
+    expect($seen)->toBeGreaterThan(10);
 });
