@@ -16,6 +16,9 @@ use Illuminate\Support\Facades\DB;
 /** The questions about bookings that are still to come and that more than one Action asks. Each stands in one place, here. */
 final class UpcomingBookings
 {
+    /** plan-WP-12, "Data rights": how long after its start a confirmed booking that nobody closed still counts as coming. */
+    private const int UNCLOSED_HOURS = 24;
+
     public function __construct(private readonly Clock $clock) {}
 
     /**
@@ -50,10 +53,17 @@ final class UpcomingBookings
             ->where('pay_by', '>', $now->subDay())->where('pay_by', '<=', $now)->count();
     }
 
-    /** Is a doctor still waiting for this person, or a time still held for them? */
+    /**
+     * Is a doctor still waiting for this person, or a time still held for them? A confirmed booking that nobody closed counts
+     * until 24 hours after its start, so a forgotten one keeps nobody's account or child for ever. The other states end by a job
+     * or by the doctor, and a call that runs counts whatever the hour.
+     */
     public function hasAny(string $personId): bool
     {
-        return Booking::query()->where('person_id', $personId)->whereIn('status', BookingStatus::AHEAD)->exists();
+        return Booking::query()->where('person_id', $personId)->whereIn('status', BookingStatus::AHEAD)
+            ->where(fn (Builder $live) => $live->where('status', '<>', BookingStatus::Confirmed->value)
+                ->orWhereNull('scheduled_start')
+                ->orWhere('scheduled_start', '>', $this->clock->now()->subHours(self::UNCLOSED_HOURS)))->exists();
     }
 
     /**
