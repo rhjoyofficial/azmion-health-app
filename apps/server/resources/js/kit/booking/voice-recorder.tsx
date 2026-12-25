@@ -6,7 +6,7 @@
 // request for a part of a file and its address lives a few minutes only.
 import { router } from '@inertiajs/react';
 import type { Page } from '@inertiajs/core';
-import { Mic, Play, RotateCcw, Send, Square, Trash2 } from 'lucide-react';
+import { Mic, RotateCcw, Send, Square, Trash2 } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { AccountCard } from '@/kit/accounts/account-page';
 import { LimitLine } from '@/kit/accounts/limit-line';
@@ -15,6 +15,7 @@ import { DateText } from '@/kit/display/text';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { OtherErrors } from '@/kit/forms/other-errors';
+import { VoicePlayer } from '@/kit/media/voice-player';
 import { formatClock } from '@/kit/booking/clock';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { VoiceNote, VoiceStep } from '@/types/booking-pages';
@@ -352,45 +353,8 @@ function StoredNote({
     removeUrl: string | null;
 }) {
     const { t, digits } = useI18n();
-    const [sound, setSound] = useState<{ of: string; url: string } | null>(
-        null,
-    );
-    const [loading, setLoading] = useState(false);
-    const [failed, setFailed] = useState(false);
     const [asking, setAsking] = useState(false);
     const { busy, lost, errors, clear, send } = useSend();
-    // A new recording has another time; its address changes at every visit.
-    const current = sound?.of === note.recordedAt ? sound : null;
-    const soundUrl = sound?.url;
-
-    useEffect(
-        () => () => {
-            if (soundUrl !== undefined) {
-                URL.revokeObjectURL(soundUrl);
-            }
-        },
-        [soundUrl],
-    );
-
-    const load = async () => {
-        setFailed(false);
-        setLoading(true);
-
-        // The address may have run out while the page stood open: then a fresh one, once.
-        const blob =
-            (await fetchSound(note.url)) ??
-            (await freshUrl().then((url) =>
-                url === null ? null : fetchSound(url),
-            ));
-
-        setLoading(false);
-
-        if (blob === null) {
-            setFailed(true);
-        } else {
-            setSound({ of: note.recordedAt, url: URL.createObjectURL(blob) });
-        }
-    };
 
     return (
         <div className="flex min-w-0 flex-col gap-3 rounded-md border border-border-default p-4">
@@ -402,47 +366,25 @@ function StoredNote({
             <p className="text-small text-text-secondary">
                 <DateText value={note.recordedAt} mode="datetime" />
             </p>
-            {failed ? (
-                <Alert
-                    tone="danger"
-                    announce
-                    title={t('booking_steps.voice.trouble.play')}
-                />
-            ) : null}
-            {current === null ? null : (
-                /* oxlint-disable-next-line jsx-a11y/media-has-caption, jsx-a11y/no-autofocus -- a voice note; it plays because "Listen" was pressed */
-                <audio
-                    controls
-                    autoPlay
-                    src={current.url}
-                    aria-label={t('booking_steps.voice.listen_stored')}
-                    className="w-full min-w-0"
-                />
+            <VoicePlayer
+                url={note.url}
+                recordedAt={note.recordedAt}
+                label={t('booking_steps.voice.listen_stored')}
+                renew={freshUrl}
+            />
+            {removeUrl === null ? null : (
+                <Button
+                    variant="ghost"
+                    className="self-start"
+                    icon={Trash2}
+                    onClick={() => {
+                        clear();
+                        setAsking(true);
+                    }}
+                >
+                    {t('booking_steps.voice.remove')}
+                </Button>
             )}
-            <div className="flex flex-wrap gap-3">
-                {current === null ? (
-                    <Button
-                        variant="secondary"
-                        icon={Play}
-                        loading={loading}
-                        onClick={() => void load()}
-                    >
-                        {t('booking_steps.voice.listen')}
-                    </Button>
-                ) : null}
-                {removeUrl === null ? null : (
-                    <Button
-                        variant="ghost"
-                        icon={Trash2}
-                        onClick={() => {
-                            clear();
-                            setAsking(true);
-                        }}
-                    >
-                        {t('booking_steps.voice.remove')}
-                    </Button>
-                )}
-            </div>
             {removeUrl === null ? null : (
                 <ConfirmDialog
                     open={asking}
@@ -472,21 +414,6 @@ function StoredNote({
             )}
         </div>
     );
-}
-
-/** The whole sound, or null: no connection, no right, an address that ran out. */
-async function fetchSound(url: string): Promise<Blob | null> {
-    try {
-        const answer = await fetch(url, { credentials: 'same-origin' });
-
-        // A session that ended answers with the page of the sign-in.
-        return answer.ok &&
-            (answer.headers.get('Content-Type') ?? '').startsWith('audio/')
-            ? await answer.blob()
-            : null;
-    } catch {
-        return null;
-    }
 }
 
 /** The address of the recording as the server gives it now. */
