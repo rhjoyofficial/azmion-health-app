@@ -17,6 +17,8 @@ import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import type { BookingEmergencyPage } from '@/types/booking-pages';
+// It starts lib/forget-history.ts, as in the app.
+import '@/kit/theme/kit-root';
 import BookingEmergency from './emergency';
 
 // oxlint-disable-next-line typescript/unbound-method
