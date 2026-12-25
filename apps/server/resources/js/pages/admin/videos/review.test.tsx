@@ -18,6 +18,8 @@ import ReviewVideos from './review';
 
 // oxlint-disable-next-line typescript/unbound-method
 const post = vi.mocked(router.post);
+// oxlint-disable-next-line typescript/unbound-method
+const visit = vi.mocked(router.visit);
 const word = (key: string, values = {}) => w('en', key, values);
 const button = (key: string) => screen.getByRole('button', { name: word(key) });
 const dialog = () => within(screen.getAllByRole('alertdialog').at(-1)!);
@@ -138,6 +140,27 @@ describe('approving', () => {
             },
         ]);
         expect(heard().headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/);
+    });
+
+    it('an answer the server knows already leads to what waits', async () => {
+        setAdminPage('/admin/videos/review?video=x');
+        renderKit(<ReviewVideos {...videoReview()} />);
+        for (const box of checks()) {
+            await userEvent.click(box);
+        }
+        await userEvent.click(button('admin_videos.review.approve'));
+        act(() => {
+            heard().onHttpException({
+                status: 303,
+                headers: { 'idempotent-replayed': 'true' },
+                data: '',
+            } as never);
+            heard().onFinish({} as never);
+        });
+
+        const there = visit.mock.calls.at(-1)!;
+        expect(there[0]).toBe('/admin/videos/review');
+        expect(there[1]).not.toHaveProperty('preserveState', true);
     });
 
     it('starts without ticks when the video that comes back is another version', async () => {

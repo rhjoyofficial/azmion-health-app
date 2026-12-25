@@ -219,7 +219,9 @@ describe('a company video', () => {
     it('is saved with its version', async () => {
         renderKit(<ShowVideo {...libraryVideo()} />);
         await userEvent.type(
-            screen.getByLabelText(like('en', 'videos_common.form.title')),
+            screen.getByRole('textbox', {
+                name: like('en', 'videos_common.form.title'),
+            }),
             '!',
         );
         await press('videos_common.form.save');

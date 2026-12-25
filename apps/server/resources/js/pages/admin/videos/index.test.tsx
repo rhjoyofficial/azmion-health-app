@@ -1,7 +1,8 @@
 // The library of the staff (plan-WP-23, 23a; Figma AD-67): every video, whose it is, what waits, what hangs; and of a video a
 // doctor has not sent no more than that it is there.
 import { router } from '@inertiajs/react';
-import { screen, within } from '@testing-library/react';
+import type { VisitOptions } from '@inertiajs/core';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { LOOKS, applyTheme, lookName, setAdminPage } from '@/kit/test/admin';
@@ -13,6 +14,8 @@ import VideoLibrary from './index';
 
 // oxlint-disable-next-line typescript/unbound-method
 const post = vi.mocked(router.post);
+// oxlint-disable-next-line typescript/unbound-method
+const visit = vi.mocked(router.visit);
 const word = (key: string, values = {}) => w('en', key, values);
 const rows = () => screen.getAllByRole('row').slice(1);
 
@@ -156,4 +159,14 @@ it('makes a company video, with a key', async () => {
             'Idempotency-Key'
         ],
     ).toBeDefined();
+    act(() => {
+        const heard = post.mock.calls[0]![2] as Required<VisitOptions>;
+        heard.onHttpException({
+            status: 303,
+            headers: { 'idempotent-replayed': 'true' },
+            data: '',
+        } as never);
+        heard.onFinish({} as never);
+    });
+    expect(visit.mock.calls.at(-1)![0]).toBe('/admin/videos');
 });

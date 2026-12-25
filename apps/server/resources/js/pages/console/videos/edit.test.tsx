@@ -55,7 +55,9 @@ const noButton = (key: string) =>
     expect(screen.queryByRole('button', { name: word(key) })).toBeNull();
 const dialog = () => within(screen.getByRole('alertdialog'));
 const title = () =>
-    screen.getByLabelText(like('en', 'videos_common.form.title'));
+    screen.getByRole('textbox', {
+        name: like('en', 'videos_common.form.title'),
+    });
 const posted = () => post.mock.calls.at(-1)!;
 const visited = () => visit.mock.calls.at(-1)!;
 const heard = () =>
@@ -295,10 +297,19 @@ describe('the text', () => {
         );
 
         expect(title()).toHaveValue('My typing');
-        expect(screen.getByText('Someone else changed this.')).toBeVisible();
         expect(button('videos_common.form.save')).toBeDisabled();
         await userEvent.click(button('admin_common.changed_elsewhere.reload'));
         expect(title()).toHaveValue('From the other tab');
+    });
+
+    it('says on top when a write came too late', () => {
+        setPageProps(
+            { errors: { stale_write: 'Someone else changed this.' } },
+            '/console/videos/x',
+        );
+        renderKit(<EditVideo {...pages.ready} />);
+
+        expect(screen.getByText('Someone else changed this.')).toBeVisible();
     });
 
     it.each(['rejected', 'unpublished'] as const)(
@@ -499,6 +510,24 @@ describe('sending', () => {
                 expect(box).toBeChecked();
             }
         });
+    });
+
+    it('a send the server knows already opens the page of the video again', async () => {
+        renderKit(<EditVideo {...pages.ready} />);
+        await tickAll();
+        await userEvent.click(button('console_videos.send_button'));
+        act(() => {
+            heard().onHttpException({
+                status: 303,
+                headers: { 'idempotent-replayed': 'true' },
+                data: '',
+            } as never);
+            heard().onFinish({} as never);
+        });
+
+        const there = visit.mock.calls.at(-1)!;
+        expect(there[0]).toBe('/console/videos/x');
+        expect(there[1]).not.toHaveProperty('preserveState', true);
     });
 
     it('says that it may be checked first, whether or not approval is on, and never why', () => {

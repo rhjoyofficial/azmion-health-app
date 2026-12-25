@@ -19,6 +19,8 @@ import MyVideos from './index';
 
 // oxlint-disable-next-line typescript/unbound-method
 const post = vi.mocked(router.post);
+// oxlint-disable-next-line typescript/unbound-method
+const visit = vi.mocked(router.visit);
 const word = (key: string, values = {}) => w('en', key, values);
 const button = (key: string) => screen.getByRole('button', { name: word(key) });
 const options = () => post.mock.calls.at(-1)![2] as Required<VisitOptions>;
@@ -48,7 +50,10 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
                 }),
             ).toBeInTheDocument();
             expect(
-                screen.getByText(PRESSURE.name[look.locale], { exact: false }),
+                screen.getByText(PRESSURE.name[look.locale], {
+                    exact: false,
+                    selector: 'td *',
+                }),
             ).toBeInTheDocument();
             expect(container.textContent).not.toMatch(/_videos\.|_common\./);
             await expectNoAxeViolations(container);
@@ -196,7 +201,7 @@ describe('a new video', () => {
         expect(options().headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/);
     });
 
-    it('keeps the typing and says so when no answer came; the next press has a new key', async () => {
+    it('keeps the typing and says so when no answer came; the next press has the same key and leads to the list', async () => {
         const user = await open();
         await fill(user);
         await user.click(button('videos_common.form.create'));
@@ -214,6 +219,36 @@ describe('a new video', () => {
         ).toHaveValue(' How to sleep well ');
         await user.click(button('videos_common.form.create'));
         expect(post).toHaveBeenCalledTimes(2);
+        expect(options().headers['Idempotency-Key']).toBe(first);
+        act(() => {
+            options().onHttpException({
+                status: 303,
+                headers: { 'idempotent-replayed': 'true' },
+                data: '',
+            } as never);
+            options().onFinish({} as never);
+        });
+
+        const there = visit.mock.calls.at(-1)!;
+        expect(there[0]).toBe('/console/videos');
+        expect(there[1]).not.toHaveProperty('preserveState', true);
+    });
+
+    it('with another title it is another video, with a key of its own', async () => {
+        const user = await open();
+        await fill(user);
+        await user.click(button('videos_common.form.create'));
+        const first = options().headers['Idempotency-Key'];
+        act(() => {
+            options().onNetworkError(new Error('gone'));
+            options().onFinish({} as never);
+        });
+        await user.type(
+            screen.getByLabelText(like('en', 'videos_common.form.title')),
+            'and long',
+        );
+        await user.click(button('videos_common.form.create'));
+
         expect(options().headers['Idempotency-Key']).not.toBe(first);
     });
 
