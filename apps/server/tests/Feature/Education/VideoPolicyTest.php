@@ -72,9 +72,9 @@ it('gives each member of staff what the role has', function (string $role, array
     expect(videoPolicyMay($user, $this->video))->toBe($doctors)
         ->and(videoPolicyMay($user, $this->company))->toBe($companys);
 })->with([
-    // No history of a doctor's video: until the Doctors module answers, everybody may be the doctor (EverybodyIsTheDoctor).
-    'the medical lead' => ['ML', ['view', 'readContent', 'seeCover', 'moderate', 'decide', 'watch'], ['view', 'readContent', 'readHistory', 'seeCover', 'changeCompany', 'moderate', 'watch']],
-    'an admin' => ['ADM', ['view', 'readContent', 'seeCover', 'moderate', 'decide', 'watch'], ['view', 'readContent', 'readHistory', 'seeCover', 'changeCompany', 'moderate', 'watch']],
+    // The history of a doctor's video names who judged: only who decides reads it, and never the doctor (decision 32).
+    'the medical lead' => ['ML', ['view', 'readContent', 'readHistory', 'seeCover', 'moderate', 'decide', 'watch'], ['view', 'readContent', 'readHistory', 'seeCover', 'changeCompany', 'moderate', 'watch']],
+    'an admin' => ['ADM', ['view', 'readContent', 'readHistory', 'seeCover', 'moderate', 'decide', 'watch'], ['view', 'readContent', 'readHistory', 'seeCover', 'changeCompany', 'moderate', 'watch']],
     'a content editor' => ['CE', ['view', 'readContent'], ['view', 'readContent', 'readHistory', 'seeCover', 'changeCompany', 'moderate', 'watch']],
     'operations' => ['OPS', [], []],
 ]);

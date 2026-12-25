@@ -4,68 +4,114 @@ declare(strict_types=1);
 
 namespace App\Modules\Education\Http\Controllers\Console;
 
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use App\Core\Http\ETag;
+use App\Modules\Education\Actions\Own\AllowWebsite;
+use App\Modules\Education\Actions\Own\ChangeVideoCover;
+use App\Modules\Education\Actions\Own\ChooseAnotherFilm;
+use App\Modules\Education\Actions\Own\CreateVideo;
+use App\Modules\Education\Actions\Own\DeleteOwnVideo;
+use App\Modules\Education\Actions\Own\SaveVideoText;
+use App\Modules\Education\Actions\Own\SubmitVideo;
+use App\Modules\Education\Actions\Own\TakeBackVideo;
+use App\Modules\Education\Actions\Own\WithdrawVideo;
+use App\Modules\Education\Http\Requests\ChangeVideoRequest;
+use App\Modules\Education\Http\Requests\Own\AllowWebsiteRequest;
+use App\Modules\Education\Http\Requests\Own\SubmitVideoRequest;
+use App\Modules\Education\Http\Requests\Own\WithdrawVideoRequest;
+use App\Modules\Education\Http\Requests\VideoCoverRequest;
+use App\Modules\Education\Http\Requests\VideoPress;
+use App\Modules\Education\Http\Requests\VideoTextRequest;
+use App\Modules\Education\Support\FilmPreview;
+use App\Modules\Education\Support\MyVideoPages;
+use App\Modules\Education\Support\VideoRows;
+use App\Modules\Education\Support\VideoSide;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Inertia\Inertia;
+use Inertia\Response;
 
-/** The own videos of a doctor (plan-WP-23 decisions 12 to 18). Every action is a 404 until it is built. */
+/** The own videos of a doctor (plan-WP-23 decisions 12 to 18). Who may what is asked by VideoRows, in the form and again in the Action. */
 final class MyVideosController
 {
-    public function index(): never
+    public function index(VideoPress $request, MyVideoPages $pages): Response
     {
-        throw new NotFoundHttpException;
+        return Inertia::render('console/videos/index', $pages->index($request, $request->actor()));
     }
 
-    public function show(): never
+    public function show(VideoPress $request, string $video, VideoRows $rows, MyVideoPages $pages): Response
     {
-        throw new NotFoundHttpException;
+        return Inertia::render('console/videos/edit', $pages->show($rows->find($request->actor(), $video, 'viewOwn'), $request->actor()));
     }
 
-    public function store(): never
+    public function store(VideoTextRequest $request, CreateVideo $create): RedirectResponse
     {
-        throw new NotFoundHttpException;
+        return self::page($create->handle($request->actor(), VideoSide::Doctor, $request->values())->id);
     }
 
-    public function update(): never
+    public function update(VideoTextRequest $request, string $video, SaveVideoText $save): RedirectResponse
     {
-        throw new NotFoundHttpException;
+        $save->handle($request->actor(), VideoSide::Doctor, $video, $request->values(), ETag::sent($request));
+
+        return self::page($video);
     }
 
-    public function destroy(): never
+    public function destroy(ChangeVideoRequest $request, string $video, DeleteOwnVideo $delete): RedirectResponse
     {
-        throw new NotFoundHttpException;
+        $delete->handle($request->actor(), $video, ETag::sent($request));
+
+        return redirect()->to(VideoSide::Doctor->list(), 303);
     }
 
-    public function anotherFilm(): never
+    public function anotherFilm(ChangeVideoRequest $request, string $video, ChooseAnotherFilm $another): RedirectResponse
     {
-        throw new NotFoundHttpException;
+        $another->handle($request->actor(), VideoSide::Doctor, $video, ETag::sent($request));
+
+        return self::page($video);
     }
 
-    public function cover(): never
+    public function cover(VideoCoverRequest $request, string $video, ChangeVideoCover $change): RedirectResponse
     {
-        throw new NotFoundHttpException;
+        $change->handle($request->actor(), VideoSide::Doctor, $video, $request->bytes(), ETag::sent($request));
+
+        return self::page($video);
     }
 
-    public function publicAllowed(): never
+    public function publicAllowed(AllowWebsiteRequest $request, string $video, AllowWebsite $allow): RedirectResponse
     {
-        throw new NotFoundHttpException;
+        $allow->handle($request->actor(), $video, $request->boolean('allowed'));
+
+        return self::page($video);
     }
 
-    public function play(): never
+    public function play(VideoPress $request, string $video, FilmPreview $preview): JsonResponse
     {
-        throw new NotFoundHttpException;
+        return $preview->play($request->actor(), VideoSide::Doctor, $video);
     }
 
-    public function submit(): never
+    public function submit(SubmitVideoRequest $request, string $video, SubmitVideo $submit): RedirectResponse
     {
-        throw new NotFoundHttpException;
+        $submit->handle($request->actor(), $video, $request->promises(), (string) $request->text('wording_version'),
+            $request->boolean('public_allowed'), ETag::sent($request));
+
+        return self::page($video);
     }
 
-    public function takeBack(): never
+    public function takeBack(VideoPress $request, string $video, TakeBackVideo $takeBack): RedirectResponse
     {
-        throw new NotFoundHttpException;
+        $takeBack->handle($request->actor(), $video);
+
+        return self::page($video);
     }
 
-    public function withdraw(): never
+    public function withdraw(WithdrawVideoRequest $request, string $video, WithdrawVideo $withdraw): RedirectResponse
     {
-        throw new NotFoundHttpException;
+        $withdraw->handle($request->actor(), $video, (string) $request->text('reason'));
+
+        return self::page($video);
+    }
+
+    private static function page(string $video): RedirectResponse
+    {
+        return redirect()->to(VideoSide::Doctor->to($video), 303);
     }
 }
