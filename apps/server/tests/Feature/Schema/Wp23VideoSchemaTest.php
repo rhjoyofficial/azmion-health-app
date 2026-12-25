@@ -322,6 +322,26 @@ describe('a person who may not be shown', function (): void {
         schemaRefuses(fn () => wp23Set($video, ['person_shown_reason' => 'Something else']), 'the mark that a person is shown stays');
     });
 
+    it('takes a video its doctor has back to "sent back", only with the mark and only for a film that was sent', function (): void {
+        $video = wp23At('ready');
+        $marked = ['status' => 'rejected', 'person_shown_at' => wp23Time()];
+        $sent = fn (string $film): bool => DB::table('health_video_statements')->insert(['video_id' => $video->id, 'user_id' => $video->uploaded_by,
+            'source_file_id' => $film, 'wording_version' => 'v1', 'accepted_at' => wp23Time()]);
+
+        schemaRefuses(fn () => wp23Set($video, $marked), "health video {$video->id} may not move from ready to rejected");
+        $sent(HealthVideoFactory::sampleFileId());
+        schemaRefuses(fn () => wp23Set($video, $marked), "health video {$video->id} may not move from ready to rejected");
+
+        $sent($video->source_file_id);
+        schemaRefuses(fn () => wp23Set($video, ['status' => 'rejected', 'review_note' => 'Please name a source']), "health video {$video->id} may not move from ready to rejected");
+        schemaAccepts(fn () => wp23Set($video, $marked));
+        expect(wp23Refusal(fn () => wp23Move($video, 'ready')))->toContain('its film is closed, it stays rejected');
+    });
+
+    it('still asks for a note when a reviewer sends a video back', function (): void {
+        schemaRefuses(fn () => wp23Move(wp23At('in_review'), 'rejected', ['review_note' => null]), 'health_videos_review_note_check');
+    });
+
     it('is never marked in another state', function (string $status): void {
         schemaRefuses(fn () => wp23Set(wp23At($status), ['person_shown_at' => wp23Time()]), 'health_videos_person_shown_check');
     })->with(['draft', 'processing', 'failed', 'ready', 'in_review', 'published']);
@@ -837,7 +857,7 @@ describe('the way there and back, with rows in the tables', function (): void {
         }
         expect(wp23World())->toBe($before)
             ->and(implode("\n", $before['columns']))->toContain('health_videos.source_file_id NO')->not->toContain('has_speech')
-            ->and(implode("\n", $before['functions']))->not->toContain('health_video_waits_for_person');
+            ->and(implode("\n", $before['functions']))->not->toContain('health_video_waits_for_person')->not->toContain('health_video_film_was_sent');
     });
 
     it('takes the rows of the old table over: a sample has no speech, every other video has', function (): void {
@@ -873,6 +893,18 @@ describe('the way there and back, with rows in the tables', function (): void {
             ->and(DB::table('health_videos')->where('id', $waiting->id)->value('status'))->toBe('in_review');
         // The old order of the states is on duty again.
         schemaRefuses(fn () => DB::table('health_videos')->where('id', $ready->id)->update(['status' => 'published', 'published_at' => wp23Time()]), 'may not move from draft to published');
+    });
+
+    it('keeps the reason of the mark as the note the old table asks for', function (): void {
+        $video = wp23At('ready');
+        DB::table('health_video_statements')->insert(['video_id' => $video->id, 'user_id' => $video->uploaded_by, 'source_file_id' => $video->source_file_id,
+            'wording_version' => 'v1', 'accepted_at' => wp23Time()]);
+        wp23Set($video, ['status' => 'rejected', 'person_shown_at' => wp23Time(), 'person_shown_reason' => 'A patient is seen']);
+        foreach ([2, 1, 0] as $number) {
+            wp23Migration($number)->down();
+        }
+
+        expect(DB::table('health_videos')->where('id', $video->id)->value('review_note'))->toBe('A patient is seen');
     });
 
     it('refuses the way back while a video has no film, and changes nothing', function (): void {
