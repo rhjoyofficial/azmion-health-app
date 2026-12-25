@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Education\Models\HealthVideo;
 use App\Modules\Education\Models\HealthVideoTopic;
 use App\Modules\Education\Support\VideoNotices;
+use App\Modules\Education\Support\VideoPromises;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
