@@ -32,7 +32,7 @@ beforeEach(function (): void {
 function soiSend(User $user, Person|FamilyGroup $for, User $to, string $kind, ?array $headers = null): TestResponse
 {
     [$url, $form] = $kind === 'caregiver'
-        ? ["/api/v1/profiles/{$for->id}/caregiver-links", ['scopes' => ['bookings'], 'end_preset_days' => 30, 'versions' => ['caregiver_link' => 1]]]
+        ? ["/api/v1/profiles/{$for->id}/caregiver-links", ['scopes' => ['bookings'], 'end_preset_days' => 30, 'versions' => ['caregiver_link' => 2]]]
         : ["/api/v1/families/{$for->id}/invitations", ['relationship' => 'spouse']];
 
     return PeopleFixtures::api('POST', $url, ['phone' => $to->phone_enc, 'confirmed' => true, ...$form], $headers ?? PeopleFixtures::app($user->refresh(), stepUp: true));

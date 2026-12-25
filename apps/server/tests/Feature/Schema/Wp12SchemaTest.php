@@ -164,6 +164,9 @@ describe('bookings: what a new booking carries', function (): void {
         expect(RowVersion::guards('bookings'))->toBeTrue();
         wp12a_write($booking, ['updated_at' => DB::raw('updated_at')]);
         expect($version())->toBe($before);
+        // The office notes its call while the patient has the page open: their move or cancel is not refused for it.
+        wp12a_write($booking, ['doctor_out_called_at' => '2027-01-10 10:00+00', 'doctor_out_called_by' => SystemActor::ID]);
+        expect($version())->toBe($before);
         wp12a_write($booking, ['doctor_out_since' => '2027-01-10 10:00+00']);
         expect($version())->not->toBe($before);
     });

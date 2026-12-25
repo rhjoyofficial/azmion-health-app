@@ -11,6 +11,7 @@ import { AmountSheet } from '@/kit/fees/amount-sheet';
 import { useFeeWords } from '@/kit/fees/fee-words';
 import { OfferAnswer, openStep } from '@/kit/fees/offer-answer';
 import { OfferThreads } from '@/kit/fees/offer-threads';
+import { useKeptRefusal } from '@/kit/fees/use-kept-refusal';
 import { Alert } from '@/kit/feedback/alert';
 import { Banner } from '@/kit/feedback/banner';
 import { useI18n } from '@/kit/i18n/i18n';
@@ -18,7 +19,7 @@ import { AdminCard } from '@/kit/layouts/admin-page';
 import type { FeeOffersPageProps } from '@/types/doctors-pages';
 
 /** The doctor's side asks for no second step. */
-const run: RunAction = (action, options = {}) =>
+const send: RunAction = (action, options = {}) =>
     sendAction(action, {
         onSuccess: options.onSuccess,
         onError: options.onError,
@@ -38,6 +39,7 @@ export default function FeeOffers({
     const { nameOf } = useFeeWords();
     const [isProposing, setProposing] = useState(false);
     const open = openStep(threads);
+    const { run, words } = useKeptRefusal(send, open?.id ?? null);
     const title = t('fees.own.title');
 
     return (
@@ -74,6 +76,9 @@ export default function FeeOffers({
                               })
                     }
                 >
+                    {words === null ? null : (
+                        <Alert tone="danger" title={words} announce />
+                    )}
                     {actions.propose === null || speciality === null ? null : (
                         <Button
                             className="self-start"
@@ -85,6 +90,7 @@ export default function FeeOffers({
                     <OfferThreads threads={threads} reader="doctor">
                         {open === null ? null : (
                             <OfferAnswer
+                                key={open.id}
                                 reader="doctor"
                                 open={open}
                                 answerUrl={actions.answer}

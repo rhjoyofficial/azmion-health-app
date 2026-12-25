@@ -39,7 +39,7 @@ function reiFamily(): array
 function reiInvite(User $by, Person $for, User $carer): array
 {
     $sent = PeopleFixtures::api('POST', "/api/v1/profiles/{$for->id}/caregiver-links",
-        ['phone' => $carer->phone_enc, 'confirmed' => true, 'scopes' => ['bookings'], 'end_preset_days' => 30, 'versions' => ['caregiver_link' => 1]],
+        ['phone' => $carer->phone_enc, 'confirmed' => true, 'scopes' => ['bookings'], 'end_preset_days' => 30, 'versions' => ['caregiver_link' => 2]],
         PeopleFixtures::app($by, stepUp: true))->assertCreated()->json();
 
     return [AccountInvitation::query()->findOrFail($sent['id']), $sent['code']];

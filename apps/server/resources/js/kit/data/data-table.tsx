@@ -99,7 +99,7 @@ function sortOf(
  * The box around the table. While the table is wider than its place the box scrolls, and then it
  * can take the keyboard focus (a region with the name of the table); a table that fits is no stop.
  */
-function ScrollBox({
+export function ScrollBox({
     label,
     children,
 }: {

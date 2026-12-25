@@ -396,6 +396,10 @@ function Confirm({
                 )
             }
             confirmLabel={t(`roster.action.${step}`)}
+            // "Cancel" beside "Cancel shift" would be one word for two opposite things.
+            cancelLabel={
+                step === 'cancel' ? t('roster.confirm.cancel.keep') : undefined
+            }
             busy={busy}
             reasonRequired={{ minLength: 1, maxLength: 500 }}
             onConfirm={(reason) =>

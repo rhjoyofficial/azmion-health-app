@@ -35,6 +35,7 @@ const CONSENT_PURPOSES: ConsentPurposeCode[] = [
     'offers',
     'consult',
     'sharing',
+    'consult_form',
 ];
 
 const CONSENT_BODY_MAX = 50000;

@@ -30,6 +30,7 @@ use App\Modules\Foundation\Support\AdminPrompts;
 use App\Modules\Foundation\Support\IdleLimits;
 use App\Modules\Foundation\Support\LiveSession;
 use App\Modules\Foundation\Support\NamedMedicalLeads;
+use App\Modules\Foundation\Support\OwnLogin;
 use App\Modules\Foundation\Support\PartnerDisplayNames;
 use App\Modules\Foundation\Support\PermissionSet;
 use App\Modules\Foundation\Support\RoleScopeTargets;
@@ -85,6 +86,7 @@ final class FoundationServiceProvider extends ServiceProvider
         // Decision 29: the 14 named limiters of spec/03 8.3, read from rate_limits.* per request.
         RateLimits::register();
         $this->answerCataloguePermissions();
+        OwnLogin::define();
         $this->flushPermissionSetsOnRoleChanges();
         // Decision 28 (N4): the token model that checks a token text before it asks the table.
         Sanctum::usePersonalAccessTokenModel(AccessToken::class);

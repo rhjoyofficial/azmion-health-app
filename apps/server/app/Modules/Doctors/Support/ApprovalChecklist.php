@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Doctors\Support;
 
 use App\Core\Settings\SettingsService;
+use App\Core\Ui\Words;
 
 /**
  * The list a reviewer ticks before an approval: the setting `doctors.approval_checklist` (plan-WP-11 decision 20). An item
@@ -18,6 +19,21 @@ use App\Core\Settings\SettingsService;
  */
 final class ApprovalChecklist
 {
+    /**
+     * The items that come with the product, as they stand in the setting => the end of their key `doctors_admin.checklist.item.*`.
+     * A page shows these in its own language. An item an admin wrote has one language, and is shown as it was written.
+     */
+    private const array OWN_ITEMS = [
+        'BMDC number checked' => 'number',
+        // As the first decisions stored it.
+        'BMDC number checked (Sample)' => 'number',
+        'degree certificate seen' => 'degree',
+        'NID seen' => 'nid',
+        'photo matches' => 'photo',
+        'speciality evidence' => 'speciality',
+        'signed terms' => 'terms',
+    ];
+
     public function __construct(private readonly SettingsService $settings) {}
 
     /** @return list<Item> straight from the database: a decision must not go by a cached list */
@@ -30,6 +46,12 @@ final class ApprovalChecklist
         }
 
         return $items;
+    }
+
+    /** @return list<Item> the items in the language of the page; the keys are those of items() */
+    public function forPage(): array
+    {
+        return array_map(fn (array $item): array => [...$item, 'text' => self::words($item['text'])], $this->items());
     }
 
     /**
@@ -52,11 +74,16 @@ final class ApprovalChecklist
         $shown = [];
         foreach (is_array($stored['items'] ?? null) ? $stored['items'] : [] as $item) {
             if (is_array($item) && is_string($item['text'] ?? null)) {
-                $shown[] = ['text' => $item['text'], 'isTicked' => ($item['is_ticked'] ?? false) === true];
+                $shown[] = ['text' => self::words($item['text']), 'isTicked' => ($item['is_ticked'] ?? false) === true];
             }
         }
 
         return $shown;
+    }
+
+    private static function words(string $text): string
+    {
+        return isset(self::OWN_ITEMS[$text]) ? Words::get('doctors_admin.checklist.item.'.self::OWN_ITEMS[$text]) : $text;
     }
 
     private static function key(string $text): string

@@ -85,7 +85,7 @@ function srrNoActing(User $user): void
 
 function srrInvite(): array
 {
-    return ['phone' => '01711000321', 'confirmed' => true, 'scopes' => ['bookings'], 'end_preset_days' => 30, 'versions' => ['caregiver_link' => 1]];
+    return ['phone' => '01711000321', 'confirmed' => true, 'scopes' => ['bookings'], 'end_preset_days' => 30, 'versions' => ['caregiver_link' => 2]];
 }
 
 it('refuses every acting-for write to a manager without accounts.acting_for.use, web and API', function (string $side, string $method, string $path, array $data): void {

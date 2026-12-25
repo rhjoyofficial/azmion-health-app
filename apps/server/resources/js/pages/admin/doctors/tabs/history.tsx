@@ -41,6 +41,8 @@ const FIELDS = [
     'reapply_allowed_from',
     'erase_after',
     'duty_roles',
+    'is_duty_doctor',
+    'is_supervisor',
     'old_phone_masked',
     'new_phone_masked',
     'paired_audit_id',
