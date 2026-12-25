@@ -59,6 +59,12 @@ function endOldRows(string $uploadId, int $count): void
           FROM (SELECT uuidv7() AS id, n FROM generate_series(1, ?::int) n) f", [$uploadId, $count]);
 }
 
+/** Pieces only: the doctor of these tests has papers in the store too. */
+function endOldLeft(): int
+{
+    return StoredFile::query()->whereNull('deleted_at')->where('object_key', 'like', 'film-pieces/%')->count();
+}
+
 function endOldIsGone(StoredFile $file): bool
 {
     return $file->refresh()->isDeleted();
@@ -109,14 +115,13 @@ it('does not end an upload that waits for room, and lets it go on when room is b
 
 it('works in portions of 200 files and sends itself again for the rest', function (): void {
     endOldRows(VideoFixtures::upload($this->video, status: 'ended')->id, 201);
-    $left = fn (): int => StoredFile::query()->whereNull('deleted_at')->count();
     endOldRun();
-    expect($left())->toBe(1);
+    expect(endOldLeft())->toBe(1);
 
     $next = Queue::pushed(EndOldUploadsJob::class)->sole();
     expect($next->queue)->toBe(QueueName::Media->value);
     endOldRun($next);
-    expect($left())->toBe(0);
+    expect(endOldLeft())->toBe(0);
     Queue::assertPushed(EndOldUploadsJob::class, 1);
 });
 
@@ -136,7 +141,7 @@ it('stops when the store is away, and the next run does the rest', function (): 
     config(['filesystems.disks.s3' => $this->storage]);
     app()->forgetInstance(FileStore::class);
     endOldRun();
-    expect(StoredFile::query()->whereNull('deleted_at')->count())->toBe(0);
+    expect(endOldLeft())->toBe(0);
 });
 
 it('has the end of its life written down', function (): void {

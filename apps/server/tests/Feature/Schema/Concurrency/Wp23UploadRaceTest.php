@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Core\Files\FreeRoom;
 use App\Core\Files\Models\StoredFile;
-use App\Core\Settings\SettingsService;
 use App\Models\User;
 use App\Modules\Education\Actions\Upload\CompleteUpload;
 use App\Modules\Education\Actions\Upload\EndUpload;
@@ -14,7 +13,6 @@ use App\Modules\Education\Jobs\EndOldUploadsJob;
 use App\Modules\Education\Models\HealthVideo;
 use App\Modules\Education\Models\HealthVideoUpload;
 use App\Modules\Education\Support\VideoPromises;
-use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +20,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\CommittedChild;
 use Tests\Support\ContentFixtures;
+use Tests\Support\SettingsFixtures;
 use Tests\Support\VideoFixtures;
 
 /*
@@ -34,20 +33,20 @@ use Tests\Support\VideoFixtures;
 
 const UPLOAD_RACE_FILM = 2500;
 const UPLOAD_RACE_PIECE = 1000;
+const UPLOAD_RACE_SETTINGS = ['videos.max_upload_mb' => '2000', 'videos.upload_hours' => '48', 'videos.unfinished_per_person' => '3', 'videos.min_free_gb' => '50'];
 
 beforeEach(function (): void {
     Queue::fake();
     Gate::before(fn (): bool => true);
-    $this->seed(SettingDefinitionSeeder::class);
-    // Both connections read the settings from the cache; the definitions themselves are not committed.
-    foreach (['videos.max_upload_mb', 'videos.upload_hours', 'videos.unfinished_per_person', 'videos.uploads_per_month', 'videos.min_free_gb'] as $key) {
-        app(SettingsService::class)->int($key);
-    }
     Cache::forever(FreeRoom::CACHE_KEY, ['bytes' => PHP_INT_MAX]);
 
     $this->folder = sys_get_temp_dir().'/wp23-upload-'.bin2hex(random_bytes(6));
     $this->marker = CommittedChild::marker();
     $this->ids = CommittedChild::run($this->folder, fn (): array => DB::transaction(function (): array {
+        // Both connections read them, so they are committed too.
+        foreach (UPLOAD_RACE_SETTINGS as $key => $value) {
+            SettingsFixtures::definition($key, ['default_value' => $value, 'max_value' => '10000']);
+        }
         $staff = User::factory()->kind('staff')->create()->id;
         $empty = ['source_file_id' => null, 'duration_seconds' => null, 'uploaded_by' => $staff];
 
@@ -123,7 +122,7 @@ afterEach(function (): void {
     CommittedChild::rawChange('DELETE FROM health_video_upload_pieces WHERE upload_id IN (SELECT id FROM health_video_uploads WHERE video_id IN (?, ?))', $videos);
     // The public id of a video is random, so the marker does not find it.
     CommittedChild::rawChange('DELETE FROM health_videos WHERE id IN (?, ?)', $videos);
-    CommittedChild::cleanUp($this->marker, $this->folder);
+    CommittedChild::cleanUp($this->marker, $this->folder, array_keys(UPLOAD_RACE_SETTINGS));
     DB::purge('wp23_first');
     DB::purge('wp23_second');
 });
