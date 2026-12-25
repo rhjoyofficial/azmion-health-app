@@ -19,12 +19,14 @@ final class OwnLogin
 
     public const string PIN = 'own_login.pin';
 
+    /** Each ability and the key that everybody with a role needs for it. */
+    public const array KEYS = [self::DEVICES => PermissionKeys::DEVICES_MANAGE_OWN, self::PIN => PermissionKeys::SECURITY_MANAGE_OWN];
+
     public function __construct(private readonly PermissionSet $permissions) {}
 
     public static function define(): void
     {
-        $keys = [self::DEVICES => PermissionKeys::DEVICES_MANAGE_OWN, self::PIN => PermissionKeys::SECURITY_MANAGE_OWN];
-        foreach ($keys as $ability => $key) {
+        foreach (self::KEYS as $ability => $key) {
             Gate::define($ability, fn (User $user): bool => $user->can($key) || app(self::class)->isApplicant($user));
         }
     }

@@ -7,6 +7,7 @@ import { expect } from 'vite-plus/test';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { KitRoot, preloadMessages } from '@/kit/theme/kit-root';
 import type { Locale } from '@/types/ui-kit';
+import { areaOfThisTest, pageOfThisTest } from './area-words';
 import { setPageProps } from './browser-setup';
 
 export * from './site-fixtures-content';
@@ -40,7 +41,11 @@ export async function renderKitPage(
         props?: Record<string, unknown>;
     } = {},
 ) {
-    await Promise.all([preloadMessages('bn'), preloadMessages('en')]);
+    const area = areaOfThisTest();
+    await Promise.all([
+        preloadMessages('bn', area),
+        preloadMessages('en', area),
+    ]);
 
     setPageProps(
         {
@@ -68,6 +73,7 @@ export async function renderKitPage(
             ...props,
         },
         url,
+        pageOfThisTest(),
     );
 
     const view = render(

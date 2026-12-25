@@ -41,7 +41,10 @@ export function Sheet({
     return (
         <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
             <DialogPrimitive.Portal>
-                <DialogPrimitive.Overlay className={scrimClass} />
+                <DialogPrimitive.Overlay
+                    data-sheet-scrim=""
+                    className={scrimClass}
+                />
                 <DialogPrimitive.Content
                     className={cn(
                         'fixed z-50 flex flex-col gap-2 bg-surface-raised pb-6 shadow-modal outline-none motion-reduce:animate-none',
