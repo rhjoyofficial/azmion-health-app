@@ -182,7 +182,7 @@ it('says who booked each row of a list in as many queries for twenty as for one'
 });
 
 it('names the person of the address for the bar, and nobody for the own person or a reader', function (): void {
-    $name = fn (PersonBasis $basis): ?string => ($this->parts)()->actingFor($basis, $this->person->id);
+    $name = fn (PersonBasis $basis): ?string => ($this->parts)()->nameInBar($basis, $this->person->id);
 
     expect($name(PersonBasis::FamilyManager))->toBe('Rahima Begum')
         ->and($name(PersonBasis::Caregiver))->toBe('Rahima Begum')

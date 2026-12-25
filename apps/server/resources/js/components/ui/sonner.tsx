@@ -1,5 +1,6 @@
 import { useAppearance } from '@/hooks/use-appearance';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useToastTop } from '@/hooks/use-toast-top';
 import { Toaster as Sonner, type ToasterProps } from 'sonner';
 
 // Toast 52:1247 (plan-WP-06 decision 26, R21): Neutral, Success, Error on the kit tokens; one
@@ -7,6 +8,7 @@ import { Toaster as Sonner, type ToasterProps } from 'sonner';
 function Toaster({ ...props }: ToasterProps) {
     const { resolvedAppearance } = useAppearance();
     const isMobile = useIsMobile();
+    const top = useToastTop(isMobile);
 
     return (
         <Sonner
@@ -14,8 +16,8 @@ function Toaster({ ...props }: ToasterProps) {
             className="toaster group"
             // On a phone the main button of a form stands at the bottom: the toast goes under the bar of the page.
             position={isMobile ? 'top-center' : 'bottom-center'}
-            offset={isMobile ? { top: 72 } : undefined}
-            mobileOffset={{ top: 72 }}
+            offset={isMobile ? { top } : undefined}
+            mobileOffset={{ top }}
             hotkey={[]}
             toastOptions={{
                 classNames: {

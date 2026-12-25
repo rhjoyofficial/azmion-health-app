@@ -10,6 +10,7 @@ use App\Modules\Booking\Http\Controllers\Api\DangerCheckController;
 use App\Modules\Booking\Http\Controllers\Api\IntakeController;
 use App\Modules\Booking\Http\Controllers\Api\PublicBookingController;
 use App\Modules\Booking\Http\Controllers\Api\VoiceNotesController;
+use App\Modules\Booking\Http\Middleware\TokenOrGuest;
 use App\Modules\Booking\Support\BookingPermissions;
 use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
@@ -22,7 +23,7 @@ Route::middleware('auth-page')->name('api.')->group(function (): void {
     Route::get('doctors/{id}/slots', [PublicBookingController::class, 'slots'])->middleware('throttle:public')->name('doctors.slots');
     Route::get('emergency-help', [PublicBookingController::class, 'emergencyHelp'])->middleware('throttle:public')->name('emergency-help');
     Route::get('emergency-help/areas', [PublicBookingController::class, 'emergencyAreas'])->middleware('throttle:public')->name('emergency-help.areas');
-    Route::post('danger-checks', [DangerCheckController::class, 'store'])->middleware('throttle:danger_check')->name('danger-checks.store');
+    Route::post('danger-checks', [DangerCheckController::class, 'store'])->middleware([TokenOrGuest::class, 'throttle:danger_check'])->name('danger-checks.store');
 });
 
 Route::prefix('bookings')->middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':app:patient', 'consent-current', 'auth-page'])

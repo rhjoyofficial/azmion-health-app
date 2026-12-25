@@ -1,0 +1,42 @@
+// The visits a part asked of the (mocked) Inertia router, and the server's answers to them, for tests only.
+import type { VisitOptions } from '@inertiajs/core';
+import { router } from '@inertiajs/react';
+import { act } from '@testing-library/react';
+import { vi } from 'vite-plus/test';
+
+// oxlint-disable-next-line typescript/unbound-method
+export const visit = vi.mocked(router.visit);
+
+export function lastVisit(): [string, VisitOptions] {
+    const [url, options] = visit.mock.lastCall ?? [''];
+
+    // Every part here sends to an address the server gave it, which is a text.
+    return [url as string, options ?? {}];
+}
+
+export function serverAnswers(props: Record<string, unknown> = {}): void {
+    const [, options] = lastVisit();
+
+    act(() => {
+        options.onSuccess?.({ props } as never);
+        options.onFinish?.({} as never);
+    });
+}
+
+export function serverRefuses(errors: Record<string, string>): void {
+    const [, options] = lastVisit();
+
+    act(() => {
+        options.onError?.(errors);
+        options.onFinish?.({} as never);
+    });
+}
+
+export function lineDies(): void {
+    const [, options] = lastVisit();
+
+    act(() => {
+        options.onNetworkError?.(new Error('offline'));
+        options.onFinish?.({} as never);
+    });
+}
