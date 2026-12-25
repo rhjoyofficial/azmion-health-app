@@ -51,7 +51,7 @@ beforeEach(function (): void {
         $empty = ['source_file_id' => null, 'duration_seconds' => null, 'uploaded_by' => $staff];
 
         return [
-            'staff' => $staff, 'colleague' => User::factory()->kind('staff')->create()->id,
+            'staff' => $staff, 'colleague' => User::factory()->kind('staff')->create()->id, 'third' => User::factory()->kind('staff')->create()->id,
             'video' => HealthVideo::factory()->company()->create($empty)->id, 'second' => HealthVideo::factory()->company()->create($empty)->id,
         ];
     }));
@@ -92,8 +92,8 @@ beforeEach(function (): void {
     };
     $this->open = fn (string $video = 'video', int $size = UPLOAD_RACE_FILM, string $by = 'staff'): HealthVideoUpload => app(OpenUpload::class)
         ->handle(User::query()->findOrFail($this->ids[$by]), $this->ids[$video], 'changeCompany', $size, 'mp4', array_fill_keys(VideoPromises::KEYS, true), VideoPromises::VERSION);
-    $this->piece = fn (int $number, ?string $bytes = null): mixed => app(TakePiece::class)
-        ->handle(User::query()->findOrFail($this->ids['staff']), $this->ids['video'], 'changeCompany', $number, hash('sha256', $bytes ?? uploadRaceBytes($number)), uploadRaceStream($bytes ?? uploadRaceBytes($number)));
+    $this->piece = fn (int $number, ?string $bytes = null, string $by = 'staff'): mixed => app(TakePiece::class)
+        ->handle(User::query()->findOrFail($this->ids[$by]), $this->ids['video'], 'changeCompany', $number, hash('sha256', $bytes ?? uploadRaceBytes($number)), uploadRaceStream($bytes ?? uploadRaceBytes($number)));
     $this->complete = fn (): mixed => app(CompleteUpload::class)->handle(User::query()->findOrFail($this->ids['staff']), $this->ids['video'], 'changeCompany');
     // As "another film" does it: the video is locked, then the upload ends.
     $this->end = fn (): mixed => DB::transaction(function (): void {
@@ -243,4 +243,51 @@ it('lets "another film" wait until the film is handed over, and then finds a vid
 
     expect(DB::connection('wp23_second')->table('health_video_uploads')->where('id', $upload)->value('status'))->toBe('complete')
         ->and(DB::connection('wp23_second')->table('health_videos')->where('id', $this->ids['video'])->value('status'))->toBe('processing');
+})->with('isolation levels');
+
+// ---- somebody else takes an upload over: one owner, with a promise of their own
+
+/** @return array<string, mixed> the only upload of both videos */
+function uploadRaceOwner(array $ids): array
+{
+    $uploads = DB::connection('wp23_second')->table('health_video_uploads')->whereIn('video_id', [$ids['video'], $ids['second']])->get();
+    expect($uploads)->toHaveCount(1);
+    $upload = (array) $uploads->sole();
+    expect($upload['status'])->toBe('open')->and($upload['wording_version'])->toBe(VideoPromises::VERSION)->and($upload['promised_at'])->not->toBeNull();
+
+    return $upload;
+}
+
+it('gives an upload that two colleagues take over at one moment to one of them, and counts it once', function (string $isolation): void {
+    ($this->connect)($isolation);
+    // Without a promise, as if its words were old: whoever goes on has to promise.
+    ($this->begun)();
+    ($this->during)(HealthVideo::class, 'retrieved', fn () => ($this->open)(by: 'third'), fn () => ($this->open)(by: 'colleague'));
+
+    $owner = uploadRaceOwner($this->ids)['user_id'];
+    expect($owner)->toBeIn([$this->ids['colleague'], $this->ids['third']]);
+
+    // Both pages believe it is theirs. Only the owner sends; the statement of the published film is written from this row.
+    $winner = $owner === $this->ids['third'] ? 'third' : 'colleague';
+    $loser = $winner === 'third' ? 'colleague' : 'third';
+    expect(VideoFixtures::refusal(fn () => ($this->on)('wp23_second', fn () => ($this->piece)(1, by: $loser))))->toBe('upload_of_somebody_else');
+    ($this->on)('wp23_second', fn () => ($this->piece)(1, by: $winner));
+    expect(uploadRaceOwner($this->ids)['user_id'])->toBe($owner);
+
+    // The owner has one film on its way and may open no second one; the other two have none.
+    expect(VideoFixtures::refusal(fn () => ($this->on)('wp23_second', fn () => ($this->open)('second', by: $winner))))->toBe('upload_running');
+    ($this->on)('wp23_second', fn () => ($this->open)('second', by: $loser));
+    expect(($this->rows)('health_video_uploads'))->toBe(2);
+})->with('isolation levels');
+
+it('asks a colleague to promise also when the first piece arrives in the middle, and the page then compares it', function (string $isolation): void {
+    ($this->connect)($isolation);
+    ($this->begun)();
+    ($this->during)(HealthVideo::class, 'retrieved', fn () => ($this->piece)(1), fn () => ($this->open)(by: 'colleague'));
+
+    $upload = uploadRaceOwner($this->ids);
+    expect($upload['user_id'])->toBe($this->ids['colleague'])
+        ->and(DB::connection('wp23_second')->table('health_video_upload_pieces')->where('upload_id', $upload['id'])->pluck('number')->all())->toBe([1])
+        // From here on the first person sends nothing more into it.
+        ->and(VideoFixtures::refusal(fn () => ($this->on)('wp23_second', fn () => ($this->piece)(2))))->toBe('upload_of_somebody_else');
 })->with('isolation levels');
