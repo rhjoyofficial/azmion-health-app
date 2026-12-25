@@ -182,7 +182,24 @@ it('takes no file of another bucket and none of somebody else', function (): voi
 
     // The export is handed over by accounts.requests.
     expect(verHanded())->toBe(collect([$mine, $export])->sort()->values()->all())
-        ->and(ErasureFixtures::outcome($request)['files'])->toBe(['1 to be deleted', '0 kept (another record names them: it decides how long they stay)', '1 to be deleted']);
+        ->and(ErasureFixtures::outcome($request)['files'])->toBe(['1 to be deleted', '0 kept (another record names them: it decides how long they stay, plan-WP-18 decision 52)', '1 to be deleted']);
+});
+
+it('leaves no name of a file behind, also not of one that was deleted before', function (): void {
+    $name = fn (string $file): bool => DB::table('files')->where('id', $file)->whereNotNull('original_name_enc')->exists();
+    $named = function (?string $deletedAt = null): string {
+        $file = VaultPapers::file($this->person->id, 'a page');
+        $file->forceFill(['original_name_enc' => 'hiv-karim.pdf', 'deleted_at' => $deletedAt])->save();
+
+        return $file->id;
+    };
+    [$live, $old, $kept] = [$named(), $named('2027-01-01 00:00:00+00'), $named()];
+    VaultFixtures::item($this->person, ['file_id' => $kept, 'consult_id' => verConsult($this->person), 'source' => 'consult']);
+    expect(array_map($name, [$live, $old, $kept]))->toBe([true, true, true]);
+
+    ($this->erase)();
+
+    expect(array_map($name, [$live, $old, $kept]))->toBe([false, false, true]);
 });
 
 it('is finished by the hourly jobs when the job of the files does nothing', function (string $how): void {

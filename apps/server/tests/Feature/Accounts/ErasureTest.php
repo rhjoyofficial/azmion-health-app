@@ -545,7 +545,7 @@ it('says for every table it kept why, with the line of the plan that keeps it', 
     $kept = array_filter(array_merge(...array_values($outcome)), fn (string $line): bool => str_contains($line, ' kept'));
     expect(count($kept))->toBeGreaterThan(12);
     foreach ($kept as $line) {
-        expect($line)->toMatch('/plan-WP-08 decisions? \d+/');
+        expect($line)->toMatch('/plan-WP-(08|18) decisions? \d+/');
     }
 });
 
@@ -585,12 +585,16 @@ const ERASE_TYPED = [
     'message_logs' => ['body_enc'], 'notifications' => ['body_enc'], 'person_allergies' => ['reaction_enc', 'substance', 'substance_generic'], 'person_conditions' => ['text_enc'],
     'person_identities' => ['address_enc', 'nid_number_enc'], 'persons' => ['display_name'], 'phone_change_requests' => ['check_note', 'new_phone_enc'],
     'users' => ['email', 'phone_enc'],
+    // WP-18: the name of a file is emptied by the section of the vault, whichever module stored it.
+    'files' => ['original_name_enc'],
 ];
 
 /** Of the same shape, but a secret or a word of the program; all of them go with the login. */
 const ERASE_SECRETS = [
     'auth_tickets' => ['state_enc'], 'device_sessions' => ['push_token_enc', 'voip_token_enc'], 'personal_access_tokens' => ['name'],
     'user_two_factor' => ['disabled_reason', 'pending_secret_enc', 'recovery_codes_enc', 'secret_enc'],
+    // WP-18: a word of the program; it goes with the upload.
+    'upload_sessions' => ['refuse_reason'],
 ];
 
 it('goes red for a column of its own tables in which somebody can write and that has no rule here', function (): void {
