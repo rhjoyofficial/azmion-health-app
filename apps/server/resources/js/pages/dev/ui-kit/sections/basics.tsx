@@ -228,17 +228,19 @@ export default function BasicsSection() {
                 />
                 <ThemeToggle />
             </Row>
-            <Row title="DutyStatusSwitch: off, on duty, with a patient, no shift">
+            <Row title="DutyStatusSwitch: off, on duty, with a patient, no shift, suspended, registration ended">
                 {(
                     [
                         ['off', null],
                         ['available', null],
                         ['busy', 'in_consult'],
                         [null, 'not_on_shift'],
+                        [null, 'suspended'],
+                        ['off', 'registration_ended'],
                     ] as const
                 ).map(([availability, blockedBy]) => (
                     <DutyStatusSwitch
-                        key={String(availability)}
+                        key={`${availability}-${blockedBy}`}
                         duty={{
                             isOnShift: availability !== null,
                             shiftEndsAt:

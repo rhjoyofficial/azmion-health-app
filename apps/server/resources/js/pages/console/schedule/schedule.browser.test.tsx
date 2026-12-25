@@ -11,6 +11,7 @@ import {
     kitCommands,
 } from '@/kit/test/browser-setup';
 import { expectFits } from '@/kit/test/browser-shots';
+import { expectFitsNarrow, renderNarrow } from '@/kit/test/narrow';
 import { KEPT, SCHEDULE_ACTIONS, fullPlan } from '@/kit/schedule/test-fixtures';
 import ScheduleTab from '@/pages/admin/doctors/tabs/schedule';
 import type { DoctorShowPageProps } from '@/types/doctors-pages';
@@ -147,3 +148,13 @@ describe.each(combinations)('$theme, $locale', (combo) => {
         await shot(`DC-17-days-off-${look}`, 390, false);
     });
 });
+
+describe.each(['bn', 'en'] as const)(
+    '360 wide with large text, %s',
+    (locale) => {
+        it.each(screens)('%s', async (_name, element, url) => {
+            await renderNarrow(element, { locale, url });
+            await expectFitsNarrow();
+        });
+    },
+);

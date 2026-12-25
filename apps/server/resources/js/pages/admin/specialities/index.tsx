@@ -139,7 +139,7 @@ function Catalogue({
                                     size="sm"
                                     variant="ghost"
                                     icon={Pencil}
-                                    aria-label={t('fees.entry.edit_of', {
+                                    aria-label={t('fees.department.edit_of', {
                                         name,
                                     })}
                                     onClick={() =>

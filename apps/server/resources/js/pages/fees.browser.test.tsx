@@ -19,6 +19,7 @@ import {
     specialitiesPage,
 } from '@/kit/test/fee-fixtures';
 import { like, w } from '@/kit/test/lang-words';
+import { expectFitsNarrow, renderNarrow } from '@/kit/test/narrow';
 import FeesTab from '@/pages/admin/doctors/tabs/fees';
 import Specialities from '@/pages/admin/specialities/index';
 import FeeOffers from '@/pages/console/fee-offers/index';
@@ -120,3 +121,13 @@ describe.each(combinations)('$theme, $locale', (combo) => {
         );
     });
 });
+
+describe.each(['bn', 'en'] as const)(
+    '360 wide with large text, %s',
+    (locale) => {
+        it.each(screens)('%s', async (_name, element, url) => {
+            await renderNarrow(element, { locale, url });
+            await expectFitsNarrow();
+        });
+    },
+);

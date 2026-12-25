@@ -18,11 +18,14 @@ use Illuminate\Support\Facades\Schema;
  * - bookings_slot_guard has one more rule than WP-03 gave it: a live booking sits on a slot that is held or booked, so a
  *   time nobody took can never carry one. bookings_kind_slot_check: only instant and alert follow-up have no time.
  * - booking_moves (append-only): a move keeps the booking, its number, consult and payment; this table remembers the old time.
- * - zz_row_version on bookings: a move or a cancel from an old page is refused (App\Core\Database\RowVersion).
+ * - zz_row_version on bookings: a move or a cancel from an old page is refused (App\Core\Database\RowVersion). The call of the
+ *   office does not count: the patient does what they were told on the phone, often on a page that is already open.
  * - bookings_pay_by_index takes the place of bookings_pending_payment_index: the clean-up job asks for the end of the hold.
  */
 return new class extends Migration
 {
+    private const array NOT_VERSIONED = ['id', 'created_at', 'updated_at', 'doctor_out_called_at', 'doctor_out_called_by'];
+
     private const string LIVE = "('pending_payment','confirmed','in_queue','assigned','in_call','completed')";
 
     public function up(): void
@@ -147,7 +150,7 @@ return new class extends Migration
                 END IF;
             SQL);
 
-        RowVersion::guard('bookings');
+        RowVersion::guard('bookings', array_values(array_diff(Schema::getColumnListing('bookings'), self::NOT_VERSIONED)));
     }
 
     public function down(): void

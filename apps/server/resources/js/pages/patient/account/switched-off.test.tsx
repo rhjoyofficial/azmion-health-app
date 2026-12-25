@@ -122,6 +122,7 @@ const cares: CaregiversPageProps = {
             person: rahima,
             caregiverName: 'Karim Uddin',
             scopes: ['bookings'],
+            formClosed: false,
             validUntil: null,
             acceptedAt: '2026-11-05T09:00:00+06:00',
             url: '/app/people/p1/caregivers/l1',

@@ -231,7 +231,7 @@ it('describes a caregiver link from the invitation to its end', function (): voi
     [$nasrin] = PeopleFixtures::patient('Nasrin');
 
     $sent = oapCall($user, 'post', '/profiles/{id}/caregiver-links', 201, ['phone' => (string) $nasrin->phone_enc, 'confirmed' => true, 'scopes' => ['bookings'],
-        'end_preset_days' => 30, 'versions' => ['caregiver_link' => 1], 'shownLocale' => 'bn'], ['id' => $karim->id]);
+        'end_preset_days' => 30, 'versions' => ['caregiver_link' => 2], 'shownLocale' => 'bn'], ['id' => $karim->id]);
     // The id of the invitation: the link itself is made by the accept.
     oapCall($nasrin, 'post', '/caregiver-links/{id}/accept', 200, ['code' => $sent->json('code')], ['id' => $sent->json('id')]);
     $link = CaregiverLink::query()->sole();

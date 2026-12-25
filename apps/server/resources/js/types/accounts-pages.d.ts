@@ -254,7 +254,8 @@ export type ConsentPurpose =
     | 'improvement'
     | 'offers'
     | 'consult'
-    | 'sharing';
+    | 'sharing'
+    | 'consult_form';
 
 /** `consent_records.context` (decision 27 adds family and dependant). */
 export type ConsentContext =
@@ -627,6 +628,8 @@ export type CaregiverLinkRow = {
     /** The caregiver is switched off (CR-28): the name with "Not in use now"; only the end action. Always sent; optional until F4. */
     notInUse?: boolean;
     scopes: CaregiverScope[];
+    /** The caregiver may book, but this link was agreed to before the text named the form and the recording: say why they are closed. */
+    formClosed: boolean;
     validUntil: string | null;
     acceptedAt: string;
     /** GET PA-90 to change it. */
@@ -652,6 +655,8 @@ export type CaredForRow = {
     linkId: string;
     person: PersonRef;
     scopes: CaregiverScope[];
+    /** The caregiver may book, but this link was agreed to before the text named the form and the recording: say why they are closed. */
+    formClosed: boolean;
     validUntil: string | null;
     /** GET the person page (FamilyMemberPageProps): display identity and what the scopes allow. */
     personUrl: string;
@@ -705,6 +710,8 @@ export type CaregiverLinkPageProps = {
         linkId: string;
         caregiverName: string;
         scopes: CaregiverScope[];
+        /** This link was agreed to before the text named the form and the recording: with the tick for booking the page says why they stay closed. */
+        formClosed: boolean;
         validUntil: string | null;
         acceptedAt: string;
     } | null;

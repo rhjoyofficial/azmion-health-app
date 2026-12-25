@@ -33,7 +33,7 @@ function srcInvite(string $kind, Person $person, string $phone): array
         return ["/app/family/{$group}/invitations", ['phone' => $phone, 'confirmed' => true, 'relationship' => 'spouse']];
     }
 
-    return ["/app/people/{$person->id}/caregivers", ['phone' => $phone, 'confirmed' => true, 'scopes' => ['bookings'], 'end_preset_days' => null, 'versions' => ['caregiver_link' => 1]]];
+    return ["/app/people/{$person->id}/caregivers", ['phone' => $phone, 'confirmed' => true, 'scopes' => ['bookings'], 'end_preset_days' => null, 'versions' => ['caregiver_link' => 2]]];
 }
 
 /** @return array{0: User, 1: Person} a holder, two invitations an hour allowed */

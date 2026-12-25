@@ -86,9 +86,12 @@ function OwnFile({ file, index }: { file: OwnDocumentFile; index: number }) {
 
 export function OwnCredentials<T extends OwnCredential>({
     credentials,
+    isOver = false,
     children,
 }: {
     credentials: T[];
+    /** The application is over: what nobody checked does not wait for a review any more. */
+    isOver?: boolean;
     /** What a page adds below one document: the next photo, a renewal. */
     children?: (credential: T) => ReactNode;
 }) {
@@ -106,6 +109,13 @@ export function OwnCredentials<T extends OwnCredential>({
             },
         ]),
     );
+
+    if (isOver) {
+        statusMap.pending = {
+            tone: 'neutral',
+            label: t('doctors.document.status.not_checked'),
+        };
+    }
 
     if (credentials.length === 0) {
         return (

@@ -62,6 +62,7 @@ Profiles
    - Blood group, allergies, conditions: read by `own` and `family_manager`; read by a `caregiver` or a `shared` grantee only under the scope `prescriptions` or `consults` (no new scope). Edited by `own` and `family_manager` only (patient-source rows, decision 9).
    - NID and address: read and saved by `own` and `family_manager` only (decision 7). Never under any caregiver scope or share.
    - Completeness and the missing-field list: `own` and `family_manager`.
+   - **Corrected 25 Dec 2026 (WP-12a):** the scope `bookings` also opens the form and the voice recording of a booking, for the person, a family manager, and a caregiver whose link was agreed to on a text that names them (purpose `consult_form`, `caregiver_link` version 2). A link agreed to on an older text gives booking, moving and paying only, and the pages say why and what to do: end the link and invite again. An agreement never grows because the text did. A share never opens them.
    A resource built for a reader carries only the field groups that reader may see (`PersonResource` takes the basis and the scopes held, RL-14); the matrix test asserts both the allowed and the absent keys.
    The person page GET `/app/people/{person}` binds `{person}` under `Scope::Profile`: a viewer whose share gives no `profile` scope (only `prescriptions`, say) gets 404 there, and the family page gives that row no link (review RW8S3, L5). Its API twin GET `/api/v1/profiles/{id}` binds under the same scope and answers the same 404 (lead, 22 Dec 2026).
 

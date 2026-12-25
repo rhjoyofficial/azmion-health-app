@@ -29,6 +29,8 @@ const ADMIN_NAV_FILE = AdminNavTree::FILE;
  */
 const ADMIN_NAV_LEAVES = [
     'home' => ['home', '/admin', ['foundation.menus.read_own']],
+    // WP-12: the bookings (AD-15).
+    'bookings' => ['operations > bookings', '/admin/bookings', ['booking.bookings.read_office']],
     // WP-08 (plan-WP-08, Files, Web): the patient side of operations, the consent texts and the consent log.
     'patient-lookup' => ['operations > patient-lookup', '/admin/accounts', ['accounts.patient_lookup']],
     'phone-moves' => ['operations > phone-moves', '/admin/phone-moves', ['accounts.phone_move.approve']],

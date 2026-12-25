@@ -24,6 +24,13 @@ export function addDays(day: string, days: number): string {
         .slice(0, 10);
 }
 
+/** Today when the shown week holds it, else the Monday of that week: a new shift cannot start in the past. */
+export function firstOpenDay(monday: string): string {
+    const today = dhakaDay(new Date().toISOString());
+
+    return today > monday && today <= addDays(monday, 6) ? today : monday;
+}
+
 /** The Dhaka day of a moment; the server sends every moment with the offset of Dhaka. */
 export function dhakaDay(moment: string): string {
     return new Date(Date.parse(moment) + 6 * 3_600_000)

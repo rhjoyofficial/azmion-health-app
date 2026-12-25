@@ -16,6 +16,7 @@ import { combinations, renderKitPage } from '@/kit/test/browser-pages';
 import { expectNoAxeViolationsAll } from '@/kit/test/browser-setup';
 import { expectFits, shoot } from '@/kit/test/browser-shots';
 import { w } from '@/kit/test/lang-words';
+import { expectFitsNarrow, renderNarrow } from '@/kit/test/narrow';
 import ConsoleShifts from '@/pages/console/shifts/index';
 import Roster from './index';
 
@@ -113,5 +114,15 @@ it.each(combinations)(
             390,
             'wp-09',
         );
+    },
+);
+
+describe.each(['bn', 'en'] as const)(
+    '360 wide with large text, %s',
+    (locale) => {
+        it.each(Object.entries(pages))('%s', async (_name, { url, node }) => {
+            await renderNarrow(node, { locale, url, props });
+            await expectFitsNarrow();
+        });
     },
 );

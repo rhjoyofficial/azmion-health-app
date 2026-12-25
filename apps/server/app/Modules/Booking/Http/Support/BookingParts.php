@@ -211,7 +211,7 @@ final class BookingParts
             return null;
         }
         $others = User::query()->whereIn('id', array_diff($this->side->userIds($booking->person_id, Scope::Bookings), [$viewer->id]))->orderBy('id')->get()
-            ->reject(fn (User $one): bool => $this->access->isHiddenFrom($one, $booking));
+            ->reject(fn (User $one): bool => ! $this->access->opensForm($one, $booking->person_id) || $this->access->isHiddenFrom($one, $booking));
         if ($others->isEmpty()) {
             return null;
         }
@@ -223,18 +223,69 @@ final class BookingParts
         ];
     }
 
+    /**
+     * bookedBy() for a page of a list: three questions, whatever the number of rows.
+     *
+     * @param  list<Booking>  $bookings
+     * @return array<string, array{who: string, name: string|null}> ActedBy by booking
+     */
+    public function bookedByOf(User $viewer, array $bookings): array
+    {
+        $acts = [];
+        foreach ($bookings as $booking) {
+            $acts[$booking->id] = [$booking->person_id, $booking->booked_by_user_id];
+        }
+
+        return $this->actedByOf($viewer, $acts);
+    }
+
     /** @return array{who: string, name: string|null} */
     private function actedBy(User $viewer, Booking $booking, ?string $userId): array
     {
-        $who = match (true) {
-            $userId === null => 'system',
-            $userId === $viewer->id => 'viewer',
-            User::query()->whereKey($userId)->where('account_kind', 'staff')->exists() => 'office',
-            $this->names->isLoginOf($userId, $booking->person_id) => 'patient',
-            default => 'helper',
-        };
+        return $this->actedByOf($viewer, [$booking->id => [$booking->person_id, $userId]])[$booking->id];
+    }
 
-        return ['who' => $who, 'name' => in_array($who, ['patient', 'helper'], true) ? ($this->names->ofLogins([(string) $userId])[$userId] ?? null) : null];
+    /**
+     * @param  array<string, array{string, string|null}>  $acts  the person of the booking and the login that did it, by any key
+     * @return array<string, array{who: string, name: string|null}> by the same key
+     */
+    private function actedByOf(User $viewer, array $acts): array
+    {
+        if ($acts === []) {
+            return [];
+        }
+        $logins = array_values(array_unique(array_filter(array_column($acts, 1), is_string(...))));
+        $staff = User::query()->whereIn('id', $logins)->where('account_kind', 'staff')->pluck('id')->all();
+        $names = $this->names->ofLogins(array_diff($logins, $staff));
+        $owners = $this->names->loginsOf(array_column($acts, 0));
+
+        return array_map(function (array $act) use ($viewer, $staff, $names, $owners): array {
+            [$personId, $userId] = $act;
+            $who = match (true) {
+                $userId === null => 'system',
+                $userId === $viewer->id => 'viewer',
+                in_array($userId, $staff, true) => 'office',
+                ($owners[$personId] ?? null) === $userId => 'patient',
+                default => 'helper',
+            };
+
+            return ['who' => $who, 'name' => in_array($who, ['patient', 'helper'], true) ? ($names[$userId] ?? null) : null];
+        }, $acts);
+    }
+
+    /**
+     * The name in the bar "acting for", of the person in the ADDRESS: an old tab must not show the person who was picked since. Null
+     * for the own person, and for somebody who only reads.
+     */
+    public function actingFor(PersonBasis $basis, string $personId): ?string
+    {
+        return in_array($basis, [PersonBasis::FamilyManager, PersonBasis::Caregiver], true) ? $this->names->ofPerson($personId) : null;
+    }
+
+    /** Why the form and the recording are closed to a caregiver who may book, and what to do; null when they are open. */
+    public function formClosed(User $viewer, string $personId): ?string
+    {
+        return $this->access->isSide($viewer, $personId) && ! $this->access->opensForm($viewer, $personId) ? Words::get('booking_errors.form_not_agreed') : null;
     }
 
     /** 999 one tap away (BR-10): on the pages that lead to a paid booking. */

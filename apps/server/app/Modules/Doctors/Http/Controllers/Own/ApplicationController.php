@@ -37,6 +37,7 @@ use App\Modules\Doctors\Support\OnboardingText;
 use App\Modules\Doctors\Support\OwnDoctor;
 use App\Modules\Doctors\Support\PapersToCheckAgain;
 use App\Modules\Doctors\Support\SpokenLanguages;
+use App\Modules\Foundation\Http\AuthPages;
 use App\Modules\Foundation\SignIn\SignOut;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -66,7 +67,7 @@ final class ApplicationController
         $doctor = $this->own->get($user);
 
         return $this->window->isEditable($doctor)
-            ? Inertia::render('console/application/form', $this->form($user, $doctor, $text, $settings, $files))
+            ? Inertia::render('console/application/form', [...$this->form($user, $doctor, $text, $settings, $files), 'problem' => AuthPages::problem($request)])
             : Inertia::render('console/application/status', $this->status($user, $doctor));
     }
 
@@ -136,7 +137,7 @@ final class ApplicationController
         return back(303);
     }
 
-    /** @return array<string, mixed> ApplicationFormPageProps */
+    /** @return array<string, mixed> ApplicationFormPageProps, without `problem` */
     private function form(User $user, Doctor $doctor, OnboardingText $text, SettingsService $settings, CredentialFileAnswer $files): array
     {
         return [

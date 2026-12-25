@@ -19,10 +19,13 @@ export default function ConsoleSecurity(props: SecuritySettingsProps) {
         >
             <Head title={t('auth.security.title')} />
             <SecuritySettings {...props} />
-            <StaffPreferences
-                saveUrl={savePreferences.url()}
-                className="mt-6"
-            />
+            {/* An applicant has the devices and the PIN here; the route of these choices refuses them. */}
+            {props.actions.disableTwoStep === null ? null : (
+                <StaffPreferences
+                    saveUrl={savePreferences.url()}
+                    className="mt-6"
+                />
+            )}
         </AuthWorkArea>
     );
 }
