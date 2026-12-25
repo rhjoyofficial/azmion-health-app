@@ -130,7 +130,7 @@ describe('BookingSteps', () => {
         renderKit(
             <BookingSteps
                 {...given}
-                actingFor="Rahima Begum"
+                barName="Rahima Begum"
                 pay={{ kind: 'practice', url: null }}
             />,
         );

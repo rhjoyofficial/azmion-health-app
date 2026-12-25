@@ -22,7 +22,7 @@ const WORDS = 'তিনদিনধরেজ্বরআরকাশিরা�
 
 const full: BookingStepsPage = {
     ...stepsPage,
-    actingFor: NAME,
+    barName: NAME,
     readers: {
         names: [NAME, 'Mohammad Abdul Karim Chowdhury'],
         personName: NAME,
