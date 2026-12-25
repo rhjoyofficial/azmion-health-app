@@ -20,6 +20,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'feedback',
         'forms',
         'nav',
+        'vault_pages',
     ],
     // Doctors.
     console: [
