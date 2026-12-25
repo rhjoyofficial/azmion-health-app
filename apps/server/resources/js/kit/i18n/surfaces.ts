@@ -29,6 +29,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'auth',
         'auth_errors',
         'common',
+        'console_vault',
         'data',
         'doctors',
         'feedback',
