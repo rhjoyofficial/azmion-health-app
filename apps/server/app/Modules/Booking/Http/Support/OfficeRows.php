@@ -89,6 +89,7 @@ final class OfficeRows
         $changed = DB::table('slots')->whereIn('id', $ids('slot_id'))->where('release_to', '<>', 'open')->pluck('id')->flip();
         $callers = self::staffNames($ids('doctor_out_called_by'));
         $out = $this->calls->out($bookings);
+        $bookedBy = $this->parts->bookedByOf($viewer, $bookings);
         $soon = $this->clock->now()->addHours(self::LOCKED_MATTERS_HOURS);
 
         $rows = [];
@@ -111,7 +112,7 @@ final class OfficeRows
                 'phone' => $contact === null ? null : ($whole ? $contact['phone'] : BdPhone::mask($contact['phone'])),
                 'phoneOf' => $whole ? $contact['of']->value : null,
                 'phoneName' => $whole ? $contact['name'] : null,
-                'bookedBy' => $this->parts->bookedBy($viewer, $booking),
+                'bookedBy' => $bookedBy[$booking->id],
                 'doctorName' => ($doctor['name'] ?? null) === null ? null : trim($doctor['title'].' '.$doctor['name']),
                 'startsAt' => $booking->scheduled_start?->toIso8601ZuluString(),
                 'mode' => $booking->mode,
@@ -133,14 +134,16 @@ final class OfficeRows
     }
 
     /**
-     * One line a person.
+     * One line a person, all of them in one insert.
      *
      * @param  array<string, string>  $found  person by booking id
      */
     private function logReads(array $found): void
     {
+        $reads = [];
         foreach (array_unique($found) as $bookingId => $personId) {
-            $this->access->log($personId, (new Booking)->forceFill(['id' => $bookingId]), AccessBasis::StaffPermission);
+            $reads[] = ['person' => $personId, 'subject' => (new Booking)->forceFill(['id' => $bookingId])];
         }
+        $this->access->logMany($reads, AccessBasis::StaffPermission);
     }
 }
