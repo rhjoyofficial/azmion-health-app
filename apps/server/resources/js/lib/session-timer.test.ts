@@ -120,6 +120,28 @@ describe('createSessionTimer', () => {
         expect(onWarn).toHaveBeenCalledWith(60);
     });
 
+    it('goes on after the end with the seconds the server still has', () => {
+        const { timer, onWarn, onExpire } = setup(30);
+        timer.start();
+        vi.advanceTimersByTime(30 * 60_000);
+        expect(onExpire).toHaveBeenCalledTimes(1);
+
+        timer.start(10 * 60);
+        expect(timer.phase()).toBe('idle');
+        expect(timer.secondsLeft()).toBe(600);
+        vi.advanceTimersByTime(8 * 60_000);
+        expect(onWarn).toHaveBeenCalledTimes(2);
+        vi.advanceTimersByTime(2 * 60_000);
+        expect(onExpire).toHaveBeenCalledTimes(2);
+    });
+
+    it('never runs longer than the idle limit', () => {
+        const { timer } = setup(30);
+        timer.start(99_999);
+
+        expect(timer.secondsLeft()).toBe(30 * 60);
+    });
+
     it('stop() cancels every timer', () => {
         const { timer, onWarn, onExpire } = setup(30);
         timer.start();

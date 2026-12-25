@@ -7,12 +7,14 @@ use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Modules\Foundation\Models\DeviceSession;
 use App\Modules\Foundation\Models\Role;
+use App\Modules\Foundation\SignIn\SignInFlow;
 use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Foundation\SignIn\WebSignIn;
 use App\Modules\Foundation\Support\IdleLimits;
 use Illuminate\Contracts\Encryption\Encrypter;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Testing\TestResponse;
 use Tests\Support\FlowsFixtures;
 
 // plan-WP-07 decisions 27 and 37, R20: web sessions (CSRF, session fixation, idle limits, keepalive, surfaces).
@@ -118,6 +120,44 @@ it('keepalive counts as activity and answers 204 to a JSON call', function (): v
     $this->clock->advance('PT'.($minutes - 1).'M');
 
     $this->get('/app')->assertOk();
+});
+
+it('tells a page how long the session has left, and that question is no activity (plan-WP-23 decision 1)', function (): void {
+    $user = FlowsFixtures::patient();
+    FlowsFixtures::webSignIn($user, 'app')->assertRedirect('/app');
+    $minutes = app(SettingsService::class)->int('sessions.patient_web_idle_minutes');
+    $ask = fn (string $of): TestResponse => $this->postJson('/session/keepalive', ['user' => $of], ['X-Dorodi-Poll' => '1']);
+
+    $this->clock->advance('PT'.($minutes - 1).'M');
+    $ask($user->id)->assertOk()->assertExactJson(['secondsLeft' => 60]);
+    // Another person has signed in in this browser meanwhile: for the page of the first one it is over.
+    $ask(FlowsFixtures::patient()->id)->assertOk()->assertExactJson(['secondsLeft' => 0]);
+    $this->postJson('/session/keepalive', [], ['X-Dorodi-Poll' => '1'])->assertOk()->assertExactJson(['secondsLeft' => 0]);
+
+    $this->clock->advance('PT1M');
+    $ask($user->id)->assertRedirect('/app/sign-in');
+    $this->assertGuest();
+    expect(DeviceSession::query()->where('user_id', $user->id)->value('ended_at'))->not->toBeNull();
+});
+
+it('a request on its way while the session ends leaves no usable session, though it writes its own copy back', function (): void {
+    $user = FlowsFixtures::patient();
+    FlowsFixtures::webSignIn($user, 'app')->assertRedirect('/app');
+    $minutes = app(SettingsService::class)->int('sessions.patient_web_idle_minutes');
+    $this->get('/app')->assertOk();
+    $copy = session()->all();
+
+    $this->clock->advance('PT'.$minutes.'M');
+    $this->postJson('/session/keepalive', ['user' => $user->id], ['X-Dorodi-Poll' => '1'])->assertRedirect('/app/sign-in');
+    $this->assertGuest();
+
+    // The slow request had read the session before the end and had counted as activity a moment ago.
+    auth()->forgetGuards();
+    $this->withSession([...$copy, SignInFlow::SESSION_LAST_ACTIVITY => $this->clock->now()->getTimestamp()]);
+    expect(auth()->id())->toBe($user->id);
+
+    $this->get('/app')->assertRedirect('/app/sign-in');
+    $this->assertGuest();
 });
 
 it('staff idle time is the smallest sessions.staff_idle_minutes of the roles held (decision 27)', function (): void {

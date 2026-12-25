@@ -14,6 +14,7 @@ import {
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations, setPageProps } from '@/kit/test/setup';
 import type { SessionTimeoutProps } from '@/types/auth-pages';
+import { SIGNED_OUT_EVENT, workWithoutVisit } from '@/lib/page-activity';
 import { AuthWorkArea, SessionTimeoutDialog } from './session-timeout-dialog';
 
 // The router methods are vi.fn() mocks (kit/test/setup.ts): no `this` to lose.
@@ -164,6 +165,122 @@ describe('SessionTimeoutDialog', () => {
 
         expect(visit).toHaveBeenCalledTimes(1);
         expect(post).not.toHaveBeenCalled();
+    });
+});
+
+// The server decides the end: a film on its way or another tab can have kept the session, and a page left alone must not.
+describe('the end of a session', () => {
+    const over = vi.fn();
+    const ask = vi.fn<typeof fetch>();
+    const answers = (secondsLeft: number) =>
+        ask.mockImplementation(() =>
+            Promise.resolve(Response.json({ secondsLeft })),
+        );
+    const advanceAsync = (ms: number) =>
+        act(async () => {
+            await vi.advanceTimersByTimeAsync(ms);
+        });
+
+    beforeEach(() => {
+        ask.mockReset();
+        vi.stubGlobal('fetch', ask);
+        window.addEventListener(SIGNED_OUT_EVENT, over);
+        setPageProps({ auth: { user: { id: 'u1', name: 'Sadia Islam' } } });
+        fireEvent.keyDown(document.body);
+    });
+
+    afterEach(() => {
+        window.removeEventListener(SIGNED_OUT_EVENT, over);
+        vi.unstubAllGlobals();
+    });
+
+    it('asks the server once, without being activity itself, and tells the page that it is over', async () => {
+        answers(0);
+        renderKit(<SessionTimeoutDialog {...session} />);
+
+        await advanceAsync(30 * 60_000 - 1);
+        expect(ask).not.toHaveBeenCalled();
+        await advanceAsync(1);
+
+        expect(ask).toHaveBeenCalledTimes(1);
+        const [url, init] = ask.mock.calls[0]!;
+        expect(url).toBe('/session/keepalive');
+        expect(init).toMatchObject({
+            method: 'POST',
+            headers: { 'X-Dorodi-Poll': '1' },
+            body: JSON.stringify({ user: 'u1' }),
+        });
+        expect(over).toHaveBeenCalledTimes(1);
+        expect(
+            screen.getByRole('heading', { name: 'You were signed out' }),
+        ).toBeInTheDocument();
+        await advanceAsync(60 * 60_000);
+        expect(ask).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        ['the sign-in page', () => Promise.resolve(new Response('<html>'))],
+        [
+            'an old token',
+            () => Promise.resolve(new Response('{}', { status: 419 })),
+        ],
+        ['no line', () => Promise.reject(new TypeError('no line'))],
+    ])('%s as the answer is the end', async (_name, answer) => {
+        ask.mockImplementation(answer);
+        renderKit(<SessionTimeoutDialog {...session} />);
+
+        await advanceAsync(30 * 60_000);
+        expect(over).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes on with the seconds the server still has, because another tab was used', async () => {
+        answers(10 * 60);
+        renderKit(<SessionTimeoutDialog {...session} />);
+
+        await advanceAsync(30 * 60_000);
+        expect(over).not.toHaveBeenCalled();
+        expect(screen.queryByRole('dialog')).toBeNull();
+
+        await advanceAsync(8 * 60_000);
+        expect(screen.getByRole('dialog')).toHaveTextContent(
+            'Your session ends in 2 minutes',
+        );
+        answers(0);
+        await advanceAsync(2 * 60_000);
+        expect(over).toHaveBeenCalledTimes(1);
+    });
+
+    it('a film on its way holds a page that nobody touches for an hour, then the warning and the end come', async () => {
+        answers(0);
+        renderKit(<SessionTimeoutDialog {...session} />);
+        const piece = setInterval(() => workWithoutVisit().taken(), 60_000);
+
+        // The last piece that counted was in minute 59.
+        await advanceAsync((59 + 28) * 60_000 - 1000);
+        expect(screen.queryByRole('dialog')).toBeNull();
+        await advanceAsync(1000);
+        expect(screen.getByRole('dialog')).toHaveTextContent('Your session');
+        await advanceAsync(2 * 60_000);
+        clearInterval(piece);
+        expect(over).toHaveBeenCalledTimes(1);
+    });
+
+    it('one press on "Stay signed in" is a touch: the film holds the page again', async () => {
+        renderKit(<SessionTimeoutDialog {...session} />);
+        const piece = setInterval(() => workWithoutVisit().taken(), 60_000);
+
+        await advanceAsync(88 * 60_000);
+        const stay = screen.getByRole('button', { name: 'Stay signed in' });
+        fireEvent.pointerDown(stay);
+        fireEvent.click(stay);
+        expect(post.mock.calls[0]?.[0]).toBe('/session/keepalive');
+        // The visit keeps the page as it is, and with it the film on its way.
+        expect(post.mock.calls[0]?.[2]).toMatchObject({ preserveState: true });
+
+        await advanceAsync(80 * 60_000);
+        clearInterval(piece);
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(ask).not.toHaveBeenCalled();
     });
 });
 
