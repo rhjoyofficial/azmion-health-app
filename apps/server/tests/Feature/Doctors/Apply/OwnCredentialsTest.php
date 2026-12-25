@@ -70,6 +70,16 @@ it('keeps the accepted document while its renewal waits', function (): void {
         ->and(StoredFile::query()->whereNull('deleted_at')->whereNotNull('uploaded_by')->count())->toBe(1);
 });
 
+it('takes the same file as a document of its own beside a renewal that waits', function (): void {
+    $old = ApplyFixtures::paper($this->doctor, 'other', 'verified');
+    ($this->send)(['type' => 'other', 'replaces_id' => $old->id])->assertStatus(303);
+    ($this->send)(['type' => 'other'])->assertStatus(303);
+
+    expect(ApplyFixtures::errors())->toBe([])
+        ->and(DoctorCredential::query()->where('status', 'pending')->where('replaces_id', $old->id)->count())->toBe(1)
+        ->and(DoctorCredential::query()->where('status', 'pending')->whereNull('replaces_id')->count())->toBe(1);
+});
+
 it('renews only an own accepted document of the same type', function (): void {
     $waiting = ApplyFixtures::paper($this->doctor, 'bmdc_registration', 'pending');
     $degree = ApplyFixtures::paper($this->doctor, 'degree_certificate', 'verified');

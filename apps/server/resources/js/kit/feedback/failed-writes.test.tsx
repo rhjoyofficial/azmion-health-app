@@ -10,6 +10,7 @@ import { useLimitToast } from '@/hooks/use-limit-toast';
 import { AccountPage, usePlainRun } from '@/kit/accounts/account-page';
 import { Button } from '@/kit/actions/button';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
+import { caregiverLinkProps, inviteAdultProps } from '@/kit/test/account-pages';
 import { signedIn, stepUp } from '@/kit/test/accounts';
 import {
     noAnswer,
@@ -18,6 +19,12 @@ import {
     useFakeNetwork,
 } from '@/kit/test/dead-line';
 import { renderKit } from '@/kit/test/render';
+import { vaultPageStates } from '@/kit/test/vault-pages';
+import AddDependant from '@/pages/patient/account/add-dependant';
+import CaregiverLink from '@/pages/patient/account/caregiver-link';
+import InviteAdult from '@/pages/patient/account/invite-adult';
+import VaultShareNew from '@/pages/patient/vault/share-new';
+import type { AddDependantPageProps } from '@/types/accounts-pages';
 
 // The setup file replaces the router by mocks; this file needs the real one.
 vi.mock('@inertiajs/react', async (importOriginal) => {
@@ -28,6 +35,24 @@ vi.mock('@inertiajs/react', async (importOriginal) => {
 });
 
 const UNKNOWN = 'We do not know yet whether this went through';
+const shareNew = vaultPageStates['patient/vault/share-new'].full.props;
+const dependant: AddDependantPageProps = {
+    group: null,
+    ownAccountAge: 18,
+    areas: { districts: [], upazilas: [] },
+    languages: ['bn', 'en'],
+    documents: [],
+    declaration: {
+        key: 'dependant_permission',
+        version: 1,
+        locale: 'en',
+        required: true,
+        title: 'Permission to manage care',
+        body: ['The adult agrees.'],
+        isDraft: false,
+    },
+    actions: { submit: '/app/family/dependants', back: '/app/family' },
+};
 const network = useFakeNetwork();
 const said = vi.fn();
 const press = (name: string) =>
@@ -160,7 +185,10 @@ describe('the words stay', () => {
         await show(false);
         await press('Go');
 
-        expect(await screen.findByText(UNKNOWN)).toBeInTheDocument();
+        // Not the words of a broken line: the server did answer.
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+            `${UNKNOWN}Something went wrong on our side.`,
+        );
     });
 });
 
@@ -171,6 +199,22 @@ describe('the words go', () => {
         await press('Show what is saved now');
 
         await waitFor(() => expect(words()).not.toBeInTheDocument());
+    });
+
+    // A list filter (kit/data/use-list.ts) is no page the person went on to: the look after it is the look.
+    it('at the first look, also when a list filter had cut off the write', async () => {
+        network.reply = (path, method) =>
+            path === '/write' ? never() : pageAnswer()(path, method);
+        await show(false);
+        await press('Go');
+        act(() => router.get('/start', { q: 'a' }, { only: ['rows'] }));
+        expect(await screen.findByText(UNKNOWN)).toBeInTheDocument();
+        await rest();
+        expect(words()).toBeInTheDocument();
+
+        await press('Go back and look');
+        await rest();
+        expect(words()).not.toBeInTheDocument();
     });
 
     it('when the next try is refused in words of its own', async () => {
@@ -197,6 +241,40 @@ describe('a window', () => {
         );
         expect(await within(dialog).findByText(UNKNOWN)).toBeInTheDocument();
         expect(screen.getAllByText(UNKNOWN)).toHaveLength(1);
+    });
+});
+
+// What these pages make stands on another page: their own form could not show it.
+describe('the look of a page that is only a form', () => {
+    it.each([
+        [
+            'share a paper',
+            <VaultShareNew key="1" {...shareNew} />,
+            shareNew.backUrl,
+        ],
+        [
+            'invite an adult',
+            <InviteAdult key="2" {...inviteAdultProps} />,
+            inviteAdultProps.actions.back,
+        ],
+        [
+            'add a dependant',
+            <AddDependant key="3" {...dependant} />,
+            dependant.actions.back,
+        ],
+        [
+            'invite a caregiver',
+            <CaregiverLink key="4" {...caregiverLinkProps} />,
+            caregiverLinkProps.actions.back,
+        ],
+    ])('leads to the list: %s', async (_name, page, list) => {
+        renderKit(page);
+        act(() => router.post('/write'));
+        await screen.findByText(UNKNOWN);
+        network.reply = pageAnswer();
+        await press('Show what is saved now');
+
+        await waitFor(() => expect(network.sent.at(-1)).toBe(`get ${list}`));
     });
 });
 

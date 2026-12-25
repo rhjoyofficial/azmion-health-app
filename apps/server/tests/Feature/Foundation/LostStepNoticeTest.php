@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Core\Settings\SettingsService;
 use App\Modules\Foundation\Models\DeviceSession;
+use Illuminate\Contracts\Encryption\Encrypter;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
@@ -100,6 +102,21 @@ it('does not say it when nothing was lost', function (Closure $end, ?string $not
 
 it('says nothing of a lost step to a guest who wanted to sign out', function (): void {
     lostStepFollow(lostStepSend('/app', '/sign-out'))->assertJsonPath('props.notice', null);
+});
+
+it('says nothing of a lost step to a guest who signs out on a page that was open too long', function (): void {
+    // Laravel does not ask for the token in tests, so this one asks, as it does for a browser.
+    app()->instance(PreventRequestForgery::class, new class(app(), app(Encrypter::class)) extends PreventRequestForgery
+    {
+        protected function runningUnitTests(): bool
+        {
+            return false;
+        }
+    });
+
+    lostStepFollow(lostStepSend('/app', '/sign-out')->assertStatus(303)->assertRedirect('/app')->assertSessionMissing('errors'))
+        ->assertJsonPath('component', 'patient/auth/sign-in')
+        ->assertJsonPath('props.notice', null);
 });
 
 it('leaves the notice on a page that needs no sign-in to the toast', function (): void {
