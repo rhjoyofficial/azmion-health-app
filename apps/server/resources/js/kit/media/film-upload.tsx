@@ -17,6 +17,9 @@ import type {
 import { FilmStopped, filmExtension, sendFilm } from './send-film';
 import type { FilmPromises, FilmStep, FilmThere } from './send-film';
 
+/** A promise belongs to one upload: after these answers of the server a company film needs the ticks again. */
+const ASKS_AGAIN = ['upload_ended', 'promises_missing', 'wording_changed'];
+
 const ACCEPT = ['video/mp4', 'video/quicktime', '.mp4', '.mov'];
 
 export type FilmUploadProps = {
@@ -25,6 +28,8 @@ export type FilmUploadProps = {
     film: FilmStatus;
     /** A company film: the three promises come before the first byte. */
     promises?: FilmPromises;
+    /** Only with `promises`: the server wants them anew. Empty the ticks and load the page again, for the words of today. */
+    onPromisesNeeded?: () => void;
     /** The server has the whole film: visit the page again. */
     onWhole: () => void;
 };
@@ -40,6 +45,7 @@ export function FilmUpload({
     limits,
     film,
     promises,
+    onPromisesNeeded,
     onWhole,
 }: FilmUploadProps) {
     const { t, digits } = useI18n();
@@ -47,6 +53,7 @@ export function FilmUpload({
     const [shown, setShown] = useState<Shown>({ kind: 'idle' });
     // What this page knows is newer than what it was opened with.
     const [there, setThere] = useState<FilmThere | null>(film.uploaded);
+    const [asksAgain, setAsksAgain] = useState(false);
     const running = useRef<AbortController | null>(null);
     const isRunning = shown.kind === 'running';
 
@@ -55,14 +62,15 @@ export function FilmUpload({
 
     const words = (stop: FilmStopped): string => {
         const own: Record<string, string> = {
-            signed_out: 'videos_common.upload.signed_out',
-            server: 'videos_common.problem.storage_low',
-            unreadable: 'videos_common.fail.damaged',
+            signed_out: t('videos_common.upload.signed_out'),
+            server: t('videos_common.problem.storage_low'),
+            unreadable: t('videos_common.fail.damaged'),
         };
 
         return (
             stop.words ??
-            t(own[stop.code] ?? `videos_common.problem.${stop.code}`)
+            own[stop.code] ??
+            t(`videos_common.problem.${stop.code}`)
         );
     };
 
@@ -102,6 +110,7 @@ export function FilmUpload({
                 onStep: (step) => setShown({ kind: 'running', file, step }),
                 onThere: setThere,
             });
+            setAsksAgain(false);
             setShown({ kind: 'whole', file });
             onWhole();
         } catch (error) {
@@ -117,18 +126,26 @@ export function FilmUpload({
             if (stop.code === 'upload_ended') {
                 setThere(null);
             }
+            const isForPromises =
+                promises !== undefined && ASKS_AGAIN.includes(stop.code);
             setShown({
                 kind: 'stopped',
                 file,
                 message: words(stop),
-                canRetry: stop.canRetry,
+                canRetry: stop.canRetry || isForPromises,
             });
+
+            if (isForPromises) {
+                setAsksAgain(true);
+                onPromisesNeeded?.();
+            }
         }
     };
 
+    // Pieces that are there prove that it is the film that was promised, until the server asks again.
     const isPromised =
         promises === undefined ||
-        there !== null ||
+        (there !== null && there.bytes > 0 && !asksAgain) ||
         Object.values(promises.given).every(Boolean);
     const hint = isPromised
         ? t('videos_common.upload.hint', {
@@ -140,7 +157,7 @@ export function FilmUpload({
     return (
         <div className="flex flex-col gap-2">
             <FileUploadView
-                state={card(shown, there)}
+                state={card(shown, there, isPromised)}
                 label={t(
                     there === null
                         ? 'videos_common.upload.choose'
@@ -169,7 +186,17 @@ export function FilmUpload({
                 role="status"
                 className="max-w-sm text-caption-regular text-text-secondary empty:hidden"
             >
-                {isRunning ? t(note(shown.step)) : null}
+                {isRunning
+                    ? t(
+                          shown.step.kind === 'waiting'
+                              ? shown.step.why === 'line'
+                                  ? 'videos_common.upload.no_line'
+                                  : 'videos_common.problem.storage_low_waits'
+                              : shown.step.kind === 'checking'
+                                ? 'videos_common.upload.checking'
+                                : 'videos_common.upload.keep_open',
+                      )
+                    : null}
             </p>
             {!isRunning && shown.kind !== 'whole' && there !== null ? (
                 <p className="max-w-sm text-caption-regular text-text-secondary">
@@ -184,7 +211,11 @@ export function FilmUpload({
     );
 }
 
-function card(shown: Shown, there: FilmThere | null): FileUploadState {
+function card(
+    shown: Shown,
+    there: FilmThere | null,
+    isPromised: boolean,
+): FileUploadState {
     switch (shown.kind) {
         case 'idle':
             return { kind: 'idle' };
@@ -211,21 +242,9 @@ function card(shown: Shown, there: FilmThere | null): FileUploadState {
                 kind: 'error',
                 fileName: shown.file.name,
                 message: shown.message,
-                canRetry: shown.canRetry,
+                canRetry: shown.canRetry && isPromised,
             };
     }
-}
-
-function note(step: FilmStep): string {
-    if (step.kind === 'waiting') {
-        return step.why === 'line'
-            ? 'videos_common.upload.no_line'
-            : 'videos_common.problem.storage_low_waits';
-    }
-
-    return step.kind === 'checking'
-        ? 'videos_common.upload.checking'
-        : 'videos_common.upload.keep_open';
 }
 
 /** While a film is on its way: the browser asks before the page is closed, and the phone does not go dark. */
