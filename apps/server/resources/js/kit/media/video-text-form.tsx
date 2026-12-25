@@ -1,7 +1,7 @@
 // The words of a health video (plan-WP-23, 23a): title, description, topic, language, and whether somebody speaks. Doctors and
 // staff have the same form; what differs comes in as a prop. The server checks everything again.
 import { usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { ChangedElsewhere, useVersionedForm } from '@/kit/data/versioned-form';
 import type { VersionedForm } from '@/kit/data/versioned-form';
@@ -212,6 +212,7 @@ export function NewVideoSheet({
     const { t } = useI18n();
     const { number } = useFormat();
     const { url } = usePage();
+    const formId = useId();
     const { send, busy, errors, setErrors } = useVideoSend();
     const problems = useProblems();
     const [text, setText] = useState<VideoText>({
@@ -232,8 +233,24 @@ export function NewVideoSheet({
             }}
             title={title}
             description={description}
+            // The button stays in view while the form scrolls on a phone.
+            footer={
+                <div className="flex flex-wrap gap-3">
+                    <Button type="submit" form={formId} loading={busy !== null}>
+                        {t('videos_common.form.create')}
+                    </Button>
+                    <Button
+                        variant="ghost"
+                        disabled={busy !== null}
+                        onClick={onClose}
+                    >
+                        {t('common.actions.cancel')}
+                    </Button>
+                </div>
+            }
         >
             <form
+                id={formId}
                 noValidate
                 className="flex flex-col gap-4 px-4 pb-2"
                 onSubmit={(event) => {
@@ -271,13 +288,6 @@ export function NewVideoSheet({
                         minutes: number(create.limits.maxMinutes),
                     })}
                 </p>
-                <Button
-                    type="submit"
-                    loading={busy !== null}
-                    className="self-start"
-                >
-                    {t('videos_common.form.create')}
-                </Button>
             </form>
         </Sheet>
     );
@@ -414,7 +424,7 @@ function VideoTextShown({
             t(`videos_common.form.in.${text.language}`),
         ],
         [
-            t('videos_common.form.subtitles'),
+            t('videos_common.form.sound'),
             t(
                 text.hasSpeech
                     ? 'videos_common.form.speech'

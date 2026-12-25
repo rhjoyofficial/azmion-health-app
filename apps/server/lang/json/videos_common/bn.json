@@ -93,6 +93,7 @@
     "videos_common.form.language": "ভিডিওর ভাষা",
     "videos_common.form.speech": "ভিডিওতে কেউ কথা বলেন",
     "videos_common.form.speech_hint": "তাহলে সবার জন্য খোলা ওয়েবসাইটে দেওয়ার আগে সাবটাইটেল লাগবে।",
+    "videos_common.form.sound": "কথা",
     "videos_common.form.speech_none": "ভিডিওতে কেউ কথা বলেন না",
     "videos_common.form.save": "লেখা সেভ করুন",
     "videos_common.form.save_reopen": "সেভ করে আবার খুলুন",

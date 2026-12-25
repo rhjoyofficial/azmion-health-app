@@ -93,6 +93,7 @@
     "videos_common.form.language": "Language of the film",
     "videos_common.form.speech": "Somebody speaks in the film",
     "videos_common.form.speech_hint": "Then it needs subtitles before it can stand on the public website.",
+    "videos_common.form.sound": "Speech",
     "videos_common.form.speech_none": "Nobody speaks in the film",
     "videos_common.form.save": "Save the text",
     "videos_common.form.save_reopen": "Save and open it again",

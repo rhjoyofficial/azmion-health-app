@@ -131,7 +131,11 @@ export default function MyVideos({
                     ]}
                     empty={{
                         title: t('console_videos.empty.title'),
-                        message: t('console_videos.empty.message'),
+                        // Nobody is asked to film while no video can be made.
+                        message:
+                            create === null
+                                ? undefined
+                                : t('console_videos.empty.message'),
                     }}
                 />
             </div>
