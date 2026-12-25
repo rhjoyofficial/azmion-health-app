@@ -4,6 +4,7 @@ import { router } from '@inertiajs/react';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { toast } from '@/kit/feedback/toast';
 import { LOOKS, applyTheme, lookName, setAdminPage } from '@/kit/test/admin';
 import { like, w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
@@ -16,6 +17,8 @@ import { called, masked, officeList, toCall } from './samples';
 const get = vi.mocked(router.get);
 // oxlint-disable-next-line typescript/unbound-method
 const post = vi.mocked(router.post);
+// oxlint-disable-next-line typescript/unbound-method
+const on = vi.mocked(router.on);
 
 const CALLS = '/admin/bookings?filter[doctor_out]=1';
 
@@ -284,4 +287,17 @@ describe('AD-15, the day', () => {
             expect(screen.queryByRole('searchbox')).toBeNull();
         },
     );
+});
+
+it('says in words that the line was dead, and the button can be pressed again', () => {
+    const error = vi.spyOn(toast, 'error').mockReturnValue('id');
+    renderKit(<OfficeBookings {...officeList([toCall])} />);
+    const heard = on.mock.calls.find(
+        ([name]) => String(name) === 'networkError',
+    )?.[1] as unknown as (event: unknown) => void;
+    const preventDefault = vi.fn();
+    heard({ preventDefault });
+
+    expect(error).toHaveBeenCalledWith(w('en', 'booking_office.line_dead'));
+    expect(preventDefault).toHaveBeenCalled();
 });
