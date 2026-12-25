@@ -12,6 +12,9 @@ vi.mock('./ui-kit/sections/feedback', () => ({ default: () => null }));
 vi.mock('./ui-kit/sections/data', () => ({ default: () => null }));
 vi.mock('./ui-kit/sections/navigation', () => ({ default: () => null }));
 vi.mock('./ui-kit/sections/schedule', () => ({ default: () => null }));
+vi.mock('./ui-kit/sections/booking-find', () => ({
+    default: () => <p>before a booking</p>,
+}));
 vi.mock('./ui-kit/sections/booking-steps', () => ({
     default: () => <p>the steps</p>,
 }));
@@ -87,14 +90,15 @@ describe('gallery toolbar', () => {
 });
 
 describe('gallery sections', () => {
-    it('shows the steps of a booking under their own heading', () => {
+    it.each([
+        ['Before a booking', 'before a booking'],
+        ['The steps of a booking', 'the steps'],
+    ])('shows "%s" under its own heading', (name, shown) => {
         setPageProps({ prefs: prefs(), switches: noSwitches });
         renderKit(<UiKit switches={noSwitches} />);
 
-        const section = screen.getByRole('region', {
-            name: 'The steps of a booking',
-        });
-        expect(within(section).getByText('the steps')).toBeVisible();
+        const section = screen.getByRole('region', { name });
+        expect(within(section).getByText(shown)).toBeVisible();
     });
 });
 

@@ -280,6 +280,7 @@ describe('what the reading rests on', () => {
 // listed with the file its keys are written in: the same file, a file the page has in hand, or the server.
 const SAME_FILE: Record<string, string[]> = {
     'kit/accounts/consent-row.tsx': ['word'],
+    'kit/accounts/scope-picker.tsx': ['scopeKey(scope, shared)'],
     'kit/admin/staff-invite-form.tsx': ['pair'],
     'kit/auth/code-step.tsx': [
         'key',
@@ -347,6 +348,10 @@ const OTHER_FILE: Record<
     'pages/admin/staff/show.tsx': {
         keys: ['problem'],
         from: ['kit/admin/staff-invite-form.tsx'],
+    },
+    'pages/patient/account/sharing.tsx': {
+        keys: ['scopeKey(scope)', 'scopeKey(scope, true)'],
+        from: ['kit/accounts/scope-picker.tsx'],
     },
 };
 

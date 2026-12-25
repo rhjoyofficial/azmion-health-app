@@ -129,7 +129,7 @@ describe('choosing', () => {
             expect.arrayContaining(['day', 'days', 'times', 'bookUrl']),
         );
         act(() => {
-            void options?.onSuccess?.({ props: {} } as never);
+            options?.onSuccess?.({ props: {} } as never);
             options?.onFinish?.({} as never);
         });
         expect(book()).toBeDisabled();
