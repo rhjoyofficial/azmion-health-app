@@ -344,12 +344,8 @@ describe('profile page', () => {
     });
 
     it('shows the whole NID only after "Show", from the URL of the props', async () => {
-        const fetchMock = vi.fn<(url: string) => Promise<unknown>>(
-            async () => ({
-                ok: true,
-                status: 200,
-                json: async () => ({ nid: '1234567894321' }),
-            }),
+        const fetchMock = vi.fn<(url: string) => Promise<unknown>>(async () =>
+            Response.json({ nid: '1234567894321' }),
         );
         vi.stubGlobal('fetch', fetchMock);
 

@@ -9,6 +9,7 @@ import laravel from 'laravel-vite-plugin';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 import { playwright } from 'vite-plus/test/browser-playwright';
 import { browserCommands } from './resources/js/kit/test/browser-commands';
+import { answersOfOurServer } from './resources/js/kit/test/browser-server';
 
 // WAYFINDER_COMMAND (environment, or the git-ignored apps/server/.env) overrides how Wayfinder
 // calls artisan. A second worktree sets it, because the running `app` container mounts the MAIN
@@ -129,7 +130,7 @@ export default defineConfig({
             },
             {
                 extends: true,
-                plugins: [tailwindcss()],
+                plugins: [tailwindcss(), answersOfOurServer()],
                 // Pre-bundle every package the browser tests import before the first test runs: a
                 // package found late re-bundles and breaks the files already loading (fresh CI).
                 optimizeDeps: {
