@@ -16,7 +16,7 @@ import { playServer } from '@/kit/test/played-server';
 import type { PlayedAnswer } from '@/kit/test/played-server';
 // Loaded by app.tsx: this alone must start it.
 import '@/kit/theme/kit-root';
-import { SIGN_IN_PAGES, noteAnswer } from './forget-history';
+import { SIGN_IN_PAGES, noteAnswer, noteRedirect } from './forget-history';
 
 // The whole client is the real one here.
 vi.unmock('@inertiajs/react');
@@ -191,10 +191,24 @@ describe('an answer to a plain request', () => {
             false,
         ] as const,
     ])('%s', (_what, answer, forgets) => {
-        noteAnswer(answer);
+        expect(noteAnswer(answer)).toBe(forgets);
 
         expect(readable()).toBe(!forgets);
         expect(answer.bodyUsed).toBe(false);
+    });
+});
+
+describe('an address that sends on only when the login is over', () => {
+    it.each([
+        ['opaqueredirect', true],
+        ['basic', false],
+    ])('an answer of the type %s says so: %s', (type, forgets) => {
+        const answer = new Response(null);
+
+        Object.defineProperty(answer, 'type', { value: type });
+
+        expect(noteRedirect(answer)).toBe(forgets);
+        expect(readable()).toBe(!forgets);
     });
 });
 

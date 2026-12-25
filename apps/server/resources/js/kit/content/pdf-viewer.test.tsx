@@ -64,7 +64,7 @@ const zooms = () =>
 const opened = () => screen.findByRole('img', { name: /Medical degree/ });
 
 describe('opening', () => {
-    it('asks the address once, with the sign-in, no cache and no redirect, and gives the bytes to the engine', async () => {
+    it('asks the address once, with the sign-in, no cache and no redirect followed, and gives the bytes to the engine', async () => {
         renderKit(<PdfViewer {...props} />);
         await opened();
 
@@ -74,7 +74,7 @@ describe('opening', () => {
         expect(options).toMatchObject({
             credentials: 'same-origin',
             cache: 'no-store',
-            redirect: 'error',
+            redirect: 'manual',
             referrerPolicy: 'no-referrer',
         });
         const [bytes, limits] = engine.openPdf.mock.calls[0]! as [
