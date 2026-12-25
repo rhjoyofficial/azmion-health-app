@@ -5,6 +5,8 @@
 // URL arrives as a page prop).
 import { searchHeaders } from '@/kit/data/list-search';
 
+import { noteAnswer } from '@/lib/forget-history';
+
 export type JsonFailure = {
     ok: false;
     status: number;
@@ -94,6 +96,8 @@ export async function requestJson<T>(
     } catch {
         return { ok: false, status: 0, errors: {}, code: null, message: null };
     }
+
+    noteAnswer(response);
 
     let json: unknown = null;
 
