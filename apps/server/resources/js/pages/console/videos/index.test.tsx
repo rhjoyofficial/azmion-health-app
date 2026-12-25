@@ -4,7 +4,14 @@ import { router } from '@inertiajs/react';
 import type { VisitOptions } from '@inertiajs/core';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import {
+    afterEach,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vite-plus/test';
 import { LOOKS, applyTheme, lookName } from '@/kit/test/admin';
 import { like, w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
@@ -29,6 +36,23 @@ const none = {
     meta: { limit: 20, has_more: false, next_cursor: null },
     links: { next: null },
 };
+
+/** As on a phone: the table draws its rows as cards. */
+const onPhone = () =>
+    vi.stubGlobal(
+        'matchMedia',
+        (query: string) =>
+            ({
+                matches: query.includes('max-width'),
+                media: query,
+                addEventListener: () => undefined,
+                removeEventListener: () => undefined,
+            }) as unknown as MediaQueryList,
+    );
+
+afterEach(() => {
+    vi.unstubAllGlobals();
+});
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -83,6 +107,39 @@ it('has a filter for the state and no search: a title never goes into the addres
 
     expect(within(filter).getAllByRole('option')).toHaveLength(9);
     expect(screen.queryByRole('searchbox')).toBeNull();
+});
+
+describe('the views of a video that was never published', () => {
+    it('in the table: a mark, and "not published yet" for whoever listens', () => {
+        renderKit(<MyVideos {...myVideos()} />);
+        const [first, last] = [
+            screen.getAllByRole('row')[1]!,
+            screen.getAllByRole('row').at(-1)!,
+        ];
+
+        expect(
+            within(first).getByRole('cell', {
+                name: word('videos_common.form.views_none'),
+            }),
+        ).toBeInTheDocument();
+        expect(
+            within(last).queryByText(word('videos_common.form.views_none')),
+        ).toBeNull();
+        expect(within(last).getByRole('cell', { name: '412' })).toBeVisible();
+    });
+
+    it('on a phone: no line at all', () => {
+        onPhone();
+        renderKit(<MyVideos {...myVideos()} />);
+        const cards = within(screen.getByRole('main'))
+            .getAllByRole('listitem')
+            .filter((card) => card.querySelector('dl') !== null);
+        const views = word('console_videos.column.views');
+
+        expect(within(cards[0]!).queryByText(views)).toBeNull();
+        expect(within(cards.at(-1)!).getByText(views)).toBeInTheDocument();
+        expect(within(cards.at(-1)!).getByText('412')).toBeInTheDocument();
+    });
 });
 
 it('says what to do when there is no video yet', () => {
