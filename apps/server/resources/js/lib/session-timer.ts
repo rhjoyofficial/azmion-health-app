@@ -23,8 +23,8 @@ export type SessionTimerOptions = {
 };
 
 export type SessionTimer = {
-    /** Starts (or restarts) the clock from now. */
-    start: () => void;
+    /** Starts (or restarts) the clock from now, also after the end; with the seconds the server still has, when it said them. */
+    start: (seconds?: number) => void;
     /** Activity: the full idle time starts again, the warning closes. Ignored once expired. */
     reset: () => void;
     /** Stops every timer (unmount). */
@@ -88,8 +88,10 @@ export function createSessionTimer(options: SessionTimerOptions): SessionTimer {
         timer = setTimeout(schedule, left - warnMs);
     };
 
-    const start = () => {
-        deadline = now() + idleMs;
+    const start = (seconds?: number) => {
+        deadline =
+            now() +
+            (seconds === undefined ? idleMs : Math.min(seconds * 1000, idleMs));
         phase = 'idle';
         schedule();
     };

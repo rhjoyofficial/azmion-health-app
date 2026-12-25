@@ -39,6 +39,19 @@ final class IdleLimits implements SessionTimeouts
         return $limits === [] ? $this->settings->int('sessions.staff_idle_minutes') : min($limits);
     }
 
+    /** Seconds until IdleTimeout ends this session, when nothing more happens; 0 without a session that counts. */
+    public function secondsLeft(Request $request, int $now): int
+    {
+        $user = $request->user();
+        $surface = Surface::tryFrom((string) $request->session()->get(SignInFlow::SESSION_SURFACE));
+        $last = $request->session()->get(SignInFlow::SESSION_LAST_ACTIVITY);
+        if (! $user instanceof User || $surface === null || ! is_int($last)) {
+            return 0;
+        }
+
+        return max(0, $last + $this->minutes($user, $surface) * 60 - $now);
+    }
+
     public function for(Request $request): ?array
     {
         $user = $request->user();

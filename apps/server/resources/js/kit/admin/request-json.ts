@@ -51,15 +51,18 @@ export async function requestJson<T>(
         method = 'POST',
         body,
         signal,
+        headers: more = {},
     }: {
         method?: Method;
         body?: Record<string, unknown> | FormData;
         signal?: AbortSignal;
+        headers?: Record<string, string>;
     } = {},
 ): Promise<JsonResult<T>> {
     const headers: Record<string, string> = {
         Accept: 'application/json',
         'X-Requested-With': 'XMLHttpRequest',
+        ...more,
     };
     const token = xsrfToken();
 

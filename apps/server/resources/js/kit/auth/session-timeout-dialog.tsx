@@ -2,8 +2,8 @@
 // pages that carries it. The server ends an idle session after the admin's minutes; the dialog
 // warns 120 seconds before, and only its "Stay signed in" button calls the keepalive URL (a
 // navigation or a form POST also counts as activity, so they restart the clock). When the time is
-// up it says so and offers to sign in again; the server has already ended the session. The frame
-// also shows the one-time "set up your authenticator again" banner after a recovery-code sign-in.
+// up it says so, offers to sign in again and asks the server, which ends the session with that
+// question, or says how long it still runs because another tab was used. The frame also shows the one-time "set up your authenticator again" banner after a recovery-code sign-in.
 import { router, usePage } from '@inertiajs/react';
 import {
     BadgeCheck,
@@ -28,10 +28,28 @@ import {
     ConsoleLayout,
     PatientWebLayout,
 } from '@/kit/layouts/work-area-layouts';
+import { requestJson } from '@/kit/admin/request-json';
+import { ACTIVITY_EVENT, SIGNED_OUT_EVENT } from '@/lib/page-activity';
 import { createSessionTimer } from '@/lib/session-timer';
 import type { SessionTimer, SessionTimerPhase } from '@/lib/session-timer';
 import type { AuthSurface, SessionTimeoutProps } from '@/types/auth-pages';
 import { RecoveryCodeBanner } from './recovery-code-banner';
+
+const ASK_MS = 15_000;
+
+/**
+ * How long the server keeps the session of this person; 0 = it is over. The question is no activity (`X-Dorodi-Poll`), and a
+ * session whose time is up ends with it: the answer is then the sign-in page. No answer counts as the end too.
+ */
+async function secondsLeftThere(url: string, user: string | null) {
+    const result = await requestJson<{ secondsLeft?: number } | null>(url, {
+        body: { user },
+        headers: { 'X-Dorodi-Poll': '1' },
+        signal: AbortSignal.timeout(ASK_MS),
+    });
+
+    return result.ok ? (result.data?.secondsLeft ?? 0) : 0;
+}
 
 export function SessionTimeoutDialog({
     idleMinutes,
@@ -43,8 +61,25 @@ export function SessionTimeoutDialog({
     const [phase, setPhase] = useState<SessionTimerPhase>('idle');
     const [left, setLeft] = useState<number>(warnBeforeSeconds);
     const timer = useRef<SessionTimer | null>(null);
+    const shared = usePage().props as unknown as SharedSignedIn;
+    const user = shared.auth?.user?.id ?? null;
 
     useEffect(() => {
+        let isGone = false;
+        const askServer = async () => {
+            const seconds = await secondsLeftThere(keepaliveUrl, user);
+
+            if (isGone) {
+                return;
+            }
+
+            if (seconds > 0) {
+                clock.start(seconds);
+                setPhase(clock.phase());
+            } else {
+                window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+            }
+        };
         const clock = createSessionTimer({
             idleMinutes,
             warnBeforeSeconds,
@@ -53,7 +88,10 @@ export function SessionTimeoutDialog({
                 setPhase('warning');
             },
             onTick: setLeft,
-            onExpire: () => setPhase('expired'),
+            onExpire: () => {
+                setPhase('expired');
+                void askServer();
+            },
         });
         timer.current = clock;
         clock.start();
@@ -64,17 +102,17 @@ export function SessionTimeoutDialog({
             setPhase(clock.phase());
         };
         const stop = router.on('navigate', active);
-        // A page that works without a visit says so itself, after an answer of the server: each piece of a film counts there as
-        // activity (IdleTimeout::counts), and this clock must not end before the server's.
-        window.addEventListener('dorodi:activity', active);
+        // Work without a visit says so itself (page-activity.ts), and only what the server counted too.
+        window.addEventListener(ACTIVITY_EVENT, active);
 
         return () => {
+            isGone = true;
             stop();
-            window.removeEventListener('dorodi:activity', active);
+            window.removeEventListener(ACTIVITY_EVENT, active);
             clock.stop();
             timer.current = null;
         };
-    }, [idleMinutes, warnBeforeSeconds]);
+    }, [idleMinutes, warnBeforeSeconds, keepaliveUrl, user]);
 
     const stay = () => {
         timer.current?.reset();
@@ -87,7 +125,7 @@ export function SessionTimeoutDialog({
     };
 
     const signInAgain = () => {
-        // The server ended the session: any visit lands on the sign-in page with its notice.
+        // The server ended the session: any visit lands on the sign-in page.
         router.visit(`${window.location.pathname}${window.location.search}`);
     };
 
@@ -225,7 +263,7 @@ const menus: Record<AuthSurface, NavNode[]> = {
 };
 
 type SharedSignedIn = {
-    auth?: { user?: { name?: string | null } | null } | null;
+    auth?: { user?: { id?: string; name?: string | null } | null } | null;
     /** The timeout data of a signed-in page (SessionTimeoutProps); absent before sign-in. */
     sessionTimeout?: SessionTimeoutProps | null;
 };
