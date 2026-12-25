@@ -1,6 +1,6 @@
 // PA-25: 999 first, the helplines, the hospitals of one place. Nothing that fails takes the numbers away
 // and nobody is kept on the page.
-import { router } from '@inertiajs/react';
+import { http, router } from '@inertiajs/react';
 import type { VisitOptions } from '@inertiajs/core';
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -174,6 +174,44 @@ describe('another place', () => {
         });
         expect(screen.getByText(t('emergency.place_failed'))).toBeVisible();
         expect(screen.getByText('Barguna Hospital')).toBeVisible();
+    });
+
+    it('keeps the numbers when the session has ended, and says that another place needs a sign-in', async () => {
+        answer(200, areas);
+        show();
+        await userEvent.click(
+            screen.getByRole('button', { name: t('emergency.other_place') }),
+        );
+        await userEvent.selectOptions(
+            await screen.findByLabelText(t('emergency.district')),
+            'd1',
+        );
+        await userEvent.selectOptions(
+            screen.getByLabelText(t('emergency.upazila')),
+            'u2',
+        );
+        await userEvent.click(
+            screen.getByRole('button', { name: t('emergency.show') }),
+        );
+        const options = get.mock.calls[0][2]!;
+        const cancel = vi.fn(() => options.onFinish?.({} as never));
+        options.onCancelToken?.({ cancel });
+
+        await act(async () => {
+            await http.processResponse({
+                status: 200,
+                headers: { 'x-inertia': 'true' },
+                data: JSON.stringify({ component: 'patient/auth/sign-in' }),
+            });
+        });
+
+        expect(cancel).toHaveBeenCalledTimes(1);
+        expect(screen.getByText(t('emergency.session_over'))).toBeVisible();
+        expect(screen.queryByText(t('emergency.place_failed'))).toBeNull();
+        expect(screen.getByText('Barguna Hospital')).toBeVisible();
+        expect(
+            screen.getByRole('link', { name: 'Sign in again' }),
+        ).toHaveAttribute('href', '/app/people/p1/emergency');
     });
 
     it('says so when the list of places does not come, and lets the person try again', async () => {
