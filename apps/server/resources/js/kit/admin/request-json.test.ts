@@ -82,6 +82,70 @@ describe('requestJson', () => {
         expect(init.headers).not.toHaveProperty('Content-Type');
     });
 
+    const nothing = { errors: {}, code: null, message: null };
+
+    it.each([
+        ['a page instead of data', '<!doctype html><title>x</title>'],
+        ['half an answer', '{"value":'],
+    ])('a 200 with %s is no success', async (_what, text) => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => new Response(text)),
+        );
+
+        expect(await requestJson('/admin/x')).toEqual({
+            ok: false,
+            status: 200,
+            ...nothing,
+        });
+    });
+
+    it.each([
+        ['204', new Response(null, { status: 204 })],
+        ['200 with an empty body', new Response('')],
+        ['200 that says null', new Response('null')],
+    ])('a %s stays a success without data', async (_what, response) => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => response),
+        );
+
+        expect(await requestJson('/admin/x')).toEqual({
+            ok: true,
+            status: response.status,
+            data: null,
+        });
+    });
+
+    it('a line that dies in the middle of the answer is a network failure', async () => {
+        const body = new ReadableStream({
+            start: (stream) => stream.error(new TypeError('cut')),
+        });
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => new Response(body)),
+        );
+
+        expect(await requestJson('/admin/x')).toEqual({
+            ok: false,
+            status: 0,
+            ...nothing,
+        });
+    });
+
+    it('a refusal without JSON keeps its status', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => new Response('<h1>Broken</h1>', { status: 500 })),
+        );
+
+        expect(await requestJson('/admin/x')).toEqual({
+            ok: false,
+            status: 500,
+            ...nothing,
+        });
+    });
+
     it('a network failure is status 0', async () => {
         vi.stubGlobal(
             'fetch',
