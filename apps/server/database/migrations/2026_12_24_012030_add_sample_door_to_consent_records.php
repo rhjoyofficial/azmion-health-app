@@ -19,7 +19,7 @@ return new class extends Migration
     public function up(): void
     {
         DB::unprepared(<<<'SQL'
-            CREATE FUNCTION consent_records_guard() RETURNS trigger
+            CREATE OR REPLACE FUNCTION consent_records_guard() RETURNS trigger
             LANGUAGE plpgsql AS $$
             BEGIN
                 IF TG_OP = 'DELETE' AND coalesce(current_setting('dorodi.sample_reset', true), '') = 'on' AND OLD.consult_id IS NOT NULL
