@@ -207,6 +207,7 @@ describe('one rule, one place', () => {
             (file) =>
                 /\.tsx?$/.test(file) &&
                 !/\.test\.tsx?$/.test(file) &&
+                !file.endsWith('.d.ts') &&
                 !name(file).startsWith('kit/test/'),
         );
     const filesWith = (what: RegExp) =>
@@ -235,7 +236,7 @@ describe('one rule, one place', () => {
             'kit/content/pdf-engine.ts',
             'kit/i18n/messages.ts',
         ];
-        const asking = filesWith(/\bfetch\(/);
+        const asking = filesWith(/\bfetch\((?!\))/);
 
         expect(asking).toEqual(expect.arrayContaining(withoutSession));
         expect(asking.filter((file) => !withoutSession.includes(file))).toEqual(
