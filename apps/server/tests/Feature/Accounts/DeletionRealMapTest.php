@@ -83,12 +83,22 @@ it('still refuses while a file lies elsewhere that no built part deletes', funct
     // A file that is deleted has left nothing but its row.
     DB::table('files')->where('id', $file)->update(['deleted_at' => now()]);
     expect(realMapAccept($person, $user))->toBeNull();
-})->with(['vault', 'clinical-docs', 'staging']);
+})->with(['recordings', 'clinical-docs', 'staging']);
+
+it('lets a person go whose papers lie in the vault, and takes them along', function (): void {
+    [$user, $person] = PeopleFixtures::patient();
+    $file = ErasureFixtures::file($person, 'vault');
+    expect(realMapAccept($person, $user))->toBeNull();
+
+    ErasureFixtures::run(ErasureFixtures::due($this->clock, $person));
+
+    expect(DB::table('files')->where('id', $file)->value('deleted_at'))->not->toBeNull();
+});
 
 it('refuses for a live file although a copy was taken and deleted too', function (): void {
     [$user, $person] = PeopleFixtures::patient();
     realMapPrunedExport($user, $person);
-    ErasureFixtures::file($person, 'vault');
+    ErasureFixtures::file($person, 'clinical-docs');
 
     expect(realMapAccept($person, $user))->toBe(['erasure_blocked', ['unhandled_files']]);
 });
@@ -110,7 +120,7 @@ it('goes the whole way on the real map: copy taken, limit passed once, erased, a
 it('stops at the end on the real map for a file that came after the accept', function (): void {
     [, $person] = PeopleFixtures::patient();
     $request = ErasureFixtures::due($this->clock, $person);
-    ErasureFixtures::file($person, 'vault');
+    ErasureFixtures::file($person, 'clinical-docs');
 
     ErasureFixtures::run($request);
 
