@@ -195,6 +195,8 @@ describe('another place', () => {
         );
         const options = get.mock.calls[0][2]!;
         const cancel = vi.fn(() => options.onFinish?.({} as never));
+        const forget = vi.mocked(router).clearHistory;
+        forget.mockClear();
         options.onCancelToken?.({ cancel });
 
         await act(async () => {
@@ -206,6 +208,7 @@ describe('another place', () => {
         });
 
         expect(cancel).toHaveBeenCalledTimes(1);
+        expect(forget).toHaveBeenCalledTimes(1);
         expect(screen.getByText(t('emergency.session_over'))).toBeVisible();
         expect(screen.queryByText(t('emergency.place_failed'))).toBeNull();
         expect(screen.getByText('Barguna Hospital')).toBeVisible();
