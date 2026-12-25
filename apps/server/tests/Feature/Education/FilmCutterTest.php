@@ -1,0 +1,171 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Files\FileStore;
+use App\Core\Files\FilmBoxes;
+use App\Core\Files\Models\StoredFile;
+use App\Modules\Education\Models\HealthVideo;
+use App\Modules\Education\Models\HealthVideoRun;
+use App\Modules\Education\Settings\VersionsFitTheFolder;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Queue;
+use Tests\Support\FilmFixtures;
+use Tests\Support\SignUpFixtures;
+use Tests\Support\VideoFixtures;
+
+/*
+ * The real cutter (plan-WP-23 decisions 5 to 9): real films, good ones and hostile ones, through the jobs and the container of
+ * infra/local/film-cutter, into the video and the store. Needs that container and its films, so it runs only through
+ * `pwsh scripts/check-film-cutter.ps1`, which sets FILM_CUTTER_FOLDER and FILM_CUTTER_FILMS (made by test-films.sh).
+ */
+
+pest()->group('cutter');
+
+beforeEach(function (): void {
+    if (getenv('FILM_CUTTER_FOLDER') === false) {
+        $this->markTestSkipped('Needs the film cutter: pwsh scripts/check-film-cutter.ps1');
+    }
+    $this->clock = VideoFixtures::boot();
+    config(['core.films.folder' => getenv('FILM_CUTTER_FOLDER')]);
+    Queue::fake();
+    $this->doctor = VideoFixtures::doctor();
+});
+
+afterEach(fn () => FilmFixtures::removeObjects());
+
+/** Sends the film on its way and looks every half second instead of every minute, until its run has an end. */
+function filmCutterRun(string $name, ?HealthVideo $video = null): HealthVideo
+{
+    $video ??= VideoFixtures::withoutFilm(test()->doctor);
+    $film = (string) file_get_contents(getenv('FILM_CUTTER_FILMS')."/{$name}");
+    $run = FilmFixtures::whole($video, $film, piece: VideoFixtures::PIECE);
+    filmCutterWait($run, fn (): bool => $run->ended_at !== null);
+
+    return $video->refresh();
+}
+
+function filmCutterWait(HealthVideoRun $run, Closure $isSo): void
+{
+    $end = hrtime(true) + 420 * 1_000_000_000;
+    do {
+        // The signs of the cutter carry the real time.
+        test()->clock->set(CarbonImmutable::createFromTimestampUTC((int) exec('date +%s')));
+        FilmFixtures::minute();
+        $run->refresh();
+        if ($isSo()) {
+            return;
+        }
+        usleep(500_000);
+    } while (hrtime(true) < $end);
+    throw new RuntimeException("The run is still {$run->status} after 7 minutes.");
+}
+
+/** The versions as PHP reads them. @return array<string, FilmBoxes> */
+function filmCutterVersions(HealthVideo $video): array
+{
+    $versions = [];
+    foreach ($video->renditions()->get() as $version) {
+        $stream = fopen('php://temp', 'w+b');
+        fwrite($stream, app(FileStore::class)->read(StoredFile::query()->findOrFail($version->file_id)));
+        $versions[$version->kind] = FilmBoxes::read($stream);
+    }
+
+    return $versions;
+}
+
+it('makes two versions and a cover of every film we take', function (string $name, array $standard, array $low, bool $hasSound): void {
+    $video = filmCutterRun($name);
+    expect([$video->status, $video->fail_code])->toBe(['ready', null]);
+
+    $versions = filmCutterVersions($video);
+    expect([$versions['standard']->width, $versions['standard']->height])->toBe($standard)
+        ->and([$versions['low_data']->width, $versions['low_data']->height])->toBe($low)
+        ->and([$versions['standard']->hasSound, $versions['low_data']->hasSound])->toBe([$hasSound, $hasSound])
+        ->and($versions['standard']->keyGapMilliseconds)->toBeLessThanOrEqual(2000)
+        ->and($versions['low_data']->keyGapMilliseconds)->toBeLessThanOrEqual(2000)
+        ->and(FilmFixtures::filesOf($video))->toBe(['low_data' => 1, 'source' => 1, 'standard' => 1, 'video-covers' => 1]);
+})->with([
+    'a good film' => ['good.mp4', [1280, 720], [640, 360], true],
+    'without sound' => ['silent.mp4', [1280, 720], [640, 360], false],
+    'MOV' => ['film.mov', [1280, 720], [640, 360], true],
+    'held upright' => ['upright.mp4', [720, 1280], [360, 640], true],
+    'with MP3 sound' => ['mp3.mp4', [1280, 720], [640, 360], true],
+    'smaller than our versions: never made larger' => ['small.mp4', [426, 240], [426, 240], true],
+    'points that are not square' => ['wide-points.mp4', [1046, 576], [654, 360], true],
+    '4K, HEVC in 10 bit, bright colours, upright' => ['bright.mp4', [720, 1280], [360, 640], false],
+]);
+
+it('stays under the ceiling with films that are hard to make small, with a key picture every two seconds', function (string $name, int $seconds): void {
+    $video = filmCutterRun($name);
+    expect([$video->status, $video->fail_code])->toBe(['ready', null]);
+
+    $versions = filmCutterVersions($video);
+    expect($versions['standard']->bytes)->toBeLessThanOrEqual(VersionsFitTheFolder::ceilingBytes($seconds, 2500))
+        ->and($versions['low_data']->bytes)->toBeLessThanOrEqual(VersionsFitTheFolder::ceilingBytes($seconds, 300))
+        ->and($versions['standard']->keyGapMilliseconds)->toBeLessThanOrEqual(2000)
+        ->and($versions['low_data']->keyGapMilliseconds)->toBeLessThanOrEqual(2000);
+})->with([['hard-25-5.mp4', 5], ['hard-30-5.mp4', 5], ['hard-25-60.mp4', 60], ['hard-30-60.mp4', 60]]);
+
+it('ends three broken films in a row with their reasons, and then makes a good one', function (): void {
+    foreach (['noise.mp4' => 'not_a_film', 'breaks-off.mp4' => 'damaged', 'page.mp4' => 'not_a_film'] as $name => $code) {
+        $video = filmCutterRun($name);
+        expect([$name, $video->status, $video->fail_code])->toBe([$name, 'failed', $code])
+            ->and(FilmFixtures::filesOf($video))->toBe(['source' => 1]);
+    }
+
+    expect(filmCutterRun('good.mp4')->status)->toBe('ready')
+        ->and(HealthVideoRun::query()->max('tries'))->toBe(1);
+});
+
+it('refuses what we do not take, each with its reason', function (string $name, string $code): void {
+    $video = filmCutterRun($name);
+
+    expect([$video->status, $video->fail_code])->toBe(['failed', $code])
+        ->and(FilmFixtures::filesOf($video))->toBe(['source' => 1]);
+})->with([
+    'a film without its index' => ['no-index.mp4', 'damaged'],
+    'a playlist that names one of our files' => ['playlist.mp4', 'not_a_film'],
+    'a list that names one of our files' => ['list.mp4', 'not_a_film'],
+    'another kind of file' => ['web.mp4', 'not_a_film'],
+    'sound only' => ['sound.mp4', 'not_a_film'],
+    'pictures of a kind we do not take' => ['old-pictures.mp4', 'wrong_kind'],
+    'sound of a kind we do not take' => ['odd-sound.mp4', 'wrong_kind'],
+    'under five seconds' => ['short.mp4', 'too_short'],
+    'pictures too large' => ['huge.mp4', 'too_heavy'],
+    'nine tracks' => ['nine-tracks.mp4', 'too_heavy'],
+]);
+
+it('refuses a film that is longer than the setting, before it is cut', function (): void {
+    // At the real time: a change of the time of boot() would not be in force yet when filmCutterWait() goes back to it.
+    $this->clock->set(CarbonImmutable::createFromTimestampUTC((int) exec('date +%s')));
+    SignUpFixtures::setting('videos.max_minutes', 1);
+
+    expect(filmCutterRun('hard-30-60.mp4')->status)->toBe('ready');
+    $video = filmCutterRun('long.mp4');
+    expect([$video->status, $video->fail_code])->toBe(['failed', 'too_long']);
+});
+
+it('stops within seconds when staff give up, and makes the next film', function (): void {
+    $video = VideoFixtures::withoutFilm($this->doctor);
+    $run = FilmFixtures::whole($video, (string) file_get_contents(getenv('FILM_CUTTER_FILMS').'/hard-30-60.mp4'), piece: VideoFixtures::PIECE);
+    filmCutterWait($run, fn (): bool => $run->seconds !== null);
+    VideoFixtures::onAdmin('ML');
+    VideoFixtures::send('POST', "/admin/videos/{$video->id}/run/give-up")->assertStatus(303);
+    $began = hrtime(true);
+
+    expect(filmCutterRun('good.mp4')->status)->toBe('ready')
+        ->and($run->refresh()->fail_code)->toBe('given_up')
+        ->and((hrtime(true) - $began) / 1e9)->toBeLessThan(90.0);
+});
+
+it('leaves nothing of the film before in the folder', function (): void {
+    filmCutterRun('good.mp4');
+    $end = hrtime(true) + 30 * 1_000_000_000;
+    do {
+        FilmFixtures::minute();
+        usleep(500_000);
+    } while (FilmFixtures::inFolder() !== [] && hrtime(true) < $end);
+
+    expect(FilmFixtures::inFolder())->toBe([]);
+});

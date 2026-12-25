@@ -6,6 +6,7 @@ use App\Core\Files\FileStore;
 use App\Core\Files\Models\StoredFile;
 use App\Core\Files\ObjectPath;
 use App\Core\Queues\QueueName;
+use App\Modules\Education\Actions\Upload\UploadTime;
 use App\Modules\Education\Jobs\EndOldUploadsJob;
 use App\Modules\Education\Models\HealthVideoUpload;
 use Illuminate\Support\Facades\DB;
@@ -111,6 +112,43 @@ it('does not end an upload that waits for room, and lets it go on when room is b
     expect($upload->refresh()->status)->toBe('open')
         ->and($upload->waiting_since)->toBeNull()
         ->and($upload->expires_at->toIso8601ZuluString())->toBe('2027-01-17T09:00:00Z');
+});
+
+it('lets an upload wait for room up to the hours of an upload, and no moment longer', function (): void {
+    $upload = VideoFixtures::upload($this->video, over: ['waiting_since' => now()]);
+    $file = endOldPiece($upload->id);
+    VideoFixtures::freeRoom(0);
+
+    $this->clock->advance('47 hours 59 minutes 59 seconds');
+    endOldRun();
+    expect($upload->refresh()->status)->toBe('open')->and(endOldIsGone($file))->toBeFalse();
+
+    // The disk is still full: what waits must not be what keeps it full.
+    $this->clock->advance('1 second');
+    endOldRun();
+    expect([$upload->refresh()->status, $upload->waiting_since])->toBe(['ended', null])->and(endOldIsGone($file))->toBeTrue();
+});
+
+it('lets an upload go on that waited a second less than that', function (): void {
+    $upload = VideoFixtures::upload($this->video, over: ['waiting_since' => now()]);
+    $this->clock->advance('47 hours 59 minutes 59 seconds');
+    endOldRun();
+
+    expect([$upload->refresh()->status, $upload->waiting_since])->toBe(['open', null])
+        ->and($upload->expires_at->toIso8601ZuluString())->toBe('2027-01-19T05:59:59Z');
+});
+
+it('does not bring back an upload that waited too long when room comes back', function (): void {
+    $upload = VideoFixtures::upload($this->video, over: ['waiting_since' => now()]);
+    $before = $upload->getAttributes();
+    $this->clock->advance('48 hours');
+
+    app(UploadTime::class)->goOn();
+    app(UploadTime::class)->goOn($upload);
+    expect($upload->refresh()->getAttributes())->toBe($before);
+
+    endOldRun();
+    expect($upload->refresh()->status)->toBe('ended');
 });
 
 it('works in portions of 200 files and sends itself again for the rest', function (): void {

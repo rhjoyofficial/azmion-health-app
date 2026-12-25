@@ -117,7 +117,7 @@ final class MyVideoPages
             'actions' => [
                 'save' => $on($mayChange),
                 'upload' => $mayChange && self::takesFilm($video) ? FilmPage::uploadUrls($side, $id) : null,
-                'anotherFilm' => $on($mayChange && self::hasFilmToThrowAway($video), 'another-film'),
+                'anotherFilm' => $on($mayChange && $this->hasFilmToThrowAway($video), 'another-film'),
                 'cover' => $on($mayChange, 'cover'),
                 'captions' => $on($mayChange, 'captions'),
                 'website' => $side->to($id, 'public-allowed'),
@@ -155,10 +155,10 @@ final class MyVideoPages
     }
 
     /** What "another film" can throw away: a stored film, or one that is on its way. */
-    public static function hasFilmToThrowAway(HealthVideo $video): bool
+    public function hasFilmToThrowAway(HealthVideo $video): bool
     {
         return $video->status === 'draft'
-            ? FilmPage::openUpload($video) !== null
+            ? $this->film->openUpload($video) !== null
             : VideoStates::mayMove($video->publisher_type, $video->status, 'draft');
     }
 

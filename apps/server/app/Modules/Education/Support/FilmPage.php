@@ -7,6 +7,7 @@ namespace App\Modules\Education\Support;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Core\Ui\Words;
+use App\Modules\Education\Actions\Upload\UploadTime;
 use App\Modules\Education\Models\HealthVideo;
 use App\Modules\Education\Models\HealthVideoRun;
 use App\Modules\Education\Models\HealthVideoUpload;
@@ -22,7 +23,7 @@ final class FilmPage
     /** After this long the page says that it takes longer than usual, and staff see it as stuck. */
     private const int SLOW_MINUTES = 60;
 
-    public function __construct(private readonly SettingsService $settings, private readonly Clock $clock) {}
+    public function __construct(private readonly SettingsService $settings, private readonly Clock $clock, private readonly UploadTime $time) {}
 
     /** @return array{maxMb: int, maxMinutes: int, uploadHours: int} */
     public function limits(): array
@@ -48,7 +49,7 @@ final class FilmPage
      */
     public function status(HealthVideo $video, bool $isOwnWork = true): array
     {
-        $upload = $video->isFilmGone() ? null : self::openUpload($video);
+        $upload = $video->isFilmGone() ? null : $this->openUpload($video);
         $run = $video->status === 'processing' ? self::run($video) : null;
         $state = match (true) {
             $video->isFilmGone() => 'gone',
@@ -69,7 +70,7 @@ final class FilmPage
             'uploaded' => $isOwnWork && $upload !== null ? [
                 'bytes' => (int) HealthVideoUploadPiece::query()->where('upload_id', $upload->id)->sum('size_bytes'),
                 'ofBytes' => $upload->size_bytes,
-                'until' => $upload->expires_at->toIso8601ZuluString(),
+                'until' => $this->time->endsAt($upload)->toIso8601ZuluString(),
             ] : null,
         ];
     }
@@ -104,9 +105,10 @@ final class FilmPage
         return $stuck;
     }
 
-    public static function openUpload(HealthVideo $video): ?HealthVideoUpload
+    /** The upload a next piece would go into. One whose time is over is none, also before the job that ends it has come by. */
+    public function openUpload(HealthVideo $video): ?HealthVideoUpload
     {
-        return in_array($video->status, ['draft', 'failed'], true) ? $video->uploads()->where('status', 'open')->first() : null;
+        return in_array($video->status, ['draft', 'failed'], true) ? $this->time->running($video->uploads()->getQuery())->first() : null;
     }
 
     public static function run(HealthVideo $video): ?HealthVideoRun

@@ -25,14 +25,21 @@ General health and lifestyle videos (spec/02 section 17, CR-11, FR-EDU-01 to 06)
 - `health_video_statements` and `health_video_reviews`: who promised what for which film, and who answered. APPEND-ONLY; only the sample reset may empty them.
 - The film is cut in the container `film-cutter`, which has no network and no secret (`infra/local/README.md`). PHP and the cutter talk through three folders (`core.films.folder`): `in`, `out`, `signs`. PHP trusts nothing that comes out of `out`.
 - The original has no address anywhere: people get the two versions only.
-- `Support\FilmRoom` keeps `videos.min_free_gb` free for everything else in the same store, and refuses films when nobody knows how much is free.
+- `Support\FilmRoom` keeps `videos.min_free_gb` free for everything else in the same store, and refuses films when nobody knows how much is free. At REPEATABLE READ two people who open an upload at the same moment may not see each other there; the app runs at READ COMMITTED, and the floor is a big reserve.
+- Waiting for room stops the clock of an upload, for at most `videos.upload_hours` in one go (`Actions\Upload\UploadTime`, the one place that decides). Then it is over, so films that wait never keep the disk full.
+- Pieces and "it is whole" are taken only from the person the upload belongs to. A colleague opens it anew with the own promises and goes on from what is there.
 
 **Words of the promises.** `Support\VideoPromises::VERSION` and `WORDS_SHA256` belong to the six texts `videos_common.promise.*`. Changing one needs a new version and a new sum, and the old words are kept here:
 
-- `2026-12-2` (25 Dec 2026): the words in the tree now. The second promise says that no patient is in the film (plan-WP-23 decision 33).
+- `2026-12-3` (25 Dec 2026): the words in the tree now. The Bangla text of the second promise says too that no name of a patient is spoken or shown; the English one is as before.
+- `2026-12-2` (25 Dec 2026, never on a page): the second promise says that no patient is in the film (plan-WP-23 decision 33). The Bangla one: "ভিডিওতে কোনো রোগীকে দেখা বা শোনা যায় না, কোনো রোগীর নামও বলা হয়নি। আর যাঁদের দেখা বা শোনা যায়, তাঁরা সবাই রাজি হয়েছেন।"
 - `2026-12-1` (24 Dec 2026, never on a page): the first and the third promise as now. The second one: "Everybody who can be seen or heard in it has agreed." / "ভিডিওতে যাদের দেখা বা শোনা যায়, তাঁরা সবাই রাজি হয়েছেন।"
 
 **A person who may not be shown** (plan-WP-23 decision 31). Staff tick it when they send a video back or take it off (`Support\ShownPerson::mark()`), or say it later about a video that is off already, or that its doctor has back with a film that was sent before (`Actions\Staff\MarkShownPerson`, which keeps its reason in `person_shown_reason`). From then on `HealthVideo::isFilmGone()` is true and the policy lets nobody play the film; the database keeps the video in its state for good. `Jobs\RemoveShownFilmsJob` removes the files through `Support\FilmRemoval` after the commit and every hour, unless a legal hold stands on a person behind the uploader's phone number. The row, the promises, the reviews and the SHA-256 stay.
+
+**A film that staff know** (`Support\KnownFilm`): while approval is switched off, a film that staff took off or sent back goes to a person again, also under another title. When the same video was approved again since, its film counts as good: a person saw it last and said yes.
+
+**Who may change topics:** whoever holds both keys of `Support\VideoKeys::TOPICS`. The medical lead holds only the first one, for the safety text under the videos.
 
 **What staff see of a doctor's video** (decision 32) is asked in `Policies\HealthVideoPolicy` and nowhere else: `view` (it is there), `readContent` (title, text, topic, language), `seeCover`, `watch`, `readHistory`. A list that filters by something inside a video uses the scope `openToStaff()`.
 

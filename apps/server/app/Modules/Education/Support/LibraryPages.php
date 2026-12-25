@@ -71,7 +71,7 @@ final class LibraryPages
             'topics' => VideoTopics::choices($asked['topic'] ?? null),
             'create' => $staff->can(VideoKeys::UPLOAD_COMPANY) ? $this->forms->newVideo(VideoSide::Company) : null,
             'review' => $staff->can(VideoKeys::DECIDE) ? self::review() : null,
-            'topicsHref' => $staff->can(VideoKeys::MANAGE_TOPICS) ? PublicUrl::to('/admin/videos/topics') : null,
+            'topicsHref' => $staff->can(VideoKeys::TOPICS) ? PublicUrl::to('/admin/videos/topics') : null,
         ];
     }
 
@@ -159,7 +159,7 @@ final class LibraryPages
             'save' => $on($mayChange),
             'upload' => $upload,
             'promises' => $upload === null ? null : ['wordingVersion' => VideoPromises::VERSION, 'items' => MyVideoPages::promises()],
-            'anotherFilm' => $on($mayChange && MyVideoPages::hasFilmToThrowAway($video), 'another-film'),
+            'anotherFilm' => $on($mayChange && $this->forms->hasFilmToThrowAway($video), 'another-film'),
             'cover' => $on($mayChange, 'cover'),
             'captions' => $on($mayChange, 'captions'),
             'tryAgain' => $on($moderates && $video->status === 'failed' && $video->source_file_id !== null && $video->source_removed_at === null, 'run/try-again'),

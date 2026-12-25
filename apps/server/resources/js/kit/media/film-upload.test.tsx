@@ -275,6 +275,8 @@ describe('FilmUpload', () => {
         ['PUT 1', 'upload_ended'],
         ['POST open', 'promises_missing'],
         ['POST open', 'wording_changed'],
+        ['PUT 1', 'upload_of_somebody_else'],
+        ['POST complete', 'upload_of_somebody_else'],
     ])(
         'has the page ask for the promises again after %s %s',
         async (call, code) => {

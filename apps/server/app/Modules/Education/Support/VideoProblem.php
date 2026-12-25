@@ -32,6 +32,7 @@ final class VideoProblem extends RuntimeException implements ShouldntReport
         'monthly_limit' => 409,
         'storage_low' => 503,
         'upload_ended' => 409,
+        'upload_of_somebody_else' => 409,
         'other_film' => 409,
         'piece_unknown' => 422,
         'piece_wrong_size' => 422,

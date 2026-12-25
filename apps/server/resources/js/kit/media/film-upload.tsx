@@ -18,7 +18,12 @@ import { FilmStopped, filmExtension, sendFilm } from './send-film';
 import type { FilmPromises, FilmStep, FilmThere } from './send-film';
 
 /** A promise belongs to one upload: after these answers of the server a company film needs the ticks again. */
-const ASKS_AGAIN = ['upload_ended', 'promises_missing', 'wording_changed'];
+const ASKS_AGAIN = [
+    'upload_ended',
+    'upload_of_somebody_else',
+    'promises_missing',
+    'wording_changed',
+];
 
 const ACCEPT = ['video/mp4', 'video/quicktime', '.mp4', '.mov'];
 
