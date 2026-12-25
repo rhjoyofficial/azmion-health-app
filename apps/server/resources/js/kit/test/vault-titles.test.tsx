@@ -4,7 +4,7 @@
 // finds the pages by itself: a page is checked from the day its file is there.
 import type { ComponentType, ReactNode } from 'react';
 import { cleanup } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { renderKit } from './render';
 import { titleProblems, vaultPageStates } from './vault-pages';
 
@@ -50,6 +50,18 @@ const built = Object.entries(vaultPageStates).flatMap(([page, states]) => {
 });
 
 describe('the document title of the vault pages', () => {
+    const pages = new Map<string, PageModule['default']>();
+
+    // The first import of a page takes seconds on a busy PC. That is no part of what is tested, so
+    // it does not count against the limit of a test.
+    beforeAll(async () => {
+        await Promise.all(
+            built.map(async ({ page, load }) => {
+                pages.set(page, (await load()).default);
+            }),
+        );
+    }, 60_000);
+
     it('is looked at for every page of the contract that is built', () => {
         const known = Object.keys(vaultPageStates).map(
             (page) => `/resources/js/pages/${page}.tsx`,
@@ -60,9 +72,9 @@ describe('the document title of the vault pages', () => {
         );
     });
 
-    for (const { page, states, load } of built) {
-        it(`is one fixed word on ${page}`, async () => {
-            const { default: PageComponent } = await load();
+    for (const { page, states } of built) {
+        it(`is one fixed word on ${page}`, () => {
+            const PageComponent = pages.get(page)!;
             const seen = [];
 
             for (const [state, example] of Object.entries(states)) {

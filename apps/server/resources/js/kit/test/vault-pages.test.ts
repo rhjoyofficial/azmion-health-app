@@ -29,7 +29,7 @@ const wanted: Record<keyof typeof vaultPageStates, string[]> = {
     'patient/vault/timeline': all.filter((state) => state !== 'expired'),
     'patient/vault/shares': all,
     'patient/vault/share-new': all.filter((state) => state !== 'expired'),
-    'console/shared-records/index': all,
+    'console/shared-records/index': [...all, 'mayNotRead'],
     // Without a live share there is no page (404), so it is never empty.
     'console/shared-records/person': all.filter((state) => state !== 'empty'),
     'console/shared-records/item': all,

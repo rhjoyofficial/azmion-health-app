@@ -11,6 +11,7 @@ import {
     CalendarDays,
     CalendarClock,
     FileText,
+    FolderHeart,
     House,
     ShieldCheck,
     TimerReset,
@@ -188,6 +189,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             href: '/console/schedule',
             permission: 'doctors.schedule.edit_own',
         },
+        // WP-18: the key the page asks for (plan-WP-18 decision 42); an applicant has none.
+        {
+            key: 'shared-records',
+            labelKey: 'console_vault.people.title',
+            icon: FolderHeart,
+            href: '/console/shared-records',
+            permission: 'vault.records.read',
+        },
         {
             key: 'credentials',
             labelKey: 'nav.console.credentials',
@@ -244,6 +253,7 @@ export function AuthWorkArea({
         | 'shifts'
         | 'application'
         | 'schedule'
+        | 'shared-records'
         | 'credentials'
         | 'profile'
         | 'fee-offers'

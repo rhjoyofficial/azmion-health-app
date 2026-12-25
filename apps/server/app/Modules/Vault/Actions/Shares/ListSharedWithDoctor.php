@@ -31,6 +31,12 @@ final class ListSharedWithDoctor
         private readonly AccessLogger $log,
     ) {}
 
+    /** Whether this doctor may read shared papers now. The console page asks, to say why it has no rows; every read here refuses for itself. */
+    public function mayRead(User $doctor): bool
+    {
+        return ApprovedDoctor::idOf($doctor) !== null;
+    }
+
     /**
      * The patients with a live share, the soonest end first. A row is a VaultItem in name only: `id` is the person's, with `name`,
      * `item_count` and `ends_at` (the last end of these shares), so that ListQuery can page it.
@@ -39,7 +45,7 @@ final class ListSharedWithDoctor
      */
     public function people(User $doctor, ListQuery $list): Paginated
     {
-        self::approved($doctor);
+        $this->approved($doctor);
         $values = $this->shares->liveValues($doctor);
         $people = DB::table('vault_items')->join('persons as p', 'p.id', '=', 'vault_items.person_id')
             ->selectRaw('p.id, p.display_name AS name, count(*) AS item_count, max('.DoctorShares::liveUntilSql('vault_items.person_id', 'vault_items.id').') AS ends_at', $values)
@@ -60,7 +66,7 @@ final class ListSharedWithDoctor
      */
     public function papers(User $doctor, string $personId, ListQuery $list): array
     {
-        self::approved($doctor);
+        $this->approved($doctor);
         /** @var Builder<VaultItem> $papers */
         $papers = VaultItem::query()->withCount('pages')->where('vault_items.status', 'active')
             ->whereRaw(DoctorShares::liveSql('vault_items.person_id', 'vault_items.id'), $this->shares->liveValues($doctor))
@@ -91,9 +97,11 @@ final class ListSharedWithDoctor
         return ['name' => $name, 'item' => $item];
     }
 
-    private static function approved(User $doctor): void
+    private function approved(User $doctor): void
     {
-        ApprovedDoctor::idOf($doctor) ?? throw new NotFoundHttpException;
+        if (! $this->mayRead($doctor)) {
+            throw new NotFoundHttpException;
+        }
     }
 
     private static function nameOf(string $personId): string

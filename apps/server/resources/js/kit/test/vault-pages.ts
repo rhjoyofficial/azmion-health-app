@@ -293,6 +293,7 @@ const people: VaultPageComponents['console/shared-records/index'] = {
             url: `${shared}/p1`,
         },
     ]),
+    mayRead: true,
 };
 
 const sharedPerson: VaultPageComponents['console/shared-records/person'] = {
@@ -436,13 +437,16 @@ export const vaultPageStates = {
     },
     'console/shared-records/index': {
         full: done(people),
-        empty: done({ people: list(shared, []) }),
+        empty: done({ people: list(shared, []), mayRead: true }),
+        // The doctor is not approved now: nothing says who shares, or whether anybody does.
+        mayNotRead: done({ people: list(shared, []), mayRead: false }),
         loading: loading(people),
         error: failed(people),
         noRight: notFound,
         // One of the two shares has ended: its patient is gone, and nothing says so.
         expired: done({
             people: list(shared, people.people.data.slice(1)),
+            mayRead: true,
         }),
     },
     'console/shared-records/person': {

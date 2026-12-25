@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 use App\Modules\Accounts\Support\DoctorShares;
 use App\Modules\Vault\Models\VaultItem;
+use App\Modules\Vault\Support\ApprovedDoctor;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\ContentFixtures;
 use Tests\Support\DeletionFixtures;
 use Tests\Support\PeopleFixtures;
+use Tests\Support\SettingsFixtures;
 use Tests\Support\ShareFixtures;
 use Tests\Support\VaultFixtures;
 use Tests\Support\VaultPagesContract;
@@ -48,6 +50,7 @@ it('lists the patients with the number of papers and the last end, the soonest e
     $props = ShareFixtures::consoleProps($this->doctor, '/console/shared-records');
 
     expect(VaultPagesContract::mismatchesFor('console/shared-records/index', $props, ownSide: false))->toBe([])
+        ->and($props['mayRead'])->toBeTrue()
         ->and($props['people']['data'])->toBe([
             ['name' => 'Kamal Hossain', 'itemCount' => 1, 'endsAt' => '2027-01-18T06:00:00+00:00', 'url' => "/console/shared-records/{$sooner->id}"],
             ['name' => 'Rahima Begum', 'itemCount' => 2, 'endsAt' => '2027-01-20T06:00:00+00:00', 'url' => "/console/shared-records/{$this->person->id}"],
@@ -105,14 +108,10 @@ it('takes the paper out of every read for each of the eight reasons', function (
 
     $reason->call($this, $grant);
 
-    $list = ShareFixtures::console($this->doctor, '/console/shared-records');
-    if ($list->getStatusCode() === 200) {
-        expect(swmPeople())->toBe([])->and(ShareFixtures::doctorApp($this->doctor, '')->assertOk()->json('data'))->toBe([]);
-    } else {
-        // A doctor who is not approved has no list at all.
-        $list->assertNotFound();
-        ShareFixtures::doctorApp($this->doctor, '')->assertNotFound();
-    }
+    expect(swmPeople())->toBe([]);
+    $app = ShareFixtures::doctorApp($this->doctor, '');
+    // A doctor who is not approved has no list in the app at all; the page says so instead (the next test).
+    ApprovedDoctor::idOf($this->doctor) === null ? $app->assertNotFound() : expect($app->assertOk()->json('data'))->toBe([]);
     foreach ([$page, "{$page}/items/{$this->item->id}", $picture] as $address) {
         ShareFixtures::console($this->doctor, $address)->assertNotFound();
     }
@@ -129,6 +128,26 @@ it('takes the paper out of every read for each of the eight reasons', function (
     'the account is switched off' => [fn () => DeletionFixtures::off($this->person)],
     'the doctor is suspended' => [fn () => DB::table('doctors')->where('id', $this->doctorId)->update(['status' => 'suspended', 'is_bookable' => false])],
 ]);
+
+it('tells a doctor who is not approved now that there is no reading, and nothing about who shares or how much', function (string $status): void {
+    VaultFixtures::shareWithDoctor($this->item, $this->doctorId, CarbonImmutable::now()->addDay());
+    expect(swmPeople())->toBe([$this->person->id]);
+    DB::table('doctors')->where('id', $this->doctorId)->update(['status' => $status, 'is_bookable' => false]);
+
+    $props = ShareFixtures::consoleProps($this->doctor, '/console/shared-records');
+    // An open page asks for its rows alone, and must hear the reason with them.
+    $partial = test()->withHeaders([...SettingsFixtures::inertia(), 'X-Inertia-Partial-Component' => 'console/shared-records/index', 'X-Inertia-Partial-Data' => 'people'])
+        ->get('/console/shared-records')->assertOk()->json('props');
+    test()->flushHeaders();
+    $nothing = ['data' => [], 'meta' => ['limit' => 20, 'has_more' => false, 'next_cursor' => null], 'links' => ['next' => null]];
+
+    expect(VaultPagesContract::mismatchesFor('console/shared-records/index', $props, ownSide: false))->toBe([])
+        ->and($props)->toEqual(['people' => $nothing, 'mayRead' => false])
+        ->and(array_intersect_key($partial, $props))->toEqual(['people' => $nothing, 'mayRead' => false])
+        ->and((string) ShareFixtures::console($this->doctor, '/console/shared-records')->getContent())->not->toContain('Rahima')->not->toContain($this->person->id)
+        ->and(DB::table('access_logs')->count())->toBe(0);
+    ShareFixtures::doctorApp($this->doctor, '')->assertNotFound();
+})->with(['suspended', 'left']);
 
 it('counts no paper it does not show: a hidden one beside a shared one says nothing', function (): void {
     $hidden = VaultFixtures::item($this->person, ['title' => 'Hidden']);
