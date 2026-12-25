@@ -312,7 +312,7 @@ export default function BookingDoctors({
                     )}
                 </div>
                 <p role="status" className="sr-only">
-                    {visit.busy ? t('common.state.loading') : null}
+                    {visit.busy ? t('common.loading') : null}
                 </p>
             </div>
         </AuthWorkArea>
