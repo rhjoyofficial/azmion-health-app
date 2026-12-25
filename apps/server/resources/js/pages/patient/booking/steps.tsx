@@ -12,6 +12,7 @@ import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { ConsentSection } from '@/kit/booking/consent-section';
+import { HelpInWindow } from '@/kit/booking/help-now';
 import { HoldClock, useHeldSeconds } from '@/kit/booking/hold-clock';
 import { IntakeSection } from '@/kit/booking/intake-section';
 import type { IntakeHandle } from '@/kit/booking/intake-section';
@@ -59,6 +60,7 @@ export default function BookingSteps(props: BookingStepsPage) {
                     <ActingForPersonBar name={props.barName} />
                 )
             }
+            sessionWindow={<HelpInWindow />}
         >
             <Head title={t('booking_steps.document_title')} />
             <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-6">

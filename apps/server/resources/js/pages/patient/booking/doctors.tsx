@@ -8,7 +8,7 @@ import { ActingForPersonBar } from '@/kit/accounts/acting-for-bar';
 import { wrapButton } from '@/kit/accounts/account-page';
 import { Button } from '@/kit/actions/button';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
-import { DangerLine } from '@/kit/booking/help-now';
+import { DangerLine, HelpInWindow } from '@/kit/booking/help-now';
 import { useBookingVisit } from '@/kit/booking/use-booking-visit';
 import { DoctorCard } from '@/kit/display/doctor-card';
 import { Alert } from '@/kit/feedback/alert';
@@ -124,6 +124,7 @@ export default function BookingDoctors({
             actingFor={
                 barName === null ? null : <ActingForPersonBar name={barName} />
             }
+            sessionWindow={<HelpInWindow />}
         >
             <Head title={t('booking_find.doctors.title')} />
             <div className="flex w-full max-w-4xl min-w-0 flex-col gap-4">

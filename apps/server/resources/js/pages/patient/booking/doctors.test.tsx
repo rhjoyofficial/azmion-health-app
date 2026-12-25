@@ -5,7 +5,14 @@ import { router as history } from '@inertiajs/core';
 import type { VisitOptions } from '@inertiajs/core';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import {
+    afterEach,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vite-plus/test';
 import { looks, signedIn, useLooks, wear } from '@/kit/test/accounts';
 import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
@@ -223,4 +230,39 @@ it.each(looks)('has no accessibility fault in %s %s', async (locale, theme) => {
     const { container } = renderKit(<BookingDoctors {...page} />, { locale });
 
     await expectNoAxeViolations(container);
+});
+
+describe('the window that says the session ends', () => {
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it.each([
+        ['before the end', 29],
+        ['after the end', 31],
+    ])('%s: 999 stands in it', (_when, minutes) => {
+        vi.useFakeTimers({ shouldAdvanceTime: false });
+        signedIn(
+            {
+                sessionTimeout: {
+                    idleMinutes: 30,
+                    warnBeforeSeconds: 120,
+                    keepaliveUrl: '/session/keepalive',
+                    signOutUrl: '/sign-out',
+                },
+            },
+            HERE,
+        );
+        show();
+        act(() => {
+            vi.advanceTimersByTime(minutes * 60_000);
+        });
+        const numbers = [
+            ...screen
+                .getByRole('dialog')
+                .querySelectorAll<HTMLAnchorElement>('a[href^="tel:"]'),
+        ].map((one) => one.getAttribute('href'));
+
+        expect(numbers).toEqual(['tel:999']);
+    });
 });

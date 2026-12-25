@@ -1,6 +1,6 @@
 // PA-25: 999 first, the helplines, the hospitals of one place. Nothing that fails takes the numbers away
 // and nobody is kept on the page.
-import { router } from '@inertiajs/react';
+import { http, router } from '@inertiajs/react';
 import type { VisitOptions } from '@inertiajs/core';
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -176,6 +176,44 @@ describe('another place', () => {
         expect(screen.getByText('Barguna Hospital')).toBeVisible();
     });
 
+    it('keeps the numbers when the session has ended, and says that another place needs a sign-in', async () => {
+        answer(200, areas);
+        show();
+        await userEvent.click(
+            screen.getByRole('button', { name: t('emergency.other_place') }),
+        );
+        await userEvent.selectOptions(
+            await screen.findByLabelText(t('emergency.district')),
+            'd1',
+        );
+        await userEvent.selectOptions(
+            screen.getByLabelText(t('emergency.upazila')),
+            'u2',
+        );
+        await userEvent.click(
+            screen.getByRole('button', { name: t('emergency.show') }),
+        );
+        const options = get.mock.calls[0][2]!;
+        const cancel = vi.fn(() => options.onFinish?.({} as never));
+        options.onCancelToken?.({ cancel });
+
+        await act(async () => {
+            await http.processResponse({
+                status: 200,
+                headers: { 'x-inertia': 'true' },
+                data: JSON.stringify({ component: 'patient/auth/sign-in' }),
+            });
+        });
+
+        expect(cancel).toHaveBeenCalledTimes(1);
+        expect(screen.getByText(t('emergency.session_over'))).toBeVisible();
+        expect(screen.queryByText(t('emergency.place_failed'))).toBeNull();
+        expect(screen.getByText('Barguna Hospital')).toBeVisible();
+        expect(
+            screen.getByRole('link', { name: 'Sign in again' }),
+        ).toHaveAttribute('href', '/app/people/p1/emergency');
+    });
+
     it('says so when the list of places does not come, and lets the person try again', async () => {
         answer(429, {});
         show();
@@ -239,4 +277,88 @@ it.each(looks)('has no accessibility fault in %s %s', async (locale, theme) => {
     const { container } = renderKit(<BookingEmergency {...page} />, { locale });
 
     await expectNoAxeViolations(container);
+});
+
+describe('the numbers as a person here reads them', () => {
+    const withNumbers = (digits: 'latin' | 'bangla') => {
+        signedIn(
+            {
+                prefs: {
+                    locale: 'en',
+                    locales: ['bn', 'en'],
+                    digits,
+                    number_grouping: 'lakh',
+                    large_text: false,
+                    low_data: false,
+                    theme: 'light',
+                },
+            },
+            '/app/people/p1/emergency',
+        );
+        show({
+            help: {
+                ...page.help,
+                hospitals: [
+                    { ...page.help.hospitals[0], phone: '+8801712345678' },
+                ],
+            },
+        });
+    };
+    const callHospital = () =>
+        screen
+            .getAllByRole('link')
+            .find((one) => one.getAttribute('href') === 'tel:+8801712345678')!;
+
+    it('shows the number of a hospital in the local form, and dials the whole one', () => {
+        withNumbers('latin');
+
+        expect(callHospital()).toHaveTextContent('01712-345678');
+        expect(callHospital()).toHaveAccessibleName(/01712-345678$/);
+        expect(document.body).not.toHaveTextContent('+880');
+    });
+
+    it('uses Bangla digits where the page does, and 999 stays 999', () => {
+        withNumbers('bangla');
+
+        expect(callHospital()).toHaveTextContent('০১৭১২-৩৪৫৬৭৮');
+        expect(document.body).toHaveTextContent('১৬২৬৩');
+        expect(document.body).toHaveTextContent('999');
+        expect(document.body).not.toHaveTextContent('৯৯৯');
+    });
+});
+
+describe('a session that ends while somebody reads or calls', () => {
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('opens no window over the numbers, neither before the end nor after it', () => {
+        vi.useFakeTimers({ shouldAdvanceTime: false });
+        signedIn(
+            {
+                sessionTimeout: {
+                    idleMinutes: 30,
+                    warnBeforeSeconds: 120,
+                    keepaliveUrl: '/session/keepalive',
+                    signOutUrl: '/sign-out',
+                },
+            },
+            '/app/people/p1/emergency',
+        );
+        show();
+
+        for (const minutes of [29, 2, 600]) {
+            act(() => {
+                vi.advanceTimersByTime(minutes * 60_000);
+            });
+
+            expect(screen.queryByRole('dialog')).toBeNull();
+            // By role: what lies behind an open window has no role for a screen reader.
+            expect(
+                screen
+                    .getAllByRole('link')
+                    .map((one) => one.getAttribute('href')),
+            ).toEqual(expect.arrayContaining(['tel:999', 'tel:16263']));
+        }
+    });
 });

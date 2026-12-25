@@ -83,3 +83,26 @@ describe('patient sign-in', () => {
         expect(document.body.textContent).not.toMatch(/01\d{9}/);
     });
 });
+
+// A tick that meets an ended session lands here (WP-12): 999 may not get lost on the way.
+describe('999 on the way of somebody whose session has ended', () => {
+    it.each([
+        ['phone', null],
+        ['phone', 'signed_out_idle'],
+        ['code', null],
+    ] as const)(
+        'stands before the form, step %s, notice %s',
+        (step, notice) => {
+            renderKit(<PatientSignIn {...props} step={step} notice={notice} />);
+            const main = screen.getByRole('main');
+            const call = main.querySelector('a[href="tel:999"]');
+
+            expect(call).not.toBeNull();
+            expect(call).toHaveTextContent('Call 999');
+            expect(
+                call!.compareDocumentPosition(main.querySelector('form')!) &
+                    Node.DOCUMENT_POSITION_FOLLOWING,
+            ).toBeTruthy();
+        },
+    );
+});

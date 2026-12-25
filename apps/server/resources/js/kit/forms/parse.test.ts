@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
     formatBytes,
+    formatPhoneLocal,
     formatPhoneNational,
     parseDate,
     parseMoney,
@@ -41,6 +42,30 @@ describe('parsePhone (Bangladesh mobile, sent as E.164)', () => {
     it('shows the national part as in Figma (1712-345678)', () => {
         expect(formatPhoneNational('1712345678')).toBe('1712-345678');
         expect(formatPhoneNational('17123')).toBe('17123');
+    });
+});
+
+describe('formatPhoneLocal (the number as a person here reads and dials it)', () => {
+    it.each([
+        ['+8801712345678', '01712-345678'],
+        ['8801712345678', '01712-345678'],
+        ['+880 1712-345678', '01712-345678'],
+        ['00880 1712 345678', '01712-345678'],
+        ['+880 (0)1712345678', '01712-345678'],
+        ['01712345678', '01712-345678'],
+        ['01712-345678', '01712-345678'],
+        ['+880244812345', '0244812345'],
+        ['+880 448-62222', '0448-62222'],
+        ['02-44812345', '02-44812345'],
+        ['999', '999'],
+        ['16263', '16263'],
+        ['8801', '8801'],
+        ['+911123456789', '+911123456789'],
+        ['Sample 0448-000001', 'Sample 0448-000001'],
+        ['01712345678, 02-44812345', '01712345678, 02-44812345'],
+        ['', ''],
+    ])('%s stands as %s', (stored, shown) => {
+        expect(formatPhoneLocal(stored)).toBe(shown);
     });
 });
 

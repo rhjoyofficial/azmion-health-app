@@ -3,9 +3,11 @@
 declare(strict_types=1);
 
 use App\Core\RuleSets\RuleSetKind;
+use App\Core\Settings\SettingsService;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Booking\Models\DangerSignCheck;
+use App\Modules\Foundation\SignIn\WebSignIn;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -186,4 +188,30 @@ describe('"I am safe"', function (): void {
 
         expect(PeopleFixtures::errors($answer))->toHaveKey('to')->and(DangerSignCheck::query()->sole()->continued_to)->toBeNull();
     });
+});
+
+it('tells the pages of a patient when their session ends, so the window of the session can open there', function (): void {
+    $minutes = app(SettingsService::class)->int('sessions.patient_web_idle_minutes');
+
+    foreach (['book', 'emergency'] as $path) {
+        // Read from the page itself: PeopleFixtures::page() leaves the shared props out.
+        $page = PeopleFixtures::visit("/app/people/{$this->person->id}/{$path}")->assertOk()->viewData('page');
+        expect($page['props']['sessionTimeout'])->toBe([
+            'idleMinutes' => $minutes, 'warnBeforeSeconds' => 120, 'keepaliveUrl' => '/session/keepalive', 'signOutUrl' => '/sign-out',
+        ]);
+    }
+});
+
+it('leads a tick of an ended session to the sign-in page of the patient and stores nothing', function (): void {
+    $tick = [
+        'version' => RuleSetFixtures::currentActiveSet(RuleSetKind::DangerSigns), 'signs' => [RuleSetFixtures::activeEntryId(RuleSetKind::DangerSigns)],
+    ];
+    $this->clock->advance('PT'.app(SettingsService::class)->int('sessions.patient_web_idle_minutes').'M');
+
+    $this->post("/app/people/{$this->person->id}/danger-checks", $tick)->assertRedirect('/app/sign-in');
+
+    $this->assertGuest();
+    expect(session(WebSignIn::NOTICE))->toBe('signed_out_idle')
+        ->and(json_encode(session()->all()))->not->toContain($tick['signs'][0])
+        ->and(DangerSignCheck::query()->count())->toBe(0);
 });
