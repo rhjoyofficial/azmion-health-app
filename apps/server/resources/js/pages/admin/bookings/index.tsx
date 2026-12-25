@@ -364,17 +364,14 @@ function DayFilters({
 
 function Empty({ kind }: { kind: 'day' | 'calls' | 'search' }) {
     const { t } = useI18n();
-    const key =
-        kind === 'search'
-            ? 'booking_office.search.none'
-            : `booking_office.empty.${kind}`;
+    const part = kind === 'search' ? 'search.none' : `empty.${kind}`;
 
     return (
         <StateBlock
             kind="empty"
             icon={kind === 'search' ? Search : CalendarDays}
-            title={t(`${key}.title`)}
-            message={t(`${key}.message`)}
+            title={t(`booking_office.${part}.title`)}
+            message={t(`booking_office.${part}.message`)}
         />
     );
 }

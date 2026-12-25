@@ -8,9 +8,9 @@ use App\Core\Http\ProblemValidation;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use Carbon\CarbonImmutable;
-use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 /** GET /doctors/{id}/slots: days in Bangladesh, both ends included, at most 31; seven days when no end is named. */
 final class FreeSlotsRequest extends FormRequest
