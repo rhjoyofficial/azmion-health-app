@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Http\PublicUrl;
 use App\Models\User;
 use App\Modules\Booking\Models\IntakeForm;
 use App\Modules\Booking\Models\VoiceNote;
@@ -138,7 +139,7 @@ it('takes a recording, names it and plays it with the token alone', function ():
     $note = VoiceNote::query()->sole();
     OpenApiAnswer::assertMatches(WP12A_C_NOTES, 'post', $kept);
     expect(BookingPagesContract::typeMismatches('ApiVoiceNote', $kept->json('data')))->toBe([])
-        ->and($kept->json('data.url'))->toEndWith("/api/v1{$this->notes}/{$note->id}/sound");
+        ->and($kept->json('data.url'))->toBe(PublicUrl::to("/api/v1{$this->notes}/{$note->id}/sound"));
 
     $read = wp12a_c_app($this->user, 'GET', "{$this->notes}/{$note->id}")->assertOk();
     OpenApiAnswer::assertMatches(WP12A_C_NOTES.'/{note}', 'get', $read);
