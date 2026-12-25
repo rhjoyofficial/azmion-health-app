@@ -79,6 +79,13 @@ final class IntakeFixtures
         return $reader;
     }
 
+    /** What the audit log says of these actions, without the hash of the row, which is no text. */
+    public static function audited(string $like): string
+    {
+        return DB::table('audit_logs')->where('action', 'like', $like)->orderBy('occurred_at')->get(['action', 'subject_type', 'before', 'after', 'reason'])
+            ->map(fn (object $row): string => implode(' ', (array) $row))->implode("\n");
+    }
+
     /** A no as the client gets it: everything but the id of the request and the id that was asked. @return array{int, string|null, string|null} */
     public static function asSent(TestResponse $answer, string $id): array
     {

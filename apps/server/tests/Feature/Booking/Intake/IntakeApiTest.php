@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Models\User;
 use App\Modules\Booking\Models\IntakeForm;
 use App\Modules\Booking\Models\VoiceNote;
-use App\Modules\Foundation\Support\Surface;
+use App\Modules\Foundation\SignIn\Surface;
 use Database\Seeders\Booking\IntakeTemplateSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;

@@ -48,7 +48,7 @@ it('writes in the audit log that it was saved and nothing of what was written', 
     expect($rows)->toHaveCount(2)
         ->and($rows->pluck('subject_id')->unique()->all())->toBe([IntakeForm::query()->sole()->id]);
     foreach (['জ্বর', 'days', 'Napa', 'problem', 'medicines', 'answers'] as $word) {
-        expect(json_encode($rows, JSON_UNESCAPED_UNICODE))->not->toContain($word);
+        expect(IntakeFixtures::audited('intake%'))->not->toContain($word);
     }
 });
 

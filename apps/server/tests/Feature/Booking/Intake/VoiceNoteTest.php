@@ -65,9 +65,10 @@ function wp12a_c_link(VoiceNote $note): string
     return app(FileStore::class)->link(StoredFile::query()->findOrFail($note->file_id), 'app.bookings.voice-notes.show');
 }
 
+/** The files of the patient that are still there. The doctor of the fixtures has files too. */
 function wp12a_c_liveFiles(): int
 {
-    return StoredFile::query()->whereNull('deleted_at')->count();
+    return StoredFile::query()->where('owner_person_id', test()->person->id)->whereNull('deleted_at')->count();
 }
 
 it('keeps a recording encrypted, with the length the server read, and plays it', function (string $sound, string $mime, int $seconds): void {
@@ -120,7 +121,7 @@ it('refuses what is no short recording, in its own words, and keeps nothing', fu
     wp12a_c_say($this->user, $this->booking, $sent)->assertStatus(303)
         ->assertSessionHasErrors(['recording' => __("booking_errors.{$problem}")]);
 
-    expect(VoiceNote::query()->count())->toBe(0)->and(StoredFile::query()->count())->toBe(0);
+    expect(VoiceNote::query()->count())->toBe(0)->and(StoredFile::query()->where('owner_person_id', $this->person->id)->count())->toBe(0);
 })->with([
     'nothing' => [fn () => null, 'voice_not_sound'],
     'words' => [fn () => 'fever', 'voice_not_sound'],
@@ -157,8 +158,7 @@ it('writes neither the name of the file nor a word of the person into the audit 
     wp12a_c_say($this->user, $this->booking, wp12a_c_recording());
     wp12a_c_unsay($this->user, $this->booking);
 
-    $rows = json_encode(DB::table('audit_logs')->get(), JSON_UNESCAPED_UNICODE);
-    expect($rows)->toContain('voice_note.saved')->toContain('voice_note.removed')->not->toContain('Rahima')->not->toContain('fever');
+    expect(IntakeFixtures::audited('%'))->toContain('voice_note.saved')->toContain('voice_note.removed')->not->toContain('Rahima')->not->toContain('fever');
 });
 
 describe('until when', function (): void {
@@ -213,13 +213,16 @@ describe('who', function (): void {
         $play = function (string $fileId) use ($viewer): array {
             PeopleFixtures::web($viewer);
 
-            return IntakeFixtures::asSent(PeopleFixtures::visit(URL::temporarySignedRoute('app.bookings.voice-notes.show', now()->addMinutes(5), ['file' => $fileId])), $fileId);
+            $no = PeopleFixtures::visit(URL::temporarySignedRoute('app.bookings.voice-notes.show', now()->addMinutes(5), ['file' => $fileId]));
+            // The page says which address was asked: the id and the signature are the client's own.
+            $page = str_replace($fileId, '<id>', (string) json_encode($no->viewData('page')));
+
+            return [$no->status(), preg_replace('/signature=[0-9a-f]+/', 'signature=', $page)];
         };
-        expect($play($this->note->file_id)[0])->toBe(404)->and($play($this->note->file_id)[2])->not->toContain('booking')
+        $played = $play($this->note->file_id);
+        expect($played[0])->toBe(404)->and($played)->toBe($play((string) Str::uuid7()))
             ->and(DB::table('access_logs')->where('subject_type', 'voice_notes')->count())->toBe(0)
             ->and(VoiceNote::query()->count())->toBe(1);
-        // The page of a 404 carries a new token at every visit, so its status and its kind are compared.
-        expect($play((string) Str::uuid7())[0])->toBe(404);
     })->with([
         'a stranger' => [fn () => PeopleFixtures::patient('Karim Uddin')[0]],
         'a caregiver without the right to book' => [fn ($person): User => BookingFixtures::caregiver($person, ['act_for'])],
