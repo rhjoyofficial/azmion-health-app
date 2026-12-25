@@ -1,0 +1,188 @@
+// AD-15, one booking (plan-WP-12 decisions 28 to 31 and 46, group D): what stands there, and the cancel
+// for a patient: what it sends, that two presses are one, and that a refusal loses no word.
+import { router } from '@inertiajs/react';
+import { act, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { LOOKS, applyTheme, lookName, setAdminPage } from '@/kit/test/admin';
+import { w } from '@/kit/test/lang-words';
+import { renderKit } from '@/kit/test/render';
+import { expectNoAxeViolations } from '@/kit/test/setup';
+import OfficeBooking from './show';
+import { onePage } from './samples';
+
+// oxlint-disable-next-line typescript/unbound-method
+const post = vi.mocked(router.post);
+const REASON = 'The patient asked on the phone';
+
+type Options = {
+    onSuccess?: (page: unknown) => void;
+    onError?: (errors: Record<string, string>) => void;
+    onFinish?: () => void;
+};
+const sent = () => {
+    const [url, data, options] = post.mock.lastCall ?? [];
+
+    return { url, data, options: options as unknown as Options };
+};
+
+beforeEach(() => {
+    vi.clearAllMocks();
+    setAdminPage('/admin/bookings/b-2');
+});
+
+const openCancel = async () => {
+    await userEvent.click(
+        screen.getByRole('button', { name: 'Cancel for the patient' }),
+    );
+
+    return within(screen.getByRole('alertdialog'));
+};
+
+describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
+    'AD-15 one booking, %s',
+    (_name, { locale, theme }) => {
+        it('shows the booking and the dialog, axe clean', async () => {
+            applyTheme(theme);
+            const { container } = renderKit(<OfficeBooking {...onePage} />, {
+                locale,
+            });
+            await expectNoAxeViolations(container);
+            await userEvent.click(
+                screen.getByRole('button', {
+                    name: w(locale, 'booking_office.cancel.open'),
+                }),
+            );
+            await expectNoAxeViolations(screen.getByRole('alertdialog'));
+        });
+    },
+);
+
+describe('AD-15, what stands on the page', () => {
+    it('names who did a step, the time before, and goes back to the day', () => {
+        renderKit(<OfficeBooking {...onePage} />);
+
+        expect(screen.getByText(/, Rafiq Hasan$/)).toBeInTheDocument();
+        expect(
+            screen.getByText(/The doctor could not come\./),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByRole('link', { name: 'All bookings' }),
+        ).toHaveAttribute('href', onePage.listUrl);
+    });
+
+    it('shows what is owed and why, and no button when it is over', () => {
+        renderKit(
+            <OfficeBooking
+                {...onePage}
+                cancel={null}
+                cancelReason={REASON}
+                refund={{
+                    taka: 500,
+                    shareBp: 10000,
+                    reason: 'office_cancel',
+                    decidedAt: '2027-01-16T06:00:00Z',
+                    to: 'original_method',
+                }}
+            />,
+        );
+
+        expect(screen.getByText(/500.*100/)).toBeInTheDocument();
+        expect(screen.getByText(REASON)).toBeInTheDocument();
+        expect(
+            screen.queryByRole('button', { name: 'Cancel for the patient' }),
+        ).toBeNull();
+    });
+});
+
+describe('AD-15, the cancel', () => {
+    it('sends the share that was shown, the reason and the version, once', async () => {
+        renderKit(<OfficeBooking {...onePage} />);
+        const dialog = await openCancel();
+
+        expect(
+            dialog.getByRole('radio', { name: /By the rule: .*250/ }),
+        ).toBeChecked();
+        await userEvent.type(dialog.getByRole('textbox'), REASON);
+        const confirm = dialog.getByRole('button', {
+            name: /Cancel the booking/,
+        });
+        await userEvent.click(confirm);
+        await userEvent.click(confirm);
+
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(sent().url).toBe('/admin/bookings/b-2/cancel');
+        expect(sent().data).toEqual({
+            gives: 'rule',
+            share_bp: 5000,
+            reason: REASON,
+            version: '"v1"',
+        });
+    });
+
+    it('gives everything back when the office chooses it', async () => {
+        renderKit(<OfficeBooking {...onePage} />);
+        const dialog = await openCancel();
+        await userEvent.click(
+            dialog.getByRole('radio', { name: /Everything: .*500/ }),
+        );
+        await userEvent.type(dialog.getByRole('textbox'), REASON);
+        await userEvent.click(
+            dialog.getByRole('button', { name: /Cancel the booking/ }),
+        );
+
+        expect(sent().data).toMatchObject({ gives: 'all', share_bp: 5000 });
+    });
+
+    it('sends nothing without a reason', async () => {
+        renderKit(<OfficeBooking {...onePage} />);
+        const dialog = await openCancel();
+        await userEvent.type(dialog.getByRole('textbox'), 'short');
+        await userEvent.click(
+            dialog.getByRole('button', { name: /Cancel the booking/ }),
+        );
+
+        expect(post).not.toHaveBeenCalled();
+    });
+
+    it('stays open with the words when it is refused, and says why inside', async () => {
+        const { rerender } = renderKit(<OfficeBooking {...onePage} />);
+        const dialog = await openCancel();
+        await userEvent.type(dialog.getByRole('textbox'), REASON);
+        await userEvent.click(
+            dialog.getByRole('button', { name: /Cancel the booking/ }),
+        );
+        setAdminPage('/admin/bookings/b-2', {
+            errors: { form: 'What the patient gets back has changed.' },
+        });
+        act(() => {
+            sent().options.onError?.({ form: 'changed' });
+            sent().options.onFinish?.();
+        });
+        rerender(<OfficeBooking {...onePage} />);
+
+        expect(
+            dialog.getByText('What the patient gets back has changed.'),
+        ).toBeInTheDocument();
+        expect(dialog.getByRole('textbox')).toHaveValue(REASON);
+    });
+
+    it.each([
+        [null, null, /Nobody has paid/],
+        [10000, 500, /all of it back: .*500/],
+    ] as const)(
+        'asks for no choice when there is none (%s)',
+        async (ruleBp, ruleTaka, line) => {
+            renderKit(
+                <OfficeBooking
+                    {...onePage}
+                    cancel={{ url: '/x', ruleBp, ruleTaka }}
+                />,
+            );
+            const dialog = await openCancel();
+
+            expect(dialog.queryByRole('radio')).toBeNull();
+            expect(dialog.getByText(line)).toBeInTheDocument();
+        },
+    );
+});
