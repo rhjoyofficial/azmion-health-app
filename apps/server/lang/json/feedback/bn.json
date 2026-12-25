@@ -53,5 +53,9 @@
     "feedback.failed.back": "ফিরে গিয়ে দেখুন",
     "feedback.failed.open": "পরের পাতাটি খোলেনি",
     "feedback.failed.open_hint": "আবার চেষ্টা করুন।",
+    "feedback.failed.part": "এই পাতার একটি অংশ আনা যায়নি",
+    "feedback.failed.typed": "যা লিখেছেন কিন্তু সংরক্ষণ করেননি, তা তখন আর থাকবে না।",
+    "feedback.failed.file": "ফাইলটি পৌঁছেছে কি না, এখনও জানা যায়নি। আবার চেষ্টা করুন: একই ফাইল দুবার রাখা হবে না।",
+    "feedback.failed.not_done": "কাজটি হয়নি। পাতাটি দেখে নিয়ে বোতামটি আরেকবার চাপুন।",
     "feedback.toast.region": "বিজ্ঞপ্তি"
 }

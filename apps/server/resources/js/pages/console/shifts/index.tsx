@@ -7,7 +7,7 @@ import { CalendarClock, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
-import { keepUnlessStale } from '@/kit/data/stale-write';
+import { keepUnlessStale, unlessExpired } from '@/kit/data/stale-write';
 import { DutyStatusSwitch } from '@/kit/doctors/duty-status-switch';
 import {
     MissingSeats,
@@ -170,7 +170,7 @@ function Supervised({
         preserveScroll: true,
         preserveState: keepUnlessStale,
         onSuccess: close,
-        onError: close,
+        onError: unlessExpired(close),
         onFinish: () => setBusy(false),
     };
 

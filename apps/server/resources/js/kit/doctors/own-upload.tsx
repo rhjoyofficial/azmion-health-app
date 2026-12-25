@@ -28,8 +28,8 @@ const PICTURES = ['image/jpeg', 'image/png'];
 type Extra = Record<string, string>;
 
 /**
- * One visit per file. `errors` are the words of the last refusal; a new try clears them. The card is headed by the same words:
- * "check the network" stands there only when the network was the trouble.
+ * One visit per file. `errors` are the words of the last refusal; a new try clears them. The card is headed by the same words,
+ * or says that nobody knows when no answer came.
  */
 export function useFileSend(url: string) {
     const { t } = useI18n();
@@ -48,6 +48,14 @@ export function useFileSend(url: string) {
 
                     return;
                 }
+
+                // The file can have arrived all the same. The card says it: not a second time at the top of
+                // the page. Trying again is safe, the server knows the file (UploadCredential).
+                const unanswered = () => {
+                    reject(new UploadRefused(t('feedback.failed.file'), true));
+
+                    return false as const;
+                };
 
                 setErrors({});
                 router.post(
@@ -88,8 +96,9 @@ export function useFileSend(url: string) {
                             // same file can go again.
                             reject(
                                 new UploadRefused(
-                                    aboutFile ??
-                                        Object.values(words)[0] ??
+                                    // `||`: a page that was open too long gives no words.
+                                    aboutFile ||
+                                        Object.values(words)[0] ||
                                         t('forms.file.not_sent'),
                                     aboutFile === undefined ||
                                         aboutFile ===
@@ -97,14 +106,13 @@ export function useFileSend(url: string) {
                                 ),
                             );
                         },
-                        onNetworkError: () => reject(new Error('network')),
-                        // The card says it (onFinish): not a second time at the top of the page.
+                        onNetworkError: unanswered,
                         onHttpException: ({ status }) =>
-                            status >= 500 ? false : undefined,
+                            status >= 500 ? unanswered() : undefined,
                         onCancel: () => reject(new Error('cancelled')),
                         onFinish: () => {
                             setBusy(false);
-                            // No answer of the ones above: the server failed, or there were too many tries.
+                            // No answer of the ones above: there were too many tries.
                             reject(
                                 new UploadRefused(
                                     t('forms.file.not_sent'),

@@ -21,6 +21,7 @@ import { sendAction, useStepUp } from '@/kit/auth/step-up-dialog';
 import type { RunAction } from '@/kit/auth/step-up-dialog';
 import { Alert } from '@/kit/feedback/alert';
 import { FailedNote } from '@/kit/feedback/failed';
+import type { FailedWrite } from '@/kit/feedback/failed';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import { cn } from '@/lib/utils';
@@ -210,6 +211,7 @@ export function AccountPage({
     back,
     personName,
     problem,
+    failedWrite,
     dialog,
     children,
 }: {
@@ -235,6 +237,8 @@ export function AccountPage({
     personName?: string | null;
     /** The page problem (auth_errors); the step-up request is the dialog's and is not shown. */
     problem?: AuthProblem | null;
+    /** `create` for a page that is only a form: after no answer the words lead to `back` first. */
+    failedWrite?: FailedWrite;
     /** The step-up dialog of `useAccountRun()`. */
     dialog?: ReactNode;
     children: ReactNode;
@@ -291,7 +295,7 @@ export function AccountPage({
                 {intro ? (
                     <p className="text-body text-text-secondary">{intro}</p>
                 ) : null}
-                <FailedNote look={back} />
+                <FailedNote what={failedWrite} look={back} />
                 <div ref={refusal} className="flex flex-col gap-4 empty:hidden">
                     <ProblemAlert
                         problem={shown ?? null}

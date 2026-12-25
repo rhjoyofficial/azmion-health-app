@@ -13,7 +13,7 @@ import type {
 import { router } from '@inertiajs/react';
 import { ShieldCheck } from 'lucide-react';
 import { useCallback, useState } from 'react';
-import { keepUnlessStale } from '@/kit/data/stale-write';
+import { keepUnlessStale, unlessExpired } from '@/kit/data/stale-write';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { AuthProblem, SecondStepMethod } from '@/types/auth-pages';
@@ -60,6 +60,8 @@ export function sendAction(action: PendingAction, options: VisitOptions = {}) {
         // A stale save comes back as the fresh page: start again from its props (kit/data/stale-write.ts).
         preserveState: keepUnlessStale,
         ...options,
+        // Nothing was refused when the page was only open too long: the caller hears just the end of it.
+        onError: unlessExpired(options.onError),
     };
     const data = (action.data ?? {}) as RequestPayload;
 

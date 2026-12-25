@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Errors;
 
 use App\Core\Ui\UiPreferences;
+use App\Modules\Foundation\Support\LostStep;
 use Illuminate\Http\RedirectResponse;
 use Inertia\ExceptionResponse;
 use Inertia\Inertia;
@@ -44,6 +45,10 @@ final class ErrorPages
         app()->setLocale(UiPreferences::for($request)->locale());
 
         if ($status === 419) {
+            // Signed out already, and "Sign out" pressed on an old page: nothing is lost, so there is nothing to tell.
+            if ($request->user() === null && ! LostStep::in($request)) {
+                return back(303);
+            }
             Inertia::flash('toast', ['type' => 'error', 'message' => __('feedback.error_page.419.message')]);
 
             // Without an error Inertia calls the 303 a success, and the page would say "saved". The key has no

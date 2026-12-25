@@ -138,6 +138,7 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
     return (
         <VaultFrame
             {...frame}
+            failedWrite="create"
             intro={t('vault_pages.share.intro', { name: props.personName })}
         >
             <form

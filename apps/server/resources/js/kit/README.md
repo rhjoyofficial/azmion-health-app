@@ -50,14 +50,17 @@ Shared base of WP-08 and WP-09 (plan-WP-09 decision 53, plan-WP-08 decision 8). 
 The line can break after the server did the work. So a write ends in one of three ways, and no page mixes them up:
 
 - **Saved:** `onSuccess`.
-- **Not saved:** a refusal, a used-up limit (429), a page that was open too long (419: a toast, and `onError` with the key `expired`, which has no words). Each says so itself.
+- **Not saved:** a refusal, a used-up limit (429), a page that was open too long (419: a toast, and `onError` with the key `expired`, which has no words). Each says so itself. When the session is over too, the sign-in page says that the last step was not done (`LostStep`).
 - **We do not know yet:** no answer, a fault of the server (500 and up), or the person went on before the answer came. The frame of every signed-in page (`WorkArea`) listens and says it once: in the open Dialog, ConfirmDialog or Sheet, or else at the top of the page, with a button that opens the page as it is stored now. Never write "not saved" for this case.
 
 A page does nothing for it. Only these need a line of their own:
 
-- A form page whose result stands on another page: give `AccountPage` or `AdminPage` its `back`; the words lead there too.
-- A write with an `Idempotency-Key`: keep the key until an answer comes, send the SAME key again, and put `<FailedNote what="repeat" />` on the page while no answer is there (example: `pages/console/application/form.tsx`).
+- A page that is only a form, and what it makes stands on another page: give `AccountPage` its `back` and `failedWrite="create"` (`VaultFrame`: `backUrl`); the words lead there first. On any other page the button opens the page itself anew, and the words say that unsaved typing goes with it; a `back` stands beside it as a link.
+- A page that closes a window or empties a field in `onError`: nothing was refused when the page was only open too long, so the window stays. `sendAction`, and every `run` above it, does not call `onError` then, only `onFinish`; around a bare `router.visit` or `router.post` write `onError: unlessExpired(close)` (`kit/data/stale-write.ts`). Never close in `onFinish`: it also comes when nobody knows.
+- A write with an `Idempotency-Key`: keep the key until an answer comes, send the SAME key again, and put `<FailedNote what="repeat" />` on the page while no answer is there (example: `pages/console/application/form.tsx`). The server keeps the answer of a success only: a refusal, also a 303 with errors, frees the key (`Idempotency`). When a kept answer comes back, open the page anew and tell what stands there now (`useOwnForm`).
 - A write that says it in its own place (a file card): return `false` in `onNetworkError` and `onHttpException`, and the page stays silent.
+
+What the listener keeps apart (`feedback/failed-writes.ts`): a write that another request cut off is `left`, unless the same write (method and address) was sent again; a try that was turned away at the door brings back what was not known before it; a window tells only what happened while it was open; a part of a page that did not come has words of its own. In a dev build (`import.meta.env.MODE`) the debug page of a 5xx still opens over the words.
 
 ## A list with a private search word (`X-Dorodi-Search`)
 

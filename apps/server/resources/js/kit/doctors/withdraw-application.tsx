@@ -10,6 +10,7 @@ import {
     problemOf,
     problemText,
 } from '@/kit/auth/code-step';
+import { unlessExpired } from '@/kit/data/stale-write';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { useI18n } from '@/kit/i18n/i18n';
 
@@ -50,11 +51,12 @@ export function WithdrawApplication({ url }: { url: string }) {
                         refuse(problemText(t, problem));
                     }
                 },
-                onError: (errors) =>
+                onError: unlessExpired((errors) =>
                     refuse(
                         firstError(errors, ['pin', 'form']) ??
                             t('auth.problem.generic'),
                     ),
+                ),
             },
         );
     };

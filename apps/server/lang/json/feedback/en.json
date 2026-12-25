@@ -53,5 +53,9 @@
     "feedback.failed.back": "Go back and look",
     "feedback.failed.open": "The next page did not open",
     "feedback.failed.open_hint": "Please try again.",
+    "feedback.failed.part": "A part of this page could not be loaded",
+    "feedback.failed.typed": "What you typed and did not save is not kept then.",
+    "feedback.failed.file": "We do not know yet whether the file arrived. Please try again: the same file is not kept twice.",
+    "feedback.failed.not_done": "This did not go through. Look the page over, then press the button once more.",
     "feedback.toast.region": "Notifications"
 }

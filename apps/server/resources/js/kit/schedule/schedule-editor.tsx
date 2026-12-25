@@ -12,6 +12,7 @@ import { Button } from '@/kit/actions/button';
 import { requestJson } from '@/kit/admin/request-json';
 import { sendAction } from '@/kit/auth/step-up-dialog';
 import type { RunAction } from '@/kit/auth/step-up-dialog';
+import { unlessExpired } from '@/kit/data/stale-write';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { DateInput } from '@/kit/forms/date-input';
@@ -150,7 +151,7 @@ export function ScheduleEditor({
     const later = laterStart(snapshot.read, snapshot.day);
     const isFull = snapshot.blocks.length >= plan.maxBlocks;
     const { effective_from: dayError, ...otherErrors } = planErrors;
-    const refused = [...new Set(Object.values(otherErrors))];
+    const refused = [...new Set(Object.values(otherErrors))].filter(Boolean);
 
     /** No speciality means the main one, which comes first in the list. */
     const isSwitchedOff = (block: BlockDraft) =>
@@ -216,12 +217,17 @@ export function ScheduleEditor({
                 },
             },
             {
-                onError: (errors) => setPlanErrors(errors),
-                onDeferred: () => setBusy(null),
-                onFinish: () => {
+                // Without a decision the window stays, with the reason that was typed.
+                onSuccess: () => setPending(null),
+                onError: unlessExpired((errors) => {
+                    setPlanErrors(errors);
+                    setPending(null);
+                }),
+                onDeferred: () => {
                     setBusy(null);
                     setPending(null);
                 },
+                onFinish: () => setBusy(null),
             },
         );
     };
@@ -254,12 +260,16 @@ export function ScheduleEditor({
                 data: isStaff ? { reason } : {},
             },
             {
-                onError: (errors) => setRemoveErrors(errors),
-                onDeferred: () => setBusy(null),
-                onFinish: () => {
+                onSuccess: () => setRemoving(null),
+                onError: unlessExpired((errors) => {
+                    setRemoveErrors(errors);
+                    setRemoving(null);
+                }),
+                onDeferred: () => {
                     setBusy(null);
                     setRemoving(null);
                 },
+                onFinish: () => setBusy(null),
             },
         );
     };

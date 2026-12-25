@@ -8,14 +8,17 @@
 // `onHttpException`, and Inertia then fires no event. `FailedNote` (failed.tsx) shows the words.
 import { router } from '@inertiajs/react';
 import { useEffect, useId, useSyncExternalStore } from 'react';
+import { isExpired } from '@/kit/data/stale-write';
 
 export type Failure = {
-    /** `left`: another page was opened before the answer came. */
+    /** `left`: another page was opened, or another button pressed, before the answer came. */
     why: 'offline' | 'server' | 'left';
-    /** A page that did not open: nothing was sent, so nothing is unknown. */
-    isOpening: boolean;
-    /** The address the write was sent from: the first place to look. */
-    from: string;
+    /** `page`, `part`: a page, or a part of it, that did not come: nothing was sent, so nothing is unknown. */
+    of: 'write' | 'page' | 'part';
+    /** The place to look first: the page the write was sent from, or where its result stands. */
+    look: string;
+    /** When it happened, on the clock of this file. */
+    at: number;
 };
 
 /** Where the words can stand. An open window covers the page, a page knows more than its frame. */
@@ -23,10 +26,14 @@ export type NotePlace = 'frame' | 'page' | 'window';
 
 const RANK: Record<NotePlace, number> = { frame: 0, page: 1, window: 2 };
 
-type State = {
-    failure: Failure | null;
-    notes: { id: string; place: NotePlace }[];
+type Note = {
+    id: string;
+    place: NotePlace;
+    /** Where the results of this page stand, when the page itself is only the form. */
+    results?: string;
+    since: number;
 };
+type State = { failure: Failure | null; notes: Note[] };
 
 let state: State = { failure: null, notes: [] };
 const readers = new Set<() => void>();
@@ -44,27 +51,28 @@ function subscribe(read: () => void) {
     };
 }
 
+let clock = 0;
+const tick = () => (clock += 1);
 const now = () => state;
 const here = () => window.location.pathname + window.location.search;
+const unknown = () => (state.failure?.of === 'write' ? state.failure : null);
 
-/** The writes that wait for an answer: the visit and the address it was sent from. */
-const waiting = new Map<string, string>();
-/** The full pages on their way: when one arrives, the old words have done their work. */
-const opening = new Set<string>();
+type Request = {
+    of: Failure['of'];
+    /** Method and address: the same ones again are the same write. */
+    name: string;
+    /** The address of the page it was sent from. */
+    from: string;
+    look: string;
+    /** What was not known when this write went out: it comes back when this one tells nothing new. */
+    before: Failure | null;
+};
+
+/** Every request that waits for its answer, by the id of its visit. */
+const waiting = new Map<string, Request>();
+/** The faults whose request is not known yet: Inertia names it in the `finish` that follows at once. */
+const faults: Failure['why'][] = [];
 let frames = 0;
-
-function fail(why: Failure['why']) {
-    const [from] = waiting.values();
-
-    if (from !== undefined) {
-        change({ failure: { why, isOpening: false, from } });
-    } else if (state.failure !== null && !state.failure.isOpening) {
-        // The look failed too: what is not known stays, as a new object, so that it comes into view.
-        change({ failure: { ...state.failure } });
-    } else {
-        change({ failure: { why, isOpening: true, from: here() } });
-    }
-}
 
 /** A fault of the server, or the first try of the same write still at work (Idempotency, 409). */
 function isUnanswered({ status, data }: { status: number; data: unknown }) {
@@ -76,69 +84,126 @@ function isUnanswered({ status, data }: { status: number; data: unknown }) {
 }
 
 function listen() {
-    let isNextRead = false;
-    let hasLeft = false;
+    let next = { isRead: false, name: '' };
+    /** The request that starts now has cut off a write: its page must still tell what was left behind. */
+    let isCutting = false;
+
+    const answered = (visitId: string | undefined) => {
+        const request = waiting.get(visitId ?? '');
+        waiting.delete(visitId ?? '');
+
+        // A full page shows what is saved now, and a part that came is no longer missing.
+        if (
+            request?.of === 'page' ||
+            (request?.of === 'part' && state.failure?.of === 'part')
+        ) {
+            change({ failure: null });
+        }
+
+        return request;
+    };
 
     const offs = [
         router.on('before', ({ detail: { visit } }) => {
-            isNextRead = visit.method === 'get';
+            const isRead = visit.method === 'get';
+            next = { isRead, name: `${visit.method} ${String(visit.url)}` };
 
             // A stale save: Inertia opens the page anew with the options of the write, its id among
             // them (Response.handleNonInertiaResponse). The write has its answer.
-            if (isNextRead) {
+            if (isRead) {
                 waiting.delete(visit.id);
             }
         }),
         router.on('start', ({ detail: { visit } }) => {
-            if (visit.method !== 'get') {
-                waiting.set(visit.id, here());
+            const isPart = visit.only.length > 0 || visit.except.length > 0;
+            const of =
+                visit.method !== 'get' ? 'write' : isPart ? 'part' : 'page';
+            const isKept = isCutting && of !== 'part';
+
+            if (isKept) {
+                isCutting = false;
+            }
+
+            // The page a person went on to is not the look yet: nothing it brings takes the words away.
+            if (of !== 'page' || !isKept) {
+                waiting.set(visit.id, {
+                    of,
+                    name: next.name,
+                    from: here(),
+                    look:
+                        state.notes.find(({ results }) => results)?.results ??
+                        here(),
+                    before: of === 'write' && !isKept ? unknown() : null,
+                });
+            }
+
+            if (of === 'write' && !isKept) {
                 change({ failure: null });
-            } else if (hasLeft) {
-                // The page that is opened now must still tell what was left behind.
-                hasLeft = false;
-            } else if (visit.only.length === 0 && visit.except.length === 0) {
-                opening.add(visit.id);
             }
         }),
         router.on('networkError', (event) => {
             event.preventDefault();
-            fail('offline');
+            faults.push('offline');
         }),
         router.on('httpException', (event) => {
             if (isUnanswered(event.detail.response)) {
-                // Without this the whole page gives way to an error page, with all that was typed.
-                event.preventDefault();
-                fail('server');
+                // Without this the whole page gives way to an error page, with all that was typed. A
+                // developer keeps the debug page of Laravel.
+                if (import.meta.env.MODE !== 'development') {
+                    event.preventDefault();
+                }
+
+                faults.push('server');
             }
         }),
         // Before the page's own onSuccess and onError: these may open another page.
-        router.on('success', ({ detail: { visitId = '' } }) => {
-            waiting.delete(visitId);
+        router.on('success', ({ detail: { visitId } }) => {
+            answered(visitId);
+        }),
+        router.on('error', ({ detail: { visitId, errors } }) => {
+            const request = answered(visitId);
 
-            if (opening.delete(visitId)) {
-                change({ failure: null });
+            // Not done, because the page was too old: an earlier try is as unknown as it was.
+            if (request?.before && isExpired(errors)) {
+                change({ failure: request.before });
             }
         }),
-        router.on('error', ({ detail: { visitId = '' } }) => {
-            waiting.delete(visitId);
-        }),
         router.on('finish', ({ detail: { visit } }) => {
-            opening.delete(visit.id);
-            const from = waiting.get(visit.id);
+            const request = waiting.get(visit.id);
             waiting.delete(visit.id);
+            const isCut = visit.interrupted || visit.cancelled;
+            const why = isCut ? undefined : faults.shift();
 
-            if (from === undefined) {
+            if (request === undefined) {
                 return;
             }
 
-            // A second write that takes the place of the first answers with the page as it is then.
-            const isLeft = visit.interrupted && isNextRead;
-            // The Back button of the browser: the address is already another one.
-            const isBack = visit.cancelled && here() !== from;
+            const { of, look, before } = request;
 
-            if (isLeft || isBack) {
-                hasLeft = isLeft;
-                change({ failure: { why: 'left', isOpening: false, from } });
+            if (why !== undefined) {
+                // The look failed too, or only a part beside it: what is not known stays, for the look as a
+                // new object, so that it comes into view.
+                const old = of === 'write' ? null : unknown();
+                change({
+                    failure:
+                        old === null
+                            ? { why, of, look, at: tick() }
+                            : of === 'page'
+                              ? { ...old }
+                              : old,
+                });
+            } else if (of !== 'write') {
+                return;
+            } else if (visit.interrupted) {
+                // The same write once more takes the words over as its `before`; anything else keeps them.
+                isCutting = next.isRead || next.name !== request.name;
+                change({ failure: { why: 'left', of, look, at: tick() } });
+            } else if (visit.cancelled && here() !== request.from) {
+                // The Back button of the browser: the address is already another one.
+                change({ failure: { why: 'left', of, look, at: tick() } });
+            } else if (before !== null) {
+                // Turned away at the door, by a used-up limit for example.
+                change({ failure: before });
             }
         }),
     ];
@@ -160,7 +225,7 @@ export function useFailedWrites(): void {
             queueMicrotask(() => {
                 if (frames === 0) {
                     waiting.clear();
-                    opening.clear();
+                    faults.length = 0;
                     change({ failure: null });
                 }
             });
@@ -168,24 +233,29 @@ export function useFailedWrites(): void {
     }, []);
 }
 
-const topOf = ({ notes }: State) =>
-    notes.reduce<State['notes'][number] | null>(
+/** The topmost note; a window that was opened after the failure is about something else. */
+const topOf = ({ failure, notes }: State) =>
+    notes.reduce<Note | null>(
         (top, note) =>
-            top === null || RANK[note.place] >= RANK[top.place] ? note : top,
+            (note.place !== 'window' || note.since < (failure?.at ?? 0)) &&
+            (top === null || RANK[note.place] >= RANK[top.place])
+                ? note
+                : top,
         null,
     );
 
 /** The failure, for the one place that shows it now: never two places at the same time. */
-export function useFailure(place: NotePlace): Failure | null {
+export function useFailure(place: NotePlace, results?: string): Failure | null {
     const id = useId();
     const { failure, notes } = useSyncExternalStore(subscribe, now, now);
 
     useEffect(() => {
-        change({ notes: [...state.notes, { id, place }] });
+        const note = { id, place, results, since: tick() };
+        change({ notes: [...state.notes, note] });
 
         return () =>
-            change({ notes: state.notes.filter((note) => note.id !== id) });
-    }, [id, place]);
+            change({ notes: state.notes.filter((one) => one.id !== id) });
+    }, [id, place, results]);
 
     return topOf({ failure, notes })?.id === id ? failure : null;
 }

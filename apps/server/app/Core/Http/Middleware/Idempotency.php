@@ -8,13 +8,16 @@ use App\Core\Http\Idempotency\Claim;
 use App\Core\Http\Idempotency\ClaimOutcome;
 use App\Core\Http\Idempotency\IdempotencyKeys;
 use App\Core\Http\ProblemDetails;
+use App\Core\Http\RateLimits;
 use App\Core\Settings\SettingsService;
 use App\Core\Settings\UnknownSetting;
 use Closure;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Contracts\Support\MessageBag;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
+use Illuminate\Support\ViewErrorBag;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
@@ -27,6 +30,7 @@ use Throwable;
  * Same key + another request = 409 idempotency_key_reused. Same key while the first is running = 409
  * idempotency_request_in_progress. Only an answer below 400 is kept: an error (4xx, 5xx, exception) releases the
  * key, so a corrected or later retry runs again instead of replaying a refusal such as "step-up required".
+ * A web form that is refused is sent back with a redirect and the words in the session: that is an error too.
  * Keys live for the setting api.idempotency_hours, measured on the Clock. For JSON routes: a non-JSON body is
  * not kept (the status is).
  *
@@ -34,8 +38,8 @@ use Throwable;
  * first response again", we replay only successes):
  *   1. do ALL its writes in ONE database transaction that commits only on success, so an error or exception
  *      leaves nothing behind and the retry does the work exactly once;
- *   2. never return 4xx/5xx after that transaction committed (the key would be released and a retry would
- *      write a second time). Work outside the database (a gateway call, a queued job) must be keyed by the
+ *   2. never return 4xx/5xx, nor flash errors, after that transaction committed (the key would be released and a
+ *      retry would write a second time). Work outside the database (a gateway call, a queued job) must be keyed by the
  *      record the transaction wrote, never started before it commits.
  */
 final class Idempotency
@@ -113,7 +117,7 @@ final class Idempotency
             throw $e;
         }
 
-        if ($response->getStatusCode() >= 400) {
+        if ($response->getStatusCode() >= 400 || self::isRefusedForm($request, $response)) {
             $this->keys->release($claim);
 
             return $response;
@@ -122,6 +126,26 @@ final class Idempotency
         $this->keys->complete($claim, $response->getStatusCode(), self::jsonBody($response));
 
         return $response;
+    }
+
+    /**
+     * A redirect that carries errors of any bag, or a page problem, flashed by THIS answer. What an earlier answer
+     * left in the session is listed under `_flash.old` and says nothing about this one.
+     */
+    private static function isRefusedForm(Request $request, Response $response): bool
+    {
+        if (! $response->isRedirection() || ! $request->hasSession()) {
+            return false;
+        }
+        $session = $request->session();
+        $flashed = (array) $session->get('_flash.new', []);
+        if (in_array(RateLimits::FLASH, $flashed, true)) {
+            return true;
+        }
+        $errors = in_array('errors', $flashed, true) ? $session->get('errors') : null;
+
+        return $errors instanceof ViewErrorBag
+            && array_filter($errors->getBags(), fn (MessageBag $bag): bool => $bag->isNotEmpty()) !== [];
     }
 
     private static function replay(Claim $claim): Response

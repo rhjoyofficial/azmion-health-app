@@ -15,6 +15,7 @@ import {
 } from '@/kit/accounts/account-page';
 import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
+import { isExpired } from '@/kit/data/stale-write';
 import { Alert } from '@/kit/feedback/alert';
 import { Progress } from '@/kit/feedback/spinner';
 import { formatBytes } from '@/kit/forms/parse';
@@ -354,6 +355,15 @@ export default function VaultAdd({
                 // A refused field comes back to this page: the pictures must still be here.
                 preserveState: true,
                 onError: (answer: Errors) => {
+                    // The page was open too long: turned away at the door, like a limit above.
+                    if (isExpired(answer)) {
+                        if (!wasHeld) {
+                            answered();
+                        }
+
+                        return;
+                    }
+
                     answered();
                     const { title, kind, occurred_on, ...other } = answer;
 

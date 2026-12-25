@@ -2,7 +2,7 @@
 // hide, show again, delete. Delete and "Show again" ask for the PIN; hiding and sharing do not, so
 // each says beforehand what it does.
 import { Link, router } from '@inertiajs/react';
-import type { Errors, Page } from '@inertiajs/core';
+import type { Page } from '@inertiajs/core';
 import { Eye, EyeOff, Pencil, Share2, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
 import {
@@ -14,7 +14,7 @@ import {
 import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import type { PendingAction } from '@/kit/auth/step-up-dialog';
-import { keepUnlessStale } from '@/kit/data/stale-write';
+import { keepUnlessStale, unlessExpired } from '@/kit/data/stale-write';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { Sheet } from '@/kit/feedback/sheet';
 import { useI18n } from '@/kit/i18n/i18n';
@@ -73,7 +73,7 @@ function ChangeForm({
             onStart: () => setBusy(true),
             onFinish: () => setBusy(false),
             onSuccess: (_page: Page) => onDone(),
-            onError: (answer: Errors) => {
+            onError: unlessExpired((answer) => {
                 const { title, kind, occurred_on } = answer as PaperErrors;
 
                 if (title || kind || occurred_on) {
@@ -82,7 +82,7 @@ function ChangeForm({
                     // The words of a refusal stand at the top of the page.
                     onRefused();
                 }
-            },
+            }),
         });
     };
 

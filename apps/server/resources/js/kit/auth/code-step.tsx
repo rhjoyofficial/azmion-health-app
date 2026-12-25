@@ -599,6 +599,7 @@ export function CodeStep({
 const noticeKey = {
     signed_out: 'auth.signed_out',
     signed_out_idle: 'auth.notice.signed_out_idle',
+    signed_out_unsaved: 'auth.notice.signed_out_unsaved',
     signed_out_other_surface: 'auth.notice.signed_out_other_surface',
     freeze_done: 'auth.notice.freeze_done',
 } as const;
