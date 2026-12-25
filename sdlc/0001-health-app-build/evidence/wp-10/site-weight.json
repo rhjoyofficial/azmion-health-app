@@ -1,16 +1,16 @@
 {
     "website/home lowData": {
-        "transfer": 217043,
+        "transfer": 217295,
         "ceiling": 283000,
         "js": {
             "files": 14,
-            "raw": 633198,
-            "gzip": 195665
+            "raw": 634075,
+            "gzip": 195814
         },
         "css": {
             "files": 1,
-            "raw": 128367,
-            "gzip": 21378
+            "raw": 128796,
+            "gzip": 21481
         },
         "fonts": {
             "files": 0,
@@ -20,17 +20,17 @@
         }
     },
     "website/videos lowData": {
-        "transfer": 246021,
+        "transfer": 246350,
         "ceiling": 283000,
         "js": {
             "files": 19,
-            "raw": 709274,
-            "gzip": 224643
+            "raw": 710192,
+            "gzip": 224869
         },
         "css": {
             "files": 1,
-            "raw": 128367,
-            "gzip": 21378
+            "raw": 128796,
+            "gzip": 21481
         },
         "fonts": {
             "files": 0,
@@ -40,17 +40,17 @@
         }
     },
     "website/video lowData": {
-        "transfer": 222558,
+        "transfer": 222840,
         "ceiling": 283000,
         "js": {
             "files": 20,
-            "raw": 641333,
-            "gzip": 201180
+            "raw": 642243,
+            "gzip": 201359
         },
         "css": {
             "files": 1,
-            "raw": 128367,
-            "gzip": 21378
+            "raw": 128796,
+            "gzip": 21481
         },
         "fonts": {
             "files": 0,
@@ -60,17 +60,17 @@
         }
     },
     "website/home normal": {
-        "transfer": 479535,
+        "transfer": 479787,
         "ceiling": 585000,
         "js": {
             "files": 14,
-            "raw": 633198,
-            "gzip": 195665
+            "raw": 634075,
+            "gzip": 195814
         },
         "css": {
             "files": 1,
-            "raw": 128367,
-            "gzip": 21378
+            "raw": 128796,
+            "gzip": 21481
         },
         "fonts": {
             "files": 6,
@@ -87,17 +87,17 @@
         }
     },
     "website/videos normal": {
-        "transfer": 508513,
+        "transfer": 508842,
         "ceiling": 585000,
         "js": {
             "files": 19,
-            "raw": 709274,
-            "gzip": 224643
+            "raw": 710192,
+            "gzip": 224869
         },
         "css": {
             "files": 1,
-            "raw": 128367,
-            "gzip": 21378
+            "raw": 128796,
+            "gzip": 21481
         },
         "fonts": {
             "files": 6,
@@ -114,17 +114,17 @@
         }
     },
     "website/video normal": {
-        "transfer": 485050,
+        "transfer": 485332,
         "ceiling": 585000,
         "js": {
             "files": 20,
-            "raw": 641333,
-            "gzip": 201180
+            "raw": 642243,
+            "gzip": 201359
         },
         "css": {
             "files": 1,
-            "raw": 128367,
-            "gzip": 21378
+            "raw": 128796,
+            "gzip": 21481
         },
         "fonts": {
             "files": 6,

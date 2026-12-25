@@ -1,0 +1,2728 @@
+{
+ "WB-01-home-1440-bn": {
+  "path": "/bn",
+  "title": "Sample: ঘরে বসে ডাক্তারের পরামর্শ - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "999 নম্বরে কল করুন"
+  ],
+  "emergency": [
+   "999 নম্বরে কল করুন",
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"Sample: ভিডিওতে ডাক্তার দেখানো\" 264x32",
+   "a \"Sample: ল্যাব পরীক্ষা\" 172x32",
+   "a \"Sample: ওষুধের তালিকা\" 192x32",
+   "a \"স্বাস্থ্য ভিডিও\" 92x32",
+   "a \"Sample: সুস্থ হৃদয়ের পাঁচটি অভ্যাস\" 266x32",
+   "a \"ডাক্তার খুঁজুন\" 76x32",
+   "a \"আমাদের সেবা\" 84x32",
+   "a \"কীভাবে কাজ করে\" 105x32",
+   "a \"সুবিধা\" 35x32",
+   "a \"Azmion সম্পর্কে\" 97x32",
+   "a \"ডাক্তারদের জন্য\" 92x32",
+   "a \"প্রশ্ন ও উত্তর\" 65x32",
+   "a \"স্বাস্থ্য পরামর্শ\" 75x32",
+   "a \"স্বাস্থ্য ভিডিও\" 71x32",
+   "a \"আইনি তথ্য\" 68x32",
+   "a \"সম্মতিপত্র\" 56x32",
+   "a \"শর্তাবলি\" 50x32",
+   "a \"গোপনীয়তা নীতি\" 96x32",
+   "a \"রিফান্ড নীতি\" 73x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-02-services-1440-bn": {
+  "path": "/bn/services",
+  "title": "আমাদের সেবা - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"ডাক্তার খুঁজুন\" 76x32",
+   "a \"আমাদের সেবা\" 84x32",
+   "a \"কীভাবে কাজ করে\" 105x32",
+   "a \"সুবিধা\" 35x32",
+   "a \"Azmion সম্পর্কে\" 97x32",
+   "a \"ডাক্তারদের জন্য\" 92x32",
+   "a \"প্রশ্ন ও উত্তর\" 65x32",
+   "a \"স্বাস্থ্য পরামর্শ\" 75x32",
+   "a \"স্বাস্থ্য ভিডিও\" 71x32",
+   "a \"আইনি তথ্য\" 68x32",
+   "a \"সম্মতিপত্র\" 56x32",
+   "a \"শর্তাবলি\" 50x32",
+   "a \"গোপনীয়তা নীতি\" 96x32",
+   "a \"রিফান্ড নীতি\" 73x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-03-how-it-works-1440-bn": {
+  "path": "/bn/how-it-works",
+  "title": "Sample: কীভাবে কাজ করে - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"ডাক্তার খুঁজুন\" 76x32",
+   "a \"আমাদের সেবা\" 84x32",
+   "a \"কীভাবে কাজ করে\" 105x32",
+   "a \"সুবিধা\" 35x32",
+   "a \"Azmion সম্পর্কে\" 97x32",
+   "a \"ডাক্তারদের জন্য\" 92x32",
+   "a \"প্রশ্ন ও উত্তর\" 65x32",
+   "a \"স্বাস্থ্য পরামর্শ\" 75x32",
+   "a \"স্বাস্থ্য ভিডিও\" 71x32",
+   "a \"আইনি তথ্য\" 68x32",
+   "a \"সম্মতিপত্র\" 56x32",
+   "a \"শর্তাবলি\" 50x32",
+   "a \"গোপনীয়তা নীতি\" 96x32",
+   "a \"রিফান্ড নীতি\" 73x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-04-doctors-1440-bn": {
+  "path": "/bn/doctors",
+  "title": "ডাক্তার খুঁজুন - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "button \"\" 20x20",
+   "input \"\" 20x20",
+   "button \"\" 20x20",
+   "input \"\" 20x20",
+   "button \"\" 20x20",
+   "input \"\" 20x20",
+   "button \"ক্যালেন্ডার থেকে তারিখ বেছে নিন\" 40x40",
+   "a \"ডাক্তার খুঁজুন\" 76x32",
+   "a \"আমাদের সেবা\" 84x32",
+   "a \"কীভাবে কাজ করে\" 105x32",
+   "a \"সুবিধা\" 35x32",
+   "a \"Azmion সম্পর্কে\" 97x32",
+   "a \"ডাক্তারদের জন্য\" 92x32",
+   "a \"প্রশ্ন ও উত্তর\" 65x32",
+   "a \"স্বাস্থ্য পরামর্শ\" 75x32",
+   "a \"স্বাস্থ্য ভিডিও\" 71x32",
+   "a \"আইনি তথ্য\" 68x32",
+   "a \"সম্মতিপত্র\" 56x32",
+   "a \"শর্তাবলি\" 50x32",
+   "a \"গোপনীয়তা নীতি\" 96x32",
+   "a \"রিফান্ড নীতি\" 73x32"
+  ],
+  "typing": [
+   "search:q",
+   "text:doctor-available-from",
+   "text:doctor-fee-min",
+   "text:doctor-fee-max"
+  ],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-05-doctor-1440-bn": {
+  "path": "/bn/doctors/01a2aab4-137f-7528-9f7f-92f93b4dd966",
+  "title": "Dr. Krystal Batz, স্ত্রী ও প্রসূতি রোগ - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"ডাক্তার খুঁজুন\" 76x32",
+   "a \"আমাদের সেবা\" 84x32",
+   "a \"কীভাবে কাজ করে\" 105x32",
+   "a \"সুবিধা\" 35x32",
+   "a \"Azmion সম্পর্কে\" 97x32",
+   "a \"ডাক্তারদের জন্য\" 92x32",
+   "a \"প্রশ্ন ও উত্তর\" 65x32",
+   "a \"স্বাস্থ্য পরামর্শ\" 75x32",
+   "a \"স্বাস্থ্য ভিডিও\" 71x32",
+   "a \"আইনি তথ্য\" 68x32",
+   "a \"সম্মতিপত্র\" 56x32",
+   "a \"শর্তাবলি\" 50x32",
+   "a \"গোপনীয়তা নীতি\" 96x32",
+   "a \"রিফান্ড নীতি\" 73x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-06-faq-1440-bn": {
+  "path": "/bn/faq",
+  "title": "প্রশ্ন ও উত্তর - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"ডাক্তার খুঁজুন\" 76x32",
+   "a \"আমাদের সেবা\" 84x32",
+   "a \"কীভাবে কাজ করে\" 105x32",
+   "a \"সুবিধা\" 35x32",
+   "a \"Azmion সম্পর্কে\" 97x32",
+   "a \"ডাক্তারদের জন্য\" 92x32",
+   "a \"প্রশ্ন ও উত্তর\" 65x32",
+   "a \"স্বাস্থ্য পরামর্শ\" 75x32",
+   "a \"স্বাস্থ্য ভিডিও\" 71x32",
+   "a \"আইনি তথ্য\" 68x32",
+   "a \"সম্মতিপত্র\" 56x32",
+   "a \"শর্তাবলি\" 50x32",
+   "a \"গোপনীয়তা নীতি\" 96x32",
+   "a \"রিফান্ড নীতি\" 73x32"
+  ],
+  "typing": [
+   "search:_r_0_"
+  ],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-07-blog-1440-bn": {
+  "path": "/bn/blog",
+  "title": "স্বাস্থ্য পরামর্শ - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"Sample: সুস্থ হৃদয়ের পাঁচটি অভ্যাস\" 319x39",
+   "a \"ডাক্তার খুঁজুন\" 76x32",
+   "a \"আমাদের সেবা\" 84x32",
+   "a \"কীভাবে কাজ করে\" 105x32",
+   "a \"সুবিধা\" 35x32",
+   "a \"Azmion সম্পর্কে\" 97x32",
+   "a \"ডাক্তারদের জন্য\" 92x32",
+   "a \"প্রশ্ন ও উত্তর\" 65x32",
+   "a \"স্বাস্থ্য পরামর্শ\" 75x32",
+   "a \"স্বাস্থ্য ভিডিও\" 71x32",
+   "a \"আইনি তথ্য\" 68x32",
+   "a \"সম্মতিপত্র\" 56x32",
+   "a \"শর্তাবলি\" 50x32",
+   "a \"গোপনীয়তা নীতি\" 96x32",
+   "a \"রিফান্ড নীতি\" 73x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-08-post-1440-bn": {
+  "path": "/bn/blog/sample-health-tips",
+  "title": "Sample: সুস্থ হৃদয়ের পাঁচটি অভ্যাস - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "জরুরি? 999 নম্বরে কল করুন",
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন",
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"ডাক্তার খুঁজুন\" 76x32",
+   "a \"আমাদের সেবা\" 84x32",
+   "a \"কীভাবে কাজ করে\" 105x32",
+   "a \"সুবিধা\" 35x32",
+   "a \"Azmion সম্পর্কে\" 97x32",
+   "a \"ডাক্তারদের জন্য\" 92x32",
+   "a \"প্রশ্ন ও উত্তর\" 65x32",
+   "a \"স্বাস্থ্য পরামর্শ\" 75x32",
+   "a \"স্বাস্থ্য ভিডিও\" 71x32",
+   "a \"আইনি তথ্য\" 68x32",
+   "a \"সম্মতিপত্র\" 56x32",
+   "a \"শর্তাবলি\" 50x32",
+   "a \"গোপনীয়তা নীতি\" 96x32",
+   "a \"রিফান্ড নীতি\" 73x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-09-legal-1440-bn": {
+  "path": "/bn/legal/terms",
+  "title": "Sample: ব্যবহারের শর্ত - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"ডাক্তার খুঁজুন\" 76x32",
+   "a \"আমাদের সেবা\" 84x32",
+   "a \"কীভাবে কাজ করে\" 105x32",
+   "a \"সুবিধা\" 35x32",
+   "a \"Azmion সম্পর্কে\" 97x32",
+   "a \"ডাক্তারদের জন্য\" 92x32",
+   "a \"প্রশ্ন ও উত্তর\" 65x32",
+   "a \"স্বাস্থ্য পরামর্শ\" 75x32",
+   "a \"স্বাস্থ্য ভিডিও\" 71x32",
+   "a \"আইনি তথ্য\" 68x32",
+   "a \"সম্মতিপত্র\" 56x32",
+   "a \"শর্তাবলি\" 50x32",
+   "a \"গোপনীয়তা নীতি\" 96x32",
+   "a \"রিফান্ড নীতি\" 73x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "LEGAL-index-1440-bn": {
+  "path": "/bn/legal",
+  "title": "আইনি তথ্য - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"ডাক্তার খুঁজুন\" 76x32",
+   "a \"আমাদের সেবা\" 84x32",
+   "a \"কীভাবে কাজ করে\" 105x32",
+   "a \"সুবিধা\" 35x32",
+   "a \"Azmion সম্পর্কে\" 97x32",
+   "a \"ডাক্তারদের জন্য\" 92x32",
+   "a \"প্রশ্ন ও উত্তর\" 65x32",
+   "a \"স্বাস্থ্য পরামর্শ\" 75x32",
+   "a \"স্বাস্থ্য ভিডিও\" 71x32",
+   "a \"আইনি তথ্য\" 68x32",
+   "a \"সম্মতিপত্র\" 56x32",
+   "a \"শর্তাবলি\" 50x32",
+   "a \"গোপনীয়তা নীতি\" 96x32",
+   "a \"রিফান্ড নীতি\" 73x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "LEGAL-consent-1440-bn": {
+  "path": "/bn/legal/consent",
+  "title": "সম্মতিপত্র - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"ডাক্তার খুঁজুন\" 76x32",
+   "a \"আমাদের সেবা\" 84x32",
+   "a \"কীভাবে কাজ করে\" 105x32",
+   "a \"সুবিধা\" 35x32",
+   "a \"Azmion সম্পর্কে\" 97x32",
+   "a \"ডাক্তারদের জন্য\" 92x32",
+   "a \"প্রশ্ন ও উত্তর\" 65x32",
+   "a \"স্বাস্থ্য পরামর্শ\" 75x32",
+   "a \"স্বাস্থ্য ভিডিও\" 71x32",
+   "a \"আইনি তথ্য\" 68x32",
+   "a \"সম্মতিপত্র\" 56x32",
+   "a \"শর্তাবলি\" 50x32",
+   "a \"গোপনীয়তা নীতি\" 96x32",
+   "a \"রিফান্ড নীতি\" 73x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "VIDEOS-list-1440-bn": {
+  "path": "/bn/videos",
+  "title": "স্বাস্থ্য ভিডিও - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"নমুনা: পরীক্ষার ভিডিও, ঘড়ি চলে\" 199x26",
+   "a \"নমুনা: ডায়াবেটিস কী\" 126x26",
+   "a \"নমুনা: রক্তচাপ কীভাবে মাপা হয়\" 187x26",
+   "a \"নমুনা: শিশুর টিকার কার্ড চেনা\" 181x26",
+   "a \"নমুনা: ঋতুর শাকসবজি\" 141x26",
+   "a \"নমুনা: রক্তে চিনি বলতে কী বোঝায়\" 206x26",
+   "a \"নমুনা: রক্তচাপের দুটি সংখ্যা\" 165x26",
+   "a \"নমুনা: শিশুর বেড়ে ওঠার চার্ট\" 172x26",
+   "a \"নমুনা: খাবারের মোড়কের লেখা পড়া\" 214x26",
+   "a \"নমুনা: ডায়াবেটিস নিয়ে সাধারণ প্রশ্ন\" 211x26",
+   "a \"নমুনা: রক্তচাপ মাপার যন্ত্র চেনা\" 182x26",
+   "a \"নমুনা: স্কুলের টিফিন বাক্স\" 154x26",
+   "a \"ডাক্তার খুঁজুন\" 76x32",
+   "a \"আমাদের সেবা\" 84x32",
+   "a \"কীভাবে কাজ করে\" 105x32",
+   "a \"সুবিধা\" 35x32",
+   "a \"Azmion সম্পর্কে\" 97x32",
+   "a \"ডাক্তারদের জন্য\" 92x32",
+   "a \"প্রশ্ন ও উত্তর\" 65x32",
+   "a \"স্বাস্থ্য পরামর্শ\" 75x32",
+   "a \"স্বাস্থ্য ভিডিও\" 71x32",
+   "a \"আইনি তথ্য\" 68x32",
+   "a \"সম্মতিপত্র\" 56x32",
+   "a \"শর্তাবলি\" 50x32",
+   "a \"গোপনীয়তা নীতি\" 96x32",
+   "a \"রিফান্ড নীতি\" 73x32"
+  ],
+  "typing": [
+   "search:q"
+  ],
+  "mainButtons": [],
+  "errors": []
+ },
+ "VIDEOS-one-1440-bn": {
+  "path": "/bn/videos/327ba9c2-3533-43f6-937e-521d3b00313b",
+  "title": "নমুনা: পরীক্ষার ভিডিও, ঘড়ি চলে - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"নমুনা: রক্তচাপের দুটি সংখ্যা\" 165x26",
+   "a \"নমুনা: ডায়াবেটিস কী\" 126x26",
+   "a \"নমুনা: ঋতুর শাকসবজি\" 141x26",
+   "a \"নমুনা: শিশুর বেড়ে ওঠার চার্ট\" 172x26",
+   "a \"ডাক্তার খুঁজুন\" 76x32",
+   "a \"আমাদের সেবা\" 84x32",
+   "a \"কীভাবে কাজ করে\" 105x32",
+   "a \"সুবিধা\" 35x32",
+   "a \"Azmion সম্পর্কে\" 97x32",
+   "a \"ডাক্তারদের জন্য\" 92x32",
+   "a \"প্রশ্ন ও উত্তর\" 65x32",
+   "a \"স্বাস্থ্য পরামর্শ\" 75x32",
+   "a \"স্বাস্থ্য ভিডিও\" 71x32",
+   "a \"আইনি তথ্য\" 68x32",
+   "a \"সম্মতিপত্র\" 56x32",
+   "a \"শর্তাবলি\" 50x32",
+   "a \"গোপনীয়তা নীতি\" 96x32",
+   "a \"রিফান্ড নীতি\" 73x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-29-not-found-1440-bn": {
+  "path": "/bn/no-such-page",
+  "title": "পাতাটি খুঁজে পাওয়া যায়নি - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "999 নম্বরে কল করুন",
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "emergency": [
+   "999 নম্বরে কল করুন",
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"ডাক্তার খুঁজুন\" 76x32",
+   "a \"আমাদের সেবা\" 84x32",
+   "a \"কীভাবে কাজ করে\" 105x32",
+   "a \"সুবিধা\" 35x32",
+   "a \"Azmion সম্পর্কে\" 97x32",
+   "a \"ডাক্তারদের জন্য\" 92x32",
+   "a \"প্রশ্ন ও উত্তর\" 65x32",
+   "a \"স্বাস্থ্য পরামর্শ\" 75x32",
+   "a \"স্বাস্থ্য ভিডিও\" 71x32",
+   "a \"আইনি তথ্য\" 68x32",
+   "a \"সম্মতিপত্র\" 56x32",
+   "a \"শর্তাবলি\" 50x32",
+   "a \"গোপনীয়তা নীতি\" 96x32",
+   "a \"রিফান্ড নীতি\" 73x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-01-home-1440-en": {
+  "path": "/en",
+  "title": "Sample: See a doctor from home - Dorodi",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "Call 999"
+  ],
+  "emergency": [
+   "Call 999",
+   "Emergency? Call 999"
+  ],
+  "small": [
+   "a \"Sample: Video consultation\" 265x24",
+   "a \"Sample: Lab tests\" 171x24",
+   "a \"Sample: Medicine list\" 206x24",
+   "a \"Health videos\" 133x24",
+   "a \"Find a doctor\" 100x32",
+   "a \"Services\" 66x32",
+   "a \"How it works\" 98x32",
+   "a \"Perks\" 43x32",
+   "a \"About Azmion\" 106x32",
+   "a \"For doctors\" 87x32",
+   "a \"Questions and answers\" 177x32",
+   "a \"Health blog\" 87x32",
+   "a \"Health videos\" 104x32",
+   "a \"Legal information\" 131x32",
+   "a \"Consent texts\" 104x32",
+   "a \"Terms\" 47x32",
+   "a \"Privacy notice\" 107x32",
+   "a \"Refund policy\" 103x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-02-services-1440-en": {
+  "path": "/en/services",
+  "title": "Services - Dorodi",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "Emergency? Call 999"
+  ],
+  "small": [
+   "a \"Find a doctor\" 100x32",
+   "a \"Services\" 66x32",
+   "a \"How it works\" 98x32",
+   "a \"Perks\" 43x32",
+   "a \"About Azmion\" 106x32",
+   "a \"For doctors\" 87x32",
+   "a \"Questions and answers\" 177x32",
+   "a \"Health blog\" 87x32",
+   "a \"Health videos\" 104x32",
+   "a \"Legal information\" 131x32",
+   "a \"Consent texts\" 104x32",
+   "a \"Terms\" 47x32",
+   "a \"Privacy notice\" 107x32",
+   "a \"Refund policy\" 103x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-03-how-it-works-1440-en": {
+  "path": "/en/how-it-works",
+  "title": "Sample: How it works - Dorodi",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "Emergency? Call 999"
+  ],
+  "emergency": [
+   "Emergency? Call 999"
+  ],
+  "small": [
+   "a \"Find a doctor\" 100x32",
+   "a \"Services\" 66x32",
+   "a \"How it works\" 98x32",
+   "a \"Perks\" 43x32",
+   "a \"About Azmion\" 106x32",
+   "a \"For doctors\" 87x32",
+   "a \"Questions and answers\" 177x32",
+   "a \"Health blog\" 87x32",
+   "a \"Health videos\" 104x32",
+   "a \"Legal information\" 131x32",
+   "a \"Consent texts\" 104x32",
+   "a \"Terms\" 47x32",
+   "a \"Privacy notice\" 107x32",
+   "a \"Refund policy\" 103x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-04-doctors-1440-en": {
+  "path": "/en/doctors",
+  "title": "Find a doctor - Dorodi",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "Emergency? Call 999"
+  ],
+  "small": [
+   "button \"\" 20x20",
+   "input \"\" 20x20",
+   "button \"\" 20x20",
+   "input \"\" 20x20",
+   "button \"\" 20x20",
+   "input \"\" 20x20",
+   "button \"Choose a date from the calendar\" 40x40",
+   "a \"Find a doctor\" 100x32",
+   "a \"Services\" 66x32",
+   "a \"How it works\" 98x32",
+   "a \"Perks\" 43x32",
+   "a \"About Azmion\" 106x32",
+   "a \"For doctors\" 87x32",
+   "a \"Questions and answers\" 177x32",
+   "a \"Health blog\" 87x32",
+   "a \"Health videos\" 104x32",
+   "a \"Legal information\" 131x32",
+   "a \"Consent texts\" 104x32",
+   "a \"Terms\" 47x32",
+   "a \"Privacy notice\" 107x32",
+   "a \"Refund policy\" 103x32"
+  ],
+  "typing": [
+   "search:q",
+   "text:doctor-available-from",
+   "text:doctor-fee-min",
+   "text:doctor-fee-max"
+  ],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-05-doctor-1440-en": {
+  "path": "/en/doctors/01a2aab4-137f-7528-9f7f-92f93b4dd966",
+  "title": "Dr. Krystal Batz, Gynaecology and Obstetrics - Dorodi",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "Emergency? Call 999"
+  ],
+  "small": [
+   "a \"Find a doctor\" 100x32",
+   "a \"Services\" 66x32",
+   "a \"How it works\" 98x32",
+   "a \"Perks\" 43x32",
+   "a \"About Azmion\" 106x32",
+   "a \"For doctors\" 87x32",
+   "a \"Questions and answers\" 177x32",
+   "a \"Health blog\" 87x32",
+   "a \"Health videos\" 104x32",
+   "a \"Legal information\" 131x32",
+   "a \"Consent texts\" 104x32",
+   "a \"Terms\" 47x32",
+   "a \"Privacy notice\" 107x32",
+   "a \"Refund policy\" 103x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-06-faq-1440-en": {
+  "path": "/en/faq",
+  "title": "Questions and answers - Dorodi",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "Emergency? Call 999"
+  ],
+  "small": [
+   "a \"Find a doctor\" 100x32",
+   "a \"Services\" 66x32",
+   "a \"How it works\" 98x32",
+   "a \"Perks\" 43x32",
+   "a \"About Azmion\" 106x32",
+   "a \"For doctors\" 87x32",
+   "a \"Questions and answers\" 177x32",
+   "a \"Health blog\" 87x32",
+   "a \"Health videos\" 104x32",
+   "a \"Legal information\" 131x32",
+   "a \"Consent texts\" 104x32",
+   "a \"Terms\" 47x32",
+   "a \"Privacy notice\" 107x32",
+   "a \"Refund policy\" 103x32"
+  ],
+  "typing": [
+   "search:_r_0_"
+  ],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-07-blog-1440-en": {
+  "path": "/en/blog",
+  "title": "Health blog - Dorodi",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "Emergency? Call 999"
+  ],
+  "emergency": [
+   "Emergency? Call 999"
+  ],
+  "small": [
+   "a \"Sample: Five habits for a healthy heart\" 444x29",
+   "a \"Find a doctor\" 100x32",
+   "a \"Services\" 66x32",
+   "a \"How it works\" 98x32",
+   "a \"Perks\" 43x32",
+   "a \"About Azmion\" 106x32",
+   "a \"For doctors\" 87x32",
+   "a \"Questions and answers\" 177x32",
+   "a \"Health blog\" 87x32",
+   "a \"Health videos\" 104x32",
+   "a \"Legal information\" 131x32",
+   "a \"Consent texts\" 104x32",
+   "a \"Terms\" 47x32",
+   "a \"Privacy notice\" 107x32",
+   "a \"Refund policy\" 103x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-08-post-1440-en": {
+  "path": "/en/blog/sample-health-tips",
+  "title": "Sample: Five habits for a healthy heart - Dorodi",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "Emergency? Call 999",
+   "Emergency? Call 999"
+  ],
+  "emergency": [
+   "Emergency? Call 999",
+   "Emergency? Call 999"
+  ],
+  "small": [
+   "a \"Find a doctor\" 100x32",
+   "a \"Services\" 66x32",
+   "a \"How it works\" 98x32",
+   "a \"Perks\" 43x32",
+   "a \"About Azmion\" 106x32",
+   "a \"For doctors\" 87x32",
+   "a \"Questions and answers\" 177x32",
+   "a \"Health blog\" 87x32",
+   "a \"Health videos\" 104x32",
+   "a \"Legal information\" 131x32",
+   "a \"Consent texts\" 104x32",
+   "a \"Terms\" 47x32",
+   "a \"Privacy notice\" 107x32",
+   "a \"Refund policy\" 103x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-09-legal-1440-en": {
+  "path": "/en/legal/terms",
+  "title": "Sample: Terms of use - Dorodi",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "Emergency? Call 999"
+  ],
+  "emergency": [
+   "Emergency? Call 999"
+  ],
+  "small": [
+   "a \"Find a doctor\" 100x32",
+   "a \"Services\" 66x32",
+   "a \"How it works\" 98x32",
+   "a \"Perks\" 43x32",
+   "a \"About Azmion\" 106x32",
+   "a \"For doctors\" 87x32",
+   "a \"Questions and answers\" 177x32",
+   "a \"Health blog\" 87x32",
+   "a \"Health videos\" 104x32",
+   "a \"Legal information\" 131x32",
+   "a \"Consent texts\" 104x32",
+   "a \"Terms\" 47x32",
+   "a \"Privacy notice\" 107x32",
+   "a \"Refund policy\" 103x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "LEGAL-index-1440-en": {
+  "path": "/en/legal",
+  "title": "Legal information - Dorodi",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "Emergency? Call 999"
+  ],
+  "emergency": [
+   "Emergency? Call 999"
+  ],
+  "small": [
+   "a \"Find a doctor\" 100x32",
+   "a \"Services\" 66x32",
+   "a \"How it works\" 98x32",
+   "a \"Perks\" 43x32",
+   "a \"About Azmion\" 106x32",
+   "a \"For doctors\" 87x32",
+   "a \"Questions and answers\" 177x32",
+   "a \"Health blog\" 87x32",
+   "a \"Health videos\" 104x32",
+   "a \"Legal information\" 131x32",
+   "a \"Consent texts\" 104x32",
+   "a \"Terms\" 47x32",
+   "a \"Privacy notice\" 107x32",
+   "a \"Refund policy\" 103x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "LEGAL-consent-1440-en": {
+  "path": "/en/legal/consent",
+  "title": "Consent texts - Dorodi",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "Emergency? Call 999"
+  ],
+  "small": [
+   "a \"Find a doctor\" 100x32",
+   "a \"Services\" 66x32",
+   "a \"How it works\" 98x32",
+   "a \"Perks\" 43x32",
+   "a \"About Azmion\" 106x32",
+   "a \"For doctors\" 87x32",
+   "a \"Questions and answers\" 177x32",
+   "a \"Health blog\" 87x32",
+   "a \"Health videos\" 104x32",
+   "a \"Legal information\" 131x32",
+   "a \"Consent texts\" 104x32",
+   "a \"Terms\" 47x32",
+   "a \"Privacy notice\" 107x32",
+   "a \"Refund policy\" 103x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "VIDEOS-list-1440-en": {
+  "path": "/en/videos",
+  "title": "Health videos - Dorodi",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "Emergency? Call 999"
+  ],
+  "small": [
+   "a \"Sample: Reading a food label\" 223x20",
+   "a \"Sample: Words on a lab report\" 232x20",
+   "a \"Find a doctor\" 100x32",
+   "a \"Services\" 66x32",
+   "a \"How it works\" 98x32",
+   "a \"Perks\" 43x32",
+   "a \"About Azmion\" 106x32",
+   "a \"For doctors\" 87x32",
+   "a \"Questions and answers\" 177x32",
+   "a \"Health blog\" 87x32",
+   "a \"Health videos\" 104x32",
+   "a \"Legal information\" 131x32",
+   "a \"Consent texts\" 104x32",
+   "a \"Terms\" 47x32",
+   "a \"Privacy notice\" 107x32",
+   "a \"Refund policy\" 103x32"
+  ],
+  "typing": [
+   "search:q"
+  ],
+  "mainButtons": [],
+  "errors": []
+ },
+ "VIDEOS-one-1440-en": {
+  "path": "/en/videos/30cd6334-4b81-459c-805d-033322a662eb",
+  "title": "Sample: The two numbers of blood pressure - Dorodi",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "Emergency? Call 999"
+  ],
+  "small": [
+   "a \"Find a doctor\" 100x32",
+   "a \"Services\" 66x32",
+   "a \"How it works\" 98x32",
+   "a \"Perks\" 43x32",
+   "a \"About Azmion\" 106x32",
+   "a \"For doctors\" 87x32",
+   "a \"Questions and answers\" 177x32",
+   "a \"Health blog\" 87x32",
+   "a \"Health videos\" 104x32",
+   "a \"Legal information\" 131x32",
+   "a \"Consent texts\" 104x32",
+   "a \"Terms\" 47x32",
+   "a \"Privacy notice\" 107x32",
+   "a \"Refund policy\" 103x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-29-not-found-1440-en": {
+  "path": "/en/no-such-page",
+  "title": "We could not find this page - Dorodi",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "Call 999",
+   "Emergency? Call 999"
+  ],
+  "emergency": [
+   "Call 999",
+   "Emergency? Call 999"
+  ],
+  "small": [
+   "a \"Find a doctor\" 100x32",
+   "a \"Services\" 66x32",
+   "a \"How it works\" 98x32",
+   "a \"Perks\" 43x32",
+   "a \"About Azmion\" 106x32",
+   "a \"For doctors\" 87x32",
+   "a \"Questions and answers\" 177x32",
+   "a \"Health blog\" 87x32",
+   "a \"Health videos\" 104x32",
+   "a \"Legal information\" 131x32",
+   "a \"Consent texts\" 104x32",
+   "a \"Terms\" 47x32",
+   "a \"Privacy notice\" 107x32",
+   "a \"Refund policy\" 103x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-01-home-1440-bn-night": {
+  "path": "/bn",
+  "title": "Sample: ঘরে বসে ডাক্তারের পরামর্শ - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "999 নম্বরে কল করুন"
+  ],
+  "emergency": [
+   "999 নম্বরে কল করুন",
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"Sample: ভিডিওতে ডাক্তার দেখানো\" 264x32",
+   "a \"Sample: ল্যাব পরীক্ষা\" 172x32",
+   "a \"Sample: ওষুধের তালিকা\" 192x32",
+   "a \"স্বাস্থ্য ভিডিও\" 92x32",
+   "a \"Sample: সুস্থ হৃদয়ের পাঁচটি অভ্যাস\" 266x32",
+   "a \"ডাক্তার খুঁজুন\" 76x32",
+   "a \"আমাদের সেবা\" 84x32",
+   "a \"কীভাবে কাজ করে\" 105x32",
+   "a \"সুবিধা\" 35x32",
+   "a \"Azmion সম্পর্কে\" 97x32",
+   "a \"ডাক্তারদের জন্য\" 92x32",
+   "a \"প্রশ্ন ও উত্তর\" 65x32",
+   "a \"স্বাস্থ্য পরামর্শ\" 75x32",
+   "a \"স্বাস্থ্য ভিডিও\" 71x32",
+   "a \"আইনি তথ্য\" 68x32",
+   "a \"সম্মতিপত্র\" 56x32",
+   "a \"শর্তাবলি\" 50x32",
+   "a \"গোপনীয়তা নীতি\" 96x32",
+   "a \"রিফান্ড নীতি\" 73x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-02-services-1440-bn-night": {
+  "path": "/bn/services",
+  "title": "আমাদের সেবা - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"ডাক্তার খুঁজুন\" 76x32",
+   "a \"আমাদের সেবা\" 84x32",
+   "a \"কীভাবে কাজ করে\" 105x32",
+   "a \"সুবিধা\" 35x32",
+   "a \"Azmion সম্পর্কে\" 97x32",
+   "a \"ডাক্তারদের জন্য\" 92x32",
+   "a \"প্রশ্ন ও উত্তর\" 65x32",
+   "a \"স্বাস্থ্য পরামর্শ\" 75x32",
+   "a \"স্বাস্থ্য ভিডিও\" 71x32",
+   "a \"আইনি তথ্য\" 68x32",
+   "a \"সম্মতিপত্র\" 56x32",
+   "a \"শর্তাবলি\" 50x32",
+   "a \"গোপনীয়তা নীতি\" 96x32",
+   "a \"রিফান্ড নীতি\" 73x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-03-how-it-works-1440-bn-night": {
+  "path": "/bn/how-it-works",
+  "title": "Sample: কীভাবে কাজ করে - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"ডাক্তার খুঁজুন\" 76x32",
+   "a \"আমাদের সেবা\" 84x32",
+   "a \"কীভাবে কাজ করে\" 105x32",
+   "a \"সুবিধা\" 35x32",
+   "a \"Azmion সম্পর্কে\" 97x32",
+   "a \"ডাক্তারদের জন্য\" 92x32",
+   "a \"প্রশ্ন ও উত্তর\" 65x32",
+   "a \"স্বাস্থ্য পরামর্শ\" 75x32",
+   "a \"স্বাস্থ্য ভিডিও\" 71x32",
+   "a \"আইনি তথ্য\" 68x32",
+   "a \"সম্মতিপত্র\" 56x32",
+   "a \"শর্তাবলি\" 50x32",
+   "a \"গোপনীয়তা নীতি\" 96x32",
+   "a \"রিফান্ড নীতি\" 73x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-04-doctors-1440-bn-night": {
+  "path": "/bn/doctors",
+  "title": "ডাক্তার খুঁজুন - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "button \"\" 20x20",
+   "input \"\" 20x20",
+   "button \"\" 20x20",
+   "input \"\" 20x20",
+   "button \"\" 20x20",
+   "input \"\" 20x20",
+   "button \"ক্যালেন্ডার থেকে তারিখ বেছে নিন\" 40x40",
+   "a \"ডাক্তার খুঁজুন\" 76x32",
+   "a \"আমাদের সেবা\" 84x32",
+   "a \"কীভাবে কাজ করে\" 105x32",
+   "a \"সুবিধা\" 35x32",
+   "a \"Azmion সম্পর্কে\" 97x32",
+   "a \"ডাক্তারদের জন্য\" 92x32",
+   "a \"প্রশ্ন ও উত্তর\" 65x32",
+   "a \"স্বাস্থ্য পরামর্শ\" 75x32",
+   "a \"স্বাস্থ্য ভিডিও\" 71x32",
+   "a \"আইনি তথ্য\" 68x32",
+   "a \"সম্মতিপত্র\" 56x32",
+   "a \"শর্তাবলি\" 50x32",
+   "a \"গোপনীয়তা নীতি\" 96x32",
+   "a \"রিফান্ড নীতি\" 73x32"
+  ],
+  "typing": [
+   "search:q",
+   "text:doctor-available-from",
+   "text:doctor-fee-min",
+   "text:doctor-fee-max"
+  ],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-05-doctor-1440-bn-night": {
+  "path": "/bn/doctors/01a2aab4-137f-7528-9f7f-92f93b4dd966",
+  "title": "Dr. Krystal Batz, স্ত্রী ও প্রসূতি রোগ - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"ডাক্তার খুঁজুন\" 76x32",
+   "a \"আমাদের সেবা\" 84x32",
+   "a \"কীভাবে কাজ করে\" 105x32",
+   "a \"সুবিধা\" 35x32",
+   "a \"Azmion সম্পর্কে\" 97x32",
+   "a \"ডাক্তারদের জন্য\" 92x32",
+   "a \"প্রশ্ন ও উত্তর\" 65x32",
+   "a \"স্বাস্থ্য পরামর্শ\" 75x32",
+   "a \"স্বাস্থ্য ভিডিও\" 71x32",
+   "a \"আইনি তথ্য\" 68x32",
+   "a \"সম্মতিপত্র\" 56x32",
+   "a \"শর্তাবলি\" 50x32",
+   "a \"গোপনীয়তা নীতি\" 96x32",
+   "a \"রিফান্ড নীতি\" 73x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-06-faq-1440-bn-night": {
+  "path": "/bn/faq",
+  "title": "প্রশ্ন ও উত্তর - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"ডাক্তার খুঁজুন\" 76x32",
+   "a \"আমাদের সেবা\" 84x32",
+   "a \"কীভাবে কাজ করে\" 105x32",
+   "a \"সুবিধা\" 35x32",
+   "a \"Azmion সম্পর্কে\" 97x32",
+   "a \"ডাক্তারদের জন্য\" 92x32",
+   "a \"প্রশ্ন ও উত্তর\" 65x32",
+   "a \"স্বাস্থ্য পরামর্শ\" 75x32",
+   "a \"স্বাস্থ্য ভিডিও\" 71x32",
+   "a \"আইনি তথ্য\" 68x32",
+   "a \"সম্মতিপত্র\" 56x32",
+   "a \"শর্তাবলি\" 50x32",
+   "a \"গোপনীয়তা নীতি\" 96x32",
+   "a \"রিফান্ড নীতি\" 73x32"
+  ],
+  "typing": [
+   "search:_r_0_"
+  ],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-07-blog-1440-bn-night": {
+  "path": "/bn/blog",
+  "title": "স্বাস্থ্য পরামর্শ - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"Sample: সুস্থ হৃদয়ের পাঁচটি অভ্যাস\" 319x39",
+   "a \"ডাক্তার খুঁজুন\" 76x32",
+   "a \"আমাদের সেবা\" 84x32",
+   "a \"কীভাবে কাজ করে\" 105x32",
+   "a \"সুবিধা\" 35x32",
+   "a \"Azmion সম্পর্কে\" 97x32",
+   "a \"ডাক্তারদের জন্য\" 92x32",
+   "a \"প্রশ্ন ও উত্তর\" 65x32",
+   "a \"স্বাস্থ্য পরামর্শ\" 75x32",
+   "a \"স্বাস্থ্য ভিডিও\" 71x32",
+   "a \"আইনি তথ্য\" 68x32",
+   "a \"সম্মতিপত্র\" 56x32",
+   "a \"শর্তাবলি\" 50x32",
+   "a \"গোপনীয়তা নীতি\" 96x32",
+   "a \"রিফান্ড নীতি\" 73x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-08-post-1440-bn-night": {
+  "path": "/bn/blog/sample-health-tips",
+  "title": "Sample: সুস্থ হৃদয়ের পাঁচটি অভ্যাস - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "জরুরি? 999 নম্বরে কল করুন",
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন",
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"ডাক্তার খুঁজুন\" 76x32",
+   "a \"আমাদের সেবা\" 84x32",
+   "a \"কীভাবে কাজ করে\" 105x32",
+   "a \"সুবিধা\" 35x32",
+   "a \"Azmion সম্পর্কে\" 97x32",
+   "a \"ডাক্তারদের জন্য\" 92x32",
+   "a \"প্রশ্ন ও উত্তর\" 65x32",
+   "a \"স্বাস্থ্য পরামর্শ\" 75x32",
+   "a \"স্বাস্থ্য ভিডিও\" 71x32",
+   "a \"আইনি তথ্য\" 68x32",
+   "a \"সম্মতিপত্র\" 56x32",
+   "a \"শর্তাবলি\" 50x32",
+   "a \"গোপনীয়তা নীতি\" 96x32",
+   "a \"রিফান্ড নীতি\" 73x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-09-legal-1440-bn-night": {
+  "path": "/bn/legal/terms",
+  "title": "Sample: ব্যবহারের শর্ত - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"ডাক্তার খুঁজুন\" 76x32",
+   "a \"আমাদের সেবা\" 84x32",
+   "a \"কীভাবে কাজ করে\" 105x32",
+   "a \"সুবিধা\" 35x32",
+   "a \"Azmion সম্পর্কে\" 97x32",
+   "a \"ডাক্তারদের জন্য\" 92x32",
+   "a \"প্রশ্ন ও উত্তর\" 65x32",
+   "a \"স্বাস্থ্য পরামর্শ\" 75x32",
+   "a \"স্বাস্থ্য ভিডিও\" 71x32",
+   "a \"আইনি তথ্য\" 68x32",
+   "a \"সম্মতিপত্র\" 56x32",
+   "a \"শর্তাবলি\" 50x32",
+   "a \"গোপনীয়তা নীতি\" 96x32",
+   "a \"রিফান্ড নীতি\" 73x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "LEGAL-index-1440-bn-night": {
+  "path": "/bn/legal",
+  "title": "আইনি তথ্য - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"ডাক্তার খুঁজুন\" 76x32",
+   "a \"আমাদের সেবা\" 84x32",
+   "a \"কীভাবে কাজ করে\" 105x32",
+   "a \"সুবিধা\" 35x32",
+   "a \"Azmion সম্পর্কে\" 97x32",
+   "a \"ডাক্তারদের জন্য\" 92x32",
+   "a \"প্রশ্ন ও উত্তর\" 65x32",
+   "a \"স্বাস্থ্য পরামর্শ\" 75x32",
+   "a \"স্বাস্থ্য ভিডিও\" 71x32",
+   "a \"আইনি তথ্য\" 68x32",
+   "a \"সম্মতিপত্র\" 56x32",
+   "a \"শর্তাবলি\" 50x32",
+   "a \"গোপনীয়তা নীতি\" 96x32",
+   "a \"রিফান্ড নীতি\" 73x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "LEGAL-consent-1440-bn-night": {
+  "path": "/bn/legal/consent",
+  "title": "সম্মতিপত্র - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"ডাক্তার খুঁজুন\" 76x32",
+   "a \"আমাদের সেবা\" 84x32",
+   "a \"কীভাবে কাজ করে\" 105x32",
+   "a \"সুবিধা\" 35x32",
+   "a \"Azmion সম্পর্কে\" 97x32",
+   "a \"ডাক্তারদের জন্য\" 92x32",
+   "a \"প্রশ্ন ও উত্তর\" 65x32",
+   "a \"স্বাস্থ্য পরামর্শ\" 75x32",
+   "a \"স্বাস্থ্য ভিডিও\" 71x32",
+   "a \"আইনি তথ্য\" 68x32",
+   "a \"সম্মতিপত্র\" 56x32",
+   "a \"শর্তাবলি\" 50x32",
+   "a \"গোপনীয়তা নীতি\" 96x32",
+   "a \"রিফান্ড নীতি\" 73x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "VIDEOS-list-1440-bn-night": {
+  "path": "/bn/videos",
+  "title": "স্বাস্থ্য ভিডিও - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"নমুনা: পরীক্ষার ভিডিও, ঘড়ি চলে\" 199x26",
+   "a \"নমুনা: ডায়াবেটিস কী\" 126x26",
+   "a \"নমুনা: রক্তচাপ কীভাবে মাপা হয়\" 187x26",
+   "a \"নমুনা: শিশুর টিকার কার্ড চেনা\" 181x26",
+   "a \"নমুনা: ঋতুর শাকসবজি\" 141x26",
+   "a \"নমুনা: রক্তে চিনি বলতে কী বোঝায়\" 206x26",
+   "a \"নমুনা: রক্তচাপের দুটি সংখ্যা\" 165x26",
+   "a \"নমুনা: শিশুর বেড়ে ওঠার চার্ট\" 172x26",
+   "a \"নমুনা: খাবারের মোড়কের লেখা পড়া\" 214x26",
+   "a \"নমুনা: ডায়াবেটিস নিয়ে সাধারণ প্রশ্ন\" 211x26",
+   "a \"নমুনা: রক্তচাপ মাপার যন্ত্র চেনা\" 182x26",
+   "a \"নমুনা: স্কুলের টিফিন বাক্স\" 154x26",
+   "a \"ডাক্তার খুঁজুন\" 76x32",
+   "a \"আমাদের সেবা\" 84x32",
+   "a \"কীভাবে কাজ করে\" 105x32",
+   "a \"সুবিধা\" 35x32",
+   "a \"Azmion সম্পর্কে\" 97x32",
+   "a \"ডাক্তারদের জন্য\" 92x32",
+   "a \"প্রশ্ন ও উত্তর\" 65x32",
+   "a \"স্বাস্থ্য পরামর্শ\" 75x32",
+   "a \"স্বাস্থ্য ভিডিও\" 71x32",
+   "a \"আইনি তথ্য\" 68x32",
+   "a \"সম্মতিপত্র\" 56x32",
+   "a \"শর্তাবলি\" 50x32",
+   "a \"গোপনীয়তা নীতি\" 96x32",
+   "a \"রিফান্ড নীতি\" 73x32"
+  ],
+  "typing": [
+   "search:q"
+  ],
+  "mainButtons": [],
+  "errors": []
+ },
+ "VIDEOS-one-1440-bn-night": {
+  "path": "/bn/videos/327ba9c2-3533-43f6-937e-521d3b00313b",
+  "title": "নমুনা: পরীক্ষার ভিডিও, ঘড়ি চলে - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"নমুনা: রক্তচাপের দুটি সংখ্যা\" 165x26",
+   "a \"নমুনা: ডায়াবেটিস কী\" 126x26",
+   "a \"নমুনা: ঋতুর শাকসবজি\" 141x26",
+   "a \"নমুনা: শিশুর বেড়ে ওঠার চার্ট\" 172x26",
+   "a \"ডাক্তার খুঁজুন\" 76x32",
+   "a \"আমাদের সেবা\" 84x32",
+   "a \"কীভাবে কাজ করে\" 105x32",
+   "a \"সুবিধা\" 35x32",
+   "a \"Azmion সম্পর্কে\" 97x32",
+   "a \"ডাক্তারদের জন্য\" 92x32",
+   "a \"প্রশ্ন ও উত্তর\" 65x32",
+   "a \"স্বাস্থ্য পরামর্শ\" 75x32",
+   "a \"স্বাস্থ্য ভিডিও\" 71x32",
+   "a \"আইনি তথ্য\" 68x32",
+   "a \"সম্মতিপত্র\" 56x32",
+   "a \"শর্তাবলি\" 50x32",
+   "a \"গোপনীয়তা নীতি\" 96x32",
+   "a \"রিফান্ড নীতি\" 73x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-29-not-found-1440-bn-night": {
+  "path": "/bn/no-such-page",
+  "title": "পাতাটি খুঁজে পাওয়া যায়নি - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "999 নম্বরে কল করুন",
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "emergency": [
+   "999 নম্বরে কল করুন",
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"ডাক্তার খুঁজুন\" 76x32",
+   "a \"আমাদের সেবা\" 84x32",
+   "a \"কীভাবে কাজ করে\" 105x32",
+   "a \"সুবিধা\" 35x32",
+   "a \"Azmion সম্পর্কে\" 97x32",
+   "a \"ডাক্তারদের জন্য\" 92x32",
+   "a \"প্রশ্ন ও উত্তর\" 65x32",
+   "a \"স্বাস্থ্য পরামর্শ\" 75x32",
+   "a \"স্বাস্থ্য ভিডিও\" 71x32",
+   "a \"আইনি তথ্য\" 68x32",
+   "a \"সম্মতিপত্র\" 56x32",
+   "a \"শর্তাবলি\" 50x32",
+   "a \"গোপনীয়তা নীতি\" 96x32",
+   "a \"রিফান্ড নীতি\" 73x32"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-01-home-390-bn": {
+  "path": "/bn",
+  "title": "Sample: ঘরে বসে ডাক্তারের পরামর্শ - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "999 নম্বরে কল করুন"
+  ],
+  "emergency": [
+   "999 নম্বরে কল করুন",
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"Sample: ভিডিওতে ডাক্তার দেখানো\" 264x32",
+   "a \"Sample: ল্যাব পরীক্ষা\" 172x32",
+   "a \"Sample: ওষুধের তালিকা\" 192x32",
+   "a \"স্বাস্থ্য ভিডিও\" 92x32",
+   "a \"Sample: সুস্থ হৃদয়ের পাঁচটি অভ্যাস\" 266x32",
+   "a \"সুবিধা\" 35x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-02-services-390-bn": {
+  "path": "/bn/services",
+  "title": "আমাদের সেবা - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"সুবিধা\" 35x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-03-how-it-works-390-bn": {
+  "path": "/bn/how-it-works",
+  "title": "Sample: কীভাবে কাজ করে - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"সুবিধা\" 35x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-04-doctors-390-bn": {
+  "path": "/bn/doctors",
+  "title": "ডাক্তার খুঁজুন - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"সুবিধা\" 35x44"
+  ],
+  "typing": [
+   "search:q"
+  ],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-05-doctor-390-bn": {
+  "path": "/bn/doctors/01a2aab4-137f-7528-9f7f-92f93b4dd966",
+  "title": "Dr. Krystal Batz, স্ত্রী ও প্রসূতি রোগ - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"সুবিধা\" 35x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-06-faq-390-bn": {
+  "path": "/bn/faq",
+  "title": "প্রশ্ন ও উত্তর - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"সুবিধা\" 35x44"
+  ],
+  "typing": [
+   "search:_r_0_"
+  ],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-07-blog-390-bn": {
+  "path": "/bn/blog",
+  "title": "স্বাস্থ্য পরামর্শ - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"সুবিধা\" 35x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-08-post-390-bn": {
+  "path": "/bn/blog/sample-health-tips",
+  "title": "Sample: সুস্থ হৃদয়ের পাঁচটি অভ্যাস - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "জরুরি? 999 নম্বরে কল করুন",
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন",
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"সুবিধা\" 35x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-09-legal-390-bn": {
+  "path": "/bn/legal/terms",
+  "title": "Sample: ব্যবহারের শর্ত - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"সুবিধা\" 35x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "LEGAL-index-390-bn": {
+  "path": "/bn/legal",
+  "title": "আইনি তথ্য - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"সুবিধা\" 35x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "LEGAL-consent-390-bn": {
+  "path": "/bn/legal/consent",
+  "title": "সম্মতিপত্র - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"সুবিধা\" 35x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "VIDEOS-list-390-bn": {
+  "path": "/bn/videos",
+  "title": "স্বাস্থ্য ভিডিও - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"নমুনা: পরীক্ষার ভিডিও, ঘড়ি চলে\" 199x26",
+   "a \"নমুনা: ডায়াবেটিস কী\" 126x26",
+   "a \"নমুনা: রক্তচাপ কীভাবে মাপা হয়\" 187x26",
+   "a \"নমুনা: শিশুর টিকার কার্ড চেনা\" 181x26",
+   "a \"নমুনা: ঋতুর শাকসবজি\" 141x26",
+   "a \"নমুনা: রক্তে চিনি বলতে কী বোঝায়\" 206x26",
+   "a \"নমুনা: রক্তচাপের দুটি সংখ্যা\" 165x26",
+   "a \"নমুনা: শিশুর বেড়ে ওঠার চার্ট\" 172x26",
+   "a \"নমুনা: খাবারের মোড়কের লেখা পড়া\" 214x26",
+   "a \"নমুনা: ডায়াবেটিস নিয়ে সাধারণ প্রশ্ন\" 211x26",
+   "a \"নমুনা: রক্তচাপ মাপার যন্ত্র চেনা\" 182x26",
+   "a \"নমুনা: স্কুলের টিফিন বাক্স\" 154x26",
+   "a \"সুবিধা\" 35x44"
+  ],
+  "typing": [
+   "search:q"
+  ],
+  "mainButtons": [],
+  "errors": []
+ },
+ "VIDEOS-one-390-bn": {
+  "path": "/bn/videos/327ba9c2-3533-43f6-937e-521d3b00313b",
+  "title": "নমুনা: পরীক্ষার ভিডিও, ঘড়ি চলে - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"নমুনা: রক্তচাপের দুটি সংখ্যা\" 165x26",
+   "a \"নমুনা: রক্তচাপ মাপার যন্ত্র চেনা\" 182x26",
+   "a \"নমুনা: ডায়াবেটিস কী\" 126x26",
+   "a \"নমুনা: শিশুর টিকার কার্ড চেনা\" 181x26",
+   "a \"নমুনা: ঋতুর শাকসবজি\" 141x26",
+   "a \"নমুনা: শিশুর বেড়ে ওঠার চার্ট\" 172x26",
+   "a \"সুবিধা\" 35x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-29-not-found-390-bn": {
+  "path": "/bn/no-such-page",
+  "title": "পাতাটি খুঁজে পাওয়া যায়নি - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "999 নম্বরে কল করুন"
+  ],
+  "emergency": [
+   "999 নম্বরে কল করুন",
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"সুবিধা\" 35x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-01-home-390-en": {
+  "path": "/en",
+  "title": "Sample: See a doctor from home - Dorodi",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "Call 999"
+  ],
+  "emergency": [
+   "Call 999",
+   "Emergency? Call 999"
+  ],
+  "small": [
+   "a \"Sample: Video consultation\" 265x24",
+   "a \"Sample: Lab tests\" 171x24",
+   "a \"Sample: Medicine list\" 206x24",
+   "a \"Health videos\" 133x24",
+   "a \"Perks\" 43x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-02-services-390-en": {
+  "path": "/en/services",
+  "title": "Services - Dorodi",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "Emergency? Call 999"
+  ],
+  "small": [
+   "a \"Perks\" 43x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-03-how-it-works-390-en": {
+  "path": "/en/how-it-works",
+  "title": "Sample: How it works - Dorodi",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "Emergency? Call 999"
+  ],
+  "emergency": [
+   "Emergency? Call 999"
+  ],
+  "small": [
+   "a \"Perks\" 43x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-04-doctors-390-en": {
+  "path": "/en/doctors",
+  "title": "Find a doctor - Dorodi",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "Emergency? Call 999"
+  ],
+  "small": [
+   "a \"Perks\" 43x44"
+  ],
+  "typing": [
+   "search:q"
+  ],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-05-doctor-390-en": {
+  "path": "/en/doctors/01a2aab4-137f-7528-9f7f-92f93b4dd966",
+  "title": "Dr. Krystal Batz, Gynaecology and Obstetrics - Dorodi",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "Emergency? Call 999"
+  ],
+  "small": [
+   "a \"Perks\" 43x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-06-faq-390-en": {
+  "path": "/en/faq",
+  "title": "Questions and answers - Dorodi",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "Emergency? Call 999"
+  ],
+  "small": [
+   "a \"Perks\" 43x44"
+  ],
+  "typing": [
+   "search:_r_0_"
+  ],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-07-blog-390-en": {
+  "path": "/en/blog",
+  "title": "Health blog - Dorodi",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "Emergency? Call 999"
+  ],
+  "emergency": [
+   "Emergency? Call 999"
+  ],
+  "small": [
+   "a \"Perks\" 43x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-08-post-390-en": {
+  "path": "/en/blog/sample-health-tips",
+  "title": "Sample: Five habits for a healthy heart - Dorodi",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "Emergency? Call 999",
+   "Emergency? Call 999"
+  ],
+  "emergency": [
+   "Emergency? Call 999",
+   "Emergency? Call 999"
+  ],
+  "small": [
+   "a \"Perks\" 43x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-09-legal-390-en": {
+  "path": "/en/legal/terms",
+  "title": "Sample: Terms of use - Dorodi",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "Emergency? Call 999"
+  ],
+  "emergency": [
+   "Emergency? Call 999"
+  ],
+  "small": [
+   "a \"Perks\" 43x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "LEGAL-index-390-en": {
+  "path": "/en/legal",
+  "title": "Legal information - Dorodi",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "Emergency? Call 999"
+  ],
+  "small": [
+   "a \"Perks\" 43x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "LEGAL-consent-390-en": {
+  "path": "/en/legal/consent",
+  "title": "Consent texts - Dorodi",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "Emergency? Call 999"
+  ],
+  "small": [
+   "a \"Perks\" 43x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "VIDEOS-list-390-en": {
+  "path": "/en/videos",
+  "title": "Health videos - Dorodi",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "Emergency? Call 999"
+  ],
+  "small": [
+   "a \"Sample: Reading a food label\" 223x20",
+   "a \"Sample: Words on a lab report\" 232x20",
+   "a \"Perks\" 43x44"
+  ],
+  "typing": [
+   "search:q"
+  ],
+  "mainButtons": [],
+  "errors": []
+ },
+ "VIDEOS-one-390-en": {
+  "path": "/en/videos/30cd6334-4b81-459c-805d-033322a662eb",
+  "title": "Sample: The two numbers of blood pressure - Dorodi",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "Emergency? Call 999"
+  ],
+  "small": [
+   "a \"Perks\" 43x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-29-not-found-390-en": {
+  "path": "/en/no-such-page",
+  "title": "We could not find this page - Dorodi",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "Call 999"
+  ],
+  "emergency": [
+   "Call 999",
+   "Emergency? Call 999"
+  ],
+  "small": [
+   "a \"Perks\" 43x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-01-home-360-bn-large": {
+  "path": "/bn",
+  "title": "Sample: ঘরে বসে ডাক্তারের পরামর্শ - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [
+   "দরদী"
+  ],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "999 নম্বরে কল করুন",
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"দরদী\" 42x57",
+   "a \"Sample: ল্যাব পরীক্ষা\" 223x42",
+   "a \"Sample: ওষুধের তালিকা\" 250x42",
+   "a \"স্বাস্থ্য ভিডিও\" 119x42"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-02-services-360-bn-large": {
+  "path": "/bn/services",
+  "title": "আমাদের সেবা - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [
+   "দরদী"
+  ],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"দরদী\" 42x57"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-03-how-it-works-360-bn-large": {
+  "path": "/bn/how-it-works",
+  "title": "Sample: কীভাবে কাজ করে - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [
+   "দরদী"
+  ],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"দরদী\" 42x57"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-04-doctors-360-bn-large": {
+  "path": "/bn/doctors",
+  "title": "ডাক্তার খুঁজুন - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [
+   "দরদী"
+  ],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"দরদী\" 42x57"
+  ],
+  "typing": [
+   "search:q"
+  ],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-05-doctor-360-bn-large": {
+  "path": "/bn/doctors/01a2aab4-137f-7528-9f7f-92f93b4dd966",
+  "title": "Dr. Krystal Batz, স্ত্রী ও প্রসূতি রোগ - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [
+   "দরদী"
+  ],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"দরদী\" 42x57"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-06-faq-360-bn-large": {
+  "path": "/bn/faq",
+  "title": "প্রশ্ন ও উত্তর - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [
+   "দরদী"
+  ],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"দরদী\" 42x57"
+  ],
+  "typing": [
+   "search:_r_0_"
+  ],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-07-blog-360-bn-large": {
+  "path": "/bn/blog",
+  "title": "স্বাস্থ্য পরামর্শ - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [
+   "দরদী"
+  ],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"দরদী\" 42x57"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-08-post-360-bn-large": {
+  "path": "/bn/blog/sample-health-tips",
+  "title": "Sample: সুস্থ হৃদয়ের পাঁচটি অভ্যাস - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [
+   "দরদী"
+  ],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন",
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"দরদী\" 42x57"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-09-legal-360-bn-large": {
+  "path": "/bn/legal/terms",
+  "title": "Sample: ব্যবহারের শর্ত - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [
+   "দরদী"
+  ],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"দরদী\" 42x57"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "LEGAL-index-360-bn-large": {
+  "path": "/bn/legal",
+  "title": "আইনি তথ্য - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [
+   "দরদী"
+  ],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"দরদী\" 42x57"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "LEGAL-consent-360-bn-large": {
+  "path": "/bn/legal/consent",
+  "title": "সম্মতিপত্র - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [
+   "দরদী"
+  ],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"দরদী\" 42x57"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "VIDEOS-list-360-bn-large": {
+  "path": "/bn/videos",
+  "title": "স্বাস্থ্য ভিডিও - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [
+   "দরদী"
+  ],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"দরদী\" 42x57",
+   "a \"নমুনা: পরীক্ষার ভিডিও, ঘড়ি চলে\" 259x33",
+   "a \"নমুনা: ডায়াবেটিস কী\" 164x33",
+   "a \"নমুনা: রক্তচাপ কীভাবে মাপা হয়\" 243x33",
+   "a \"নমুনা: শিশুর টিকার কার্ড চেনা\" 236x33",
+   "a \"নমুনা: ঋতুর শাকসবজি\" 184x33",
+   "a \"নমুনা: রক্তে চিনি বলতে কী বোঝায়\" 268x33",
+   "a \"নমুনা: রক্তচাপের দুটি সংখ্যা\" 214x33",
+   "a \"নমুনা: শিশুর বেড়ে ওঠার চার্ট\" 224x33",
+   "a \"নমুনা: ডায়াবেটিস নিয়ে সাধারণ প্রশ্ন\" 274x33",
+   "a \"নমুনা: রক্তচাপ মাপার যন্ত্র চেনা\" 236x33",
+   "a \"নমুনা: স্কুলের টিফিন বাক্স\" 200x33"
+  ],
+  "typing": [
+   "search:q"
+  ],
+  "mainButtons": [],
+  "errors": []
+ },
+ "VIDEOS-one-360-bn-large": {
+  "path": "/bn/videos/327ba9c2-3533-43f6-937e-521d3b00313b",
+  "title": "নমুনা: পরীক্ষার ভিডিও, ঘড়ি চলে - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [
+   "দরদী"
+  ],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"দরদী\" 42x57"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-29-not-found-360-bn-large": {
+  "path": "/bn/no-such-page",
+  "title": "পাতাটি খুঁজে পাওয়া যায়নি - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [
+   "দরদী"
+  ],
+  "language": true,
+  "emergencyFirstView": [
+   "999 নম্বরে কল করুন"
+  ],
+  "emergency": [
+   "999 নম্বরে কল করুন",
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"দরদী\" 42x57"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-01-home-390-bn-low": {
+  "path": "/bn",
+  "title": "Sample: ঘরে বসে ডাক্তারের পরামর্শ - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "999 নম্বরে কল করুন"
+  ],
+  "emergency": [
+   "999 নম্বরে কল করুন",
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"Sample: ভিডিওতে ডাক্তার দেখানো\" 315x27",
+   "a \"Sample: ল্যাব পরীক্ষা\" 192x27",
+   "a \"Sample: ওষুধের তালিকা\" 220x27",
+   "a \"স্বাস্থ্য ভিডিও\" 117x27",
+   "a \"সুবিধা\" 39x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-02-services-390-bn-low": {
+  "path": "/bn/services",
+  "title": "আমাদের সেবা - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"সুবিধা\" 39x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-03-how-it-works-390-bn-low": {
+  "path": "/bn/how-it-works",
+  "title": "Sample: কীভাবে কাজ করে - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"সুবিধা\" 39x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-04-doctors-390-bn-low": {
+  "path": "/bn/doctors",
+  "title": "ডাক্তার খুঁজুন - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"সুবিধা\" 39x44"
+  ],
+  "typing": [
+   "search:q"
+  ],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-05-doctor-390-bn-low": {
+  "path": "/bn/doctors/01a2aab4-137f-7528-9f7f-92f93b4dd966",
+  "title": "Dr. Krystal Batz, স্ত্রী ও প্রসূতি রোগ - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"সুবিধা\" 39x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-06-faq-390-bn-low": {
+  "path": "/bn/faq",
+  "title": "প্রশ্ন ও উত্তর - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"সুবিধা\" 39x44"
+  ],
+  "typing": [
+   "search:_r_0_"
+  ],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-07-blog-390-bn-low": {
+  "path": "/bn/blog",
+  "title": "স্বাস্থ্য পরামর্শ - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"সুবিধা\" 39x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-08-post-390-bn-low": {
+  "path": "/bn/blog/sample-health-tips",
+  "title": "Sample: সুস্থ হৃদয়ের পাঁচটি অভ্যাস - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "জরুরি? 999 নম্বরে কল করুন",
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন",
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"সুবিধা\" 39x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-09-legal-390-bn-low": {
+  "path": "/bn/legal/terms",
+  "title": "Sample: ব্যবহারের শর্ত - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"সুবিধা\" 39x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "LEGAL-index-390-bn-low": {
+  "path": "/bn/legal",
+  "title": "আইনি তথ্য - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"সুবিধা\" 39x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "LEGAL-consent-390-bn-low": {
+  "path": "/bn/legal/consent",
+  "title": "সম্মতিপত্র - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"সুবিধা\" 39x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "VIDEOS-list-390-bn-low": {
+  "path": "/bn/videos",
+  "title": "স্বাস্থ্য ভিডিও - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"নমুনা: পরীক্ষার ভিডিও, ঘড়ি চলে\" 239x21",
+   "a \"নমুনা: ডায়াবেটিস কী\" 155x21",
+   "a \"নমুনা: রক্তচাপ কীভাবে মাপা হয়\" 235x21",
+   "a \"নমুনা: শিশুর টিকার কার্ড চেনা\" 222x21",
+   "a \"নমুনা: ঋতুর শাকসবজি\" 172x21",
+   "a \"নমুনা: রক্তে চিনি বলতে কী বোঝায়\" 253x21",
+   "a \"নমুনা: রক্তচাপের দুটি সংখ্যা\" 203x21",
+   "a \"নমুনা: শিশুর বেড়ে ওঠার চার্ট\" 211x21",
+   "a \"নমুনা: খাবারের মোড়কের লেখা পড়া\" 265x21",
+   "a \"নমুনা: ডায়াবেটিস নিয়ে সাধারণ প্রশ্ন\" 262x21",
+   "a \"সুবিধা\" 39x44"
+  ],
+  "typing": [
+   "search:q"
+  ],
+  "mainButtons": [],
+  "errors": []
+ },
+ "VIDEOS-one-390-bn-low": {
+  "path": "/bn/videos/327ba9c2-3533-43f6-937e-521d3b00313b",
+  "title": "নমুনা: পরীক্ষার ভিডিও, ঘড়ি চলে - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [],
+  "emergency": [
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"নমুনা: ডায়াবেটিস কী\" 155x21",
+   "a \"নমুনা: ঋতুর শাকসবজি\" 172x21",
+   "a \"সুবিধা\" 39x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ },
+ "WB-29-not-found-390-bn-low": {
+  "path": "/bn/no-such-page",
+  "title": "পাতাটি খুঁজে পাওয়া যায়নি - দরদী",
+  "h1": 1,
+  "sideways": 0,
+  "past": [],
+  "clipped": [],
+  "language": true,
+  "emergencyFirstView": [
+   "999 নম্বরে কল করুন"
+  ],
+  "emergency": [
+   "999 নম্বরে কল করুন",
+   "জরুরি? 999 নম্বরে কল করুন"
+  ],
+  "small": [
+   "a \"সুবিধা\" 39x44"
+  ],
+  "typing": [],
+  "mainButtons": [],
+  "errors": []
+ }
+}

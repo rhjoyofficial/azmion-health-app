@@ -4,7 +4,8 @@
 - Branch `wp/12-r3-site`, cut from the joined branch `wp/12-website-doctors` at 9cb03875: WP-08 (accounts) and WP-11 (doctors) are in, so the pages were tested with the real sign-in and the real doctor directory.
 - Checked on 24 Dec 2026 on the owner's PC. PHP ran in one-off containers of this worktree, on a copy of the code, on the databases `dorodi_test_wp10_images`, `_cms` and `_doctors`; no other database was touched.
 - "Output" names a file: `x` stands for `evidence/wp-10/round-3/x.txt`. Other files are named in full. The proof texts of the parts are in `evidence/wp-10/parts/`; their numbers are of their own day and branch, before the join.
-- **State: round 3 is not finished. Read "Not proven yet" before this file is used for a release.**
+- **Brought up to date on 25 Dec 2026** on `wp/12-r4-join`, after the final doctors package (`wp/11-r4-join`, 1cedf1c1) was merged into it (a708a9db). What ran again on that branch is section 10. Sections 1 to 6 are the round of 24 Dec, except where a line names another day.
+- **State: ready for the pull request. Not ready for a release: read "Not proven yet" (section 9).**
 
 ## 1. What this round added
 
@@ -146,7 +147,7 @@ All of them passed. They ran before the repair 0fcf3ff1, which changes one switc
 | both | 4,789, 4,577, 4,718 |
 | both, answers packed with gzip (the test server does not pack) | 4,595, 8,116, 4,154 |
 
-The server answers in about 0.2 s. The slow processor alone goes over the ceiling: the page starts 1,088,831 bytes of script (335,549 packed). The journey stands as the plan words it, so the served run, the gate and the CI job are red until this is measured on a quiet PC and decided.
+The server answers in about 0.2 s. The slow processor alone goes over the ceiling: the page starts 1,088,831 bytes of script (335,549 packed). The journey stands as the plan words it, so the served run was red until the pages were made lighter, below.
 
 **What was done about it (24 Dec 2026).** The weights of measure 1 until then (619,396 for the home page) and the 335,549 above were those of a build with the React of a developer: the weighing build took over `NODE_ENV=test` from Vitest. That is repaired, and these are bytes of a production build:
 
@@ -170,14 +171,14 @@ The server answers in about 0.2 s. The slow processor alone goes over the ceilin
 
 - The first line does not hold the time of the PHP server. That server needs 110 ms for `/bn` and 104 ms for `/bn/doctors` (middle of 40 answers, asked inside its container). Added: about 2,250 and 2,305 ms.
 - On the quiet PC the old pages were under 3,000 ms too: the misses of the first measure were for a large part the busy PC. The lighter pages take about 700 ms off.
-- Single loads of the journey still went over: 3,569 and 3,029 on `/bn/doctors`. On a busy PC this journey can fail again.
+- Single loads of the journey still went over: 3,569 and 3,029 on `/bn/doctors`. On a busy PC this journey can fail again, and on 25 Dec it did: 6,265 ms, when every journey took about ten times as long as on 24 Dec (section 10).
 - The build of the first line (`d1`) is file for file that of f54d18d0. Its page named one font more.
 
 Low data fetches no font file. Its largest picture is 13,514 bytes; the limit is `low_data.image_max_kb`. The HTML of measure 2 is counted without its script tags.
 
 ## 4. The served run
 
-The app was served from a container (PHP's own server, 4 workers, `APP_ENV=local`, a fresh database with the sample) and walked from Windows with Chromium, the film with Google Chrome. The official starter `scripts/site-journeys.ps1` was NOT used: it needs a database that this round was not given.
+The app was served from a container (PHP's own server, 4 workers, `APP_ENV=local`, a fresh database with the sample) and walked from Windows with Chromium, the film with Google Chrome. The official starter `scripts/site-journeys.ps1` was not used in that round; it ran on 25 Dec (section 10).
 
 | Plan | Journey | Result | Output |
 |---|---|---|---|
@@ -196,7 +197,7 @@ The app was served from a container (PHP's own server, 4 workers, `APP_ENV=local
 
 - **24 Dec 2026, on f54d18d0: `Site journeys: 11 of 11 passed`, in one go.** The table is the first run.
 - That run stopped at the first failure: `Site journeys: 8 of 11 passed`. The last two were therefore walked by themselves.
-- **One line of the committed journeys is wrong** (my fault; a committed test is not edited here): the phone menu holds two links to `/bn/doctors`, the menu line and the button "Book a doctor", so journey 8 stops at the first click. The results above are WITH the one-word correction in `round-3/journeys-test.patch` (`nav` in the locator of `openFromMenu`). Without it journey 8 fails.
+- **One line of the committed journeys was wrong and is repaired** (5c762085, a "test:" commit): the phone menu holds two links to `/bn/doctors`, the menu line and the button "Book a doctor", so journey 8 stopped at the first click. The locator of `openFromMenu` now asks for the link in the list of the menu (`nav`), the same one word as in `round-3/journeys-test.patch`. The run of the table above had that correction by hand; the runs on f54d18d0 and of section 10 have it from the commit.
 
 ## 5. The round trip
 
@@ -252,7 +253,7 @@ ok      the switch on, sample mode off: robots opens, the sitemap answers, no he
 
 ## 6. The browser and script tests of the joined branch
 
-Not run again in this round, but for the weight test. Seen in the outputs of the join (24 Dec; `out/` is `H:/WORK/AZMION/wp08-scratch/out/`):
+Not run again on 24 Dec, but for the weight test; the parts the last merge touches ran again on 25 Dec (section 10). Seen in the outputs of the join (24 Dec; `out/` is `H:/WORK/AZMION/wp08-scratch/out/`):
 
 | Run | Literal line | Output |
 |---|---|---|
@@ -274,7 +275,7 @@ Not run again in this round, but for the weight test. Seen in the outputs of the
 | FR-DOC-07, FR-BKG-01, FR-BKG-04 doctor list and profile | `SiteDoctorsTest`, `SiteDoctorInputTest`, `Core/Directory` | served run with the real directory |
 | FR-EDU-01, FR-EDU-04, FR-EDU-06 public videos, health note, stream only | `SiteVideosTest`, `Education`, `Core/Files`, `Wp10VideoSchemaTest` | served run, round trip |
 
-Pictures of the pages were made by the parts and lie in the scratch folder only (`out/W10-E1-shots`, `w10e2/shots`, `w10kf/shots`), of the days before the join. None is in the repo.
+Pictures of the pages, beside the drawings, with the usability checklist: `evidence/wp-10/screens.md` (25 Dec, made from the served app of the final branch).
 
 ## 8. Found in this round
 
@@ -285,7 +286,7 @@ Pictures of the pages were made by the parts and lie in the scratch folder only 
 | 3 | WP-10 has a fourth migration, `2026_12_24_010020_add_live_key_index_to_files.php`. "Rollback" and "When WP-08 merges" in the plan name three | the plan names all four since dc5750eb |
 | 4 | After a rollback and `migrate`, `sample:seed` alone leaves all sample videos private (`public videos=0`); `sample:reset` and `sample:seed` bring the 17 back | to know; the plan says the flag is forgotten |
 | 5 | The page's script writes the cookie `appearance` on the first visit, though nobody chose a theme (`hooks/use-appearance.tsx`). No answer sets a cookie | repaired in f1d24534: without a choice nothing is written; the journey asks for no cookie at all |
-| 6 | One wrong line in the committed journeys (section 4) | repaired in the committed journeys |
+| 6 | One wrong line in the committed journeys (section 4) | repaired in 5c762085 |
 | 7 | The flash of the first page could come before the page listened, and a toast said before its region stood was lost | repaired in 5b769fbe, red first |
 | 8 | The page weights were those of a developer's build (section 3) | repaired in d14609c5; it has a mark in the test |
 
@@ -295,9 +296,64 @@ Pictures of the pages were made by the parts and lie in the scratch folder only 
 |---|---|
 | The test clip on a real iPhone (24a), and the number of `rate_limits.site_video` from it | the owner |
 | The native read of the Bangla words (the list is in `parts/verify-W10-E1.md`) | the owner or a Bangla reader |
-| The speed of the doctor list on the real directory, 200 runs, p95 against 50 ms (decision 27) | the lead, on a quiet PC |
-| The full gate `scripts/check.ps1` on the final commit, the time the served run adds to it, and CI (with the WebP test of `ImageVariantsTest` there) | the lead |
+| The owner's eye on the last pictures (`evidence/wp-10/screens/`), the two video pages above all | the owner |
+| NFR-03 on GitHub. The CI job walks the same journeys, on a machine of unknown speed; with 2,614 and 2,873 ms here there is little room under 3,000. The journey has never run there (section 10) | the lead, at the pull request |
+| All eleven journeys in one go on the final branch: on 25 Dec the PC was busy, and the run stopped at NFR-03. The other ten passed | the lead, on a quiet PC |
+| The full gate `scripts/check.ps1` on the final commit, and CI on it (with the WebP test of `CmsImageVariantTest` there) | the lead |
 | The fresh verifier rounds against the plan | the lead |
-| The screenshot rounds beside the Figma frames, `screens.md`, the ticked usability checklist per page (round 3, step 2) | the lead |
-| The privacy review of the two contracts. `site-pages-privacy.md` says CLEAR (22 Dec 2026) for sha256 469a637a..., and `site-pages.d.ts` has changed since; `site-videos-privacy.md` was not found | a new review of both files |
-| The served run through its own starters (`site-journeys.ps1`, `ci-site-journeys.sh`) | the lead |
+
+Closed since 24 Dec:
+
+| What was open | Closed by |
+|---|---|
+| The speed of the doctor list on the real directory, 200 runs, p95 against 50 ms (decision 27) | measured with the doctors package, two runs on a quiet PC: at 1,000 listed doctors the first page 19.4 and 18.9 ms, all orders 21 ms or less; at 20,000 listed 128 to 220 ms, over the limit, with the next step named (`verify-WP-11.md`, "The one table") |
+| The privacy review of the two contracts | both CLEAR, section 11 |
+| The screenshot rounds, `screens.md`, the usability checklist | `evidence/wp-10/screens.md`: six findings, one of them repaired |
+| The served run through its own starters | `site-journeys.ps1` ran on 25 Dec, `ci-site-journeys.sh` on GitHub on 24 Dec, section 10 |
+
+## 10. Again on the joined branch, 25 Dec 2026
+
+`wp/12-r4-join` at a708a9db: the website with the final doctors package. Three files were in conflict (`app.tsx`, `site-words.json`, `surfaces.test.ts`: the words by area, which this branch already held whole); the website's side was taken. Output files: `H:/WORK/AZMION/wp08-scratch/out/W10J-<name>.txt`.
+
+| What ran | Result | Output |
+|---|---|---|
+| PHP: `tests/Architecture`, `Core/Directory`, `Core/Files`, `Core/Http`, `Education` | `611 passed (3899 assertions)`, exit 0 | `php-core` |
+| PHP: `tests/Feature/Admin`, the CMS and picture files | `427 passed (2321 assertions)`, exit 0 | `php-admin1` |
+| PHP: the other files of `tests/Feature/Admin`, `RouteCoverageTest`, `RateLimitTest` | `317 passed (2664 assertions)`, exit 0 | `php-admin2` |
+| PHP: `tests/Feature/Ui`, `Doctors/Directory`, the consent texts, `AccountsPagesContractTest` | `283 passed (2030 assertions)`, exit 0 | `php-ui` |
+| PHP: `tests/Feature/Web`, all 36 files in two halves | `677 passed (2902 assertions)` and `678 passed (4854 assertions)`, exit 0 | `php-web1`, `php-web2` |
+| production build, types | `build 0`, `types 0`, `browser types 0` | `build`, `types` |
+| jsdom: pages of the website, `site`, `app` | `28 passed` files, `329 passed` tests, exit 0 | `u-site` |
+| jsdom: words, theme, messages, layouts, hooks, lib | `31 passed` files, `536 passed` tests, exit 0 | `u-kit` |
+| Chromium: page weight and site weight | `3 passed`, exit 0. Home 479,787 bytes and 217,295 in low data, video list 508,842 and 246,350, one video 485,332 and 222,840 (ceilings 585,000 and 283,000); the patient page 561,629 of 680,000. The two json files hold these numbers now, not those of section 3 | `br-weight`, `evidence/wp-10/site-weight.json` |
+| Chromium: pages of the website and `site`, with the repair of R2-1 | **not run yet** | `br-website` |
+| Chromium: head, low-data font, toasts, menu, layouts, theme | **not run yet** | `br-frame`, `br-kit` |
+| Pint of the whole tree: exit 0. Larastan, format, lint, the three spec checks | **not run yet** | `static` |
+
+**The official starter, `scripts/site-journeys.ps1`, ran for the first time** (output `ps1`). It took port 58010, made its own database `dorodi_test_wp10_cms_site`, which did not exist before, filled it in 51 s, and its container was gone at the end. No other container was touched. Result: `Site journeys: 8 of 11 passed`, stopped at NFR-03 with 6,265 ms on `/bn` and 6,127 ms on `/bn/doctors`. The PC was full of other work: opening the home page took 7.7 s, on 24 Dec 0.7 s. The two journeys after the stop were walked by themselves on the same build and database, from the committed files: `a page that did not change is not sent again` ok, `a health video plays piece by piece, and a phone gets the small file` ok (output `shots`).
+
+A second run, this time with the build the starter makes itself, ended the same way (output `ps2`): `8 of 11 passed`, NFR-03 12,291 and 8,839 ms on a PC still fuller. These two numbers say nothing about the pages, and they do not prove NFR-03 on the final branch either.
+
+**The starter of CI, `scripts/ci-site-journeys.sh`**: `ci.yml` calls it as the last step of the job "server". It ran on GitHub on 24 Dec for 050f12ef (run 51542321304): `Site journeys: 2 of 2 passed`, 54 s for the step, 24 minutes for the job of 40 allowed. So the missing database, the sample, the keys, the test buckets and Google Chrome are proven there. The nine page journeys came after that run and are new to GitHub; only NFR-03 depends on the speed of the machine.
+
+## 11. Privacy of the two contracts (decision 39)
+
+Both files on this branch have the sums that were read (`sha256sum`, 25 Dec). The reader wrote neither the files nor the pages. The whole texts are in `evidence/wp-10/`.
+
+`site-videos-privacy.md`, first lines:
+
+```
+CLEAR
+24 Dec 2026, sha256 of site-videos.d.ts: 35432580d33417c1fd1085511724691111663138204ad5d55a7c932317ab6898
+```
+
+0 BLOCKER, 0 HIGH, 0 MEDIUM, 2 LOW, both accepted: `SiteVideoPlay.expiresAt` is sent and no page reads it (to take out at the next change of the file); the title and the description of a video are free words of staff, which no test can judge. It holds for videos of the company only: a doctor's video needs a new read, with three duties named for WP-23.
+
+`site-pages-privacy-2.md`, first lines:
+
+```
+CLEAR
+24 Dec 2026, second read, sha256 of site-pages.d.ts: e22aa3a565f07fddaf63417b73e9efa961b15f18fca3a6795edb32e8d1d3972d
+```
+
+0 findings. It covers the three keys that changed since the first review (`site-pages-privacy.md`, 22 Dec, CLEAR for 469a637a): the width and height of a public picture, and the link "See a doctor now", which is null until the queue exists.
