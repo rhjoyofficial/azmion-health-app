@@ -10,6 +10,7 @@
 // The name of the file goes nowhere: it can name a person or an illness.
 import { requestJson, xsrfToken } from '@/kit/admin/request-json';
 import type { JsonResult } from '@/kit/admin/request-json';
+import { SIGNED_OUT_EVENT, workWithoutVisit } from '@/lib/page-activity';
 import type { FilmUploadState, FilmUploadUrls } from '@/types/console-videos';
 
 export type FilmExtension = 'mp4' | 'mov';
@@ -53,9 +54,6 @@ export type SendFilmOptions = {
     onStep: (step: FilmStep) => void;
     onThere: (there: FilmThere) => void;
 };
-
-/** The kit's idle clock (session-timeout-dialog) starts again: the server counts a piece it has taken as activity. */
-export const ACTIVITY_EVENT = 'dorodi:activity';
 
 const ANSWER_MS = 60_000;
 /** A line that moves no byte for so long is dead, though the browser does not say so. */
@@ -106,10 +104,31 @@ export function filmExtension(file: File): FilmExtension | '3gp' | null {
     );
 }
 
+/**
+ * Sends the film, or throws: FilmStopped, or the reason of the signal. When the session of this page is over nothing more is
+ * sent; what is there stays there, and the same file goes on after a new sign-in.
+ */
 export async function sendFilm(
     file: File,
     options: SendFilmOptions,
 ): Promise<void> {
+    const session = new AbortController();
+    const signedOut = () =>
+        session.abort(new FilmStopped('signed_out', null, true));
+    const stop = () => session.abort(options.signal.reason);
+    options.signal.throwIfAborted();
+    options.signal.addEventListener('abort', stop);
+    window.addEventListener(SIGNED_OUT_EVENT, signedOut);
+
+    try {
+        await sendAll(file, { ...options, signal: session.signal });
+    } finally {
+        options.signal.removeEventListener('abort', stop);
+        window.removeEventListener(SIGNED_OUT_EVENT, signedOut);
+    }
+}
+
+async function sendAll(file: File, options: SendFilmOptions): Promise<void> {
     options.onStep({ kind: 'checking' });
     let state = await open(file, options);
 
@@ -253,13 +272,15 @@ async function sendPiece(
     options: SendFilmOptions,
 ): Promise<'taken' | 'whole'> {
     for (let broken = 1; ; broken += 1) {
-        const answer = await patiently(options, before, () => {
+        const answer = await patiently(options, before, async () => {
             options.onStep({ kind: 'sending', bytes: before });
-
-            return put(
+            // Asked before each try: a film alone keeps nobody signed in, only somebody who was at the page in the last hour.
+            const work = workWithoutVisit();
+            const got = await put(
                 options.urls.piece.replace('{number}', String(number)),
                 bytes,
                 code,
+                work.headers,
                 options.signal,
                 (loaded) =>
                     options.onStep({
@@ -267,11 +288,15 @@ async function sendPiece(
                         bytes: before + Math.min(loaded, bytes.byteLength),
                     }),
             );
+
+            if (got.status === 204) {
+                work.taken();
+            }
+
+            return got;
         });
 
         if (answer.status === 204) {
-            window.dispatchEvent(new Event(ACTIVITY_EVENT));
-
             return 'taken';
         }
 
@@ -399,6 +424,7 @@ async function call<T>(
         const result = await requestJson<T>(url, {
             method,
             body,
+            headers: workWithoutVisit().headers,
             signal: limit.signal,
         });
         signal.throwIfAborted();
@@ -420,6 +446,7 @@ function put(
     url: string,
     bytes: ArrayBuffer,
     code: string,
+    headers: Record<string, string>,
     signal: AbortSignal,
     onProgress: (loaded: number) => void,
 ): Promise<Answer> {
@@ -457,6 +484,10 @@ function put(
         request.setRequestHeader('Content-Type', 'application/octet-stream');
         request.setRequestHeader('Content-SHA256', code);
         request.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+
+        for (const [name, value] of Object.entries(headers)) {
+            request.setRequestHeader(name, value);
+        }
         const token = xsrfToken();
 
         if (token) {

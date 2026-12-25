@@ -8,9 +8,9 @@ import { expectNoAxeViolationsAll } from '@/kit/test/browser-setup';
 import { expectFits } from '@/kit/test/browser-shots';
 import { w } from '@/kit/test/lang-words';
 import { film, limits, uploadUrls } from '@/kit/test/video-fixtures';
-import type { Trouble } from './film-server';
+import type { Trouble } from '@/kit/test/film-server';
 import { FilmUpload } from './film-upload';
-import { FakeFilmServer, filmFile } from './film-server';
+import { FakeFilmServer, filmFile } from '@/kit/test/film-server';
 
 const LONG = 'my-chamber-recording-with-a-very-long-name-20270115-0830.mp4';
 const begun = film('uploading');
