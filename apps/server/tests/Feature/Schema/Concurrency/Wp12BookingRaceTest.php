@@ -17,6 +17,8 @@ use App\Modules\Booking\Support\TimeOrder;
 use App\Modules\Calls\Actions\MoveConsult;
 use App\Modules\Doctors\Actions\Schedule\ReconcileSlots;
 use App\Modules\Doctors\Support\SlotDesk;
+use App\Modules\Payments\Support\FeeKey;
+use App\Modules\Payments\Support\FeeRows;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\BookingFixtures;
@@ -221,6 +223,27 @@ describe('the races of the Actions', function (): void {
         expect($answer)->toBe(['waited' => true, 'value' => null, 'error' => 'time_clash'])
             ->and($this->pair->on(fn (): int => DB::table('bookings')->where('person_id', $personId)->count()))->toBe(1);
     })->with(RacePair::LEVELS);
+
+    it('R14: the price changes while a booking is written: the price that was shown, or a no, and never a third one', function (string $level, bool $priceFirst): void {
+        $ready = book12_ready($this->pair, $this->slot);
+        [$staff, $speciality] = $this->pair->committed(fn (): array => [User::factory()->create(), CalendarFixtures::primary($this->doctor)]);
+        $price = fn (): string => app(FeeRows::class)->begin(new FeeKey($speciality, 'scheduled', 'video', null), 700, null, $staff, 'Race')->id;
+        $book = fn (): string => book12_book($ready);
+
+        $answer = $this->pair->raceThenAgain($level, $priceFirst ? $price : $book, $priceFirst ? $book : $price);
+
+        // Neither waits for the other: the booking is sold at the price that stands when it is written.
+        $sold = $this->pair->on(fn (): object => DB::table('bookings as b')->join('fee_schedules as f', 'f.id', '=', 'b.fee_schedule_id')->where('b.slot_id', $this->slot)
+            ->sole(['b.fee_taka as sold', 'f.fee_taka as listed']));
+        expect($answer['error'])->toBeNull()
+            ->and([$sold->sold, $sold->listed])->toBe([BookingFixtures::FEE, BookingFixtures::FEE])
+            ->and($this->pair->on(fn (): int => DB::table('fee_schedules')->where('speciality_id', $speciality)->where('mode', 'video')->whereNull('valid_to')->value('fee_taka')))->toBe(700);
+
+        // From now on a page that still shows the old price gets a no and holds nothing.
+        $late = book12_ready($this->pair, $this->pair->committed(fn (): string => book12_slot($this->doctor, '2027-01-17 11:00')));
+        expect($this->pair->on(fn (): array => RacePair::outcome(fn (): string => book12_book($late))))->toBe(['value' => null, 'error' => 'price_changed'])
+            ->and($this->pair->on(fn (): string => CalendarFixtures::state($late[2]->slotId)[0]))->toBe('open');
+    })->with(RacePair::LEVELS)->with(['the price first' => [true], 'the booking first' => [false]]);
 
     it('R4: paid at the moment the hold runs out, the payment first: the booking stands', function (string $level): void {
         $ready = book12_ready($this->pair, $this->slot);

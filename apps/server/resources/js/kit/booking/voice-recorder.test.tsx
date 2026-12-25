@@ -12,6 +12,7 @@ import {
     it,
     vi,
 } from 'vite-plus/test';
+import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import type { VoiceStep } from '@/types/booking-pages';
 import { PAGE, voiceStep } from './test-fixtures';
@@ -81,6 +82,11 @@ beforeEach(() => {
         configurable: true,
         value: { getUserMedia: askMicrophone },
     });
+    // jsdom plays nothing.
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue(
+        'maybe',
+    );
     URL.createObjectURL = vi.fn(() => 'blob:sound');
     URL.revokeObjectURL = vi.fn();
 });
@@ -283,8 +289,24 @@ describe('the stored recording', () => {
         await press(user, 'Listen');
 
         expect(await screen.findByRole('alert')).toHaveTextContent(
-            'cannot be played now',
+            w('en', 'booking.sound.expired'),
         );
+    });
+
+    it('says that this phone cannot play it, instead of silence', async () => {
+        const user = userEvent.setup();
+
+        vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('');
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(sound()));
+        renderKit(<VoiceRecorder step={stored} />);
+        await press(user, 'Listen');
+
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+            w('en', 'booking.sound.unplayable'),
+        );
+        expect(
+            screen.getByRole('button', { name: 'Remove the recording' }),
+        ).toBeEnabled();
     });
 
     it('asks before it removes', async () => {
