@@ -178,7 +178,7 @@ it('on a phone the open video stands alone, with a way back to the queue', async
     await expect.element(back).toBeVisible();
     await page.viewport(1440, 900);
     expect(queue.checkVisibility()).toBe(true);
-    await expect.element(back).not.toBeVisible();
+    await expect.element(back).not.toBeInTheDocument();
 });
 
 describe('taking a video off, with a person who may not be shown', () => {
