@@ -314,10 +314,13 @@ describe.each(views)(
     'a session that ends, $width px, $locale, $theme',
     ({ width, locale, theme, largeText }) => {
         const see = async (name: string, area: string) => {
-            await vi.waitFor(() =>
-                expect(
-                    document.querySelector(`${area} a[href="tel:999"]`),
-                ).not.toBeNull(),
+            // The window opens after a little more than a second, longer than the usual wait.
+            await vi.waitFor(
+                () =>
+                    expect(
+                        document.querySelector(`${area} a[href="tel:999"]`),
+                    ).not.toBeNull(),
+                { timeout: 8000 },
             );
             const call = document.querySelector<HTMLElement>(
                 `${area} a[href="tel:999"]`,
