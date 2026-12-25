@@ -471,15 +471,20 @@ describe('a page that is left before the answer came', () => {
         expect(screen.queryByText(UNKNOWN)).not.toBeInTheDocument();
     });
 
-    it('says nothing when a second write took the place of the first', async () => {
+    // Inertia lets one write run at a time: the second cuts the first off, whatever it is about.
+    it.each([
+        ['another write took its place', '/other', true],
+        ['the very same write was sent again', '/write', false],
+    ])('is told or not: %s', async (_name, second, isTold) => {
+        const urls = ['/write', second];
         network.reply = () => new Promise(() => {});
-        renderKit(<Console send={() => router.delete('/write', heard)} />);
+        renderKit(<Console send={() => router.delete(urls.shift()!, heard)} />);
         await press('Go');
         network.reply = pageAnswer();
         await press('Go');
         await waitFor(() => expect(said).toHaveBeenCalledWith('saved'));
 
-        expect(screen.queryByText(UNKNOWN)).not.toBeInTheDocument();
+        expect(screen.queryAllByText(UNKNOWN)).toHaveLength(isTold ? 1 : 0);
     });
 });
 
