@@ -7,11 +7,13 @@ namespace App\Modules\Foundation\Http\Controllers\Web;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Foundation\Actions\StepUp;
+use App\Modules\Foundation\Http\Middleware\IdleTimeout;
 use App\Modules\Foundation\Http\Requests\SecondStepRequest;
 use App\Modules\Foundation\SignIn\SignInFlow;
 use App\Modules\Foundation\SignIn\SignOut;
 use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Foundation\Support\AuthProblem;
+use App\Modules\Foundation\Support\IdleLimits;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -29,9 +31,19 @@ final class SessionController
         return redirect('/'.$surface->prefix().'/sign-in', 303);
     }
 
-    /** "Stay signed in": the idle timer starts again (IdleTimeout already counted this POST as activity). */
-    public function keepalive(Request $request): Response
+    /**
+     * "Stay signed in": the idle timer starts again (IdleTimeout already counted this POST as activity). With `X-Dorodi-Poll` it is
+     * the question of a page whose own clock has run out: how long is left. That is no activity, and an idle session has ended
+     * in IdleTimeout before it comes here. Another person in this browser meanwhile: nothing is left for the page that asks.
+     */
+    public function keepalive(Request $request, IdleLimits $limits): Response
     {
+        if (! IdleTimeout::counts($request)) {
+            $isSame = $request->user() instanceof User && $request->input('user') === $request->user()->id;
+
+            return response()->json(['secondsLeft' => $isSame ? $limits->secondsLeft($request, $this->clock->now()->getTimestamp()) : 0]);
+        }
+
         $request->session()->put(SignInFlow::SESSION_LAST_ACTIVITY, $this->clock->now()->getTimestamp());
 
         return $request->header('X-Inertia') !== null ? back(303) : response()->noContent();
