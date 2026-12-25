@@ -23,6 +23,9 @@ use Illuminate\Support\Facades\Schema;
  * - person_shown_at (decision 31): staff said that the film shows a person who may not be shown. Written once; from then on the
  *   video never leaves its state. person_shown_reason is there when it was said later than "sent back" or "taken off", which have
  *   a reason of their own. The files go a little later, or when a legal hold ends (files_removed_at).
+ * - A doctor who took a video back, or opened it again, has it in `ready`. When its film was sent before, staff have seen it, so
+ *   the mark still reaches it: ready to rejected, in the one statement that writes the mark. health_video_film_was_sent() reads
+ *   the promises, which come with 023020.
  */
 return new class extends Migration
 {
@@ -52,6 +55,9 @@ return new class extends Migration
                 DROP CONSTRAINT health_videos_status_check,
                 ADD CONSTRAINT health_videos_status_check CHECK (status IN
                     ('draft','processing','ready','in_review','published','rejected','unpublished','failed')),
+                -- The mark brings no note of a reviewer; its reason has a column of its own.
+                DROP CONSTRAINT health_videos_review_note_check,
+                ADD CONSTRAINT health_videos_review_note_check CHECK (status <> 'rejected' OR review_note IS NOT NULL OR person_shown_at IS NOT NULL),
                 ADD CONSTRAINT health_videos_caption_file_id_foreign FOREIGN KEY (caption_file_id) REFERENCES files (id) ON DELETE RESTRICT,
                 ADD CONSTRAINT health_videos_source_check CHECK (source_file_id IS NOT NULL OR status IN ('draft','processing','failed')),
                 ADD CONSTRAINT health_videos_fail_code_check CHECK ((status = 'failed') = (fail_code IS NOT NULL)),
@@ -85,6 +91,13 @@ return new class extends Migration
             LANGUAGE plpgsql AS $$
             BEGIN
                 RETURN taken_off_at IS NOT NULL AND taken_off_by IS DISTINCT FROM uploader;
+            END;
+            $$;
+
+            CREATE OR REPLACE FUNCTION health_video_film_was_sent(video uuid, film uuid) RETURNS boolean
+            LANGUAGE plpgsql AS $$
+            BEGIN
+                RETURN false;
             END;
             $$;
 
@@ -146,6 +159,8 @@ return new class extends Migration
                         OR (OLD.status = 'processing' AND NEW.status = CASE NEW.publisher_type WHEN 'company' THEN 'published' ELSE 'ready' END)
                         OR (OLD.status = 'failed' AND NEW.status IN ('processing','draft'))
                         OR (OLD.status = 'ready' AND NEW.status IN ('in_review','published','draft'))
+                        OR (OLD.status = 'ready' AND NEW.status = 'rejected' AND NEW.person_shown_at IS NOT NULL
+                            AND health_video_film_was_sent(OLD.id, OLD.source_file_id))
                         OR (OLD.status = 'in_review' AND NEW.status IN ('published','rejected','ready'))
                         OR (OLD.status = 'rejected' AND NEW.status IN ('ready','draft'))
                         OR (OLD.status = 'published' AND NEW.status = 'unpublished')
@@ -277,6 +292,8 @@ return new class extends Migration
         DB::unprepared(<<<'SQL'
             DROP TRIGGER health_videos_guard ON health_videos;
             UPDATE health_videos SET status = 'draft' WHERE status = 'ready';
+            UPDATE health_videos SET review_note = coalesce(person_shown_reason, 'A person is shown who may not be shown')
+                WHERE status = 'rejected' AND review_note IS NULL;
 
             CREATE INDEX health_videos_title_trgm_index ON health_videos USING gin (title gin_trgm_ops);
             DROP INDEX health_videos_title_nfc_trgm_index, health_videos_person_shown_index, health_videos_unused_index, health_videos_library_index,
@@ -293,6 +310,7 @@ return new class extends Migration
                 DROP CONSTRAINT health_videos_fail_code_check,
                 DROP CONSTRAINT health_videos_source_check,
                 DROP CONSTRAINT health_videos_caption_file_id_foreign,
+                DROP CONSTRAINT health_videos_review_note_check,
                 DROP CONSTRAINT health_videos_status_check;
             ALTER TABLE health_videos
                 DROP COLUMN person_shown_reason,
@@ -304,6 +322,7 @@ return new class extends Migration
                 DROP COLUMN has_speech,
                 DROP COLUMN fail_code,
                 ALTER COLUMN source_file_id SET NOT NULL,
+                ADD CONSTRAINT health_videos_review_note_check CHECK (status <> 'rejected' OR review_note IS NOT NULL),
                 ADD CONSTRAINT health_videos_status_check CHECK (status IN
                     ('draft','processing','in_review','published','rejected','unpublished','failed'));
 
@@ -413,6 +432,7 @@ return new class extends Migration
             CREATE TRIGGER health_videos_guard BEFORE INSERT OR UPDATE ON health_videos
                 FOR EACH ROW EXECUTE FUNCTION health_videos_guard();
             DROP FUNCTION health_video_waits_for_person(uuid, uuid, uuid, timestamptz);
+            DROP FUNCTION health_video_film_was_sent(uuid, uuid);
             SQL);
     }
 };

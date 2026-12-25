@@ -123,6 +123,14 @@ return new class extends Migration
                                   WHERE r.video_id = video ORDER BY r.decided_at DESC, r.id DESC LIMIT 1), false);
             END;
             $$;
+
+            -- Sent once is seen by the staff once: the promises of this very film say so.
+            CREATE OR REPLACE FUNCTION health_video_film_was_sent(video uuid, film uuid) RETURNS boolean
+            LANGUAGE plpgsql AS $$
+            BEGIN
+                RETURN EXISTS (SELECT 1 FROM health_video_statements s WHERE s.video_id = video AND s.source_file_id = film);
+            END;
+            $$;
             SQL);
     }
 
@@ -137,6 +145,12 @@ return new class extends Migration
             LANGUAGE plpgsql AS $$
             BEGIN
                 RETURN taken_off_at IS NOT NULL AND taken_off_by IS DISTINCT FROM uploader;
+            END;
+            $$;
+            CREATE OR REPLACE FUNCTION health_video_film_was_sent(video uuid, film uuid) RETURNS boolean
+            LANGUAGE plpgsql AS $$
+            BEGIN
+                RETURN false;
             END;
             $$;
             DROP TABLE health_video_reviews, health_video_statements;

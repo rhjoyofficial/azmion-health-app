@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Education\Models;
 
+use App\Core\Audit\AuditField;
+use App\Core\Audit\DeclaresAuditFields;
 use App\Core\Database\ModuleRecord;
 use Carbon\CarbonImmutable;
 use Database\Factories\Education\HealthVideoTopicFactory;
@@ -28,7 +30,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable $updated_at
  */
 #[UseFactory(HealthVideoTopicFactory::class)]
-final class HealthVideoTopic extends Model
+final class HealthVideoTopic extends Model implements DeclaresAuditFields
 {
     /** @use HasFactory<HealthVideoTopicFactory> */
     use HasFactory, ModuleRecord;
@@ -36,6 +38,12 @@ final class HealthVideoTopic extends Model
     protected $table = 'health_video_topics';
 
     protected $guarded = [];
+
+    /** @return array<string, AuditField> */
+    public function auditFields(): array
+    {
+        return array_fill_keys(['key', 'name_bn', 'name_en', 'sort', 'is_active'], AuditField::Clear);
+    }
 
     /** @return array<string, string> */
     protected function casts(): array

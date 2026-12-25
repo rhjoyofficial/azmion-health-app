@@ -47,6 +47,7 @@ final class VideoProblem extends RuntimeException implements ShouldntReport
         'topic_off' => 422,
         'promises_missing' => 422,
         'wording_changed' => 409,
+        'picture_unreadable' => 422,
         'captions_unreadable' => 422,
         'captions_too_large' => 413,
         'doctor_suspended' => 403,

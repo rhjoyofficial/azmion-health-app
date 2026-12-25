@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * "A person is shown who may not be shown", said about a video that is off already (plan-WP-23 decision 31): its doctor took it off
- * alone, or staff learned it later. While somebody sends it back or takes it off, the tick on that answer does the same.
+ * alone, or staff learned it later. A film that was sent before and that the doctor has back is reached too, and goes to `rejected`.
+ * While somebody sends it back or takes it off, the tick on that answer does the same.
  *
  * Sent twice it is done once. The clean-up of unused videos may have taken the files a moment before: the page is old then, but the
  * video can become nothing else any more, so the version is not asked and the mark still tells why.
@@ -27,7 +28,7 @@ final class MarkShownPerson
 
     /**
      * @throws ModelNotFoundException 404
-     * @throws VideoProblem 409 `video_state_changed`: it is not off
+     * @throws VideoProblem 409 `video_state_changed`: it is not off, or its film was never sent
      * @throws StaleWrite 409 or 412
      */
     public function handle(User $staff, string $videoId, string $reason, ?string $version): void
@@ -37,7 +38,7 @@ final class MarkShownPerson
             if ($video->person_shown_at !== null) {
                 return;
             }
-            if (! in_array($video->status, ['rejected', 'unpublished'], true)) {
+            if (! ShownPerson::mayBeSaidOf($video)) {
                 throw VideoProblem::of('video_state_changed');
             }
             if ($video->files_removed_at === null) {
