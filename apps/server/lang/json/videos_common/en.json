@@ -80,7 +80,7 @@
     "videos_common.form.in.bn": "Bangla",
     "videos_common.form.in.en": "English",
     "videos_common.form.no_answer": "No answer came. Check your internet and press again.",
-    "videos_common.form.no_answer_new": "No answer came. Look at your list first: the video may be there already.",
+    "videos_common.form.no_answer_new": "No answer came. Check your internet and press again without changing anything: the video is made only once.",
     "videos_common.form.text": "Title and text",
     "videos_common.form.title": "Title",
     "videos_common.form.title_hint": "{min} to {max} characters. Say what the video is about.",

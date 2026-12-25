@@ -339,6 +339,7 @@ function Doctor({ video }: { video: VideoToReview }) {
 
 function Decision({ video, answer }: { video: VideoToReview; answer: string }) {
     const { t } = useI18n();
+    const { url } = usePage();
     const { send, busy, errors, setErrors } = useVideoSend();
     const [checks, setChecks] = useState<Record<string, boolean>>(() =>
         Object.fromEntries(video.checks.map(({ key }) => [key, false])),
@@ -367,6 +368,8 @@ function Decision({ video, answer }: { video: VideoToReview; answer: string }) {
                     version: video.version,
                 },
                 withKey: true,
+                // What waits still, without this one.
+                doneAt: url.split('?')[0]!,
                 said,
             },
             { onDone: close, onStale: close },

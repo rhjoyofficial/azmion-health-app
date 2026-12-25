@@ -29,6 +29,8 @@ export function FilmCard({
     upload,
     promises,
     anotherUrl,
+    onNextFilm,
+    onPromisesNeeded,
     children,
 }: {
     film: FilmStatus;
@@ -40,12 +42,34 @@ export function FilmCard({
     upload: FilmUploadUrls | null;
     promises?: FilmUploadProps['promises'];
     anotherUrl: string | null;
+    /** The film of this page has gone its way, whole or thrown away: what was ticked was about that one. */
+    onNextFilm?: () => void;
+    /** The server takes the film only with new promises. The page is loaded again by itself, with the words of today. */
+    onPromisesNeeded?: () => void;
     /** Above the upload field: what has to be said or ticked first. */
     children?: ReactNode;
 }) {
     const { t } = useI18n();
     // Another film is another field: it stops what is on its way and forgets how much was there.
     const [round, setRound] = useState(0);
+    const [seen, setSeen] = useState(film.state);
+    const [isKnown, setKnown] = useState(false);
+
+    // An upload that ended elsewhere: the field may not go on as if it were open. When the field said it itself, it stays, with
+    // its words.
+    if (seen !== film.state) {
+        setSeen(film.state);
+        setKnown(false);
+
+        if (
+            !isKnown &&
+            seen === 'uploading' &&
+            (film.state === 'none' || film.state === 'failed')
+        ) {
+            setRound((now) => now + 1);
+        }
+    }
+
     const isOnItsWay = film.state === 'waiting' || film.state === 'preparing';
 
     return (
@@ -60,7 +84,15 @@ export function FilmCard({
                         limits={limits}
                         film={film}
                         promises={promises}
-                        onWhole={() => router.reload()}
+                        onPromisesNeeded={() => {
+                            setKnown(true);
+                            onPromisesNeeded?.();
+                            router.reload();
+                        }}
+                        onWhole={() => {
+                            onNextFilm?.();
+                            router.reload();
+                        }}
                     />
                 </>
             )}
@@ -83,7 +115,10 @@ export function FilmCard({
                             confirmLabel={t(
                                 'videos_common.form.another_confirm',
                             )}
-                            onPress={() => setRound((now) => now + 1)}
+                            onPress={() => {
+                                setRound((now) => now + 1);
+                                onNextFilm?.();
+                            }}
                             write={() => ({
                                 method: 'post',
                                 url: anotherUrl,

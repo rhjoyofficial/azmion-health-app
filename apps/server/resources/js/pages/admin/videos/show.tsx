@@ -20,6 +20,7 @@ import {
     VideoPreviewPlayer,
     VideoStateBadge,
 } from '@/kit/media/video-parts';
+import { usePromiseTicks } from '@/kit/media/video-promises';
 import { useVideoSend } from '@/kit/media/video-send';
 import { VideoTextCard, useVideoText } from '@/kit/media/video-text-form';
 import type { LibraryVideoPageProps } from '@/types/admin-videos';
@@ -118,11 +119,16 @@ function Film({ page }: { page: LibraryVideoPageProps }) {
     const { t } = useI18n();
     const { actions, film } = page;
     const { promises } = actions;
-    const [given, setGiven] = useState<Record<string, boolean>>(() =>
-        Object.fromEntries(
-            (promises?.items ?? []).map(({ key }) => [key, false]),
-        ),
+    const { given, tick, clear } = usePromiseTicks(
+        `${promises?.wordingVersion} ${film.state}`,
     );
+    // The server wants the promises of an open upload once more.
+    const [isAskedAgain, setAskedAgain] = useState(false);
+    // An upload that is open was ticked for already, unless nothing of it is there: then it can still become another film.
+    const isTickedFor =
+        film.state === 'uploading' &&
+        (film.uploaded?.bytes ?? 0) > 0 &&
+        !isAskedAgain;
 
     return (
         <FilmCard
@@ -134,14 +140,29 @@ function Film({ page }: { page: LibraryVideoPageProps }) {
             promises={
                 promises === null
                     ? undefined
-                    : { wordingVersion: promises.wordingVersion, given }
+                    : {
+                          wordingVersion: promises.wordingVersion,
+                          given: Object.fromEntries(
+                              promises.items.map(({ key }) => [
+                                  key,
+                                  given[key] === true,
+                              ]),
+                          ),
+                      }
             }
             anotherUrl={actions.anotherFilm}
+            onNextFilm={() => {
+                clear();
+                setAskedAgain(false);
+            }}
+            onPromisesNeeded={() => {
+                clear();
+                setAskedAgain(true);
+            }}
         >
             {promises === null ? null : (
                 <>
-                    {/* An upload that is open was ticked for already. */}
-                    {film.state === 'uploading' ? null : (
+                    {isTickedFor ? null : (
                         <fieldset className="flex flex-col gap-2">
                             <legend className="text-body text-text-secondary">
                                 {t('admin_videos.promises')}
@@ -150,12 +171,9 @@ function Film({ page }: { page: LibraryVideoPageProps }) {
                                 <Checkbox
                                     key={key}
                                     label={text}
-                                    checked={given[key]}
+                                    checked={given[key] === true}
                                     onCheckedChange={(checked) =>
-                                        setGiven((now) => ({
-                                            ...now,
-                                            [key]: checked === true,
-                                        }))
+                                        tick(key, checked === true)
                                     }
                                 />
                             ))}

@@ -1,5 +1,6 @@
 // The words of a health video (plan-WP-23, 23a): title, description, topic, language, and whether somebody speaks. Doctors and
 // staff have the same form; what differs comes in as a prop. The server checks everything again.
+import { usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { ChangedElsewhere, useVersionedForm } from '@/kit/data/versioned-form';
@@ -210,6 +211,7 @@ export function NewVideoSheet({
 }) {
     const { t } = useI18n();
     const { number } = useFormat();
+    const { url } = usePage();
     const { send, busy, errors, setErrors } = useVideoSend();
     const problems = useProblems();
     const [text, setText] = useState<VideoText>({
@@ -249,6 +251,8 @@ export function NewVideoSheet({
                         url: create.url,
                         data: payload(text),
                         withKey: true,
+                        // The list this sheet stands on, without a filter: the new video is on top.
+                        doneAt: url.split('?')[0]!,
                         lost: t('videos_common.form.no_answer_new'),
                     });
                 }}

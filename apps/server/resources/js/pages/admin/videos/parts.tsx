@@ -1,6 +1,6 @@
 // What the video pages of the staff share (plan-WP-23, 23a): the name of a doctor, the rounds of the approval, and the question
 // before staff take a video off, send it back or say that a person is shown who may not be shown (decision 31).
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Badge } from '@/kit/display/badge';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { Checkbox } from '@/kit/forms/checkbox';
@@ -104,14 +104,16 @@ export function ReasonQuestion({
     const [problem, setProblem] = useState<string>();
     const askedAt = useRef(0);
     const isMarked = marks === 'always' || (marks === 'ask' && isTicked);
-    // What the server refused stands beside the text, so the last question makes room for it.
-    const refused = Object.keys(errors).length > 0;
+    const [seen, setSeen] = useState(errors);
 
-    useEffect(() => {
-        if (refused) {
+    // What the server refused stands beside the text, so the last question makes room for it.
+    if (seen !== errors) {
+        setSeen(errors);
+
+        if (Object.keys(errors).length > 0) {
             setAskingSure(false);
         }
-    }, [refused, errors]);
+    }
 
     const next = () => {
         const { length } = text.trim();

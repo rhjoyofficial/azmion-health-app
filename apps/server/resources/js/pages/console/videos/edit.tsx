@@ -2,7 +2,7 @@
 // will see, the yes for the website, and sending it. What a state does not allow is not there: its address is null.
 //
 // Every write keeps the page as it is, so a film that is on its way goes on while the words are saved.
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
@@ -25,6 +25,7 @@ import {
     VideoPreviewPlayer,
     VideoStateBadge,
 } from '@/kit/media/video-parts';
+import { usePromiseTicks } from '@/kit/media/video-promises';
 import { useVideoSend } from '@/kit/media/video-send';
 import { VideoTextCard, useVideoText } from '@/kit/media/video-text-form';
 import type { MyVideoPageProps, SubmitForm } from '@/types/console-videos';
@@ -97,9 +98,8 @@ export default function EditVideo(page: MyVideoPageProps) {
                         <Website website={page.website} url={actions.website} />
                         {page.submit === null ? null : (
                             <SendCard
-                                // Other words need new ticks.
-                                key={page.submit.wordingVersion}
                                 submit={page.submit}
+                                film={filmMark(page)}
                                 isAllowed={page.website.isAllowed}
                                 version={version}
                                 hasTyping={form.touched}
@@ -260,17 +260,23 @@ function Website({
     );
 }
 
-type Promises = Record<SubmitForm['promises'][number]['key'], boolean>;
-
-const NO_PROMISE: Promises = { rights: false, people: false, general: false };
+/** Tells one film from the next: the page gets no number of a film, but its length and the sizes of its two versions. */
+function filmMark({ film, preview }: MyVideoPageProps): string {
+    return [film.seconds, preview?.bytes.standard, preview?.bytes.lowData].join(
+        ' ',
+    );
+}
 
 function SendCard({
     submit,
+    film,
     isAllowed,
     version,
     hasTyping,
 }: {
     submit: SubmitForm;
+    /** Which film it is about: another one, or other words, needs new ticks. */
+    film: string;
     isAllowed: boolean;
     version: string;
     /** Words on this page that the server does not have yet. */
@@ -278,7 +284,10 @@ function SendCard({
 }) {
     const { t } = useI18n();
     const { send, busy, errors, setErrors } = useVideoSend();
-    const [given, setGiven] = useState(NO_PROMISE);
+    const { url } = usePage();
+    const { given, tick, clear } = usePromiseTicks(
+        `${submit.wordingVersion} ${film}`,
+    );
     const errorId = errors.promises ? 'promises-error' : undefined;
 
     return (
@@ -314,15 +323,18 @@ function SendCard({
                             method: 'post',
                             url: submit.url,
                             data: {
+                                // Every one of them is ticked here.
                                 promises: given,
                                 wording_version: submit.wordingVersion,
                                 public_allowed: isAllowed,
                                 version,
                             },
                             withKey: true,
+                            doneAt: url.split('?')[0]!,
                             said: t('console_videos.sent'),
                         },
-                        { onStale: () => setGiven(NO_PROMISE) },
+                        // Every send is promised anew, also after a refusal.
+                        { onEnd: clear },
                     );
                 }}
             >
@@ -339,12 +351,9 @@ function SendCard({
                             key={key}
                             id={`promise-${key}`}
                             label={text}
-                            checked={given[key]}
+                            checked={given[key] === true}
                             onCheckedChange={(checked) =>
-                                setGiven((now) => ({
-                                    ...now,
-                                    [key]: checked === true,
-                                }))
+                                tick(key, checked === true)
                             }
                         />
                     ))}
