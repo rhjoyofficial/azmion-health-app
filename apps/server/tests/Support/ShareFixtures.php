@@ -23,11 +23,8 @@ use Illuminate\Testing\TestResponse;
 /** What the share tests of the vault do on the website, on the console and in the two apps (WP-18a, shares). */
 final class ShareFixtures
 {
-    /** As VaultFixtures::boot(). The React pages of the shares are built by another group: here their props are what counts. */
     public static function boot(): TestClock
     {
-        test()->withoutVite();
-
         return VaultFixtures::boot();
     }
 

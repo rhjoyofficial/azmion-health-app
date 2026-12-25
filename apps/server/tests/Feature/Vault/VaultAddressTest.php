@@ -15,7 +15,6 @@ use Tests\Support\VaultPapers;
  */
 
 beforeEach(function (): void {
-    $this->withoutVite(); // the page files come with the page group
     VaultFixtures::boot();
     [$this->user, $this->person] = PeopleFixtures::patient();
     $this->item = VaultPapers::paper($this->person);
