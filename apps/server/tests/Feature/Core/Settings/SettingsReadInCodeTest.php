@@ -47,7 +47,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // WP-10 joined (its videos and website settings are read), counted from the list: 169.
 // plan-WP-23 decision 25: its ten definitions join, videos.min_free_gb is read at once (Education FilmRoom): 169 to 178. The
 // groups A to C read the others, as they read videos.max_upload_mb and its neighbours.
-const SETTINGS_NOT_READ_YET_MAX = 178;
+// plan-WP-23, the groups A to C joined: the upload, the film cutter and the pages of the videos read eight of them: 178 to 170.
+const SETTINGS_NOT_READ_YET_MAX = 170;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -102,16 +103,13 @@ const SETTINGS_NOT_READ_YET = [
     'support.first_reply_hours', 'tokens.default_earn_per_taka',
     'tokens.expiry_days', 'tokens.max_redeem_bp', 'tokens.per_taka',
     'uploads.target_kb', 'vault.ocr', 'vault.share_window_presets',
-    'videos.doctor_needs_approval', 'videos.low_data_kbps',
-    'videos.max_minutes', 'videos.max_upload_mb', 'videos.standard_max_height',
     // plan-WP-08 decision 47: new definitions, by CR.
     'rate_limits.invites', 'rate_limits.invite_sms', 'rate_limits.nid_save', 'rate_limits.patient_lookup',
     // plan-WP-11 decision 53: the 15 rows of the Doctors work, read by its later rounds.
     'rate_limits.doctor_registration',
     'payments.fee.min_taka', 'payments.fee.max_taka',
     // plan-WP-23 decision 25.
-    'videos.upload_hours', 'videos.unfinished_per_person', 'videos.uploads_per_month', 'videos.source_keep_days',
-    'videos.unused_keep_days', 'retention.video_reports.years',
+    'videos.source_keep_days', 'videos.unused_keep_days', 'retention.video_reports.years',
     'rate_limits.video_upload', 'rate_limits.video_play', 'rate_limits.video_reports',
 ];
 
