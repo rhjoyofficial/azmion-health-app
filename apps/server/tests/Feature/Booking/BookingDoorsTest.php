@@ -43,11 +43,12 @@ function wp12a_sent(string $slotId, array $values = []): array
 /** The app as this patient (one sign-in for the test), with a new idempotency key. */
 function wp12a_app(User $user, string $method, string $path, array $data = [], array $headers = []): TestResponse
 {
-    app()->forgetScopedInstances();
-    app('auth')->forgetGuards();
     $apps = test()->apps;
     $apps[$user->id] ??= PeopleFixtures::app($user);
     test()->apps = $apps;
+    // After the token: making one signs its user in, and the next user of a test would be taken for them.
+    app()->forgetScopedInstances();
+    app('auth')->forgetGuards();
 
     return test()->json($method, "/api/v1{$path}", $data, [...$apps[$user->id], 'Idempotency-Key' => (string) Str::uuid(), ...$headers]);
 }

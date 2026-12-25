@@ -1,0 +1,106 @@
+// Invented rows for the tests and pictures of the office pages (AD-15). No real person stands here.
+import type {
+    OfficeBookingPage,
+    OfficeBookingRow,
+    OfficeBookingsPage,
+} from '@/types/booking-pages';
+
+export const masked: OfficeBookingRow = {
+    number: 'BK-2701-000143',
+    patientName: 'Rahima Khatun',
+    phone: '01••••••321',
+    phoneOf: null,
+    phoneName: null,
+    bookedBy: { who: 'helper', name: 'Kamal Hossain' },
+    doctorName: 'Dr. Salma Begum',
+    startsAt: '2027-01-17T03:00:00Z',
+    mode: 'video',
+    status: 'confirmed',
+    feeTaka: 500,
+    doctorCannotCome: false,
+    standsAgain: false,
+    planChanged: true,
+    doctorLocked: false,
+    calledAt: null,
+    calledByName: null,
+    calledUrl: null,
+    url: '/admin/bookings/b-1',
+};
+
+export const toCall: OfficeBookingRow = {
+    ...masked,
+    number: 'BK-2701-000207',
+    patientName: 'মোছাম্মৎ আনোয়ারা বেগম চৌধুরী',
+    phone: '01712345678',
+    phoneOf: 'manager',
+    phoneName: 'Kamal Hossain',
+    doctorCannotCome: true,
+    planChanged: false,
+    calledUrl: '/admin/bookings/b-2/called',
+    url: '/admin/bookings/b-2',
+};
+
+export const called: OfficeBookingRow = {
+    ...toCall,
+    number: 'BK-2701-000098',
+    patientName: null,
+    phoneOf: 'patient',
+    phoneName: null,
+    doctorCannotCome: false,
+    standsAgain: true,
+    doctorLocked: true,
+    calledAt: '2027-01-16T05:30:00Z',
+    calledByName: 'Rafiq Hasan',
+    calledUrl: null,
+    url: '/admin/bookings/b-3',
+};
+
+export function officeList(
+    rows: OfficeBookingRow[],
+    next: string | null = null,
+): OfficeBookingsPage {
+    return {
+        bookings: {
+            data: rows,
+            meta: {
+                limit: 25,
+                has_more: next !== null,
+                next_cursor: next === null ? null : 'c2',
+            },
+            links: { next },
+        },
+    };
+}
+
+export const onePage: OfficeBookingPage = {
+    booking: toCall,
+    version: '"v1"',
+    steps: [
+        {
+            to: 'pending_payment',
+            at: '2027-01-15T04:00:00Z',
+            byStaffName: null,
+        },
+        {
+            to: 'confirmed',
+            at: '2027-01-15T04:06:00Z',
+            byStaffName: 'Rafiq Hasan',
+        },
+    ],
+    earlier: [
+        {
+            from: '2027-01-16T03:00:00Z',
+            to: '2027-01-17T03:00:00Z',
+            movedAt: '2027-01-15T10:00:00Z',
+            doctorCouldNotCome: true,
+        },
+    ],
+    refund: null,
+    cancelReason: null,
+    cancel: {
+        url: '/admin/bookings/b-2/cancel',
+        ruleBp: 5000,
+        ruleTaka: 250,
+    },
+    listUrl: '/admin/bookings?filter[day]=2027-01-17',
+};
