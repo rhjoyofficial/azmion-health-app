@@ -4,58 +4,99 @@ declare(strict_types=1);
 
 namespace App\Modules\Education\Http\Controllers\Admin;
 
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use App\Core\Audit\AuditTrailReader;
+use App\Core\Http\ETag;
+use App\Core\Http\ListQuery;
+use App\Core\Ui\RecordHistoryPage;
+use App\Modules\Education\Actions\Own\ChangeVideoCover;
+use App\Modules\Education\Actions\Own\ChooseAnotherFilm;
+use App\Modules\Education\Actions\Own\CreateVideo;
+use App\Modules\Education\Actions\Own\SaveVideoText;
+use App\Modules\Education\Actions\Staff\DeleteCompanyVideo;
+use App\Modules\Education\Actions\Staff\PublishAgain;
+use App\Modules\Education\Actions\Staff\UnpublishVideo;
+use App\Modules\Education\Http\Requests\Admin\UnpublishVideoRequest;
+use App\Modules\Education\Http\Requests\ChangeVideoRequest;
+use App\Modules\Education\Http\Requests\VideoCoverRequest;
+use App\Modules\Education\Http\Requests\VideoPress;
+use App\Modules\Education\Http\Requests\VideoTextRequest;
+use App\Modules\Education\Support\LibraryPages;
+use App\Modules\Education\Support\VideoRows;
+use App\Modules\Education\Support\VideoSide;
+use Illuminate\Http\RedirectResponse;
+use Inertia\Inertia;
+use Inertia\Response;
 
-/** The library of the staff and the company videos (plan-WP-23 "Routes"). Every action is a 404 until it is built. */
+/** The library of the staff: every video as far as its reader may see it, and the videos of the company (plan-WP-23 "Routes", Staff). */
 final class VideoLibraryController
 {
-    public function index(): never
+    public function index(VideoPress $request, LibraryPages $pages): Response
     {
-        throw new NotFoundHttpException;
+        return Inertia::render('admin/videos/index', $pages->index($request, $request->actor()));
     }
 
-    public function show(): never
+    public function show(VideoPress $request, string $video, VideoRows $rows, LibraryPages $pages): Response
     {
-        throw new NotFoundHttpException;
+        return Inertia::render('admin/videos/show', $pages->show($rows->find($request->actor(), $video, 'view'), $request->actor()));
     }
 
-    public function history(): never
+    /** The audit trail names who judged, so it has a right of its own (decision 32). */
+    public function history(VideoPress $request, string $video, VideoRows $rows, AuditTrailReader $trail): Response
     {
-        throw new NotFoundHttpException;
+        $record = $rows->find($request->actor(), $video, 'readHistory');
+
+        return RecordHistoryPage::render('video', $record->title, $trail->forModel($record, ListQuery::from($request)), "/admin/videos/{$record->id}");
     }
 
-    public function store(): never
+    public function store(VideoTextRequest $request, CreateVideo $create): RedirectResponse
     {
-        throw new NotFoundHttpException;
+        return self::page($create->handle($request->actor(), VideoSide::Company, $request->values())->id);
     }
 
-    public function update(): never
+    public function update(VideoTextRequest $request, string $video, SaveVideoText $save): RedirectResponse
     {
-        throw new NotFoundHttpException;
+        $save->handle($request->actor(), VideoSide::Company, $video, $request->values(), ETag::sent($request));
+
+        return self::page($video);
     }
 
-    public function destroy(): never
+    public function destroy(ChangeVideoRequest $request, string $video, DeleteCompanyVideo $delete): RedirectResponse
     {
-        throw new NotFoundHttpException;
+        $delete->handle($request->actor(), $video, ETag::sent($request));
+
+        return redirect()->to(VideoSide::Company->list(), 303);
     }
 
-    public function anotherFilm(): never
+    public function anotherFilm(ChangeVideoRequest $request, string $video, ChooseAnotherFilm $another): RedirectResponse
     {
-        throw new NotFoundHttpException;
+        $another->handle($request->actor(), VideoSide::Company, $video, ETag::sent($request));
+
+        return self::page($video);
     }
 
-    public function cover(): never
+    public function cover(VideoCoverRequest $request, string $video, ChangeVideoCover $change): RedirectResponse
     {
-        throw new NotFoundHttpException;
+        $change->handle($request->actor(), VideoSide::Company, $video, $request->bytes(), ETag::sent($request));
+
+        return self::page($video);
     }
 
-    public function unpublish(): never
+    public function unpublish(UnpublishVideoRequest $request, string $video, UnpublishVideo $unpublish): RedirectResponse
     {
-        throw new NotFoundHttpException;
+        $unpublish->handle($request->actor(), $video, (string) $request->text('reason'), $request->boolean('person_shown'));
+
+        return self::page($video);
     }
 
-    public function publishAgain(): never
+    public function publishAgain(VideoPress $request, string $video, PublishAgain $publish): RedirectResponse
     {
-        throw new NotFoundHttpException;
+        $publish->handle($request->actor(), $video);
+
+        return self::page($video);
+    }
+
+    private static function page(string $video): RedirectResponse
+    {
+        return redirect()->to(VideoSide::Company->to($video), 303);
     }
 }
