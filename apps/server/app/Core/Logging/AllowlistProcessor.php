@@ -22,7 +22,8 @@ use UnitEnum;
  *   Bangladesh mobile number written with spaces or dashes keep their last 3 digits; a Sanctum token `<id>|<secret>`
  *   and a bearer header become `[token]`.
  * - An exception becomes its class, masked message, file and line, the previous exception and the frames WITHOUT
- *   their arguments (an argument can be a PIN). Any other object becomes `[object Class]`.
+ *   their arguments (an argument can be a PIN). Of a database error the values are left out, here and in the message
+ *   of the record (DatabaseErrorText). Any other object becomes `[object Class]`.
  * Running it twice gives the same record (a stack channel runs each channel's processors).
  */
 final class AllowlistProcessor implements ProcessorInterface
@@ -45,10 +46,18 @@ final class AllowlistProcessor implements ProcessorInterface
     public function __invoke(LogRecord $record): LogRecord
     {
         return $record->with(
-            message: self::mask($record->message),
+            message: self::mask(DatabaseErrorText::clean($record->message, self::thrown($record->context))),
             context: $this->filter($record->context, 'context_dropped'),
             extra: $this->filter($record->extra, 'extra_dropped'),
         );
+    }
+
+    /** @param  array<array-key, mixed>  $context */
+    private static function thrown(array $context): ?Throwable
+    {
+        $thrown = $context['exception'] ?? null;
+
+        return $thrown instanceof Throwable ? $thrown : null;
     }
 
     /** Mask digit runs, phone numbers and tokens in a text. */
@@ -157,7 +166,7 @@ final class AllowlistProcessor implements ProcessorInterface
 
         return [
             'class' => $value::class,
-            'message' => self::mask($value->getMessage()),
+            'message' => self::mask(DatabaseErrorText::clean($value->getMessage(), $value)),
             'code' => is_int($value->getCode()) ? $value->getCode() : 0,
             'file' => $value->getFile().':'.$value->getLine(),
             'trace' => $frames,
