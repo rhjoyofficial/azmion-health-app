@@ -38,6 +38,7 @@
     "videos_common.problem.storage_low": "এই মুহূর্তে আমরা নতুন ভিডিও নিতে পারছি না। একটু পরে আবার চেষ্টা করুন। আপনার লেখা সেভ করা আছে।",
     "videos_common.problem.storage_low_waits": "আপনার ভিডিও অপেক্ষা করছে। একটু পরে নিজে থেকেই আবার চলবে।",
     "videos_common.problem.upload_ended": "এই ভিডিও পাঠানোর সময় শেষ হয়ে গেছে। ভিডিওটি আবার বেছে নিন।",
+    "videos_common.problem.upload_of_somebody_else": "একজন সহকর্মী এখন ভিডিওটি পাঠাচ্ছেন। আপনি নিজে পাঠাতে চাইলে তিনটি কথায় আবার টিক দিন।",
     "videos_common.problem.other_film": "এটি অন্য একটি ভিডিও। আগে যেটি বেছেছিলেন সেটিই বেছে নিন।",
     "videos_common.problem.piece_unknown": "ভিডিওর এই অংশটি চাওয়া হয়নি। পাতাটি নতুন করে খুলুন।",
     "videos_common.problem.piece_wrong_size": "ভিডিওর একটি অংশ পুরো আসেনি। আবার পাঠানো হবে।",
