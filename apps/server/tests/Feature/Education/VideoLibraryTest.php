@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Http\PublicUrl;
 use App\Modules\Education\Models\HealthVideo;
 use App\Modules\Education\Models\HealthVideoTopic;
 use App\Modules\Education\Support\VideoNotices;
@@ -153,7 +154,7 @@ it('gives the reason of taking off only to who decides about doctors', function 
 });
 
 it('offers "a person is shown" where it may be said now, and only once', function (): void {
-    $press = fn (HealthVideo $video): string => "/admin/videos/{$video->id}/person-shown";
+    $press = fn (HealthVideo $video): string => PublicUrl::to("/admin/videos/{$video->id}/person-shown");
     VideoFixtures::onAdmin('ML');
     foreach (['rejected' => true, 'unpublished' => true, 'published' => false, 'in_review' => false, 'draft' => false, 'ready' => false] as $state => $may) {
         $video = VideoFixtures::video($this->doctor, $state);
