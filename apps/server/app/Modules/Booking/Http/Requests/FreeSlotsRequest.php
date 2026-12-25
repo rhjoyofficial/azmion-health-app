@@ -41,7 +41,7 @@ final class FreeSlotsRequest extends FormRequest
             // `to` is the start of the day after the last one.
             $days = (int) $this->from()->diffInDays($this->to());
             if ($days < 1 || $days > self::MOST_DAYS) {
-                $validator->errors()->add('to', __('validation.date', ['attribute' => 'to']));
+                $validator->addFailure('to', 'Date');
             }
         }];
     }
