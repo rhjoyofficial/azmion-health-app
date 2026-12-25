@@ -59,9 +59,14 @@ const shared = globalThis as typeof globalThis & { kitTestPage?: TestPage };
 shared.kitTestPage = blankPage();
 
 /** Props the next `usePage()` call returns (merged over an empty page). */
-export function setPageProps(props: Record<string, unknown>, url = '/test') {
+export function setPageProps(
+    props: Record<string, unknown>,
+    url = '/test',
+    component = 'test',
+) {
     shared.kitTestPage = {
         ...blankPage(),
+        component,
         url,
         props: { errors: {}, ...props },
     } as TestPage;
@@ -105,15 +110,18 @@ export const kitCommands = commands as unknown as {
         name: string,
         content: string,
         encoding: 'base64' | 'utf8',
-        folder?: 'wp-06' | 'wp-07' | 'wp-09' | 'wp-18',
+        folder?: 'wp-06' | 'wp-07' | 'wp-09' | 'wp-10' | 'wp-18',
     ) => Promise<string>;
     pageWeight: (
         page: string,
         locale: 'bn' | 'en',
         fonts: string[],
+        wordsOf?: string,
     ) => Promise<{
         locale: string;
+        words: string[];
         js: Weight;
+        start: Weight & { holds: string[] };
         css: Weight;
         fonts: Weight & { names: string[] };
         total: { raw: number; transfer: number };

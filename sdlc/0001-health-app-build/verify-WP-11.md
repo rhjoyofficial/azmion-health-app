@@ -34,8 +34,8 @@
 | The same list with all 20,000 listed, twenty times the plan's number | the same two logs: first page 156.5 and 127.6 ms, second 134.0 and 153.9, by fee 213.9 and 219.6: OVER 50 ms; by name 23.4 and 22.7. The slow orders did fewer than 200 runs (29 to 45). Cause: every listed doctor is probed for the next free time (20,000 probes, 125 of 152 ms in the EXPLAIN) to show 21 | known limit, no code now: decision 48 names the step (`doctor_next_free`) and when to take it, 3,000 listed doctors or 50 ms |
 | The roster week, 63 shifts of five doctors | the same two logs: p95 128 to 150 ms | measured, the plan has no budget for it |
 | A PDF of 100,000 pages | the lead's measure, three times the same, no log named: 1.7 s to check, 2.2 s to count | told by the lead |
-| Look-up by phone number, unlock, help for a forgotten PIN | `wp/11-r4-signup`, not in the joint branch | open until it is merged |
-| Browser walk over all groups | `verify-W11-WALK.md`, repairs on `wp/11-r4-walk` | open |
+| Look-up by phone number, unlock, help for a forgotten PIN | merged into `wp/11-r4-join`; in the whole suite of 25 Dec; tried by hand in `verify-W11-WALK3.md` (unlock by another admin, PIN of an applicant) | proven |
+| Browser walk over all groups | `verify-W11-WALK.md`, `verify-W11-WALK3.md` on e7e3b945: from the first code to the approved swap, no 5xx, both failures of the first walk pass | walked; P1, P2 and the word of L6 repaired on `wp/11-r5-walk`, P3 to P7 below |
 | Screens beside the Figma frames | given out by the lead | open |
 | Bangla by a native reader | needs a person | open |
 | Full gate and CI | needs the pull request | open |
@@ -49,6 +49,27 @@
 | `AccountsOpenApiTest` (`N-j12-acc1`) | Ten routes of WP-11 were not in `openapi.yaml` yet. | Described since; green in `r4e-lists` |
 | `ConsentOneWriterTest` (`N-j12-acc1`) | It looked for the name of a class and met `RecordDoctorConsent`, the doctors' agreement, which writes another table. | Test made exact in 4b8d18e8; green in `r4e-lists` |
 | `StaffLookupsTest`, "ends with the session" (`N-j12-acc4` and `N-j13-acc3`, twice the same) | It asks that the session is encrypted. The `.env` of that test folder did not set `SESSION_ENCRYPT=true`; it does since 24 Dec, 12:34, after both runs. Concluded from the code and from the time of that change; the old file is gone. Only a real `false` in the environment gives this answer; without the line the program encrypts (`SessionEncryptDefaultTest`). | Green in `r4e-lists` |
+
+### The whole suite, 25 Dec 2026, on e7e3b945
+
+Run by the lead in parts at the same time, logs in `out/f11/`.
+
+| Part | Result |
+|---|---|
+| PHP, 12 parts | 13,015 passed, 3 skipped, 2 failed |
+| Unit tests of the pages | 3,211 passed |
+| Browser tests | 1,093 passed, 1 failed |
+| Build, types, lint, format, Larastan, Pint | clean |
+
+| Red | Cause | Now |
+|---|---|---|
+| `AdminNavTest`, "points every item at a page" | The page of the own security asks `own_login.pin` since N13; the test read only the plain key. No applicant gets into the panel (`ApplicantReachTest`). | the test reads the ability by its key (d54b5053) |
+| `LockedDoctorNotListedTest`, the index | Two doctors in the table: PostgreSQL may take any index. | 2,000 doctors in the test (d54b5053) |
+| `page-weight.browser.test.tsx`, 711,665 of 680,000 bytes | Every page loaded the words of all areas, and the test weighed the developer version of React. | words by area, taken over from WP-10 (`wp/11-r5-words`); the ceiling is unchanged |
+
+### Found by the last walk and left
+
+P3: a locked login still shows "Bookable" on the staff side. P4: choosing a tab on the admin pages loses the keyboard focus. P5: a changed PIN says nothing on the page. P6: two buttons with one name when two swap requests wait. P7: the security page of an applicant still names the phone number. All LOW, none loses data or shows it to the wrong person; they go into the next repair round.
 
 ## Earlier runs on `wp/11-r3-proof`, before the repairs of R4 (A)
 

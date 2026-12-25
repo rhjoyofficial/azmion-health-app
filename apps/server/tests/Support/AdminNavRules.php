@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Modules\Foundation\Support\OwnLogin;
 use Illuminate\Routing\Route as RoutingRoute;
 
 /**
@@ -18,6 +19,8 @@ final class AdminNavRules
      * the ability first, so only that part is read) and `can_any:<k1>,<k2>,...` (one of them is enough; the route
      * middleware App\Core\Http\Middleware\CanAny). `form` says which form was read: `can`, `can_any`, `mixed` when
      * the route carries both, or null when it carries neither (a page guarded another way is taught here first).
+     * An ability of OwnLogin is read as its key: beside the holders of the key it lets in only a doctor who applies, and no
+     * doctor login gets into the admin panel.
      *
      * @return array{form: string|null, keys: list<string>}
      */
@@ -31,7 +34,8 @@ final class AdminNavRules
             }
             if (str_starts_with($middleware, 'can:')) {
                 $forms['can'] = true;
-                $keys[] = explode(',', substr($middleware, 4))[0];
+                $ability = explode(',', substr($middleware, 4))[0];
+                $keys[] = OwnLogin::KEYS[$ability] ?? $ability;
             } elseif (str_starts_with($middleware, 'can_any:')) {
                 $forms['can_any'] = true;
                 array_push($keys, ...explode(',', substr($middleware, 8)));
