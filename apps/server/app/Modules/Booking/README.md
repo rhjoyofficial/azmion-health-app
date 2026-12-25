@@ -23,7 +23,7 @@ The rows of 1 to 3 are WRITTEN without a change, not only locked: at REPEATABLE 
 | `BookConsult`                           | 1, 2, 3, 8       |
 | `ConfirmBooking`                        | 1, 3, 5, 7       |
 | `ReleaseUnpaidBookingsJob`              | 3, 5             |
-| `CancelBooking`                         | 3, 5, 7          |
+| `CancelBooking`                         | 2, 3, 5, 7       |
 | `MoveBooking`                           | 1, 2, 3 twice, 5 |
 | `GiveBookingConsent` (through Accounts) | 1, the text, 7   |
 
@@ -33,6 +33,8 @@ The rows of 1 to 3 are WRITTEN without a change, not only locked: at REPEATABLE 
 - `Doctors/Support/SlotDesk`: the only writer of a slot on the patient's side. `free()` says "open"; the database makes of it what the slot must be by now.
 - `Support/BookingAccess`: who may do what with a booking. Every no is a 404 with the same body as an id that does not exist.
   A consult that the person hid from the viewer does not exist for them, and a reader sees only what was confirmed once. A list starts from `visible()`, one booking from `find()` or `openAs...()`, never from the model.
+- `Support/BookingAccess::formSide()`: who may read and fill in the form, hear and make the recording. The side, but a caregiver only when the text of their own link named them (`Accounts/Support/CaregiverAgreement`, purpose `consult_form`). An older link hears `form_not_agreed` with the way out: end the link and invite again. Pages show `BookingParts::formClosed()` in place of the two parts.
+- `Http/Support/ChosenPerson`: whom an address without a person means (the two menu entries, the button of the website).
 - `Support/DangerGate`: does a clear danger check count now. A sign ticked later for the person, by any login, ends it.
 - `Support/RefundRule` with `Support/RuleSnapshot`: what a cancel gives back, from the rules the booking was sold with, never from today's settings.
 - `Doctors/Support/CannotCome`: "the doctor cannot come" is decided by its cause, never by the mark of the reconcile.
@@ -47,6 +49,8 @@ The rows of 1 to 3 are WRITTEN without a change, not only locked: at REPEATABLE 
 - The form, the recording and the ticked signs go to the patient's side and the doctor of the booking only. Never to the office, never to somebody the booking was shared with.
 - No search word and no field of medicine in an address that holds the id of a person: headers `X-Dorodi-Search` and `X-Dorodi-Filter`.
 - Money is whole taka, a share is basis points, a moment is UTC, a day is a Dhaka day. Time comes from `Clock`.
+
+- A service that remembers what it read (`BookingAccess`, `PersonAccess`) comes as an argument of the controller method, not of its constructor: Laravel keeps the controller on its route, so the next request in the same process would ask the old memory.
 
 ## Sample data
 
