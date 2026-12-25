@@ -163,7 +163,8 @@ make_version() {
     bytes=$((seconds * all * 125 * 105 / 100 + 500 * 1024))
 
     # Made smaller only: a side is a whole and even number of points, and the turn of a film held upright is done by ffmpeg before.
-    local fit="min(1,$side/min(iw*sar,ih))"
+    # The long side has at most three times the points of the short one (FilmOrder::LONGEST_SIDE): a strip becomes smaller as a whole.
+    local fit="min(min(1,$side/min(iw*sar,ih)),$((3 * side))/max(iw*sar,ih))"
     local filter="scale=w='max(2,trunc(iw*sar*$fit/2+0.001)*2)':h='max(2,trunc(ih*$fit/2+0.001)*2)'"
     case "$transfer" in
         smpte2084 | arib-std-b67)
