@@ -397,8 +397,8 @@ function MoveCard({
                 {offer.url === null ? (
                     <p className="text-body text-text-primary">
                         {offer.movesLeft === 0
-                            ? t('booking_errors.no_moves_left')
-                            : t('booking_errors.too_late_to_move')}
+                            ? t('booking_mine.move.no_more')
+                            : t('booking_mine.move.too_late')}
                     </p>
                 ) : (
                     <>

@@ -54,6 +54,8 @@
     "booking_mine.move.once": "আর একবার সময় বদলাতে পারবেন, {until} পর্যন্ত।",
     "booking_mine.move.free": "একই ডাক্তারের যেকোনো খালি সময় বেছে নিন। এবারের বদল গোনা হবে না।",
     "booking_mine.move.nothing_free": "এই ডাক্তারের এখন কোনো খালি সময় নেই। পরে আবার দেখুন।",
+    "booking_mine.move.no_more": "এই বুকিং আর সরানো যাবে না।",
+    "booking_mine.move.too_late": "এই বুকিং সরানোর সময় শেষ।",
     "booking_mine.move.open": "এই সময় নিন",
     "booking_mine.move.ask": "পরামর্শ এই সময়ে নেবেন?",
     "booking_mine.move.confirm": "হ্যাঁ, বদলান",

@@ -54,6 +54,8 @@
     "booking_mine.move.once": "You can change the time once more, until {until}.",
     "booking_mine.move.free": "Choose any free time of the same doctor. This change does not count.",
     "booking_mine.move.nothing_free": "This doctor has no free time now. Look again later.",
+    "booking_mine.move.no_more": "This booking has been moved as often as it can be.",
+    "booking_mine.move.too_late": "It is too late to move this booking.",
     "booking_mine.move.open": "Change to this time",
     "booking_mine.move.ask": "Change the consult to this time?",
     "booking_mine.move.confirm": "Yes, change it",
