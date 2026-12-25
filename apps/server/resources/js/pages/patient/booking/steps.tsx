@@ -55,8 +55,8 @@ export default function BookingSteps(props: BookingStepsPage) {
             title={t('booking_steps.title')}
             activeKey="bookings"
             actingFor={
-                props.actingFor === null ? null : (
-                    <ActingForPersonBar name={props.actingFor} />
+                props.barName === null ? null : (
+                    <ActingForPersonBar name={props.barName} />
                 )
             }
         >
