@@ -67,7 +67,7 @@ final class VaultSection implements PersonDataSection
         $report = new ErasureReport;
         $this->uploads($personId, $ctx, $report);
         $buried = $this->papers($personId, $ctx, $report);
-        $values = $this->values($personId, $ctx, $report);
+        $values = $this->values($personId, $ctx, $buried, $report);
         $this->timeline($personId, $ctx, $buried, $values, $report);
         $this->files($personId, $buried, $report);
 
@@ -104,11 +104,19 @@ final class VaultSection implements PersonDataSection
         return $buried;
     }
 
-    /** @return list<string> the values that are gone: typed by the person's side, and no doctor was alerted by them */
-    private function values(string $personId, ErasureContext $ctx, ErasureReport $report): array
+    /**
+     * What the person's side typed, and what the machine read out of a paper that is empty now or was before. A value a doctor
+     * was alerted by stays.
+     *
+     * @param  list<string>  $buried
+     * @return list<string> the values that are gone
+     */
+    private function values(string $personId, ErasureContext $ctx, array $buried, ErasureReport $report): array
     {
-        $gone = self::ids(DB::select("DELETE FROM observations WHERE person_id = ? AND source IN ('report', 'wellness')
-            AND NOT EXISTS (SELECT 1 FROM critical_alerts WHERE critical_alerts.observation_id = observations.id) RETURNING id", [$personId]));
+        $gone = self::ids(DB::select("DELETE FROM observations WHERE person_id = ?
+            AND (source IN ('report', 'wellness') OR (source = 'ocr' AND EXISTS (SELECT 1 FROM vault_items paper
+                WHERE paper.id = observations.vault_item_id AND (paper.id = ANY (?::uuid[]) OR paper.purged_at IS NOT NULL))))
+            AND NOT EXISTS (SELECT 1 FROM critical_alerts WHERE critical_alerts.observation_id = observations.id) RETURNING id", [$personId, PgArray::literal($buried)]));
         ErasureLog::write($ctx, 'observations', $gone, 'deleted');
         $kept = Observation::query()->where('person_id', $personId);
         $report->deleted('observations', count($gone))
@@ -142,8 +150,10 @@ final class VaultSection implements PersonDataSection
             'vault_items' => $buried,
             'vault_item_pages' => array_values(VaultItemPage::query()->whereIn('vault_item_id', $buried)->pluck('id')->all()),
         ]);
-        // The row of a file stays after its bytes are gone, also of one deleted long ago: its name goes now.
-        DB::update('UPDATE files SET original_name_enc = NULL, updated_at = ? WHERE owner_person_id = ? AND original_name_enc IS NOT NULL AND id <> ALL (?::uuid[])', [$this->clock->now()->format('Y-m-d H:i:s.uP'), $personId, PgArray::literal($kept)]);
+        // The row of a file stays after its bytes are gone, so its name goes now: of our files, and of any that is deleted
+        // already. A living file in another bucket belongs to the section of its module.
+        DB::update("UPDATE files SET original_name_enc = NULL, updated_at = ? WHERE owner_person_id = ? AND original_name_enc IS NOT NULL
+            AND (deleted_at IS NOT NULL OR (bucket = 'vault' AND id <> ALL (?::uuid[])))", [$this->clock->now()->format('Y-m-d H:i:s.uP'), $personId, PgArray::literal($kept)]);
         $report->kept('files', count($kept), self::NAMED)->files(array_values(array_diff($files, $kept)));
     }
 
