@@ -45,6 +45,8 @@ final class PersonPicker implements PickedPerson
             'personId' => $id,
             'name' => (string) Person::query()->whereKey($id)->value('display_name'),
             'backUrl' => $own === null ? null : self::pickUrl((string) $own),
+            // The question `person:vault_all` asks at the door of the vault; PersonAccess has the facts from the line above.
+            'mayReadVault' => $this->guard->basisOf($viewer, $id, Scope::VaultAll) !== null,
         ];
     }
 

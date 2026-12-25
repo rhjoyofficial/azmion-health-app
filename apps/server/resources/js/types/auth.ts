@@ -70,4 +70,6 @@ export type SharedPickedPerson = {
     name: string;
     /** POST: ends the pick (back to the viewer's own account). */
     backUrl?: string | null;
+    /** The menu shows "Health records" of this person only when their vault opens for the viewer. */
+    mayReadVault?: boolean;
 } | null;

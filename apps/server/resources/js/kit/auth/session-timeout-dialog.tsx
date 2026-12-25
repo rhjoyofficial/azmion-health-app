@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { usePickedPerson } from '@/kit/accounts/acting-for-bar';
 import { Button } from '@/kit/actions/button';
 import { Dialog } from '@/kit/feedback/dialog';
 import { useI18n } from '@/kit/i18n/i18n';
@@ -31,6 +32,7 @@ import {
 } from '@/kit/layouts/work-area-layouts';
 import { createSessionTimer } from '@/lib/session-timer';
 import type { SessionTimer, SessionTimerPhase } from '@/lib/session-timer';
+import type { SharedPickedPerson } from '@/types/auth';
 import type { AuthSurface, SessionTimeoutProps } from '@/types/auth-pages';
 import { RecoveryCodeBanner } from './recovery-code-banner';
 
@@ -146,6 +148,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: House,
             href: '/app',
         },
+        // WP-18: the own records; of the picked person once there is one (patientMenu below).
+        {
+            key: 'vault',
+            labelKey: 'vault_pages.title',
+            icon: FolderHeart,
+            href: '/app/vault',
+            permission: 'vault.records.read',
+        },
         // WP-08: the Account area (WB-27: profile, family, caregivers, sharing, consents, data rights).
         {
             key: 'account',
@@ -228,6 +238,22 @@ const menus: Record<AuthSurface, NavNode[]> = {
     admin: adminNav,
 };
 
+/**
+ * "Health records" opens the records of the person picked on the home page, so a paper never lands with
+ * somebody else. Without the right there is no entry: it would end on "not found".
+ */
+function patientMenu(picked: SharedPickedPerson): NavNode[] {
+    return menus.patient_web.flatMap((item) => {
+        if (item.key !== 'vault' || !picked) {
+            return [item];
+        }
+
+        return picked.mayReadVault
+            ? [{ ...item, href: `/app/people/${picked.personId}/vault` }]
+            : [];
+    });
+}
+
 type SharedSignedIn = {
     auth?: { user?: { name?: string | null } | null } | null;
     /** The timeout data of a signed-in page (SessionTimeoutProps); absent before sign-in. */
@@ -249,6 +275,7 @@ export function AuthWorkArea({
     title: string;
     activeKey:
         | 'home'
+        | 'vault'
         | 'account'
         | 'shifts'
         | 'application'
@@ -267,6 +294,7 @@ export function AuthWorkArea({
 }) {
     const { t } = useI18n();
     const { props } = usePage();
+    const picked = usePickedPerson();
     const shared = props as unknown as SharedSignedIn;
     const session = shared.sessionTimeout ?? null;
     const name = shared.auth?.user?.name ?? t('nav.account.no_name');
@@ -287,7 +315,7 @@ export function AuthWorkArea({
     };
     const common = {
         title,
-        nav: menus[surface],
+        nav: surface === 'patient_web' ? patientMenu(picked) : menus[surface],
         activeKey,
         user,
         signOutHref: session?.signOutUrl,

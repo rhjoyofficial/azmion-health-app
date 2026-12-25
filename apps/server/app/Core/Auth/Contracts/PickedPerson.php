@@ -16,9 +16,10 @@ interface PickedPerson
 {
     /**
      * The shared prop `pickedPerson`, checked again at every request; null on every other surface, for a guest, and while
-     * the viewer is in their own account. `backUrl` is a POST that ends the pick.
+     * the viewer is in their own account. `backUrl` is a POST that ends the pick. `mayReadVault` is for the menu: the entry
+     * "Health records" is not shown where that person's vault would answer 404.
      *
-     * @return array{personId: string, name: string, backUrl: string|null}|null
+     * @return array{personId: string, name: string, backUrl: string|null, mayReadVault: bool}|null
      */
     public function for(Request $request): ?array;
 

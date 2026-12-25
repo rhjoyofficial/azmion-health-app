@@ -56,7 +56,7 @@ export function VaultFrame({
     );
 
     return (
-        <AuthWorkArea surface="patient_web" title={title} activeKey="home">
+        <AuthWorkArea surface="patient_web" title={title} activeKey="vault">
             <Head title={documentTitle} />
             <div className="mx-auto flex w-full max-w-4xl min-w-0 flex-col gap-6">
                 {backUrl ? (
