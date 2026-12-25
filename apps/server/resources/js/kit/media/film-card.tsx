@@ -1,0 +1,161 @@
+// The film of a video on the pages of doctors and staff (plan-WP-23 decisions 1 to 7, 26 and 31): choose it, wait for it, read why it
+// failed, take another one. The upload itself is film-upload.tsx.
+//
+// The page does not ask by itself how far the work is: "Look again" does. So nobody stays signed in because a page was left open.
+import { router } from '@inertiajs/react';
+import { RefreshCw } from 'lucide-react';
+import { useState } from 'react';
+import type { ReactNode } from 'react';
+import { Button } from '@/kit/actions/button';
+import { Alert } from '@/kit/feedback/alert';
+import { useFormat } from '@/kit/i18n/hooks';
+import { useI18n } from '@/kit/i18n/i18n';
+import type {
+    FilmLimits,
+    FilmStatus,
+    FilmUploadUrls,
+} from '@/types/console-videos';
+import { FilmUpload } from './film-upload';
+import type { FilmUploadProps } from './film-upload';
+import { clockText } from './media-text';
+import { Asking } from './video-asking';
+import { VideoCard } from './video-parts';
+
+export function FilmCard({
+    film,
+    failedBecause = film.failedBecause,
+    limits,
+    version,
+    upload,
+    promises,
+    anotherUrl,
+    children,
+}: {
+    film: FilmStatus;
+    /** The reason as this reader gets it. */
+    failedBecause?: string | null;
+    limits: FilmLimits;
+    version: string;
+    /** Null: no film can be chosen now. */
+    upload: FilmUploadUrls | null;
+    promises?: FilmUploadProps['promises'];
+    anotherUrl: string | null;
+    /** Above the upload field: what has to be said or ticked first. */
+    children?: ReactNode;
+}) {
+    const { t } = useI18n();
+    // Another film is another field: it stops what is on its way and forgets how much was there.
+    const [round, setRound] = useState(0);
+    const isOnItsWay = film.state === 'waiting' || film.state === 'preparing';
+
+    return (
+        <VideoCard title={t('videos_common.form.film')}>
+            <FilmWords film={film} failedBecause={failedBecause} />
+            {upload === null ? null : (
+                <>
+                    {children}
+                    <FilmUpload
+                        key={round}
+                        upload={upload}
+                        limits={limits}
+                        film={film}
+                        promises={promises}
+                        onWhole={() => router.reload()}
+                    />
+                </>
+            )}
+            {isOnItsWay || anotherUrl !== null ? (
+                <div className="flex flex-wrap gap-3">
+                    {isOnItsWay ? (
+                        <Button
+                            variant="secondary"
+                            icon={RefreshCw}
+                            onClick={() => router.reload()}
+                        >
+                            {t('videos_common.form.look_again')}
+                        </Button>
+                    ) : null}
+                    {anotherUrl === null ? null : (
+                        <Asking
+                            button={t('videos_common.form.another')}
+                            title={t('videos_common.form.another_title')}
+                            description={t('videos_common.form.another_text')}
+                            confirmLabel={t(
+                                'videos_common.form.another_confirm',
+                            )}
+                            onPress={() => setRound((now) => now + 1)}
+                            write={() => ({
+                                method: 'post',
+                                url: anotherUrl,
+                                data: { version },
+                            })}
+                        />
+                    )}
+                </div>
+            ) : null}
+        </VideoCard>
+    );
+}
+
+/** Where the film stands, in words. */
+function FilmWords({
+    film,
+    failedBecause,
+}: {
+    film: FilmStatus;
+    failedBecause: string | null;
+}) {
+    const { t, digits } = useI18n();
+    const { number } = useFormat();
+
+    switch (film.state) {
+        case 'none':
+            return (
+                <p className="text-body text-text-secondary">
+                    {t('videos_common.form.film_none')}
+                </p>
+            );
+        case 'uploading':
+            // The field says how much is there.
+            return null;
+        case 'waiting':
+        case 'preparing':
+            return (
+                <Alert
+                    tone={film.isSlow ? 'warning' : 'info'}
+                    title={
+                        film.state === 'preparing'
+                            ? t('videos_common.form.film_preparing')
+                            : film.placeInQueue === null
+                              ? t('videos_common.form.film_waiting')
+                              : t('videos_common.form.film_place', {
+                                    place: number(film.placeInQueue),
+                                })
+                    }
+                >
+                    {film.isSlow ? (
+                        <p>{t('videos_common.form.film_slow')}</p>
+                    ) : null}
+                    <p>{t('videos_common.form.film_leave')}</p>
+                </Alert>
+            );
+        case 'failed':
+            return failedBecause === null ? null : (
+                <Alert tone="danger" title={failedBecause} />
+            );
+        case 'there':
+            return film.seconds === null ? null : (
+                <p className="text-body text-text-primary">
+                    {t('videos_common.form.film_there', {
+                        time: clockText(film.seconds, digits),
+                    })}
+                </p>
+            );
+        case 'gone':
+            return film.goneBecause === null ? null : (
+                <p className="text-body text-text-primary">
+                    {film.goneBecause}
+                </p>
+            );
+    }
+}
