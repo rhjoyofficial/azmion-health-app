@@ -113,7 +113,7 @@ Every row was found with `git grep` and read. "As planned" = the name and the sh
 
 Asked by plan-WP-08 line 730 and point 9 of plan-WP-18: under 3.5 seconds on average on the one `maintenance` worker, timed with 100 papers of two pages.
 
-**Result: 3.76 s on average, over the 3.5 s of the plan. Accepted by the lead as a deviation on 25 Dec 2026.** Four runs: 3.02, 3.13, 3.89 and 5.00 s. Condition: a full PC, with the runs of several builders beside it; the objects lie in the object storage of the same PC. The time is `RunDeletion` plus every `DeleteErasedFilesJob` it queues. Logs in `H:/WORK/AZMION/wp08-scratch/w18e/out/`: `green1`, `names`, `grow`.
+**Result: 3.76 s on average, over the 3.5 s of the plan. Accepted by the lead as a deviation on 25 Dec 2026.** Four runs: 3.02, 3.13, 3.89 and 5.00 s. A fifth, after the last repair (57c0701f) and after the acceptance, took 4.88 s; with it the average is 3.98 s. Condition: a full PC, with the runs of several builders beside it; the objects lie in the object storage of the same PC. The time is `RunDeletion` plus every `DeleteErasedFilesJob` it queues. Logs in `H:/WORK/AZMION/wp08-scratch/w18e/out/`: `green1`, `names`, `grow`, `fix`.
 
 | Papers of two pages | Files | Erasure | Files deleted | Together |
 |---|---|---|---|---|
