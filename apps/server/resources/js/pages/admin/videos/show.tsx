@@ -18,14 +18,13 @@ import {
     StaleVideo,
     VideoCard,
     VideoPreviewPlayer,
-    VideoStateBadge,
 } from '@/kit/media/video-parts';
 import { usePromiseTicks } from '@/kit/media/video-promises';
 import { useVideoSend } from '@/kit/media/video-send';
 import { VideoTextCard, useVideoText } from '@/kit/media/video-text-form';
 import type { LibraryVideoPageProps } from '@/types/admin-videos';
 import type { VideoText } from '@/types/console-videos';
-import { ReasonQuestion, Rounds, fullName } from './parts';
+import { ReasonQuestion, Rounds, StaffStateBadge, fullName } from './parts';
 
 /** The server tries three times by itself (plan-WP-23 decision 7). */
 const MAX_TRIES = 3;
@@ -222,11 +221,11 @@ function Standing({ page }: { page: LibraryVideoPageProps }) {
 
     return (
         <VideoCard
-            title={text?.title ?? t('videos_common.state.draft')}
+            title={text?.title ?? t('admin_videos.state.draft')}
             focusKey={state}
         >
             <div className="flex flex-col items-start gap-2">
-                <VideoStateBadge state={state} />
+                <StaffStateBadge state={state} publisher={publisher} />
                 <p className="flex flex-wrap gap-x-3 text-body text-text-primary">
                     {isDoctors ? (
                         <>

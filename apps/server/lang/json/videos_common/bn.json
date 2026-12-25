@@ -133,6 +133,7 @@
     "videos_common.form.remove_text": "ভিডিও ফাইল ও লেখা চিরতরে মুছে যাবে।",
     "videos_common.form.remove_confirm": "চিরতরে মুছুন",
     "videos_common.form.removed": "ভিডিও মুছে ফেলা হয়েছে",
+    "videos_common.form.views_none": "এখনো প্রকাশ হয়নি",
     "videos_common.form.views.one": "{count} বার দেখা হয়েছে",
     "videos_common.form.views.other": "{count} বার দেখা হয়েছে"
 }
