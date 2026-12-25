@@ -27,6 +27,8 @@ const DOCTOR_DOOR_GUARDS = [
     'database/migrations/2026_12_22_011030_extend_schedule_tables.php',
     // booking_history_guard: the history and the moves of a booking of a sample PERSON go with sample:reset only.
     'database/migrations/2026_12_24_012000_extend_bookings.php',
+    // consent_records_guard: the consent of a sample PERSON to a consult goes with sample:reset only.
+    'database/migrations/2026_12_24_012030_add_sample_door_to_consent_records.php',
 ];
 
 /** @return list<string> the server files that hold this text, relative to apps/server */
