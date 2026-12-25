@@ -53,6 +53,7 @@
     "booking_find.emergency.areas_loading": "এলাকার তালিকা আসছে।",
     "booking_find.emergency.areas_failed": "এলাকার তালিকা আনা যায়নি। 999 নম্বরে কল করলে কাছের হাসপাতাল জানা যাবে।",
     "booking_find.emergency.place_failed": "হাসপাতালের তালিকা আনা যায়নি। 999 নম্বরে কল করলে কাছের হাসপাতাল জানা যাবে।",
+    "booking_find.emergency.session_over": "আপনি সাইন আউট হয়ে গেছেন। এই পাতার নম্বরে এখনো কল করতে পারবেন। অন্য এলাকার হাসপাতাল দেখতে আবার সাইন ইন করুন।",
     "booking_find.emergency.try_again": "আবার চেষ্টা করুন",
     "booking_find.emergency.safe": "আমি নিরাপদ, ফিরে যাই",
     "booking_find.emergency.home": "হোম পাতায় যান",

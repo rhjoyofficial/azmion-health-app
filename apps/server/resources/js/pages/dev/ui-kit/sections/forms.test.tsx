@@ -19,6 +19,9 @@ describe('gallery: forms section', () => {
             );
             await expectNoAxeViolations(container);
         },
+        // The longest section of the gallery, and axe reads all of it: on a PC that runs other
+        // work it took 5.1 seconds, just over the common limit of 5 (three groups saw it on 25 Dec 2026).
+        20_000,
     );
 
     it('shows Bangla digits when the setting says so', () => {

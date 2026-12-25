@@ -53,6 +53,7 @@
     "booking_find.emergency.areas_loading": "The list of places is loading.",
     "booking_find.emergency.areas_failed": "The list of places could not be loaded. 999 can tell you the nearest hospital.",
     "booking_find.emergency.place_failed": "The hospitals could not be loaded. 999 can tell you the nearest one.",
+    "booking_find.emergency.session_over": "You are signed out. You can still call the numbers on this page. To see hospitals of another place, sign in again.",
     "booking_find.emergency.try_again": "Try again",
     "booking_find.emergency.safe": "I am safe, go back",
     "booking_find.emergency.home": "Go to the home page",

@@ -3,9 +3,16 @@
 // and a sign is ticked while "none of these" is already on its way.
 import { router } from '@inertiajs/react';
 import type { VisitOptions } from '@inertiajs/core';
-import { act, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import {
+    afterEach,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vite-plus/test';
 import { looks, signedIn, useLooks, wear } from '@/kit/test/accounts';
 import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
@@ -345,4 +352,44 @@ it.each(looks)('has no accessibility fault in %s %s', async (locale, theme) => {
 
     await userEvent.click(screen.getAllByRole('checkbox')[0]);
     await expectNoAxeViolations(container);
+});
+
+describe('the window that says the session ends', () => {
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it.each([
+        ['before the end', 29],
+        ['after the end', 31],
+    ])(
+        '%s: 999 and the helplines stand in it, also with a sign ticked',
+        (_when, minutes) => {
+            vi.useFakeTimers({ shouldAdvanceTime: false });
+            signedIn(
+                {
+                    sessionTimeout: {
+                        idleMinutes: 30,
+                        warnBeforeSeconds: 120,
+                        keepaliveUrl: '/session/keepalive',
+                        signOutUrl: '/sign-out',
+                    },
+                },
+                '/app/people/p1/book',
+            );
+            show();
+            fireEvent.click(chest());
+            act(() => {
+                vi.advanceTimersByTime(minutes * 60_000);
+            });
+            const numbers = [
+                ...screen
+                    .getByRole('dialog')
+                    .querySelectorAll<HTMLAnchorElement>('a[href^="tel:"]'),
+            ].map((one) => one.getAttribute('href'));
+
+            expect(numbers[0]).toBe('tel:999');
+            expect(numbers).toContain('tel:16263');
+        },
+    );
 });

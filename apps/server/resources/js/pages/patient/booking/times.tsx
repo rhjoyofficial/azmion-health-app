@@ -11,7 +11,7 @@ import {
 } from '@/kit/accounts/account-page';
 import { Button } from '@/kit/actions/button';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
-import { DangerLine } from '@/kit/booking/help-now';
+import { DangerLine, HelpInWindow } from '@/kit/booking/help-now';
 import { SlotPicker } from '@/kit/booking/slot-picker';
 import { useBookingVisit } from '@/kit/booking/use-booking-visit';
 import { DoctorCard } from '@/kit/display/doctor-card';
@@ -111,6 +111,7 @@ export default function BookingTimes({
             actingFor={
                 barName === null ? null : <ActingForPersonBar name={barName} />
             }
+            sessionWindow={<HelpInWindow />}
         >
             <Head title={t('booking_find.times.title')} />
             <div className="flex w-full max-w-4xl min-w-0 flex-col gap-4">
