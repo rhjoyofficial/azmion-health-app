@@ -221,29 +221,26 @@ describe('the sheet of a new video', () => {
         combinations.flatMap((mode) =>
             [360, 1440].map((width) => ({ ...mode, width })),
         ),
-    )(
-        'fits: $width $locale $theme',
-        async ({ width, locale, theme }) => {
-            await page.viewport(width, 900);
-            await renderKitPage(<MyVideos {...myVideos()} />, {
-                locale,
-                theme,
-            });
-            await userEvent.click(
-                page.getByRole('button', {
-                    name: w(locale, 'console_videos.new'),
-                }),
-            );
-            await expect
-                .poll(() => document.querySelector('[role="dialog"]'))
-                .not.toBeNull();
-            await expectNoAxeViolationsAll(document.body);
-            expectTouchSize();
-            await shoot(
-                `D-console-new-${width}-${locale}-${theme}.png`,
-                width,
-                'wp-23',
-            );
-        },
-    );
+    )('fits: $width $locale $theme', async ({ width, locale, theme }) => {
+        await page.viewport(width, 900);
+        await renderKitPage(<MyVideos {...myVideos()} />, {
+            locale,
+            theme,
+        });
+        await userEvent.click(
+            page.getByRole('button', {
+                name: w(locale, 'console_videos.new'),
+            }),
+        );
+        await expect
+            .poll(() => document.querySelector('[role="dialog"]'))
+            .not.toBeNull();
+        await expectNoAxeViolationsAll(document.body);
+        expectTouchSize();
+        await shoot(
+            `D-console-new-${width}-${locale}-${theme}.png`,
+            width,
+            'wp-23',
+        );
+    });
 });
