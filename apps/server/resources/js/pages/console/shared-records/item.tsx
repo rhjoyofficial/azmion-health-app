@@ -6,6 +6,7 @@ import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
+import type { ZoomStep } from '@/kit/content/zoom-steps';
 import { DateText } from '@/kit/display/text';
 import { Alert } from '@/kit/feedback/alert';
 import { StateBlock } from '@/kit/feedback/state-block';
@@ -15,7 +16,6 @@ import { CONSOLE, SharedColumn, SharingOver } from './parts/frame';
 import { PaperKind } from './parts/paper-kind';
 import { useDeadLink, useFreshPages } from './parts/share-check';
 import { PageControls, PagesPane } from './parts/viewer';
-import type { PageSize } from './parts/viewer';
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
     return (
@@ -41,7 +41,7 @@ export default function SharedItem({
 }: SharedItemPageProps) {
     const { t } = useI18n();
     const check = useFreshPages(pages, linkMinutes);
-    const [size, setSize] = useState<PageSize>(100);
+    const [size, setSize] = useState<ZoomStep>(100);
     const frames = useRef(new Map<number, HTMLElement>());
     // The way back is a 404 too: this patient shares nothing with the doctor any more.
     const [nothingLeft, setNothingLeft] = useState(false);

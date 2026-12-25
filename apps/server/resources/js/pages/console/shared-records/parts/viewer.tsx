@@ -7,15 +7,14 @@ import { useId, useState } from 'react';
 import type { RefObject } from 'react';
 import { Button } from '@/kit/actions/button';
 import { IconButton } from '@/kit/actions/icon-button';
+import { ZOOM_STEPS } from '@/kit/content/zoom-steps';
+import type { ZoomStep } from '@/kit/content/zoom-steps';
 import { Spinner } from '@/kit/feedback/spinner';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { formatNumber } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { SignedPage } from '@/types/vault-pages';
 
-const SIZES = [100, 150, 200, 300] as const;
-
-export type PageSize = (typeof SIZES)[number];
 /** The frame of each page, by its number. */
 export type PageFrames = RefObject<Map<number, HTMLElement>>;
 
@@ -27,14 +26,14 @@ export function PageControls({
     onGo,
 }: {
     pages: SignedPage[];
-    size: PageSize;
-    onSize: (size: PageSize) => void;
+    size: ZoomStep;
+    onSize: (size: ZoomStep) => void;
     onGo: (page: number) => void;
 }) {
     const { t, digits, grouping } = useI18n();
     const goLabel = useId();
     const sizeLabel = useId();
-    const step = SIZES.indexOf(size);
+    const step = ZOOM_STEPS.indexOf(size);
 
     return (
         <div className="flex flex-wrap gap-x-8 gap-y-5 lg:flex-col">
@@ -74,7 +73,7 @@ export function PageControls({
                         icon={ZoomOut}
                         label={t('console_vault.viewer.smaller')}
                         disabled={step === 0}
-                        onClick={() => onSize(SIZES[step - 1])}
+                        onClick={() => onSize(ZOOM_STEPS[step - 1])}
                     />
                     <p
                         role="status"
@@ -85,8 +84,8 @@ export function PageControls({
                     <IconButton
                         icon={ZoomIn}
                         label={t('console_vault.viewer.bigger')}
-                        disabled={step === SIZES.length - 1}
-                        onClick={() => onSize(SIZES[step + 1])}
+                        disabled={step === ZOOM_STEPS.length - 1}
+                        onClick={() => onSize(ZOOM_STEPS[step + 1])}
                     />
                 </div>
             </div>
@@ -178,7 +177,7 @@ export function PagesPane({
 }: {
     title: string;
     pages: SignedPage[];
-    size: PageSize;
+    size: ZoomStep;
     frames: PageFrames;
 } & Pick<PictureProps, 'failed' | 'busy' | 'onAsk'>) {
     const { t } = useI18n();
