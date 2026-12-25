@@ -23,7 +23,7 @@ final class CaregiverLists
     /** Each list of the page shows this many at most, the newest first. */
     private const int ON_PAGE = 50;
 
-    public function __construct(private readonly CaregiverLinks $links, private readonly PeopleLists $people, private readonly Clock $clock) {}
+    public function __construct(private readonly CaregiverLinks $links, private readonly PeopleLists $people, private readonly CaregiverAgreement $agreement, private readonly Clock $clock) {}
 
     /** @return array{given: list<array<string, mixed>>, pending: list<array<string, mixed>>, caringFor: list<array<string, mixed>>, notInUseCaringFor: list<array{linkId: string, name: string, removeUrl: string}>, formerCaringFor: list<array{linkId: string, relationship: string|null, removeUrl: string}>, people: list<array<string, mixed>>} */
     public function forPage(User $viewer): array
@@ -34,7 +34,10 @@ final class CaregiverLists
         $caring = $this->links->live()->where('caregiver_user_id', $viewer->id)
             ->whereIn('person_id', Person::query()->open()->select('id'))
             ->orderByDesc('accepted_at')->orderBy('id')->limit(self::ON_PAGE)->get();
-        $scopes = $this->scopes($given->concat($caring)->pluck('id'));
+        $links = $given->concat($caring)->pluck('id');
+        $scopes = $this->scopes($links);
+        $covered = $this->agreement->among($links->all(), CaregiverAgreement::CONSULT_FORM);
+        $formClosed = fn (CaregiverLink $link): bool => in_array(Scope::Bookings->value, $scopes[$link->id] ?? [], true) && ! isset($covered[$link->id]);
         $caregivers = Person::query()->whereIn('user_id', $given->pluck('caregiver_user_id'))->select(['id', 'user_id', 'display_name'])
             ->selectRaw(SwitchedOff::sql('persons.id').' AS is_off')->get()->keyBy('user_id');
         $caredFor = Person::query()->whereIn('id', $caring->pluck('person_id'))->pluck('display_name', 'id');
@@ -48,6 +51,7 @@ final class CaregiverLists
                 'caregiverName' => (string) $caregivers->get((string) $link->caregiver_user_id)?->display_name,
                 'notInUse' => (bool) $caregivers->get((string) $link->caregiver_user_id)?->getAttribute('is_off'),
                 'scopes' => $scopes[$link->id] ?? [],
+                'formClosed' => $formClosed($link),
                 'validUntil' => self::until($link),
                 'acceptedAt' => PeopleLists::iso($link->accepted_at),
                 'url' => "/app/caregiver-links/{$link->id}",
@@ -66,6 +70,7 @@ final class CaregiverLists
                 'linkId' => $link->id,
                 'person' => ['personId' => (string) $link->person_id, 'name' => (string) $caredFor->get((string) $link->person_id, '')],
                 'scopes' => $scopes[$link->id] ?? [],
+                'formClosed' => $formClosed($link),
                 'validUntil' => self::until($link),
                 'personUrl' => "/app/people/{$link->person_id}",
                 'removeUrl' => "/app/caregiver-links/{$link->id}",

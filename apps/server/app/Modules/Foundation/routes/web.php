@@ -19,6 +19,7 @@ use App\Modules\Foundation\Http\Controllers\Web\SignInController;
 use App\Modules\Foundation\Models\Role;
 use App\Modules\Foundation\Models\StaffApproval;
 use App\Modules\Foundation\Support\AccessGuard;
+use App\Modules\Foundation\Support\OwnLogin;
 use App\Modules\Foundation\Support\PermissionKeys;
 use Illuminate\Support\Facades\Route;
 
@@ -82,12 +83,16 @@ foreach (['app', 'console', 'admin'] as $s) {
             // `landing` before `can:` (plan-WP-11 decision 4): an account with no role yet has its own first page.
             ->middleware([...$consent, 'landing', 'can:'.PermissionKeys::MENUS_READ_OWN, 'throttle:api'])->name('home');
 
-        Route::middleware([...$consent, 'auth-page', 'can:'.PermissionKeys::SECURITY_MANAGE_OWN])->group(function () use ($s): void {
+        // The page and the own PIN also open to an applicant, who has no role yet (OwnLogin); the rest of it needs the key.
+        Route::middleware([...$consent, 'auth-page', 'can:'.OwnLogin::PIN])->group(function () use ($s): void {
             Route::get('settings/security', [SecurityController::class, 'show'])->middleware('throttle:api')->defaults('surface', $s)->name('settings.security');
+            Route::put('settings/pin', [SecurityController::class, 'changePin'])->middleware('throttle:second_step')->defaults('surface', $s)->name('settings.pin');
+        });
+
+        Route::middleware([...$consent, 'auth-page', 'can:'.PermissionKeys::SECURITY_MANAGE_OWN])->group(function () use ($s): void {
             Route::post('settings/two-step/disable', [SecurityController::class, 'disableTwoStep'])->middleware(['step_up', 'throttle:second_step'])->defaults('surface', $s)->name('settings.two-step.disable');
             Route::post('settings/two-step/enable', [SecurityController::class, 'enableTwoStep'])->middleware('throttle:second_step')->defaults('surface', $s)->name('settings.two-step.enable');
             Route::post('settings/two-step/code', [SecurityController::class, 'enableTwoStepCode'])->middleware('throttle:otp_send')->defaults('surface', $s)->name('settings.two-step.code');
-            Route::put('settings/pin', [SecurityController::class, 'changePin'])->middleware('throttle:second_step')->defaults('surface', $s)->name('settings.pin');
             if ($s !== 'app') {
                 Route::post('settings/totp', [SecurityController::class, 'totpStart'])->middleware(['step_up', 'throttle:two_factor'])->defaults('surface', $s)->name('settings.totp');
                 Route::post('settings/totp/confirm', [SecurityController::class, 'totpConfirm'])->middleware('throttle:two_factor')->defaults('surface', $s)->name('settings.totp.confirm');
@@ -97,7 +102,7 @@ foreach (['app', 'console', 'admin'] as $s) {
         });
 
         // No consent gate here, on purpose (B-N3): seeing and signing out devices is always allowed.
-        Route::middleware(['auth-page', 'can:'.PermissionKeys::DEVICES_MANAGE_OWN, 'throttle:api'])->group(function () use ($s): void {
+        Route::middleware(['auth-page', 'can:'.OwnLogin::DEVICES, 'throttle:api'])->group(function () use ($s): void {
             Route::get('settings/devices', [SecurityController::class, 'show'])->defaults('surface', $s)->name('settings.devices');
             Route::delete('settings/devices/{device}', [SecurityController::class, 'revokeDevice'])->whereUuid('device')->defaults('surface', $s)->name('settings.devices.revoke');
             Route::post('settings/devices/sign-out-others', [SecurityController::class, 'signOutOthers'])->defaults('surface', $s)->name('settings.devices.sign-out-others');

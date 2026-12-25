@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Booking\Http\Support\BookingParts;
 use App\Modules\Booking\Models\Booking;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -143,4 +144,48 @@ it('shows the tick and the payment to the person, and neither to a caregiver wit
         ->and($pay)->toBe(['kind' => 'practice', 'url' => "/app/people/{$this->person->id}/bookings/{$this->booking->id}/pay"])
         ->and($parts->consent($caregiver, $this->booking))->toBe(['state' => 'later', 'text' => null, 'giveUrl' => null])
         ->and($parts->pay($caregiver, $this->booking))->toBe(['kind' => 'practice', 'url' => null]);
+});
+
+it('says who booked each row of a list in as many queries for twenty as for one', function (): void {
+    $caregiver = BookingFixtures::caregiver($this->person, ['bookings']);
+    $child = BookingFixtures::child($this->person);
+    $rows = [
+        $this->booking,
+        ...array_map(fn (array $values): Booking => Booking::factory()->create($values), [
+            ['person_id' => $child->id, 'booked_by_user_id' => $this->user->id],
+            ['person_id' => $this->person->id, 'booked_by_user_id' => $caregiver->id],
+        ]),
+    ];
+    $staff = FlowsFixtures::login(['OPS']);
+    app()->forgetScopedInstances();
+    $of = ($this->parts)()->bookedByOf($staff, $rows);
+
+    expect($of)->toBe([
+        $rows[0]->id => ['who' => 'patient', 'name' => 'Rahima Begum'],
+        $rows[1]->id => ['who' => 'helper', 'name' => 'Rahima Begum'],
+        $rows[2]->id => ['who' => 'helper', 'name' => 'Karim Uddin'],
+    ]);
+    foreach ($rows as $row) {
+        expect(($this->parts)()->bookedBy($staff, $row))->toBe($of[$row->id]);
+    }
+    expect(($this->parts)()->bookedByOf($this->user, $rows)[$rows[1]->id])->toBe(['who' => 'viewer', 'name' => null])
+        ->and(($this->parts)()->bookedByOf($staff, []))->toBe([]);
+
+    $count = function (int $many) use ($staff, $rows): int {
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        ($this->parts)()->bookedByOf($staff, array_slice([...$rows, ...$rows], 0, $many));
+
+        return count(DB::getQueryLog());
+    };
+    expect($count(6))->toBe($count(1));
+});
+
+it('names the person of the address for the bar, and nobody for the own person or a reader', function (): void {
+    $name = fn (PersonBasis $basis): ?string => ($this->parts)()->actingFor($basis, $this->person->id);
+
+    expect($name(PersonBasis::FamilyManager))->toBe('Rahima Begum')
+        ->and($name(PersonBasis::Caregiver))->toBe('Rahima Begum')
+        ->and($name(PersonBasis::Own))->toBeNull()
+        ->and($name(PersonBasis::Shared))->toBeNull();
 });

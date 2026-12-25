@@ -14,6 +14,7 @@ use App\Modules\Accounts\Http\Requests\CaregiverRequest;
 use App\Modules\Accounts\Http\Requests\ShownLocale;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountPages;
+use App\Modules\Accounts\Support\CaregiverAgreement;
 use App\Modules\Accounts\Support\CaregiverLinks;
 use App\Modules\Accounts\Support\CaregiverLists;
 use App\Modules\Accounts\Support\ConsentPages;
@@ -68,7 +69,7 @@ final class CaregiverController
         return back(303);
     }
 
-    public function show(Request $request, CaregiverLinks $links, PersonGuard $guard): Response
+    public function show(Request $request, CaregiverLinks $links, PersonGuard $guard, CaregiverAgreement $agreement): Response
     {
         $link = $links->find(self::linkId($request));
         $guard->authorize(AccountPages::user($request), (string) $link->person_id, Scope::Manage);
@@ -79,6 +80,7 @@ final class CaregiverController
                 'linkId' => $link->id,
                 'caregiverName' => (string) Person::query()->where('user_id', $link->caregiver_user_id)->value('display_name'),
                 'scopes' => $links->scopesOf($link),
+                'formClosed' => $agreement->among([$link->id], CaregiverAgreement::CONSULT_FORM) === [],
                 'validUntil' => CaregiverLists::until($link),
                 'acceptedAt' => PeopleLists::iso($link->accepted_at),
             ],

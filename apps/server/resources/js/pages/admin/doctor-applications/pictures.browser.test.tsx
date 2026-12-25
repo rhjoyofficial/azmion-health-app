@@ -13,6 +13,7 @@ import { adminShared, pageOf } from '@/kit/test/admin-fixtures';
 import { combinations, renderKitPage } from '@/kit/test/browser-pages';
 import { expectNoAxeViolationsAll } from '@/kit/test/browser-setup';
 import { expectFits, shoot } from '@/kit/test/browser-shots';
+import { expectFitsNarrow, renderNarrow } from '@/kit/test/narrow';
 import type {
     DoctorApplicationPageProps,
     DoctorApplicationsPageProps,
@@ -398,3 +399,17 @@ describe.each([1440, 390])('at %i wide', (width) => {
         });
     });
 });
+
+describe.each(['bn', 'en'] as const)(
+    '360 wide with large text, %s',
+    (locale) => {
+        it.each(Object.keys(screens))('%s', async (name) => {
+            await renderNarrow(screens[name]!, {
+                locale,
+                url: '/admin/doctors',
+                props: adminShared('ADM'),
+            });
+            await expectFitsNarrow();
+        });
+    },
+);

@@ -82,8 +82,13 @@ final class BookingFixtures
         return [$user, $person->refresh()];
     }
 
-    /** A login that cares for this person with exactly these scopes. @param  list<string>  $scopes */
-    public static function caregiver(Person $person, array $scopes): User
+    /**
+     * A login that cares for this person with exactly these scopes. $text: the version of the text the link was agreed to with;
+     * the first one says nothing of the form and the recording; null: no consent was kept.
+     *
+     * @param  list<string>  $scopes
+     */
+    public static function caregiver(Person $person, array $scopes, ?int $text = 2): User
     {
         [$user] = PeopleFixtures::patient('Karim Uddin', '1985-01-01');
         $link = CaregiverLink::factory()->active()->create(['person_id' => $person->id, 'caregiver_user_id' => $user->id, 'invited_by' => $person->user_id]);
@@ -93,9 +98,22 @@ final class BookingFixtures
                 'caregiver_link_id' => $link->id, 'valid_from' => now()->subMinute(), 'granted_by' => $person->user_id,
             ]);
         }
+        if ($text !== null) {
+            self::agreed($link, $text);
+        }
         PeopleFixtures::sync(Person::query()->where('user_id', $user->id)->sole());
 
         return $user->refresh();
+    }
+
+    /** The consent of the person's side for this link, on this version of the text. */
+    public static function agreed(CaregiverLink $link, int $version): void
+    {
+        DB::table('consent_records')->insert([
+            'person_id' => $link->person_id, 'given_by_user_id' => $link->invited_by, 'method' => 'in_app_tick', 'action' => 'given',
+            'consent_document_id' => DB::table('consent_documents')->where(['key' => 'caregiver_link', 'version' => $version, 'locale' => 'en'])->value('id'),
+            'context' => 'caregiver_link', 'target_type' => 'caregiver_link', 'target_id' => $link->id, 'recorded_at' => now(),
+        ]);
     }
 
     /** A free time of this doctor, Dhaka wall clock. */

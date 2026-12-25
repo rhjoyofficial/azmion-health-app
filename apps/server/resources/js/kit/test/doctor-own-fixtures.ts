@@ -161,6 +161,7 @@ export const formProps: ApplicationFormPageProps = {
         submit: '/console/application/submit',
         withdraw: null,
     },
+    problem: null,
 };
 
 export const statusProps: ApplicationStatusPageProps = {

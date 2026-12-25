@@ -159,6 +159,7 @@ final class ShiftSwapView
                 'shift' => $this->view->facts($request->dutyShift),
                 'role' => $request->member->role ?? '',
                 'requesterName' => $names[$request->member?->doctor_id] ?? '',
+                'requesterDoctorId' => $request->member->doctor_id ?? null,
                 'kind' => $request->kind,
                 'note' => $request->note,
                 'colleagueName' => $request->to_doctor_id === null ? null : ($names[$request->to_doctor_id] ?? ''),

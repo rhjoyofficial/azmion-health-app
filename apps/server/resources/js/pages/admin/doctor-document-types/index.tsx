@@ -41,6 +41,7 @@ export default function DoctorDocumentTypes({
     return (
         <AdminPage
             title={t('doctors_admin.types.title')}
+            activeKey="specialities"
             description={t('doctors_admin.types.description')}
             back={{
                 href: actions.specialities,
@@ -284,7 +285,7 @@ function TypeForm({
                 </Button>
             }
         >
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-4 px-4 pt-1 pb-2">
                 <RestOfErrors
                     errors={errors}
                     shown={['name_bn', 'name_en', 'accepts', 'sort', 'reason']}

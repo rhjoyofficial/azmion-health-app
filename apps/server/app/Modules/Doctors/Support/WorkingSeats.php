@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Modules\Doctors\Support;
 
 use App\Core\Time\Clock;
-use App\Core\Time\DhakaTime;
 use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Doctors\Enums\MemberRole;
 use App\Modules\Doctors\Enums\ShiftStatus;
@@ -47,8 +46,7 @@ final class WorkingSeats
 
         $problems = [];
         foreach ($open as $shift) {
-            // As in SeatRules: a shift that ends at midnight has its last day before that midnight.
-            $lastDay = DhakaTime::date($shift->ends_at->subMicrosecond());
+            $lastDay = SeatRules::lastDay($shift->ends_at);
             foreach ($shift->members->whereNull('checked_out_at') as $seat) {
                 $doctor = $doctors->get($seat->doctor_id);
                 $problem = match (true) {
