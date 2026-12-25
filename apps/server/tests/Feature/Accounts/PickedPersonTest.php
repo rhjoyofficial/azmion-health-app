@@ -67,11 +67,11 @@ it('shows nobody until somebody is picked, then the picked one on every page, an
     expect(pickShown())->toBeNull();
 
     pick($child);
-    expect(pickShown())->toBe(['personId' => $child->id, 'name' => 'Tuni', 'backUrl' => $back])
-        ->and(pickShown('/app/caregivers'))->toBe(['personId' => $child->id, 'name' => 'Tuni', 'backUrl' => $back]);
+    expect(pickShown())->toBe(['personId' => $child->id, 'name' => 'Tuni', 'backUrl' => $back, 'mayReadVault' => true])
+        ->and(pickShown('/app/caregivers'))->toBe(['personId' => $child->id, 'name' => 'Tuni', 'backUrl' => $back, 'mayReadVault' => true]);
 
     pick($rahima);
-    expect(pickShown())->toBe(['personId' => $rahima->id, 'name' => 'Rahima Begum', 'backUrl' => $back]);
+    expect(pickShown())->toBe(['personId' => $rahima->id, 'name' => 'Rahima Begum', 'backUrl' => $back, 'mayReadVault' => false]);
 
     pick($karim);
     expect(pickShown())->toBeNull();
