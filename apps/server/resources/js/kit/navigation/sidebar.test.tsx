@@ -241,8 +241,9 @@ describe('NavSidebar, expanded', () => {
             'aria-expanded',
             'true',
         );
+        // Folded, it says how much waits in it: "Operations 3 waiting".
         expect(
-            screen.getByRole('button', { name: 'Operations' }),
+            screen.getByRole('button', { name: /^Operations/ }),
         ).toHaveAttribute('aria-expanded', 'false');
     });
 
