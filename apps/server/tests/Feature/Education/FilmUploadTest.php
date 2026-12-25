@@ -304,6 +304,49 @@ it('counts a company film that another person goes on with as a film of that per
     expect($upload->refresh()->user_id)->toBe($video->uploaded_by)->and($upload->status)->toBe('open');
 })->with(['upload_running', 'too_many_unfinished']);
 
+it('takes the pieces and the end of a company film only from the person who promised', function (): void {
+    $upload = filmUploadCompany(VideoPromises::VERSION, 1, 2);
+    $video = HealthVideo::query()->findOrFail($upload->video_id);
+    $film = filmUploadBytes();
+    $other = VideoFixtures::onAdmin('CE');
+    $before = $upload->refresh()->getAttributes();
+
+    filmUploadExpect(filmUploadPut($video, 3, filmUploadPart($film, 3)), 409, 'upload_of_somebody_else');
+    // Not even whether a piece is there.
+    filmUploadExpect(filmUploadPut($video, 1, filmUploadPart($film, 1)), 409, 'upload_of_somebody_else');
+    filmUploadExpect(filmUploadComplete($video), 409, 'upload_of_somebody_else');
+    expect($upload->refresh()->getAttributes())->toBe($before)->and(filmUploadLiveFiles())->toBe(2);
+
+    // With the own promises it goes on from what is there.
+    filmUploadOpen($video, more: ['promises' => array_fill_keys(VideoPromises::KEYS, true), 'wording_version' => VideoPromises::VERSION])->assertOk();
+    filmUploadPut($video, 3, filmUploadPart($film, 3))->assertNoContent();
+    filmUploadComplete($video)->assertNoContent();
+    expect([$upload->refresh()->status, $upload->user_id])->toBe(['complete', $other->id]);
+});
+
+it('does not hand a whole company film over for somebody else, and says yes to anybody once it is done', function (): void {
+    $upload = filmUploadCompany(VideoPromises::VERSION, 1, 2, 3);
+    $video = HealthVideo::query()->findOrFail($upload->video_id);
+    $owner = auth()->user();
+    VideoFixtures::onAdmin('CE');
+    filmUploadExpect(filmUploadComplete($video), 409, 'upload_of_somebody_else');
+    expect($upload->refresh()->status)->toBe('open')->and(HealthVideoRun::query()->count())->toBe(0)
+        ->and($video->refresh()->status)->toBe('draft');
+
+    $upload->update(['status' => 'complete']);
+    $before = $upload->refresh()->getAttributes();
+    filmUploadComplete($video)->assertNoContent();
+    expect($upload->refresh()->getAttributes())->toBe($before)->and($upload->user_id)->toBe($owner?->getAuthIdentifier())
+        ->and(HealthVideoRun::query()->count())->toBe(0);
+});
+
+it('changes nothing for a doctor, whose upload is always the own one', function (): void {
+    filmUploadOpen($this->video)->assertCreated();
+    filmUploadPut($this->video, 1, filmUploadBytes())->assertNoContent();
+    filmUploadComplete($this->video)->assertNoContent();
+    expect(HealthVideoUpload::query()->sole()->user_id)->toBe($this->login->id);
+});
+
 it('lets the pieces and the end of a company film through when the words have changed meanwhile', function (): void {
     $upload = filmUploadCompany('2020-01-1', 1);
     $video = HealthVideo::query()->findOrFail($upload->video_id);
@@ -447,6 +490,30 @@ it('lets the film wait while the disk is full, and moves its end on by that time
         ->and($upload->expires_at->toIso8601ZuluString())->toBe('2027-01-17T07:30:00Z');
 });
 
+it('says of a film that waited too long what it says of one whose time ran out', function (int $free): void {
+    $upload = filmUploadWith($this->video, 1);
+    $upload->update(['waiting_since' => now()]);
+    $this->clock->advance('48 hours');
+    VideoFixtures::onConsole($this->doctor);
+    VideoFixtures::freeRoom($free);
+    $before = $upload->refresh()->getAttributes();
+
+    filmUploadExpect(filmUploadPut($this->video, 2, filmUploadPart(filmUploadBytes(), 2)), 409, 'upload_ended');
+    filmUploadExpect(filmUploadComplete($this->video), 409, 'upload_ended');
+    VideoFixtures::send('GET', filmUploadUrl($this->video))->assertNotFound();
+    expect($upload->refresh()->getAttributes())->toBe($before);
+})->with(['the disk is still full' => 0, 'room is back' => PHP_INT_MAX]);
+
+it('takes another film after one that waited too long, for this video or for another one', function (bool $isThisVideo): void {
+    $upload = filmUploadWith($this->video, 1);
+    $upload->update(['waiting_since' => now()]);
+    $this->clock->advance('48 hours');
+    VideoFixtures::onConsole($this->doctor);
+
+    filmUploadOpen($isThisVideo ? $this->video : VideoFixtures::withoutFilm($this->doctor))->assertCreated();
+    expect($upload->refresh()->status)->toBe($isThisVideo ? 'ended' : 'open');
+})->with([true, false]);
+
 it('keeps nothing of a piece the store did not take, and takes it when the store is back', function (): void {
     $upload = filmUploadWith($this->video, 1);
     $second = filmUploadPart(filmUploadBytes(), 2);
@@ -540,6 +607,13 @@ it('names the pieces that are missing', function (): void {
 it('takes the whole film when only the last word came too late', function (): void {
     $upload = filmUploadWith($this->video, 1, 2, 3);
     $this->clock->set($upload->expires_at);
+    VideoFixtures::onConsole($this->doctor);
+    filmUploadComplete($this->video)->assertNoContent();
+});
+
+it('takes the whole film also when it waited too long for room', function (): void {
+    filmUploadWith($this->video, 1, 2, 3)->update(['waiting_since' => now()]);
+    $this->clock->advance('48 hours');
     VideoFixtures::onConsole($this->doctor);
     filmUploadComplete($this->video)->assertNoContent();
 });

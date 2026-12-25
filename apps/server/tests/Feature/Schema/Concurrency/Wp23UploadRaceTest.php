@@ -197,6 +197,25 @@ it('keeps no file of a piece whose upload ended meanwhile', function (string $is
         ->and(($this->live)())->toBe($how === 'another film' ? 1 : 0);
 })->with('isolation levels')->with(['another film', 'the clean-up']);
 
+it('keeps no file of a piece when a colleague took the upload over meanwhile', function (string $isolation): void {
+    ($this->connect)($isolation);
+    $upload = ($this->begun)(1);
+    expect(VideoFixtures::refusal(fn () => ($this->during)(StoredFile::class, 'created',
+        fn () => ($this->open)(by: 'colleague'), fn () => ($this->piece)(2))))->toBe('upload_of_somebody_else')
+        ->and(($this->live)())->toBe(1)
+        ->and(DB::connection('wp23_second')->table('health_video_upload_pieces')->where('upload_id', $upload)->pluck('number')->all())->toBe([1])
+        ->and(DB::connection('wp23_second')->table('health_video_uploads')->where('id', $upload)->first(['user_id', 'status']))
+        ->toEqual((object) ['user_id' => $this->ids['colleague'], 'status' => 'open']);
+})->with('isolation levels');
+
+it('hands no film over for the first person when a colleague took it over a moment before', function (string $isolation): void {
+    ($this->connect)($isolation);
+    ($this->begun)(1, 2, 3);
+    expect(VideoFixtures::refusal(fn () => ($this->during)(HealthVideo::class, 'retrieved',
+        fn () => ($this->open)(by: 'colleague'), $this->complete)))->toBe('upload_of_somebody_else')
+        ->and(($this->rows)('health_video_runs'))->toBe(0);
+})->with('isolation levels');
+
 it('makes one run when two tabs say that the film is whole', function (string $isolation): void {
     ($this->connect)($isolation);
     ($this->begun)(1, 2, 3);
