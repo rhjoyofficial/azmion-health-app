@@ -3,6 +3,9 @@
 import { http, router } from '@inertiajs/core';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
+import { playServer } from '@/kit/test/played-server';
+// It starts lib/forget-history.ts, as in the app.
+import '@/kit/theme/kit-root';
 import { useBookingVisit } from './use-booking-visit';
 
 // The whole client is the real one here, also in the hook.
@@ -48,7 +51,10 @@ beforeEach(async () => {
     await waitFor(() => expect(swap).toHaveBeenCalled());
     swap.mockClear();
 });
-afterEach(() => http.setClient(client));
+afterEach(() => {
+    vi.unstubAllGlobals();
+    http.setClient(client);
+});
 
 it('shows no sign-in page in place of the numbers, and says why', async () => {
     answerWith('patient/auth/sign-in', '/app/sign-in');
@@ -115,9 +121,8 @@ it.each([
 ])(
     'a refusal %i that stays on the page leaves the earlier pages readable: %s',
     async (status, stays) => {
-        http.setClient({
-            request: async () => ({ status, headers: {}, data: '' }),
-        });
+        // The real client: it hands a refusal on as an error, not as an answer.
+        playServer(() => ({ status }));
         const { result } = renderHook(() => useBookingVisit());
 
         act(() => {
