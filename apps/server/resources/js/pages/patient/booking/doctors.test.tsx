@@ -2,7 +2,7 @@
 // something about that person: they travel in headers and never in an address, also with "more".
 import { router } from '@inertiajs/react';
 import { router as history } from '@inertiajs/core';
-import type { Page, VisitOptions } from '@inertiajs/core';
+import type { VisitOptions } from '@inertiajs/core';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
@@ -61,12 +61,12 @@ const names = () =>
 const last = () => {
     const [url, data, options] = get.mock.calls.at(-1)!;
 
-    return { url: String(url), data, options: options as VisitOptions };
+    return { url: url as string, data, options: options as VisitOptions };
 };
 const arrive = (doctors: BookingDoctorsPage['doctors']) =>
     act(() => {
         const { options } = last();
-        options.onSuccess?.({ props: { doctors } } as unknown as Page);
+        options.onSuccess?.({ props: { doctors } } as never);
         options.onFinish?.({} as never);
     });
 const search = async (word: string) => {
