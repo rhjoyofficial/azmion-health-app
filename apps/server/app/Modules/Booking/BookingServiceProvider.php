@@ -9,8 +9,10 @@ use App\Modules\Booking\Contracts\PaymentDoor;
 use App\Modules\Booking\Defaults\PracticePayments;
 use App\Modules\Booking\Defaults\PresenceUnknown;
 use App\Modules\Booking\Http\Support\HelpWithARefusal;
+use App\Modules\Booking\Listeners\LookForClash;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Policies\BookingPolicy;
+use App\Modules\Doctors\Events\DoctorScheduleClashFound;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -33,6 +35,7 @@ final class BookingServiceProvider extends ServiceProvider
     {
         Gate::policy(Booking::class, BookingPolicy::class);
         Event::listen(RequestHandled::class, HelpWithARefusal::class);
+        Event::listen(DoctorScheduleClashFound::class, LookForClash::class);
 
         if ($this->app->routesAreCached()) {
             return;
