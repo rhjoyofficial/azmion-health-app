@@ -170,7 +170,8 @@ it('takes the row for a change: not there before stale, stale before anything el
 });
 
 it('uses keys that stand in the catalogue', function (): void {
-    $keys = (new ReflectionClass(VideoKeys::class))->getConstants();
+    // TOPICS is a list of two of them.
+    $keys = collect((new ReflectionClass(VideoKeys::class))->getConstants())->flatten()->unique()->values()->all();
 
     expect($keys)->not->toBe([])
         ->and(DB::table('permissions')->whereIn('key', $keys)->count())->toBe(count($keys));
