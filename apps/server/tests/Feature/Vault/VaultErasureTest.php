@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Core\DataRights\ErasureContext;
+use App\Core\DataRights\ErasureRun;
 use App\Core\DataRights\PersonDataMap;
 use App\Models\User;
 use App\Modules\Accounts\Actions\DataRights\RunDeletion;
@@ -16,6 +18,7 @@ use App\Modules\Calls\Models\Consult;
 use App\Modules\Prescriptions\Models\PrescriptionItem;
 use App\Modules\Services\Models\InsuranceClaim;
 use App\Modules\Vault\Actions\Timeline\WriteTimelineEntry;
+use App\Modules\Vault\DataRights\VaultSection;
 use App\Modules\Vault\Jobs\PurgeDeletedVaultFilesJob;
 use App\Modules\Vault\Jobs\SweepVaultFilesJob;
 use App\Modules\Vault\Models\CriticalAlert;
@@ -28,6 +31,7 @@ use App\Modules\Vault\Support\TimelineRef;
 use App\Modules\Vault\Support\UnknownFileReference;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Tests\Support\ActingFor;
 use Tests\Support\ContentFixtures;
 use Tests\Support\DeletionFixtures;
@@ -202,6 +206,24 @@ it('leaves no name of a file behind, also not of one that was deleted before', f
     expect(array_map($name, [$live, $old, $kept]))->toBe([false, false, true]);
 });
 
+it('leaves the names of living files in other buckets to the sections of their modules', function (): void {
+    $named = function (string $bucket, ?string $deletedAt = null): string {
+        $file = ErasureFixtures::file($this->person, $bucket);
+        DB::table('files')->where('id', $file)->update(['original_name_enc' => 'sealed name', 'deleted_at' => $deletedAt]);
+
+        return $file;
+    };
+    $living = array_map(fn (string $bucket): string => $named($bucket), ['clinical-docs', 'recordings', 'exports']);
+    $deleted = array_map(fn (string $bucket): string => $named($bucket, '2027-01-01 00:00:00+00'), ['clinical-docs', 'recordings', 'exports']);
+    $ctx = new ErasureContext(new ErasureRun('data_rights', 'data_rights.deletion_request', 'test', (string) Str::uuid7()), $this->person->id, $this->user->id);
+
+    // By itself: RunDeletion refuses a person who has a living file in a bucket that no section deletes.
+    DB::transaction(fn () => app(VaultSection::class)->erase($this->person->id, $ctx));
+
+    expect(DB::table('files')->whereNotNull('original_name_enc')->orderBy('id')->pluck('id')->all())->toBe(collect($living)->sort()->values()->all())
+        ->and(DB::table('files')->whereIn('id', $deleted)->whereNull('original_name_enc')->count())->toBe(3);
+});
+
 it('is finished by the hourly jobs when the job of the files does nothing', function (string $how): void {
     $item = VaultPapers::paper($this->person, 2, ['original_file_id' => VaultPapers::file($this->person->id, 'the pdf', 'application/pdf')->id], withBytes: true);
     $orphan = VaultPapers::file($this->person->id, 'nobody names me');
@@ -331,6 +353,28 @@ it('deletes the values the person typed, except one that raised an alert, and ke
         ->and(ErasureFixtures::outcome($request)['critical_alerts'][0])->toStartWith('1 kept');
 });
 
+it('deletes a value the machine read out of a paper that goes, and keeps one of a kept paper, one without a paper and one with an alert', function (): void {
+    $read = fn (?VaultItem $paper): Observation => Observation::factory()->create(['person_id' => $this->person->id, 'source' => 'ocr', 'vault_item_id' => $paper?->id]);
+    $own = VaultPapers::paper($this->person);
+    $kept = VaultPapers::paper($this->person);
+    $kept->forceFill(['consult_id' => verConsult($this->person)])->save();
+    $purged = VaultPapers::paper($this->person, 0, ['title' => 'Deleted item', 'status' => 'deleted', 'deleted_at' => $this->clock->now(), 'purged_at' => $this->clock->now()]);
+    $gone = [$read($own), $read($purged)];
+    $stays = [$read($kept), $read(null), $read($own)];
+    CriticalAlert::factory()->handled('Called at nine')->create(['observation_id' => $stays[2]->id]);
+    foreach ([...$gone, ...$stays] as $one) {
+        app(WriteTimelineEntry::class)->handle($this->person->id, 'observation', TimelineRef::Observation, $one->id, $this->clock->now(), 'Value');
+    }
+
+    $request = ($this->erase)();
+
+    $ids = collect($stays)->pluck('id')->sort()->values()->all();
+    expect(Observation::query()->orderBy('id')->pluck('id')->all())->toBe($ids)
+        ->and(TimelineEntry::query()->where('ref_type', 'observation')->orderBy('ref_id')->pluck('ref_id')->all())->toBe($ids)
+        ->and(ErasureFixtures::outcome($request)['observations'][0])->toBe('2 deleted')
+        ->and(ErasureFixtures::outcome($request)['observations'][1])->toStartWith('3 kept');
+});
+
 // ---- when it may not run ----
 
 it('touches nothing under a legal hold, also one that came after the accept', function (): void {
@@ -359,7 +403,7 @@ it('is what the map of personal data says: no row of the vault is left for later
         ->and(array_column($rows, 'implemented'))->toBe([true, true, true, true, true, true])
         ->and($rows['vault_items.person_id']['erase'])->toStartWith('keep_tombstoned: clinical items stay')
         ->and($rows['files.owner_person_id']['erase'])->toBe($rows['vault_items.person_id']['erase'])
-        ->and($rows['observations.person_id']['erase'])->toStartWith('keep_tombstoned: values a doctor or a lab wrote')
+        ->and($rows['observations.person_id']['erase'])->toStartWith('keep_tombstoned: values a doctor or a lab wrote')->toContain('read out of a paper that is emptied')
         ->and($rows['timeline_entries.person_id']['erase'])->toStartWith('keep_tombstoned: entries of kept items')
         ->and(array_values(array_intersect($map->unhandledFor($this->person->id, $this->user->id), ['vault_items', 'observations', 'timeline_entries', 'files', 'upload_sessions'])))->toBe([]);
 });
