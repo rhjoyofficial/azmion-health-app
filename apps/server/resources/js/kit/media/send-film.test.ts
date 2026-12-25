@@ -11,7 +11,7 @@ import {
 } from 'vite-plus/test';
 import { uploadUrls } from '@/kit/test/video-fixtures';
 import { ACTIVITY_EVENT, SIGNED_OUT_EVENT } from '@/lib/page-activity';
-import { FakeFilmServer, filmFile } from './film-server';
+import { FakeFilmServer, filmFile } from '@/kit/test/film-server';
 import { FilmStopped, filmExtension, sendFilm } from './send-film';
 import type { FilmStep, FilmThere, SendFilmOptions } from './send-film';
 

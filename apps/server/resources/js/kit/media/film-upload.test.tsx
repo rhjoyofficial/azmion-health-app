@@ -20,7 +20,7 @@ import type { Locale } from '@/types/ui-kit';
 import { useState } from 'react';
 import { FilmUpload } from './film-upload';
 import type { FilmUploadProps } from './film-upload';
-import { FakeFilmServer, filmFile } from './film-server';
+import { FakeFilmServer, filmFile } from '@/kit/test/film-server';
 
 const MB = 1024 * 1024;
 let server: FakeFilmServer;
