@@ -42,6 +42,27 @@ it('changes the cover, draws it anew and removes the old one with its copies', f
         ->and((string) json_encode([DB::table('files')->get()->map(fn ($row) => $row->original_name_enc), DB::table('audit_logs')->pluck('after')]))->not->toContain('MARKER');
 });
 
+it('gives a new cover and new subtitles a new address, so an open page does not go on showing the old ones', function (): void {
+    $page = fn (): array => VideoVisits::open("/console/videos/{$this->video->id}", 'console/videos/edit')['preview'];
+    $change = function (string $what, string $bytes): void {
+        VideoVisits::file("/console/videos/{$this->video->id}/{$what}", $what, $bytes, VideoFixtures::version($this->video->refresh()))->assertStatus(303);
+    };
+    $change('cover', ApplyFixtures::picture());
+    $change('captions', $this->vtt);
+    $first = $page();
+    expect($page())->toBe($first);
+    $change('cover', ApplyFixtures::picture(1280, 720, 'png', 2));
+    expect($page()['coverUrl'])->not->toBe($first['coverUrl'])->and($page()['captionsUrl'])->toBe($first['captionsUrl']);
+    $change('captions', str_replace('Hello', 'Again', $this->vtt));
+    $last = $page();
+
+    $this->video->refresh();
+    expect($last['captionsUrl'])->not->toBe($first['captionsUrl'])
+        ->and((string) test()->get($last['captionsUrl'])->assertOk()->streamedContent())->toContain('Again')
+        ->and((string) json_encode($last))->not->toContain(substr($this->video->cover_file_id, 0, 8))->not->toContain(substr($this->video->caption_file_id, -8));
+    test()->get($last['coverUrl'])->assertOk();
+});
+
 it('refuses what is no picture, too large, or from an old page, and keeps no file of it', function (): void {
     $url = "/console/videos/{$this->video->id}/cover";
     $version = VideoFixtures::version($this->video);

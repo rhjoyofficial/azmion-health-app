@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Modules\Education\Models\HealthVideo;
 use App\Modules\Education\Models\HealthVideoTopic;
 use App\Modules\Education\Support\VideoNotices;
-use App\Modules\Education\Support\VideoPromises;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
@@ -150,6 +149,47 @@ it('gives the reason of taking off only to who decides about doctors', function 
 
     VideoFixtures::onAdmin('CE');
     expect(libraryPage($video)['takenOff']['reason'])->toBeNull();
+});
+
+it('offers "a person is shown" where it may be said now, and only once', function (): void {
+    $press = fn (HealthVideo $video): string => "/admin/videos/{$video->id}/person-shown";
+    VideoFixtures::onAdmin('ML');
+    foreach (['rejected' => true, 'unpublished' => true, 'published' => false, 'in_review' => false, 'draft' => false, 'ready' => false] as $state => $may) {
+        $video = VideoFixtures::video($this->doctor, $state);
+        expect(libraryPage($video)['actions']['markPersonShown'])->toBe($may ? $press($video) : null, $state);
+    }
+    $company = VideoFixtures::company('unpublished');
+    VideoFixtures::onAdmin('CE');
+    expect(libraryPage($company)['actions']['markPersonShown'])->toBe($press($company))
+        ->and(libraryPage(HealthVideo::query()->where('status', 'unpublished')->where('publisher_type', 'doctor')->firstOrFail())['actions']['markPersonShown'])->toBeNull();
+
+    VideoFixtures::send('POST', $press($company), ['reason' => 'A patient is seen.', 'version' => VideoFixtures::version($company)])->assertStatus(303);
+    $page = libraryPage($company);
+    expect($page['actions']['markPersonShown'])->toBeNull()->and($page['actions']['publishAgain'])->toBeNull()->and($page['film']['state'])->toBe('gone')
+        ->and($page['personShown']['reason'])->toBe('A patient is seen.');
+});
+
+it('offers it for a film the doctor took back, without a word of what is in the video, and the doctor reads why', function (): void {
+    $video = VideoFixtures::video($this->doctor, 'ready', ['title' => 'MARKER title']);
+    VideoFixtures::onConsole($this->doctor);
+    VideoFixtures::send('POST', "/console/videos/{$video->id}/submit", VideoVisits::promises($video))->assertStatus(303);
+    VideoFixtures::send('POST', "/console/videos/{$video->id}/take-back")->assertStatus(303);
+
+    VideoFixtures::onAdmin('ML');
+    $page = libraryPage($video);
+    expect($page['state'])->toBe('ready')->and($page['text'])->toBeNull()->and($page['preview'])->toBeNull()->and((string) json_encode($page))->not->toContain('MARKER');
+    VideoFixtures::send('POST', $page['actions']['markPersonShown'], ['reason' => 'MARKER patient seen', 'version' => $page['version']])->assertStatus(303);
+    $marked = libraryPage($video);
+    expect($marked['state'])->toBe('rejected')->and($marked['personShown']['reason'])->toBe('MARKER patient seen')->and($marked['actions']['markPersonShown'])->toBeNull();
+
+    VideoFixtures::onAdmin('CE');
+    expect(libraryPage($video)['personShown'])->toMatchArray(['reason' => null])->and(libraryPage($video)['personShown']['at'])->not->toBeNull();
+
+    VideoFixtures::onConsole($this->doctor);
+    $own = VideoVisits::open("/console/videos/{$video->id}", 'console/videos/edit');
+    expect($own['state'])->toBe('rejected')->and($own['sentBack'])->toBeNull()->and($own['personShown']['reason'])->toBe('MARKER patient seen')
+        ->and($own['film']['state'])->toBe('gone')->and($own['preview'])->toBeNull()->and($own['submit'])->toBeNull()
+        ->and(array_keys(array_filter($own['actions'])))->toEqualCanonicalizing(['website', 'back']);
 });
 
 it('shows every round with its names to who decides, and opens the history', function (): void {

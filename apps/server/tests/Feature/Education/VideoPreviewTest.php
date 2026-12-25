@@ -115,7 +115,7 @@ it('gives cover and subtitles only from the signed-in address, asked every time 
     VideoVisits::file("/console/videos/{$video->id}/cover", 'cover', ApplyFixtures::picture(), VideoFixtures::version($video))->assertStatus(303);
     VideoVisits::file("/console/videos/{$video->id}/captions", 'captions', "WEBVTT\n\n00:01.000 --> 00:02.000\nHello", VideoFixtures::version($video))->assertStatus(303);
     $preview = VideoVisits::open("/console/videos/{$video->id}", 'console/videos/edit')['preview'];
-    expect($preview['coverUrl'])->toStartWith("/console/media/video-covers/{$video->id}/")->and($preview['captionsUrl'])->toBe("/console/media/video-captions/{$video->id}");
+    expect($preview['coverUrl'])->toStartWith("/console/media/video-covers/{$video->id}/")->and($preview['captionsUrl'])->toStartWith("/console/media/video-captions/{$video->id}?");
 
     foreach (['coverUrl' => 'image/webp', 'captionsUrl' => 'text/vtt'] as $prop => $type) {
         $answer = test()->get($preview[$prop])->assertOk();
