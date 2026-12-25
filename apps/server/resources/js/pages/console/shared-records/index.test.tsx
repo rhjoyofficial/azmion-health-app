@@ -175,7 +175,12 @@ describe('the words for what can no longer be opened', () => {
     it.each(['en', 'bn'] as const)('name no reason (%s)', (locale) => {
         // The server answers one 404 for every cause, so a reason here would be a guess, and for some
         // causes an untrue word about the patient.
-        for (const key of ['ended.title', 'ended.hint', 'people.lost']) {
+        for (const key of [
+            'ended.title',
+            'ended.hint',
+            'people.lost',
+            'papers.lost',
+        ]) {
             const words = w(locale, `console_vault.${key}`);
             expect(words).not.toMatch(
                 /ended|stopped|over|ask the patient|share it again|শেষ|বন্ধ|আবার/,

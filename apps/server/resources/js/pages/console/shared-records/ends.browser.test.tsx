@@ -183,9 +183,12 @@ describe('a share that ends while a page is open', () => {
         await openPerson();
         await userEvent.click(await screen.findByRole('link', { name: title }));
 
-        expect(
-            await screen.findByText(w('en', 'console_vault.papers.lost')),
-        ).toBeVisible();
+        const lost = w('en', 'console_vault.papers.lost');
+        const words = await screen.findByText(lost);
+        expect(words).toBeVisible();
+        // Nothing stands after it: the server did not say why.
+        const note = words.closest('[role="status"]')!;
+        expect(note.textContent.endsWith(lost)).toBe(true);
         await expect.poll(() => screen.queryByText(title)).toBeNull();
         expect(screen.getByText('HbA1c')).toBeVisible();
         expect(asked).toEqual([
