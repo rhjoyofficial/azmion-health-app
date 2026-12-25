@@ -57,7 +57,7 @@ function wp12a_c_form(User $viewer, Booking $booking): ?array
 it('sends the page as its type says, before and after something was written', function (): void {
     $props = wp12a_c_steps($this->user, $this->booking);
     expect(BookingPagesContract::mismatchesFor('patient/booking/steps', $props))->toBe([])
-        ->and([$props['actingFor'], $props['formClosed'], $props['intake']['answers'], $props['intake']['version'], $props['voice']['note'], $props['voice']['removeUrl']])
+        ->and([$props['barName'], $props['formClosed'], $props['intake']['answers'], $props['intake']['version'], $props['voice']['note'], $props['voice']['removeUrl']])
         ->toBe([null, null, [], null, null, null])
         ->and($props['payBy'])->toBe($this->clock->now()->addMinutes(10)->toIso8601ZuluString())
         ->and($props['intake']['saveUrl'])->toBe(IntakeFixtures::url($this->booking))
@@ -91,7 +91,7 @@ it('gives a caregiver the form and says whose it is, and tells the person that i
     wp12a_c_steps($this->user, $this->booking);
 
     $read = DB::table('access_logs')->where('subject_id', $this->booking->id)->get();
-    expect($props['actingFor'])->toBe('Rahima Begum')->and($props['intake']['answers'])->toHaveCount(1)
+    expect($props['barName'])->toBe('Rahima Begum')->and($props['intake']['answers'])->toHaveCount(1)
         ->and(BookingPagesContract::mismatchesFor('patient/booking/steps', $props))->toBe([])
         ->and($read)->toHaveCount(1)->and($read[0]->user_id)->toBe($caregiver->id)->and($read[0]->basis)->toBe('acting_for');
 });
