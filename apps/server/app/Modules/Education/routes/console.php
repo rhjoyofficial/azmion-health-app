@@ -34,6 +34,7 @@ Route::prefix('console/videos')->name('console.videos.')->middleware($door)->whe
     Route::post('{video}/cover', [MyVideosController::class, 'cover'])->middleware('throttle:upload')->defaults('surface', 'console')->name('cover');
     Route::post('{video}/captions', [CaptionsController::class, 'store'])->middleware('throttle:upload')->defaults('surface', 'console')->name('captions');
     Route::put('{video}/public-allowed', [MyVideosController::class, 'publicAllowed'])->middleware('throttle:api')->defaults('surface', 'console')->name('public_allowed');
+    Route::get('{video}/public-allowed', [MyVideosController::class, 'whatIsAllowed'])->middleware('throttle:api')->defaults('surface', 'console')->name('public_allowed.show');
     Route::post('{video}/play', [MyVideosController::class, 'play'])->middleware('throttle:video_play')->defaults('surface', 'console')->name('play');
 
     Route::post('{video}/submit', [MyVideosController::class, 'submit'])->middleware(['throttle:api', Idempotency::class])->defaults('surface', 'console')->name('submit');

@@ -12,6 +12,7 @@ import { noteStatus, requestJson, xsrfToken } from '@/kit/admin/request-json';
 import type { JsonResult } from '@/kit/admin/request-json';
 import { SIGNED_OUT_EVENT, workWithoutVisit } from '@/lib/page-activity';
 import type { FilmUploadState, FilmUploadUrls } from '@/types/console-videos';
+import { rest } from './rest';
 
 export type FilmExtension = 'mp4' | 'mov';
 
@@ -431,35 +432,6 @@ async function patiently<T extends { status: number }>(
         onStep({ kind: 'waiting', why, bytes });
         await rest(pause, signal, why === 'line');
     }
-}
-
-/** Waits; an `online` of the browser ends the wait for a line at once. */
-function rest(
-    ms: number,
-    signal: AbortSignal,
-    wakesOnline: boolean,
-): Promise<void> {
-    return new Promise((resolve, reject) => {
-        const end = () => {
-            clearTimeout(timer);
-            signal.removeEventListener('abort', stop);
-            window.removeEventListener('online', wake);
-        };
-        const wake = () => {
-            end();
-            resolve();
-        };
-        const stop = () => {
-            end();
-            reject(signal.reason);
-        };
-        const timer = setTimeout(wake, ms);
-        signal.addEventListener('abort', stop);
-
-        if (wakesOnline) {
-            window.addEventListener('online', wake);
-        }
-    });
 }
 
 /** requestJson with an end: a dead line would hold it for ever. A page of the sign-in instead of JSON means: signed out. */

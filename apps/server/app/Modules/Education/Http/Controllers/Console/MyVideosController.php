@@ -85,6 +85,12 @@ final class MyVideosController
         return response()->noContent();
     }
 
+    /** For a switch whose answer got lost. JSON: a page that is loaded in a bad moment would throw away what was typed. */
+    public function whatIsAllowed(VideoPress $request, string $video, VideoRows $rows): JsonResponse
+    {
+        return response()->json(['allowed' => $rows->find($request->actor(), $video, 'viewOwn')->public_allowed]);
+    }
+
     public function play(VideoPress $request, string $video, FilmPreview $preview): JsonResponse
     {
         return $preview->play($request->actor(), VideoSide::Doctor, $video);

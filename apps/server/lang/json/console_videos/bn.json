@@ -39,6 +39,7 @@
     "console_videos.website_captions": "ওয়েবসাইটে দেওয়ার জন্য এই ভিডিওতে সাবটাইটেল লাগবে।",
     "console_videos.website_saving": "আপনার উত্তর সেভ হচ্ছে।",
     "console_videos.website_failed": "আপনার উত্তর সেভ হয়নি। সুইচটি আগের জায়গায় ফিরে গেছে।",
+    "console_videos.website_unsure": "আপনার উত্তর সেভ হয়েছে কি না, এখনো জানা যায়নি: কোনো সাড়া আসেনি। আমরা নিজে থেকেই আবার দেখে এখানে জানাব।",
     "console_videos.website_off.title": "ওয়েবসাইট থেকে সরাবেন?",
     "console_videos.website_off.text": "ওয়েবসাইট থেকে এখনই চলে যাবে। সাইন ইন করা রোগীরা আগের মতোই দেখবেন।",
     "console_videos.website_off.confirm": "ওয়েবসাইট থেকে সরান",
