@@ -84,6 +84,7 @@ vi.mock('@inertiajs/react', async (importOriginal) => {
             post: vi.fn(),
             visit: vi.fn(),
             reload: vi.fn(),
+            clearHistory: vi.fn(),
             on: vi.fn(() => () => undefined),
         },
     };
