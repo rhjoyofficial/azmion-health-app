@@ -18,6 +18,9 @@ import type { FilmStep, FilmThere, SendFilmOptions } from './send-film';
 
 const realTimeout = globalThis.setTimeout;
 
+// oxlint-disable-next-line typescript/unbound-method
+const forget = vi.mocked(router.clearHistory);
+
 let server: FakeFilmServer;
 let steps: FilmStep[];
 let theres: FilmThere[];
@@ -246,10 +249,10 @@ describe('sendFilm', () => {
     it.each([401, 419, 'sign-in'] as const)(
         'a piece that is answered with %s makes the browser forget the earlier pages',
         async (answer) => {
-            vi.mocked(router.clearHistory).mockClear();
+            forget.mockClear();
             server.next('PUT 2', answer);
             await send(filmFile('a', 2500));
-            expect(router.clearHistory).toHaveBeenCalled();
+            expect(forget).toHaveBeenCalled();
         },
     );
 
