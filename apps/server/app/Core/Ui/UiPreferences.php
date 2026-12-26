@@ -40,6 +40,7 @@ final class UiPreferences
         private readonly Request $request,
         private readonly UiSettings $settings,
         private readonly ?UiOverrides $overrides,
+        private readonly bool $isAlone = false,
     ) {}
 
     /** One instance per request, kept on the request (a stale instance never crosses requests). */
@@ -51,6 +52,21 @@ final class UiPreferences
         }
 
         $preferences = new self($request, app(UiSettings::class), UiOverrides::of($request));
+        $request->attributes->set(self::class, $preferences);
+
+        return $preferences;
+    }
+
+    /**
+     * The preferences of this request from here on without a question to the database, the cache or the session: the cookies, else
+     * the default of the surface. For the error page when the usual one cannot be made (App\Http\Errors\ErrorPages). What this
+     * request has read already stays.
+     */
+    public static function fromRequestAlone(Request $request): self
+    {
+        $before = $request->attributes->get(self::class);
+        $preferences = new self($request, UiSettings::builtIn(), UiOverrides::of($request), isAlone: true);
+        $preferences->memo = $before instanceof self ? $before->memo : [];
         $request->attributes->set(self::class, $preferences);
 
         return $preferences;
@@ -177,6 +193,10 @@ final class UiPreferences
     /** What the signed-in person chose for this column; null for a guest and for a column they never chose. */
     private function chosen(string $column): mixed
     {
+        if ($this->isAlone) {
+            return null;
+        }
+
         $user = $this->request->user();
         // An account made in this very request does not hold the database defaults yet: it has chosen nothing.
         if (! $user instanceof User || ! isset($user->getAttributes()['ui_chosen'])) {

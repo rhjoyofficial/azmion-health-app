@@ -5,11 +5,16 @@ declare(strict_types=1);
 namespace App\Http\Errors;
 
 use App\Core\Http\StaleWrite;
+use App\Core\Ui\SharedUiProps;
 use App\Core\Ui\UiPreferences;
+use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Inertia\ExceptionResponse;
 use Inertia\Inertia;
+use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 /**
  * R15 (plan-WP-06): web errors render the kit's ErrorPage (pages/error.tsx) through Inertia, with
@@ -23,13 +28,15 @@ use Inertia\Inertia;
  * - A failed write of Inertia keeps the plain status, always: a page is a success for Inertia, so the
  *   page said "Saved" about nothing and what was typed was gone. The browser says it in words
  *   (resources/js/hooks/use-failed-answer-toast.ts). FailedWritesTest walks every write route.
+ * - The page comes whatever is broken: without the database, the cache and the session it is made from
+ *   the request alone, and when that fails too, PlainErrorPage comes. ErrorPageAloneTest.
  */
 final class ErrorPages
 {
     /** Statuses with their own words on the page (lang/json/feedback, feedback.error_page.*). */
     public const STATUSES = [403, 404, 500, 503];
 
-    public static function handle(ExceptionResponse $error): ExceptionResponse|RedirectResponse|null
+    public static function handle(ExceptionResponse $error): ?Response
     {
         $request = $error->request;
 
@@ -45,23 +52,66 @@ final class ErrorPages
         // A failure inside the web group (a real 419 from the token check, a 404 outside every
         // route) happens before SetLocale ran: resolve the language the same way here, from the
         // allow-listed locale cookie or the setting, never APP_LOCALE (verifier round 2, LOW 1).
-        app()->setLocale(UiPreferences::for($request)->locale());
+        $isUsual = self::tries(fn () => app()->setLocale(UiPreferences::for($request)->locale()));
+        if (! $isUsual) {
+            app()->setLocale(UiPreferences::fromRequestAlone($request)->locale());
+        }
 
         if ($status === 419) {
-            Inertia::flash('toast', ['type' => 'error', 'message' => __('feedback.error_page.419.message')]);
-
-            return back(303);
-        }
-        if (! in_array($status, self::STATUSES, true) || $request->hasHeader('X-Inertia-Partial-Data')) {
-            return null;
+            return self::expired();
         }
 
         $isWrite = ! $request->isMethodSafe();
-        if ($isWrite && $request->hasHeader('X-Inertia')) {
+        if (! in_array($status, self::STATUSES, true)
+            || $request->hasHeader('X-Inertia-Partial-Data')
+            || ($isWrite && $request->hasHeader('X-Inertia'))) {
             return null;
         }
 
-        return $error->render('error', ['status' => $status, 'lastPage' => $isWrite ? self::lastPage($request) : null])->withSharedData();
+        return self::page($error, $isWrite ? self::lastPage($request) : null, $isUsual);
+    }
+
+    private static function expired(): RedirectResponse
+    {
+        Inertia::flash('toast', ['type' => 'error', 'message' => __('feedback.error_page.419.message')]);
+
+        return back(303);
+    }
+
+    /** Built here and not later: whatever fails while it is built, the next one comes. */
+    private static function page(ExceptionResponse $error, ?string $lastPage, bool $isUsual): Response
+    {
+        $request = $error->request;
+        $page = null;
+        $error->render('error', ['status' => $error->statusCode(), 'lastPage' => $lastPage]);
+        $usual = function () use ($error, $request, &$page): void {
+            $page = (clone $error)->withSharedData()->toResponse($request);
+        };
+        $alone = function () use ($error, $request, &$page): void {
+            Inertia::flushShared();
+            Inertia::share(SharedUiProps::fromRequestAlone($request));
+            $page = $error->toResponse($request);
+        };
+
+        if (($isUsual && self::tries($usual)) || self::tries($alone)) {
+            return $page;
+        }
+
+        return PlainErrorPage::response($error->statusCode(), $request, $lastPage);
+    }
+
+    /** False when it failed. The cause of the answer itself is in the log already; this says why its page is a simpler one. */
+    private static function tries(Closure $step): bool
+    {
+        try {
+            $step();
+
+            return true;
+        } catch (Throwable $thrown) {
+            Log::warning('ui: the usual error page could not be made, a simpler one is sent', ['exception' => $thrown]);
+
+            return false;
+        }
     }
 
     /** Where a write came from, as a path of ours. Its own address answers no GET: a reload there would be a bare 405. */
