@@ -112,13 +112,15 @@ try {
     Write-Host ('Database filled after {0:n0} s' -f $clock.Elapsed.TotalSeconds)
 
     $env:SITE_ORIGIN = $origin
+    # Here 3,000 ms (NFR-03) is hard, whatever the shell of the caller holds; only ci.yml says `warn`.
+    $env:SITE_READY_RULE = 'fail'
     Push-Location $server
     try { & pnpm test:site } finally { Pop-Location }
     $code = $LASTEXITCODE
 } catch {
     Write-Host "FAILED: $_" -ForegroundColor Red
 } finally {
-    Remove-Item Env:SITE_ORIGIN -ErrorAction SilentlyContinue
+    Remove-Item Env:SITE_ORIGIN, Env:SITE_READY_RULE -ErrorAction SilentlyContinue
     if ($holder) {
         $holder.StandardInput.Close()
         # Gone twice in a row: a container that was still being created when the stop came is caught too.

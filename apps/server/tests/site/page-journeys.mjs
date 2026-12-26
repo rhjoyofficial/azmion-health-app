@@ -2,13 +2,13 @@
 // the back button, one head, low data, large text, no cookie from the site, a doctor from the home page to the sign-in, and
 // the time to a page that answers (NFR-03). site-journeys.mjs runs them; the served database needs `sample:seed`.
 import assert from 'node:assert/strict';
+import { appendFile } from 'node:fs/promises';
+import { judgeReady, READY_WITHIN_MS, readyRule } from './ready-rule.mjs';
 
 const MENU = 'মেনু খুলুন';
 const LOW_DATA = 'কম ডেটা';
 const LARGE_TEXT = 'বড় লেখা';
 
-/** NFR-03: the heading is there and the menu answers a click, on a phone with a slow processor and "Fast 4G". */
-const READY_WITHIN_MS = 3_000;
 const LOADS = 5;
 
 const heading = (page) => page.getByRole('heading', { level: 1 });
@@ -269,8 +269,12 @@ async function doctors(page, site) {
     await heading(page).waitFor();
 }
 
-/** The middle of five first visits, each with an empty cache; the numbers go to nfr03.json. */
+/**
+ * The middle of five first visits, each with an empty cache; the numbers go to nfr03.json and, on GitHub, into the summary of
+ * the job. A page that does not open stops here at the time limit of the journey, whatever ready-rule.mjs says about slow.
+ */
 async function ready(page, site, write) {
+    const rule = readyRule(process.env);
     const measured = {};
     for (const path of ['/bn', '/bn/doctors']) {
         const times = [];
@@ -307,16 +311,23 @@ async function ready(page, site, write) {
             loads: times,
             median: times.toSorted((a, b) => a - b)[(LOADS - 1) / 2],
             ceiling: READY_WITHIN_MS,
+            rule,
         };
     }
     await write('nfr03.json', `${JSON.stringify(measured, null, 2)}\n`);
-    for (const [path, { median }] of Object.entries(measured)) {
-        console.log(`    ${path}: ${median} ms until the menu answers`);
-        assert.ok(
-            median <= READY_WITHIN_MS,
-            `${path} needs ${median} ms, more than ${READY_WITHIN_MS}`,
+    const { failures, warnings, said } = judgeReady(measured, rule);
+    console.log(said);
+    for (const warning of warnings) {
+        // GitHub shows a line of this form at the top of the run.
+        console.log(`::warning title=NFR-03::${warning}`);
+    }
+    if (process.env.GITHUB_STEP_SUMMARY) {
+        await appendFile(
+            process.env.GITHUB_STEP_SUMMARY,
+            `${[said, ...warnings.map((warning) => `\n**Warning:** ${warning}`)].join('\n')}\n`,
         );
     }
+    assert.ok(failures.length === 0, failures.join('; '));
 }
 
 /** Each entry: what it proves, and the walk. `write(name, text)` puts a file into the evidence folder. */
@@ -328,6 +339,6 @@ export const pageJourneys = [
     ['large text goes on and off', largeText],
     ['the website sets no cookie', noCookie],
     ['from the home page to a doctor and on to the sign-in', doctors],
-    ['a phone on 4G can use the page within three seconds', ready],
+    ['a phone on 4G can use the page (NFR-03)', ready],
     ['a page that did not change is not sent again', unchanged],
 ];

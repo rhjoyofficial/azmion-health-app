@@ -155,8 +155,12 @@ jobs:
 
       # The public website, served by PHP on this runner and walked in Chromium (plan-WP-10 decision 42): the same
       # journeys as the last step of scripts/check.ps1.
+      # SITE_READY_RULE: over 3,000 ms (NFR-03) is a warning here, because this machine has no known speed; everywhere
+      # else it is red. The numbers stand in the summary of the job (tests/site/ready-rule.mjs).
       - name: Site journeys (served app, Chromium)
         working-directory: .
+        env:
+          SITE_READY_RULE: warn
         run: bash scripts/ci-site-journeys.sh
 
   # The PHP tests, split over four machines by test class (Pest --shard); every test runs in exactly one of them.
