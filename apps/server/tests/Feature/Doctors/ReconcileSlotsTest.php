@@ -322,12 +322,13 @@ it('ends the slots with the registration and adds the days a later end date open
 it('reaches the slots of a longer horizon after the setting is lowered', function (): void {
     CalendarFixtures::everyDay($this->doctor, '09:00', '09:30');
     wp11cReconcile($this->doctor);
+    // Held while the day could still be booked; since plan-WP-12 decision 13 a time beyond the setting cannot be held.
+    expect(CalendarFixtures::hold($far = CalendarFixtures::slotAt($this->doctor, '2027-02-10 09:00')))->toBe(1);
     $settings = app(SettingsService::class)->asSystem();
     $settings->set('booking.max_days_ahead', 7, SettingScope::global(), 'test');
     $settings->set('slots.generate_ahead_days', 7, SettingScope::global(), 'test');
 
     // The times that exist stay as they are, and none is called "outside the hours".
-    CalendarFixtures::hold($far = CalendarFixtures::slotAt($this->doctor, '2027-02-10 09:00'));
     expect(wp11cReconcile($this->doctor))->toBe(['kept' => [], 'made' => 0, 'withdrawn' => 0, 'blocked' => 0, 'reopened' => 0])
         ->and(DB::table('doctor_calendars')->where('doctor_id', $this->doctor)->value('generated_through'))->toBe('2027-01-23');
 
