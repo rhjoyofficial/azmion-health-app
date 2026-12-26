@@ -366,17 +366,20 @@ describe('AD-15, the day', () => {
     );
 });
 
-it('says in words that the line was dead, and the button can be pressed again', () => {
+// The frame says it, once and where the write was sent from (kit/feedback/failed-writes.ts).
+it('leaves a dead line to the frame of the page: no second message', () => {
     const error = vi.spyOn(toast, 'error').mockReturnValue('id');
     renderKit(<OfficeBookings {...officeList([toCall])} />);
-    const heard = on.mock.calls.find(
+    const heard = on.mock.calls.filter(
         ([name]) => String(name) === 'networkError',
-    )?.[1] as unknown as (event: unknown) => void;
+    );
     const preventDefault = vi.fn();
-    heard({ preventDefault });
+    heard.forEach(([, listener]) =>
+        (listener as unknown as (event: unknown) => void)({ preventDefault }),
+    );
 
-    expect(error).toHaveBeenCalledWith(w('en', 'booking_office.line_dead'));
-    expect(preventDefault).toHaveBeenCalled();
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+    expect(error).not.toHaveBeenCalled();
 });
 
 describe('AD-15, the kinds', () => {
