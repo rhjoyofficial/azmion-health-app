@@ -2,7 +2,7 @@
 // and a topic is never deleted, because videos stand under it. The edit sheet holds the row it was opened on, so what it sends and
 // the version belong together.
 import { Pencil, Plus } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { DataTable } from '@/kit/data/data-table';
 import type { Column } from '@/kit/data/data-table';
@@ -169,6 +169,7 @@ function TopicSheet({
 }) {
     const { t } = useI18n();
     const { send, busy, errors, setErrors } = useVideoSend();
+    const formId = useId();
     const [key, setKey] = useState('');
     const [names, setNames] = useState({
         bn: topic?.name.bn ?? '',
@@ -192,6 +193,8 @@ function TopicSheet({
 
         if (topic === null && !KEY.test(key)) {
             found.key = t('admin_videos.topic.key_error');
+        } else if (topic === null && key.startsWith('sample_')) {
+            found.key = t('admin_videos.topic.key_sample');
         }
 
         if (names.bn.trim() === '') {
@@ -254,8 +257,28 @@ function TopicSheet({
                     : 'admin_videos.topic.edit',
             )}
             description={t('admin_videos.topic.at_once')}
+            // The button stays in view while the form scrolls on a phone.
+            footer={
+                <div className="flex flex-wrap gap-3">
+                    <Button type="submit" form={formId} loading={busy !== null}>
+                        {t(
+                            topic === null
+                                ? 'admin_videos.topic.create'
+                                : 'admin_videos.topic.save',
+                        )}
+                    </Button>
+                    <Button
+                        variant="ghost"
+                        disabled={busy !== null}
+                        onClick={onClose}
+                    >
+                        {t('common.actions.cancel')}
+                    </Button>
+                </div>
+            }
         >
             <form
+                id={formId}
                 noValidate
                 className="flex flex-col gap-4 px-4 pb-2"
                 onSubmit={(event) => {
@@ -344,17 +367,6 @@ function TopicSheet({
                         }
                     />
                 )}
-                <Button
-                    type="submit"
-                    loading={busy !== null}
-                    className="self-start"
-                >
-                    {t(
-                        topic === null
-                            ? 'admin_videos.topic.create'
-                            : 'admin_videos.topic.save',
-                    )}
-                </Button>
             </form>
         </Sheet>
     );

@@ -288,6 +288,12 @@ return new class extends Migration
 
         RowVersion::guard('health_videos', array_values(array_diff(Schema::getColumnListing('health_videos'), self::NOT_VERSIONED)));
         RowVersion::guard('health_video_topics');
+
+        // Two topics with one name cannot be told apart in any list. Case, spaces and the way a letter is stored make no other name.
+        DB::unprepared(<<<'SQL'
+            CREATE UNIQUE INDEX health_video_topics_name_bn_unique ON health_video_topics (lower(regexp_replace(normalize(name_bn, NFC), '\s', '', 'g')));
+            CREATE UNIQUE INDEX health_video_topics_name_en_unique ON health_video_topics (lower(regexp_replace(normalize(name_en, NFC), '\s', '', 'g')));
+            SQL);
     }
 
     /** A video that waits to be sent becomes a draft and keeps its film; a video without a film has no place in the old table. */
@@ -314,6 +320,7 @@ return new class extends Migration
             $$;
             SQL);
 
+        DB::unprepared('DROP INDEX health_video_topics_name_bn_unique, health_video_topics_name_en_unique');
         RowVersion::unguard('health_video_topics');
         RowVersion::unguard('health_videos');
 

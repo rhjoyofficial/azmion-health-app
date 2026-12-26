@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Education\Actions\Topics;
 
 use App\Core\Audit\AuditLogger;
-use App\Core\Ui\Words;
 use App\Modules\Education\Models\HealthVideoTopic;
+use App\Modules\Education\Support\TopicNames;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -19,7 +19,7 @@ final class CreateTopic
     /**
      * @param  array{key: string, name_bn: string, name_en: string, sort: int}  $values
      *
-     * @throws ValidationException 422: the key is taken, also by somebody who was faster
+     * @throws ValidationException 422: the key or a name is taken, also by somebody who was faster
      */
     public function handle(array $values): HealthVideoTopic
     {
@@ -31,7 +31,7 @@ final class CreateTopic
                 return $topic;
             });
         } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['key' => Words::get('admin_videos.topic.key_taken')]);
+            throw TopicNames::refusal($values);
         }
     }
 }

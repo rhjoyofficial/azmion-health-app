@@ -28,7 +28,11 @@ final class TopicRequest extends VideoRequest
     /** @return array<string, string> */
     public function messages(): array
     {
-        return ['key.unique' => Words::get('admin_videos.topic.key_taken')];
+        return [
+            'key.regex' => Words::get('admin_videos.topic.key_error'),
+            'key.doesnt_start_with' => Words::get('admin_videos.topic.key_sample'),
+            'key.unique' => Words::get('admin_videos.topic.key_taken'),
+        ];
     }
 
     /** @return array{name_bn: string, name_en: string, sort: int} */
