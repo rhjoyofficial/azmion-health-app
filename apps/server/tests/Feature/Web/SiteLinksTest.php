@@ -19,11 +19,14 @@ use Tests\Support\SiteFixturesVideos as Videos;
 
 /** The names of routes that other work packages bring, and who brings them. Move a name to SITE_LINKS_LANDED when it exists. */
 const SITE_LINKS_PENDING = [
-    'BOOK_ROUTE' => 'WP-12', 'INSTANT_ROUTE' => 'WP-12', 'VIDEOS_ROUTE' => 'WP-23', 'CONTACT_ROUTE' => 'WP-15', 'PARTNERS_ROUTE' => 'WP-22', 'VERIFY_ROUTE' => 'WP-17',
+    'INSTANT_ROUTE' => 'WP-12', 'VIDEOS_ROUTE' => 'WP-23', 'CONTACT_ROUTE' => 'WP-15', 'PARTNERS_ROUTE' => 'WP-22', 'VERIFY_ROUTE' => 'WP-17',
 ];
 
 /** Name => the sign by which this build shows that its work package is in. */
-const SITE_LINKS_LANDED = ['DOCTOR_SIGN_UP_ROUTE' => 'the Doctors module binds the public doctor directory (WP-11)'];
+const SITE_LINKS_LANDED = [
+    'DOCTOR_SIGN_UP_ROUTE' => 'the Doctors module binds the public doctor directory (WP-11)',
+    'BOOK_ROUTE' => 'the page of a doctor leads to the booking of that doctor (WP-12a; SiteDoctorsTest)',
+];
 
 beforeEach(function (): void {
     $this->clock = SiteFixtures::boot();
