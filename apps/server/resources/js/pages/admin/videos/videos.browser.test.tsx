@@ -113,6 +113,61 @@ const pages: [string, ReactElement, string?][] = [
     ['show-editor', <ShowVideo key="editor" {...libraryVideoForEditor()} />],
     ['show-marked', <ShowVideo key="marked" {...libraryVideoMarked()} />],
     [
+        'show-still-live',
+        <ShowVideo
+            key="live"
+            {...libraryVideoMarked({
+                personShown: {
+                    ...libraryVideoMarked().personShown!,
+                    stillLive: [
+                        {
+                            title: 'Sample: washing hands',
+                            href: '/admin/videos/2',
+                        },
+                        {
+                            title: 'Sample: how to measure your blood pressure at home before breakfast and in the evening',
+                            href: '/admin/videos/3',
+                        },
+                    ],
+                },
+            })}
+        />,
+    ],
+    [
+        'show-company-closed',
+        <ShowVideo
+            key="closed"
+            {...libraryVideo({
+                state: 'failed',
+                film: film('failed'),
+                failedBecauseForStaff:
+                    'This film was removed before, because it shows a person who may not be shown. It is not published. Send another film.',
+                preview: null,
+                isPublic: false,
+                publishedAt: null,
+                views: null,
+                sameFilm: [
+                    {
+                        what: 'person_shown',
+                        title: 'Sample: how to measure your blood pressure at home',
+                        href: '/admin/videos/2',
+                    },
+                    {
+                        what: 'taken_off',
+                        title: null,
+                        href: '/admin/videos/3',
+                    },
+                ],
+                actions: {
+                    ...libraryVideo().actions,
+                    unpublish: null,
+                    anotherFilm: '/admin/videos/x/another-film',
+                    remove: '/admin/videos/x',
+                },
+            })}
+        />,
+    ],
+    [
         'show-stuck',
         <ShowVideo
             key="stuck"
@@ -130,6 +185,15 @@ const pages: [string, ReactElement, string?][] = [
         />,
     ],
     ['review', <ReviewVideos key="review" {...review} />, queueRow().href],
+    [
+        'review-closed',
+        <ReviewVideos
+            key="review-closed"
+            {...review}
+            open={{ ...review.open!, isClosedFilm: true }}
+        />,
+        queueRow().href,
+    ],
     [
         'review-list',
         <ReviewVideos key="list" {...review} open={null} />,
