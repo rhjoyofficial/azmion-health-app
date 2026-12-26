@@ -58,6 +58,17 @@ export function endOf({ choice, day }: ShareEnd, now: Date): Date | null {
 export function useShareEnd(clock: () => Date, held: boolean) {
     const [end, setEnd] = useState(noEnd);
     const [endsAt, setEndsAt] = useState<Date | null>(null);
+    const [counted, setCounted] = useState({ clock, held });
+
+    // A new time of the server, or free again after a refusal (adjusting state on a prop change, during render).
+    if (counted.clock !== clock || counted.held !== held) {
+        setCounted({ clock, held });
+
+        if (!held) {
+            setEndsAt(endOf(end, clock()));
+        }
+    }
+
     const count = useEffectEvent(() => {
         if (!document.hidden) {
             setEndsAt(endOf(end, clock()));
@@ -69,7 +80,6 @@ export function useShareEnd(clock: () => Date, held: boolean) {
             return;
         }
 
-        count();
         const timer = window.setInterval(count, MINUTE);
         document.addEventListener('visibilitychange', count);
 
