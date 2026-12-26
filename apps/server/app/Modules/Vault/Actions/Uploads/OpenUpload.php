@@ -22,8 +22,9 @@ use Illuminate\Support\Facades\DB;
  * Begins an upload: how many pages will come (plan-WP-18 decision 9). It lives for a day. The largest page is written into
  * it, so a change of the setting never refuses the second half of a report.
  *
- * One person has two ceilings (review of the uploads, finding 2): how many uploads are open, and how much their vault holds.
- * Both are asked here only. An upload that is open may be finished, so a vault can end above its size by what was open.
+ * Two ceilings (review of the uploads, finding 2): how many uploads one login has open in this vault, so nobody can block
+ * somebody else, and how much the vault of the person holds. Both are asked here only. An upload that is
+ * open may be finished, so a vault can end above its size by what was open.
  */
 final class OpenUpload
 {
@@ -43,7 +44,7 @@ final class OpenUpload
         return DB::transaction(function () use ($actor, $personId, $pageCount, $fromPdf, $originalBytes): UploadSession {
             $this->people->lock($personId);
             $this->access->authorize($actor, $personId, VaultRight::Upload);
-            $this->refuseTooManyOpen($personId);
+            $this->refuseTooManyOpen($actor->id, $personId);
             $this->refuseFullVault($personId);
 
             $upload = UploadSession::query()->create([
@@ -63,10 +64,10 @@ final class OpenUpload
     }
 
     /** One whose day is over is not open any more, also before the hourly job has ended it. */
-    private function refuseTooManyOpen(string $personId): void
+    private function refuseTooManyOpen(string $userId, string $personId): void
     {
         $max = $this->settings->int('vault.max_open_uploads');
-        $open = UploadSession::query()->where('person_id', $personId)
+        $open = UploadSession::query()->where('person_id', $personId)->where('user_id', $userId)
             ->whereIn('status', [UploadStatus::Received->value, UploadStatus::Reduced->value])
             ->where('expires_at', '>', $this->clock->now())
             ->count();

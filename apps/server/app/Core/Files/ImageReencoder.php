@@ -167,7 +167,13 @@ final class ImageReencoder
         if (imagesx($source) !== $width || imagesy($source) !== $height) {
             throw FileRefused::imageUnreadable();
         }
-        $canvas = $this->redraw($source, $newWidth, $newHeight, alpha: $type === 'image/png' && ! $limits->onWhite);
+        $alpha = $type === 'image/png' && ! $limits->onWhite;
+        // GD forgets the colour key of a true-colour PNG when it scales, and the colour nobody saw is there again. At its own
+        // size it honours the key: so a PNG is first redrawn as large as it is, with real alpha or on white, then scaled.
+        if ($type === 'image/png' && [$newWidth, $newHeight] !== [$width, $height]) {
+            $source = $this->redraw($source, $width, $height, $alpha);
+        }
+        $canvas = $this->redraw($source, $newWidth, $newHeight, $alpha);
         unset($source);
         $canvas = $this->upright($canvas, $orientation);
 
@@ -220,8 +226,9 @@ final class ImageReencoder
      * allocated.
      *
      * Inside PHP's memory_limit: $copyBytes, the class's own copy of the file that the decoder reads from, and on
-     * top of it the heaviest of four moments: that copy while it is made; the decoded source next to the new
-     * canvas; the canvas next to its turned copy (4 bytes a pixel each); the canvas next to the new file while GD
+     * top of it the heaviest of five moments: that copy while it is made; the decoded source next to the new
+     * canvas; a decoded PNG next to itself redrawn at its own size, before it is scaled (4 bytes a pixel each); the
+     * canvas next to its turned copy (4 bytes a pixel each); the canvas next to the new file while GD
      * writes it. A string that grows may be moved to a larger block and is for that moment held twice: so the
      * copy counts twice while it is made, and the new file is counted at the largest it can be, twice. Plus 4 MiB
      * to spare. A 12 megapixel photo needs about 110 MiB. GD allocates
@@ -237,6 +244,7 @@ final class ImageReencoder
         $insidePhp = $copyBytes + max(
             $copyBytes,
             $sourcePixels * self::DECODE_BYTES_PER_PIXEL[$type] + $newPixels * 4,
+            $type === 'image/png' ? $sourcePixels * 8 : 0,
             $newPixels * 8,
             $newPixels * 4 + 2 * $this->largestFile($type, $newWidth, $newHeight),
         ) + self::SPARE_BYTES;

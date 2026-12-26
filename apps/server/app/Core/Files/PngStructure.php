@@ -20,9 +20,9 @@ namespace App\Core\Files;
  * the colour type does not have; a compression, filter or interlace method that does not exist; a wrong checksum
  * on a chunk that is kept; a chunk longer than the file; a critical chunk nobody knows (CgBI of an iOS-packed PNG
  * too); a palette that is missing, double, misplaced, not whole colours or in a grey picture; see-through colours
- * that are double, after the pixel data or of the wrong length; pixel data that is missing or in two places; no
- * IEND, or an IEND with data. Other ancillary chunks (text, time, gamma, colour profile, EXIF, animation frames)
- * are simply left out.
+ * that are double, after the pixel data, of the wrong length or a colour key GD does not compare whole (keyFits());
+ * pixel data that is missing or in two places; no IEND, or an IEND with data. Other ancillary chunks (text, time, gamma, colour
+ * profile, EXIF, animation frames) are simply left out.
  *
  * And the pixel data must be no more than the picture (independent verification, finding B-1). After the last row
  * libpng inflates whatever is left of the stream through a small buffer to find its end: a 1 x 1 PNG followed by
@@ -134,8 +134,8 @@ final class PngStructure
                 }
                 $transparency = true;
                 $fits = match ($header['colour']) {
-                    0 => $length === 2,
-                    2 => $length === 6,
+                    0 => $length === 2 && self::keyFits(substr($png, $at + 8, 2), $header['depth']),
+                    2 => $length === 6 && self::keyFits(substr($png, $at + 8, 6), $header['depth']),
                     self::PALETTE => $palette && $length >= 1 && $length <= 256,
                     default => null,   // a picture with an alpha channel has no use for it: left out
                 };
@@ -243,7 +243,7 @@ final class PngStructure
      * IHDR: width, height (4 bytes each), bit depth, colour type, compression, filter, interlace (1 byte each).
      * `rows` is what the pixel stream must inflate to: every row with its filter byte in front.
      *
-     * @return array{width: int<1, max>, height: int<1, max>, colour: int, rows: int}
+     * @return array{width: int<1, max>, height: int<1, max>, colour: int, depth: int, rows: int}
      */
     private static function header(string $data): array
     {
@@ -264,8 +264,21 @@ final class PngStructure
             'width' => $width,
             'height' => $height,
             'colour' => $colour,
+            'depth' => (int) $fields['depth'],
             'rows' => self::rowBytes($width, $height, self::CHANNELS[$colour] * (int) $fields['depth'], $fields['interlace'] === 1),
         ];
+    }
+
+    /**
+     * Does GD see the same pixels as see-through as everybody else? The key is one 16-bit number a sample. Of a 16-bit picture
+     * GD compares the upper half only, and hides pixels a person sees. A key above the depth of the picture it takes as it is,
+     * where other readers look at its low bits: it shows pixels nobody sees. Both are rare, and a refused picture can be saved again.
+     */
+    private static function keyFits(string $key, int $depth): bool
+    {
+        $above = array_filter((array) unpack('n*', $key), fn (int $sample): bool => $sample >= 1 << $depth);
+
+        return $depth < 16 && $above === [];
     }
 
     /**
