@@ -28,7 +28,7 @@ type Options = {
     headers: Record<string, string>;
     onStart: () => void;
     onFinish: () => void;
-    onSuccess: () => void;
+    onSuccess: (page: { component: string }) => void;
     onHttpException: (response: { status: number }) => false;
     onNetworkError: () => false;
 };
@@ -39,7 +39,8 @@ const asked = () => reload.mock.lastCall?.[0] as unknown as Options;
 function answer(how: 'yes' | 'offline' | number) {
     act(() => {
         if (how === 'yes') {
-            asked().onSuccess();
+            // This page again: another one would open at its top.
+            asked().onSuccess({ component: 'test' });
         } else if (how === 'offline') {
             asked().onNetworkError();
         } else {
