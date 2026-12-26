@@ -468,6 +468,7 @@ export default function VaultAdd({
                 refused,
                 offline,
                 signedOut: isSignedOut,
+                pressAgain,
             } = error instanceof UploadBroke
                 ? error
                 : new UploadBroke(null, null, false, false);
@@ -495,7 +496,17 @@ export default function VaultAdd({
                           ),
                 hint: refused
                     ? (words ?? t('vault_pages.photo.unreadable'))
-                    : `${words ?? t(offline ? 'feedback.failed.offline' : 'feedback.failed.server')} ${t('vault_pages.add.go_on')}`,
+                    : [
+                          words ??
+                              t(
+                                  offline
+                                      ? 'feedback.failed.offline'
+                                      : 'feedback.failed.server',
+                              ),
+                          pressAgain ? t('vault_pages.add.go_on') : '',
+                      ]
+                          .join(' ')
+                          .trim(),
             });
             setWork(null);
         }

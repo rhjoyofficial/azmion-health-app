@@ -31,6 +31,8 @@ export class UploadBroke extends Error {
         readonly offline: boolean,
         /** Nobody is signed in any more: nothing was looked at, and only a new sign-in helps. */
         readonly signedOut = false,
+        /** The same press can work now: the words may ask for it. */
+        readonly pressAgain = true,
     ) {
         super('upload broke');
         this.name = 'UploadBroke';
@@ -236,6 +238,11 @@ export class VaultUpload {
                 null,
                 false,
                 result.status === 0,
+                false,
+                // A no in words about the paper as it is, or about a limit, is the same no at the next press.
+                withoutAnswer(result) ||
+                    BUSY.includes(result.code ?? '') ||
+                    wordsOf(result) === null,
             );
         }
 
@@ -282,6 +289,10 @@ export class VaultUpload {
             page,
             result.status === 422,
             result.status === 0,
+            false,
+            result.status !== NOT_LOOKED_AT ||
+                BUSY.includes(result.code ?? '') ||
+                wordsOf(result) === null,
         );
     }
 }
