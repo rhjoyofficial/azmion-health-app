@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Sample\SampleAction;
 use App\Core\Sample\SampleRunner;
 use App\Core\Sample\SampleRunStatus;
@@ -32,9 +33,9 @@ beforeEach(function (): void {
     TestClock::install('2027-01-15 06:00:00');
     Storage::fake('local');
     Artisan::call('db:seed', ['--class' => DatabaseSeeder::class]);
+    app(SampleRunner::class)->run(SampleAction::Seed);
     // set() checks the edit permission and the step-up itself (WP-07 group B); this test is about the reset.
     FactorsFixtures::allowSettings();
-    app(SampleRunner::class)->run(SampleAction::Seed);
 });
 
 // A sample seed stores a real picture for every document.
@@ -74,6 +75,8 @@ it('keeps a sample login whose row outlives the reset (locked, no roles), finish
         ->and(User::query()->whereKey($author->id)->value('status'))->toBe('locked')
         ->and(DB::table('user_roles')->where('user_id', $author->id)->whereNull('revoked_at')->count())->toBe(0);
 
+    // BookingSample books as the logins do, so what counts is what their roles really allow.
+    app()->forgetInstance(PermissionLookup::class);
     app(SampleRunner::class)->run(SampleAction::Seed);
     expect(User::query()->whereKey($author->id)->value('status'))->toBe('active');
 })->with('rows a WP-09 screen writes as a sample login');

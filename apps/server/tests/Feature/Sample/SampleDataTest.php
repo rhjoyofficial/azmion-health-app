@@ -120,6 +120,8 @@ function sampleDataUserOf(string $code): object
 
 function sampleDataSeed(): void
 {
+    // BookingSample books as the logins do, so what counts is what their roles really allow (beforeEach fakes the lookup).
+    app()->forgetInstance(PermissionLookup::class);
     test()->artisan('sample:seed')->assertExitCode(0);
 }
 

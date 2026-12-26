@@ -139,6 +139,8 @@ it('goes away after the pages were used, a consent among it, and comes back; a r
     wp12a_e_run(SampleAction::Seed);
     // A real person beside the samples, with a consult they said yes to.
     $real = Consult::factory()->create(['status' => 'waiting']);
+    DB::table('persons')->where('id', $real->person_id)->update(['is_sample' => false]);
+    DB::table('doctors')->where('id', $real->doctor_id)->update(['is_sample' => false]);
     $yes = ConsentRecord::factory()->create(['person_id' => $real->person_id, 'context' => 'consult', 'consult_id' => $real->id]);
     DB::table('consults')->where('id', $real->id)->update(['consent_record_id' => $yes->id]);
     $realRows = fn (): array => [
@@ -196,7 +198,8 @@ it('stops with a plain sentence when a real person has a booking with a sample d
     wp12a_e_run(SampleAction::Seed);
     $doctor = DB::table('doctors')->where('bmdc_number', 'SAMPLE-0001')->value('id');
     $slot = DB::table('slots')->where('doctor_id', $doctor)->where('status', 'open')->first();
-    Booking::factory()->create(['doctor_id' => $doctor, 'slot_id' => $slot->id, 'speciality_id' => $slot->speciality_id, 'scheduled_start' => $slot->starts_at, 'status' => 'cancelled']);
+    $real = Booking::factory()->create(['doctor_id' => $doctor, 'slot_id' => $slot->id, 'speciality_id' => $slot->speciality_id, 'scheduled_start' => $slot->starts_at, 'status' => 'cancelled']);
+    DB::table('persons')->where('id', $real->person_id)->update(['is_sample' => false]);
     $count = DB::table('bookings')->count();
 
     expect(fn () => app(SampleRunner::class)->run(SampleAction::Reset))->toThrow(SampleRunFailed::class)
