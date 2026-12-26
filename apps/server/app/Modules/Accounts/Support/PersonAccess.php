@@ -333,12 +333,22 @@ final class PersonAccess implements ActingForResolver, ShareResolver
     /**
      * Who managed the family at the removal and manages it today; basis() adds the restore window (decision 49). A statement of its own,
      * for a removed person only: PostgreSQL plans a statement each time, and this part took two thirds of that for everybody (speed
-     * package, 26 Dec 2026: 4.3 ms with it, 2.0 without). It is asked after the first one, so a person who was brought back or a
-     * manager who was removed in between gives no, never a yes too many.
+     * package, 26 Dec 2026: 4.3 ms with it, 2.0 without).
+     *
+     * Somebody may commit between the two statements. So this one asks for itself everything a yes needs: removed and not erased,
+     * managed then and now (FormerFamily), the login active, no accepted deletion of the person. A yes is therefore true at ONE
+     * moment, that of this statement, and a change in between gives the answer of after it, or no. From the first statement comes
+     * only what can turn a yes into a no, and the date of the removal for the restore window.
      */
     private function managedAtTheRemoval(string $viewerId, string $personId): bool
     {
-        return (bool) DB::scalar('SELECT '.FormerFamily::sql(':person', ':viewer'), ['person' => $personId, 'viewer' => $viewerId]);
+        $managed = FormerFamily::sql(':person', ':viewer');
+        $off = SwitchedOff::sql(':person2');
+
+        return (bool) DB::scalar(
+            "SELECT {$managed} AND EXISTS (SELECT 1 FROM users vu WHERE vu.id = :viewer2 AND vu.status = 'active') AND NOT {$off}",
+            ['person' => $personId, 'viewer' => $viewerId, 'viewer2' => $viewerId, 'person2' => $personId],
+        );
     }
 
     /**
