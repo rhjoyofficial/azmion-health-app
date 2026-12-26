@@ -7,7 +7,7 @@ function word() {
 
     return {
         /** It worked, and the page that says so is the one that opens. */
-        leave(): void {
+        leave: (): void => {
             if (waiting) {
                 waiting();
             } else {
@@ -16,7 +16,7 @@ function word() {
         },
 
         /** For an effect of the new page: `say` runs now or when the word comes; returns the clean-up. */
-        take(say: () => void): () => void {
+        take: (say: () => void): (() => void) => {
             if (left) {
                 left = false;
                 say();
