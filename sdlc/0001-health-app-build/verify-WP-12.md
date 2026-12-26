@@ -90,37 +90,62 @@ The three red tests had been wrong since the first days of this package. They we
 | 14:54, the same again, because 14:50 did not count. All began within 13 ms (`W12A-load3`). **This is the number that counts** | 11 to 24 % busy | 281 ms | **348 ms** | 349 ms | yes |
 
 - **The rule holds in every run:** never an eleventh booking.
-- **The 300 ms of the plan were missed in every run of WP-12a.** The limit stayed; the speed package below made the test green. It runs by hand and is not part of the daily run.
+- **The 300 ms of the plan were missed in every run of WP-12a.** The limit stayed; the speed package below holds it in eight of nine runs. It runs by hand and is not part of the daily run.
 - The 500 ms of the product (NFR-03) are held in three runs and missed in the one on the busiest PC.
 - It is not a lock but the processor. Each patient with a time of their own: 1 patient 64 ms, 12 patients 107, 25 patients 241, 50 patients 696. 50 patients on one single time: 309 ms. The losers wait about 40 ms for the winner.
 
 ## The speed package (branch `wp/core-settings-speed`, merged after WP-12a)
 
-One booking asks **30 statements instead of 62**, and the load test is inside its limit. Design: `SPEED-DESIGN.md` of the lead's scratch folder; the words that matter stand in the classes.
+One booking asks **32 statements instead of 62**, and the load test is inside its limit of 300 ms in eight of nine runs; before it was so in one of six. Design: `SPEED-DESIGN.md` of the lead's scratch folder; the words that matter stand in the classes.
 
-| The same PC, 26 Dec, `quiet.sh`, nothing else in a slot | Half | 95 % | Slowest |
+Everything below: the same PC, 26 Dec, `quiet.sh` (no other test runs), ten booked and forty refused in every run. The local copies of the app for trying out kept running, and they make the PC more or less busy.
+
+| Version | When, log | Half | 95 % | Slowest |
+|---|---|---|---|---|
+| Before (WP-12a), 62 statements | 16:44, three runs (`SPEED-loadold`) | 221, 247, 263 ms | **315, 341, 362 ms** | 318, 342, 367 ms |
+| Before the review, 30 statements | 16:40, three runs (`SPEED-load1`) | 166, 114, 157 ms | 254, 183, 192 ms | 262, 191, 195 ms |
+| **Now, 32 statements** | 18:30, three runs (`SPEED-load2`) | 222, 164, 149 ms | 295, 236, 219 ms | 304, 238, 224 ms |
+| **Now, 32 statements** | 18:36, three runs, the PC 29 to 43 % busy before (`SPEED-load3`) | 209, 308, 205 ms | 237, **390**, 287 ms | 238, 396, 291 ms |
+
+One run of the six was over the limit. To see whether the two statements more or the PC is the cause, the three versions ran in turn in one window, three rounds (18:43, `SPEED-loadmix`), 95 %:
+
+| Round | Now, 32 | 30 | Before, 62 |
 |---|---|---|---|
-| Before (WP-12a), 16:44, three runs (`SPEED-loadold`) | 221, 247, 263 ms | **315, 341, 362 ms** | 318, 342, 367 ms |
-| After, 16:40, three runs (`SPEED-load1`; the PC a little busier) | 166, 114, 157 ms | **254, 183, 192 ms** | 262, 191, 195 ms |
+| 1 | 276 ms | **306 ms** | **341 ms** |
+| 2 | 235 ms | 245 ms | **437 ms** |
+| 3 | 259 ms | 226 ms | 299 ms |
 
-Every run: ten booked, forty refused. One booking alone, warm, in a slot beside other work, two series of 40 (`SPEED-old1`, `-2`, `-new1`, `-2`): before 47 and 42 ms, after 22 and 32 ms.
+So the two statements cannot be told from the noise of the PC, the package can: it is faster in every round. How near the limit is on the real server only a run there can say.
+
+One booking alone, warm, in a slot beside other work, two series of 40 (`SPEED-old1`, `-2`, `-new1`, `-2`): 62 statements 47 and 42 ms, 30 statements 22 and 32 ms. Not measured again with 32.
 
 What was changed:
 
 - **Settings:** a reading is one statement (it was two), in the whole app. `SettingsService::readAhead()` reads all the keys an Action names in one statement and remembers them for that transaction only (`TransactionSettings`). Decision 5b of plan-WP-09 stays: inside a transaction nothing comes from the shared cache and nothing goes into it. The booking names its keys twice, each time after the wait for a lock. The share of the platform is still read with `fresh()`, because it is money.
 - **Who may act for a person (`PersonAccess`):** who managed a REMOVED person is a statement of its own, asked only about a removed person. It was two thirds of the planning of a question that every page asks: 4.3 ms with it, 2.0 without. `PersonAccessSameAnswerTest` compares the old statement with the new one for 14 viewers, 17 people, every scope and four moments, and counts how often each answer came out.
-- **Asked once:** the consent texts and the consents of the person. The booking hands `CurrentConsent` on: an object of one person that only `ConsentStatus` can make, never a bare yes.
 - **Left as it is:** the booking is read once more after the commit. It brings the columns the database fills.
 
-What is different now, on purpose: a value the office saves in the few milliseconds between the naming and its use counts from the next booking.
+What is different now, on purpose: a value the office saves in the few milliseconds between the naming and its use counts from the next booking. What it saves while the booking waits for the slot still counts for what is read after the wait.
 
-The new tests were tried against nine faults put in on purpose (the locked login, the condition "removed", who managed, each way the memory ends, the scope, the other person, a write): each one made at least one test red (`SPEED-mut`).
+The new tests were tried against nine faults put in on purpose (the locked login, the condition "removed", who managed, each way the memory ends, the scope, the other person, a write): each one made at least one test red (`SPEED-mut`). That was on ecebd15c, before the review; the fault "the other person" belonged to `CurrentConsent`, which is gone.
 
-`BookConsultStatementsTest` pins the 30 and says when the number may change. The whole PHP suite ran on ecebd15c: 677 files, 14,166 passed, 3 skipped (the same three as before), 0 failed (`SPEED-s-r00` to `-r47`).
+`BookConsultStatementsTest` pins the 32, names the two that are asked twice with the reason, and says when the number may change. The whole PHP suite ran on ecebd15c, before the review: 677 files, 14,166 passed, 3 skipped (the same three as before), 0 failed (`SPEED-s-r00` to `-r47`).
+
+**The independent review** (26 Dec, on 6909a114, by somebody who built nothing here): may be merged, nothing high, nothing medium, three low.
+
+| Finding | What could have happened | What was done |
+|---|---|---|
+| The booking asked for the consent once, before the wait for the slot, and handed the answer on to the consult (`CurrentConsent`) | A sign-up text published during the wait makes the consent due, and the consult still said that the AI may listen. Nothing reads that value before WP-16 | `CurrentConsent` is gone. The consult asks for itself, after the wait, as in WP-12a: two statements more. `Wp12BookingWaitTest` publishes a text and saves settings while a booking waits; the text case was red before (`SPEED-red-r2`) |
+| `PersonAccess`: whether the login is active came from the first statement, who managed from the second | A manager comes back into the family and the login is locked, both between the two statements: one yes that was never true. The same with an accepted deletion of the person | The second statement asks for everything a yes needs, these two as well: a yes is true at one moment. `PersonAccessBetweenTest` commits nine changes exactly between the two; four were red before |
+| A `CurrentConsent` could be made for anybody with `unserialize()` | Nothing today; a later job could have carried one | Gone with the class |
+
+After the repairs, on cfbb2049: every file about booking, access, consent, the settings and the rules of the code, with their races: 141 files, 2,782 passed, 0 failed, 0 skipped (`SPEED-s-f00` to `-f11`). Larastan and Pint without an error (`SPEED-stan4`, `SPEED-pint`). The whole suite did not run again.
+
+**For later, not built:** `CancelBooking` and `MoveBooking` could name their settings ahead as the booking does. Read, not measured: they read few settings themselves (where a refund goes; how long a time is held and how far ahead one may book), because the other rules are frozen in the booking. So count their statements first; it may not be worth it.
 
 ## Where 12a departs from its plan
 
-- **Missed at first, held since the speed package:** "the slowest 5 % stay under 300 ms" (order of work, step 1). See above.
+- **Missed at first, since the speed package held in eight of nine runs on this PC:** "the slowest 5 % stay under 300 ms" (order of work, step 1). See above.
 - **Open:** the voice recording in "my data" and the other rows of "Open before real patients".
 - **More than the plan says:** row versions on bookings and forms; the rule "money is given back only after somebody decided" as a CHECK; guards in the database for the history of a booking, the consent records and a published form; the danger list keeps the same answer for 60 seconds when it is sent twice; the change of the texts of errors in the log (Core).
 
