@@ -74,7 +74,11 @@ export function FilmCard({
 
     return (
         <VideoCard title={t('videos_common.form.film')}>
-            <FilmWords film={film} failedBecause={failedBecause} />
+            <FilmWords
+                film={film}
+                failedBecause={failedBecause}
+                hasField={upload !== null}
+            />
             {upload === null ? null : (
                 <>
                     {children}
@@ -136,23 +140,24 @@ export function FilmCard({
 function FilmWords({
     film,
     failedBecause,
+    hasField,
 }: {
     film: FilmStatus;
     failedBecause: string | null;
+    /** The upload field stands below. It knows more than this page: it may have begun to send a film since the page was opened. */
+    hasField: boolean;
 }) {
     const { t, digits } = useI18n();
     const { number } = useFormat();
 
     switch (film.state) {
         case 'none':
-            return (
+        case 'uploading':
+            return hasField ? null : (
                 <p className="text-body text-text-secondary">
-                    {t('videos_common.form.film_none')}
+                    {t(`videos_common.form.film_${film.state}`)}
                 </p>
             );
-        case 'uploading':
-            // The field says how much is there.
-            return null;
         case 'waiting':
         case 'preparing':
             return (

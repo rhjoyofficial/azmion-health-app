@@ -104,6 +104,7 @@
     "videos_common.form.film": "Film",
     "videos_common.form.film_there": "The film is ready. It is {time} long.",
     "videos_common.form.film_none": "There is no film yet.",
+    "videos_common.form.film_uploading": "The film is being sent.",
     "videos_common.form.film_waiting": "The film waits to be prepared.",
     "videos_common.form.film_place": "The film waits to be prepared. It is number {place} in the queue.",
     "videos_common.form.film_preparing": "We are preparing the film now.",

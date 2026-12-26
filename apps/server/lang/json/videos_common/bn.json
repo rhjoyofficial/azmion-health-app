@@ -104,6 +104,7 @@
     "videos_common.form.film": "ভিডিও ফাইল",
     "videos_common.form.film_there": "ভিডিওটি তৈরি। দৈর্ঘ্য {time}।",
     "videos_common.form.film_none": "এখনো কোনো ভিডিও ফাইল নেই।",
+    "videos_common.form.film_uploading": "ভিডিওটি পাঠানো হচ্ছে।",
     "videos_common.form.film_waiting": "ভিডিওটি প্রস্তুত হওয়ার অপেক্ষায় আছে।",
     "videos_common.form.film_place": "ভিডিওটি প্রস্তুত হওয়ার অপেক্ষায় আছে। সারিতে এর নম্বর {place}।",
     "videos_common.form.film_preparing": "ভিডিওটি এখন প্রস্তুত করা হচ্ছে।",
