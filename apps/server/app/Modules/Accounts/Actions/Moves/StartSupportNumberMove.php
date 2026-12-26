@@ -57,7 +57,7 @@ final class StartSupportNumberMove
         }
 
         try {
-            $picture = $this->reencoder->reencode($photo, new ImageLimits(downscale: true));
+            $picture = $this->reencoder->reencode($photo, new ImageLimits(downscale: true, onWhite: true));
         } catch (FileRefused $refused) {
             throw EvidenceRefused::because($refused);
         }

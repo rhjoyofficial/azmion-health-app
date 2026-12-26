@@ -238,7 +238,7 @@ final class UploadCredential
     {
         $bytes = (string) file_get_contents($file->getRealPath());
         try {
-            $picture = $this->reencoder->reencode($bytes, new ImageLimits(minSide: self::MIN_PICTURE_SIDE, downscale: true));
+            $picture = $this->reencoder->reencode($bytes, new ImageLimits(minSide: self::MIN_PICTURE_SIDE, downscale: true, onWhite: true));
         } catch (FileRefused $refused) {
             throw UploadRefusal::of($refused, $bytes);
         }
