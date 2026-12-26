@@ -27,7 +27,7 @@
 
 | The database's own log on the real website | The same three settings on another machine. Without them `/health` answers 503 | Whoever sets up the real website |
 | 50 bookings at the same moment take longer than the plan allows | Missed: 95 % within 348 ms, the plan says 300. The rule itself holds: ten booked, forty refused | The speed package after WP-12a ("Speed, next package" below). Closed when `BookingLoadTest` is green in a quiet window |
-| A walk through the pages by hand | Walked four times on 26 and 27 Dec 2026 by somebody who built nothing here, 360 and 1,280 px, both languages (`w12a-walk/WALK-W12A.md`, `-2.md`, `-3.md`, `-4.md`). The points of the first three are gone. The fourth found nothing wrong with the money itself, two medium points about words and double presses, and small ones; all are repaired, see "The fourth walk and its repairs". The empty page with the database down goes into wp/core-failed-writes | The same walker, who walks the repairs of the fourth walk |
+| A walk through the pages by hand | Walked five times on 26 and 27 Dec 2026 by somebody who built nothing here, 360 and 1,280 px, both languages (`w12a-walk/WALK-W12A.md`, `-2.md`, `-3.md`, `-4.md`, `-5.md`). The points of the first three are gone. The fourth found nothing wrong with the money itself, two medium points about words and double presses, and small ones; all are repaired, see "The fourth walk and its repairs". The fifth found that a second press of Enter or Space answered the question of the first, and three small points; two of these are repaired, the third needs none, see "The fifth walk and its repairs". The empty page with the database down goes into wp/core-failed-writes | The same walker, who walks the repairs of the fifth walk |
 | Recording on Firefox, on an iPhone and on Android | Never tried (see the next part). A kind of sound the server does not know is refused with "write it instead" | A person with the phones, before the first patient |
 | Headers of the pages | When the website gets strict headers they must allow `microphone=(self)` and `media-src 'self' blob:`, or recording and listening stop | WP-25 |
 | The text of the consent for a consult | Seeded with "draft" in the text | A lawyer (plan, "Gate") |
@@ -221,7 +221,7 @@ Report: `H:/WORK/AZMION/wp08-scratch/w12a-walk/WALK-W12A-4.md`. The wish of the 
 
 **The two times "on its way" was missing (BK-69, BK-71).** The walker's script had answered "Leave", not "Stay". Before each of the two, an earlier script had left a handler behind that says yes to the browser's question and had never been used; it answered first, so the page was really loaded again, and by then the booking was paid. Before the three tries that were right there was none. Played again with the built app in real Chrome: with such a handler left behind it is missing 4 times of 4, without one it is there 30 times of 30.
 
-**Double presses, tried in real Chrome** on the built app, with a played server: "Pay", "Send it, then pay" and "Pay without it"; mouse, touch, Enter and Space; 40, 60, 100, 150 and 300 ms; 360 and 1,280 px: 120 of 120 paid once, and none was stopped. A double press on "Pay" that opens the question does not answer it (12 of 12). "Go back" and "Pay without it" 40 ms after "Send it, then pay", "Stop" and Escape: 0 payments (8 of 8). A second press counts as the same one within half a second and 24 px, or on the same button.
+**Double presses, tried in real Chrome** on the built app, with a played server: "Pay", "Send it, then pay" and "Pay without it"; mouse, touch, Enter and Space; 40, 60, 100, 150 and 300 ms; 360 and 1,280 px: 120 of 120 paid once, and none was stopped. A double press on "Pay" that opens the question does not answer it with mouse and touch (12 of 12). **Corrected on 27 Dec:** the script had left out Enter and Space here, and this line did not say so. With keys it did answer it; see the fifth walk. "Go back" and "Pay without it" 40 ms after "Send it, then pay", "Stop" and Escape: 0 payments (8 of 8). A second press counts as the same one within half a second and 24 px, or on the same button.
 
 ### Every sentence of booking about money, and where it comes from
 
@@ -277,6 +277,51 @@ Shared files these repairs touch: `kit/feedback/overlay-parts.tsx` (a window tha
 | `booking_steps.pay.changed_body` | এই চাপে টাকা দেওয়া হয়নি। এগোনোর আগে বুকিংটি দেখে নিন। | This press did not pay. Look at the booking before you go on. |
 | `booking_steps.pay.left` | একটি পেমেন্ট হয়তো এখনো পথে আছে। | A payment may still be on its way. |
 | `booking_steps.pay.left_body` | পাঠানোর সময় পাতাটি ছেড়ে যাওয়া হয়েছিল। আবার টাকা দেওয়ার আগে দেখে নিন। | The page was left while it was being sent. Look before you pay again. |
+
+## The fifth walk and its repairs, 27 Dec 2026
+
+Report: `H:/WORK/AZMION/wp08-scratch/w12a-walk/WALK-W12A-5.md`. Nobody paid twice, and "Stop" and Escape always stopped. Each repair has a test that was red first; the tests are one commit (f1ce3a02), the code two others.
+
+| # | What the walker saw | Now | Commit, proof |
+|---|---|---|---|
+| 1 MEDIUM | Enter or Space twice on "Pay", or held: the second press answered "Your recording is not sent yet" and it was paid, 16 of 16 | A press never answers a question that it opened itself, not within half a second and not with a key that is still held, however long. Tab, an arrow or Escape in between, or letting the key go and pressing after the time, is a decision | 7df1985b. `pay-one-press.browser.test.tsx`, `pay-wish.test.tsx` |
+| 2 LOW | Two buttons of the question, 18 px apart, within 40 to 90 ms: the second was ignored and it was paid | The second ends the wish and does nothing else: "You stopped. This press did not pay." The same for "Go back" and then "Pay without it": nothing is paid. A payment that is out stays out | 7df1985b. `pay-one-press.browser.test.tsx` |
+| 4 LOW | "Let this time go" that crossed a payment opened "Confirmed" without a word why | "It was already paid, so it was not let go." comes before the version is compared, for the patient's side, without a share, on a confirmed booking that has not begun. Every other case answers as before | c5bc8d2c. `CancelBookingTest`, `MyBookingDoorsTest` |
+
+Not repaired: 3 LOW, the place of a button that has just gone is empty and a press there does nothing. The walker asked for no repair.
+
+**How a press of a key is known.** By the key itself, from the moment it goes down until it is let go, and not by its click. What a browser writes into the click of a key (a place, a count, a kind of pointer) is not laid down the same everywhere, and no click says whether the key is still down. Enter presses when it goes down and again while it is held, Space once, when it is let go: so one stroke presses once, and it counts from when it began. When the window loses the keyboard the key is forgotten, or one that was let go elsewhere would count as held for good.
+
+**For the app** (`POST /bookings/{booking}/cancel`): `share_bp: null` with an old version, for a booking that is paid by now, answers 409 `share_changed` with the words "It was already paid, so it was not let go." It was 412 `stale_write`. Both mean: read the booking again. Without `If-Match` it is 428 as before, and with a share an old version is 412 as before. Written in `openapi.yaml` and in the plan, at the route.
+
+**Tried in real Chrome** on the built app, with a played server, at 360 and 1,280 px:
+
+| What | Result |
+|---|---|
+| "Pay" with Enter or Space twice, 40, 100, 160, 300 ms: the question stays, nothing goes out | 32 of 32 |
+| The key held for 1 and 2.5 s | 8 of 8 |
+| A second press that begins after 100 ms and is held for 1 s | 4 of 4 |
+| Let go, pressed after the time: paid once | 4 of 4 |
+| Tab, then the key, 40 and 120 ms: "Pay without it" pays once, and the recording is not sent | 8 of 8 |
+| Held for 1 s on "Pay without it": paid once. On "Go back": nothing goes out, the question does not come back | 8 of 8 |
+| Two buttons 18 px apart, 40 and 90 ms, mouse and touch: "You stopped", nothing paid | 16 of 16 |
+| The double presses of the fourth walk once more, mouse, touch, Enter, Space: paid once | 120 of 120 |
+| A double press on "Pay" that opens the question, now with the keys as well: not answered | 24 of 24 |
+| "Go back", "Pay without it", "Stop", Escape: nothing paid | 8 of 8 |
+
+Checked after these repairs. Not the whole suite again:
+
+| Part | Result | Log |
+|---|---|---|
+| PHP: Booking | 835 passed, 1 skipped (the load test, run by hand) | `n1`, `n2` |
+| PHP: `tests/Architecture` and the tests of the API page | 146 passed | `n3` |
+| Unit tests of booking and the office | 384 passed | `nu` |
+| Browser: booking pages 124, booking parts and the office 57 | 181 passed | `nb1`, `nb2`, `nb3` |
+| Types, lint, format, Pint, Larastan, build | no error | `nlint`, `nfmt`, `npint`, `nstan`, `nbuild` |
+
+All on 7df1985b. After it only this text.
+
+Not tried: Firefox, Safari, a real phone, a screen reader. No new sentence, so nothing new for the native reader.
 
 ## The first tries (step 0 of the plan)
 
