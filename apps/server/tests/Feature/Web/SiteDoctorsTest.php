@@ -6,7 +6,6 @@ use App\Core\Directory\DoctorFee;
 use App\Core\Directory\DoctorFilters;
 use App\Core\Directory\EmptyDoctorDirectory;
 use App\Core\Directory\PublicDoctorDirectory;
-use Illuminate\Support\Facades\Route;
 use Tests\Support\PagesContract;
 use Tests\Support\SiteFixtures;
 use Tests\Support\SiteFixturesDoctors;
