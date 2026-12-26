@@ -24,7 +24,7 @@ use Throwable;
 
 /**
  * Takes in one page of an open upload (plan-WP-18 decision 9). A page that is there already is the answer to a second try, so a
- * phone on a weak link may send it again.
+ * phone on a weak link may send it again. "Is it open" comes first: a finished upload answers alike, whatever became of its paper.
  *
  * The picture is stored first and named by its page row in a short transaction after it: inside one transaction a rollback
  * would forget the file and leave its bytes in the bucket. When the page cannot be written, the file just stored goes again.
@@ -48,10 +48,10 @@ final class AddUploadPage
         $this->access->authorize($actor, $personId, VaultRight::Upload);
         $this->oneAtATime->run($actor->id, function () use ($actor, $personId, $uploadId, $pageNo, $picture): void {
             $upload = UploadSession::query()->where('person_id', $personId)->where('user_id', $actor->id)->findOrFail($uploadId);
+            $this->mustBeOpen($upload);
             if (self::hasPage($upload, $pageNo)) {
                 return;
             }
-            $this->mustBeOpen($upload);
             $page = $this->store->handle($upload, $pageNo, $picture);
             try {
                 $written = DB::transaction(fn (): bool => $this->write($actor, $personId, $uploadId, $pageNo, $page), 2);
@@ -71,10 +71,10 @@ final class AddUploadPage
         $this->people->lock($personId);
         $this->access->authorize($actor, $personId, VaultRight::Upload);
         $upload = $this->uploads->handle($actor, $personId, $uploadId);
+        $this->mustBeOpen($upload);
         if (self::hasPage($upload, $pageNo)) {
             return false;
         }
-        $this->mustBeOpen($upload);
 
         VaultItemPage::query()->create([
             'upload_session_id' => $upload->id, 'page_no' => $pageNo, 'file_id' => $page->file->id, 'width_px' => $page->widthPx, 'height_px' => $page->heightPx,

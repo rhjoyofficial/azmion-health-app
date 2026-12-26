@@ -7,7 +7,7 @@
     "vault_errors.image_unreadable": "This picture cannot be read. Take it again or save it again as a photo.",
     "vault_errors.busy_try_again": "Many pages are being saved right now. Try again in a few seconds.",
     "vault_errors.one_upload_at_a_time": "Another page of yours is still being saved. Wait a moment and try again.",
-    "vault_errors.too_many_open_uploads": "You still have {max} open uploads in these health records. Finish one or discard one, then try again. An upload you do not finish ends by itself after a day.",
+    "vault_errors.too_many_open_uploads": "Several uploads are still running in these health records. Try again in a few minutes.",
     "vault_errors.vault_full": "These health records have used all their space ({mb} MB). Delete papers that are no longer needed, then try again after about an hour. Every saved paper can still be opened.",
     "vault_errors.upload_closed": "This upload has ended. Start again from the file.",
     "vault_errors.upload_incomplete": "Some pages have not arrived yet: {pages}. Send them again.",
