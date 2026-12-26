@@ -285,6 +285,21 @@ it('takes the yes and the no in every state, and neither makes an open page old'
     VideoFixtures::send('PUT', $url, [])->assertStatus(422);
 })->with(['draft', 'in_review', 'published', 'rejected']);
 
+it('tells what counts now, for a switch whose answer got lost', function (string $state): void {
+    $video = VideoFixtures::video($this->doctor, $state, ['public_allowed' => true]);
+    $url = "/console/videos/{$video->id}/public-allowed";
+
+    $answer = VideoFixtures::send('GET', $url)->assertOk()->assertExactJson(['allowed' => true]);
+    expect((string) $answer->headers->get('Cache-Control'))->toContain('no-store');
+    // Also while the work is paused: a suspended doctor may say no, and may read what became of it.
+    myVideoSuspend($this->doctor->id);
+    VideoFixtures::send('PUT', $url, ['allowed' => false])->assertStatus(204);
+    VideoFixtures::send('GET', $url)->assertOk()->assertExactJson(['allowed' => false]);
+
+    VideoFixtures::onConsole(VideoFixtures::doctor());
+    VideoFixtures::send('GET', $url)->assertNotFound();
+})->with(['draft', 'published']);
+
 it('ends the public switch with a no, in the same statement', function (): void {
     $video = VideoFixtures::video($this->doctor, 'published', ['public_allowed' => true, 'has_speech' => false]);
     VideoVisits::unguarded('health_videos', fn () => DB::table('health_videos')->where('id', $video->id)

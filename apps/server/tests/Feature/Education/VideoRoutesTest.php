@@ -34,6 +34,7 @@ const VIDEO_CONSOLE_ROUTES = [
     'POST console/videos/{video}/cover' => ['throttle:upload'],
     'POST console/videos/{video}/captions' => ['throttle:upload'],
     'PUT console/videos/{video}/public-allowed' => ['throttle:api'],
+    'GET console/videos/{video}/public-allowed' => ['throttle:api'],
     'POST console/videos/{video}/play' => ['throttle:video_play'],
     'POST console/videos/{video}/submit' => ['throttle:api', Idempotency::class],
     'POST console/videos/{video}/take-back' => ['throttle:api'],
