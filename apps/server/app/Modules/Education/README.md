@@ -41,6 +41,10 @@ General health and lifestyle videos (spec/02 section 17, CR-11, FR-EDU-01 to 06)
 
 A film with the mark "a person is shown" is closed: nobody publishes it again, under any title (decision 18). The database refuses it (`health_video_film_is_closed()`); `EndFilmRun::done()`, `AnswerReview`, `PublishAgain` and `SubmitVideo` ask `KnownFilm::isClosedNow()` first, to say why. **Whoever writes another way to `published` asks it too, inside the transaction.** A film that was only sent back or taken off is published for the company, with `known_film` and `known_film_video_id` in the audit row and a warning on the page of the video. After a mark the page lists the videos with the same film that can still be watched (`KnownFilm::stillLive()`); staff decide about each one.
 
+**The doctor's answer about the public website** (`public_allowed`) has one writer, `Actions\Own\AllowWebsite`. No other form carries it: a value that has a switch of its own is never written back from a page that was loaded earlier. `is_public` is only ever taken away here, with a no, a taking off, or speech without subtitles.
+
+**A name of a topic** stands once in each language, without looking at case and spaces (two unique indexes, 023000). `Support\TopicNames` says afterwards which name it was and compares as the indexes do: change both together.
+
 **Who may change topics:** whoever holds both keys of `Support\VideoKeys::TOPICS`. The medical lead holds only the first one, for the safety text under the videos.
 
 **What staff see of a doctor's video** (decision 32) is asked in `Policies\HealthVideoPolicy` and nowhere else: `view` (it is there), `readContent` (title, text, topic, language), `seeCover`, `watch`, `readHistory`. A list that filters by something inside a video uses the scope `openToStaff()`.
