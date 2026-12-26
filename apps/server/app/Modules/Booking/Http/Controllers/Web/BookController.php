@@ -24,6 +24,7 @@ use App\Modules\Booking\Http\Support\DangerQuestions;
 use App\Modules\Booking\Http\Support\TimesOnOffer;
 use App\Modules\Booking\Support\BookingAccess;
 use App\Modules\Booking\Support\DangerGate;
+use App\Modules\Booking\Support\UpcomingBookings;
 use App\Modules\Doctors\Support\FreeSlots;
 use App\Modules\Foundation\Http\AuthPages;
 use App\Modules\Support\Actions\EmergencyHelp;
@@ -111,7 +112,7 @@ final class BookController
 
     public function times(
         Request $request, BookingAccess $access, BookingParts $parts, PaymentDoor $payments, DangerGate $gate, BookingWay $way, PublicDoctorDirectory $directory, TimesOnOffer $offer, FreeSlots $slots, ConsentStatus $consents,
-        SettingsService $settings, Clock $clock, string $person, string $doctor,
+        UpcomingBookings $upcoming, SettingsService $settings, Clock $clock, string $person, string $doctor,
     ): Response {
         $user = AccountPages::user($request);
         $personId = BindPerson::person($request)->id;
@@ -126,6 +127,8 @@ final class BookController
         $check = $gate->clearCheck($personId, $user->id);
         $mayBook = $payments->isOpen() && $way->area($personId) === 'covered' && $consents->isCurrentFor($personId)
             && ! $gate->isDue($personId, $user->id);
+        // Too many unpaid bookings are counted for the login, so the one to pay may be of another person of the family.
+        $unpaid = $upcoming->personOfUnpaid($user->id);
 
         return AuthPages::render('patient/booking/times', [
             'barName' => $parts->nameInBar($basis, $personId),
@@ -136,6 +139,7 @@ final class BookController
             'holdMinutes' => $settings->int('booking.hold_minutes'),
             'bookUrl' => $mayBook ? "/app/people/{$personId}/bookings" : null,
             'dangerCheckId' => $check?->id,
+            'bookingsUrl' => '/app/people/'.($unpaid !== null && $access->isSide($user, $unpaid) ? $unpaid : $personId).'/bookings',
             'startUrl' => BookingWay::start($personId, $card->id),
             'doctorsUrl' => BookingWay::doctors($personId),
             'emergencyUrl' => $parts->emergencyUrl($personId),

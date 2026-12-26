@@ -601,7 +601,7 @@ export type PricedTime = {
  * the page of the new booking (303). Built by the lead. Another day is a partial visit with ?day=YYYY-MM-DD.
  * Refusals: errors.slot (`slot_taken`, `time_clash`; the partial visit after it brings the times of today again), errors.fee
  * (`price_changed`), errors.dangerCheck (`danger_check_due`), errors.area (`outside_coverage`), errors.form (`consent_due`,
- * `too_many_unpaid`, `payments_not_open`).
+ * `payments_not_open`), errors.unpaid (`too_many_unpaid`, both reasons: the way on is `bookingsUrl`).
  */
 export type BookingTimesPage = {
     /** Why: the bar "acting for", from the person in the address and never from the picked one (BookingParts::nameInBar()); null for the own person and a reader: pass the null on to the layout. Who: side; reader. Basis: FR-ACC-04. */
@@ -620,6 +620,8 @@ export type BookingTimesPage = {
     bookUrl: string | null;
     /** Why: the clear check of THIS login that counts now (DangerGate::clearCheck()), sent with the booking; null without one, whatever the reason. Who: side. Basis: D8. */
     dangerCheckId: string | null;
+    /** Why: where too many unpaid bookings are paid or let go: the list of the person whose unpaid booking of THIS login runs out first, else of this person. Who: side. Basis: D17. */
+    bookingsUrl: string;
     /** Why: back to the first page: area, terms, danger questions. Who: side. Basis: D8, D13. */
     startUrl: string;
     /** Why: back to the doctors. Who: side. Basis: route table. */

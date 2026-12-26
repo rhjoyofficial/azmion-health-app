@@ -34,6 +34,7 @@ export default function BookingTimes({
     holdMinutes,
     bookUrl,
     dangerCheckId,
+    bookingsUrl,
     startUrl,
     doctorsUrl,
     emergencyUrl,
@@ -61,7 +62,7 @@ export default function BookingTimes({
     const refusal = firstPageErrors
         .map((field) => errors[field])
         .find((words) => words !== undefined);
-    const news = refusal ?? errors.fee ?? booking.failure;
+    const news = refusal ?? errors.unpaid ?? errors.fee ?? booking.failure;
     const top = useIntoView(news);
 
     const showDay = (next: string) => {
@@ -148,6 +149,19 @@ export default function BookingTimes({
                             >
                                 <Link href={startUrl}>
                                     {t('booking_find.times.to_start')}
+                                </Link>
+                            </Button>
+                        </Alert>
+                    ) : null}
+                    {errors.unpaid ? (
+                        <Alert tone="danger" title={errors.unpaid}>
+                            <Button
+                                asChild
+                                variant="secondary"
+                                className={wrapButton}
+                            >
+                                <Link href={bookingsUrl}>
+                                    {t('booking_mine.list.title')}
                                 </Link>
                             </Button>
                         </Alert>

@@ -43,6 +43,13 @@ final class UpcomingBookings
             ->where('pay_by', '>', $this->clock->now())->count();
     }
 
+    /** The person of the unpaid booking of this login that runs out first: there it can be paid or let go. Null without one. */
+    public function personOfUnpaid(string $userId): ?string
+    {
+        return Booking::query()->where('booked_by_user_id', $userId)->where('status', BookingStatus::PendingPayment->value)
+            ->where('pay_by', '>', $this->clock->now())->orderBy('pay_by')->orderBy('id')->value('person_id');
+    }
+
     /**
      * From when may this login hold a time again, when it let $most or more of them go unpaid in the last 24 hours? Null: it may now.
      * Let go is what ran out, one the clean-up job has not reached included, and what the patient's side cancelled before it was

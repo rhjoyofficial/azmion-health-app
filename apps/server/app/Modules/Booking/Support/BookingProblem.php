@@ -55,7 +55,7 @@ final class BookingProblem extends RuntimeException implements ShouldntReport
     {
         $again = $again->ceilMinute();
 
-        return new self('too_many_unpaid', facts: ['reason' => 'lapsed', 'limit' => $limit, 'again_at' => $again->toIso8601ZuluString()],
+        return new self('too_many_unpaid', field: 'unpaid', facts: ['reason' => 'lapsed', 'limit' => $limit, 'again_at' => $again->toIso8601ZuluString()],
             sentence: Words::get('booking_errors.too_many_let_go', ['time' => DateFormat::dateTime($again), 'phone' => $officePhone]));
     }
 
