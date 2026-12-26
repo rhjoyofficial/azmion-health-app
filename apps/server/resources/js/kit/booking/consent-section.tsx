@@ -1,7 +1,7 @@
 // The yes to the consult (plan-WP-12 decision 25): the published text in the language the server read it in, a tick and a button.
 // A tick belongs to the version it was put on: a newer text takes it off, so nobody agrees to words they did not see.
 import { CircleCheck } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import type { Ref } from 'react';
 import { AccountCard } from '@/kit/accounts/account-page';
 import { LimitLine } from '@/kit/accounts/limit-line';
@@ -68,7 +68,6 @@ function GiveConsent({
     giveUrl: string | null;
 }) {
     const { t } = useI18n();
-    const titleId = useId();
     const [ticked, setTicked] = useState<string | null>(null);
     const [missing, setMissing] = useState(false);
     const { busy, lost, errors, send } = useSend();
@@ -98,19 +97,15 @@ function GiveConsent({
             }}
         >
             <h3
-                id={titleId}
                 lang={text.locale}
                 className="text-body-strong text-text-primary"
             >
                 {text.title}
             </h3>
+            {/* In full, never in a box that scrolls: whoever says yes has had the whole text before the eyes. */}
             <div
-                role="region"
-                aria-labelledby={titleId}
                 lang={text.locale}
-                // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the text box scrolls; the keyboard must reach it to read the text (WCAG 2.1.1)
-                tabIndex={0}
-                className="max-h-48 overflow-y-auto rounded-sm bg-surface-sunken p-3 text-body break-words whitespace-pre-line text-text-secondary"
+                className="rounded-sm bg-surface-sunken p-3 text-body break-words whitespace-pre-line text-text-secondary"
             >
                 {text.body}
             </div>
