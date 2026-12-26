@@ -39,17 +39,20 @@ enum FailCode: string
     /** Staff marked this very film: a person is shown who may not be shown (decision 18). It is never published again. */
     case FilmClosed = 'film_closed';
 
-    public function words(): string
+    /** @param  array{minutes?: string}  $limits what a film may be: the words name what was broken */
+    public function words(array $limits = []): string
     {
-        return Words::get("videos_common.fail.{$this->value}");
+        return Words::get("videos_common.fail.{$this->value}", $limits);
     }
 
     /**
      * Staff also read when it was the server or can have been, and that a film is closed. A doctor reads no reason for the last: it
      * can be the film of somebody else (decision 34).
+     *
+     * @param  array{minutes?: string}  $limits
      */
-    public function wordsForStaff(): string
+    public function wordsForStaff(array $limits = []): string
     {
-        return in_array($this, [self::MemoryUp, self::CutterLost, self::FilmClosed], true) ? Words::get("videos_common.fail_staff.{$this->value}") : $this->words();
+        return in_array($this, [self::MemoryUp, self::CutterLost, self::FilmClosed], true) ? Words::get("videos_common.fail_staff.{$this->value}") : $this->words($limits);
     }
 }

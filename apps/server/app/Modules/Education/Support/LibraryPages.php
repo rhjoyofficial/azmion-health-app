@@ -101,7 +101,7 @@ final class LibraryPages
             'text' => $isOpen ? MyVideoPages::text($video) : null,
             'topics' => $this->mayChange($video, $staff) ? VideoTopics::choices($video->topic_id) : [],
             'film' => $this->film->status($video, $isOpen),
-            'failedBecauseForStaff' => FilmPage::failedForStaff($video),
+            'failedBecauseForStaff' => $this->film->failedForStaff($video),
             'stuck' => $this->film->stuck([$video])[$video->id] ?? null,
             'limits' => $this->film->limits(),
             'preview' => $staff->can('watch', $video) ? $this->preview->props($video, $side) : null,

@@ -136,8 +136,9 @@ final class OpenUpload
         if (! in_array($extension, self::TAKEN, true)) {
             throw VideoProblem::of('not_a_film', 'extension');
         }
-        if ($sizeBytes > $this->settings->int('videos.max_upload_mb') * 1024 ** 2) {
-            throw VideoProblem::of('video_too_large', 'size_bytes');
+        $maxMb = $this->settings->int('videos.max_upload_mb');
+        if ($sizeBytes > $maxMb * 1024 ** 2) {
+            throw VideoProblem::tooLarge($maxMb);
         }
     }
 

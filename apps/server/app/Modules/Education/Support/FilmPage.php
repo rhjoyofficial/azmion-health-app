@@ -65,7 +65,7 @@ final class FilmPage
             'seconds' => in_array($state, ['there', 'gone'], true) ? $video->duration_seconds : null,
             'placeInQueue' => $isOwnWork && $run?->status === 'waiting' ? self::placeOf($run) : null,
             'isSlow' => $run !== null && $this->minutesSince($run->created_at) > self::SLOW_MINUTES,
-            'failedBecause' => $state === 'failed' ? self::failCode($video)?->words() : null,
+            'failedBecause' => $state === 'failed' ? self::failCode($video)?->words($this->named()) : null,
             'waitsForStaff' => self::waitsForStaff($video),
             'goneBecause' => $state === 'gone' ? Words::get('videos_common.gone.'.($video->person_shown_at !== null ? 'person_shown' : 'unused')) : null,
             'uploaded' => $isOwnWork && $upload !== null ? [
@@ -83,9 +83,9 @@ final class FilmPage
     }
 
     /** Why it failed, as staff read it. */
-    public static function failedForStaff(HealthVideo $video): ?string
+    public function failedForStaff(HealthVideo $video): ?string
     {
-        return $video->status === 'failed' ? self::failCode($video)?->wordsForStaff() : null;
+        return $video->status === 'failed' ? self::failCode($video)?->wordsForStaff($this->named()) : null;
     }
 
     /**
@@ -133,6 +133,12 @@ final class FilmPage
     private static function failCode(HealthVideo $video): ?FailCode
     {
         return $video->fail_code === null ? null : FailCode::from($video->fail_code);
+    }
+
+    /** @return array{minutes: string} */
+    private function named(): array
+    {
+        return ['minutes' => number_format($this->settings->int('videos.max_minutes'))];
     }
 
     private function minutesSince(CarbonImmutable $at): int

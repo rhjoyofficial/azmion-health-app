@@ -68,6 +68,10 @@ export function FilmUpload({
     useEffect(() => () => running.current?.abort(), []);
     useKeepOpen(isRunning);
 
+    /** The words that name a limit get it; the others have no place for it. */
+    const problem = (code: string) =>
+        t(`videos_common.problem.${code}`, { mb: number(limits.maxMb) });
+
     const words = (stop: FilmStopped): string => {
         const own: Record<string, string> = {
             signed_out: t('videos_common.upload.signed_out'),
@@ -75,11 +79,7 @@ export function FilmUpload({
             unreadable: t('videos_common.fail.damaged'),
         };
 
-        return (
-            stop.words ??
-            own[stop.code] ??
-            t(`videos_common.problem.${stop.code}`)
-        );
+        return stop.words ?? own[stop.code] ?? problem(stop.code);
     };
 
     const start = async (file: File) => {
@@ -87,7 +87,7 @@ export function FilmUpload({
             setShown({
                 kind: 'stopped',
                 file,
-                message: t(`videos_common.problem.${code}`),
+                message: problem(code),
                 canRetry: false,
             });
         const extension = filmExtension(file);

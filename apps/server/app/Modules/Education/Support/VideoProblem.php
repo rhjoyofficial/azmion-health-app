@@ -69,6 +69,8 @@ final class VideoProblem extends RuntimeException implements ShouldntReport
         public readonly string $field,
         public readonly array $facts,
         private readonly string $wordKey,
+        /** @var array<string, string> what stands in the words: a limit of the settings */
+        private readonly array $values = [],
     ) {
         parent::__construct($problem);
     }
@@ -93,6 +95,11 @@ final class VideoProblem extends RuntimeException implements ShouldntReport
         return new self('storage_low', self::CODES['storage_low'], 'form', [], 'storage_low_waits');
     }
 
+    public static function tooLarge(int $maxMb): self
+    {
+        return new self('video_too_large', self::CODES['video_too_large'], 'size_bytes', [], 'video_too_large', ['mb' => number_format($maxMb)]);
+    }
+
     /** The same code for the company: its videos are never "sent", they are finished when their film is ready. */
     public static function tooManyUnfinished(VideoSide $side): self
     {
@@ -102,7 +109,7 @@ final class VideoProblem extends RuntimeException implements ShouldntReport
 
     public function words(): string
     {
-        return Words::get("videos_common.problem.{$this->wordKey}");
+        return Words::get("videos_common.problem.{$this->wordKey}", $this->values);
     }
 
     public function render(Request $request): Response
