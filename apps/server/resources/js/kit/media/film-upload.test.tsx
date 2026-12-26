@@ -66,6 +66,18 @@ function show(props: Partial<FilmUploadProps> = {}, locale: Locale = 'en') {
     };
 }
 
+/** Cancel, and yes to the question: a part has arrived. */
+async function stop() {
+    await userEvent.click(
+        screen.getByRole('button', { name: w('en', 'forms.file.cancel') }),
+    );
+    await userEvent.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', {
+            name: w('en', 'videos_common.upload.stop_confirm'),
+        }),
+    );
+}
+
 const begun = film('uploading');
 begun.uploaded = {
     bytes: 8 * MB,
@@ -113,10 +125,10 @@ describe('FilmUpload', () => {
         choose(filmFile('a', 2500));
         await waitFor(() => expect(server.calls).toContain('PUT 2'));
         expect(onSending).toHaveBeenLastCalledWith(true);
-        await userEvent.click(
-            screen.getByRole('button', { name: w('en', 'forms.file.cancel') }),
-        );
+        await stop();
         expect(onSending).toHaveBeenLastCalledWith(false);
+        await act(async () => undefined);
+        expect(server.calls).not.toContain('PUT 3');
     });
 
     it('asks for the same film again after a break, with what is there', () => {
@@ -129,23 +141,6 @@ describe('FilmUpload', () => {
         expect(container).toHaveTextContent(/8\.0 MB of 20\.0 MB/);
         // 06:00 UTC is noon in Dhaka.
         expect(container).toHaveTextContent(/17\/01\/2027.*12:00/);
-    });
-
-    it('stops by hand and says what is there now', async () => {
-        server.next('PUT 2', 'silent');
-        const { choose, container, onWhole } = show();
-        choose(filmFile('a', 2500));
-        await waitFor(() => expect(server.calls).toContain('PUT 2'));
-        await userEvent.click(
-            screen.getByRole('button', { name: w('en', 'forms.file.cancel') }),
-        );
-
-        expect(container).toHaveTextContent(
-            w('en', 'videos_common.upload.choose_same'),
-        );
-        await act(async () => undefined);
-        expect(server.calls).not.toContain('PUT 3');
-        expect(onWhole).not.toHaveBeenCalled();
     });
 
     describe('the wrong film', () => {
@@ -543,8 +538,8 @@ describe('FilmUpload', () => {
         const cancel = await button('forms.file.cancel');
         await waitFor(() => expect(cancel).toHaveFocus());
 
-        await userEvent.click(cancel);
-        const choice = await button('videos_common.upload.choose_same');
+        await stop();
+        const choice = await button('videos_common.upload.choose');
         await waitFor(() => expect(choice).toHaveFocus());
     });
 
