@@ -72,6 +72,17 @@ Somebody who had not built it walked the package with two browsers: nothing HIGH
 | L13, settings without unit, raw keys in a refusal | MB and KB; a refusal names the setting as the page does. The rest of that sentence is still English on the Bangla page, as for every setting | `value-view.test.tsx`, `SettingRefusalNamesTest` |
 | The end of a share while the paper is open | the page closes at that moment (decision 42) | `item.test.tsx` of the console, `DoctorShareTest` |
 
+**The checks after the repairs (26 Dec 2026, code of 8a1c13d8).** Every PHP test file ran once, counted from the logs: 690 files, none missing.
+
+| Part | Files | Result |
+|---|---|---|
+| Vault, Accounts, Foundation, Admin, Ui, Health, Architecture, and 67 others that look at limits, language or settings | 405 | 6,794 green, 3 red, 3 skipped |
+| All the others, because the order of the language reaches every route: Schema, Unit, the rest of Doctors, Core, Payments, Prescriptions, Sample, Dev, Support and the single files | 285 | 7,450 green |
+| Unit tests of the pages | all | 3,999 green, 1 red |
+| Browser tests | all, some twice | 1,416 and 1,144 green |
+
+The 3 red were `VaultRoutesTest`, whose table did not name the new way back on the three routes of one paper (8a1c13d8). The 1 red was `kit/test/vault-pages.test.ts`, whose list of addresses did not know the way back to the Family page (fd7f7b41). Both are green since. The 3 skipped are in `DeletionChecksTest`: they guard the state before the person sections were built. The first page of a patient is 583,816 bytes, the ceiling is 680,000. Types, lint, format, Larastan, Pint and the build are clean.
+
 **For the join with the website (L3).** `SetLocale` stands before `throttle` on every route now, and it may ask for the own language of the signed-in person. On the public website nothing may wake the session. So at that join run the tests of session, cookies and language of the website (`tests/Feature/Web`), and look once at the order of the website's own middleware, with `route:list -v` or a test.
 
 **Known.** When the idle time ends on the add page, the dialog offers "Sign in again" on the same page only, so the chosen pictures are lost there; "sign in in a new tab, this page stays" comes with the package "session end and touch".
