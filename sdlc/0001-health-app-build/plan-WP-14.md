@@ -1,7 +1,7 @@
 # Plan: WP-14 Perks, tokens, loyalty, coupons, invites
 
 - Change id: 0001-health-app-build, WP-14 (reads build-readiness.md l.104; requirements.md FR-PAY-12, FR-BNC-01 to 06, CR-04, CR-09; spec/01 to spec/09; plan-WP-03, 05, 09, 11, 12, 13, 15, 16; the repo CLAUDE.md)
-- Status: DRAFT, third version, after the reviews R1 (27 findings) and R2 (19 findings, "READY"); all are taken, tables at the end. The money rules were played by a model, the repairs tried on a database with a real way back (`H:/WORK/AZMION/wp08-scratch/p14/`)
+- Status: **ACCEPTED 26 Dec 2026** (Joy, 26 Dec 2026, on "default, accept plan 13, 14, 15, 16 and 17": "default, make sure in future scaleable and changeable"). What follows is the state before that word. DRAFT, third version, after the reviews R1 (27 findings) and R2 (19 findings, "READY"); all are taken, tables at the end. The money rules were played by a model, the repairs tried on a database with a real way back (`H:/WORK/AZMION/wp08-scratch/p14/`)
 - Hangs on plan-WP-13 as of 17fee178 (release rule, `EarningHolds`, people compared by number, `refunded_taka` moves with the decision, a second person for the limit itself)
 - Paths are under `apps/server` unless they say otherwise. "l." is a line number in the built code on `plan/wp-14`; the files named here are the same on origin/wp/11-r4-join f0a44c75. A migration is named by its number (001700 = `2026_12_14_001700`)
 - Size L (build-readiness l.104 says M; five migrations and seven groups are more), **two pull requests**, branches `wp/14a-price` and `wp/14b-rewards`, each cut from `main` after the one before is merged:
@@ -547,8 +547,9 @@ Three. Each has an answer we use if you say "default".
 - [ ] WP-12b carries the line about "a doctor now"
 - [x] plan-WP-13 names `payload` in `money_approvals`
 - [x] plan-WP-16 calls `ConsultFinal::credit` (ff0c3c7f)
-- [ ] Joy: questions 1 to 3, and a look at "Told to you"
-- [ ] Joy: "accept plan"
+- [x] Joy: questions 1 to 3 as the default: 1b, 2a, 3a (26 Dec 2026); "Told to you" stands
+- [x] Joy: "accept plan" (Joy, 26 Dec 2026, on "default, accept plan 13, 14, 15, 16 and 17": "default, make sure in future scaleable and changeable")
+- [ ] Joy's condition: it must scale and stay changeable. A fresh reader checks the plan for it before the build; what has to change is folded in, and only a change of an answer goes back to Joy
 - [ ] 13a and 13b on `main` before 14a; 14a on `main` before 14b
 - [ ] Before real money: the accountant and the lawyer have answered
 - [ ] Before the launch: an admin makes the first real loyalty step (question 2), a second person confirms it
