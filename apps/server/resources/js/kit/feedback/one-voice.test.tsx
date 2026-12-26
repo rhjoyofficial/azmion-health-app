@@ -292,3 +292,43 @@ describe('said once', () => {
         },
     );
 });
+
+// "Pay" with words and a recording that are not saved sends one after the other: the second goes out from the answer to the first,
+// before Inertia has ended the first. That one is not left behind, its page has told what became of it.
+describe('a page that says it itself and sends the next write at once', () => {
+    it.each<[string, typeof noAnswer]>([
+        ['a server that failed', failing(500, 'the write')],
+        ['a dead line', noAnswer],
+    ])('has the only word about the first one: %s', async (_name, reply) => {
+        network.reply = reply;
+        renderKit(
+            <>
+                {frames[0]![2]}
+                <KitToaster />
+            </>,
+        );
+        const next = () => {
+            router.post(
+                '/next',
+                {},
+                { onHttpException: () => false, onNetworkError: () => false },
+            );
+
+            return false;
+        };
+        act(() => {
+            router.post(
+                '/write',
+                {},
+                { onHttpException: next, onNetworkError: next },
+            );
+        });
+        await waitFor(() =>
+            expect(network.sent).toEqual(['post /write', 'post /next']),
+        );
+        await act(() => new Promise((done) => setTimeout(done, 30)));
+
+        expect(voices()).toEqual([]);
+        expect(screen.queryByText(w('en', 'feedback.failed.left'))).toBeNull();
+    });
+});
