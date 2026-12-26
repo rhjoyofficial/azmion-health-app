@@ -297,6 +297,7 @@ Pictures of the pages, beside the drawings, with the usability checklist: `evide
 | The test clip on a real iPhone (24a), and the number of `rate_limits.site_video` from it | the owner |
 | The native read of the Bangla words (the list is in `parts/verify-W10-E1.md`) | the owner or a Bangla reader |
 | The owner's eye on the last pictures (`evidence/wp-10/screens/`), the two video pages above all | the owner |
+| Shall a doctor have a Bangla name beside the one name of today? Without it the Bangla pages show the name as the doctor wrote it, mostly in English letters (`screens.md`, R2-5) | the owner; new work if yes |
 | **A hard upper limit for NFR-03 on GitHub.** There over 3,000 ms is a warning for now, not a failure (section 10, "Where NFR-03 is judged"). After the first two rounds on GitHub the limit is set from their numbers | the lead, after two rounds |
 | All PHP tests and all page tests on the final head. On 27384d76 the parts that the last changes can touch ran (section 12, "The last round"); the whole 2,993 and 865 of section 10 are from before e23069cd | GitHub, on the final head |
 | The full gate `scripts/check.ps1` on the final commit, and CI on it (with the WebP test of `CmsImageVariantTest` there) | the lead |

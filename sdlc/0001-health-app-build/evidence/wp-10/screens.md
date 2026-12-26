@@ -15,10 +15,10 @@ Rounds. Round 1 was made page by page while the pages were built (23 Dec, parts 
 | # | Where | Found | Outcome |
 |---|---|---|---|
 | R2-1 | one video, 360 px, large text | the titles of "More videos" stopped after two short lines ("নমুনা: রক্তচাপ...") and could not be told apart. Decision 34 allows no cut text at 130 % | Repaired, seen red first and green after (`verify-WP-10.md`, section 10): with large text a title takes all its lines. The picture `VIDEOS-one-360-bn-large.jpg` was taken again after the repair |
-| R2-2 | footer, phone | the one-word link "সুবিধা" / "Perks" is 44 px high but only 35 / 43 px wide | Kept, small: nothing stands beside it, and the lines above and below are 44 px high. Proposed: a least width of 44 px in the kit's footer |
+| R2-2 | footer, phone | the one-word link "সুবিধা" / "Perks" is 44 px high but only 35 / 43 px wide | Repaired on 26 Dec: every link of the footer is at least 44 px wide and high, at every width |
 | R2-3 | every page, 360 px, large text | the bar shows the mark without the name | Kept, on purpose: language and menu need the room; the name is there for a screen reader and in the footer |
 | R2-4 | video list, 390 and 360 px | the last one or two covers are grey in the picture | Not a fault of the page: a cover is asked for when it comes near, and the script scrolled too fast. With a slow scroll all eleven covers loaded (25 Dec). The two pictures were not taken again |
-| R2-5 | doctor list and strip, Bangla | the names of the doctors are in English letters, some with the "নমুনা" tag on a second line | Kept: sample names are made by a generator. A real doctor has a name in both languages |
+| R2-5 | doctor list and strip, Bangla | the names of the doctors are in English letters, some with the "নমুনা" tag on a second line | Kept. A doctor has one name for both languages (`doctors.full_name`), so real doctors too will stand on the Bangla pages as they wrote their name. A Bangla name beside it would be new work: a question for the owner |
 | R2-6 | low data, Bangla | the taka sign and some letters look different | Kept: low data uses the font of the device (decision 32), here the one of this PC |
 
 ## One line per page
@@ -59,7 +59,7 @@ Yes / no from the pictures and from `checklist.json`. The six points are those o
 | one video | yes | yes, play | yes, since the repair of R2-1 | yes, but R2-2 | yes | in the footer |
 | not found | yes | yes, "Find a doctor" | yes | yes, but R2-2 | yes | yes, on the first screen |
 
-- "Targets": the title of a card is a line of 20 to 32 px in the measure, but the whole card is the target. At 1440, for a mouse, the links of the footer are 32 px high.
+- "Targets": the title of a card is a line of 20 to 32 px in the measure, but the whole card is the target. The links of the footer were 32 px high at 1440, for a mouse; since 26 Dec they are 44 px at every width, and so is the calendar button of the date field (it was 40).
 - "Emergency line in view": the plan means the line of the kit's footer, which stands on every page. On long pages (doctors, consent texts, videos) it is many screens down, and **the open phone menu does not have it**. A line "Emergency? Call 999" in the phone menu would put it two taps from everywhere: proposed to the lead, not built.
 - "One main action": services and how it works are pages of the CMS; an editor can add a button block. Proposed: the real texts of both pages end with "Find a doctor".
 - "Plain Bangla" is the seventh point of the requirement. It needs a native reader; the list of the new words is in `parts/verify-W10-E1.md`.
