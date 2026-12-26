@@ -786,7 +786,11 @@ describe('the line itself', () => {
 
         await save(user);
 
-        await screen.findByText(en('feedback.failed_answer.unknown'));
+        // The page itself says it (FailedNote), and no message does.
+        await screen.findByText(en('feedback.failed.change'));
+        expect(
+            screen.queryByText(en('feedback.failed_answer.unknown')),
+        ).toBeNull();
         expect(screen.queryByText(LIMIT)).toBeNull();
     });
 
