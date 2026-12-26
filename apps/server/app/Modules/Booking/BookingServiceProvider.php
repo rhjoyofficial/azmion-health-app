@@ -7,6 +7,7 @@ namespace App\Modules\Booking;
 use App\Core\DataRights\PersonDataRegistry;
 use App\Modules\Booking\Contracts\CallPresence;
 use App\Modules\Booking\Contracts\PaymentDoor;
+use App\Modules\Booking\DataRights\BookingSection;
 use App\Modules\Booking\DataRights\LiveBookingBlocker;
 use App\Modules\Booking\DataRights\LiveBookingRemoval;
 use App\Modules\Booking\Defaults\PracticePayments;
@@ -32,6 +33,7 @@ final class BookingServiceProvider extends ServiceProvider
         // WP-13 and WP-16 bind their own; `If`, so the order of the providers does not matter.
         $this->app->bindIf(PaymentDoor::class, PracticePayments::class);
         $this->app->bindIf(CallPresence::class, PresenceUnknown::class);
+        $this->app->tag(BookingSection::class, PersonDataRegistry::SECTIONS);
         $this->app->tag(LiveBookingBlocker::class, PersonDataRegistry::BLOCKERS);
         $this->app->tag(LiveBookingRemoval::class, PersonDataRegistry::REMOVAL_CHECKS);
     }

@@ -18,6 +18,10 @@ final class FhirShape
 
     private const array SEVERITIES = ['mild', 'moderate', 'severe'];
 
+    private const array APPOINTMENT_STATUSES = ['proposed', 'pending', 'booked', 'arrived', 'fulfilled', 'cancelled', 'noshow', 'entered-in-error', 'checked-in', 'waitlist'];
+
+    private const array ANSWER_STATUSES = ['in-progress', 'completed', 'amended', 'entered-in-error', 'stopped'];
+
     /** The field of each type that must point at the Patient of the file. */
     private const array SUBJECT = ['RelatedPerson' => 'patient', 'AllergyIntolerance' => 'patient', 'Condition' => 'subject', 'Consent' => 'patient'];
 
@@ -117,6 +121,28 @@ final class FhirShape
                 }
                 if (! is_string($resource['dateTime'] ?? null) || preg_match('/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})\z/', $resource['dateTime']) !== 1) {
                     $wrong[] = 'dateTime';
+                }
+                break;
+            case 'Appointment':
+                if (! in_array($resource['status'] ?? null, self::APPOINTMENT_STATUSES, true)) {
+                    $wrong[] = 'status';
+                }
+                // The one who is seen stands first; a doctor whose name is gone is left out.
+                if ($patient === null || data_get($resource, 'participant.0.actor.reference') !== $patient) {
+                    $wrong[] = 'participant';
+                }
+                break;
+            case 'QuestionnaireResponse':
+                if (! in_array($resource['status'] ?? null, self::ANSWER_STATUSES, true)) {
+                    $wrong[] = 'status';
+                }
+                if ($patient === null || data_get($resource, 'subject.reference') !== $patient) {
+                    $wrong[] = 'subject.reference';
+                }
+                foreach (is_array($resource['item'] ?? null) ? $resource['item'] : [] as $item) {
+                    if (! is_array($item) || ! is_string($item['linkId'] ?? null) || $item['linkId'] === '') {
+                        $wrong[] = 'item.linkId';
+                    }
                 }
                 break;
             default:
