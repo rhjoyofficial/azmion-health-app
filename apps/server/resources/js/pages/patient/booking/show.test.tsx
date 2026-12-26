@@ -5,6 +5,7 @@ import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { looks, signedIn, useLooks, wear } from '@/kit/test/accounts';
+import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import { cancelled, doctorOut, own, shared, show } from './mine-fixtures';
@@ -23,6 +24,7 @@ type Callbacks = {
     onError?: (errors: Record<string, string>) => void;
     onFinish?: () => void;
     onNetworkError?: () => unknown;
+    onHttpException?: (response: { status: number }) => unknown;
 };
 
 function answer(run: (callbacks: Callbacks) => void, index = 0) {
@@ -189,6 +191,30 @@ describe('cancelling', () => {
         expect(
             screen.queryByText('The consult is cancelled.'),
         ).not.toBeInTheDocument();
+        await user.click(
+            screen.getByRole('button', { name: 'Look at the booking again' }),
+        );
+        expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('a server that failed keeps the page, says that nobody knows, and asks again', async () => {
+        const user = userEvent.setup();
+        renderKit(<BookingShow {...show} />);
+        await user.click(cancelButton());
+        await user.click(
+            screen.getByRole('button', { name: 'Yes, cancel it' }),
+        );
+        let taken: unknown;
+        answer((callbacks) => {
+            callbacks.onStart?.();
+            taken = callbacks.onHttpException?.({ status: 500 });
+            callbacks.onFinish?.();
+        });
+
+        expect(taken).toBe(false);
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            w('en', 'booking_mine.lost.failed'),
+        );
         await user.click(
             screen.getByRole('button', { name: 'Look at the booking again' }),
         );

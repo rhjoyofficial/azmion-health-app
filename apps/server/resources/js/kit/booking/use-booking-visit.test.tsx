@@ -3,9 +3,10 @@
 import { http, router } from '@inertiajs/core';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
-import { playServer } from '@/kit/test/played-server';
+import { playServer, playedFailure } from '@/kit/test/played-server';
 // It starts lib/forget-history.ts, as in the app.
 import '@/kit/theme/kit-root';
+import { KEEPS_PAGE } from '@/lib/keeps-page';
 import { useBookingVisit } from './use-booking-visit';
 
 // The whole client is the real one here, also in the hook.
@@ -148,4 +149,38 @@ it.each([
 
     await waitFor(() => expect(swap).toHaveBeenCalledTimes(1));
     expect(result.current.failure).toBeNull();
+});
+
+// The hole in the tests above (WALK-W12A-2, finding A): with debug off the server answers a failed write with ANOTHER page, and
+// Inertia shows it. The danger questions and the picked time would be gone, and 999 with them.
+it.each([500, 503, 502, 504])(
+    'a write that fails with %i keeps the page and says so',
+    async (status) => {
+        playServer((asked, headers) =>
+            playedFailure(asked, headers, pageOf('error', HERE), status),
+        );
+        const { result } = renderHook(() => useBookingVisit());
+
+        act(() => {
+            router.post(
+                HERE,
+                {},
+                result.current.options({ headers: { 'X-Other': 'kept' } }),
+            );
+        });
+
+        await waitFor(() => expect(result.current.failure).toBe('server'));
+        await waitFor(() => expect(result.current.busy).toBe(false));
+        expect(swap).not.toHaveBeenCalled();
+    },
+);
+
+it('keeps the other headers of the visit', () => {
+    const { result } = renderHook(() => useBookingVisit());
+
+    act(() => {
+        expect(
+            result.current.options({ headers: { 'X-Other': 'kept' } }).headers,
+        ).toEqual({ 'X-Other': 'kept', [KEEPS_PAGE]: '1' });
+    });
 });

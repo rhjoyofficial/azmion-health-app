@@ -1,6 +1,7 @@
 // The page after a time was picked: one page, in the order of a consult, and paying never throws words away (plan-WP-12, decisions 16, 23,
 // 25 and 27).
-import { act, fireEvent, screen } from '@testing-library/react';
+import { router } from '@inertiajs/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
     afterEach,
@@ -15,10 +16,12 @@ import {
     lastVisit,
     lineDies,
     serverAnswers,
+    serverFails,
     serverRefuses,
     visit,
 } from '@/kit/booking/visits';
 import { signedIn } from '@/kit/test/accounts';
+import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import type { BookingStepsPage } from '@/types/booking-pages';
@@ -126,6 +129,41 @@ describe('BookingSteps', () => {
             'nothing is taken twice',
         );
         expect(pay()).toBeEnabled();
+    });
+
+    // WALK-W12A-2, finding A: after an answer that is a failure nobody knows it either.
+    it('claims nothing about the money when the server failed, and offers to look', async () => {
+        const user = userEvent.setup();
+
+        const view = renderKit(<BookingSteps {...given} />);
+        await user.click(pay());
+        expect(serverFails()).toBe(true);
+
+        const alert = screen.getByRole('alert');
+        expect(alert).toHaveTextContent(
+            w('en', 'booking_steps.failed.payment'),
+        );
+        expect(document.body).not.toHaveTextContent(/nothing was paid/i);
+
+        await user.click(
+            within(alert).getByRole('button', {
+                name: w('en', 'booking_steps.failed.look'),
+            }),
+        );
+
+        // The same page came back: the booking still waits for its payment.
+        const { onSuccess, onFinish } =
+            vi.mocked(router).reload.mock.lastCall?.[0] ?? {};
+        act(() => {
+            onSuccess?.({ props: given } as never);
+            onFinish?.({} as never);
+        });
+        view.rerender(<BookingSteps {...given} />);
+        const answer = w('en', 'booking_steps.failed.not_paid');
+        expect(screen.getByText(answer)).toBeVisible();
+        expect(screen.queryByRole('alert')).toBeNull();
+        await user.click(pay());
+        expect(screen.queryByText(answer)).toBeNull();
     });
 
     it('tells a caregiver who may not pay that the patient pays', () => {

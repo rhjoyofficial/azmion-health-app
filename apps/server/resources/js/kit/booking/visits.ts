@@ -40,3 +40,16 @@ export function lineDies(): void {
         options.onFinish?.({} as never);
     });
 }
+
+/** The server fails and the page stays (lib/keeps-page.ts). True when the page took the failure on itself. */
+export function serverFails(status = 500): boolean {
+    const [, options] = lastVisit();
+    let isTaken = false;
+
+    act(() => {
+        isTaken = options.onHttpException?.({ status } as never) === false;
+        options.onFinish?.({} as never);
+    });
+
+    return isTaken;
+}

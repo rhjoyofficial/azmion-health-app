@@ -9,6 +9,7 @@ import { LOOKS, applyTheme, lookName, setAdminPage } from '@/kit/test/admin';
 import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
+import { KEEPS_PAGE } from '@/lib/keeps-page';
 import OfficeBooking from './show';
 import { onePage } from './samples';
 
@@ -22,6 +23,8 @@ type Options = {
     onSuccess?: (page: unknown) => void;
     onError?: (errors: Record<string, string>) => void;
     onFinish?: () => void;
+    onHttpException?: (response: { status: number }) => unknown;
+    headers?: Record<string, string>;
 };
 const sent = () => {
     const [url, data, options] = post.mock.lastCall ?? [];
@@ -194,6 +197,30 @@ describe('AD-15, the cancel', () => {
             dialog.getByText('What the patient gets back has changed.'),
         ).toBeInTheDocument();
         expect(dialog.getByRole('textbox')).toHaveValue(REASON);
+    });
+
+    // WALK-W12A-2, finding A: the reason that was typed stays when the server fails.
+    it('stays open with the words when the server fails, and says so', async () => {
+        const error = vi.spyOn(toast, 'error').mockReturnValue('id');
+        renderKit(<OfficeBooking {...onePage} />);
+        const dialog = await openCancel();
+        await userEvent.type(dialog.getByRole('textbox'), REASON);
+        await userEvent.click(
+            dialog.getByRole('button', { name: /Cancel the booking/ }),
+        );
+        const { options } = sent();
+        expect(options.headers).toEqual({ [KEEPS_PAGE]: '1' });
+        act(() => {
+            expect(options.onHttpException?.({ status: 500 })).toBe(false);
+            options.onFinish?.();
+        });
+
+        expect(error).toHaveBeenCalledWith(
+            w('en', 'booking_office.server_failed'),
+        );
+        expect(dialog.getByRole('textbox')).toHaveValue(REASON);
+        // A used-up limit has its own words for the whole app.
+        expect(options.onHttpException?.({ status: 429 })).toBeUndefined();
     });
 
     it.each([

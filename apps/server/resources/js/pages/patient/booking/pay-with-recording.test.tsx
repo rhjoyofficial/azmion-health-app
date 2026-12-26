@@ -19,6 +19,7 @@ import {
     lastVisit,
     lineDies,
     serverAnswers,
+    serverFails,
     serverRefuses,
     visit,
 } from '@/kit/booking/visits';
@@ -97,6 +98,7 @@ describe('paying with a recording that is not sent', () => {
 
     it.each([
         ['the line dies', () => lineDies()],
+        ['the server fails', () => serverFails()],
         ['the server refuses', () => serverRefuses({ recording: 'No.' })],
     ])('pays nothing when %s, and says so', async (_when, answer) => {
         const user = await recorded();

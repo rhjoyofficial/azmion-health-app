@@ -10,6 +10,7 @@ import { like, w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import type { OfficeBookingsPage } from '@/types/booking-pages';
+import { KEEPS_PAGE } from '@/lib/keeps-page';
 import OfficeBookings from './index';
 import { called, masked, officeList, toCall } from './samples';
 
@@ -128,6 +129,24 @@ describe('AD-15, the rows', () => {
         expect(post).toHaveBeenCalledTimes(1);
         expect(post.mock.calls[0]?.[0]).toBe(toCall.calledUrl);
     });
+
+    it('keeps the list when the server fails, and says so', async () => {
+        const error = vi.spyOn(toast, 'error').mockReturnValue('id');
+        setAdminPage(CALLS);
+        renderKit(<OfficeBookings {...officeList([toCall])} />);
+        await userEvent.click(
+            screen.getByRole('button', { name: /I have called/ }),
+        );
+        const options = post.mock.calls[0]?.[2];
+
+        expect(options?.headers).toMatchObject({ [KEEPS_PAGE]: '1' });
+        expect(options?.onHttpException?.({ status: 500 } as never)).toBe(
+            false,
+        );
+        expect(error).toHaveBeenCalledWith(
+            w('en', 'booking_office.server_failed'),
+        );
+    });
 });
 
 describe('AD-15, the search', () => {
@@ -180,7 +199,7 @@ describe('AD-15, the search', () => {
         expect(
             (post.mock.lastCall?.[2] as unknown as Options | undefined)
                 ?.headers,
-        ).toEqual(header);
+        ).toEqual({ ...header, [KEEPS_PAGE]: '1' });
 
         await userEvent.click(
             screen.getByRole('button', {
