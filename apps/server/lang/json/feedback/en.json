@@ -8,7 +8,7 @@
     "feedback.banner.ai_unavailable.title": "AI helper is resting",
     "feedback.banner.call_service_down.body": "We are fixing it. Your consult can continue as an audio call or chat.",
     "feedback.banner.call_service_down.title": "Video calls have a problem",
-    "feedback.banner.offline.body": "Saved records still open. New bookings wait until you are back online.",
+    "feedback.banner.offline.body": "What is on this page stays here. You can open other pages and save changes when you are back online.",
     "feedback.banner.offline.title": "You are offline",
     "feedback.banner.sandbox.body": "Payments and messages here are not real.",
     "feedback.banner.sandbox.title": "Sandbox: test data only",
