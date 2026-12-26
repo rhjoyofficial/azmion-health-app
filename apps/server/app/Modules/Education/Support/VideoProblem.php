@@ -6,6 +6,7 @@ namespace App\Modules\Education\Support;
 
 use App\Core\Http\ProblemDetails;
 use App\Core\Ui\Words;
+use App\Modules\Education\Models\HealthVideo;
 use Illuminate\Contracts\Debug\ShouldntReport;
 use Illuminate\Http\Request;
 use LogicException;
@@ -17,7 +18,8 @@ use Symfony\Component\HttpFoundation\Response;
  * `videos_common.problem.<code>`. Thrown before anything is written, or inside the transaction so that nothing of it is kept.
  *
  * JSON callers get the problem with its code (a 422 names the field too); an Inertia form goes back with the words on the field.
- * $facts are extra members of the JSON answer: numbers and ids only, never a title, a file name or a note.
+ * $facts are extra members of the JSON answer: numbers, never a file name or a note. A title only in otherFilmRunning(): it goes to
+ * the person who sends that film and nowhere else, for no answer and no refusal is written into a log.
  */
 final class VideoProblem extends RuntimeException implements ShouldntReport
 {
@@ -32,6 +34,8 @@ final class VideoProblem extends RuntimeException implements ShouldntReport
         'monthly_limit' => 409,
         'storage_low' => 503,
         'upload_ended' => 409,
+        'upload_stopped' => 409,
+        'more_has_arrived' => 409,
         'upload_of_somebody_else' => 409,
         'other_film' => 409,
         'piece_unknown' => 422,
@@ -81,6 +85,14 @@ final class VideoProblem extends RuntimeException implements ShouldntReport
         $status = self::CODES[$code] ?? throw new LogicException("VideoProblem has no code {$code}: add it with its words");
 
         return new self($code, $status, $field, $facts, $code);
+    }
+
+    /** One film at a time: which video it belongs to, and the way there. */
+    public static function otherFilmRunning(HealthVideo $other): self
+    {
+        $side = $other->doctor_id === null ? VideoSide::Company : VideoSide::Doctor;
+
+        return self::of('upload_running', facts: ['running' => ['title' => $other->title, 'href' => $side->to($other->id)]]);
     }
 
     /** No new film is taken; what was typed is saved. */

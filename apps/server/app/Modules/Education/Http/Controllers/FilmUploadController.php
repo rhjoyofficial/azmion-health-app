@@ -11,6 +11,7 @@ use App\Modules\Education\Actions\Upload\TakePiece;
 use App\Modules\Education\Actions\Upload\UploadTime;
 use App\Modules\Education\Http\Requests\FilmUploadRequest;
 use App\Modules\Education\Http\Requests\OpenUploadRequest;
+use App\Modules\Education\Http\Requests\StopUploadRequest;
 use App\Modules\Education\Models\HealthVideoUpload;
 use App\Modules\Education\Models\HealthVideoUploadPiece;
 use Illuminate\Http\JsonResponse;
@@ -38,16 +39,18 @@ final class FilmUploadController
         return $upload !== null && ! $this->time->isOver($upload) ? $this->answer($upload, 200) : throw new NotFoundHttpException;
     }
 
-    public function stop(FilmUploadRequest $request, string $video, StopUpload $stop): Response
+    public function stop(StopUploadRequest $request, string $video, StopUpload $stop): Response
     {
-        $stop->handle($request->actor(), $video, $request->ability());
+        $stop->handle($request->actor(), $video, $request->ability(), $request->integer('arrived_bytes'));
 
         return response()->noContent();
     }
 
     public function piece(FilmUploadRequest $request, string $video, string $number, TakePiece $take): Response
     {
-        $take->handle($request->actor(), $video, $request->ability(), (int) $number, (string) $request->header('Content-SHA256'), $request->getContent(true));
+        $filmBytes = $request->header('Film-Size');
+        $take->handle($request->actor(), $video, $request->ability(), (int) $number, (string) $request->header('Content-SHA256'), $request->getContent(true),
+            is_string($filmBytes) ? (int) $filmBytes : null);
 
         return response()->noContent();
     }

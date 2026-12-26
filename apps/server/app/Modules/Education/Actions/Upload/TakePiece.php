@@ -48,13 +48,18 @@ final class TakePiece
      * @param  string  $ability  UploadDoor::DOCTOR or UploadDoor::STAFF
      * @param  string  $sha256  as the browser sent it
      * @param  resource  $body
+     * @param  int|null  $filmBytes  the size of the film this piece is cut from; null: the page did not say it
      *
      * @throws ModelNotFoundException 404
      * @throws VideoProblem
      */
-    public function handle(User $user, string $videoId, string $ability, int $number, string $sha256, mixed $body): void
+    public function handle(User $user, string $videoId, string $ability, int $number, string $sha256, mixed $body, ?int $filmBytes = null): void
     {
         $upload = $this->openUpload($this->door->video($user, $videoId, $ability)->id, $user);
+        // Another tab threw that film away and began this one.
+        if ($filmBytes !== null && $filmBytes !== $upload->size_bytes) {
+            throw VideoProblem::of('upload_stopped');
+        }
         if ($number < 1 || $number > $upload->pieces) {
             throw VideoProblem::of('piece_unknown', 'number');
         }
@@ -85,7 +90,7 @@ final class TakePiece
         }
     }
 
-    /** @throws VideoProblem 409 `upload_ended`; `upload_of_somebody_else`; `video_state_changed`: the film is whole already */
+    /** @throws VideoProblem 409 `upload_ended`; `upload_stopped`; `upload_of_somebody_else`; `video_state_changed`: the film is whole already */
     private function openUpload(string $videoId, User $user): HealthVideoUpload
     {
         $upload = HealthVideoUpload::query()->where('video_id', $videoId)->orderByDesc('created_at')->orderByDesc('id')->first();
@@ -94,7 +99,7 @@ final class TakePiece
         }
 
         if ($upload === null || $upload->status !== 'open' || $this->time->isOver($upload)) {
-            throw VideoProblem::of('upload_ended');
+            throw VideoProblem::of($this->time->whyClosed($upload));
         }
 
         return $upload->user_id === $user->id ? $upload : throw VideoProblem::of('upload_of_somebody_else');
@@ -169,8 +174,8 @@ final class TakePiece
     {
         // Held: two equal pieces, the clean-up and "it is whole" come one after the other from here on.
         if (DB::update("UPDATE health_video_uploads SET updated_at = updated_at WHERE id = ? AND status = 'open' AND user_id = ?", [$upload->id, $upload->user_id]) === 0) {
-            $isTakenOver = HealthVideoUpload::query()->whereKey($upload->id)->where('status', 'open')->exists();
-            throw VideoProblem::of($isTakenOver ? 'upload_of_somebody_else' : 'upload_ended');
+            $now = HealthVideoUpload::query()->find($upload->id);
+            throw VideoProblem::of($now?->status === 'open' ? 'upload_of_somebody_else' : $this->time->whyClosed($now));
         }
         if ($this->isThere($upload, $number, $sha256)) {
             return false;

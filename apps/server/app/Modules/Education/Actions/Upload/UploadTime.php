@@ -31,6 +31,12 @@ final class UploadTime
         return $upload->waiting_since === null ? $upload->expires_at <= $this->clock->now() : $upload->waiting_since <= $this->waitsSince();
     }
 
+    /** Why nothing goes into this upload any more: its time is over, or somebody threw it away. @return 'upload_ended'|'upload_stopped' */
+    public function whyClosed(?HealthVideoUpload $upload): string
+    {
+        return $upload !== null && $this->isOver($upload) ? 'upload_ended' : 'upload_stopped';
+    }
+
     /**
      * The same question for many: the open uploads whose time is not over.
      *

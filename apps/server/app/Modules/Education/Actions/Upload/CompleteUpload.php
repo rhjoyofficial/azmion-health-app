@@ -30,7 +30,7 @@ final class CompleteUpload
      * @param  string  $ability  UploadDoor::DOCTOR or UploadDoor::STAFF
      *
      * @throws ModelNotFoundException 404
-     * @throws VideoProblem 409 `pieces_missing` with `missing`, `upload_ended`, `upload_of_somebody_else`, or what the state of the video says
+     * @throws VideoProblem 409 `pieces_missing` with `missing`, `upload_ended`, `upload_stopped`, `upload_of_somebody_else`, or what the state of the video says
      */
     public function handle(User $user, string $videoId, string $ability): void
     {
@@ -48,7 +48,7 @@ final class CompleteUpload
                 ->update(['status' => 'complete', 'waiting_since' => null]) === 1;
             if (! $isOpen) {
                 $isOfAnother = $upload !== null && $upload->status === 'open' && $upload->user_id !== $user->id && ! $this->time->isOver($upload);
-                throw VideoProblem::of($isOfAnother ? 'upload_of_somebody_else' : 'upload_ended');
+                throw VideoProblem::of($isOfAnother ? 'upload_of_somebody_else' : $this->time->whyClosed($upload));
             }
             $missing = $this->missing($upload);
             if ($missing !== []) {

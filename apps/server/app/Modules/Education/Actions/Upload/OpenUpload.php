@@ -148,8 +148,9 @@ final class OpenUpload
         DB::update('UPDATE users SET updated_at = updated_at WHERE id = ?', [$user->id]);
 
         // An upload whose time is over does not count, also when the job that ends it has not come by yet.
-        if ($this->time->running(HealthVideoUpload::query()->where('user_id', $user->id))->exists()) {
-            throw VideoProblem::of('upload_running');
+        $running = $this->time->running(HealthVideoUpload::query()->where('user_id', $user->id))->value('video_id');
+        if ($running !== null) {
+            throw VideoProblem::otherFilmRunning(HealthVideo::query()->findOrFail($running));
         }
 
         $others = HealthVideo::query()->where('uploaded_by', $user->id)->whereKeyNot($video->id)->whereIn('status', VideoStates::UNFINISHED)->count();

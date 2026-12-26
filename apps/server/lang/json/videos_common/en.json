@@ -42,6 +42,8 @@
     "videos_common.problem.storage_low": "We cannot take new films at the moment. Please try again later. Your text is saved.",
     "videos_common.problem.storage_low_waits": "Your film waits. It goes on by itself in a while.",
     "videos_common.problem.upload_ended": "The time for this upload is over. Choose the film again.",
+    "videos_common.problem.upload_stopped": "This upload was cancelled. If the film should be sent, choose it again.",
+    "videos_common.problem.more_has_arrived": "More of the film has arrived than this page knew. Nothing was thrown away.",
     "videos_common.problem.upload_of_somebody_else": "A colleague goes on with this film now. To go on yourself, tick the three statements again.",
     "videos_common.problem.other_film": "This is another film. Choose the one you chose before.",
     "videos_common.problem.piece_unknown": "This part of the film was not asked for. Open the page again.",
