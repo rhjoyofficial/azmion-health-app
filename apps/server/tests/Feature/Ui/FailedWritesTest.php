@@ -121,12 +121,15 @@ it('answers a write whose controller fails with the plain status', function (int
 
 it('sends a write on a page that was open too long back with an error, so that nothing takes it for a save', function (): void {
     Event::listen(RouteMatched::class, fn () => throw new TokenMismatchException);
+    // Nobody is signed in here, and with these two such a person loses nothing (LostStep).
+    $losesNothing = ['POST sign-out', 'POST session/keepalive'];
+    expect(fwRoutes())->toHaveKeys($losesNothing);
     $wrong = [];
     foreach (fwRoutes() as $name => $route) {
         $answer = fwSend($name, $route);
         $wrong[$name] = match (true) {
             $answer->getStatusCode() !== 303 => "answers {$answer->getStatusCode()}",
-            session('errors')?->keys() !== ['expired'] => 'has no error',
+            session('errors')?->keys() !== (in_array($name, $losesNothing, true) ? null : ['expired']) => 'has the wrong error',
             default => null,
         };
         $this->flushSession();
