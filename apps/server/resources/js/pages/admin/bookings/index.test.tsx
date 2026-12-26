@@ -27,6 +27,7 @@ type Options = {
     headers?: Record<string, string>;
     onSuccess?: () => void;
     onStart?: () => void;
+    onFinish?: () => void;
     onNetworkError?: () => boolean;
 };
 const lastGet = () => {
@@ -282,6 +283,42 @@ describe('AD-15, the day', () => {
         expect(JSON.stringify(lastGet().data)).toContain('2027-01-18');
         expect(JSON.stringify(lastGet().data)).toContain('confirmed');
         expect(screen.getByText('No bookings here')).toBeInTheDocument();
+    });
+
+    // WALK-W12A-2, finding D: the second choice stands on the first one, not on what the last answer said.
+    it('keeps a choice that is still on its way when the next one is made', async () => {
+        setAdminPage('/admin/bookings?filter[day]=2027-01-17');
+        renderKit(<OfficeBookings {...officeList([])} />);
+        const kind = screen.getByLabelText(
+            w('en', 'booking_office.filter.kind'),
+        );
+        const status = screen.getByLabelText(
+            w('en', 'booking_office.filter.status'),
+        );
+        const after = screen.getByRole('button', { name: 'Day after' });
+
+        await userEvent.selectOptions(kind, 'follow_up');
+        const first = lastGet().options;
+        await userEvent.selectOptions(status, 'confirmed');
+        await userEvent.click(after);
+        await userEvent.click(after);
+        // The first request ends, because the next one took its place.
+        act(() => first.onFinish?.());
+
+        expect(lastGet().data).toEqual({
+            filter: {
+                day: '2027-01-19',
+                kind: 'follow_up',
+                status: 'confirmed',
+            },
+        });
+        expect(kind).toHaveValue('follow_up');
+        expect(status).toHaveValue('confirmed');
+
+        // It failed: the fields say again what the list shows.
+        act(() => lastGet().options.onFinish?.());
+        expect(kind).toHaveValue('');
+        expect(status).toHaveValue('');
     });
 
     it.each(['bn', 'en'] as const)(

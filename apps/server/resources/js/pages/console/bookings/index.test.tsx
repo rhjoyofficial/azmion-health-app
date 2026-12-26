@@ -108,6 +108,16 @@ describe('the day of a doctor', () => {
         ]);
     });
 
+    it('goes two days back for two quick presses', async () => {
+        renderKit(<ConsoleBookings {...doctorDay([])} />);
+        const before = screen.getByRole('button', { name: 'Day before' });
+
+        await userEvent.click(before);
+        await userEvent.click(before);
+
+        expect(get.mock.lastCall?.[1]).toEqual({ day: '2027-01-15' });
+    });
+
     it('keeps the day when it asks for more', async () => {
         renderKit(
             <ConsoleBookings

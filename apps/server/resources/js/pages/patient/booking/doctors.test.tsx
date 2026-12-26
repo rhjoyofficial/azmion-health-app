@@ -146,6 +146,19 @@ describe('the search and the field of medicine', () => {
         ).toBeNull();
     });
 
+    it('keeps a word that is still on its way when a field is chosen, and shows the choice at once', async () => {
+        show();
+        await search('sadia');
+        const chip = screen.getByRole('button', { name: 'Gynaecology' });
+        await userEvent.click(chip);
+
+        expect(last().options.headers).toMatchObject({
+            'X-Dorodi-Search': 'sadia',
+            'X-Dorodi-Filter': 'speciality%3Dgynaecology',
+        });
+        expect(chip).toHaveAttribute('aria-pressed', 'true');
+    });
+
     it('leads back to all doctors when nobody was found', async () => {
         show();
         await search('zzz');
