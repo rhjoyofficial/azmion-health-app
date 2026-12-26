@@ -925,6 +925,7 @@ describe('the way there and back, with rows in the tables', function (): void {
         DB::table('health_video_statements')->insert(['video_id' => $video->id, 'user_id' => $video->uploaded_by, 'source_file_id' => $video->source_file_id,
             'wording_version' => 'v1', 'accepted_at' => wp23Time()]);
         wp23Set($video, ['status' => 'rejected', 'person_shown_at' => wp23Time(), 'person_shown_reason' => 'A patient is seen']);
+        wp23Set($video, ['files_removed_at' => wp23Time()]);
         foreach ([2, 1, 0] as $number) {
             wp23Migration($number)->down();
         }
