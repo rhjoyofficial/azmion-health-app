@@ -401,7 +401,18 @@ describe('a page that was left while the payment was out', () => {
         visitEnds();
         const view = renderKit(<BookingSteps {...given} />);
 
-        expect(screen.getByText(word('pay.left'))).toBeVisible();
+        // At the top, with the way to look, and beside "Pay": "Back" opens the page where it was left.
+        const [atTop, besidePay] = screen.getAllByText(word('pay.left'));
+        expect(atTop).toBeVisible();
+        expect(besidePay).toBeVisible();
+        expect(
+            atTop.compareDocumentPosition(button('pay.practice_paid')) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+        expect(
+            besidePay.compareDocumentPosition(button('pay.practice_paid')) &
+                Node.DOCUMENT_POSITION_PRECEDING,
+        ).toBeTruthy();
         // Its question speaks of a booking that is not paid.
         expect(
             screen.queryByRole('button', { name: word('let_go.button') }),
