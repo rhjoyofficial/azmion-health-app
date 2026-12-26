@@ -8,7 +8,7 @@ A stack of its own (`dorodi-w23`) with a fresh database, the sample data, a real
 
 | Point | What happened | Result |
 |---|---|---|
-| Upload in pieces of 8 MB, 360 px, Bangla | line cut in the middle: the page says so within a second and goes on by itself about a second after the line is back; page closed: the same film chosen again, only the missing pieces are sent; another film is refused with words | good |
+| Upload in pieces of 8 MB, 360 px, Bangla (before the repairs of the review, which did not touch the sending) | line cut in the middle: the page says so within a second and goes on by itself about a second after the line is back; page closed: the same film chosen again, only the missing pieces are sent; another film is refused with words | good |
 | A small film (47.5 MB, 70 s) | whole after 44 s, cut in 62 s, watched in the preview, subtitles added, three statements ticked, sent | good |
 | An old page | saved in one tab, sent from another: refused (409), the page says that it was changed, comes fresh, the ticks are empty | good |
 | Approval | the medical lead watches it with subtitles; "approve" without the six ticks is refused with words; approved: published | good |
@@ -19,7 +19,7 @@ A stack of its own (`dorodi-w23`) with a fresh database, the sample data, a real
 | ... and its room | file store: 2.1 GB at the top, 2.4 GB after with the original and both versions; shared folder of the cutter: 1,985 MB in, 276 MB out, empty again a minute later; memory: cutter up to 1.6 of 2.5 GB, app 0.23 and worker 0.52 of 1 GB, Garage below 0.1 GB | inside every limit |
 | A company video by the content editor, 360 px, Bangla | no film can be chosen before the three ticks; whole, cut and to be seen by patients 2 min 11 s after the choice; history shows the four steps | good, but see the next line |
 | The film that was removed because "a person is shown", sent once more by the content editor as a company video | it was published at once and nobody was told. A doctor's video with that film waits for a person; a company video is not asked (plan decision 18 speaks of doctors only) | **open, a decision of the lead** |
-| Every video page by pressing from the first page after sign-in, 360 and 1280 px, Bangla and English: doctor, medical lead, content editor, approver | nothing wider than the screen, no word missing, no error in the browser but the refusals above; two poor words found and repaired (see below) | good |
+| Every video page by pressing from the first page after sign-in: doctor (360 Bangla and English, 1280 English), content editor and medical lead (360 Bangla, 1280 English), approver (360 English, only the library is theirs) | nothing wider than the screen, no word missing, no error in the browser but the refusals above. Once Chrome itself lost a page while the PC was full; the same way went well a minute later. Two poor words found and repaired (see below) | good for the script and one pair of eyes; a fresh walker has not looked yet |
 
 ## Films of real phones: only the owner can send them
 
