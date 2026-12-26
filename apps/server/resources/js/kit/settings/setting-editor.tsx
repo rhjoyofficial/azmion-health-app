@@ -155,7 +155,7 @@ function NumberText({
     onValue,
     toText = (n) => String(n),
     parse = parseWhole,
-    refusal = 'admin_settings.error.whole_number',
+    refusal,
     error,
     disabled,
     inputMode = 'numeric',
@@ -165,7 +165,7 @@ function NumberText({
     onValue: (value: number) => void;
     toText?: (value: number) => string;
     parse?: (text: string) => number | null;
-    /** The key of the words for a text that is no number of this kind. */
+    /** The words for a text that is no number of this kind, when it is not a whole number that is asked for. */
     refusal?: string;
     error?: string;
     disabled?: boolean;
@@ -191,7 +191,11 @@ function NumberText({
     return (
         <FormField
             label={label}
-            error={isRefused ? t(refusal) : error}
+            error={
+                isRefused
+                    ? (refusal ?? t('admin_settings.error.whole_number'))
+                    : error
+            }
             disabled={disabled}
         >
             {(control) => (
@@ -731,7 +735,7 @@ function ValueEditor(props: SettingEditorProps) {
                     onValue={onChange}
                     toText={bpToPercent}
                     parse={parsePercent}
-                    refusal="admin_settings.error.percent"
+                    refusal={t('admin_settings.error.percent')}
                     inputMode="decimal"
                     error={error}
                     disabled={disabled}

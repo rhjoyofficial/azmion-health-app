@@ -22,12 +22,26 @@ export function LostLine({
         return null;
     }
 
-    const words = `booking_steps.${lost === 'line' ? 'lost' : 'failed'}`;
+    const isLine = lost === 'line';
 
     return (
-        <Alert tone="danger" announce title={t(`${words}.title`)}>
+        <Alert
+            tone="danger"
+            announce
+            title={t(
+                isLine
+                    ? 'booking_steps.lost.title'
+                    : 'booking_steps.failed.title',
+            )}
+        >
             <div className="flex flex-col items-start gap-3">
-                <p>{t(`${words}.${what}`)}</p>
+                <p>
+                    {t(
+                        isLine
+                            ? `booking_steps.lost.${what}`
+                            : `booking_steps.failed.${what}`,
+                    )}
+                </p>
                 {children}
             </div>
         </Alert>
