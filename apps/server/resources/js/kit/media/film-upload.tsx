@@ -38,6 +38,8 @@ export type FilmUploadProps = {
     promises?: FilmPromises;
     /** Only with `promises`: the server wants them anew. Empty the ticks and load the page again, for the words of today. */
     onPromisesNeeded?: () => void;
+    /** True while a film is on its way, and until the page knows of the whole one. */
+    onSending?: (isSending: boolean) => void;
     /** The server has the whole film: visit the page again. */
     onWhole: () => void;
 };
@@ -54,6 +56,7 @@ export function FilmUpload({
     film,
     promises,
     onPromisesNeeded,
+    onSending,
     onWhole,
 }: FilmUploadProps) {
     const { t, digits } = useI18n();
@@ -71,6 +74,13 @@ export function FilmUpload({
         setNow(next);
     };
 
+    const isSending = isRunning || shown.kind === 'whole';
+
+    useEffect(() => {
+        onSending?.(isSending);
+
+        return () => onSending?.(false);
+    }, [isSending, onSending]);
     useEffect(() => () => running.current?.abort(), []);
     useKeepOpen(isRunning);
 

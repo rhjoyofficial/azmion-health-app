@@ -80,6 +80,7 @@ final class ReviewPage
         $isSelf = $this->identity->isSelf($staff, $doctor->id);
         $rounds = $video->reviews()->orderByDesc('decided_at')->orderByDesc('id')->get()->all();
         $names = $isSelf ? [] : $this->names->of([$video->unpublished_by, ...array_column($rounds, 'reviewer_id')]);
+        $stopped = KnownFilm::stopped($video);
         $promisedAt = $video->statements()->where('source_file_id', $video->source_file_id)->orderByDesc('accepted_at')->first()?->accepted_at;
 
         return [
@@ -102,8 +103,9 @@ final class ReviewPage
                 'reason' => (string) $video->unpublish_reason,
                 'at' => $video->unpublished_at?->toIso8601ZuluString(),
             ] : null,
-            'isKnownFilm' => KnownFilm::is($video),
-            'isClosedFilm' => KnownFilm::isClosed($video),
+            // In other videos. What was done to this very one stands in `takenOffBefore` and in the rounds.
+            'isKnownFilm' => $stopped !== [],
+            'isClosedFilm' => in_array('person_shown', array_column($stopped, 'what'), true),
             'stillLive' => array_map(LibraryPages::other(...), KnownFilm::stillLive($video)),
             'rounds' => LibraryPages::rounds($rounds, $names),
             'checks' => array_map(fn (string $key): array => ['key' => $key, 'text' => Words::get("videos_common.check.{$key}")], ReviewChecks::KEYS),

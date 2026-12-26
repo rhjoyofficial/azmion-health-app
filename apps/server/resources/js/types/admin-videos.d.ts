@@ -100,7 +100,7 @@ export type LibraryVideoPageProps = {
     publisher: VideoPublisher;
     /** Null: the doctor has not sent it (decision 32). */
     text: VideoText | null;
-    /** To choose from while `actions.save` is there; else empty. */
+    /** To choose from while `actions.save` is there; else only the one it has, and none when `text` is null. */
     topics: VideoTopicChoice[];
     /** Of a video that was not sent: `placeInQueue` and `uploaded` are null. */
     film: FilmStatus;

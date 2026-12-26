@@ -4,6 +4,7 @@
 // Every write keeps the page as it is, so a film that is on its way goes on while the words are saved.
 import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
+import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Button } from '@/kit/actions/button';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
@@ -35,6 +36,7 @@ export default function EditVideo(page: MyVideoPageProps) {
     const { t } = useI18n();
     const { actions, film, state, version } = page;
     const form = useVideoText(version, page.text);
+    const [isSending, setSending] = useState(false);
 
     return (
         <AuthWorkArea
@@ -52,7 +54,7 @@ export default function EditVideo(page: MyVideoPageProps) {
                     {t('console_videos.back')}
                 </Link>
                 <StaleVideo />
-                <Standing page={page} />
+                <Standing page={page} isSending={isSending} />
                 <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_24rem]">
                     <div className="flex min-w-0 flex-col gap-5">
                         <FilmCard
@@ -60,6 +62,7 @@ export default function EditVideo(page: MyVideoPageProps) {
                             limits={page.limits}
                             version={version}
                             upload={actions.upload}
+                            onSending={setSending}
                             anotherUrl={actions.anotherFilm}
                         />
                         <VideoTextCard
@@ -116,7 +119,14 @@ export default function EditVideo(page: MyVideoPageProps) {
 }
 
 /** The top of the page: the state in words, what comes next, and what somebody wrote about it. */
-function Standing({ page }: { page: MyVideoPageProps }) {
+function Standing({
+    page,
+    isSending,
+}: {
+    page: MyVideoPageProps;
+    /** The upload field below has a film on its way; the server knows it only when it is whole. */
+    isSending: boolean;
+}) {
     const { t } = useI18n();
     const format = useFormat();
     const { state, sentBack, takenOff, personShown } = page;
@@ -132,9 +142,11 @@ function Standing({ page }: { page: MyVideoPageProps }) {
             ? 'videos_common.problem.film_gone'
             : isPaused
               ? 'videos_common.problem.doctor_suspended'
-              : page.film.waitsForStaff
-                ? 'console_videos.next.failed_ours'
-                : `console_videos.next.${state}`,
+              : isSending
+                ? 'console_videos.next.sending'
+                : page.film.waitsForStaff
+                  ? 'console_videos.next.failed_ours'
+                  : `console_videos.next.${state}`,
     );
     const dates = [
         state === 'published' && page.publishedAt !== null

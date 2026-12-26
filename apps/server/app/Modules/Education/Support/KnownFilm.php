@@ -75,15 +75,9 @@ final class KnownFilm
         return $video->source_file_id !== null && DB::scalar('SELECT health_video_film_is_closed(?::uuid, ?::uuid)', [$video->id, $video->source_file_id]) === true;
     }
 
-    /** The same question for a page: it holds nobody up. */
-    public static function isClosed(HealthVideo $video): bool
-    {
-        return in_array('person_shown', array_column(self::stopped($video), 'what'), true);
-    }
-
     /**
-     * What staff did with the very same film in other videos, the hardest first. The page of a company video shows it, and the audit
-     * of its publishing names the first one.
+     * What staff did with the very same film in other videos, the hardest first. The page of a company video and the approval show it,
+     * and the audit of a publishing names the first one. It holds nobody up; the Action that publishes asks isClosedNow().
      *
      * @return list<array{what: string, video: HealthVideo}>
      */

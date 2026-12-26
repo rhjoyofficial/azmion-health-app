@@ -31,6 +31,7 @@ export function FilmCard({
     anotherUrl,
     onNextFilm,
     onPromisesNeeded,
+    onSending,
     children,
 }: {
     film: FilmStatus;
@@ -46,6 +47,7 @@ export function FilmCard({
     onNextFilm?: () => void;
     /** The server takes the film only with new promises. The page is loaded again by itself, with the words of today. */
     onPromisesNeeded?: () => void;
+    onSending?: FilmUploadProps['onSending'];
     /** Above the upload field: what has to be said or ticked first. */
     children?: ReactNode;
 }) {
@@ -88,6 +90,7 @@ export function FilmCard({
                         limits={limits}
                         film={film}
                         promises={promises}
+                        onSending={onSending}
                         onPromisesNeeded={() => {
                             setKnown(true);
                             onPromisesNeeded?.();

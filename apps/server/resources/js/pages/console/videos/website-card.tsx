@@ -162,7 +162,7 @@ export function WebsiteCard({
                     t('videos_common.form.saved')
                 ) : null}
             </p>
-            {website.needsCaptions ? (
+            {shown && website.needsCaptions ? (
                 <Alert
                     tone="info"
                     title={t('console_videos.website_captions')}

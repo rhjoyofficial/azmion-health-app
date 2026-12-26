@@ -99,7 +99,11 @@ final class LibraryPages
             'version' => ETag::forModel($video),
             'publisher' => VideoPublishers::line($video, $this->publishers->doctors([$video])),
             'text' => $isOpen ? MyVideoPages::text($video) : null,
-            'topics' => $this->mayChange($video, $staff) ? VideoTopics::choices($video->topic_id) : [],
+            'topics' => match (true) {
+                $this->mayChange($video, $staff) => VideoTopics::choices($video->topic_id),
+                $isOpen => [['id' => $video->topic_id, 'name' => VideoTopics::name($video->topic)]],
+                default => [],
+            },
             'film' => $this->film->status($video, $isOpen),
             'failedBecauseForStaff' => $this->film->failedForStaff($video),
             'stuck' => $this->film->stuck([$video])[$video->id] ?? null,
