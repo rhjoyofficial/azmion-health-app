@@ -16,7 +16,11 @@ export function useFocusOnNews(
             news !== null &&
             (active === null ||
                 active === document.body ||
-                active.matches(':disabled'))
+                active.matches(':disabled') ||
+                // The line that said "on its way" is empty and hidden now, and the browser notices it later.
+                (active.checkVisibility as undefined | (() => boolean))?.call(
+                    active,
+                ) === false)
         ) {
             box.current?.scrollIntoView?.({ block: 'nearest' });
             box.current?.focus({ preventScroll: true });
