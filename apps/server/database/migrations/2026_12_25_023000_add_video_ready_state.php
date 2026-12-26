@@ -276,11 +276,18 @@ return new class extends Migration
             DO $$
             DECLARE
                 without_film text;
+                marked text;
             BEGIN
                 SELECT string_agg(id::text, ', ' ORDER BY id) INTO without_film FROM health_videos WHERE source_file_id IS NULL;
                 IF without_film IS NOT NULL THEN
                     RAISE EXCEPTION '% health video(s) without a film stand in the way: %',
                         (SELECT count(*) FROM health_videos WHERE source_file_id IS NULL), without_film;
+                END IF;
+                -- The old table knows no such mark: its doctor could watch and publish the film again.
+                SELECT string_agg(id::text, ', ' ORDER BY id) INTO marked FROM health_videos WHERE person_shown_at IS NOT NULL AND files_removed_at IS NULL;
+                IF marked IS NOT NULL THEN
+                    RAISE EXCEPTION '% health video(s) that show a person who may not be shown still have their files: %. Let RemoveShownFilmsJob delete the files first (it waits while a legal hold stands on the uploader), then go back.',
+                        (SELECT count(*) FROM health_videos WHERE person_shown_at IS NOT NULL AND files_removed_at IS NULL), marked;
                 END IF;
             END;
             $$;
