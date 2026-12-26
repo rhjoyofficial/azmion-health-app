@@ -54,8 +54,8 @@ describe.each(combinations)(
                 { theme, locale },
             );
         };
-        const choose = (...troubles: Trouble[]) => {
-            server.next('PUT 1', ...troubles);
+        const choose = (piece: number, ...troubles: Trouble[]) => {
+            server.next(`PUT ${piece}`, ...troubles);
             fireEvent.change(
                 document.querySelector('input[type="file"]') as Element,
                 { target: { files: [filmFile('a', 2500, LONG)] } },
@@ -70,7 +70,7 @@ describe.each(combinations)(
             expectFits(320);
             await expectNoAxeViolationsAll();
 
-            choose(...Array<Trouble>(20).fill('dead'));
+            choose(2, ...Array<Trouble>(20).fill('dead'));
             await screen.findByText(w(locale, 'videos_common.upload.no_line'));
             expectFits(320);
             await expectNoAxeViolationsAll();
@@ -98,7 +98,7 @@ describe.each(combinations)(
                     }),
                 ).toHaveFocus(),
             );
-            choose('sign-in');
+            choose(1, 'sign-in');
             await screen.findByText(
                 w(locale, 'videos_common.upload.signed_out'),
             );
