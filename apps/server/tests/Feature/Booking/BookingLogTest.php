@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Http\ETag;
 use App\Core\Notify\Models\Notification;
+use App\Core\Queues\QueueName;
 use App\Core\RuleSets\RuleSetKind;
 use App\Modules\Booking\Events\BookingCancelled;
 use App\Modules\Booking\Events\BookingConfirmed;
@@ -21,6 +22,7 @@ use Illuminate\Testing\TestResponse;
 use Tests\Support\ApplyFixtures;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
+use Tests\Support\FailedJobFixtures;
 use Tests\Support\FlowsFixtures;
 use Tests\Support\IntakeFixtures;
 use Tests\Support\MyBookingFixtures;
@@ -173,23 +175,32 @@ describe('when a save fails in the middle', function (): void {
         }, 'the family asked'],
     ]);
 
-    it('keeps in the table of failed jobs no more than ids and states', function (): void {
+    it('keeps no more than ids and states of a job that fails: in the table, in Valkey where Horizon looks, in the log', function (): void {
         IntakeFixtures::save($this->user, $this->paid, ['problem' => 'Zqxfever since Friday'])->assertSessionHasNoErrors();
-        config(['queue.default' => 'database']);
+        DB::table('bookings')->where('id', $this->paid->id)->update(['cancel_reason' => 'Zqxoffice: the family asked us by phone.']);
         // A held time that no booking names: the clean-up frees it, outside the catch around each booking.
         CalendarFixtures::hold($this->slot);
         DB::table('slots')->where('id', $this->slot)->update(['hold_expires_at' => now()->subMinutes(6)]);
-        dispatch(new ReleaseUnpaidBookingsJob);
-        dispatch(new TellPatientsDoctorIsOutJob);
-        $log = wp12a_log_of(function (): void {
-            wp12a_full('slots');
-            $this->artisan('queue:work', ['connection' => 'database', '--stop-when-empty' => true, '--tries' => 1, '--queue' => DB::table('jobs')->pluck('queue')->unique()->implode(',')]);
-        });
-        $failed = DB::table('failed_jobs')->pluck('exception')->implode("\n").DB::table('failed_jobs')->pluck('payload')->implode("\n");
+        FailedJobFixtures::boot();
+        try {
+            dispatch(new ReleaseUnpaidBookingsJob);
+            dispatch(new TellPatientsDoctorIsOutJob);
+            $traces = FailedJobFixtures::traces(function (): void {
+                wp12a_full('slots');
+                wp12a_full('bookings');
+                FailedJobFixtures::work(implode(',', array_column(QueueName::cases(), 'value')));
+                // The office's words stand in the row, and this job fails while it writes that row.
+                FailedJobFixtures::push(fn () => DB::transaction(fn () => DB::table('bookings')->where('id', $this->paid->id)->update(['updated_at' => now()])));
+            });
+        } finally {
+            FailedJobFixtures::forget();
+        }
 
-        expect(DB::table('failed_jobs')->count())->toBeGreaterThan(0)
-            ->and($failed)->toContain('SQLSTATE')->not->toContain('Zqx')->not->toContain('Failing row')->not->toContain($this->person->id)
-            ->and($log)->toContain('SQLSTATE')->not->toContain('Zqx')->not->toContain('Failing row')
-            ->and(wp12a_tables_with('Zqx'))->toBe([]);
+        expect(DB::table('failed_jobs')->count())->toBe(2);
+        foreach ($traces as $text) {
+            expect($text)->toContain('SQLSTATE[23514]', 'ReleaseUnpaidBookingsJob', '"bookings"')
+                ->not->toContain('Zqx')->not->toContain('the family')->not->toContain('Failing row')->not->toContain($this->person->id);
+        }
+        expect(wp12a_tables_with('Zqx'))->toBe(['bookings']);
     });
 });
