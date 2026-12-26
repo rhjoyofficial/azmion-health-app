@@ -52,13 +52,13 @@ export function forgetHistoryWhenTheSessionIsOver(): void {
     });
 }
 
-/** For every fetch() of our own that asks the server for something of a person. */
-export function noteAnswer(response: Response): void {
+/** For every fetch() of our own that asks the server for something of a person. True when the answer says that the session is over. */
+export function noteAnswer(response: Response): boolean {
     const { pathname } = new URL(response.url || '/', window.location.origin);
 
     // The routes of the phone app know only tokens: their 401 says nothing about the session of the browser.
     if (pathname.startsWith('/api/')) {
-        return;
+        return false;
     }
 
     // fetch() follows the way to the sign-in page by itself, and what comes back is a 200.
@@ -67,5 +67,23 @@ export function noteAnswer(response: Response): void {
         (response.redirected && SIGN_IN_ADDRESS.test(pathname))
     ) {
         router.clearHistory();
+
+        return true;
     }
+
+    return false;
+}
+
+/**
+ * For a fetch() with `redirect: 'manual'`: the browser says that the address sends on, and hides where to. Only for an address
+ * that sends on for no other reason than the end of the login. True when it did.
+ */
+export function noteRedirect(response: Response): boolean {
+    if (response.type !== 'opaqueredirect') {
+        return false;
+    }
+
+    router.clearHistory();
+
+    return true;
 }

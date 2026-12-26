@@ -46,6 +46,15 @@ function firstMessages(errors: unknown): Record<string, string> {
     );
 }
 
+/** A failure without a word of the server: the caller shows its own. */
+const refusal = (status: number): JsonFailure => ({
+    ok: false,
+    status,
+    errors: {},
+    code: null,
+    message: null,
+});
+
 /** One JSON call. A body that is FormData goes as multipart (uploads), anything else as JSON. */
 export async function requestJson<T>(
     url: string,
@@ -93,17 +102,32 @@ export async function requestJson<T>(
             signal,
         });
     } catch {
-        return { ok: false, status: 0, errors: {}, code: null, message: null };
+        return refusal(0);
     }
 
-    noteAnswer(response);
+    // fetch() went on to the sign-in page: a 200, but no answer to what was asked.
+    if (noteAnswer(response) && response.ok) {
+        return refusal(401);
+    }
+
+    let text: string;
+
+    try {
+        text = await response.text();
+    } catch {
+        // The line died in the middle of the answer.
+        return refusal(response.ok ? 0 : response.status);
+    }
 
     let json: unknown = null;
 
     try {
-        json = await response.json();
+        json = text === '' ? null : JSON.parse(text);
     } catch {
-        json = null;
+        // A page instead of data is no success, whatever its status says.
+        if (response.ok) {
+            return refusal(response.status);
+        }
     }
 
     if (response.ok) {
