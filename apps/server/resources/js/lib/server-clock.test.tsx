@@ -32,6 +32,38 @@ it.each([
     expect(result.current().toISOString()).toBe('2026-12-24T06:01:30.000Z');
 });
 
+// The other way round than lib/time-gone.ts: when in doubt a share ends too early, never too late.
+it('does not follow a clock that is moved while the page is open', () => {
+    vi.setSystemTime(Date.parse(NOON));
+    const { result } = renderHook(() => useServerClock(NOON));
+    vi.setSystemTime(Date.parse(NOON) + DAY);
+    vi.advanceTimersByTime(60_000);
+    expect(result.current().toISOString()).toBe('2026-12-24T06:01:00.000Z');
+
+    vi.setSystemTime(Date.parse(NOON) - DAY);
+    vi.advanceTimersByTime(60_000);
+    expect(result.current().toISOString()).toBe('2026-12-24T06:02:00.000Z');
+});
+
+// Its steady clock can have stood still meanwhile.
+it('asks the server for its time when somebody sees the page again', () => {
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    const { unmount } = renderHook(() => useServerClock(NOON));
+    const turn = () => document.dispatchEvent(new Event('visibilitychange'));
+
+    act(turn);
+    expect(reload).not.toHaveBeenCalled();
+    hidden.mockReturnValue(false);
+    act(turn);
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(reload.mock.lastCall?.[0]).toMatchObject({ only: ['now'] });
+
+    unmount();
+    act(turn);
+    expect(reload).toHaveBeenCalledTimes(1);
+    hidden.mockRestore();
+});
+
 it('begins again with every new time of the server', () => {
     const { result, rerender } = renderHook(({ now }) => useServerClock(now), {
         initialProps: { now: NOON },

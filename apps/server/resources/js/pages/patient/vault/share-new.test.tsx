@@ -21,6 +21,8 @@ import VaultShareNew from './share-new';
 /* oxlint-disable typescript/unbound-method */
 const get = vi.mocked(router.get);
 const post = vi.mocked(router.post);
+// oxlint-disable-next-line typescript/unbound-method
+const reload = vi.mocked(router.reload);
 /* oxlint-enable typescript/unbound-method */
 const states = vaultPageStates['patient/vault/share-new'];
 const full = states.full.props;
@@ -373,6 +375,84 @@ describe('the share form', () => {
             expect(post.mock.lastCall?.[1]).toMatchObject({
                 ends_at: sentEnd,
             });
+        });
+    });
+
+    // The day fitted when the form was opened, and does not when it is sent.
+    it('puts the refusal of an end beside its field', async () => {
+        const { rerender } = renderKit(<VaultShareNew {...full} />);
+        await chooseDoctor();
+        await userEvent.click(
+            screen.getByRole('radio', { name: 'Choose the last day' }),
+        );
+        await userEvent.type(screen.getByLabelText(/Last day/), '24/12/2026');
+        await next();
+        await userEvent.click(
+            screen.getByRole('button', { name: 'Yes, share' }),
+        );
+        signedIn(
+            { errors: { ends_at: 'This end is too soon.' } },
+            `${vault}/shares/new`,
+        );
+        rerender(<VaultShareNew {...full} />);
+        act(() => {
+            const { onError, onFinish } = post.mock.lastCall![2] as unknown as {
+                onError: (errors: object) => void;
+                onFinish: () => void;
+            };
+            onError({ ends_at: 'This end is too soon.' });
+            onFinish();
+        });
+
+        expect(screen.getByLabelText(/Last day/)).toHaveAccessibleDescription(
+            /This end is too soon\./,
+        );
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
+
+    describe('while the form is open', () => {
+        const share24Hours = async () => {
+            await userEvent.click(
+                screen.getByRole('radio', { name: '24 hours' }),
+            );
+            await next();
+            await userEvent.click(
+                screen.getByRole('button', { name: 'Yes, share' }),
+            );
+
+            return (post.mock.lastCall?.[1] as { ends_at: string }).ends_at;
+        };
+
+        it('a clock that is moved forward gives no later end', async () => {
+            renderKit(<VaultShareNew {...full} />);
+            await chooseDoctor();
+            vi.setSystemTime(new Date('2026-12-25T06:00:00Z'));
+
+            expect(await share24Hours()).toBe('2026-12-25T06:00:00.000Z');
+        });
+
+        // The clocks a page can count with may stand still in sleep, so the server is asked when the page is seen again.
+        it('a sleep of two hours is made good by a new time of the server', async () => {
+            const { rerender } = renderKit(<VaultShareNew {...full} />);
+            await chooseDoctor();
+            vi.setSystemTime(new Date('2026-12-24T08:00:00Z'));
+            act(() => {
+                document.dispatchEvent(new Event('visibilitychange'));
+            });
+            expect(reload.mock.lastCall?.[0]).toMatchObject({ only: ['now'] });
+            rerender(
+                <VaultShareNew {...full} now="2026-12-24T08:00:00+00:00" />,
+            );
+
+            expect(await share24Hours()).toBe('2026-12-25T08:00:00.000Z');
+        });
+
+        it('a sleep whose new time has not come yet gives an earlier end, never a later one', async () => {
+            renderKit(<VaultShareNew {...full} />);
+            await chooseDoctor();
+            vi.setSystemTime(new Date('2026-12-24T08:00:00Z'));
+
+            expect(await share24Hours()).toBe('2026-12-25T06:00:00.000Z');
         });
     });
 
