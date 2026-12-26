@@ -1,7 +1,7 @@
 # Plan: WP-16 Calls (video and sound, recording, replay, quality review)
 
 - Change id: 0001-health-app-build, WP-16 (reads build-readiness.md line 106; requirements.md FR-CALL-01 to 12, FR-ACC-04, 05, 07, 18, FR-DOC-07, FR-ADM-05, BR-06, BR-07, DR-05, DR-07, DR-08, DR-23, CR-07, CR-10, NFR-04; spec/01 to 06 and 08; plan-WP-12.md; plan-WP-23.md)
-- Status: reviews R1 and R2 folded on 24 Dec 2026 (tables at the end). The lead has read the changed lines on 25 Dec. **Waits for Joy: three questions.** No code.
+- Status: **ACCEPTED 26 Dec 2026** (Joy, 26 Dec 2026, on "default, accept plan 13, 14, 15, 16 and 17": "default, make sure in future scaleable and changeable"). What follows is the state before that word. reviews R1 and R2 folded on 24 Dec 2026 (tables at the end). The lead has read the changed lines on 25 Dec. **Waits for Joy: three questions.** No code.
 - Code read: branch `plan/wp-12` at 3a18d406, paths under `apps/server`; the playing in pieces (`playLink`, `play`) on `wp/12-r4-join`. WP-12 is a plan today, not code: what this plan takes from it stands in "Interfaces".
 - Measured on 24 Dec 2026 with LiveKit 1.14.1 and Egress 1.16.0 in containers of our own, with made-up pictures (see "Measured").
 - Branch for the build: `wp/16-calls`, after WP-12 is on `main`.
@@ -746,8 +746,9 @@ Three questions. Each has a recommended answer. If you agree with all three, "de
 - [x] The same reviewer has read the changed places (R2); findings folded
 - [x] The lead has read the lines changed after R2 (25 Dec 2026)
 - [x] The lead: CR-16-01 to CR-16-06; WP-23a builds the locked container (32)
-- [ ] Joy: questions 1 to 3
-- [ ] Joy: "accept plan"
+- [x] Joy: questions 1 to 3 as recommended (26 Dec 2026); "Told to you" stands
+- [x] Joy: "accept plan" (Joy, 26 Dec 2026, on "default, accept plan 13, 14, 15, 16 and 17": "default, make sure in future scaleable and changeable")
+- [ ] Joy's condition: it must scale and stay changeable. A fresh reader checks the plan for it before the build; what has to change is folded in, and only a change of an answer goes back to Joy
 - [ ] WP-12 on `main`
 - [ ] Step 0: two real phones, answers in `verify-WP-16.md`
 
