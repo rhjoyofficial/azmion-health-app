@@ -22,6 +22,7 @@ use Illuminate\Support\Str;
 use Tests\Support\ActingFor;
 use Tests\Support\ContentFixtures;
 use Tests\Support\PeopleFixtures;
+use Tests\Support\SettingsFixtures;
 use Tests\Support\ShareFixtures;
 use Tests\Support\VaultFixtures;
 
@@ -212,6 +213,20 @@ it('ends a stopped share on the next request, also for a picture that is already
     $open($picture)->assertNotFound();
     $open($page)->assertNotFound();
 })->with(['console', 'doctor app']);
+
+it('tells the open page of the doctor how long the share still lasts, also with fresh links', function (): void {
+    ShareFixtures::share($this->user, $this->person, [$this->item->id], $this->doctorId, ['hours' => 24])->assertStatus(303);
+    $page = "/console/shared-records/{$this->person->id}/items/{$this->item->id}";
+    expect(ShareFixtures::consoleProps($this->doctor, $page)['secondsLeft'])->toBe(24 * 3600);
+
+    $this->clock->advance('PT23H59M');
+    expect(ShareFixtures::consoleProps($this->doctor, $page)['secondsLeft'])->toBe(60);
+    $links = $this->get($page, SettingsFixtures::inertia() + ['X-Inertia-Partial-Component' => 'console/shared-records/item', 'X-Inertia-Partial-Data' => 'pages'])->assertOk()->json('props');
+    expect($links)->toHaveKeys(['pages', 'secondsLeft'])->and($links['secondsLeft'])->toBe(60);
+
+    $this->clock->advance('PT60S');
+    ShareFixtures::console($this->doctor, $page)->assertNotFound();
+});
 
 it('stops every paper of one doctor at once, and no other share', function (): void {
     [, $otherDoctor] = VaultFixtures::doctor();

@@ -169,6 +169,74 @@ describe('a shared paper', () => {
     });
 });
 
+describe('the known end of the share', () => {
+    const nearly = { ...props, secondsLeft: 90 };
+
+    it('asks the server at that moment, and takes the paper away at a no', () => {
+        vi.useFakeTimers();
+        renderKit(<SharedItem {...nearly} />);
+        later(89_000);
+        expect(reload).not.toHaveBeenCalled();
+        later(1_000);
+        expect(reload).toHaveBeenCalledTimes(1);
+        expect(asked().headers).toEqual({ 'X-Dorodi-Poll': '1' });
+        answer(404);
+
+        expect(screen.queryByRole('img')).not.toBeInTheDocument();
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            'You can no longer open this',
+        );
+    });
+
+    it.each(['offline', 500] as const)(
+        'takes the paper away also when no answer comes: %s',
+        (how) => {
+            vi.useFakeTimers();
+            renderKit(<SharedItem {...nearly} />);
+            later(90_000);
+            answer(how);
+
+            expect(screen.queryByRole('img')).not.toBeInTheDocument();
+            expect(screen.getByRole('alert')).toHaveTextContent(
+                'You can no longer open this',
+            );
+        },
+    );
+
+    it('stays open when the patient has given a later end', () => {
+        vi.useFakeTimers();
+        const { rerender } = renderKit(<SharedItem {...nearly} />);
+        later(90_000);
+        answer('yes');
+        rerender(
+            <SharedItem {...nearly} secondsLeft={3600} pages={freshPages()} />,
+        );
+        later(60_000);
+
+        expect(pictures()).toHaveLength(3);
+        expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks in a tab nobody looks at too', () => {
+        vi.useFakeTimers();
+        renderKit(<SharedItem {...nearly} />);
+        showTab(false);
+        later(90_000);
+
+        expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('waits for an end that is further away than a timer can count', () => {
+        vi.useFakeTimers();
+        renderKit(<SharedItem {...props} secondsLeft={30 * 24 * 3600} />);
+        showTab(false);
+        later(60 * MINUTE);
+
+        expect(reload).not.toHaveBeenCalled();
+        expect(pictures()).toHaveLength(3);
+    });
+});
+
 describe('the links of a shared paper', () => {
     it('asks for new ones a minute before they end, and that is no activity', () => {
         vi.useFakeTimers();
