@@ -298,8 +298,7 @@ Pictures of the pages, beside the drawings, with the usability checklist: `evide
 | The native read of the Bangla words (the list is in `parts/verify-W10-E1.md`) | the owner or a Bangla reader |
 | The owner's eye on the last pictures (`evidence/wp-10/screens/`), the two video pages above all | the owner |
 | **A hard upper limit for NFR-03 on GitHub.** There over 3,000 ms is a warning for now, not a failure (section 10, "Where NFR-03 is judged"). After the first two rounds on GitHub the limit is set from their numbers | the lead, after two rounds |
-| The PHP tests and the page tests on the final head: the 2,993 and 865 of section 10 are from before e23069cd | GitHub, on the final head |
-| **NFR-03 with a margin, and all eleven journeys in one go.** On a quiet PC on 26 Dec `/bn` needed 2,947 ms and `/bn/doctors` 3,056 ms: over the ceiling, the run is red (section 10). The pages have to get faster, target 2,500 ms | work in hand |
+| All PHP tests and all page tests on the final head. On 27384d76 the parts that the last changes can touch ran (section 12, "The last round"); the whole 2,993 and 865 of section 10 are from before e23069cd | GitHub, on the final head |
 | The full gate `scripts/check.ps1` on the final commit, and CI on it (with the WebP test of `CmsImageVariantTest` there) | the lead |
 | The fresh verifier rounds against the plan | the lead |
 
@@ -307,6 +306,7 @@ Closed since 24 Dec:
 
 | What was open | Closed by |
 |---|---|
+| NFR-03 with a margin, and all eleven journeys in one go | 26 Dec, quiet PC, 27384d76: 11 of 11. `/bn` 2,719 ms, `/bn/doctors` 2,672 ms, each of the ten measurements under 3,000 (section 12). The aim of 2,500 ms, which was our own and not the requirement, is not reached |
 | The speed of the doctor list on the real directory, 200 runs, p95 against 50 ms (decision 27) | measured with the doctors package, two runs on a quiet PC: at 1,000 listed doctors the first page 19.4 and 18.9 ms, all orders 21 ms or less; at 20,000 listed 128 to 220 ms, over the limit, with the next step named (`verify-WP-11.md`, "The one table") |
 | The privacy review of the two contracts | both CLEAR, section 11 |
 | The screenshot rounds, `screens.md`, the usability checklist | `evidence/wp-10/screens.md`: six findings, one of them repaired |
@@ -342,6 +342,8 @@ Closed since 24 Dec:
 A second run, this time with the build the starter makes itself, ended the same way (output `ps2`): `8 of 11 passed`, NFR-03 12,291 and 8,839 ms on a PC still fuller. These two numbers say nothing about the pages, and they do not prove NFR-03 on the final branch either.
 
 **A third run, on the quiet PC, 26 Dec 09:05** (output `quiet`, started by the lead): 8 journeys passed, then NFR-03 was red: `/bn` 2,947 ms (2,745 to 3,016), `/bn/doctors` 3,056 ms (2,714 to 3,467). The two journeys behind it did not run, because the script stopped at the first red one. Since then it goes on: a broken journey stops there, all the others run and are reported, and the exit code is 1 as before. Shown with a server that does not answer: 11 of 11 `FAILED`, exit 1 (`goon`). A foreign host is now charged to the journey that asked it, not to those behind it.
+
+**A fourth run, on the quiet PC after the pages were made faster, 26 Dec 11:56, on 27384d76** (output `ps4`, started by the lead, PC 4 to 27 % in use): `Site journeys: 11 of 11 passed`. NFR-03: `/bn` 2,719 ms (2,637 to 2,805), `/bn/doctors` 2,672 ms (2,617 to 2,858). What was changed is in section 12.
 
 **The starter of CI, `scripts/ci-site-journeys.sh`**: `ci.yml` calls it as the last step of the job "server". It ran on GitHub on 24 Dec for 050f12ef (run 51542321304): `Site journeys: 2 of 2 passed`, 54 s for the step, 24 minutes for the job of 40 allowed. So the missing database, the sample, the keys, the test buckets and Google Chrome are proven there. The nine page journeys came after that run and are new to GitHub; only NFR-03 depends on the speed of the machine.
 
@@ -395,7 +397,7 @@ The run on the quiet PC had no margin (`/bn` 2,947 ms, `/bn/doctors` 3,056 ms), 
 
 So the database was not the cost, the words were. `WordFiles` (669d16a5) reads a word file when a text of it is asked for. Nothing is kept between two requests, so nothing has to be cleared, and no data of doctors is cached. It serves the whole app, not only the website.
 
-It changes the translator for everything, so more than the website was run on it: `tests/Feature/Ui` 110 passed (the 10,532 texts of both languages one by one, the language switched again and again in one process), the notices, mails and SMS (`tr-notify`, `tr-accounts`) exit 0 and 174 passed, `tests/Architecture` 90, the website 730, the CMS 424.
+It changes the translator for everything, so more than the website was run on it: `tests/Feature/Ui` 110 passed (the 10,532 texts of both languages one by one, the language switched again and again in one process), the notices, mails and SMS (`tr-notify`, `tr-accounts`) 330 and 174 passed, `tests/Architecture` 90, the website 730, the CMS 424.
 
 **2. The stylesheet.** `css/site.css` (8c258123) is `app.css` with the utilities of the website's own files only: 74,678 bytes in place of 128,796, packed about 8 kB less (home 472,002 in place of 479,807 for the whole page).
 
@@ -412,6 +414,39 @@ Before and after, always in one round on two servers side by side, in turn (`pac
 | Until the menu is open, `/bn` | 4,050 | 3,560 | 3,909 | 3,480 |
 | Until the menu is open, `/bn/doctors` | 5,106 (one slow outlier) | 3,210 | 3,786 | 3,329 |
 | PC in use | 75 % | | 79 % | |
+
+**The result on a quiet PC**, the official starter, five first visits, the middle value (26 Dec, `quiet` 09:05 and `ps4` 11:56):
+
+| Until the menu is open, ms | Before | After steps 1 and 2 (27384d76) |
+|---|---|---|
+| `/bn` | 2,947 (2,745 to 3,016) | 2,719 (2,637 to 2,805) |
+| `/bn/doctors` | 3,056 (2,714 to 3,467) | 2,672 (2,617 to 2,858) |
+
+The ceiling of 3,000 ms holds in every single measurement. Our own aim of 2,500 ms is not reached.
+
+**Tried and left out:**
+
+- Drawing the lower parts of a page later (`content-visibility`): while they wait, a screen reader misses their headings (6 of 23 were in the accessibility tree of Chrome). Not worth it now that the ceiling holds.
+- One question to the database less on the home page: about 3 ms.
+- A lighter opening of the menu: the condition was 150 ms on both pages. Measured first was a menu that is not modal: no scroll lock, no focus trap, no dark layer, and the page behind it not hidden from a screen reader. That is more than may be taken away. The opening alone then took 145 in place of 270 ms on `/bn` and 152 in place of 350 on `/bn/doctors` (15 first openings each, PC 95 % in use, `open1`); in the whole measure no gain was seen (9 rounds, `menu1`). `/bn` stays under 150 ms even so, and a menu that keeps all of it would gain less, so the menu stays as it is.
+
+**The last round, on 27384d76** (26 Dec), the parts that steps 1 and 2 can touch:
+
+| What ran | Result | Output |
+|---|---|---|
+| PHP: `tests/Feature/Web`, all files in two halves | `677 passed (2902 assertions)`, exit 0; `680 passed (4884 assertions)`, exit 0 | `f-web1`, `f-web2` |
+| PHP: `tests/Feature/Ui`, with the messages of the form checks in both languages | `108 passed (1413 assertions)`, exit 0 | `f-ui` |
+| PHP: `Core/Notify`, the language and the errors of the API, mails and SMS | `333 passed (5065 assertions)`, exit 0 | `f-notify` |
+| PHP: the notices of the accounts | `174 passed (1424 assertions)`, exit 0 | `f-accounts` |
+| PHP: `tests/Feature/Admin`, the CMS files, then the three other files with CMS cases | `408 passed (2266 assertions)`, exit 0; `31 passed (161 assertions)`, exit 0 | `f-cms`, `f-cms2` |
+| PHP: `Doctors/Directory`, `Education`, `Core/Http`, `Core/Directory` | `516 passed (2107 assertions)`, exit 0 | `f-dir` |
+| PHP: `tests/Architecture` | `90 passed (1708 assertions)`, exit 0 | `f-arch` |
+| jsdom: pages of the website, `site`, `lib`, `hooks`, `app` | `36 passed` files, `365 passed` tests, exit 0 | `f-usite` |
+| jsdom: the kit parts of the website | 951 of 956 passed in 54 files, exit 1: two tests went over their limit of 5 s on the full PC, three more failed because the check of the first one was still running. The two files again, unchanged and with the same limit: `2 passed` files, `38 passed` tests, exit 0 | `f-ukit`, `f-ukit2` |
+| Chromium: page weight and site weight, with a production build of their own | `2 passed` files, `3 passed` tests, exit 0 | `f-weight` |
+| Chromium: pages of the website and `site` | `5 passed` files, `287 passed` tests, exit 0 | `f-bsite` |
+| Chromium: head, navigation, layouts, display, theme, actions, toasts, keyboard, sign-in, patient pages | `17 passed` files, `453 passed` tests, exit 0 | `f-bkit` |
+| Pint, Larastan, format, lint, types, the three spec checks | exit 0, each of them | `f-static` |
 
 **Conditions for the release server (WP-25).** The test server stays as it is: it is slower than a release server, and nothing in the repository sets up a release server yet. Three servers with the same page, before step 1, middle of 7 answers in ms on a PC in use (`srv`):
 
