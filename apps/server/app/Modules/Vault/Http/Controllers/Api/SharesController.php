@@ -35,7 +35,7 @@ final class SharesController
     public function store(ShareItemsRequest $request, ShareItemsWithDoctor $share): JsonResponse
     {
         $personId = BindPerson::person($request)->id;
-        $made = $share->handle(VaultPages::user($request), $personId, $request->itemIds(), $request->doctorId(), $request->end());
+        $made = $share->handle(VaultPages::user($request), $personId, $request->itemIds(), $request->doctorId(), $request->end())->shares;
 
         return self::answer(['data' => self::rows($made, ListShares::titles($personId, $made))], 201);
     }

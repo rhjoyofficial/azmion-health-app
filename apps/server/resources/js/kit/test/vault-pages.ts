@@ -280,8 +280,18 @@ const shareNew: VaultPageComponents['patient/vault/share-new'] = {
 /** The JSON answer of `searchUrl`: two doctors of one name. */
 export const doctorsFound: ShareableDoctors = {
     data: [
-        { id: 'd1', name: 'Dr. Anwar Hossain', bmdcNumber: 'SAMPLE-1001' },
-        { id: 'd2', name: 'Dr. Anwar Hossain', bmdcNumber: 'SAMPLE-1002' },
+        {
+            id: 'd1',
+            name: 'Dr. Anwar Hossain',
+            bmdcNumber: 'SAMPLE-1001',
+            readsUrl: `${vault}/shares/doctors/d1`,
+        },
+        {
+            id: 'd2',
+            name: 'Dr. Anwar Hossain',
+            bmdcNumber: 'SAMPLE-1002',
+            readsUrl: `${vault}/shares/doctors/d2`,
+        },
     ],
 };
 

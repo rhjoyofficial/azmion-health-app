@@ -22,3 +22,10 @@ Every page of the patient side sends `barName` (`Support/VaultPages::barName()`)
 ## The rights of the person (plan-WP-18 decisions 51 to 53)
 
 `DataRights/VaultSection` is the one section of the vault (`vault.items`): `VaultCopy` puts the papers with their files and the values into the copy of the data, and `erase()` empties what the person's side gave and keeps what a doctor or a lab made or rested a decision on. It deletes no file itself: `DeleteErasedFilesJob` does, and what that job leaves behind is finished by the purge (files of papers) and the sweep (files no paper names). `ItemTombstone::free()` is the one rule for which paper may be emptied; the purge and the erasure both ask it.
+
+## Shares with a doctor (plan-WP-18 decisions 39 to 41)
+
+- A share never shortens anything: a paper that this doctor can read until later keeps the later end. Only a stop ends it earlier.
+- So nobody may take the end that was asked for as the end that holds. `ShareItemsWithDoctor` gives back `SharedPapers`: the live share of every chosen paper with its real end, and `kept()`, the papers that kept a later one (compared to the minute, as the pages print it).
+- Web: before a share the page asks `readsUrl` of the chosen doctor (`SharesController::reads()`, behind the same guard as the form) and names the real ends in the question. After it, "My shares" says what the server did (`justShared`).
+- API: `POST .../shares` answers with the real `ends_at` of every chosen paper, also of one that kept its later end. An app shows these ends and not the one it sent. `GET .../shares` gives the same ends before a share.

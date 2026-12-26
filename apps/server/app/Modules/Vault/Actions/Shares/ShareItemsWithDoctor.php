@@ -7,6 +7,7 @@ namespace App\Modules\Vault\Actions\Shares;
 use App\Core\Settings\SettingsService;
 use App\Models\User;
 use App\Modules\Accounts\Support\DoctorShare;
+use App\Modules\Vault\Support\SharedPapers;
 use App\Modules\Vault\Support\VaultNotices;
 use App\Modules\Vault\Support\VaultProblem;
 use Illuminate\Support\Facades\DB;
@@ -23,11 +24,8 @@ final class ShareItemsWithDoctor
         private readonly VaultNotices $notices,
     ) {}
 
-    /**
-     * @param  list<string>  $itemIds
-     * @return list<DoctorShare> the live share of each of these papers with this doctor
-     */
-    public function handle(User $actor, string $personId, array $itemIds, string $doctorId, ShareEnd $end): array
+    /** @param  list<string>  $itemIds */
+    public function handle(User $actor, string $personId, array $itemIds, string $doctorId, ShareEnd $end): SharedPapers
     {
         $this->guard->authorize($actor, $personId);
         $this->guard->notInCooloff($actor);
@@ -38,7 +36,7 @@ final class ShareItemsWithDoctor
         }
         sort($ids); // the lock order
 
-        return DB::transaction(function () use ($actor, $personId, $ids, $doctorId, $end): array {
+        return DB::transaction(function () use ($actor, $personId, $ids, $doctorId, $end): SharedPapers {
             $this->guard->hold($actor, $personId);
             $doctor = $this->guard->doctor($actor, $doctorId, 'doctor_id');
             foreach ($ids as $itemId) {
@@ -60,8 +58,8 @@ final class ShareItemsWithDoctor
                 $this->notices->shareStarted($personId);
             }
 
-            return array_values(array_filter($moment->shares->live($personId),
-                fn (DoctorShare $share): bool => $share->doctorId === $doctor->id && in_array($share->itemId, $ids, true)));
+            return new SharedPapers(array_values(array_filter($moment->shares->live($personId),
+                fn (DoctorShare $share): bool => $share->doctorId === $doctor->id && in_array($share->itemId, $ids, true))), $until);
         }, 2);
     }
 }

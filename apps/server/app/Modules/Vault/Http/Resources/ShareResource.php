@@ -7,6 +7,7 @@ namespace App\Modules\Vault\Http\Resources;
 use App\Modules\Accounts\Support\DoctorShare;
 use App\Modules\Vault\Contracts\ShareableDoctor;
 use App\Modules\Vault\Models\VaultItem;
+use App\Modules\Vault\Support\SharedPapers;
 use Carbon\CarbonImmutable;
 
 /**
@@ -94,10 +95,36 @@ final class ShareResource
         ];
     }
 
-    /** @return array{id: string, name: string|null, bmdcNumber: string} a doctor who can be chosen */
-    public static function doctor(ShareableDoctor $doctor): array
+    /** @return array{id: string, name: string|null, bmdcNumber: string, readsUrl: string} a doctor who can be chosen */
+    public static function doctor(string $personId, ShareableDoctor $doctor): array
     {
-        return ['id' => $doctor->id, 'name' => self::doctorName($doctor->title, $doctor->name), 'bmdcNumber' => $doctor->bmdcNumber];
+        return [
+            'id' => $doctor->id, 'name' => self::doctorName($doctor->title, $doctor->name), 'bmdcNumber' => $doctor->bmdcNumber,
+            'readsUrl' => "/app/people/{$personId}/vault/shares/doctors/{$doctor->id}",
+        ];
+    }
+
+    /** @return array{itemId: string|null, endsAt: string} a paper the chosen doctor can read already */
+    public static function reads(DoctorShare $share): array
+    {
+        return ['itemId' => $share->itemId, 'endsAt' => $share->endsAt->toIso8601String()];
+    }
+
+    /**
+     * What "My shares" says after a share: how many papers are new, and how many keep which later end. No title and no name, because it
+     * waits in the session.
+     *
+     * @return array{given: int, kept: list<array{count: int, endsAt: string}>}
+     */
+    public static function justShared(SharedPapers $shared): array
+    {
+        $ends = [];
+        foreach ($shared->kept() as $share) {
+            $minute = $share->endsAt->format('Y-m-d H:i');
+            $ends[$minute] = ['count' => ($ends[$minute]['count'] ?? 0) + 1, 'endsAt' => $share->endsAt->toIso8601String()];
+        }
+
+        return ['given' => count($shared->shares) - count($shared->kept()), 'kept' => array_values($ends)];
     }
 
     /** @return array{id: string, kind: string, title: string, occurredOn: string} a paper that can be chosen */

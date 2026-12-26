@@ -297,6 +297,9 @@ export default function VaultShares(props: VaultSharesPageProps) {
         null,
     );
     const donePlace = useIntoView(done);
+    /** What the server did with the papers that were just shared: a later end from before stays. */
+    const told = done === 'shared' ? props.justShared : undefined;
+    const moment = useMoment();
     useEffect(() => takeSharedWord(() => setDone('shared')), []);
     const [extending, setExtending] = useState<{
         paper: LiveSharePaper;
@@ -335,10 +338,26 @@ export default function VaultShares(props: VaultSharesPageProps) {
             {done ? (
                 <div ref={donePlace}>
                     <Alert
-                        tone="success"
+                        tone={told?.given === 0 ? 'info' : 'success'}
                         announce
-                        title={t(`vault_pages.shares.${done}`)}
-                    />
+                        title={t(
+                            `vault_pages.shares.${told?.given === 0 ? 'nothing_new' : done}`,
+                        )}
+                    >
+                        {told && told.kept.length > 0 ? (
+                            <>
+                                {told.kept.map(({ count, endsAt }) => (
+                                    <p key={endsAt}>
+                                        {t('vault_pages.shares.kept', {
+                                            count,
+                                            date: moment(endsAt),
+                                        })}
+                                    </p>
+                                ))}
+                                <p>{t('vault_pages.shares.kept_stays')}</p>
+                            </>
+                        ) : null}
+                    </Alert>
                 </div>
             ) : null}
             <section className="flex flex-col gap-3">

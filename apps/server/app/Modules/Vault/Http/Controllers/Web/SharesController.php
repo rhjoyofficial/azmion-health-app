@@ -17,6 +17,7 @@ use App\Modules\Vault\Actions\Shares\ShareGuard;
 use App\Modules\Vault\Actions\Shares\ShareItemsWithDoctor;
 use App\Modules\Vault\Actions\Shares\StopShare;
 use App\Modules\Vault\Actions\Shares\StopSharesWithDoctor;
+use App\Modules\Vault\Contracts\ShareableDoctor;
 use App\Modules\Vault\Contracts\ShareableDoctors;
 use App\Modules\Vault\Http\Requests\DoctorSearchWord;
 use App\Modules\Vault\Http\Requests\ExtendShareRequest;
@@ -39,6 +40,9 @@ final class SharesController
 {
     private const int DOCTORS_SHOWN = 20;
 
+    /** Flash key: what the share that opens "My shares" has done. */
+    private const string JUST_SHARED = 'vault.just_shared';
+
     public function __construct(private readonly ShareGuard $guard, private readonly Clock $clock) {}
 
     public function index(Request $request, ListShares $shares, SettingsService $settings): Response
@@ -47,6 +51,7 @@ final class SharesController
         $this->guard->authorize(VaultPages::user($request), $person->id);
         ['live' => $live, 'ended' => $ended, 'titles' => $titles] = $shares->handle($person->id);
         VaultPages::logRead($request);
+        $justShared = $request->session()->get(self::JUST_SHARED);
 
         return VaultPages::patient('shares', [
             'personName' => $person->display_name,
@@ -57,6 +62,7 @@ final class SharesController
             'now' => $this->clock->now()->toIso8601String(),
             'newUrl' => self::url($person->id).'/new',
             'backUrl' => "/app/people/{$person->id}/vault",
+            ...(is_array($justShared) ? ['justShared' => $justShared] : []),
         ]);
     }
 
@@ -88,18 +94,32 @@ final class SharesController
 
     public function doctors(Request $request, ShareableDoctors $doctors): JsonResponse
     {
-        $this->guard->authorize(VaultPages::user($request), BindPerson::person($request)->id);
+        $personId = BindPerson::person($request)->id;
+        $this->guard->authorize(VaultPages::user($request), $personId);
         $found = $doctors->search(DoctorSearchWord::of($request), self::DOCTORS_SHOWN);
 
-        return new JsonResponse(['data' => array_map(ShareResource::doctor(...), $found)], headers: ['Cache-Control' => 'no-store, private']);
+        return new JsonResponse(['data' => array_map(fn (ShareableDoctor $doctor): array => ShareResource::doctor($personId, $doctor), $found)], headers: ['Cache-Control' => 'no-store, private']);
+    }
+
+    /**
+     * Until when the chosen doctor can read which papers already: a later end stays (decision 39), so the question before a share names
+     * it. Ids and ends only; the form that asks has written its row in the access log.
+     */
+    public function reads(Request $request, ListShares $shares): JsonResponse
+    {
+        $personId = BindPerson::person($request)->id;
+        $this->guard->authorize(VaultPages::user($request), $personId);
+        $reads = $shares->ofDoctor($personId, (string) $request->route('doctor'));
+
+        return new JsonResponse(['data' => array_map(ShareResource::reads(...), $reads)], headers: ['Cache-Control' => 'no-store, private']);
     }
 
     public function store(ShareItemsRequest $request, ShareItemsWithDoctor $share): RedirectResponse
     {
         $personId = BindPerson::person($request)->id;
-        $share->handle(VaultPages::user($request), $personId, $request->itemIds(), $request->doctorId(), $request->end());
+        $shared = $share->handle(VaultPages::user($request), $personId, $request->itemIds(), $request->doctorId(), $request->end());
 
-        return redirect(self::url($personId), 303);
+        return redirect(self::url($personId), 303)->with(self::JUST_SHARED, ShareResource::justShared($shared));
     }
 
     public function extend(ExtendShareRequest $request, ExtendShare $extend): RedirectResponse

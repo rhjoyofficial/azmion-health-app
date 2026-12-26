@@ -2,6 +2,7 @@
 // address: beside the person's id the name of a cancer doctor says something about that person. Two
 // doctors of one name are told apart by the register number.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { wrapButton } from '@/kit/accounts/account-page';
 import { Button } from '@/kit/actions/button';
 import { requestJson } from '@/kit/admin/request-json';
 import { SEARCH_DELAY_MS } from '@/kit/data/filter-bar';
@@ -119,6 +120,7 @@ export function DoctorSearch({
                 </p>
                 <Button
                     variant="secondary"
+                    className={wrapButton}
                     onClick={() => {
                         setMoved(true);
                         onChange(null);

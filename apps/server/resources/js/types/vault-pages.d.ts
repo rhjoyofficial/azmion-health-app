@@ -431,6 +431,22 @@ export type EndedShareRow = {
     endedAt: string;
 };
 
+/** Papers that kept one later end. */
+export type KeptEnd = {
+    /** Why: how many papers. Who: own side. Basis: D39. */
+    count: number;
+    /** Why: the end that holds. Who: own side. Basis: D39. */
+    endsAt: string;
+};
+
+/** What the server did with the papers that were just shared. */
+export type JustShared = {
+    /** Why: how many papers have the end that was asked for; 0 = nothing new was shared. Who: own side. Basis: D39. */
+    given: number;
+    /** Why: papers this doctor could read until later keep that end. Order: the end, the soonest first. Who: own side. Basis: D39. */
+    kept: KeptEnd[];
+};
+
 /** GET /app/people/{person}/vault/shares: own side only, a 404 for every other reader. */
 export type VaultSharesPageProps = {
     /** Why: whose papers are shared. Who: own side. Basis: D41. */
@@ -452,6 +468,8 @@ export type VaultSharesPageProps = {
     newUrl: string;
     /** Why: back to the list. Who: own side. Basis: D21. */
     backUrl: string;
+    /** Why: the words after a share follow what the server did, not what the form had chosen; absent when nothing was just shared. Who: own side. Basis: D39. */
+    justShared?: JustShared;
 };
 
 // ---------------------------------------------------------------- Patient: share with a doctor
@@ -476,6 +494,22 @@ export type ShareableDoctorRow = {
     name: string;
     /** Why: tells two doctors of one name apart; a public register number. Who: own side. Basis: D40, ShareableDoctor. */
     bmdcNumber: string;
+    /** Why: GET, answers DoctorReads for this doctor alone: asked before the confirm, which names the real ends. Who: own side. Basis: D39. */
+    readsUrl: string;
+};
+
+/** One paper that the chosen doctor can read now. */
+export type DoctorReadsRow = {
+    /** Why: which of the chosen papers it is. Who: own side. Basis: D39. */
+    itemId: string;
+    /** Why: a later end stays when the paper is shared again, so the confirm must name it. Who: own side. Basis: D39. */
+    endsAt: string;
+};
+
+/** The JSON answer of `readsUrl`. */
+export type DoctorReads = {
+    /** Why: what one doctor can read of this person now; no other doctor. Order: the end, the soonest first. Who: own side. Basis: D39. */
+    data: DoctorReadsRow[];
 };
 
 /** The JSON answer of `searchUrl`. */

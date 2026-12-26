@@ -26,6 +26,17 @@ final class ListShares
     }
 
     /**
+     * What this doctor can read now, paper by paper, the soonest end first.
+     *
+     * @return list<DoctorShare>
+     */
+    public function ofDoctor(string $personId, string $doctorId): array
+    {
+        return array_values(array_filter($this->shares->live($personId),
+            fn (DoctorShare $share): bool => $share->doctorId === strtolower($doctorId) && $share->itemId !== null));
+    }
+
+    /**
      * @param  list<DoctorShare>  $shares
      * @return array<string, string>
      */

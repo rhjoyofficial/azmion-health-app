@@ -16,6 +16,7 @@ Route::prefix('app/people/{person}/vault/shares')->middleware(['auth', 'device-s
         Route::middleware(['can:'.VaultPermissions::SHARE, 'throttle:api', 'person:vault_all'])->group(function (): void {
             Route::get('new', [SharesController::class, 'create'])->name('new');
             Route::get('doctors', [SharesController::class, 'doctors'])->name('doctors');
+            Route::get('doctors/{doctor}', [SharesController::class, 'reads'])->name('doctors.reads');
             Route::post('/', [SharesController::class, 'store'])->name('store');
             Route::post('{grant}/extend', [SharesController::class, 'extend'])->name('extend');
         });

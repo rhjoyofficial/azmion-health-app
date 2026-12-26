@@ -2,33 +2,36 @@
 // doctor and the end. No PIN is asked, so one question stands in its place: it names the doctor, the
 // papers and the end before anything is sent.
 import { FileX2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
     AccountCard,
     usePlainRun,
     wrapButton,
 } from '@/kit/accounts/account-page';
-import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
+import { requestJson } from '@/kit/admin/request-json';
 import { usePageErrors } from '@/kit/auth/code-step';
 import { LoadMore } from '@/kit/data/pagination';
 import { useCursorList } from '@/kit/data/use-list';
-import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
+import { Alert } from '@/kit/feedback/alert';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { Checkbox } from '@/kit/forms/checkbox';
 import { ErrorSummary } from '@/kit/forms/error-summary';
 import { FieldError } from '@/kit/forms/form-field';
 import { useI18n } from '@/kit/i18n/i18n';
+import { SignedOutNote } from '@/kit/vault/signed-out';
 import { VaultFrame } from '@/kit/vault/vault-frame';
 import { useNextPage } from '@/lib/next-page';
 import { useServerClock } from '@/lib/server-clock';
 import type {
+    DoctorReads,
+    DoctorReadsRow,
     ShareableDoctorRow,
     ShareableItemRow,
     VaultShareNewPageProps,
 } from '@/types/vault-pages';
 import { DoctorSearch, doctorSearchId } from './parts/doctor-search';
-import { useMoment } from './parts/moment';
 import { usePaperLine } from './parts/paper';
 import {
     ShareEndField,
@@ -36,6 +39,7 @@ import {
     useEndProblem,
     useShareEnd,
 } from './parts/share-end';
+import { ShareQuestion } from './parts/share-question';
 import { leaveSharedWord } from './parts/shared-word';
 
 const ALLOWED = { filters: [], sorts: [] };
@@ -51,7 +55,6 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
     const run = usePlainRun(useNextPage());
     const errors = usePageErrors();
     const paperLine = usePaperLine();
-    const moment = useMoment();
     const endProblem = useEndProblem();
     const list = useCursorList<ShareableItemRow>('items', props.items, ALLOWED);
     const [papers, setPapers] = useState<ShareableItemRow[]>(
@@ -61,11 +64,19 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
     const [problems, setProblems] = useState<Problems>({});
     /** Every press brings the reader to what is wrong, also when it is the same again. */
     const [presses, setPresses] = useState(0);
-    /** The question is open: it names the end the form has shown, and that end is sent. */
-    const [asking, setAsking] = useState(false);
+    /** What the chosen doctor can read now, asked at every press; the question is open while it stands here. From the press until the question is closed the end stays as it was read (`look`). */
+    const [reads, setReads] = useState<DoctorReadsRow[] | null>(null);
+    const [look, setLook] = useState<
+        'none' | 'looking' | 'answered' | 'failed' | 'signed out'
+    >('none');
+    const looking = useRef<AbortController | null>(null);
+    const next = useRef<HTMLButtonElement>(null);
     const [busy, setBusy] = useState(false);
     const clock = useServerClock(props.now);
-    const { end, endsAt, choose } = useShareEnd(clock, asking);
+    const { end, endsAt, choose } = useShareEnd(
+        clock,
+        look === 'looking' || look === 'answered',
+    );
     const [hourFromNow] = useState(() => new Date(clock().getTime() + HOUR));
 
     // The paper the person came from can stand on a later page of the list: it is shown first then.
@@ -80,6 +91,42 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
         end: problems.end ?? errors.ends_at,
     };
 
+    useEffect(() => () => looking.current?.abort(), []);
+
+    /** Something else is chosen: an answer about the choice before is no answer any more. */
+    const stopLooking = () => {
+        looking.current?.abort();
+        setLook('none');
+    };
+    const ask = async (readsUrl: string) => {
+        looking.current?.abort();
+        const request = new AbortController();
+        looking.current = request;
+        setLook('looking');
+        const answer = await requestJson<DoctorReads>(readsUrl, {
+            method: 'GET',
+            signal: request.signal,
+        });
+
+        if (request.signal.aborted) {
+            return;
+        }
+
+        if (answer.ok) {
+            // A button that waits loses the focus: it has it again before the question opens, which gives it back when it closes.
+            flushSync(() => setLook('answered'));
+            next.current?.focus({ preventScroll: true });
+            setReads(answer.data.data);
+        } else {
+            setLook(
+                [401, 419].includes(answer.status) ? 'signed out' : 'failed',
+            );
+        }
+    };
+    const closeQuestion = () => {
+        setReads(null);
+        setLook('none');
+    };
     const check = () => {
         setPresses((count) => count + 1);
         setProblems({
@@ -95,7 +142,7 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
         });
 
         if (papers.length > 0 && doctor !== null && endsAt !== null) {
-            setAsking(true);
+            void ask(doctor.readsUrl);
         }
     };
     const share = () => {
@@ -122,7 +169,7 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
                     }
                 },
                 // The words of a refusal stand in the form or at the top of the page.
-                onError: () => setAsking(false),
+                onError: closeQuestion,
                 onFinish: () => setBusy(false),
             },
         );
@@ -199,6 +246,7 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
                                         checked={ticked}
                                         disabled={full && !ticked}
                                         onCheckedChange={(next) => {
+                                            stopLooking();
                                             setProblems((now) => ({
                                                 ...now,
                                                 papers: undefined,
@@ -235,6 +283,7 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
                         searchUrl={props.searchUrl}
                         value={doctor}
                         onChange={(next) => {
+                            stopLooking();
                             setDoctor(next);
                             setProblems((now) => ({
                                 ...now,
@@ -253,6 +302,7 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
                         value={end}
                         endsAt={endsAt}
                         onChange={(next) => {
+                            stopLooking();
                             choose(next);
                             setProblems((now) => ({ ...now, end: undefined }));
                         }}
@@ -260,41 +310,37 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
                     />
                 </AccountCard>
 
-                <Button type="submit" block className={wrapButton}>
+                {look === 'failed' ? (
+                    <Alert
+                        tone="danger"
+                        announce
+                        title={t('vault_pages.share.look_failed')}
+                    />
+                ) : null}
+                {look === 'signed out' ? <SignedOutNote /> : null}
+                <Button
+                    ref={next}
+                    type="submit"
+                    block
+                    className={wrapButton}
+                    loading={look === 'looking'}
+                >
                     {t('vault_pages.share.next')}
                 </Button>
             </form>
 
-            <ConfirmDialog
-                open={asking}
-                onOpenChange={setAsking}
-                title={t('vault_pages.share.confirm_title')}
-                description={
-                    doctor && endsAt
-                        ? t('vault_pages.share.confirm_body', {
-                              doctor: doctor.name,
-                              number: doctor.bmdcNumber,
-                              date: moment(endsAt),
-                          })
-                        : undefined
-                }
-                confirmLabel={t('vault_pages.share.confirm')}
-                cancelLabel={t('vault_pages.share.cancel')}
-                busy={busy}
-                onConfirm={share}
-            >
-                <ul
-                    aria-label={t('vault_pages.shares.papers')}
-                    className="flex list-disc flex-col gap-1 pl-6 text-left text-body text-text-primary"
-                >
-                    {papers.map((paper) => (
-                        <li key={paper.id} className="break-words">
-                            {`${paper.title} (${paperLine(paper)})`}
-                        </li>
-                    ))}
-                </ul>
-                <LimitLine sending={busy} />
-            </ConfirmDialog>
+            {doctor && endsAt && reads ? (
+                <ShareQuestion
+                    doctor={doctor}
+                    papers={papers}
+                    reads={reads}
+                    endsAt={endsAt}
+                    sharesUrl={props.backUrl}
+                    busy={busy}
+                    onClose={closeQuestion}
+                    onShare={share}
+                />
+            ) : null}
         </VaultFrame>
     );
 }
