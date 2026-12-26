@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Log;
 use Inertia\ExceptionResponse;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
 /**
@@ -25,12 +26,14 @@ use Throwable;
  * - JSON (api/*, expectsJson) keeps Laravel's JSON; a local machine with debug on keeps the
  *   developer page.
  * - A limit without a name of ours: problem+json with our words, as RateLimits says every limit; the browser shows it as a toast.
- * - 419 (page expired): back to the page with a toast, never the Inertia error modal.
+ * - 419 (page expired): back to the page with a toast, never the Inertia error modal, and with an
+ *   error, so that the page knows that its write was not done.
  * - A partial reload (a list asking only for its rows) keeps the plain status: the list shows the
  *   "no permission" block or its own error in place (kit/data/use-list.ts).
  * - A failed write of Inertia keeps the plain status, always: a page is a success for Inertia, so the
  *   page said "Saved" about nothing and what was typed was gone. The browser says it in words
  *   (resources/js/hooks/use-failed-answer-toast.ts). FailedWritesTest walks every write route.
+ * - Any other status of the framework (405, 413), opened without Inertia: PlainErrorPage, not its English words.
  * - The page comes whatever is broken: without the database, the cache and the session it is made from
  *   the request alone, and when that fails too, PlainErrorPage comes. ErrorPageAloneTest.
  */
@@ -68,8 +71,10 @@ final class ErrorPages
         }
 
         $isWrite = ! $request->isMethodSafe();
-        if (! in_array($status, self::STATUSES, true)
-            || $request->hasHeader('X-Inertia-Partial-Data')
+        if (! in_array($status, self::STATUSES, true)) {
+            return self::isBare($error) ? self::plain($error) : null;
+        }
+        if ($request->hasHeader('X-Inertia-Partial-Data')
             || ($isWrite && $request->hasHeader('X-Inertia'))) {
             return null;
         }
@@ -77,11 +82,35 @@ final class ErrorPages
         return self::page($error, $isWrite ? self::lastPage($request) : null, $isUsual);
     }
 
+    /** The framework's own page, in English: nobody brought an answer, and no script of ours is there to say it in words. */
+    private static function isBare(ExceptionResponse $error): bool
+    {
+        return $error->statusCode() >= 400
+            && $error->exception instanceof HttpExceptionInterface
+            && ! $error->request->hasHeader('X-Inertia');
+    }
+
+    private static function plain(ExceptionResponse $error): Response
+    {
+        $request = $error->request;
+        $status = $error->statusCode();
+        // An address that takes only a form has nothing to open again.
+        $page = $status === 405 || ! $request->isMethodSafe() ? self::lastPage($request) : null;
+        $answer = PlainErrorPage::response($status, $request, $page);
+        if ($error->exception instanceof HttpExceptionInterface) {
+            $answer->headers->add($error->exception->getHeaders());
+        }
+
+        return $answer;
+    }
+
     private static function expired(): RedirectResponse
     {
         Inertia::flash('toast', ['type' => 'error', 'message' => __('feedback.error_page.419.message')]);
 
-        return back(303);
+        // Without an error Inertia calls the 303 a success, and the page would say "saved". The key has no
+        // words (kit/data/stale-write.ts): the notice says it, once.
+        return back(303)->withErrors(['expired' => '']);
     }
 
     /** Built here and not later: whatever fails while it is built, the next one comes. */

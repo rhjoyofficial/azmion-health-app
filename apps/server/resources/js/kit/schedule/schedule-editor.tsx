@@ -150,7 +150,7 @@ export function ScheduleEditor({
     const later = laterStart(snapshot.read, snapshot.day);
     const isFull = snapshot.blocks.length >= plan.maxBlocks;
     const { effective_from: dayError, ...otherErrors } = planErrors;
-    const refused = [...new Set(Object.values(otherErrors))];
+    const refused = [...new Set(Object.values(otherErrors))].filter(Boolean);
 
     /** No speciality means the main one, which comes first in the list. */
     const isSwitchedOff = (block: BlockDraft) =>

@@ -17,7 +17,8 @@ export function RestOfErrors({
 }) {
     const { t } = useI18n();
     const rest = Object.entries(errors).filter(
-        ([field]) => field !== 'stale_write' && !shown.includes(field),
+        ([field, message]) =>
+            message !== '' && field !== 'stale_write' && !shown.includes(field),
     );
 
     return rest.length === 0 ? null : (

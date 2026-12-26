@@ -89,8 +89,9 @@ export function useFileSend(url: string) {
                             // same file can go again.
                             reject(
                                 new UploadRefused(
-                                    aboutFile ??
-                                        Object.values(words)[0] ??
+                                    // `||`: a page that was open too long gives no words.
+                                    aboutFile ||
+                                        Object.values(words)[0] ||
                                         t('forms.file.not_sent'),
                                     aboutFile === undefined ||
                                         aboutFile ===

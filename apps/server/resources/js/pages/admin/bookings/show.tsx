@@ -48,7 +48,7 @@ export default function OfficeBooking({
     const { run, dialog } = useAdminRun();
     const [cancelling, setCancelling] = useState(false);
     const [busy, setBusy] = useState(false);
-    const problem = Object.values(usePage().props.errors ?? {})[0];
+    const problem = Object.values(usePage().props.errors ?? {}).find(Boolean);
 
     return (
         <AdminPage

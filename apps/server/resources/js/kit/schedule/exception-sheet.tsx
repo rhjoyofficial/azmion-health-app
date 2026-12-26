@@ -103,7 +103,7 @@ export function ExceptionSheet({
         (isLong && lastProblem !== undefined) ||
         (!isWhole && (unread.start ?? unread.end) !== undefined);
     const other = Object.entries(errors)
-        .filter(([field]) => !FIELDS.includes(field))
+        .filter(([field, words]) => words !== '' && !FIELDS.includes(field))
         .map(([, words]) => words);
 
     /** The kind or "whole days" changes: a box that goes away takes what was wrong in it along. */

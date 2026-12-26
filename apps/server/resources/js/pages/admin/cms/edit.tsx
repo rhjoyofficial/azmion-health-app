@@ -176,7 +176,7 @@ export default function CmsEdit({
     };
 
     const errorList = Object.entries(pageErrors).filter(
-        ([field]) => field !== 'stale_write',
+        ([field, words]) => field !== 'stale_write' && words !== '',
     );
 
     const deleteUrlOf = (fileId: string): string | null =>
