@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Files\Models\StoredFile;
 use App\Core\Http\ETag;
 use App\Core\Sample\Models\SampleDataRun;
 use App\Core\Sample\SampleAction;
@@ -11,16 +12,20 @@ use App\Core\Sample\SampleRunStatus;
 use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Accounts\Models\ConsentRecord;
+use App\Modules\Accounts\Models\Person;
+use App\Modules\Booking\Actions\Intake\SaveVoiceNote;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\IntakeForm;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Foundation\SignIn\Surface;
 use Database\Seeders\DatabaseSeeder;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\ReviewPages;
+use Tests\Support\VaultPapers;
 
 /*
  * The sample bookings (plan-WP-12, "Sample data", decision 47): every state somebody wants to try is there for a login that can
@@ -192,6 +197,26 @@ it('goes away after the pages were used, a consent among it, and comes back; a r
     expect($sampleBookings())->toBe($seeded)
         ->and(wp12a_e_bookings('PAT'))->toBe(['cancelled', 'completed, form', 'confirmed, doctor out', 'confirmed, form', 'pending_payment'])
         ->and($realRows())->toEqual($before);
+});
+
+// Both lie in the storage of the vault. The vault is emptied before the bookings go, because a paper may name a consult.
+it('takes away a recording and a paper about a consult that somebody added to the samples, with their bytes', function (): void {
+    wp12a_e_run(SampleAction::Seed);
+    $pat = wp12a_e_login('PAT');
+    $person = wp12a_e_person('PAT');
+    $id = (string) DB::table('bookings')->where('person_id', $person)->where('status', 'confirmed')->whereNull('doctor_out_since')->value('id');
+    $sound = UploadedFile::fake()->createWithContent('sound.mp4', (string) file_get_contents(base_path('tests/Fixtures/Sound/chrome-aac.mp4')));
+    $note = app(SaveVoiceNote::class)->handle($pat, $person, $id, $sound);
+    $paper = VaultPapers::paper(Person::query()->findOrFail($person), withBytes: true);
+    $paper->forceFill(['consult_id' => DB::table('consults')->where('booking_id', $id)->value('id')])->save();
+    $files = StoredFile::query()->whereIn('id', [$note->file_id, $paper->file_id])->get();
+    expect($files)->toHaveCount(2)->and($files->every(fn (StoredFile $file): bool => VaultPapers::hasObject($file)))->toBeTrue();
+
+    wp12a_e_run(SampleAction::Reset);
+
+    expect(array_map(fn (string $table): int => DB::table($table)->count(), ['voice_notes', 'vault_items', 'bookings', 'consults']))->toBe([0, 0, 0, 0])
+        ->and(StoredFile::query()->whereIn('id', [$note->file_id, $paper->file_id])->count())->toBe(0)
+        ->and($files->contains(fn (StoredFile $file): bool => VaultPapers::hasObject($file)))->toBeFalse();
 });
 
 it('stops with a plain sentence when a real person has a booking with a sample doctor, and takes nothing away', function (): void {
