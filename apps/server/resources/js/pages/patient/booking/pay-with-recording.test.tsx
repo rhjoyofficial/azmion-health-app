@@ -74,7 +74,8 @@ describe('paying with a recording that is not sent', () => {
         await expectNoAxeViolations();
     });
 
-    it('sends the recording, then the words, then pays', async () => {
+    // The words first (WALK-W12A-2, finding C): when the held time is over, the answer to the recording is another page.
+    it('sends the words, then the recording, then pays', async () => {
         const user = await recorded();
 
         await user.type(
@@ -83,10 +84,16 @@ describe('paying with a recording that is not sent', () => {
         );
         await user.click(button('pay.practice_paid'));
         await user.dblClick(button('pay.unsent_send'));
-        expect(sentTo()).toEqual([`${PAGE}/voice-note`]);
+        expect(sentTo()).toEqual([`${PAGE}/intake`]);
 
-        serverAnswers();
-        expect(sentTo()).toEqual([`${PAGE}/voice-note`, `${PAGE}/intake`]);
+        serverAnswers({
+            intake: {
+                ...stepsPage.intake!,
+                version: 'v1',
+                answers: [{ question: 'problem', answer: 'Fever' }],
+            },
+        });
+        expect(sentTo()).toEqual([`${PAGE}/intake`, `${PAGE}/voice-note`]);
         serverAnswers();
         expect(lastVisit()).toMatchObject([
             `${PAGE}/pay`,
@@ -124,6 +131,21 @@ describe('paying with a recording that is not sent', () => {
 
         expect(visit).not.toHaveBeenCalled();
         expect(screen.getByText(word('pay.unsent_failed'))).toBeVisible();
+    });
+
+    it('waits for words that are on their way already, and pays then', async () => {
+        const user = userEvent.setup();
+
+        renderKit(<BookingSteps {...given} />);
+        await user.type(
+            screen.getByRole('textbox', { name: /What is wrong/ }),
+            'Fever',
+        );
+        await user.click(button('form.save'));
+        await user.click(button('pay.practice_paid'));
+        expect(sentTo()).toEqual([`${PAGE}/intake`]);
+        serverAnswers();
+        expect(sentTo()).toEqual([`${PAGE}/intake`, `${PAGE}/pay`]);
     });
 
     it('pays without it when the person says so', async () => {
