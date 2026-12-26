@@ -25,13 +25,16 @@ it('nothing on the server broadcasts: no event or notice implements a broadcast 
     expect($hits)->toBe([]);
 });
 
-// app.tsx configures the Echo client (starter kit, for the modules that will need live updates), but nothing subscribes.
+// lib/echo.ts configures the Echo client for the modules that will need live updates and hands useEcho on. It is the one file that
+// may name it, and it subscribes to nothing itself; whoever takes useEcho from it is found here.
 it('nothing in the pages listens: no subscription and no channel name in resources/js', function (): void {
     $hits = [];
+    $client = resource_path('js/lib/echo.ts');
+    expect((string) file_get_contents($client))->toContain('export { useEcho };')->not->toMatch('/useEcho\s*\(|\becho\(\)|\.private\(|\.listen\(/');
     $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(resource_path('js'), FilesystemIterator::SKIP_DOTS));
     /** @var SplFileInfo $file */
     foreach ($iterator as $file) {
-        if (in_array($file->getExtension(), ['ts', 'tsx', 'js', 'jsx'], true)
+        if ($file->getPathname() !== $client && in_array($file->getExtension(), ['ts', 'tsx', 'js', 'jsx'], true)
             && preg_match('/useEcho|\becho\(\)|new Echo\b|window\.Echo|App\.Models\.User|\.private\(|\.listen\(/', (string) file_get_contents($file->getPathname())) === 1) {
             $hits[] = $file->getPathname();
         }
