@@ -4,16 +4,21 @@ declare(strict_types=1);
 
 namespace App\Core\Files;
 
+use Error;
+use ErrorException;
+
 /**
  * Reads the boxes of an MP4 we are about to give to people (plan-WP-23 decision 9), without ffmpeg: the program that made the file may
  * have been taken over by the film it read. Believed is only what our own cutter writes, and nothing beside it:
  *  - `ftyp`, `moov`, then `mdat`, each once; a box we do not know is a refusal, never passed over;
  *  - one picture track (`avc1`, H.264 High, 8 bit 4:2:0) and at most one sound track (`mp4a`, AAC-LC), in the file itself, not turned
  *    by a matrix;
- *  - every sample lies inside `mdat`, and the length each track names is the length of its samples;
+ *  - every sample lies inside `mdat`, and every length a track names is the length of its samples; the whole track is shown, from its
+ *    first picture on, at its own speed;
  *  - no name, no place, no time of making.
  *
- * It says what is in the file; whether length and size are the ones of this film is asked by the caller.
+ * It says what is in the file; whether length, size and level are the ones of this film is asked by the caller. The pictures themselves
+ * are not decoded: sets of parameters can stand among them too, so reading the first set to its end would promise more than it holds.
  *
  * @phpstan-type Box array{type: string, from: int, to: int}
  */
@@ -26,6 +31,15 @@ final readonly class FilmBoxes
     private const int MAX_PACES = 10_000;
 
     private const int MAX_BOXES = 100;
+
+    /** How far a track may name another length than its samples have. */
+    private const int LENGTH_MAY_DIFFER_MS = 1000;
+
+    /** Our cutter puts at most three pictures between two others, so a track begins at most two pictures late; a sound track one part. */
+    private const int MAX_START = 3;
+
+    /** H.264 never holds back more pictures than this. */
+    private const int MAX_HELD_BACK = 16;
 
     /** box => the boxes that may stand in it: "1" exactly once, "?" at most once */
     private const array INSIDE = [
@@ -58,6 +72,8 @@ final readonly class FilmBoxes
         /** The longest time from one key picture to the next, or to the end. */
         public int $keyGapMilliseconds,
         public int $bytes,
+        /** The level of H.264 times ten: what a player needs to be able to do. */
+        public int $level,
     ) {}
 
     public function shortSide(): int
@@ -65,10 +81,16 @@ final readonly class FilmBoxes
         return min($this->width, $this->height);
     }
 
+    public function longSide(): int
+    {
+        return max($this->width, $this->height);
+    }
+
     /**
      * @param  resource  $stream  a file, read from its beginning
      *
      * @throws FilmRefused
+     * @throws Error|ErrorException of PHP, for a form nobody thought of here; whoever calls this makes a refusal of it (FilmResults)
      */
     public static function read($stream): self
     {
@@ -77,10 +99,11 @@ final readonly class FilmBoxes
 
         $moov = self::children($index, 'moov', 0, strlen($index));
         self::must(! isset($moov['udta']) || bin2hex(self::body($index, $moov['udta'][0])) === self::NO_WORDS, 'words about the film');
+        $second = self::scale($index, $moov['mvhd'][0]);
         $film = self::length($index, $moov['mvhd'][0]);
         $picture = $sound = null;
         foreach ($moov['trak'] ?? [] as $track) {
-            $track = self::track($index, $track, $data);
+            $track = self::track($index, $track, $data, $second);
             if ($track['kind'] === 'vide') {
                 self::must($picture === null, 'a second picture track');
                 $picture = $track;
@@ -90,9 +113,9 @@ final readonly class FilmBoxes
             }
         }
         self::must($picture !== null, 'no picture track');
-        self::must(abs($film - $picture['ms']) <= 1000 && ($sound === null || abs($film - $sound['ms']) <= 1000), 'tracks of different lengths');
+        self::must(self::isAbout($film, $picture['ms']) && ($sound === null || self::isAbout($film, $sound['ms'])), 'tracks of different lengths');
 
-        return new self($picture['width'], $picture['height'], $picture['ms'], $sound !== null, $picture['gap'], $size);
+        return new self($picture['width'], $picture['height'], $picture['ms'], $sound !== null, $picture['gap'], $size, $picture['level']);
     }
 
     /**
@@ -134,21 +157,19 @@ final readonly class FilmBoxes
     /**
      * @param  Box  $track
      * @param  Box  $data
-     * @return array{kind: string, ms: int, width: int, height: int, gap: int}
+     * @param  int  $second  the units a second in which the film, and not the track, counts
+     * @return array{kind: string, ms: int, width: int, height: int, gap: int, level: int}
      */
-    private static function track(string $index, array $track, array $data): array
+    private static function track(string $index, array $track, array $data, int $second): array
     {
         $trak = self::children($index, 'trak', $track['from'], $track['to']);
         $mdia = self::children($index, 'mdia', $trak['mdia'][0]['from'], $trak['mdia'][0]['to']);
         $minf = self::children($index, 'minf', $mdia['minf'][0]['from'], $mdia['minf'][0]['to']);
         $dinf = self::children($index, 'dinf', $minf['dinf'][0]['from'], $minf['dinf'][0]['to']);
         $stbl = self::children($index, 'stbl', $minf['stbl'][0]['from'], $minf['stbl'][0]['to']);
-        if (isset($trak['edts'])) {
-            self::children($index, 'edts', $trak['edts'][0]['from'], $trak['edts'][0]['to']);
-        }
 
         $place = self::body($index, $trak['tkhd'][0]);
-        self::must(strlen($place) === 84 && trim(substr($place, 4, 8), "\0") === '', 'a time of making');
+        self::must(strlen($place) === 84 && $place[0] === "\0" && trim(substr($place, 4, 8), "\0") === '', 'a time of making');
         $handler = self::body($index, $mdia['hdlr'][0]);
         $kind = substr($handler, 8, 4);
         self::must(isset(self::TRACK_NAMES[$kind]), 'a track that is neither picture nor sound');
@@ -166,7 +187,17 @@ final readonly class FilmBoxes
         }
         $ms = intdiv($units * 1000, $scale);
         self::must(abs(self::length($index, $mdia['mdhd'][0]) - $ms) <= 100, 'a length that is not the one of its samples');
-        self::must(self::samples($index, $stbl, $data) === array_sum(array_column($times, 0)), 'samples without a time');
+        self::must(self::isAbout(intdiv(self::number($place, 20) * 1000, $second), $ms), 'a length that is not the one of its samples');
+        $samples = self::samples($index, $stbl, $data);
+        self::must($samples === array_sum(array_column($times, 0)), 'samples without a time');
+        $longest = max(0, ...array_column($times, 1));
+        if (isset($trak['edts'])) {
+            $edts = self::children($index, 'edts', $trak['edts'][0]['from'], $trak['edts'][0]['to']);
+            self::must(self::isWhole(self::body($index, $edts['elst'][0]), $second, $ms, $longest), 'the part of the track that is shown');
+        }
+        if (isset($stbl['ctts'])) {
+            self::must(self::isShownInTime(self::body($index, $stbl['ctts'][0]), $samples, $longest), 'the list of the times of showing');
+        }
 
         $entry = self::body($index, $stbl['stsd'][0]);
         self::must(self::number($entry, 0) === 0 && self::number($entry, 4) === 1, 'more than one kind of samples');
@@ -175,23 +206,78 @@ final readonly class FilmBoxes
         if ($kind === 'soun') {
             self::must($type === 'mp4a' && self::isAacLc($entry, $from, $to), 'sound that is not AAC-LC');
 
-            return ['kind' => $kind, 'ms' => $ms, 'width' => 0, 'height' => 0, 'gap' => 0];
+            return ['kind' => $kind, 'ms' => $ms, 'width' => 0, 'height' => 0, 'gap' => 0, 'level' => 0];
         }
 
         self::must($type === 'avc1', 'pictures that are not H.264');
         self::must(isset($stbl['stss']), 'no list of the key pictures');
         $parts = self::children($entry, 'avc1', $from + 78, $to);
-        // Profile 100 is High; behind the parameter sets stand 4:2:0 and 8 bits, twice.
-        $avcC = self::body($entry, $parts['avcC'][0]);
-        self::must(ord($avcC[1] ?? "\0") === 100 && substr($avcC, -4) === "\xFD\xF8\xF8\0", 'pictures that are not H.264 High in 4:2:0');
+        $level = self::level(self::body($entry, $parts['avcC'][0]));
         $width = self::number($entry, $from + 24, 2);
         $height = self::number($entry, $from + 26, 2);
 
         self::must(bin2hex(substr($place, 40, 36)) === self::UPRIGHT, 'pictures that have to be turned');
         self::must(self::number($place, 76) === $width << 16 && self::number($place, 80) === $height << 16 && $width > 0 && $height > 0, 'two sizes');
 
-        return ['kind' => $kind, 'ms' => $ms, 'width' => $width, 'height' => $height,
+        return ['kind' => $kind, 'ms' => $ms, 'width' => $width, 'height' => $height, 'level' => $level,
             'gap' => intdiv(self::longestGap($times, self::body($index, $stbl['stss'][0])) * 1000, $scale)];
+    }
+
+    /**
+     * ISO 14496-15: `avcC`, one set of parameters for the film (SPS) and one for the pictures (PPS), to the last byte.
+     *
+     * @return int the level
+     */
+    private static function level(string $avcC): int
+    {
+        $film = self::number($avcC, 6, 2);
+        $pictures = self::number($avcC, 9 + $film, 2);
+        // Profile 100 is High; behind the sets stand 4:2:0 and 8 bits, twice, and no set of any other kind.
+        self::must($avcC[1] === "\x64" && substr($avcC, -4) === "\xFD\xF8\xF8\0", 'pictures that are not H.264 High in 4:2:0');
+        // Version 1; parts with a length of four bytes; one SPS that says the same profile and level as the box; one PPS.
+        $isOurs = strlen($avcC) === 15 + $film + $pictures && $avcC[0] === "\x01" && $avcC[4] === "\xFF" && $avcC[5] === "\xE1" && $film > 4 && substr($avcC, 8, 4) === "\x67".substr($avcC, 1, 3)
+            && $avcC[8 + $film] === "\x01" && $pictures > 1 && $avcC[11 + $film] === "\x68";
+        self::must($isOurs, 'the parameters of the pictures');
+
+        return ord($avcC[3]);
+    }
+
+    /** `elst`: one part, the whole track, at its own speed. $longest is the length of the longest sample. */
+    private static function isWhole(string $body, int $second, int $ms, int $longest): bool
+    {
+        $wide = ord($body[0] ?? "\2");
+        if ($wide > 1 || strlen($body) !== 12 + (8 << $wide) || self::number($body, 4) !== 1) {
+            return false;
+        }
+        $bytes = 4 << $wide;
+        // An empty part in front is written as the start -1, which is a very large number here.
+        $start = substr($body, 8 + $bytes, $bytes) === str_repeat("\xFF", $bytes) ? PHP_INT_MAX : self::number($body, 8 + $bytes, $bytes);
+
+        return self::isAbout(intdiv(self::number($body, 8, $bytes) * 1000, $second), $ms)
+            && $start <= self::MAX_START * $longest && substr($body, -4) === "\0\x01\0\0";
+    }
+
+    /** `ctts`: how much later than it is read each picture is shown. Counted without a list of it: it may have a million entries. */
+    private static function isShownInTime(string $body, int $samples, int $longest): bool
+    {
+        $entries = self::number($body, 4);
+        if ($body[0] !== "\0" || strlen($body) !== 8 + 8 * $entries) {
+            return false;
+        }
+        for ($i = $sum = 0; $i < $entries; $i++) {
+            $many = self::number($body, 8 + 8 * $i);
+            if ($many === 0 || self::number($body, 12 + 8 * $i) > self::MAX_HELD_BACK * $longest) {
+                return false;
+            }
+            $sum += $many;
+        }
+
+        return $sum === $samples;
+    }
+
+    private static function isAbout(int $named, int $ms): bool
+    {
+        return abs($named - $ms) <= self::LENGTH_MAY_DIFFER_MS;
     }
 
     /**
@@ -349,10 +435,12 @@ final readonly class FilmBoxes
      */
     private static function length(string $index, array $box): int
     {
+        // First, because it looks whether the box holds anything, and which way of writing it is.
+        $scale = self::scale($index, $box);
         $body = self::body($index, $box);
         $wide = ord($body[0]);
 
-        return intdiv(self::number($body, 8 + (8 << min($wide, 1)), 4 << min($wide, 1)) * 1000, self::scale($index, $box));
+        return intdiv(self::number($body, 8 + (8 << $wide), 4 << $wide) * 1000, $scale);
     }
 
     /**

@@ -40,6 +40,13 @@ calm() { make -f lavfi -t "$1" -i 'gradients=s=1280x720:r=25:n=2:c0=0x0E7C74:c1=
 calm 6 calm.mp4
 calm 62 long.mp4
 
+# Forms a phone or an editor can give: pictures after the sound, few pictures, a strip, points eight times as wide as high.
+make -itsoffset 0.4 -i good.mp4 -i good.mp4 -map 0:v -map 1:a -c copy late.mp4
+draw 1280x720 2 8
+make "${DRAWN[@]}" "${H264[@]}" slow.mp4
+make -f lavfi -t 6 -i 'testsrc2=s=4096x1200:r=30,format=yuv420p' -c:v libx264 -preset ultrafast -threads 2 very-wide.mp4
+make -f lavfi -t 6 -i 'testsrc2=s=1280x720:r=30,format=yuv420p,setsar=8/1' -c:v libx264 -preset ultrafast -threads 2 stretched.mp4
+
 # Films that are none, or not what they say.
 make -i good.mp4 -t 3 -c copy short.mp4
 make -i good.mp4 -c copy -movflags +faststart front.mp4

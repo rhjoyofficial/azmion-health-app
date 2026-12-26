@@ -22,6 +22,9 @@ final readonly class FilmOrder
     /** The short side of the small version (decision 8). */
     private const int LOW_DATA_SIDE = 360;
 
+    /** No version is longer than this many times its short side; cut.sh has the same number. The widest cinema film has 2.8. */
+    private const int LONGEST_SIDE = 3;
+
     private const int NUMBERS = 12;
 
     /** @param  list<int>  $numbers  as text() writes them */
@@ -67,6 +70,31 @@ final readonly class FilmOrder
     public function shortSide(string $kind): int
     {
         return $this->numbers[$kind === 'standard' ? 4 : 8];
+    }
+
+    /**
+     * With the short side also the most points a version can have.
+     *
+     * @param  'standard'|'low_data'  $kind
+     */
+    public function longSide(string $kind): int
+    {
+        return self::LONGEST_SIDE * $this->shortSide($kind);
+    }
+
+    /**
+     * The highest level of H.264, times ten, that libx264 gives a version of these sides at 30 pictures a second (table A-1 of H.264: how
+     * many blocks of 16 x 16 points a picture and a second may have). A higher one would only ask more of the player than we made.
+     *
+     * @param  'standard'|'low_data'  $kind
+     */
+    public function maxLevel(string $kind): int
+    {
+        return match (true) {
+            $this->shortSide($kind) <= 360 => 31,
+            $this->shortSide($kind) <= 720 => 40,
+            default => 50,
+        };
     }
 
     /** The largest this version may be. @param  'standard'|'low_data'  $kind */

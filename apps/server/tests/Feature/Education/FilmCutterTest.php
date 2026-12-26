@@ -93,8 +93,24 @@ it('makes two versions and a cover of every film we take', function (string $nam
     'with MP3 sound' => ['mp3.mp4', [1280, 720], [640, 360], true],
     'smaller than our versions: never made larger' => ['small.mp4', [426, 240], [426, 240], true],
     'points that are not square' => ['wide-points.mp4', [1046, 576], [654, 360], true],
+    'pictures that begin later than the sound' => ['late.mp4', [1280, 720], [640, 360], true],
+    'two pictures a second' => ['slow.mp4', [1280, 720], [640, 360], true],
+    'much wider than high: at most three times' => ['very-wide.mp4', [2160, 632], [1080, 316], false],
+    'points eight times as wide as high' => ['stretched.mp4', [2160, 150], [1080, 74], false],
     '4K, HEVC in 10 bit, bright colours, upright' => ['bright.mp4', [720, 1280], [360, 640], false],
 ]);
+
+it('makes the largest version a setting allows, and believes it', function (): void {
+    // At the real time, see below.
+    $this->clock->set(CarbonImmutable::createFromTimestampUTC((int) exec('date +%s')));
+    SignUpFixtures::setting('videos.standard_max_height', 1080);
+
+    foreach (['hard-30-5.mp4' => [1920, 1080, 40], 'very-wide.mp4' => [3240, 948, 50]] as $name => $made) {
+        $video = filmCutterRun($name);
+        $standard = $video->status === 'ready' ? filmCutterVersions($video)['standard'] : null;
+        expect([$name, $video->fail_code, $standard?->width, $standard?->height, $standard?->level])->toBe([$name, null, ...$made]);
+    }
+});
 
 it('stays under the ceiling with films that are hard to make small, with a key picture every two seconds', function (string $name, int $seconds): void {
     $video = filmCutterRun($name);
