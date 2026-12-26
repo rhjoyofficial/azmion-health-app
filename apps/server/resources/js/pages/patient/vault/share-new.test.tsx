@@ -559,7 +559,7 @@ describe('the share form', () => {
             );
 
             expect(question).toHaveTextContent(
-                'Dr. Anwar Hossain এর মধ্যে 1টি কাগজ আগে থেকেই 27/12/2026 10:00 am পর্যন্ত পড়তে পারেন',
+                'এই কাগজগুলোর মধ্যে 1টি Dr. Anwar Hossain আগে থেকেই 27/12/2026 10:00 am পর্যন্ত পড়তে পারেন',
             );
             expect(
                 within(question).getByRole('link', {
