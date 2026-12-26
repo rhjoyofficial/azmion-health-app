@@ -27,7 +27,7 @@ Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':ap
     });
 
 // The doctor app: "Shared with me". Never `person:`: the reason is the share, asked by VaultItemPolicy.
-Route::prefix('doctor/shared-with-me')->middleware(['auth:sanctum', 'token-fresh', CheckAbilities::class.':app:doctor', 'can:'.VaultPermissions::READ, 'throttle:api'])
+Route::prefix('doctor/shared-with-me')->middleware(['auth:sanctum', 'token-fresh', CheckAbilities::class.':app:doctor', 'consent-current', 'can:'.VaultPermissions::READ, 'throttle:api'])
     ->name('api.doctor.shared-with-me.')->whereUuid(['person', 'item'])->group(function (): void {
         Route::get('/', [SharedWithMeController::class, 'index'])->name('index');
         Route::get('{person}/items', [SharedWithMeController::class, 'items'])->name('items');
