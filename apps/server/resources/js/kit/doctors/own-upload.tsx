@@ -15,6 +15,7 @@ import type { FieldResult } from '@/kit/forms/parsed-field';
 import { Select } from '@/kit/forms/select';
 import { TextInput } from '@/kit/forms/text-input';
 import { useI18n } from '@/kit/i18n/i18n';
+import { isBehindWrite } from '@/lib/who-asked';
 import type { DocumentTypeChoice, UploadLimits } from '@/types/doctors-pages';
 import { useName } from './own-parts';
 
@@ -97,17 +98,25 @@ export function useFileSend(url: string) {
                                 ),
                             );
                         },
-                        onNetworkError: () => reject(new Error('network')),
-                        onHttpException: ({ status }) => {
+                        onNetworkError: () => {
+                            reject(new Error('network'));
+
+                            return false;
+                        },
+                        onHttpException: (response) => {
+                            const { status } = response;
+                            const isUnknown =
+                                status >= 500 || isBehindWrite(response);
+
                             // The limit has its own words, for the whole app (hooks/use-limit-toast.ts).
-                            if (status === 429) {
+                            if (status === 429 && !isUnknown) {
                                 return;
                             }
 
                             reject(
                                 new UploadRefused(
                                     t(
-                                        status >= 500
+                                        isUnknown
                                             ? 'forms.file.unknown'
                                             : 'forms.file.not_sent',
                                     ),

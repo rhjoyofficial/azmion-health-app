@@ -5,6 +5,7 @@ import { http } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 import type { VisitOptions } from '@inertiajs/core';
 import { isSignInPage } from '@/lib/forget-history';
+import { isBehindWrite } from '@/lib/who-asked';
 
 /** `session`: the session has ended, and the sign-in page was not put over this one (`staysAtSignIn`). */
 export type VisitFailure = 'limit' | 'server' | 'line' | 'session';
@@ -53,7 +54,11 @@ export function useBookingVisit() {
                 stop.current = () => token.cancel();
             },
             onHttpException: (response) =>
-                failed(response.status === 429 ? 'limit' : 'server'),
+                failed(
+                    response.status === 429 && !isBehindWrite(response)
+                        ? 'limit'
+                        : 'server',
+                ),
             onNetworkError: () => failed('line'),
             onFinish: (visit) => {
                 unwatch?.();

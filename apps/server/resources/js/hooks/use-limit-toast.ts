@@ -1,8 +1,12 @@
 import { router } from '@inertiajs/react';
 import { useEffect } from 'react';
 import { toast } from '@/kit/feedback/toast';
+import { isBehindWrite } from '@/lib/who-asked';
 
-/** The words of a used-up limit: HTTP 429 with problem+json (App\Core\Http\RateLimits); null for any other answer. */
+/**
+ * The words of a used-up limit: HTTP 429 with problem+json (App\Core\Http\RateLimits); null for any other answer. Also null when it
+ * refused only the page behind a write: "too many tries" would be said about something that may be saved.
+ */
 export function limitWords(response: {
     status: number;
     data: unknown;
@@ -14,6 +18,7 @@ export function limitWords(response: {
 
     if (
         response.status !== 429 ||
+        isBehindWrite(response) ||
         !String(type).includes('application/problem+json')
     ) {
         return null;
