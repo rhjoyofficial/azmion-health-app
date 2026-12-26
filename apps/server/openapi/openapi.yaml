@@ -929,7 +929,7 @@ paths:
         post:
             operationId: practicePay
             summary: 'Practice payment, on test systems only.'
-            description: 'Until real payments exist. Problems: payments_not_open and practice_failed (409). A caregiver needs the scope payments as well.'
+            description: 'Until real payments exist. Problems: payments_not_open, consult_consent_due (whoever may consent to the consult does so before paying: POST /bookings/{booking}/consent) and practice_failed (409). A caregiver needs the scope payments as well.'
             tags: [Bookings]
             security:
                 - bearer: []

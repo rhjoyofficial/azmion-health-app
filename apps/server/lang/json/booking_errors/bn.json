@@ -11,6 +11,7 @@
     "booking_errors.time_clash_nameless": "এই মানুষটির জন্য এই সময়টি হচ্ছে না। অন্য একটি সময় বেছে নিন।",
     "booking_errors.slot_taken": "এই সময়টি আর খালি নেই। অন্য একটি বেছে নিন।",
     "booking_errors.price_changed": "ফি বদলেছে। নতুন ফি দেখে আবার বুক করুন।",
+    "booking_errors.consult_consent_due": "আগে পরামর্শের জন্য সম্মতি দিন, তারপর টাকা দিন।",
     "booking_errors.practice_failed": "পরীক্ষামূলক পেমেন্ট হয়নি। কিছু বদলায়নি, আবার চেষ্টা করতে পারেন।",
     "booking_errors.too_late_to_move": "এই বুকিং সরানোর সময় শেষ।",
     "booking_errors.no_moves_left": "এই বুকিং আর সরানো যাবে না।",

@@ -45,7 +45,7 @@
 | T11 words about health in a log, a notice, a table | `BookingLogTest`, `BookingNoticesTest`, `BookingPrivacyTest` |
 | T12 the danger list is down | `BookConsultTest`, `EmergencyPageTest` |
 | T13 a hostile sound file | `VoiceNoteTest` |
-| T14 a consent nobody gave | `BookingDoorsTest`, `BookingPartsTest` |
+| T14 a consent nobody gave | `BookingDoorsTest`, `BookingPartsTest`, `YesBeforePayingTest` |
 | T15 practice payment on the real website | `BookConsultTest` |
 | T18 staff out of curiosity | `WhoMayLookTest`, `OfficeListTest`, `OfficeSearchLimitTest` |
 | T19 "too many requests" in danger | `DangerCheckTest`, `DangerApiTest` |
@@ -67,3 +67,4 @@
 | PostgreSQL writes a log of its own, past the app: "DETAIL: Failing row contains (...)" | The same row in plain words in the log of the database server | `log_error_verbosity=terse` and no bound values, in the command of `infra/local/compose.yaml`. Proven by the coordinator on 25 Dec, 11:22, with a probe word: by default the row stands in the server's log, with terse only the rule and the statement with $1. The health page asks the server for the three settings (`DatabaseLogCheck`), because the database of the real website is another machine. `DatabaseLogCheckTest` "the server of this machine" stays red until the container is made anew |
 | Security review 26 Dec, MEDIUM: hold, cancel after nine minutes, hold again. Only what ran out was counted | One login keeps a time off sale for a whole day | What the patient's side gave up unpaid counts too, for the login that held it. `GivenUpTimesTest`, `Wp12BookingRaceTest` |
 | Security review 26 Dec, MEDIUM: a suspended doctor still read the form and the recording | Health words of patients open to somebody we have just stopped | `doctors.status` is asked at every read: list, booking, form, recording, web and app, also behind a link made before. `ApprovedDoctorTest`, `DoctorBookingsTest`, `IntakeApiTest` |
+| Security review 26 Dec, LOW: the practice payment went through without the tick for the consult; only the page asked | A paid consult without the yes of somebody who could have given it | The server asks before a payment starts, web and app; `ConfirmBooking` never. `YesBeforePayingTest`; written into `PaymentDoor` for WP-13 |

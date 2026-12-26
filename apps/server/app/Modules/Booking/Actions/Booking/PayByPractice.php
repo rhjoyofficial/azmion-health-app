@@ -11,6 +11,7 @@ use App\Modules\Booking\Enums\ConfirmAnswer;
 use App\Modules\Booking\Support\BookingAccess;
 use App\Modules\Booking\Support\BookingProblem;
 use App\Modules\Booking\Support\PaidBy;
+use App\Modules\Booking\Support\YesBeforePaying;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -22,11 +23,12 @@ final class PayByPractice
     public function __construct(
         private readonly PaymentDoor $door,
         private readonly BookingAccess $access,
+        private readonly YesBeforePaying $yes,
         private readonly ConfirmBooking $confirm,
     ) {}
 
     /**
-     * @throws BookingProblem payments_not_open, practice_failed (409)
+     * @throws BookingProblem payments_not_open, consult_consent_due, practice_failed (409)
      * @throws NotFoundHttpException this login does not act for the person, or the booking is not theirs
      */
     public function handle(User $payer, string $personId, string $bookingId, bool $paid): ConfirmAnswer
@@ -36,6 +38,7 @@ final class PayByPractice
         if (! $this->door instanceof PracticePayments || ! $this->door->isOpen()) {
             throw new BookingProblem('payments_not_open');
         }
+        $this->yes->assertGiven($payer, $booking);
         if (! $paid) {
             // A payment that failed changes nothing: the hold runs on and the patient tries again.
             throw new BookingProblem('practice_failed');

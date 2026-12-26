@@ -380,7 +380,8 @@ export type ConsentStep = {
 
 /**
  * POST `url` with { practice: 'paid' | 'failed' }; goes back to the page of the booking (303) with a toast
- * `booking.paid.<answer>`. Built by the lead. Refusals in errors.form: `payments_not_open`, `practice_failed`.
+ * `booking.paid.<answer>`. Built by the lead. Refusals in errors.form: `payments_not_open`, `consult_consent_due` (the page shows
+ * the tick), `practice_failed`.
  */
 export type PayStep = {
     /** Why: the practice buttons, or a page of the payment service (WP-13). Who: side. Basis: D23. */

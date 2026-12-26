@@ -21,6 +21,7 @@ use App\Modules\Booking\Support\BookingAccess;
 use App\Modules\Booking\Support\RefundRule;
 use App\Modules\Booking\Support\RefundShare;
 use App\Modules\Booking\Support\RuleSnapshot;
+use App\Modules\Booking\Support\YesBeforePaying;
 use App\Modules\Calls\Actions\NameConsent;
 use App\Modules\Calls\Support\ConsultFacts;
 use App\Modules\Doctors\Support\BookedWith;
@@ -41,6 +42,7 @@ final class BookingParts
         private readonly ConsultFacts $consults,
         private readonly NameConsent $nameConsent,
         private readonly GiveConsultConsent $consent,
+        private readonly YesBeforePaying $yes,
         private readonly PersonAccess $people,
         private readonly PersonSide $side,
         private readonly PersonNames $names,
@@ -156,11 +158,7 @@ final class BookingParts
         $consult = $this->consults->of($booking->id) ?? throw new LogicException("booking {$booking->id} has no consult");
         $mayTick = $this->consent->methodFor($viewer, $booking->person_id) !== null;
         $text = $mayTick ? $this->consent->text(App::getLocale()) : null;
-        $state = match (true) {
-            $consult['consentRecordId'] !== null => 'given',
-            $mayTick => 'due',
-            default => 'later',
-        };
+        $state = $this->yes->state($viewer, $booking->person_id, $consult['consentRecordId']);
         $canGive = $state === 'due' && $text !== null && $this->nameConsent->canStill($consult['id'], $booking->person_id);
 
         return [
