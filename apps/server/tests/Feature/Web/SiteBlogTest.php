@@ -202,20 +202,20 @@ it('is a page for a search engine as the bare list or as one topic, and as nothi
     ['?topic=heart&utm_source=x', 'noindex, follow', '/bn/blog'],
 ]);
 
-it('opens the whole list for an empty topic, as no page of its own (decision 8)', function (): void {
+it('opens the whole list for an empty topic, as no page of its own (decision 8)', function (string $empty): void {
     siteBlogPosts(2);
     siteBlogTopic('heart', 'post-1');
     siteBlogOpen();
 
     $all = SiteFixturesCms::props('/bn/blog');
-    $empty = SiteFixturesCms::props('/bn/blog?topic=');
+    $shown = SiteFixturesCms::props("/bn/blog?topic={$empty}");
 
-    expect($empty['posts'])->toBe($all['posts'])->toHaveCount(2)
-        ->and([$empty['currentTopic'], $empty['olderHref']])->toBe([null, null])
-        ->and([$empty['seo']['robots'], $empty['seo']['canonical']])->toBe(['noindex, follow', SiteFixtures::PUBLIC_URL.'/bn/blog']);
+    expect($shown['posts'])->toBe($all['posts'])->toHaveCount(2)
+        ->and([$shown['currentTopic'], $shown['olderHref']])->toBe([null, null])
+        ->and([$shown['seo']['robots'], $shown['seo']['canonical']])->toBe(['noindex, follow', SiteFixtures::PUBLIC_URL.'/bn/blog']);
     // The way out of a bad cursor drops the empty topic.
-    $this->get('/bn/blog?topic=&cursor=no-post')->assertRedirect(SiteFixtures::PUBLIC_URL.'/bn/blog');
-});
+    $this->get("/bn/blog?topic={$empty}&cursor=no-post")->assertRedirect(SiteFixtures::PUBLIC_URL.'/bn/blog');
+})->with(['nothing' => '', 'a space, which the app trims' => '%20']);
 
 it('is closed while the website is closed, a topic too', function (): void {
     siteBlogPosts(1);
