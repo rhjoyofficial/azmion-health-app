@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Booking\Models\DangerSignCheck;
 use App\Modules\Foundation\SignIn\WebSignIn;
+use App\Modules\Foundation\Support\LostStep;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -211,7 +212,8 @@ it('leads a tick of an ended session to the sign-in page of the patient and stor
     $this->post("/app/people/{$this->person->id}/danger-checks", $tick)->assertRedirect('/app/sign-in');
 
     $this->assertGuest();
-    expect(session(WebSignIn::NOTICE))->toBe('signed_out_idle')
+    // The tick was not stored, and the sign-in page says so.
+    expect(session(WebSignIn::NOTICE))->toBe(LostStep::NOTICE)
         ->and(json_encode(session()->all()))->not->toContain($tick['signs'][0])
         ->and(DangerSignCheck::query()->count())->toBe(0);
 });
