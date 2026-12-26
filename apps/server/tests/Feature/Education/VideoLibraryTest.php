@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\AccessFixtures;
+use Tests\Support\SignUpFixtures;
 use Tests\Support\VideoFixtures;
 use Tests\Support\VideoVisits;
 
@@ -267,6 +268,16 @@ it('says of a film that failed on our side that staff have to start it, and that
     $own = VideoVisits::open("/console/videos/{$ours->id}", 'console/videos/edit')['film'];
     expect($own['waitsForStaff'])->toBeTrue()->and($own['failedBecause'])->toContain('our side')->toContain('need not send it again')->not->toContain('Try again')
         ->and(VideoVisits::open("/console/videos/{$theirs->id}", 'console/videos/edit')['film']['waitsForStaff'])->toBeFalse();
+});
+
+it('names the longest time a film may take when one was too long', function (): void {
+    $video = VideoFixtures::video($this->doctor, 'failed');
+    VideoVisits::unguarded('health_videos', fn () => DB::table('health_videos')->where('id', $video->id)->update(['fail_code' => 'too_long']));
+    SignUpFixtures::setting('videos.max_minutes', 9);
+    VideoFixtures::onAdmin('ML');
+    expect(libraryPage($video)['failedBecauseForStaff'])->toContain('9 minutes');
+    VideoFixtures::onConsole($this->doctor);
+    expect(VideoVisits::open("/console/videos/{$video->id}", 'console/videos/edit')['film']['failedBecause'])->toContain('9 minutes');
 });
 
 // ---------------------------------------------------------------- Company videos

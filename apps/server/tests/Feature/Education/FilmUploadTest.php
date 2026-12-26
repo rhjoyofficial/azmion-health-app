@@ -145,7 +145,10 @@ it('gives the open upload again also when a limit was reached meanwhile', functi
 
 it('refuses a film that is too large, one byte over', function (): void {
     SignUpFixtures::setting('videos.max_upload_mb', 100);
-    filmUploadExpect(filmUploadOpen($this->video, 100 * 1024 ** 2 + 1), 413, 'video_too_large');
+    $tooLarge = filmUploadOpen($this->video, 100 * 1024 ** 2 + 1);
+    filmUploadExpect($tooLarge, 413, 'video_too_large');
+    // The number of the setting, not one that stands in the words.
+    expect($tooLarge->json('detail'))->toContain('100 MB');
     filmUploadOpen($this->video, 100 * 1024 ** 2)->assertCreated();
 });
 

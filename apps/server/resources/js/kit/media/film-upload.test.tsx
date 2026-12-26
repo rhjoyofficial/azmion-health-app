@@ -191,9 +191,18 @@ describe('FilmUpload', () => {
         Object.defineProperty(file, 'size', { value: MB + 1 });
         choose(file);
         expect(await screen.findByRole('alert')).toHaveTextContent(
-            w('en', 'videos_common.problem.video_too_large'),
+            /larger than 1 MB/,
         );
         expect(server.calls).toEqual([]);
+    });
+
+    it('names the limit also when something before our server refuses the size', async () => {
+        server.next('PUT 1', 413);
+        const { choose } = show();
+        choose(filmFile('a', 100));
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+            /larger than 2,000 MB/,
+        );
     });
 
     it('says it when the line is gone', async () => {
