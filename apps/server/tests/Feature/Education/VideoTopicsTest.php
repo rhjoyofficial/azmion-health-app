@@ -51,12 +51,12 @@ it('refuses a word that is no part of an address, and names that are none', func
 
 it('says why a word cannot be the word in the address, in words of the page', function (string $key, string $words): void {
     VideoFixtures::send('POST', '/admin/videos/topics', topicBody(['key' => $key]))->assertStatus(422)
-        ->assertJsonPath('errors.key', [__("admin_videos.topic.{$words}")]);
+        ->assertJsonPath('errors.key', [__("admin_videos.topic.{$words}", locale: 'en')]);
 })->with([['sample_child', 'key_sample'], ['Child Health', 'key_error'], ['1child', 'key_error']]);
 
 it('refuses a name another topic has, without looking at case and spaces, and names every field that has one', function (array $over, array $fields): void {
     $this->topic->update(['name_bn' => 'শিশুর স্বাস্থ্য', 'name_en' => 'Child health']);
-    $taken = array_fill_keys($fields, [__('admin_videos.topic.name_taken')]);
+    $taken = array_fill_keys($fields, [__('admin_videos.topic.name_taken', locale: 'en')]);
     $names = [...['name_bn' => 'অন্য নাম', 'name_en' => 'Another name'], ...$over];
     expect(VideoFixtures::send('POST', '/admin/videos/topics', topicBody($names))->assertStatus(422)->json('errors'))->toBe($taken);
 

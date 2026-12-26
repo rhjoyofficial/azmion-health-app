@@ -350,9 +350,9 @@ describe('a company video', () => {
             heard().onFinish({} as never);
         });
         // Taking it off took it off the website too, and nothing puts it back there by itself.
-        expect(
-            screen.getByText(/can see the video again.*public website/),
-        ).toBeInTheDocument();
+        expect(toast.success.mock.calls.at(-1)).toEqual([
+            expect.stringMatching(/can see the video again.*public website/),
+        ]);
     });
 });
 

@@ -402,8 +402,8 @@ describe('FilmUpload', () => {
     });
 
     it('leaves nobody without a focus when its buttons change', async () => {
+        server.next('PUT 1', 'upload_ended');
         server.next('PUT 2', 'silent');
-        server.next('POST open', 'upload_ended');
         const { choose } = show();
         const button = (key: string) =>
             screen.findByRole('button', { name: new RegExp(w('en', key)) });

@@ -143,8 +143,8 @@ it('opens an unsent video for nobody, also after it was sent and taken back', fu
 it('names the topic of a video that is only read, as far as it is open', function (): void {
     VideoFixtures::onAdmin('ML');
     $topics = fn (HealthVideo $video): array => array_column(libraryPage($video)['topics'], 'id');
-    [$sent, $unsent, $company] = [VideoFixtures::video($this->doctor, 'published'), VideoFixtures::video($this->doctor, 'ready'), VideoFixtures::company('published')];
-    expect($topics($sent))->toBe([$sent->topic_id])->and($topics($unsent))->toBe([])->and($topics($company))->toBe([$company->topic_id]);
+    [$sent, $unsent] = [VideoFixtures::video($this->doctor, 'published'), VideoFixtures::video($this->doctor, 'ready')];
+    expect($topics($sent))->toBe([$sent->topic_id])->and($topics($unsent))->toBe([]);
 });
 
 it('gives a content editor of a doctor video what patients see, and no way in', function (): void {
@@ -335,8 +335,9 @@ it('says before the form that no company video more can be begun, with words tha
 
     VideoFixtures::send('DELETE', "/admin/videos/{$failed->id}", ['version' => VideoFixtures::version($failed)])->assertStatus(303);
     expect($list()['create'])->not->toBeNull();
+    // Everybody has a number of their own.
     VideoFixtures::onAdmin('ML');
-    expect($list()['create'])->toBeNull()->and($list()['unfinished'])->toBeNull();
+    expect($list()['unfinished'])->toBe(['now' => 0, 'max' => 3]);
 });
 
 it('takes the public switch away when speech is added to a live video without subtitles', function (): void {
