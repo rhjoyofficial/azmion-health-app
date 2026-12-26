@@ -80,7 +80,7 @@
     "admin_videos.unpublish_text": "Patients cannot see it any more, from the moment you confirm.",
     "admin_videos.unpublished": "The video is taken off",
     "admin_videos.publish_again": "Show it again",
-    "admin_videos.published_again": "Patients can see the video again",
+    "admin_videos.published_again": "Signed-in patients can see the video again. It is not on the public website.",
     "admin_videos.mark": "A person is shown who may not be",
     "admin_videos.mark_title": "Is a person shown who may not be shown?",
     "admin_videos.reason": "Reason",

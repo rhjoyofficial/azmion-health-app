@@ -80,7 +80,7 @@
     "admin_videos.unpublish_text": "নিশ্চিত করার সাথে সাথে রোগীরা আর দেখতে পারবেন না।",
     "admin_videos.unpublished": "ভিডিও সরানো হয়েছে",
     "admin_videos.publish_again": "আবার দেখান",
-    "admin_videos.published_again": "রোগীরা ভিডিওটি আবার দেখতে পারেন",
+    "admin_videos.published_again": "সাইন ইন করা রোগীরা ভিডিওটি আবার দেখতে পারেন। সবার জন্য খোলা ওয়েবসাইটে এটি নেই।",
     "admin_videos.mark": "যাঁকে দেখানো যাবে না তাঁকে দেখা যায়",
     "admin_videos.mark_title": "এতে কি এমন কাউকে দেখা যায় যাঁকে দেখানো যাবে না?",
     "admin_videos.reason": "কারণ",
