@@ -39,6 +39,7 @@ For Inertia every page is a success. With debug off the server used to answer a 
 
 - The server (`App\Http\Errors\ErrorPages`) answers a failed write of Inertia with its plain status, always. A page that is opened, and a form without Inertia, get the error page. `FailedWritesTest` walks every write route from the list of routes.
 - `useFailedAnswerToast` (in `KitToaster`) says every failed answer in words, never with the white box of Inertia: 403 and 404 "this could not be done", everything else "we do not know whether it was saved, look before you press again", and a page or a list that did not come "could not be opened". A used-up limit keeps the words of the server (`useLimitToast`). A dead line is told the same way. An error page that comes after the redirect of a write is held back too.
+- One voice: the frame of a signed-in page says 5xx, a dead line and everything behind a write on the page itself (`FailedNote`, below) and tells so (`tellOnThePage`); then no message comes. Which words belong to what stands in one place, `hooks/server-words.ts`: the toast asks it, and so does `toast-region.tsx`, which keeps the words on the website until the toast is loaded. `one-voice.test.tsx` holds every case, with and without a frame.
 - Whose failure it is stands in `lib/who-asked.ts`: every visit marks its own answers, and the server names the request that failed (`X-Dorodi-Failed`). `isBehindWrite(response)`: the write went on to a page and only that page failed or was refused. Then nobody knows whether it was saved, **whatever the status is, also 429, 403 and 404**. A page that reads `status` itself has to ask it; `lib/keeps-page.ts` and `useBookingVisit` do.
 - A page that knows more says it itself, beside the button: return `false` from `onHttpException` and `onNetworkError` (`lib/keeps-page.ts` does it for a server that failed). Its words must be true for every status it takes. 5xx never means "not saved".
 - Close a window, empty a form or go on in `onSuccess` and `onError` (`onDeferred` with a second step), never in `onFinish`: that one runs always, also when nobody knows.
@@ -65,7 +66,7 @@ The line can break after the server did the work. So a write ends in one of thre
 
 - **Saved:** `onSuccess`.
 - **Not saved:** a refusal, a used-up limit (429), a page that was open too long (419: a toast, and `onError` with the key `expired`, which has no words). Each says so itself. When the session is over too, the sign-in page says that the last step was not done (`LostStep`).
-- **We do not know yet:** no answer, a fault of the server (500 and up), or the person went on before the answer came. The frame of every signed-in page (`WorkArea`) listens and says it once: in the open Dialog, ConfirmDialog or Sheet, or else at the top of the page, with a button that opens the page as it is stored now. Never write "not saved" for this case.
+- **We do not know yet:** no answer, a fault of the server (500 and up), a page behind the write that was refused, or the person went on before the answer came. The frame of every signed-in page (`WorkArea`) listens and says it once: in the open Dialog, ConfirmDialog or Sheet, or else at the top of the page, with a button that opens the page as it is stored now. Never write "not saved" for this case.
 
 A page does nothing for it. Only these need a line of their own:
 
@@ -74,7 +75,7 @@ A page does nothing for it. Only these need a line of their own:
 - A write with an `Idempotency-Key`: keep the key until an answer comes, send the SAME key again, and put `<FailedNote what="repeat" />` on the page while no answer is there (example: `pages/console/application/form.tsx`). The server keeps the answer of a success only: a refusal, also a 303 with errors, frees the key (`Idempotency`). When a kept answer comes back, open the page anew and tell what stands there now (`useOwnForm`).
 - A write that says it in its own place (a file card): return `false` in `onNetworkError` and `onHttpException`, and the page stays silent.
 
-What the listener keeps apart (`feedback/failed-writes.ts`): a write that another request cut off is `left`, unless the same write (method and address) was sent again; a try that was turned away at the door brings back what was not known before it; a window tells only what happened while it was open; a part of a page that did not come has words of its own. In a dev build (`import.meta.env.MODE`) the debug page of a 5xx still opens over the words.
+What the listener keeps apart (`feedback/failed-writes.ts`): a write that another request cut off is `left`, unless the same write (method and address) was sent again; a try that was turned away at the door brings back what was not known before it; a window tells only what happened while it was open; a part of a page that did not come has words of its own. A page that has told a failure itself and sends the next write from there leaves nothing behind (`isHeard`, `lib/who-asked.ts`).
 
 ## A list with a private search word (`X-Dorodi-Search`)
 
