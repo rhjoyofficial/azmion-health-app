@@ -54,9 +54,9 @@ it('renews a registration in time, and no free time and no patient is lost', fun
     $old = collect($page['credentials'])->firstWhere('typeCode', 'bmdc_registration');
     expect([$old['isDueSoon'], $old['canRenew'], $old['expiresOn']])->toBe([true, true, '2027-01-30']);
     Journey::press('POST', $page['actions']['upload'], wp11js_renew($doctor, $old['id']));
-    // The second click on the same page.
+    // The second click on the same page: the same file is the renewal that waits, no second one and no refusal.
     $second = ApplyFixtures::send('POST', $page['actions']['upload'], wp11js_renew($doctor, $old['id']));
-    expect($second->getStatusCode())->toBe(303)->and(array_keys(ApplyFixtures::errors()))->toBe(['files'])
+    expect($second->getStatusCode())->toBe(303)->and(ApplyFixtures::errors())->toBe([])
         ->and(DoctorCredential::query()->where('replaces_id', $old['id'])->count())->toBe(1)
         ->and(collect(Journey::open('/console/credentials', 'console/credentials/index')['credentials'])->firstWhere('id', $old['id'])['canRenew'])->toBeFalse()
         ->and(Journey::told($this->lead))->toBe(['staff.doctor_application_waiting'])
