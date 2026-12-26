@@ -14,6 +14,7 @@ use App\Modules\Accounts\Jobs\PruneExportsJob;
 use App\Modules\Accounts\Jobs\PurgePhoneMoveEvidenceJob;
 use App\Modules\Accounts\Jobs\RunDueDeletionsJob;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
+use App\Modules\Booking\Jobs\PurgeIntakeAfterYearsJob;
 use App\Modules\Booking\Jobs\ReleaseUnpaidBookingsJob;
 use App\Modules\Booking\Jobs\TellPatientsDoctorIsOutJob;
 use App\Modules\Doctors\Jobs\ExpireCredentialsJob;
@@ -89,6 +90,8 @@ Schedule::job(new WarnCredentialsJob)->dailyAt('08:00')->timezone('Asia/Dhaka')-
 Schedule::job(new ReleaseUnpaidBookingsJob)->everyMinute()->withoutOverlapping();
 // Decision 31: a doctor who cannot come, or who can after all, and the bookings nobody answered for.
 Schedule::job(new TellPatientsDoctorIsOutJob)->everyFiveMinutes()->withoutOverlapping();
+// Decision 48: the forms and recordings of people whose years of the health record are over.
+Schedule::job(new PurgeIntakeAfterYearsJob)->dailyAt('04:25')->timezone('Asia/Dhaka')->withoutOverlapping();
 
 // The duty roster (plan-WP-11 decision 44): starts and closes published shifts. Who is on duty is read by the clock, never from this.
 Schedule::job(new ShiftTickJob)->everyMinute()->withoutOverlapping();
