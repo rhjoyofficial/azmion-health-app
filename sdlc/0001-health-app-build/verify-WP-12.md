@@ -4,7 +4,7 @@
 - Branch `wp/12a-booking`. PHP runs only in one-off containers on a copy of the branch, on test databases whose names begin with `dorodi_test_wp12a`.
 - Output files are named without their folder: `H:/WORK/AZMION/wp08-scratch/out/<name>.txt`.
 
-- Brought up to date on 26 Dec 2026. In this order: what is still open, the first tries, notes for the join, the threat model with its tests, the findings of the reviews.
+- Brought up to date on 26 Dec 2026. In this order: what is still open, the first tries, notes for the join, the one whole run, the threat model with its tests, the findings of the reviews.
 - "The lead" is the lead of the project, who reads and joins the packages. "WP-18a" is the vault and the data rights, "WP-23a" the videos; both are built beside this package.
 - Decisions with a number stand in `plan-WP-12.md`.
 
@@ -48,6 +48,36 @@
 - The website's links to "book this doctor" (`SiteLinks`, route `app.book.doctor`) are not on this branch. The route is here; `SiteLinksTest` is changed when both meet.
 - `sample:reset`: a consent to a consult (`consent_records` with a `consult_id`) of a sample PERSON may be deleted while `dorodi.sample_reset` is on (migration 2026_12_24_012030, function `consent_records_guard`, used by this one trigger only). No UPDATE, no TRUNCATE, no consent without a consult, no consent of a real person, also not to a sample doctor. `ConsentSampleDoorTest`.
 - Two classes say "an approved doctor": `Vault/Support/ApprovedDoctor` (`wp/18a-join`) and `Doctors/Support/ApprovedDoctor` (here, with `ids()` for lists, and an erased row is nobody). At the join the vault uses the one of Doctors and its own goes.
+
+## The one whole run, 26 Dec 2026
+
+Started at 12:10 on 86b6dc2d, in independent parts, logs `W12A-w-*`. The repairs it asked for are in the same branch; each repaired file ran again on its own. Nothing that decides what the app does changed after the start, except one list of pages (below).
+
+| Part | Result | Log |
+|---|---|---|
+| PHP, 672 test files: every file of `tests/` but the load test | 14,126 passed, 0 failed, 3 skipped | `p01`, `p02`, `r01` to `r38`, `s1` to `s4` |
+| Unit tests of the pages, 314 files | 3,796 passed | `u1` to `u8` |
+| Browser tests, 43 files | 1,305 passed | `b00` to `b04`, `b03-00`, `b03-01` |
+| Weight of the first page of a patient | 1 passed: under the ceiling of 680,000 bytes | `weight` |
+| Build of the pages | exit 0 | `build` |
+| Larastan, types, lint, format | no error | `stan`, `types` |
+| Sample data | in the PHP number: `tests/Feature/Sample`, `BookingSampleTest` | `r21`, `r37` and others |
+
+The three skipped tests are older than this package: "it erases nobody with the map of today", three cases, one file. They belong to the time when the data map still had a gap in it and skip themselves since ("the person sections are built").
+
+Files that ran a second time, and why:
+
+| File | Why | The second time |
+|---|---|---|
+| `ReconcileSlotsTest` | red: the test lowered the number of days first and then held a time beyond it, so nothing was held | a56140ad, test only; 66 passed |
+| `AccountsEraseRaceTest` | red: a person with a live, unpaid booking is not deleted since 1aee7e18, and the test had made one | b46f7d3b, test only; 34 passed |
+| `Wp11RaceTest` | red: the helper of the test did not see the 40001 behind a `DeadlockException` | 5a349f3b, test only; 37 passed |
+| `RecoveryCodeNoticeKeptTest` | red, **a fault of the app**: the 11 pages of booking draw the banner of a sign-in with a recovery code, but the server did not know that and never sent the number | 502ee81f, code only; 11 passed |
+| `IndexUseTest` | red once, one of 101 cases ("current state of each consent"). On an empty table whose indexes still have pages every index costs the planner the same, and a race test before it had left the table so. The index of the app is right | made red on purpose in 5 of 63 states (`W12A-probe2`); the repaired test 0 of 63, and the file three times 101 passed (`W12A-probe3`) |
+| `SecondStepLimitTest`, `ApiErrorContractTest`, `RuleSetServiceTest`, `RouteCoverageTest`, `DoctorsSampleTest`, `AccountsD2RaceTest` | cut off by the ten minutes a run may take, no red | passed |
+| The 8 browser files of part `b03` | cut off by the ten minutes, 280 of 302 passed, no red | 307 passed |
+
+The three red tests had been wrong since the first days of this package. They were not in the smaller runs before, because those runs named the files of booking and not every file that uses `CalendarFixtures` or `BookingFactory`. A throw-away copy then wrote down every `CalendarFixtures::hold()` that takes nothing: only the four race tests that expect it (`W12A-hold-1` to `-3`).
 
 ## The threat model, and what proves each line of 12a
 
