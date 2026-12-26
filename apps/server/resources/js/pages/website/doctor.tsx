@@ -15,7 +15,7 @@ import { useLowData } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import { SampleDataRibbon } from '@/kit/navigation/bars';
-import { languageLabel } from '@/site/doctor-filters';
+import { languageLabel } from '@/site/language-label';
 import { SiteShell } from '@/site/site-shell';
 import { cn } from '@/lib/utils';
 import type { SiteDoctorFee, SiteDoctorPageProps } from '@/types/site-pages';

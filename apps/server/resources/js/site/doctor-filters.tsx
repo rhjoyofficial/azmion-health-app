@@ -15,9 +15,9 @@ import { Select } from '@/kit/forms/select';
 import { TextInput } from '@/kit/forms/text-input';
 import { formatNumber } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
-import type { Locale, Translate } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import { cn } from '@/lib/utils';
+import { languageLabel } from '@/site/language-label';
 import type { SiteDoctorsPageProps } from '@/types/site-pages';
 
 type Filters = SiteDoctorsPageProps['filters'];
@@ -100,25 +100,6 @@ function readForm(form: HTMLFormElement): DoctorQuery {
     });
 
     return query;
-}
-
-/** Our own words for the two languages of the product, as on the doctor card. */
-export function languageLabel(
-    code: string,
-    locale: Locale,
-    t: Translate,
-): string {
-    if (code === 'bn' || code === 'en') {
-        return t(`data.doctor.language_${code}`);
-    }
-    try {
-        return (
-            new Intl.DisplayNames([locale], { type: 'language' }).of(code) ??
-            code
-        );
-    } catch {
-        return code;
-    }
 }
 
 function Chip({
