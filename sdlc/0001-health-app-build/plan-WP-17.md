@@ -711,10 +711,11 @@ If you say "default": a.
 - [x] Plan review R1 in a fresh context (25 Dec 2026), folded in
 - [x] Plan review R2, the same reviewer on the changed places (25 Dec 2026), folded in
 - [ ] The lead reads the changed places
-- [ ] The lead: CR-17-01 to CR-17-09; the line for plan-WP-12 and the three rows for plan-WP-15; the word of the owners of Vault and Accounts on `CreateSystemVaultItem`, `VaultAccess`, `HideItem`, `UnhideItem` and `PrivacyFilter`
+- [x] The line for plan-WP-12 (5a788cd0) and the three rows for plan-WP-15 are carried over (26 Dec 2026)
+- [ ] The lead: CR-17-01 to CR-17-09; the word of the owners of Vault and Accounts on `CreateSystemVaultItem`, `VaultAccess`, `HideItem`, `UnhideItem` and `PrivacyFilter`
 - [x] Joy: questions 1 to 4 as the default: all a (26 Dec 2026); "Told to you" stands
 - [x] Joy: "accept plan" (Joy, 26 Dec 2026, on "default, accept plan 13, 14, 15, 16 and 17": "default, make sure in future scaleable and changeable")
-- [ ] Joy's condition: it must scale and stay changeable. A fresh reader checks the plan for it before the build; what has to change is folded in, and only a change of an answer goes back to Joy
+- [x] Joy's condition: it must scale and stay changeable. A fresh reader checked the plan on 26 Dec 2026, every finding is folded in or stands in "When we grow", the lead has read the changed lines. No answer of Joy changed
 - [ ] WP-16a on `main`
 - [ ] Step 0: printer and two phones, answers in `verify-WP-17.md`
 
