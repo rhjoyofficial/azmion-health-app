@@ -1,6 +1,6 @@
 # Verify: WP-23 Health videos
 
-Reads `plan-WP-23.md`, section "Proof". This document speaks of 23a, "making a video", on the branch `wp/23-videos`, 25 and 26 Dec 2026. PHP ran in one-off containers on a copy of the branch, on the test databases of this work package only. Output files are named without their folder: `H:/WORK/AZMION/wp08-scratch/w23a/out/<name>.txt`. Each part ran once on the joined branch; where a later commit touched what a part reads, that part ran again.
+Reads `plan-WP-23.md`, section "Proof". This document speaks of 23a, "making a video", on the branch `wp/23-videos`, 25 to 27 Dec 2026. PHP ran in one-off containers on a copy of the branch, on the test databases of this work package only. Output files are named without their folder: `H:/WORK/AZMION/wp08-scratch/w23a/out/<name>.txt`. Each part ran once on the joined branch; where a later commit touched what a part reads, that part ran again.
 
 ## The walk through the real pages, 26 Dec 2026
 
@@ -185,7 +185,54 @@ Not run again: the folders of other packages, the schema tests and the film cutt
 5. N6: "Try again" after the cutter was lost three times.
 6. N7: the switch without a line, and with an answer that gets lost.
 
+## The third walk of 27 Dec, and what was repaired after it
+
+N2 to N7 were gone, and the walk said "ready for the pull request". It found six small new things. The lead ordered five of them; the sixth, the words of a limit in Bangla on an English page, belongs to the whole app and is repaired in `wp/core-failed-writes`. Each has tests that were red first.
+
+| Point | What was wrong | What happens now | Proven where |
+|---|---|---|---|
+| 1 | The page was left while a press waited: the press was lost, and the next page said nothing. The cause: the new visit ends the running write; the line took that for a refusal and dropped the waiting press on the old page, half a second before that page went | Link, menu, "Back", loading again and closing the tab ask first. Everything through meanwhile: the person goes where they wanted. A press refused: the page stays and says why. Left all the same: the next page says once what became of it | `leave.browser.test.tsx`, 9 cases with the real Inertia client |
+| 2 | "Cancel" in a second tab threw away what the first tab had sent, without the question, and the first tab read "The time is over" | The stop says what the page believes to be there. When more is there the server throws nothing away and says how much, and the page asks. The first tab reads "This upload was cancelled" | `FilmUploadTest`; `Wp23UploadRaceTest`, a stop against a piece in both orders, with and without earlier pieces, at both isolation levels; `film-upload.test.tsx` |
+| 3 | After a stop the server never heard, another video was refused, without a word about which film was in the way | The refusal names the video and leads to it | `FilmUploadTest`, `film-upload.test.tsx` |
+| 4 | Staff were asked whether to throw away the film of a colleague, nothing happened, and the card asked for statements that were not on the page | No question about bytes of a colleague. The statements stand on the page, and a refused stop says that the film of the colleague goes on | `film-upload.test.tsx`, `show.test.tsx`, `FilmUploadTest` |
+| 6 | A film cancelled in the first second took one of the 20 of the month, and nobody was told | Nothing had arrived: the upload is removed and does not count. A part had arrived: it counts, and the question says so to a doctor | `FilmUploadTest`, `film-upload.test.tsx` |
+
+**Committed tests that were changed**, in commits that begin with `test:`:
+
+- `FilmUploadTest`: a stop now sends what the page believes; an upload without a piece is gone after it; whoever sends into a stopped upload, or without one, reads `upload_stopped` instead of `upload_ended`.
+- `Wp23UploadRaceTest`: the same new word in three tests.
+
+The stand-in server of the upload tests (`film-server.ts`) compares the number as well. It changed together with the new red tests.
+
+### The checks
+
+They ran at a3266e33. Two small code commits came after it (e68b7eb3, a type for Larastan; ba807bee, one yes is enough); what they touch ran again, those are the outputs with 112.
+
+| What | Output | Result |
+|---|---|---|
+| Education, without the real cutter (nothing of it changed) | `edu110a`, `edu110b`, `upl112` | 370 and 395 passed, 1 skipped (it needs the cutter); 114 passed |
+| Races of this package, both isolation levels | `race110` | 110 passed |
+| Architecture; words | `arch110`; `words110` | 91; 31 passed |
+| Larastan, Pint, types, lint, format | `stan112`, `pint112`, `js110`, `fmt112` | clean (`stan110` had one error, repaired in e68b7eb3) |
+| Unit tests: pages of the staff, of the doctor, kit and lib | `junit110a`, `junit110b`, `junit110k`, `g112j` | 1140, 306, 1912 passed; the upload field again, 44 passed |
+| Real browser: doctor, staff, upload field, leaving | `bdoctor110`, `bstaff110`, `field112`, `leave110` | 90, 139, 4, 9 passed |
+| Build, page weight | `build112`, `weight110` | done; 3 passed, under the limits |
+
+Not run again: the folders of other packages, the schema tests and the film cutter. No migration, no table and nothing of the cutter changed. The leave guard touches `kit-root.tsx`, which every page loads: one line that listens to "Back" and does nothing while no page asks for it.
+
+### Walked once by the script
+
+`w23-walk/self6.mjs`, fresh database, writes slowed to 3.5 seconds. Points 1, 3 and 4 with the build of a3266e33, point 2 again with the build of ba807bee.
+
+- 1, at 360 in Bangla and at 1,280 in English, text and subtitles pressed one after the other: the link asks; "Stay here" and both are saved; "Leave" and the list says once that the press was not sent; no answer to the question and everything went through, then the list came by itself; "Back" asks on the same page, and after "Leave" the list says it once; loading again: the browser asks, and the page that comes says it once.
+- 2: the first tab had two pieces there. "Cancel" in the second within a second: nothing thrown away, the question named 24.0 MB. **The first try showed a fault of the new code:** the first tab went on sending, so the question came again after every piece. Repaired: one yes is final. After it the upload ended, and the first tab read "This upload was cancelled. If the film should be sent, choose it again."
+- 6: cancelled at once with nothing there: no row is left.
+- 3: the stop was cut off on its way. Another video named the first one and led to it.
+- 4: the medical lead opened the video while the editor's film was under way: the three statements were there. Another film chosen: "A colleague is sending the film of this video. It goes on.", no question, and the pieces of the editor kept coming. A stop that is refused because of a colleague was not walked, only tested.
+
 ## Seen, and not repaired now
+
+- Text that is typed and not saved is not guarded on the doctor's video page. The guard that asks for it stands around that page now, so it is a small step.
 
 - The cutter finishes a film while the doctor types: that makes a new version of the video, so the first save after it still reads "Someone else changed this". What was typed stays, and the second press saves it.
 - The tile on the first page of the staff could say how old the oldest waiting video is.
