@@ -183,7 +183,45 @@ it('stands on the refusal, on the next button of the recorder, and the safe answ
     await expect.poll(focused).toContain(word('failed.payment'));
     isBroken = false;
     await press(word('failed.look'));
-    await expect
-        .poll(() => document.body.textContent)
-        .toContain(word('failed.not_paid'));
+    await expect.poll(focused).toContain(word('failed.not_paid'));
+
+    // "Pay" that ends with the words or the recording: what it says is seen, with the focus, although the part above has news of its own
+    // (WALK-W12A-4, 3).
+    const inView = () => {
+        const box = document.activeElement!.getBoundingClientRect();
+        const bar = document.querySelector('header')!.getBoundingClientRect();
+
+        return box.top >= bar.bottom - 1 && box.bottom <= window.innerHeight;
+    };
+    isBroken = true;
+    for (const [width, height] of [
+        [360, 780],
+        [1280, 900],
+        [1280, 600],
+    ]) {
+        await browser.viewport(width, height);
+        await userEvent.fill(
+            document.querySelector('textarea')!,
+            `Fever ${width} ${height}`,
+        );
+        await press(word('pay.practice_paid'));
+        await expect.poll(focused).toContain(word('pay.form_not_saved'));
+        await drawn();
+        expect(inView(), `words, ${width} x ${height}`).toBe(true);
+        expect(document.body.textContent).toContain(word('failed.typed_words'));
+    }
+    await press(word('voice.start'));
+    await press(word('voice.stop'));
+    for (const [width, height] of [
+        [360, 780],
+        [1280, 900],
+        [1280, 600],
+    ]) {
+        await browser.viewport(width, height);
+        await press(word('pay.practice_paid'));
+        await press(word('pay.unsent_send'));
+        await expect.poll(focused).toContain(word('pay.unsent_failed'));
+        await drawn();
+        expect(inView(), `recording, ${width} x ${height}`).toBe(true);
+    }
 });

@@ -98,7 +98,7 @@ describe('cancelling', () => {
             'an unpaid booking',
             { shareBp: null, shareTaka: null },
             1200,
-            'Nothing was paid yet, so there is nothing to give back.',
+            'If it is not paid yet, there is nothing to give back.',
         ],
         [
             'a late cancel',
@@ -278,6 +278,24 @@ describe('cancelling', () => {
 
         expect(screen.getByRole('alert')).toHaveTextContent(
             'Someone else changed this.',
+        );
+    });
+
+    // WALK-W12A-4, 1: "Let this time go" on an old page. The paid consult opened, and not a word said why.
+    it('says why a time was not let go, and what a cancel gives back now', () => {
+        signedIn({ errors: { let_go: 'It was already paid.' } });
+        const view = renderKit(<BookingShow {...show} />);
+
+        const said = screen.getByRole('alert');
+        expect(said).toHaveTextContent(
+            'It was already paid.If you cancel now, you get 600৳ of 1,200৳ back.',
+        );
+        expect(document.activeElement).toContainElement(said);
+
+        // The consult has begun: nothing can be cancelled, and nothing is said about it.
+        view.rerender(<BookingShow {...show} own={{ ...own, cancel: null }} />);
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            /^(Error: )?It was already paid\.$/,
         );
     });
 

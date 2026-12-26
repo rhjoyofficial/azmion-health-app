@@ -3,6 +3,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
+import type { Locale } from '@/types/ui-kit';
 
 const root = resolve('resources/js');
 // Written by the server's own tool from the routes; what matters is who uses them.
@@ -92,5 +93,58 @@ describe('the way to the payment', () => {
                 )
                 .map(({ name }) => name),
         ).toEqual([]);
+    });
+});
+
+/** Said by the server about a booking it has just read, or by a page that has just asked it. */
+const FROM_THE_SERVER: Record<Locale, string[]> = {
+    en: [],
+    bn: [
+        'booking.status.expired',
+        'booking_errors.too_many_let_go',
+        'booking_steps.form.earlier_body',
+    ],
+};
+
+// A page knows what a press on it did, never what another window, another person or a slow server did (WALK-W12A-4, 1). The state of a
+// booking is said by the server, or by a page that has just asked for it.
+describe('the words about money', () => {
+    const folders = readdirSync(resolve('lang/json')).filter((name) =>
+        name.startsWith('booking'),
+    );
+    const wordsOf = (locale: Locale) =>
+        Object.entries(
+            Object.assign(
+                {},
+                ...folders.map(
+                    (name) =>
+                        JSON.parse(
+                            readFileSync(
+                                resolve(`lang/json/${name}/${locale}.json`),
+                                'utf8',
+                            ),
+                        ) as Record<string, string>,
+                ),
+            ) as Record<string, string>,
+        );
+
+    it('are read', () => {
+        expect(folders).toContain('booking_steps');
+        expect(wordsOf('bn').length).toBeGreaterThan(200);
+    });
+
+    it.each([
+        ['en', /(nothing was|nobody has) paid/i],
+        ['bn', /(?<!চাপে )টাকা(ও)? দেওয়া হয়নি/],
+    ] as const)('never claim that nothing was paid (%s)', (locale, claim) => {
+        expect(
+            wordsOf(locale)
+                .filter(([, words]) =>
+                    new RegExp(claim.source.normalize('NFC'), 'i').test(
+                        words.normalize('NFC'),
+                    ),
+                )
+                .map(([key]) => key),
+        ).toEqual(FROM_THE_SERVER[locale]);
     });
 });

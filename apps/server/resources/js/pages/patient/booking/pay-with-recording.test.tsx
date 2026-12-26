@@ -10,6 +10,7 @@ import {
     it,
     vi,
 } from 'vite-plus/test';
+import { forgetPayments } from '@/kit/booking/pay-desk';
 import {
     PlayedRecorder,
     playMicrophone,
@@ -46,7 +47,10 @@ beforeEach(() => {
     signedIn({}, PAGE);
     playMicrophone();
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+    vi.unstubAllGlobals();
+    forgetPayments();
+});
 
 async function recorded() {
     const user = userEvent.setup();

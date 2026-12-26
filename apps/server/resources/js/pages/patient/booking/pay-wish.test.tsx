@@ -12,6 +12,7 @@ import {
     it,
     vi,
 } from 'vite-plus/test';
+import { forgetPayments } from '@/kit/booking/pay-desk';
 import { playMicrophone } from '@/kit/booking/played-microphone';
 import { PAGE, consentStep, stepsPage } from '@/kit/booking/test-fixtures';
 import {
@@ -58,6 +59,8 @@ beforeEach(() => {
 });
 afterEach(() => {
     vi.unstubAllGlobals();
+    // This window remembers a payment that nobody has seen the answer of.
+    forgetPayments();
     document.querySelectorAll('[data-played]').forEach((one) => one.remove());
 });
 
@@ -187,6 +190,8 @@ const ways: Record<string, (user: UserEvent, view: View) => unknown> = {
         view.rerender(
             <BookingSteps {...given} serverNow="2027-01-15T06:10:00.000Z" />,
         ),
+    // Whoever presses it wants to stop (WALK-W12A-4, 5).
+    Escape: (user) => user.keyboard('{Escape}'),
     'the page that goes': (_user, view) => view.unmount(),
 };
 
@@ -258,7 +263,7 @@ describe.each(Object.entries(places))('a wish that waits %s', (_name, wait) => {
         // It says so, and the button is ready for a new press.
         expect(
             [
-                word('pay.stopped'),
+                word('pay.stopped_by_page'),
                 word('pay.form_not_saved'),
                 word('pay.unsent_failed'),
             ].some((line) => screen.queryByText(line) !== null),
@@ -279,11 +284,47 @@ describe.each(Object.entries(places))('a wish that waits %s', (_name, wait) => {
         serverAnswers(saved);
 
         expect(paid()).toBe(0);
-        // It may have been paid by somebody of the family.
+        // Let go, over, or paid by somebody of the family. No payment went out here, so there is no doubt about one (WALK-W12A-4, 4).
+        expect(screen.queryByText(word('pay.stopped'))).toBeNull();
+        expect(document.body).not.toHaveTextContent(word('failed.payment'));
+        expect(screen.getByText(word('pay.changed'))).toBeVisible();
+        expect(button('pay.practice_paid')).toBeDisabled();
+        expect(
+            screen.queryByRole('button', { name: word('let_go.button') }),
+        ).toBeNull();
+        await expectNoAxeViolations();
+
+        const user = userEvent.setup();
+        await user.click(button('failed.look_let_go'));
+        expect(lastVisit()).toMatchObject([
+            window.location.pathname,
+            { method: 'get' },
+        ]);
+        // The steps came again: it can be paid after all.
+        serverAnswers();
+        expect(screen.queryByText(word('pay.changed'))).toBeNull();
+        expect(screen.getByText(word('failed.not_paid'))).toBeVisible();
+        expect(button('pay.practice_paid')).toBeEnabled();
+    });
+
+    // The person pressed nothing (WALK-W12A-4, 5).
+    it.each([
+        ['the session that ends soon', ways['the session that ends soon']],
+        [
+            'a window that is shut again',
+            ways['a window that is shut again before the next step'],
+        ],
+        ['a visit of the page itself', ways['another write']],
+    ])('does not say "you stopped" for %s', async (_what, end) => {
+        const { user, view } = await wait();
+
+        await end(user, view);
+        serverAnswers(saved);
+        expect(screen.getByText(word('pay.stopped_by_page'))).toBeVisible();
         expect(screen.queryByText(word('pay.stopped'))).toBeNull();
     });
 
-    it('says that nothing was paid, and pays with a new press', async () => {
+    it('says what this press did, and pays with a new press', async () => {
         const { user } = await wait();
 
         await user.click(button('pay.stop'));
@@ -304,7 +345,7 @@ describe.each(Object.entries(places))('a wish that waits %s', (_name, wait) => {
 });
 
 describe('the question "let this time go"', () => {
-    it('opens after the wish has ended, so its words are true', async () => {
+    it('opens after the wish has ended, and claims nothing about a payment', async () => {
         const { user } =
             await places['before the payment, the words on their way']();
 
@@ -313,8 +354,124 @@ describe('the question "let this time go"', () => {
             screen.getByRole('alertdialog', { name: word('let_go.title') }),
         ).toBeVisible();
         expect(screen.queryByText(word('pay.saving'))).toBeNull();
+        expect(document.body).not.toHaveTextContent(/nothing was paid/i);
         serverAnswers(saved);
         expect(paid()).toBe(0);
+    });
+});
+
+describe('a press on "Pay" that the server refused', () => {
+    it('says so beside the button, until the next press begins', async () => {
+        const user = userEvent.setup();
+
+        renderKit(<BookingSteps {...given} />);
+        await user.click(button('pay.practice_failed'));
+        serverRefuses({ form: 'The practice payment failed.' });
+
+        const said = screen.getByRole('alert');
+        expect(said).toHaveTextContent('The practice payment failed.');
+        // The button was shut meanwhile, and the browser took the focus off it.
+        expect(document.activeElement).toContainElement(said);
+
+        // The next one saves first: the old answer is not about it.
+        await user.type(problem(), 'Fever');
+        await user.click(button('pay.practice_paid'));
+        expect(screen.queryByText('The practice payment failed.')).toBeNull();
+        serverFails();
+        expect(screen.getByText(word('pay.form_not_saved'))).toBeVisible();
+        expect(screen.queryByText('The practice payment failed.')).toBeNull();
+    });
+});
+
+describe('a page that was left while the payment was out', () => {
+    async function leftAndBack() {
+        const user = userEvent.setup();
+        const first = renderKit(<BookingSteps {...given} />);
+
+        await user.click(button('pay.practice_paid'));
+        expect(paid()).toBe(1);
+        first.unmount();
+
+        return { user, first };
+    }
+
+    it('says so when the booking is opened again, until somebody has looked', async () => {
+        const { user } = await leftAndBack();
+        // Inertia ends the visit that another one took the place of.
+        visitEnds();
+        const view = renderKit(<BookingSteps {...given} />);
+
+        expect(screen.getByText(word('pay.left'))).toBeVisible();
+        // Its question speaks of a booking that is not paid.
+        expect(
+            screen.queryByRole('button', { name: word('let_go.button') }),
+        ).toBeNull();
+        await expectNoAxeViolations();
+
+        await user.click(button('failed.look'));
+        serverAnswers();
+        expect(screen.queryByText(word('pay.left'))).toBeNull();
+        expect(screen.getByText(word('failed.not_paid'))).toBeVisible();
+        expect(button('let_go.button')).toBeEnabled();
+
+        view.unmount();
+        renderKit(<BookingSteps {...given} />);
+        expect(screen.queryByText(word('pay.left'))).toBeNull();
+    });
+
+    it('says nothing when the answer came', async () => {
+        await leftAndBack();
+        serverAnswers();
+        renderKit(<BookingSteps {...given} />);
+
+        expect(screen.queryByText(word('pay.left'))).toBeNull();
+    });
+
+    it('says nothing about another booking', async () => {
+        await leftAndBack();
+        renderKit(
+            <BookingSteps
+                {...given}
+                pay={{
+                    kind: 'practice',
+                    url: '/app/people/p1/bookings/b2/pay',
+                }}
+            />,
+        );
+
+        expect(screen.queryByText(word('pay.left'))).toBeNull();
+    });
+});
+
+describe('a microphone that is allowed late', () => {
+    it('does not begin to record once the payment is out', async () => {
+        let allow: (stream: object) => void = () => {};
+        const off = vi.fn();
+        Object.defineProperty(navigator, 'mediaDevices', {
+            configurable: true,
+            value: {
+                getUserMedia: () =>
+                    new Promise((resolve) => {
+                        allow = resolve;
+                    }),
+            },
+        });
+        const user = userEvent.setup();
+        renderKit(<BookingSteps {...given} />);
+
+        await user.click(button('voice.start'));
+        await user.click(button('pay.practice_paid'));
+        expect(paid()).toBe(1);
+        await act(async () => {
+            allow({ getTracks: () => [{ stop: off }] });
+            await Promise.resolve();
+        });
+
+        // The page that comes would take the recording away.
+        expect(screen.queryByText(word('voice.recording'))).toBeNull();
+        expect(off).toHaveBeenCalled();
+        serverRefuses({ form: 'No.' });
+        expect(button('voice.start')).toBeEnabled();
     });
 });
 
