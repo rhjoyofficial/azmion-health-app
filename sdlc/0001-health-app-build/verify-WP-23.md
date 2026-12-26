@@ -126,8 +126,68 @@ Walked once by the script (`w23-walk/self.mjs`, pictures in `w23-walk/shots/self
 5. A video with the mark: no film can be put in, no "approve", the page says why.
 6. Every LOW of the first round, with the keyboard for the focus.
 
+## The second walk of 26 Dec, and what was repaired after it
+
+All twelve points of the first walk were gone. The second walk found seven new ones. Each has a test that was red first, and a commit of its own.
+
+| Point | What was wrong | What happens now | Proven where |
+|---|---|---|---|
+| N1 | A write the server failed at said that it had worked. The repair for the whole app is `wp/core-failed-writes`, not in this package | A write of a video page says success only after a success. After a 5xx it says that nobody knows whether it went through, and what was typed stays | `video-send.test.tsx`, "the server has a problem" |
+| N2 | Two buttons quickly one after the other: the second ended the first in the browser and read "Someone else changed this" | One line of writes for each page. The second press waits, its button shows it, and it goes with the fresh version. When the first is refused, the second is not sent and says so | `edit-line.test.tsx` |
+| N3 | The maker of a company video took it off, and the page said it twice | Once | `KnownFilmTest` |
+| N4 | The limit was reached in another tab: the form closed and the words were gone | The form stays, with its words and the reason | both `videos/index.test.tsx` |
+| N5 | The wrong film, cancelled: no other one without a reload, and the other videos were held up | Cancel ends the upload on the server too. When a part has arrived a question comes first. A page that was loaded with another film under way offers "Take another film" | `FilmUploadTest`, "the wrong film"; `Wp23UploadRaceTest`; `film-upload.test.tsx`; `film-upload.browser.test.tsx` |
+| N6 | "Try again" of staff said its message twice | Once | `FilmRunTest`, `show.test.tsx` |
+| N7 | After a lost answer the switch for the website showed the old value as if it were certain | It says that nobody knows, asks by itself (at once when the line is back) and then says which value counts | `edit.test.tsx`, "nobody knows whether the press arrived"; `MyVideosTest` |
+
+**Committed tests that were changed**, each in a commit that begins with `test:` or says so:
+
+- `FilmRunTest`: the server says nothing itself after "Try again", the page does.
+- `video-send.test.tsx`: a press after a used key waits for the fresh page, so the test lets that page arrive.
+- `film-upload.test.tsx`, `film-upload.browser.test.tsx`: cancel throws the film away after a question. Before, the server kept it.
+- `edit.test.tsx`: the test of the lost answer described the old behaviour.
+
+### The checks
+
+They ran at 31564921. After it only one browser test changed (4917b118), and that file ran again.
+
+| What | Output | Result |
+|---|---|---|
+| Education, without the real cutter (nothing of it changed) | `edu90a`, `edu90b` | 359 and 395 passed, 1 skipped (it needs the cutter) |
+| Races of this package, both isolation levels | `race90` | 102 passed |
+| Architecture; words | `arch90`; `words90` | 91; 31 passed |
+| Larastan, Pint, types, lint, format | `stan90`, `pint90`, `js90` | clean |
+| Unit tests: pages of the staff, of the doctor, kit and lib | `junit90a`, `junit90b`, `junit90k` | 1139, 306, 1901 passed |
+| Real browser: doctor, staff, upload field | `bdoctor90`, `bstaff90`, `field91` | 90, 139, 4 passed |
+| Build, page weight | `build90`, `weight90` | done; 3 passed, under the limits |
+
+The first run of the upload field (`field90`) was red in all 4: the test let no piece arrive, so there was nothing to ask about. The test was wrong, not the field.
+
+Not run again: the folders of other packages, the schema tests and the film cutter. No migration, no table and nothing of the cutter changed in this round.
+
+### Walked once by the script
+
+`w23-walk/self2.mjs`, `self4.mjs` and `self5.mjs`, on a fresh database, with the build of 31564921:
+
+- N2, line slowed to 1.2 seconds: text and subtitles, subtitles and "Send it", text and "Send it", text with the switch and subtitles, and text, subtitles and "Send it" at once. Six of six: every write went through, in its order, and nobody read "Someone else changed this". A first press that is refused was not walked, only tested.
+- N3: one line about the taking off, read by the maker.
+- N4, a doctor, 360 wide, Bangla: the form stays, with title, text and reason. The form of the company was not walked, only tested.
+- N5: cancelled after a quarter of a second, and after 8 MB (with the question). Each time another film could be chosen at once, the focus was on that button, and another video of the same doctor took a film. After loading the page with another film under way, "Take another film" is there.
+- N6, after the cutter was stopped three times: one message, one new run.
+- N7: without a line the page says that nobody knows. When the line came back it said within 2.5 seconds that the press had not arrived, and the switch went back. With a lost answer it said "Saved" after some seconds.
+
+### For the walker: N2 to N7
+
+1. N2: "Save the text", then at once "Send it"; "Save the text", "Save the subtitles" and "Send it" at the same moment, on a slow line; the first one refused.
+2. N3: a company video that its maker takes off, seen by the maker and by the medical lead.
+3. N4: the third video made in another tab while the form is open, for a doctor and for the company.
+4. N5: a film cancelled in the first second and after some pieces; after that another film here, or in another video; the page loaded again with the wrong film under way.
+5. N6: "Try again" after the cutter was lost three times.
+6. N7: the switch without a line, and with an answer that gets lost.
+
 ## Seen, and not repaired now
 
+- The cutter finishes a film while the doctor types: that makes a new version of the video, so the first save after it still reads "Someone else changed this". What was typed stays, and the second press saves it.
 - The tile on the first page of the staff could say how old the oldest waiting video is.
 - The folded menu shows no number of the videos that wait; it stands only at the open entry.
 - The log of the cutter names no seconds.
