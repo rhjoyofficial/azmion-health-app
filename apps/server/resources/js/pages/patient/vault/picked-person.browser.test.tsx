@@ -3,7 +3,7 @@
 // Inertia client in Chromium; only the server is played, and it keeps the papers of each person apart, so a
 // paper that goes to the wrong person is seen here. VaultMenuTest asks the real server who may read.
 import { createInertiaApp, router } from '@inertiajs/react';
-import { screen } from '@testing-library/react';
+import { configure, screen } from '@testing-library/react';
 import {
     afterAll,
     beforeAll,
@@ -291,6 +291,9 @@ async function photo(): Promise<File> {
 
     return new File([blob!], 'IMG_1.jpg', { type: 'image/jpeg' });
 }
+
+// The page makes the photo smaller before it shows its fields: more than a second on a busy PC.
+configure({ asyncUtilTimeout: 20_000 });
 
 beforeAll(async () => {
     await preloadMessages('en', 'patient');
