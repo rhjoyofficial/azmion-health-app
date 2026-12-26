@@ -78,17 +78,19 @@ const SAMPLE_DATA_MENUS = [
         'staff', 'areas', 'helplines', 'hospitals', 'consent-log', 'security',
     ],
     'FIN' => ['home', 'settings-all', 'security'],
-    'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'blog-topics', 'settings-all', 'helplines', 'hospitals', 'security'],
+    'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'blog-topics', 'videos', 'settings-all', 'helplines', 'hospitals', 'security'],
     'ML' => [
         'home', 'data-requests', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-rules', 'danger-signs',
-        'critical-values', 'settings-all', 'helplines', 'hospitals', 'security',
+        'critical-values', 'videos', 'video-reviews', 'settings-all', 'helplines', 'hospitals', 'security',
     ],
     'ADM' => [
         'home', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'doctor-applications', 'doctors', 'specialities', 'duty-roster',
-        'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'blog-topics', 'consent-texts', 'settings-all', 'roles', 'staff',
+        'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'blog-topics', 'videos', 'video-reviews', 'consent-texts',
+        'settings-all', 'roles', 'staff',
         'staff-approvals', 'areas', 'helplines', 'hospitals', 'brand', 'consent-log', 'security',
     ],
-    'APR' => ['home', 'settings-all', 'security'],
+    // The key of the library is held by all four roles of the back office (plan-WP-23); approving stays with ML and ADM.
+    'APR' => ['home', 'videos', 'settings-all', 'security'],
 ];
 
 beforeEach(function (): void {
