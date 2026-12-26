@@ -111,7 +111,7 @@ The same walker looked again, on the build of 8a1c13d8. Everything of the first 
 | Unit tests of the pages | all | 4,054 green |
 | Browser tests | all, some twice | 1,414 and 299 green, 2 red |
 
-The 2 red are in `pdf-pages.browser.test.tsx`, which nothing here touches: one ran over its 60 seconds while the PC was full, the next one failed after it. The file alone is green, 22 of 22. The first page of a patient is 583,982 bytes, the ceiling is 680,000. Types, lint (no warning), format, Larastan, Pint and the build of the head are clean. The PHP files that were not run again (Schema, Unit, Payments, Prescriptions, most of Doctors and Foundation) were green on 8a1c13d8; nothing they read has changed but the sample data, whose own tests ran.
+The 2 red are in `pdf-pages.browser.test.tsx`, which nothing here touches: one ran over its 60 seconds while the PC was full, the next one failed after it. The file alone is green, 22 of 22. The first page of a patient is 583,982 bytes, the ceiling is 680,000. Types, lint (no warning), format, Larastan, Pint and the build of the head are clean. The other 365 PHP files (Schema, Unit, Prescriptions, most of Payments, Doctors and Foundation) were not run again: they were green on 8a1c13d8. What changed on the server since is one permission question moved into a function of its own, the list of links on Family, one prop, one sentence of a setting, and the sample data; the tests of all five ran.
 
 **Known after the second walk.**
 - Whoever is signed out and presses "Yes, share" finds the sign-in page at its top, but what was chosen is lost. Adding a paper keeps everything; sharing gets the same in a later package.
