@@ -44,7 +44,7 @@ function uclSet(string $key, int $value): void
 }
 
 describe('open uploads', function (): void {
-    it('opens ten and refuses the eleventh with words that say what to do', function (string $language, string $words): void {
+    it('opens ten and refuses the eleventh while all ten still run, with words that say what to do', function (string $language, string $words): void {
         for ($i = 1; $i <= 10; $i++) {
             uclOpen($this->user, $this->person)->assertCreated();
         }
@@ -56,8 +56,8 @@ describe('open uploads', function (): void {
         expect(UploadSession::query()->count())->toBe(10)
             ->and(DB::table('audit_logs')->where('action', 'vault.upload.opened')->count())->toBe(10);
     })->with([
-        'English' => ['en', 'You still have 10 open uploads in these health records. Finish one or discard one, then try again. An upload you do not finish ends by itself after a day.'],
-        'Bangla' => ['bn', 'এই স্বাস্থ্য রেকর্ডে আপনার 10টি আপলোড এখনো খোলা আছে। একটি শেষ করুন অথবা বাদ দিন, তারপর আবার চেষ্টা করুন। শেষ না করা আপলোড এক দিন পরে নিজেই বন্ধ হয়।'],
+        'English' => ['en', 'Several uploads are still running in these health records. Try again in a few minutes.'],
+        'Bangla' => ['bn', 'এই স্বাস্থ্য রেকর্ডে এখনো কয়েকটি আপলোড চলছে। কয়েক মিনিট পরে আবার চেষ্টা করুন।'],
     ]);
 
     it('answers the add page the same way', function (): void {
