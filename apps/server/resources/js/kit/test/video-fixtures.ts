@@ -88,6 +88,7 @@ export function film(state: FilmStatus['state'] = 'there'): FilmStatus {
                       bytes: 11_611_392,
                       ofBytes: 20_000_000,
                       until: '2027-01-17T06:00:00Z',
+                      isOwn: true,
                   }
                 : null,
     };

@@ -26,7 +26,7 @@ import type { Locale } from '@/types/ui-kit';
 import { useState } from 'react';
 import { FilmUpload } from './film-upload';
 import type { FilmUploadProps } from './film-upload';
-import { FakeFilmServer, filmFile } from '@/kit/test/film-server';
+import { FakeFilmServer, filmFile, OTHER_VIDEO } from '@/kit/test/film-server';
 
 const MB = 1024 * 1024;
 let server: FakeFilmServer;
@@ -83,6 +83,13 @@ begun.uploaded = {
     bytes: 8 * MB,
     ofBytes: 20 * MB,
     until: '2027-01-17T06:00:00Z',
+    isOwn: true,
+};
+const ofColleague = film('uploading');
+ofColleague.uploaded = { ...begun.uploaded, isOwn: false };
+const ticked = {
+    wordingVersion: '2026-12-3',
+    given: { rights: true, people: true, general: true },
 };
 
 describe('FilmUpload', () => {
@@ -219,6 +226,152 @@ describe('FilmUpload', () => {
             // The question is over with the film.
             expect(screen.queryByRole('alertdialog')).toBeNull();
             expect(sent('DELETE film')).toBe(0);
+        });
+
+        it.each([
+            ['a doctor', undefined],
+            ['the staff', ticked],
+        ])(
+            'says to %s what it costs, and tells the server also of the piece on its way',
+            async (who, promises) => {
+                server.next('PUT 2', 'silent');
+                const { choose } = show({ promises });
+                choose(filmFile('a', 2500));
+                await waitFor(() => expect(server.calls).toContain('PUT 2'));
+                await press('forms.file.cancel');
+                const counts = w('en', 'videos_common.upload.stop_counts');
+
+                if (who === 'a doctor') {
+                    expect(screen.getByRole('alertdialog')).toHaveTextContent(
+                        counts,
+                    );
+                } else {
+                    expect(
+                        screen.getByRole('alertdialog'),
+                    ).not.toHaveTextContent(counts);
+                }
+                await inDialog('videos_common.upload.stop_confirm');
+                await waitFor(() => expect(server.stoppedWith).toEqual([2000]));
+            },
+        );
+
+        /** Cancelled before the page knows that another tab has sent two pieces of it. */
+        const stopTooSoon = async (props: Partial<FilmUploadProps> = {}) => {
+            const file = filmFile('a', 2500);
+            server.next('POST open', 'slow');
+            const shown = show(props);
+            shown.choose(file);
+            await waitFor(() => expect(sent('POST open')).toBe(1));
+            await server.has(file, 1, 2);
+            await press('forms.file.cancel');
+            expect(screen.queryByRole('alertdialog')).toBeNull();
+
+            return shown;
+        };
+        const question = async () =>
+            expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+                /2 KB of this film is here already/,
+            );
+
+        it('asks after all when the server says that more is there than the page knew, and throws it away only after a yes', async () => {
+            const onStopped = vi.fn();
+            const { container } = await stopTooSoon({ onStopped });
+            server.release();
+            await question();
+            expect(server.pieces.size).toBe(2);
+            expect(onStopped).not.toHaveBeenCalled();
+            await inDialog('videos_common.upload.stop_confirm');
+
+            await waitFor(() => expect(onStopped).toHaveBeenCalledTimes(1));
+            expect(server.stoppedWith).toEqual([0, 2000]);
+            expect(container).not.toHaveTextContent(/is here already/);
+        });
+
+        it('goes on with the same film when that question is answered with no', async () => {
+            const { onWhole } = await stopTooSoon();
+            server.release();
+            await question();
+            await inDialog('common.actions.cancel');
+
+            await waitFor(() => expect(onWhole).toHaveBeenCalledTimes(1));
+            expect(server.calls.slice(-3)).toEqual([
+                'POST open',
+                'PUT 3',
+                'POST complete',
+            ]);
+        });
+
+        it.each(['yes', 'no'])(
+            'asks the same when another film was chosen meanwhile: %s',
+            async (answer) => {
+                const { choose, container, onWhole } = await stopTooSoon();
+                choose(filmFile('b', 1500));
+                server.release();
+                await question();
+                expect(sent('POST open')).toBe(1);
+
+                if (answer === 'yes') {
+                    await inDialog('videos_common.upload.stop_confirm');
+                    await waitFor(() =>
+                        expect(onWhole).toHaveBeenCalledTimes(1),
+                    );
+                    expect(server.size).toBe(1500);
+                } else {
+                    await inDialog('common.actions.cancel');
+                    expect(container).toHaveTextContent(/2 KB of 2 KB/);
+                    expect(server.pieces.size).toBe(2);
+                    expect(sent('POST open')).toBe(1);
+                }
+            },
+        );
+
+        it('asks nothing about what a colleague has sent, and says that it goes on', async () => {
+            const onStopped = vi.fn();
+            const onPromisesNeeded = vi.fn();
+            server.next('POST open', 'slow');
+            server.next('DELETE film', 'upload_of_somebody_else');
+            const { choose } = show({
+                film: ofColleague,
+                promises: ticked,
+                onStopped,
+                onPromisesNeeded,
+            });
+            choose(filmFile('a', 2500));
+            await waitFor(() => expect(sent('POST open')).toBe(1));
+            await press('forms.file.cancel');
+            expect(screen.queryByRole('alertdialog')).toBeNull();
+            server.release();
+
+            expect(await screen.findByRole('alert')).toHaveTextContent(
+                w('en', 'videos_common.upload.colleague'),
+            );
+            expect(onPromisesNeeded).toHaveBeenCalledTimes(1);
+            expect(onStopped).not.toHaveBeenCalled();
+        });
+
+        it('says of another film than the one of a colleague whose it is', async () => {
+            await server.has(filmFile('a', 2500), 1);
+            const { choose } = show({ film: ofColleague, promises: ticked });
+            choose(filmFile('b', 1500));
+
+            expect(await screen.findByRole('alert')).toHaveTextContent(
+                w('en', 'videos_common.upload.colleague'),
+            );
+        });
+
+        it('names the video whose film is on its way, and leads there', async () => {
+            await server.has(filmFile('a', 2500), 1);
+            server.isOfAnotherVideo = true;
+            const { choose, container } = show();
+            choose(filmFile('b', 1500));
+
+            expect(await screen.findByRole('alert')).toHaveTextContent(
+                w('en', 'videos_common.problem.upload_running'),
+            );
+            expect(
+                screen.getByRole('link', { name: /Salt at home/ }),
+            ).toHaveAttribute('href', OTHER_VIDEO.href);
+            await expectNoAxeViolations(container);
         });
 
         it.each(['dead', 503] as const)(
@@ -447,6 +600,10 @@ describe('FilmUpload', () => {
         expect(screen.getByRole('button')).toBeEnabled();
         later.unmount();
 
+        const colleagues = show({ promises, film: ofColleague });
+        expect(screen.getByRole('button')).toBeDisabled();
+        colleagues.unmount();
+
         // Nothing has arrived: any film of this size could come now.
         const empty = film('uploading');
         empty.uploaded = { ...begun.uploaded!, bytes: 0 };
@@ -456,6 +613,7 @@ describe('FilmUpload', () => {
 
     it.each([
         ['PUT 1', 'upload_ended'],
+        ['PUT 1', 'upload_stopped'],
         ['POST open', 'promises_missing'],
         ['POST open', 'wording_changed'],
         ['PUT 1', 'upload_of_somebody_else'],

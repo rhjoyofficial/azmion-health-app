@@ -146,6 +146,8 @@ describe('sendFilm', () => {
         await server.has(filmFile('a', 2500), 1);
         expect(await send(filmFile('b', 2500))).toBe('other_film');
         expect(server.calls).toEqual(['POST open']);
+        // What is there is known before it is compared: "Cancel" in that moment needs a question.
+        expect(theres).toMatchObject([{ bytes: 1000, isOwn: true }]);
     });
 
     it('tells a film of another size apart from a film of another video', async () => {
@@ -154,6 +156,17 @@ describe('sendFilm', () => {
 
         server.isOfAnotherVideo = true;
         expect(await send(filmFile('a', 2400))).toBe('upload_running');
+    });
+
+    it('says of each piece which film it is cut from', async () => {
+        await send(filmFile('a', 1500));
+        expect(
+            server.said.filter(
+                (said) =>
+                    (said as Record<string, string> | null)?.['Film-Size'] ===
+                    '1500',
+            ),
+        ).toHaveLength(2);
     });
 
     it('waits for the line and goes on by itself', async () => {

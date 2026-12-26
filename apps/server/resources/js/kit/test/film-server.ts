@@ -5,6 +5,10 @@ import { w } from '@/kit/test/lang-words';
 import type { FilmUploadState } from '@/types/console-videos';
 
 const PIECE = 1000;
+export const OTHER_VIDEO = {
+    title: 'Salt at home',
+    href: '/console/videos/other',
+};
 const STATUS: Record<string, number> = {
     storage_low: 503,
     doctor_suspended: 403,
@@ -12,6 +16,7 @@ const STATUS: Record<string, number> = {
     kind_not_taken: 422,
     piece_wrong_size: 422,
     piece_wrong_code: 422,
+    validation_failed: 422,
 };
 
 /** `dead`: no connection. `lost`: done, but the answer never came. `silent`: nothing moves. `slow`: on its way until release(). `sign-in`: led to the sign-in page. Else a problem code or a status. */
@@ -46,6 +51,8 @@ export class FakeFilmServer {
     /** Pieces the page gave up on their way. */
     aborted: string[] = [];
     openedWith: unknown = null;
+    /** As many bytes as the page believed to be there, at each stop. */
+    stoppedWith: number[] = [];
     size: number | null = null;
     pieces = new Map<number, { sizeBytes: number; sha256: string }>();
     isWhole = false;
@@ -261,7 +268,10 @@ export class FakeFilmServer {
             : problem(trouble);
     }
 
-    private answer(name: string, body: { size_bytes: number } | null): Reply {
+    private answer(
+        name: string,
+        body: { size_bytes: number; arrived_bytes?: number } | null,
+    ): Reply {
         if (name === 'GET state') {
             return this.isOfAnotherVideo || this.size === null
                 ? { status: 404, body: { code: 'not_found' } }
@@ -272,6 +282,24 @@ export class FakeFilmServer {
             if (this.isWhole) {
                 return problem('video_state_changed');
             }
+            const known = body?.arrived_bytes;
+            const arrived = [...this.pieces.values()].reduce(
+                (sum, piece) => sum + piece.sizeBytes,
+                0,
+            );
+
+            if (known === undefined) {
+                return problem('validation_failed');
+            }
+            this.stoppedWith.push(known);
+
+            if (arrived > known) {
+                return problem('more_has_arrived', {
+                    arrivedBytes: arrived,
+                    sizeBytes: this.size,
+                    expiresAt: '2027-01-17T06:00:00Z',
+                });
+            }
             this.size = null;
             this.pieces.clear();
 
@@ -280,7 +308,10 @@ export class FakeFilmServer {
 
         if (name === 'POST open') {
             if (this.size !== null && this.size !== body?.size_bytes) {
-                return problem('upload_running');
+                return problem(
+                    'upload_running',
+                    this.isOfAnotherVideo ? { running: OTHER_VIDEO } : {},
+                );
             }
             this.openedWith = body;
             const isNew = this.size === null;
@@ -318,9 +349,13 @@ export class FakeFilmServer {
     }
 }
 
-function problem(code: string): Reply {
+function problem(code: string, facts: Record<string, unknown> = {}): Reply {
     return {
         status: STATUS[code] ?? 409,
-        body: { code, detail: w('en', `videos_common.problem.${code}`) },
+        body: {
+            code,
+            detail: w('en', `videos_common.problem.${code}`),
+            ...facts,
+        },
     };
 }

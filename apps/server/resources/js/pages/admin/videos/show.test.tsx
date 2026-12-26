@@ -493,6 +493,20 @@ describe('the three statements count for one film and one wording', () => {
         expectEmpty();
     });
 
+    it('an upload of a colleague asks for the ticks: whoever gives them takes it over', () => {
+        renderKit(
+            <ShowVideo
+                {...at('uploading')}
+                film={{
+                    ...film('uploading'),
+                    uploaded: { ...film('uploading').uploaded!, isOwn: false },
+                }}
+            />,
+        );
+
+        expectEmpty();
+    });
+
     it('an upload that is open without a byte asks for the ticks', () => {
         renderKit(
             <ShowVideo
