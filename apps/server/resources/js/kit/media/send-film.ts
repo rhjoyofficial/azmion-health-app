@@ -11,7 +11,11 @@
 import { noteStatus, requestJson, xsrfToken } from '@/kit/admin/request-json';
 import type { JsonResult } from '@/kit/admin/request-json';
 import { SIGNED_OUT_EVENT, workWithoutVisit } from '@/lib/page-activity';
-import type { FilmUploadState, FilmUploadUrls } from '@/types/console-videos';
+import type {
+    FilmStatus,
+    FilmUploadState,
+    FilmUploadUrls,
+} from '@/types/console-videos';
 import { rest } from './rest';
 
 export type FilmExtension = 'mp4' | 'mov';
@@ -25,8 +29,14 @@ export type FilmStep =
     /** `bytes` null: nothing is known yet about what is there. */
     | { kind: 'waiting'; why: FilmWait; bytes: number | null };
 
-/** What an upload opened with: how much is there, and until when it may go on. */
-export type FilmThere = { bytes: number; ofBytes: number; until: string };
+/** What is there of a film, and until when it may go on. */
+export type FilmThere = NonNullable<FilmStatus['uploaded']> & {
+    /** The piece that is sent now or next: it can arrive though the page has given it up. */
+    onItsWay?: number;
+};
+
+/** Another video, whose film is on its way. */
+export type OtherVideo = { title: string; href: string };
 
 /** The end of an upload that will not come right by waiting. `code` is a problem code of the server, or one of ours. */
 export class FilmStopped extends Error {
@@ -36,6 +46,8 @@ export class FilmStopped extends Error {
         readonly words: string | null = null,
         /** The same file can work the next time. */
         readonly canRetry = false,
+        /** `upload_running`: the video that film belongs to. `more_has_arrived`: what is there. */
+        readonly facts: { running?: OtherVideo; there?: FilmThere } = {},
     ) {
         super(code);
         this.name = 'FilmStopped';
@@ -54,8 +66,11 @@ export type SendFilmOptions = {
     signal: AbortSignal;
     onStep: (step: FilmStep) => void;
     onThere: (there: FilmThere) => void;
-    /** The server has not heard yet that the film before this one was stopped. It is told before this one opens. */
-    stopFirst?: boolean;
+    /**
+     * The server has not heard yet that the film before this one was stopped. It is told before this one opens, with what the page
+     * believed to be there. Null: nothing has to be told.
+     */
+    stopFirst?: number | null;
     onStopHeard?: () => void;
     /** "It is whole" goes between two writes of the page. Each try takes a turn: a line that is down for hours holds nobody up. */
     inTurn?: <T>(work: () => Promise<T>) => Promise<T>;
@@ -137,22 +152,32 @@ export async function sendFilm(
 async function sendAll(file: File, options: SendFilmOptions): Promise<void> {
     options.onStep({ kind: 'checking' });
 
-    if (options.stopFirst) {
+    const { stopFirst = null } = options;
+
+    if (stopFirst !== null) {
         const result = await patiently(options, null, () =>
-            call<null>(options.urls.state, 'DELETE', options.signal),
+            call<null>(options.urls.state, 'DELETE', options.signal, {
+                arrived_bytes: stopFirst,
+            }),
         );
+
+        // A refusal is an answer as well, and it would be the same the next time.
+        if (result.status !== 401 && result.status !== 419) {
+            options.onStopHeard?.();
+        }
 
         if (!result.ok) {
             throw stopped(result);
         }
-        options.onStopHeard?.();
     }
 
     let state = await open(file, options);
 
     for (let round = 1; ; round += 1) {
-        const there = await compare(file, state, options);
-        await sendMissing(file, state, there, options);
+        // Before anything is compared: "Cancel" can be pressed in that time, and another tab may have sent a lot.
+        options.onThere(thereOf(state, missingOf(state)[0]));
+        await compare(file, state, options);
+        await sendMissing(file, state, options);
 
         if ((await complete(file, options)) === 'whole') {
             return;
@@ -210,43 +235,58 @@ async function open(
             'GET',
             options.signal,
         );
-        throw own.ok
-            ? new FilmStopped('other_film')
-            : new FilmStopped('upload_running', result.message);
+        throw own.ok ? new FilmStopped('other_film') : stopped(result);
     }
 
     throw stopped(result);
 }
 
-/**
- * Tells the server once that the film is thrown away. `whole`: it had arrived already. `unheard`: no answer, so it has to be told
- * before the next film.
- */
-export async function stopFilm({
-    state,
-}: FilmUploadUrls): Promise<'stopped' | 'whole' | 'unheard'> {
+/** What became of a stop. `whole`: the film had arrived already. `unheard`: no answer, so it has to be told before the next film. */
+export type StopEnd =
+    | { kind: 'stopped' | 'whole' | 'unheard' | 'colleague' }
+    /** Nothing was thrown away: more is there than the page believed. */
+    | { kind: 'more'; there: FilmThere };
+
+/** Tells the server once that the film is thrown away, of which the page believes so many bytes to be there. */
+export async function stopFilm(
+    { state }: FilmUploadUrls,
+    believed: number,
+): Promise<StopEnd> {
     try {
         const result = await call<null>(
             state,
             'DELETE',
             new AbortController().signal,
+            { arrived_bytes: believed },
         );
 
         if (result.ok) {
-            return 'stopped';
+            return { kind: 'stopped' };
+        }
+        const { there } = stopped(result).facts;
+
+        if (there !== undefined) {
+            return { kind: 'more', there };
         }
 
         if (result.code === 'video_state_changed') {
-            return 'whole';
+            return { kind: 'whole' };
+        }
+
+        if (result.code === 'upload_of_somebody_else') {
+            return { kind: 'colleague' };
         }
 
         // Another refusal: there is no film of this person here.
-        return [0, 401, 419, 429].includes(result.status) ||
-            result.status >= 500
-            ? 'unheard'
-            : 'stopped';
+        return {
+            kind:
+                [0, 401, 419, 429].includes(result.status) ||
+                result.status >= 500
+                    ? 'unheard'
+                    : 'stopped',
+        };
     } catch {
-        return 'unheard';
+        return { kind: 'unheard' };
     }
 }
 
@@ -260,16 +300,16 @@ async function stateNow(options: SendFilmOptions): Promise<FilmUploadState> {
     }
 
     throw result.status === 404
-        ? new FilmStopped('upload_ended', null, true)
+        ? new FilmStopped('upload_stopped', null, true)
         : stopped(result);
 }
 
-/** Reads the pieces the server has from the chosen file. Gives their numbers, or ends when it is another film. */
+/** Reads the pieces the server has from the chosen file, and ends when it is another film. */
 async function compare(
     file: File,
     state: FilmUploadState,
     options: SendFilmOptions,
-): Promise<Set<number>> {
+): Promise<void> {
     if (state.sizeBytes !== file.size) {
         throw new FilmStopped('other_film');
     }
@@ -283,40 +323,60 @@ async function compare(
             throw new FilmStopped('other_film');
         }
     }
-
-    return new Set(state.arrived.map((piece) => piece.number));
 }
 
 async function sendMissing(
     file: File,
     state: FilmUploadState,
-    there: Set<number>,
     options: SendFilmOptions,
 ): Promise<void> {
-    let done = state.arrived.reduce((sum, piece) => sum + piece.sizeBytes, 0);
-    const tell = () =>
-        options.onThere({
-            bytes: done,
-            ofBytes: state.sizeBytes,
-            until: state.expiresAt,
-        });
-    tell();
+    const missing = missingOf(state);
+    let done = thereOf(state).bytes;
 
-    for (let number = 1; number <= state.pieces; number += 1) {
-        if (there.has(number)) {
-            continue;
-        }
+    for (const [at, number] of missing.entries()) {
         const bytes = await read(file, state, number);
         const code = await sha256(bytes);
         options.signal.throwIfAborted();
 
-        if ((await sendPiece(number, bytes, code, done, options)) === 'whole') {
+        if (
+            (await sendPiece(number, bytes, code, done, state, options)) ===
+            'whole'
+        ) {
             return;
         }
         done += bytes.byteLength;
-        tell();
+        options.onThere({ ...thereOf(state, missing[at + 1]), bytes: done });
     }
 }
+
+const missingOf = (state: FilmUploadState): number[] => {
+    const there = new Set(state.arrived.map((piece) => piece.number));
+
+    return Array.from({ length: state.pieces }, (_, at) => at + 1).filter(
+        (number) => !there.has(number),
+    );
+};
+
+/** `next`: the number of the piece that is sent next, when there is one. */
+function thereOf(state: FilmUploadState, next?: number): FilmThere {
+    const { arrived, expiresAt, pieceBytes, sizeBytes } = state;
+
+    return {
+        bytes: arrived.reduce((sum, piece) => sum + piece.sizeBytes, 0),
+        ofBytes: sizeBytes,
+        until: expiresAt,
+        // The server gives an open upload only to the person whose it is now.
+        isOwn: true,
+        onItsWay:
+            next === undefined
+                ? 0
+                : Math.min(pieceBytes, sizeBytes - (next - 1) * pieceBytes),
+    };
+}
+
+/** This upload takes nothing any more, but the same film can begin again. */
+const isOver = (code: string | null) =>
+    code === 'upload_ended' || code === 'upload_stopped';
 
 /** `whole`: another tab has finished this upload meanwhile; complete() says whether that is so. */
 async function sendPiece(
@@ -324,6 +384,7 @@ async function sendPiece(
     bytes: ArrayBuffer,
     code: string,
     before: number,
+    { sizeBytes }: FilmUploadState,
     options: SendFilmOptions,
 ): Promise<'taken' | 'whole'> {
     for (let broken = 1; ; broken += 1) {
@@ -334,8 +395,12 @@ async function sendPiece(
             const got = await put(
                 options.urls.piece.replace('{number}', String(number)),
                 bytes,
-                code,
-                work.headers,
+                // Another tab can throw this film away and begin one of its own: no piece of this one belongs into that.
+                {
+                    ...work.headers,
+                    'Content-SHA256': code,
+                    'Film-Size': String(sizeBytes),
+                },
                 options.signal,
                 (loaded) =>
                     options.onStep({
@@ -364,7 +429,7 @@ async function sendPiece(
             answer.code === 'piece_wrong_code';
 
         if (!isBroken || broken === BROKEN_TRIES) {
-            throw stopped(answer, isBroken || answer.code === 'upload_ended');
+            throw stopped(answer, isBroken || isOver(answer.code));
         }
     }
 }
@@ -386,7 +451,7 @@ async function complete(
         return 'missing';
     }
 
-    throw stopped(result, result.code === 'upload_ended');
+    throw stopped(result, isOver(result.code));
 }
 
 /**
@@ -472,7 +537,6 @@ async function call<T>(
 function put(
     url: string,
     bytes: ArrayBuffer,
-    code: string,
     headers: Record<string, string>,
     signal: AbortSignal,
     onProgress: (loaded: number) => void,
@@ -509,7 +573,6 @@ function put(
         request.open('PUT', url);
         request.setRequestHeader('Accept', 'application/json');
         request.setRequestHeader('Content-Type', 'application/octet-stream');
-        request.setRequestHeader('Content-SHA256', code);
         request.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
 
         for (const [name, value] of Object.entries(headers)) {
@@ -561,6 +624,7 @@ function stopped(
         code: string | null;
         words?: string | null;
         message?: string | null;
+        facts?: Record<string, unknown>;
     },
     canRetry = false,
 ): FilmStopped {
@@ -578,7 +642,23 @@ function stopped(
         );
     }
 
-    return new FilmStopped(answer.code, words, canRetry);
+    const { arrivedBytes, sizeBytes, expiresAt, running } = answer.facts ?? {};
+
+    return new FilmStopped(answer.code, words, canRetry, {
+        ...(answer.code === 'upload_running' && running
+            ? { running: running as OtherVideo }
+            : {}),
+        ...(answer.code === 'more_has_arrived'
+            ? {
+                  there: {
+                      bytes: Number(arrivedBytes),
+                      ofBytes: Number(sizeBytes),
+                      until: String(expiresAt),
+                      isOwn: true,
+                  },
+              }
+            : {}),
+    });
 }
 
 async function read(

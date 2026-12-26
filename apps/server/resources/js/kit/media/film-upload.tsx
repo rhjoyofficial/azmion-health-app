@@ -4,7 +4,10 @@
 // A browser cannot open the film again by itself after the page was closed: the field says how much is there and asks for the same
 // film again. The name of the file stands on the card only, and goes nowhere.
 //
-// "Cancel" throws the film away, also on the server: it is the wrong one. Whoever wants to go on later closes the page.
+// "Cancel" throws the film away, also on the server: it is the wrong one. Whoever wants to go on later closes the page. When a part has
+// arrived a question comes first. The page may not know of it, when another tab is sending the same film: then the server throws
+// nothing away and says how much is there, and the question comes after the press.
+import { Link } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { FileUploadView } from '@/kit/forms/file-upload';
@@ -22,6 +25,7 @@ import type {
     FilmPromises,
     FilmStep,
     FilmThere,
+    OtherVideo,
     SendFilmOptions,
 } from './send-film';
 import { SignedOutNote } from './signed-out';
@@ -29,13 +33,19 @@ import { SignedOutNote } from './signed-out';
 /** A promise belongs to one upload: after these answers of the server a company film needs the ticks again. */
 const ASKS_AGAIN = [
     'upload_ended',
+    'upload_stopped',
     'upload_of_somebody_else',
     'promises_missing',
     'wording_changed',
 ];
 
-/** After these nothing of the film is on the server any more: it looked at the first piece and threw it away, or the time is over. */
-const LEAVES_NOTHING = ['upload_ended', 'not_a_film', 'kind_not_taken'];
+/** After these nothing of the film is on the server any more: it looked at the first piece and threw it away, or the upload is over. */
+const LEAVES_NOTHING = [
+    'upload_ended',
+    'upload_stopped',
+    'not_a_film',
+    'kind_not_taken',
+];
 
 const ACCEPT = ['video/mp4', 'video/quicktime', '.mp4', '.mov'];
 
@@ -69,7 +79,15 @@ type Shown =
           message: string;
           canRetry: boolean;
           isSignedOut?: boolean;
+          /** The video whose film is on its way instead. */
+          running?: OtherVideo;
       };
+
+type Question =
+    /** "Cancel" was pressed and a part is there. The film goes on meanwhile. */
+    | { kind: 'stop' }
+    /** It was stopped here, but the server has more than this page knew. `isNext`: this film was chosen since, and waits. */
+    | { kind: 'more'; file: File; isNext: boolean };
 
 export function FilmUpload({
     upload,
@@ -89,11 +107,12 @@ export function FilmUpload({
     // What this page knows is newer than what it was opened with.
     const [there, setThere] = useState<FilmThere | null>(film.uploaded);
     const [asksAgain, setAsksAgain] = useState(false);
-    const [isAsking, setAsking] = useState(false);
+    const [question, ask] = useState<Question | null>(null);
     const running = useRef<AbortController | null>(null);
     /** What was sent before, until its last call is over: the next film waits for it. */
     const before = useRef<Promise<unknown>>(Promise.resolve());
-    const isStopOwed = useRef(false);
+    /** What the page believed to be there at a stop the server has not heard of yet. */
+    const stopOwed = useRef<number | null>(null);
     const isHere = useRef(true);
     const isRunning = shown.kind === 'running';
     const { box, keepFocus } = useKeptFocus(shown.kind);
@@ -125,6 +144,10 @@ export function FilmUpload({
         t(`videos_common.problem.${code}`, { mb: number(limits.maxMb) });
 
     const words = (stop: FilmStopped): string => {
+        // Nobody chose that film here before.
+        if (stop.code === 'other_film' && film.uploaded?.isOwn === false) {
+            return t('videos_common.upload.colleague');
+        }
         const own: Record<string, string> = {
             signed_out: t('videos_common.upload.signed_out'),
             server: t('videos_common.problem.storage_low'),
@@ -159,7 +182,7 @@ export function FilmUpload({
         running.current?.abort();
         const controller = new AbortController();
         running.current = controller;
-        setAsking(false);
+        ask(null);
         setShown({ kind: 'running', file, step: { kind: 'checking' } });
         const work = before.current.then(() =>
             sendFilm(file, {
@@ -169,9 +192,9 @@ export function FilmUpload({
                 signal: controller.signal,
                 onStep: (step) => setShown({ kind: 'running', file, step }),
                 onThere: setThere,
-                stopFirst: isStopOwed.current,
+                stopFirst: stopOwed.current,
                 onStopHeard: () => {
-                    isStopOwed.current = false;
+                    stopOwed.current = null;
                 },
                 inTurn,
             }),
@@ -193,6 +216,14 @@ export function FilmUpload({
                     ? error
                     : new FilmStopped('server', null, true);
 
+            if (stop.facts.there !== undefined) {
+                setThere(stop.facts.there);
+                setShown({ kind: 'idle' });
+                ask({ kind: 'more', file, isNext: true });
+
+                return;
+            }
+
             if (LEAVES_NOTHING.includes(stop.code)) {
                 setThere(null);
             }
@@ -204,6 +235,7 @@ export function FilmUpload({
                 message: words(stop),
                 canRetry: stop.canRetry || isForPromises,
                 isSignedOut: stop.code === 'signed_out',
+                running: stop.facts.running,
             });
 
             if (isForPromises) {
@@ -217,36 +249,81 @@ export function FilmUpload({
         }
     };
 
-    const throwAway = () => {
-        running.current?.abort();
-        isStopOwed.current = true;
-        setAsking(false);
+    const throwAway = (file: File, believed: number) => {
+        const thrown = running.current;
+        thrown?.abort();
+        stopOwed.current = believed;
+        ask(null);
         setThere(null);
         setShown({ kind: 'idle' }, true);
         before.current = before.current.then(async () => {
-            const end = await stopFilm(upload);
+            const end = await stopFilm(upload, believed);
+            const isNextChosen = running.current !== thrown;
 
-            if (end === 'unheard') {
+            // Told again before the next film, which then asks the question.
+            if (
+                end.kind === 'unheard' ||
+                (end.kind === 'more' && isNextChosen)
+            ) {
                 return;
             }
-            isStopOwed.current = false;
+            stopOwed.current = null;
 
             if (!isHere.current) {
                 return;
             }
 
-            if (end === 'whole') {
-                onWhole();
-            } else {
-                onStopped?.();
+            switch (end.kind) {
+                case 'whole':
+                    return onWhole();
+                case 'stopped':
+                    return onStopped?.();
+                case 'more':
+                    setThere(end.there);
+
+                    return ask({ kind: 'more', file, isNext: false });
+                case 'colleague':
+                    if (!isNextChosen) {
+                        setShown({
+                            kind: 'stopped',
+                            file,
+                            message: t('videos_common.upload.colleague'),
+                            canRetry: false,
+                        });
+                    }
+                    setAsksAgain(true);
+
+                    return onPromisesNeeded?.();
             }
         });
+    };
+
+    /** What of this person is there. The film of a colleague is not theirs to throw away. */
+    const ownBytes = there?.isOwn ? there.bytes : 0;
+
+    const answer = (isYes: boolean) => {
+        ask(null);
+
+        if (question?.kind === 'more') {
+            const { file, isNext } = question;
+
+            if (isYes && isNext) {
+                stopOwed.current = ownBytes;
+                void start(file);
+            } else if (isYes) {
+                throwAway(file, ownBytes);
+            } else if (!isNext) {
+                void start(file);
+            }
+        } else if (isYes && shown.kind === 'running') {
+            throwAway(shown.file, ownBytes + (there?.onItsWay ?? 0));
+        }
     };
 
     // Pieces that are there prove that it is the film that was promised, until the server asks again.
     const isPromised =
         promises === undefined ||
-        (there !== null && there.bytes > 0 && !asksAgain) ||
+        (ownBytes > 0 && !asksAgain) ||
         Object.values(promises.given).every(Boolean);
     const hint = isPromised
         ? t('videos_common.upload.hint', {
@@ -272,10 +349,10 @@ export function FilmUpload({
                 disabled={!isPromised}
                 onPick={(file) => void start(file)}
                 onCancel={() => {
-                    if (there !== null && there.bytes > 0) {
-                        setAsking(true);
-                    } else {
-                        throwAway();
+                    if (ownBytes > 0) {
+                        ask({ kind: 'stop' });
+                    } else if (shown.kind === 'running') {
+                        throwAway(shown.file, 0);
                     }
                 }}
                 onRetry={() => {
@@ -317,18 +394,34 @@ export function FilmUpload({
                     })}
                 </p>
             ) : null}
-            {/* The film goes on meanwhile. When it is whole there is nothing left to ask. */}
-            {isAsking && isRunning ? (
+            {shown.kind === 'stopped' && shown.running !== undefined ? (
+                <Link
+                    href={shown.running.href}
+                    className="inline-flex min-h-touch items-center break-words text-text-link underline underline-offset-4"
+                >
+                    {t('videos_common.upload.to_running', {
+                        title: shown.running.title,
+                    })}
+                </Link>
+            ) : null}
+            {/* When the film is whole there is nothing left to ask. */}
+            {question !== null && (question.kind === 'more' || isRunning) ? (
                 <ConfirmDialog
                     open
-                    onOpenChange={setAsking}
+                    onOpenChange={() => answer(false)}
                     tone="danger"
                     title={t('videos_common.upload.stop_title')}
-                    description={t('videos_common.upload.stop_text', {
-                        done: formatBytes(there?.bytes ?? 0, digits),
-                    })}
+                    description={[
+                        t('videos_common.upload.stop_text', {
+                            done: formatBytes(ownBytes, digits),
+                        }),
+                        // The staff have no number for the month.
+                        ...(promises === undefined
+                            ? [t('videos_common.upload.stop_counts')]
+                            : []),
+                    ].join(' ')}
                     confirmLabel={t('videos_common.upload.stop_confirm')}
-                    onConfirm={throwAway}
+                    onConfirm={() => answer(true)}
                 />
             ) : null}
         </div>

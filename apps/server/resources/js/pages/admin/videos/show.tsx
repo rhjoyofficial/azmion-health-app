@@ -138,10 +138,12 @@ function Film({ page }: { page: LibraryVideoPageProps }) {
     );
     // The server wants the promises of an open upload once more.
     const [isAskedAgain, setAskedAgain] = useState(false);
-    // An upload that is open was ticked for already, unless nothing of it is there: then it can still become another film.
+    // An upload that is open was ticked for already, by the person whose it is, unless nothing of it is there: then it can still
+    // become another film.
     const isTickedFor =
         film.state === 'uploading' &&
-        (film.uploaded?.bytes ?? 0) > 0 &&
+        film.uploaded?.isOwn === true &&
+        film.uploaded.bytes > 0 &&
         !isAskedAgain;
 
     return (

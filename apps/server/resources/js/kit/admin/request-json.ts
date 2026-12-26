@@ -14,6 +14,8 @@ export type JsonFailure = {
     /** The problem code of a problem+json answer (`step_up_required`, `stale_write` ...). */
     code: string | null;
     message: string | null;
+    /** What else a problem+json answer says, for example how much of a film is there. */
+    facts?: Record<string, unknown>;
 };
 
 export type JsonResult<T> = { ok: true; status: number; data: T } | JsonFailure;
@@ -48,6 +50,16 @@ function firstMessages(errors: unknown): Record<string, string> {
             },
         ),
     );
+}
+
+/** The members of a problem+json answer that are not of every one. */
+function factsOf(json: unknown): Pick<JsonFailure, 'facts'> {
+    const usual = 'type title status detail instance code errors message';
+    const facts = Object.entries(json as Record<string, unknown>).filter(
+        ([name]) => !usual.split(' ').includes(name),
+    );
+
+    return facts.length === 0 ? {} : { facts: Object.fromEntries(facts) };
 }
 
 /** A failure without a word of the server: the caller shows its own. */
@@ -160,5 +172,6 @@ export async function requestJson<T>(
         errors: firstMessages(problem.errors),
         code,
         message: isForPeople ? (message ?? null) : null,
+        ...(code === null ? {} : factsOf(json)),
     };
 }

@@ -104,7 +104,7 @@ final class LibraryPages
                 $isOpen => [['id' => $video->topic_id, 'name' => VideoTopics::name($video->topic)]],
                 default => [],
             },
-            'film' => $this->film->status($video, $isOpen),
+            'film' => $this->film->status($video, $isOpen, $staff),
             'failedBecauseForStaff' => $this->film->failedForStaff($video),
             'stuck' => $this->film->stuck([$video])[$video->id] ?? null,
             'limits' => $this->film->limits(),

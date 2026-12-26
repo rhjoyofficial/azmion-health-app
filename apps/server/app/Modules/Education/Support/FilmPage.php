@@ -7,6 +7,7 @@ namespace App\Modules\Education\Support;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Core\Ui\Words;
+use App\Models\User;
 use App\Modules\Education\Actions\Upload\UploadTime;
 use App\Modules\Education\Models\HealthVideo;
 use App\Modules\Education\Models\HealthVideoRun;
@@ -45,9 +46,10 @@ final class FilmPage
 
     /**
      * @param  bool  $isOwnWork  false: staff look at a video the doctor has not sent, and read neither its place nor its pieces
-     * @return array{state: string, seconds: int|null, placeInQueue: int|null, isSlow: bool, failedBecause: string|null, waitsForStaff: bool, goneBecause: string|null, uploaded: array{bytes: int, ofBytes: int, until: string}|null}
+     * @param  User|null  $reader  null: the doctor of the video, who alone sends its film
+     * @return array{state: string, seconds: int|null, placeInQueue: int|null, isSlow: bool, failedBecause: string|null, waitsForStaff: bool, goneBecause: string|null, uploaded: array{bytes: int, ofBytes: int, until: string, isOwn: bool}|null}
      */
-    public function status(HealthVideo $video, bool $isOwnWork = true): array
+    public function status(HealthVideo $video, bool $isOwnWork = true, ?User $reader = null): array
     {
         $upload = $video->isFilmGone() ? null : $this->openUpload($video);
         $run = $video->status === 'processing' ? self::run($video) : null;
@@ -72,6 +74,7 @@ final class FilmPage
                 'bytes' => (int) HealthVideoUploadPiece::query()->where('upload_id', $upload->id)->sum('size_bytes'),
                 'ofBytes' => $upload->size_bytes,
                 'until' => $this->time->endsAt($upload)->toIso8601ZuluString(),
+                'isOwn' => $reader === null || $upload->user_id === $reader->id,
             ] : null,
         ];
     }

@@ -44,11 +44,15 @@ export type FilmLimits = {
 
 /** The four addresses of one film on its way (plan-WP-23 decision 1). */
 export type FilmUploadUrls = {
-    /** POST { size_bytes, extension: 'mp4' | 'mov' } -> 201 FilmUploadState. The same size again while one is open: 200, the open one. */
+    /** POST { size_bytes, extension: 'mp4' | 'mov' } -> 201 FilmUploadState. The same size again while one is open: 200, the open one.
+     *  409 `upload_running` with `running: { title, href }`: a film of another video of this person is on its way. */
     open: string;
-    /** GET -> FilmUploadState; 404: no upload is open. DELETE -> 204, the film is thrown away; 409 `video_state_changed`: it is whole. */
+    /**
+     * GET -> FilmUploadState; 404: no upload is open. DELETE { arrived_bytes } (what the page believes has arrived) -> 204, the film is
+     * thrown away; 409 `more_has_arrived` with `arrivedBytes`: nothing happened; `video_state_changed`: it is whole.
+     */
     state: string;
-    /** PUT raw bytes with `Content-SHA256` (64 hex) -> 204. Holds `{number}`, counted from 1. */
+    /** PUT raw bytes with `Content-SHA256` (64 hex) and `Film-Size` -> 204. Holds `{number}`, counted from 1. */
     piece: string;
     /** POST -> 204; 409 `pieces_missing` with `missing: number[]`. */
     complete: string;
@@ -94,7 +98,13 @@ export type FilmStatus = {
     /** Only `gone`: why, in plain words (`videos_common.gone.*`). A legal hold is never named. */
     goneBecause: string | null;
     /** Only `uploading`: how much is there, so that the page can offer to go on. */
-    uploaded: { bytes: number; ofBytes: number; until: IsoTime } | null;
+    uploaded: {
+        bytes: number;
+        ofBytes: number;
+        until: IsoTime;
+        /** False: a colleague is sending it. Only that person can throw it away; whoever ticks the promises takes it over. */
+        isOwn: boolean;
+    } | null;
 };
 
 /** The preview of a film that is `there`. */
