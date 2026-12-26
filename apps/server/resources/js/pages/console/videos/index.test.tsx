@@ -309,6 +309,42 @@ describe('a new video', () => {
         expect(options().headers['Idempotency-Key']).not.toBe(first);
     });
 
+    it('stays open with what was typed when the limit was reached in another tab meanwhile', async () => {
+        const user = userEvent.setup();
+        const { rerender } = renderKit(<MyVideos {...myVideos()} />);
+        await user.click(button('console_videos.new'));
+        await fill(user);
+        await user.click(button('videos_common.form.create'));
+        const words = word('videos_common.problem.too_many_unfinished');
+        // The page comes back without the door to a new video.
+        rerender(
+            <MyVideos
+                {...myVideos({ create: null, unfinished: { now: 3, max: 3 } })}
+            />,
+        );
+        act(() => {
+            options().onError({ form: words });
+            options().onFinish({} as never);
+        });
+
+        const sheet = within(screen.getByRole('dialog'));
+        expect(sheet.getByRole('alert')).toHaveTextContent(words);
+        expect(
+            sheet.getByLabelText(like('en', 'videos_common.form.title')),
+        ).toHaveValue(' How to sleep well ');
+
+        // Another video is deleted in that tab: the same press works now.
+        await user.click(button('videos_common.form.create'));
+        expect(post).toHaveBeenCalledTimes(2);
+
+        act(() => options().onFinish({} as never));
+        await user.click(button('common.actions.cancel'));
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(
+            screen.queryByRole('button', { name: word('console_videos.new') }),
+        ).toBeNull();
+    });
+
     it('shows what the server refused, at the field and on top', async () => {
         const user = await open();
         await fill(user);

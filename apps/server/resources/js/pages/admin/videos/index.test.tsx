@@ -333,3 +333,22 @@ it('makes a company video, with a key', async () => {
     });
     expect(visit.mock.calls.at(-1)![0]).toBe('/admin/videos');
 });
+
+it('keeps the form and what was typed when the limit was reached in another tab meanwhile', async () => {
+    const { rerender } = renderKit(<VideoLibrary {...videoLibrary()} />);
+    await userEvent.click(
+        screen.getByRole('button', { name: word('admin_videos.new') }),
+    );
+    const title = () =>
+        within(screen.getByRole('dialog')).getByLabelText(
+            like('en', 'videos_common.form.title'),
+        );
+    await userEvent.type(title(), 'Washing hands');
+    rerender(
+        <VideoLibrary
+            {...videoLibrary({ create: null, unfinished: { now: 3, max: 3 } })}
+        />,
+    );
+
+    expect(title()).toHaveValue('Washing hands');
+});
