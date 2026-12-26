@@ -26,6 +26,7 @@ import {
     vi,
 } from 'vite-plus/test';
 import { useLimitToast } from '@/hooks/use-limit-toast';
+import { noteWhoAsked } from '@/lib/who-asked';
 import { KitToaster, toast } from '@/kit/feedback/toast';
 import { looks, signedIn, stepUp, useLooks, wear } from '@/kit/test/accounts';
 import {
@@ -163,6 +164,8 @@ beforeAll(() => {
     });
 });
 
+// As kit-root does it for the app.
+noteWhoAsked();
 useLooks();
 
 beforeEach(() => {
@@ -766,6 +769,25 @@ describe('the line itself', () => {
 
         expect(line).toBeDefined();
         expect(line.closest('[role="alert"], [role="status"]')).toBeNull();
+    });
+
+    it('says nothing when the page behind the write is over a limit: nobody knows then whether it was saved', async () => {
+        const user = userEvent.setup();
+        renderKit(
+            <>
+                <Profile {...profileProps} />
+                <KitToaster />
+            </>,
+        );
+        answer = () => ({
+            ...usedUp,
+            headers: { ...usedUp.headers, 'x-dorodi-failed': 'GET' },
+        });
+
+        await save(user);
+
+        await screen.findByText(en('feedback.failed_answer.unknown'));
+        expect(screen.queryByText(LIMIT)).toBeNull();
     });
 
     it('goes as soon as the form is sent again', async () => {

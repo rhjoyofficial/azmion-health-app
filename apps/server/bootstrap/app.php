@@ -7,6 +7,7 @@ use App\Core\Http\SiteRequest;
 use App\Core\Http\TrustedHosts;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\SayWhatFailed;
 use App\Http\Middleware\SetApiLocale;
 use App\Http\Middleware\SetLocale;
 use App\Modules\Foundation\Http\Middleware\SetActiveRole;
@@ -16,14 +17,13 @@ use App\Modules\Vault\Support\UploadTooLarge;
 use App\Modules\Web\Http\Middleware\HandleSiteRequests;
 use App\Modules\Web\Http\Middleware\SiteLocale;
 use App\Modules\Web\Http\Middleware\SiteSecurityHeaders;
-use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\PostTooLargeException;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
-use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 // No exception keeps the arguments of its calls: a PIN or a phone number would stand in every error text (plan-WP-12, T11). Said here,
 // where a request, artisan and every worker begin, so that a server with another php.ini is safe as well.
@@ -62,6 +62,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // prepend() runs earlier, so the mark below is still the first thing every request meets.
         $middleware->prepend(SetApiLocale::class);
 
+        // Which request a failure is about: the page of a write that was sent on cannot know it otherwise. Around everything that
+        // can refuse; only the mark below, which refuses nothing, runs earlier.
+        $middleware->prepend(SayWhatFailed::class);
+
         // R23: marks every HTTP request, so SettingsService::asSystem() (console only) is refused inside one.
         $middleware->prepend(MarkHttpRequest::class);
 
@@ -89,9 +93,9 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         $middleware->group(SiteRequest::FEEDS, [SiteRobotsHeader::class, 'throttle:site']);
 
-        // Laravel moves `auth` and `throttle` ahead of everything that is not in its list of priorities. The language comes before
-        // both, or the words of a limit are in the default language on every page (walk of WP-18a, L3).
-        $middleware->prependToPriorityList(before: [AuthenticatesRequests::class, ThrottleRequests::class], prepend: SetLocale::class);
+        // The language is known before anything can refuse: Laravel puts the sign-in, the limits and the records of a route ahead of
+        // every middleware that is not in its list, and the words of a used-up limit were in the default language of the server.
+        $middleware->appendToPriorityList(after: ShareErrorsFromSession::class, append: SetLocale::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // A refused web form flashes what was typed into the session. Never a second copy there of a NID, an address, a

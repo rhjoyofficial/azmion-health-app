@@ -4,9 +4,8 @@ import { http, router } from '@inertiajs/core';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 import { playServer, playedFailure } from '@/kit/test/played-server';
-// It starts lib/forget-history.ts, as in the app.
+// It starts lib/forget-history.ts and lib/who-asked.ts, as in the app.
 import '@/kit/theme/kit-root';
-import { KEEPS_PAGE } from '@/lib/keeps-page';
 import { useBookingVisit } from './use-booking-visit';
 
 // The whole client is the real one here, also in the hook.
@@ -113,6 +112,18 @@ it('forgets the earlier pages also when the visit does not count any more', asyn
     expect(result.current.failure).toBeNull();
 });
 
+// The time was held, and the page behind it is over a limit: "too many tries" would be said about something that is done.
+it('a limit of the page behind a write is a failure that nobody knows more about', async () => {
+    playServer(() => ({ status: 429, isAfterRedirect: true }));
+    const { result } = renderHook(() => useBookingVisit());
+
+    act(() => {
+        router.post(HERE, {}, result.current.options());
+    });
+
+    await waitFor(() => expect(result.current.failure).toBe('server'));
+});
+
 // A form sent after the cookies of the session are gone is refused with 419, and the page stays.
 it.each([
     [401, false],
@@ -181,6 +192,6 @@ it('keeps the other headers of the visit', () => {
     act(() => {
         expect(
             result.current.options({ headers: { 'X-Other': 'kept' } }).headers,
-        ).toEqual({ 'X-Other': 'kept', [KEEPS_PAGE]: '1' });
+        ).toEqual({ 'X-Other': 'kept' });
     });
 });

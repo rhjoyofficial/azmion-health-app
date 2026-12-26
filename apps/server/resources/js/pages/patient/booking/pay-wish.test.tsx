@@ -383,6 +383,52 @@ describe('a press on "Pay" that the server refused', () => {
     });
 });
 
+// The page was open too long: the notice of the server says it, and the press did nothing (ErrorPages::expired).
+describe('a press on "Pay" that was not read because the page was too old', () => {
+    it('claims nothing, and makes no empty box', async () => {
+        const user = userEvent.setup();
+        const view = renderKit(<BookingSteps {...given} />);
+        await user.click(button('pay.practice_paid'));
+        serverRefuses({ expired: '' });
+
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(button('pay.practice_paid')).toBeEnabled();
+        expect(button('let_go.button')).toBeEnabled();
+
+        // Nothing went out, so nothing is in doubt when the booking is opened again.
+        view.unmount();
+        renderKit(<BookingSteps {...given} />);
+        expect(screen.queryByText(word('pay.left'))).toBeNull();
+    });
+
+    it('leaves an earlier payment as unknown as it was', async () => {
+        const user = userEvent.setup();
+        const view = renderKit(<BookingSteps {...given} />);
+        await user.click(button('pay.practice_paid'));
+        lineDies();
+        await user.click(button('pay.practice_paid'));
+        expect(paid()).toBe(2);
+        serverRefuses({ expired: '' });
+
+        expect(screen.getByText(word('lost.payment'))).toBeVisible();
+        view.unmount();
+        renderKit(<BookingSteps {...given} />);
+        expect(screen.getAllByText(word('pay.left'))).toHaveLength(2);
+    });
+
+    it('keeps what was typed as not saved', async () => {
+        const user = userEvent.setup();
+        renderKit(<BookingSteps {...given} />);
+        await user.type(problem(), 'Fever');
+        await user.click(button('pay.practice_paid'));
+        serverRefuses({ expired: '' });
+
+        expect(paid()).toBe(0);
+        expect(screen.getByText(word('pay.form_not_saved'))).toBeVisible();
+        expect(problem()).toHaveValue('Fever');
+    });
+});
+
 describe('a page that was left while the payment was out', () => {
     async function leftAndBack() {
         const user = userEvent.setup();

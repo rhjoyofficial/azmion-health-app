@@ -171,6 +171,28 @@ describe('AD-14', () => {
         });
     });
 
+    it('keeps the form and what was typed when the save fails', async () => {
+        renderKit(<Roster {...rosterPage} />);
+        await userEvent.click(
+            card(0).getByRole('button', { name: 'Change times' }),
+        );
+        await reason('More patients');
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+        // Every failure ends with this alone.
+        act(() => visit.mock.lastCall![1]?.onFinish?.({} as never));
+
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        expect(
+            screen.getByRole('textbox', { name: /^(Reason|Why)/ }),
+        ).toHaveValue('More patients');
+
+        act(() => {
+            visit.mock.lastCall![1]?.onSuccess?.({} as never);
+        });
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
     it('asks which speciality, for a speciality shift only', async () => {
         renderKit(<Roster {...rosterPage} />);
         await userEvent.click(

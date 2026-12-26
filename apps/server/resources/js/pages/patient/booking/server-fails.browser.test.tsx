@@ -20,6 +20,7 @@ import BookingSteps from './steps';
 vi.unmock('@inertiajs/react');
 
 const HOME = '/app';
+const LIMIT = 'Try again in 12 minutes.';
 const SHOW = '/app/people/p1/bookings/b2';
 const startUrl = window.location.href;
 const pages: Record<string, unknown> = {
@@ -51,6 +52,11 @@ function keptAll() {
     expect(recording()).not.toBeNull();
 }
 
+/** The part that sent says it. The words for the whole app do not come as well. */
+function isSaidOnce() {
+    expect(document.querySelector('[data-testid="kit-toast"]')).toBeNull();
+}
+
 afterEach(() => {
     vi.unstubAllGlobals();
     window.sessionStorage.clear();
@@ -62,11 +68,30 @@ it('keeps the page, the words and the recording, whatever was sent', async () =>
     playMicrophone();
     let status = 500;
     let isReadable = true;
+    let isAfterRedirect = false;
     let steps: object = stepsPage;
     let paid = false;
     const asked = playServer((one, headers) => {
         const { method, path } = one;
 
+        // The write went through or was refused, and the page the browser was sent on to failed.
+        if (method !== 'GET' && isAfterRedirect) {
+            return status === 429
+                ? {
+                      status,
+                      isAfterRedirect,
+                      type: 'application/problem+json',
+                      body: JSON.stringify({ title: LIMIT }),
+                  }
+                : {
+                      status,
+                      isAfterRedirect,
+                      page: serverPage('error', path, {
+                          status,
+                          lastPage: STEPS,
+                      }),
+                  };
+        }
         if (method !== 'GET' || !isReadable) {
             return playedFailure(
                 one,
@@ -97,6 +122,7 @@ it('keeps the page, the words and the recording, whatever was sent', async () =>
         await press(word('voice.send'));
         await expect.poll(text).toContain(word('failed.recording'));
         keptAll();
+        isSaidOnce();
     }
     status = 500;
 
@@ -104,6 +130,25 @@ it('keeps the page, the words and the recording, whatever was sent', async () =>
     await press(word('form.save'));
     await expect.poll(text).toContain(word('failed.typed_words'));
     keptAll();
+
+    // The same with the error page behind the write: nobody knows, and nothing looks done.
+    isAfterRedirect = true;
+    for (const [name, says] of [
+        ['voice.send', 'failed.recording'],
+        ['form.save', 'failed.typed_words'],
+    ] as const) {
+        const before = asked.length;
+        await press(word(name));
+        // A recording sends the words first.
+        await expect
+            .poll(() => asked.length)
+            .toBe(before + (name === 'voice.send' ? 2 : 1));
+        await expect.poll(text).toContain(word(says));
+        expect(question()).toBeNull();
+        keptAll();
+        isSaidOnce();
+    }
+    isAfterRedirect = false;
 
     // The consent.
     await userEvent.click(browser.getByRole('checkbox'));
@@ -129,6 +174,22 @@ it('keeps the page, the words and the recording, whatever was sent', async () =>
     await expect.poll(text).toContain(word('failed.payment'));
     expect(text()).not.toContain(word('pay.unsent_failed'));
     keptAll();
+    isSaidOnce();
+    // The payment went through, and the page behind it failed or was refused: over a limit, gone, not allowed.
+    for (const behind of [500, 429, 404, 403]) {
+        await press(word('failed.look'));
+        await expect.poll(text).toContain(word('failed.not_paid'));
+        isAfterRedirect = true;
+        status = behind;
+        await press(word('pay.practice_paid'));
+        await press(word('pay.unsent_without'));
+        await expect.poll(text).toContain(word('failed.payment'));
+        expect(text()).not.toContain(LIMIT);
+        keptAll();
+        isSaidOnce();
+        isAfterRedirect = false;
+        status = 500;
+    }
     // It still fails when the person looks: nothing is lost by looking.
     isReadable = false;
     const before = asked.length;

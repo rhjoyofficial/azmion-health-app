@@ -90,6 +90,20 @@ final class BrandTheme
         return $brand;
     }
 
+    /** The brand this request has read already, else the design defaults: nothing is asked (UiPreferences::fromRequestAlone). */
+    public static function fromRequestAlone(Request $request): self
+    {
+        $existing = $request->attributes->get(self::class);
+        if ($existing instanceof self) {
+            return $existing;
+        }
+
+        $brand = new self(self::DEFAULT_NAME_EN, self::DEFAULT_NAME_BN, self::DEFAULT_LOGO, BrandTokens::fromSetting(BrandTokens::DESIGN)->safe()->cssVariables(), '0');
+        $request->attributes->set(self::class, $brand);
+
+        return $brand;
+    }
+
     /** Brand name for a language; an empty Bangla name shows the English one. */
     public function name(string $locale): string
     {

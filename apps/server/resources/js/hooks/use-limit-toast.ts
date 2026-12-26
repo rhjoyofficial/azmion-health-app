@@ -3,8 +3,6 @@ import { useEffect } from 'react';
 import { toast } from '@/kit/feedback/toast';
 import { limitWords } from './server-words';
 
-export { limitWords };
-
 /**
  * A used-up limit answers problem+json also to an Inertia visit, and Inertia would open its own
  * dialog with the raw JSON. Say the title (already in the page language) as an error toast instead;

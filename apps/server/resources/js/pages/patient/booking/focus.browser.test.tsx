@@ -58,6 +58,7 @@ const times: BookingTimesPage = {
     doctorsUrl: '/app/people/p1/book/doctors',
     emergencyUrl: '/app/people/p1/emergency',
 };
+const LIMIT = 'Try again in 12 minutes.';
 const word = (key: string) => w('en', `booking_steps.${key}`);
 const press = (name: string) =>
     userEvent.click(browser.getByRole('button', { name, exact: true }));
@@ -78,32 +79,41 @@ it('stands on the refusal, on the next button of the recorder, and the safe answ
     playMicrophone();
     let isBroken = false;
     let isPaid = false;
+    let isLimited = false;
     let steps: object = stepsPage;
     playServer(({ method, path }) => ({
         ...(isBroken ? { status: 500, body: '<h1>Server Error</h1>' } : {}),
-        page: isBroken
-            ? undefined
-            : path === HOME
-              ? serverPage('patient/home', HOME)
-              : isPaid && path.startsWith(STEPS)
-                ? serverPage('patient/booking/show', STEPS, {
-                      ...show,
-                      errors: { let_go: 'It was already paid.' },
-                  })
-                : path === STEPS
-                  ? serverPage('patient/booking/steps', STEPS, steps)
-                  : path.startsWith(STEPS)
-                    ? serverPage('patient/booking/steps', STEPS, {
-                          ...stepsPage,
-                          errors: { recording: 'It could not be read.' },
+        ...(isLimited
+            ? {
+                  status: 429,
+                  type: 'application/problem+json',
+                  body: JSON.stringify({ title: LIMIT }),
+              }
+            : {}),
+        page:
+            isBroken || isLimited
+                ? undefined
+                : path === HOME
+                  ? serverPage('patient/home', HOME)
+                  : isPaid && path.startsWith(STEPS)
+                    ? serverPage('patient/booking/show', STEPS, {
+                          ...show,
+                          errors: { let_go: 'It was already paid.' },
                       })
-                    : serverPage('patient/booking/times', TIMES, {
-                          ...times,
-                          errors:
-                              method === 'GET'
-                                  ? {}
-                                  : { unpaid: 'Too many unpaid bookings.' },
-                      }),
+                    : path === STEPS
+                      ? serverPage('patient/booking/steps', STEPS, steps)
+                      : path.startsWith(STEPS)
+                        ? serverPage('patient/booking/steps', STEPS, {
+                              ...stepsPage,
+                              errors: { recording: 'It could not be read.' },
+                          })
+                        : serverPage('patient/booking/times', TIMES, {
+                              ...times,
+                              errors:
+                                  method === 'GET'
+                                      ? {}
+                                      : { unpaid: 'Too many unpaid bookings.' },
+                          }),
     }));
     await startApp(
         {
@@ -214,6 +224,22 @@ it('stands on the refusal, on the next button of the recorder, and the safe answ
     isBroken = false;
     await press(word('failed.look'));
     await expect.poll(focused).toContain(word('failed.not_paid'));
+
+    // "Pay" was turned away at the door: the line at the button has the focus, also the second time. The toast goes away by itself.
+    isLimited = true;
+    for (let time = 0; time < 2; time++) {
+        await press(word('pay.practice_paid'));
+        await expect.poll(focused).toContain(LIMIT);
+        await drawn();
+        const box = document.activeElement!.getBoundingClientRect();
+        expect(box.top).toBeGreaterThanOrEqual(
+            document.querySelector('header')!.getBoundingClientRect().bottom -
+                1,
+        );
+        expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+        expect(document.body).not.toHaveTextContent(word('failed.payment'));
+    }
+    isLimited = false;
 
     // "Pay" that ends with the words or the recording: what it says is seen, with the focus, although the part above has news of its own
     // (WALK-W12A-4, 3).

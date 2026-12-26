@@ -9,7 +9,6 @@ import { LOOKS, applyTheme, lookName, setAdminPage } from '@/kit/test/admin';
 import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
-import { KEEPS_PAGE } from '@/lib/keeps-page';
 import OfficeBooking from './show';
 import { onePage } from './samples';
 
@@ -219,7 +218,6 @@ describe('AD-15, the cancel', () => {
             await userEvent.type(dialog.getByRole('textbox'), REASON);
             await press();
             const { options } = sent();
-            expect(options.headers).toEqual({ [KEEPS_PAGE]: '1' });
             act(() => {
                 expect(
                     words === 'line_dead'
@@ -289,9 +287,21 @@ it('leaves a dead line to the frame of the page: no second message', () => {
     );
     const preventDefault = vi.fn();
     heard.forEach(([, listener]) =>
-        (listener as unknown as (event: unknown) => void)({ preventDefault }),
+        (listener as unknown as (event: unknown) => void)({
+            preventDefault,
+            detail: { error: new Error('offline') },
+        }),
     );
 
     expect(preventDefault).toHaveBeenCalledTimes(1);
     expect(error).not.toHaveBeenCalled();
+});
+
+it('makes no empty box when the page was open too long, also in the open window', async () => {
+    setAdminPage('/admin/bookings/b-2', { errors: { expired: '' } });
+    renderKit(<OfficeBooking {...onePage} />);
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    const dialog = await openCancel();
+    expect(dialog.queryByRole('alert')).toBeNull();
 });

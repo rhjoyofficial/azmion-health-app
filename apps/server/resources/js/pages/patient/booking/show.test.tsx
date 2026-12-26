@@ -281,6 +281,22 @@ describe('cancelling', () => {
         );
     });
 
+    it('makes no empty box when the page was open too long', async () => {
+        const user = userEvent.setup();
+        renderKit(<BookingShow {...show} />);
+        await user.click(cancelButton());
+        await user.click(
+            screen.getByRole('button', { name: 'Yes, cancel it' }),
+        );
+        answer((callbacks) => {
+            callbacks.onStart?.();
+            callbacks.onError?.({ expired: '' });
+            callbacks.onFinish?.();
+        });
+
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
     // WALK-W12A-4, 1: "Let this time go" on an old page. The paid consult opened, and not a word said why.
     it('says why a time was not let go, and what a cancel gives back now', () => {
         signedIn({ errors: { let_go: 'It was already paid.' } });

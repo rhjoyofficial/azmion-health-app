@@ -75,7 +75,7 @@ export default function OfficeBookings({ bookings }: OfficeBookingsPage) {
     const isCalls = searched === null && filters.doctor_out === '1';
     const headers = searchHeaders(searched);
     const list = useOfficeList(bookings, headers);
-    const problem = Object.values(props.errors ?? {})[0];
+    const problem = Object.values(props.errors ?? {}).find(Boolean);
 
     const change = (next: Record<string, string>) =>
         router.get(

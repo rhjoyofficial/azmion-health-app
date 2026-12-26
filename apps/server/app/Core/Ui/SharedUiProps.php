@@ -81,6 +81,32 @@ final class SharedUiProps
     }
 
     /**
+     * The same props without a question to the database, the cache or the session, for the error page when the usual one cannot be
+     * made: nobody is signed in, and the ribbon shows (the safe side, as in sampleMode()). From here on the root view reads the
+     * same (forView). ErrorPageAloneTest compares the names with those of a usual page.
+     *
+     * @return array<string, mixed>
+     */
+    public static function fromRequestAlone(Request $request): array
+    {
+        $preferences = UiPreferences::fromRequestAlone($request);
+
+        return [
+            'errors' => (object) [],
+            'notices' => ['recoveryCodeUsed' => null],
+            'brand' => BrandTheme::fromRequestAlone($request)->toProp($preferences->locale()),
+            'prefs' => $preferences->toArray(),
+            'auth' => ['user' => null, 'permissions' => []],
+            'sampleMode' => true,
+            'sessionTimeout' => null,
+            'sidebar' => $preferences->sidebar(),
+            'stepUp' => null,
+            'problem' => null,
+            'pickedPerson' => null,
+        ];
+    }
+
+    /**
      * What the Blade root view needs, from the same request-scoped reads as the props.
      *
      * @return array{locale: string, theme: string, large_text: bool, low_data: bool, title: string, brand_style: string}

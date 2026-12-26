@@ -10,7 +10,6 @@ import { like, w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import type { OfficeBookingsPage } from '@/types/booking-pages';
-import { KEEPS_PAGE } from '@/lib/keeps-page';
 import OfficeBookings from './index';
 import { called, masked, officeList, toCall } from './samples';
 
@@ -150,7 +149,6 @@ describe('AD-15, the rows', () => {
             await press();
             const options = post.mock.calls[0]?.[2] as unknown as Options;
 
-            expect(options.headers).toMatchObject({ [KEEPS_PAGE]: '1' });
             act(() => {
                 expect(
                     words === 'line_dead'
@@ -221,7 +219,7 @@ describe('AD-15, the search', () => {
         expect(
             (post.mock.lastCall?.[2] as unknown as Options | undefined)
                 ?.headers,
-        ).toEqual({ ...header, [KEEPS_PAGE]: '1' });
+        ).toEqual(header);
 
         await userEvent.click(
             screen.getByRole('button', {
@@ -375,7 +373,10 @@ it('leaves a dead line to the frame of the page: no second message', () => {
     );
     const preventDefault = vi.fn();
     heard.forEach(([, listener]) =>
-        (listener as unknown as (event: unknown) => void)({ preventDefault }),
+        (listener as unknown as (event: unknown) => void)({
+            preventDefault,
+            detail: { error: new Error('offline') },
+        }),
     );
 
     expect(preventDefault).toHaveBeenCalledTimes(1);
@@ -400,4 +401,11 @@ describe('AD-15, the kinds', () => {
             'alert_followup',
         ]);
     });
+});
+
+it('makes no empty box when the page was open too long', () => {
+    setAdminPage('/admin/bookings', { errors: { expired: '' } });
+    renderKit(<OfficeBookings {...officeList([toCall])} />);
+
+    expect(screen.queryByRole('alert')).toBeNull();
 });

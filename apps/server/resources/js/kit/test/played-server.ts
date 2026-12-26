@@ -7,6 +7,12 @@ export type PlayedAnswer = {
     /** A page of Inertia; without it `body` is sent as it is. */
     page?: object;
     body?: string;
+    /** The content type of `body`; default HTML. */
+    type?: string;
+    /** A stale save (App\Core\Http\StaleWrite): 409, and the client opens this page anew with the options of the write. */
+    staleOn?: string;
+    /** The write itself went through or was refused, and the page the browser was sent on to failed: the answer is about that GET. */
+    isAfterRedirect?: boolean;
     /** A slow line: the answer comes when this is done. "dies" = then the line is dead. */
     after?: Promise<'dies' | void>;
 };
@@ -29,7 +35,7 @@ export function playServer(
         private isOver = false;
         private asked: Asked = { method: 'GET', path: '/' };
         private headers: Record<string, string> = {};
-        private isPage = false;
+        private headerLine = '';
 
         open(method: string, url: string) {
             this.asked = {
@@ -50,20 +56,47 @@ export function playServer(
         }
 
         getAllResponseHeaders() {
-            return this.isPage ? 'x-inertia: true' : 'content-type: text/html';
+            return this.headerLine;
         }
 
         send() {
             all.push(this.asked);
             const {
-                status = 200,
+                staleOn,
+                status = staleOn === undefined ? 200 : 409,
                 page,
                 body = '',
+                type = 'text/html',
+                isAfterRedirect = false,
                 after = Promise.resolve(),
             } = answer(this.asked, this.headers);
 
+            // A test that plays it proves nothing: "it worked" was said about failed writes for weeks, and every test was green.
+            if (
+                page !== undefined &&
+                status >= 400 &&
+                this.asked.method !== 'GET' &&
+                !isAfterRedirect
+            ) {
+                throw new Error(
+                    `The real server never answers a failed write with a page (${this.asked.method} ${this.asked.path}, ${status}): use playedFailure().`,
+                );
+            }
+
+            this.headerLine = [
+                page !== undefined
+                    ? 'x-inertia: true'
+                    : staleOn !== undefined
+                      ? `x-inertia-redirect: ${staleOn}`
+                      : `content-type: ${type}`,
+                // App\Http\Middleware\SayWhatFailed. The web server in front does not say it.
+                ...(status >= 400 && ![502, 504].includes(status)
+                    ? [
+                          `x-dorodi-failed: ${isAfterRedirect ? 'GET' : this.asked.method}`,
+                      ]
+                    : []),
+            ].join('\r\n');
             this.status = status;
-            this.isPage = page !== undefined;
             this.responseText =
                 page === undefined ? body : JSON.stringify(page);
             void after.then((how) => {
@@ -83,8 +116,9 @@ export function playServer(
 }
 
 /**
- * What the server says when it fails and debug is off (App\Http\Errors\ErrorPages, ErrorPagesTest): ANOTHER page of Inertia, unless
- * the write asked with the header to keep its own, or only a part of the page was asked for. 502 and 504 come from the web server in front, which knows no pages.
+ * What the server says when it fails and debug is off (App\Http\Errors\ErrorPages, ErrorPagesTest, FailedWritesTest): a write gets the
+ * plain status, and so does a visit that asks only for a part of the page. A visit to a page gets `page`, the error page, when the
+ * status has one. 502 and 504 come from the web server in front, which knows no pages.
  */
 export function playedFailure(
     { method }: Asked,
@@ -93,12 +127,14 @@ export function playedFailure(
     status = 500,
 ): PlayedAnswer {
     const isPlain =
-        status === 502 ||
-        status === 504 ||
-        'x-inertia-partial-data' in headers ||
-        (method !== 'GET' && 'x-dorodi-keeps-page' in headers);
+        method !== 'GET' ||
+        !STATUSES_WITH_A_PAGE.includes(status) ||
+        'x-inertia-partial-data' in headers;
 
     return isPlain
         ? { status, body: '<h1>Server Error</h1>' }
         : { status, page };
 }
+
+/** ErrorPages::STATUSES. */
+const STATUSES_WITH_A_PAGE = [403, 404, 500, 503];

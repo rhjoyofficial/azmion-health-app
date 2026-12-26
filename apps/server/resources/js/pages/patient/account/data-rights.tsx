@@ -498,6 +498,12 @@ export default function DataRights(props: DataRightsPageProps) {
                 onError: () => {
                     file = false;
                 },
+                onHttpException: () => {
+                    file = false;
+                },
+                onNetworkError: () => {
+                    file = false;
+                },
                 onFinish: () => {
                     setDownloading(false);
                     setFileTaken(file);

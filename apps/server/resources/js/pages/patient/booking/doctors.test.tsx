@@ -18,7 +18,6 @@ import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import type { BookableDoctor, BookingDoctorsPage } from '@/types/booking-pages';
-import { KEEPS_PAGE } from '@/lib/keeps-page';
 import BookingDoctors from './doctors';
 
 // oxlint-disable-next-line typescript/unbound-method
@@ -117,7 +116,6 @@ describe('the search and the field of medicine', () => {
         );
 
         const headers = {
-            [KEEPS_PAGE]: '1',
             'X-Dorodi-Search': 'sadia',
             'X-Dorodi-Filter': encodeURIComponent('speciality=gynaecology'),
         };
@@ -168,9 +166,7 @@ describe('the search and the field of medicine', () => {
         await userEvent.click(
             screen.getByRole('button', { name: t('doctors.clear') }),
         );
-        expect(last().options.headers).toEqual({
-            [KEEPS_PAGE]: '1',
-        });
+        expect(last().options.headers ?? {}).toEqual({});
         arrive(list([doctor('d1', 'Sadia Islam')]));
         expect(screen.getByRole('searchbox')).toHaveValue('');
         expect(names()).toHaveLength(1);

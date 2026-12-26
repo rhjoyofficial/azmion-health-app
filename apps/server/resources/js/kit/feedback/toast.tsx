@@ -11,6 +11,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { EARLY_TOAST } from '@/hooks/server-words';
 import type { ServerWords } from '@/hooks/server-words';
 import { useFlashToast } from '@/hooks/use-flash-toast';
+import { useFailedAnswerToast } from '@/hooks/use-failed-answer-toast';
 import { useLimitToast } from '@/hooks/use-limit-toast';
 import { Icon } from '@/kit/icons/icon';
 import { useI18n } from '@/kit/i18n/i18n';
@@ -137,13 +138,14 @@ export function sayAsToast({ tone, message }: ServerWords): void {
 /**
  * The toast region with its name in the page language. KitRoot mounts it once (it needs the
  * I18nProvider), through toast-region.tsx, which loads this file; server flashes
- * (`Inertia::flash('toast', ...)`) and used-up limits show through it.
+ * (`Inertia::flash('toast', ...)`), used-up limits show through it.
  */
 export function KitToaster() {
     const { t } = useI18n();
 
     useFlashToast();
     useLimitToast();
+    useFailedAnswerToast();
     useEffect(() => {
         // After the effects of Toaster, a child, so Sonner already listens.
         regions += 1;

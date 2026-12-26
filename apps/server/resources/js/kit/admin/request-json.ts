@@ -45,6 +45,9 @@ function firstMessages(errors: unknown): Record<string, string> {
     );
 }
 
+/** Statuses the framework answers by itself, in English; 5xx too. */
+const WORDS_OF_THE_FRAMEWORK = [401, 403, 404, 405, 413, 419];
+
 /** A failure without a word of the server: the caller shows its own. */
 const refusal = (status: number): JsonFailure => ({
     ok: false,
@@ -146,9 +149,11 @@ export async function requestJson<T>(
         (value): value is string => typeof value === 'string' && value !== '',
     );
     const code = typeof problem.code === 'string' ? problem.code : null;
-    // Laravel's own words for the end of a session are for programmers ("CSRF token mismatch."). Ours come with a code.
+    // Laravel's own words are for programmers ("CSRF token mismatch.", "Server Error"). Ours come with a code.
     const isForPeople =
-        code !== null || (response.status !== 401 && response.status !== 419);
+        code !== null ||
+        (response.status < 500 &&
+            !WORDS_OF_THE_FRAMEWORK.includes(response.status));
 
     return {
         ok: false,

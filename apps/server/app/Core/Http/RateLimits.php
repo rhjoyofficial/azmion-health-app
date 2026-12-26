@@ -8,7 +8,7 @@ use App\Core\Crypto\BlindIndex;
 use App\Core\Phone\BdPhone;
 use App\Core\Settings\Checks\RateLimitShape;
 use App\Core\Settings\SettingsService;
-use App\Core\Ui\UiPreferences;
+use App\Core\Ui\RequestLocale;
 use App\Core\Ui\Words;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -125,6 +125,8 @@ final class RateLimits
     /** @param  array<array-key, mixed>  $headers  Laravel's Retry-After and X-RateLimit-* headers (text or whole numbers) */
     public static function tooMany(Request $request, array $headers): Response
     {
+        // A picture has no session and no SetLocale.
+        RequestLocale::set($request);
         $seconds = self::secondsToWait($headers);
 
         return ProblemDetails::response($request, 429, 'too_many_attempts', self::waitText($seconds), extensions: ['retry_after_seconds' => $seconds])
@@ -150,7 +152,7 @@ final class RateLimits
             throw new ThrottleRequestsException('Too Many Attempts.', null, $headers);
         }
 
-        app()->setLocale(UiPreferences::for($request)->locale());
+        RequestLocale::set($request);
 
         return (new PlainResponse(self::waitText(self::secondsToWait($headers))."\n", 429, ['Content-Type' => 'text/plain; charset=utf-8', 'Cache-Control' => 'no-store']))
             ->withHeaders($headers);

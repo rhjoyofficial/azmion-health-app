@@ -3,16 +3,25 @@
 // only place of an error. `sending` = the write of THIS form is on its way: only then the answer
 // is about it. A 429 that no form on the page was sending is `useUnclaimedLimit`'s, and the
 // AccountPage frame shows it at the top. Not announced: the toast is read out already.
+// `takesFocus`: the button that was pressed is shut meanwhile and loses the focus; the reading goes on here (kit/booking/news-focus).
 import { router } from '@inertiajs/react';
 import { useEffect, useEffectEvent, useState } from 'react';
-import { limitWords } from '@/hooks/use-limit-toast';
+import { limitWords } from '@/hooks/server-words';
+import { useFocusOnNews } from '@/kit/booking/news-focus';
 import { Alert } from '@/kit/feedback/alert';
 
 /** The answers a line on the page has shown, so that the frame does not show them again. */
 const claimed = new WeakSet<object>();
 
-export function LimitLine({ sending }: { sending: boolean }) {
+export function LimitLine({
+    sending,
+    takesFocus = false,
+}: {
+    sending: boolean;
+    takesFocus?: boolean;
+}) {
     const [words, setWords] = useState<string | null>(null);
+    const box = useFocusOnNews(takesFocus ? words : null);
     const [wasSending, setWasSending] = useState(sending);
 
     // A new send takes the old words away (adjusting state on a prop change, during render).
@@ -43,7 +52,15 @@ export function LimitLine({ sending }: { sending: boolean }) {
         [],
     );
 
-    return words === null ? null : <Alert tone="danger" title={words} />;
+    return words === null ? null : (
+        <div
+            ref={box}
+            tabIndex={takesFocus ? -1 : undefined}
+            className="scroll-mt-24 scroll-mb-6 outline-none"
+        >
+            <Alert tone="danger" title={words} />
+        </div>
+    );
 }
 
 /**

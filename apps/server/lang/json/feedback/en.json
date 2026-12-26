@@ -59,5 +59,8 @@
     "feedback.failed.typed": "What you typed and did not save is not kept then.",
     "feedback.failed.file": "We do not know yet whether the file arrived. Please try again: the same file is not kept twice.",
     "feedback.failed.not_done": "This did not go through. Look the page over, then press the button once more.",
+    "feedback.failed_answer.not_opened": "This could not be opened. Please try again in a moment. What you typed is still on the page.",
+    "feedback.failed_answer.refused": "This could not be done. It may no longer be here, or your account may not do it. What you typed is still on the page.",
+    "feedback.failed_answer.unknown": "This did not work. We do not know whether it was saved. What you typed is still on the page. Look whether it was saved before you press again.",
     "feedback.toast.region": "Notifications"
 }

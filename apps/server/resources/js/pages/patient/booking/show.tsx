@@ -86,7 +86,7 @@ function useWrite() {
                             worked = true;
                         },
                         onError: (errors) =>
-                            setRefused(Object.values(errors)[0]),
+                            setRefused(Object.values(errors).find(Boolean)),
                         // Together with the closing of the dialog: while it is open it holds the focus.
                         onFinish: () => {
                             setBusy(false);

@@ -5,18 +5,23 @@ declare(strict_types=1);
 namespace App\Http\Errors;
 
 use App\Core\Http\Middleware\SiteRobotsHeader;
+use App\Core\Http\RateLimits;
 use App\Core\Http\SiteRequest;
 use App\Core\Http\StaleWrite;
-use App\Core\Ui\UiPreferences;
+use App\Core\Ui\RequestLocale;
+use App\Core\Ui\SharedUiProps;
 use App\Modules\Foundation\Support\LostStep;
 use App\Modules\Web\Support\SiteProps;
+use Closure;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Http\Exceptions\MalformedUrlException;
 use Illuminate\Http\Exceptions\PostTooLargeException;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Facade;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Inertia\ExceptionResponse;
 use Inertia\Inertia;
@@ -24,6 +29,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Throwable;
 
 /**
  * R15 (plan-WP-06): web errors render the kit's ErrorPage (pages/error.tsx) through Inertia, with
@@ -31,6 +37,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  *
  * - JSON (api/*, expectsJson) keeps Laravel's JSON; a local machine with debug on keeps the
  *   developer page.
+ * - A limit without a name of ours: problem+json with our words, as RateLimits says every limit; the browser shows it as a toast.
  * - 419 (page expired): back to the page with a toast, never the Inertia error modal, and with an
  *   error, so that the page knows that its write was not done.
  * - A partial reload (a list asking only for its rows) keeps the plain status: the list shows the
@@ -40,8 +47,12 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  *   a form sent to an address of the website, which no route takes. Any other request with the site mark (`/`, the
  *   feeds, a public picture) keeps the plain answer: it shows no page, and the page of the signed-in surfaces would ask
  *   who is reading.
- * - A write with the header KEEPS_PAGE keeps the plain status of a failure: its page holds words that
- *   are typed and not saved, and tells the failure itself (resources/js/lib/keeps-page.ts).
+ * - A failed write of Inertia keeps the plain status, always: a page is a success for Inertia, so the
+ *   page said "Saved" about nothing and what was typed was gone. The browser says it in words
+ *   (resources/js/hooks/use-failed-answer-toast.ts). FailedWritesTest walks every write route.
+ * - Any other status of the framework (405, 413), opened without Inertia: PlainErrorPage, not its English words.
+ * - The page comes whatever is broken: without the database, the cache and the session it is made from
+ *   the request alone, and when that fails too, PlainErrorPage comes. ErrorPageAloneTest.
  */
 final class ErrorPages
 {
@@ -60,10 +71,7 @@ final class ErrorPages
     /** What an error answer tells the browser about waiting; Inertia builds a new response and drops them. */
     private const array WAIT_HEADERS = ['Retry-After', 'X-RateLimit-Limit', 'X-RateLimit-Remaining', 'X-RateLimit-Reset'];
 
-    /** The same name as in resources/js/lib/keeps-page.ts. */
-    public const KEEPS_PAGE = 'X-Dorodi-Keeps-Page';
-
-    public static function handle(ExceptionResponse $error): ExceptionResponse|RedirectResponse|Response|null
+    public static function handle(ExceptionResponse $error): ?Response
     {
         $request = $error->request;
         $sitePage = SiteRequest::isPage($request);
@@ -73,7 +81,15 @@ final class ErrorPages
             return $notFound;
         }
 
-        if ($request->is('api/*') || $request->expectsJson()) {
+        if ($request->is('api/*')) {
+            return null;
+        }
+        // A limit without a name of ours (`throttle:30,1`) says it like all the others. Any other 429 brought its own answer.
+        // On the website a limit has a page (RateLimits::tooManyOnSite).
+        if (! $sitePage && $error->exception instanceof ThrottleRequestsException) {
+            return RateLimits::tooMany($request, $error->exception->getHeaders());
+        }
+        if ($request->expectsJson()) {
             return null;
         }
         if (app()->environment('local') && config('app.debug')) {
@@ -86,36 +102,112 @@ final class ErrorPages
 
         $status = $error->statusCode();
 
-        // A failure inside the web group (a real 419 from the token check, a 404 outside every
-        // route) happens before SetLocale ran: resolve the language the same way here, from the
-        // allow-listed locale cookie or the setting, never APP_LOCALE (verifier round 2, LOW 1). On a website
-        // page the language of the address wins (SiteLocale put it on the request).
-        app()->setLocale(UiPreferences::for($request)->locale());
+        // A failure of the token check (a real 419) or a 404 outside every route happens before SetLocale ran: the same language
+        // here, never APP_LOCALE (verifier round 2, LOW 1). On a website page the language of the address wins (SiteLocale put it
+        // on the request).
+        $isUsual = RequestLocale::set($request);
 
         if ($status === 419) {
-            // Signed out already, and "Sign out" pressed on an old page: nothing is lost, so there is nothing to tell.
-            if ($request->user() === null && ! LostStep::in($request)) {
-                return back(303);
-            }
-            Inertia::flash('toast', ['type' => 'error', 'message' => __('feedback.error_page.419.message')]);
-
-            // Without an error Inertia calls the 303 a success, and the page would say "saved". The key has no
-            // words (kit/data/stale-write.ts): the notice says it, once.
-            return back(303)->withErrors(['expired' => '']);
-        }
-        if (! in_array($status, $sitePage ? self::SITE_STATUSES : self::STATUSES, true) || $request->hasHeader('X-Inertia-Partial-Data')) {
-            return null;
+            return self::expired($request);
         }
 
         if ($sitePage) {
-            return self::sitePage($error, $status);
+            return in_array($status, self::SITE_STATUSES, true) && ! $request->hasHeader('X-Inertia-Partial-Data')
+                ? self::sitePage($error, $status)
+                : null;
         }
         $isWrite = ! $request->isMethodSafe();
-        if ($isWrite && $status >= 500 && $request->hasHeader(self::KEEPS_PAGE)) {
+        if (! in_array($status, self::STATUSES, true)) {
+            return self::isBare($error) ? self::plain($error) : null;
+        }
+        if ($request->hasHeader('X-Inertia-Partial-Data')
+            || ($isWrite && $request->hasHeader('X-Inertia'))) {
             return null;
         }
 
-        return $error->render('error', ['status' => $status, 'lastPage' => $isWrite ? self::lastPage($request) : null])->withSharedData();
+        return self::page($error, $isWrite ? self::lastPage($request) : null, $isUsual);
+    }
+
+    /** The framework's own page, in English: nobody brought an answer, and no script of ours is there to say it in words. */
+    private static function isBare(ExceptionResponse $error): bool
+    {
+        return $error->statusCode() >= 400
+            && $error->exception instanceof HttpExceptionInterface
+            && ! $error->request->hasHeader('X-Inertia');
+    }
+
+    private static function plain(ExceptionResponse $error): Response
+    {
+        $request = $error->request;
+        $status = $error->statusCode();
+        // An address that takes only a form has nothing to open again.
+        $page = $status === 405 || ! $request->isMethodSafe() ? self::lastPage($request) : null;
+        $answer = PlainErrorPage::response($status, $request, $page);
+        if ($error->exception instanceof HttpExceptionInterface) {
+            $answer->headers->add($error->exception->getHeaders());
+        }
+
+        return $answer;
+    }
+
+    private static function expired(Request $request): RedirectResponse
+    {
+        // Signed out already, and "Sign out" pressed on an old page: nothing is lost, so there is nothing to tell.
+        if (! LostStep::in($request) && self::isNobody($request)) {
+            return back(303);
+        }
+        Inertia::flash('toast', ['type' => 'error', 'message' => __('feedback.error_page.419.message')]);
+
+        // Without an error Inertia calls the 303 a success, and the page would say "saved". The key has no
+        // words (kit/data/stale-write.ts): the notice says it, once.
+        return back(303)->withErrors(['expired' => '']);
+    }
+
+    /** False as well when the database cannot say who it is. */
+    private static function isNobody(Request $request): bool
+    {
+        $isNobody = false;
+        self::tries(function () use ($request, &$isNobody): void {
+            $isNobody = $request->user() === null;
+        });
+
+        return $isNobody;
+    }
+
+    /** Built here and not later: whatever fails while it is built, the next one comes. */
+    private static function page(ExceptionResponse $error, ?string $lastPage, bool $isUsual): Response
+    {
+        $request = $error->request;
+        $page = null;
+        $error->render('error', ['status' => $error->statusCode(), 'lastPage' => $lastPage]);
+        $usual = function () use ($error, $request, &$page): void {
+            $page = (clone $error)->withSharedData()->toResponse($request);
+        };
+        $alone = function () use ($error, $request, &$page): void {
+            Inertia::flushShared();
+            Inertia::share(SharedUiProps::fromRequestAlone($request));
+            $page = $error->toResponse($request);
+        };
+
+        if (($isUsual && self::tries($usual)) || self::tries($alone)) {
+            return $page;
+        }
+
+        return PlainErrorPage::response($error->statusCode(), $request, $lastPage);
+    }
+
+    /** False when it failed. The cause of the answer itself is in the log already; this says why its page is a simpler one. */
+    private static function tries(Closure $step): bool
+    {
+        try {
+            $step();
+
+            return true;
+        } catch (Throwable $thrown) {
+            Log::warning('ui: the usual error page could not be made, a simpler one is sent', ['exception' => $thrown]);
+
+            return false;
+        }
     }
 
     /**

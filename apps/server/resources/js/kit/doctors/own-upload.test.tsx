@@ -7,12 +7,15 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { documentTypes } from '@/kit/test/doctor-own-fixtures';
 import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
+import { isBehindWrite } from '@/lib/who-asked';
 import { DocumentUpload, PhotoUpload } from './own-upload';
+
+vi.mock('@/lib/who-asked', () => ({ isBehindWrite: vi.fn(() => false) }));
 
 type Options = {
     onError?: (errors: Record<string, string>) => void;
-    onNetworkError?: (error: Error) => void;
-    onHttpException?: (response: { status: number }) => void;
+    onNetworkError?: (error: Error) => boolean | void;
+    onHttpException?: (response: { status: number }) => boolean | void;
     onFinish?: () => void;
 };
 
@@ -68,6 +71,16 @@ describe('a photo', () => {
         expect(again()).toBeNull();
     });
 
+    it('says that it was not sent when the page was open too long', async () => {
+        await photo();
+        answer((options) => options.onError?.({ expired: '' }));
+
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+            w('en', 'forms.file.not_sent'),
+        );
+        expect(again()).toBeEnabled();
+    });
+
     it('can go again when only the upload before it is still worked on', async () => {
         await photo();
         const words = w('en', 'doctors.problem.upload_running');
@@ -77,7 +90,8 @@ describe('a photo', () => {
         expect(again()).toBeEnabled();
     });
 
-    // The line can break after the file was kept, and a server can answer 504 for work that it finished.
+    // The line can break after the file was kept, and a server can answer 504 for work that it finished. `false`: the card says it,
+    // so the notice for the whole app does not.
     it.each([
         [
             'a dead line',
@@ -96,7 +110,9 @@ describe('a photo', () => {
         'nobody knows about after %s, and it can go again',
         async (_name, how) => {
             const container = await photo();
-            answer(how);
+            answer((options) => {
+                expect(how(options)).toBe(false);
+            });
 
             expect(await screen.findByRole('alert')).toHaveTextContent(
                 'We do not know yet whether the file arrived.',
@@ -109,18 +125,16 @@ describe('a photo', () => {
         },
     );
 
+    // `false`: the card says it, so the notice for the whole app does not. The words of a limit come from there.
     it.each([
-        [
-            'too many tries',
-            (options: Options) => options.onHttpException?.({ status: 429 }),
-        ],
-        [
-            'a page that was open too long',
-            (options: Options) => options.onError?.({ expired: '' }),
-        ],
-    ])('was not sent after %s', async (_name, how) => {
+        ['a file that is too large for it', 413, false],
+        ['no permission', 403, false],
+        ['too many tries', 429, undefined],
+    ])('does not blame the network for %s', async (_name, status, own) => {
         const container = await photo();
-        answer(how);
+        answer((options) => {
+            expect(options.onHttpException?.({ status })).toBe(own);
+        });
 
         expect(await screen.findByRole('alert')).toHaveTextContent(
             w('en', 'forms.file.not_sent'),
@@ -128,6 +142,18 @@ describe('a photo', () => {
         expect(container).not.toHaveTextContent(NETWORK);
         expect(again()).toBeEnabled();
     });
+});
+
+it('does not say that a photo was not sent when only the page behind it is refused', async () => {
+    await photo();
+    vi.mocked(isBehindWrite).mockReturnValueOnce(true);
+    answer((options) => {
+        expect(options.onHttpException?.({ status: 429 })).toBe(false);
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+        w('en', 'feedback.failed.file'),
+    );
 });
 
 describe('a document', () => {

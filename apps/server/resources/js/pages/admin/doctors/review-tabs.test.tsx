@@ -425,6 +425,21 @@ describe('the tab "profile"', () => {
                 version: 'W/"1"',
             },
         });
+
+        // The server failed, or the line died: what was typed is still there.
+        const { onError, onFinish } = visited() as unknown as {
+            onError: (errors: Record<string, string>) => void;
+            onFinish: () => void;
+        };
+        act(onFinish);
+        expect(screen.getByRole('textbox')).toHaveValue('Not about work');
+
+        act(() => {
+            onError({ decision: 'It is decided already.' });
+            onFinish();
+        });
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        expect(screen.getByText('It is decided already.')).toBeVisible();
     });
 
     it('keeps the reason of a no until the server has decided', async () => {

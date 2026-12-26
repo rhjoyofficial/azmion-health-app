@@ -1,5 +1,6 @@
 // What the server says outside the page itself: a flash, and the title of a used-up limit. Only the words:
 // who shows them imports this file, and the toast is not carried along (kit/feedback/toast-region.tsx).
+import { isBehindWrite } from '@/lib/who-asked';
 import type { FlashToast } from '@/types/ui';
 
 /** Told to the window when a page says a toast before the region is there (toast-region.tsx then loads it). */
@@ -10,7 +11,7 @@ export type ServerWords = {
     message: string;
 };
 
-/** The words of a used-up limit: HTTP 429 with problem+json (App\Core\Http\RateLimits); null for any other answer. */
+/** The words of a used-up limit: HTTP 429 with problem+json (App\Core\Http\RateLimits); null for any other answer, and for one that refused only the page behind a write. */
 export function limitWords(response: {
     status: number;
     data: unknown;
@@ -22,6 +23,7 @@ export function limitWords(response: {
 
     if (
         response.status !== 429 ||
+        isBehindWrite(response) ||
         !String(type).includes('application/problem+json')
     ) {
         return null;
