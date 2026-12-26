@@ -15,7 +15,8 @@ const TOAST = 'failed-answer';
  *
  * The server never answers a failed write with a page (App\Http\Errors\ErrorPages): for Inertia every page is a success, so the page
  * said "Saved" about nothing. One way is left: the write was sent on to a page (after a save, a refusal, a stale save), and that page
- * failed. Nobody knows then whether it was saved, so that error page is held back too.
+ * failed. Nobody knows then whether it was saved, so that error page is held back too. After a stale save nothing was saved for
+ * certain, so there also the page that is gone or not allowed any more.
  */
 export function useFailedAnswerToast(): void {
     const { t } = useI18n();
@@ -29,6 +30,8 @@ export function useFailedAnswerToast(): void {
     useEffect(() => {
         /** The writes on their way, by the id of the visit, and how many requests each of them has. */
         const writing = new Map<string, number>();
+        /** Those of them that were refused as stale. */
+        const stale = new Set<string>();
         const count = (id: string, by: 1 | -1) => {
             const left = (writing.get(id) ?? 0) + by;
 
@@ -36,6 +39,7 @@ export function useFailedAnswerToast(): void {
                 writing.set(id, left);
             } else {
                 writing.delete(id);
+                stale.delete(id);
             }
         };
         const off = [
@@ -43,6 +47,7 @@ export function useFailedAnswerToast(): void {
             router.on('before', ({ detail: { visit } }) => {
                 if (visit.method === 'get' && writing.has(visit.id)) {
                     count(visit.id, 1);
+                    stale.add(visit.id);
                 }
             }),
             router.on('start', ({ detail: { visit } }) => {
@@ -64,8 +69,12 @@ export function useFailedAnswerToast(): void {
                     return;
                 }
 
-                // The error page of an address that was opened.
-                if (isPage(response) && !(isWrite && response.status >= 500)) {
+                // The error page of an address that was opened, also by a write that went through (it is gone now, for example).
+                if (
+                    isPage(response) &&
+                    stale.size === 0 &&
+                    !(isWrite && response.status >= 500)
+                ) {
                     return;
                 }
 
