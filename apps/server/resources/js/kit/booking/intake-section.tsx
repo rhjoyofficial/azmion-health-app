@@ -34,12 +34,16 @@ const SHORTEST = 3;
 const LONGEST = 2000;
 const LONGEST_LINE = 200;
 
+export type SaveOptions = {
+    /** The person pressed something else, so a form that is not complete is neither marked nor shown. */
+    isQuiet?: boolean;
+    /** Whoever asks says beside its own button what became of it, and takes the focus there. */
+    isAnswered?: boolean;
+};
+
 export type IntakeHandle = {
-    /**
-     * Saves what is typed and not saved yet, then goes on; `failed` when it could not. `isQuiet`: the person pressed something else, so
-     * a form that is not complete is neither marked nor shown.
-     */
-    saveFirst: (waiting: Waiting, options?: { isQuiet?: boolean }) => void;
+    /** Saves what is typed and not saved yet, then goes on; `failed` when it could not. */
+    saveFirst: (waiting: Waiting, options?: SaveOptions) => void;
 };
 
 /** Who goes on after the words. True = another write follows at once (use-send.ts). */
@@ -244,7 +248,7 @@ function IntakeFields({
     const save = (
         version = form.version,
         waiting: Waiting | null = null,
-        isQuiet = false,
+        { isQuiet = false, isAnswered = false }: SaveOptions = {},
     ) => {
         const wrong = check();
 
@@ -259,7 +263,9 @@ function IntakeFields({
         setFound(wrong);
 
         if (Object.keys(wrong).length > 0) {
-            toFirstError();
+            if (!isAnswered) {
+                toFirstError();
+            }
             waiting?.failed();
 
             return;
@@ -293,7 +299,7 @@ function IntakeFields({
                     return took()?.next(isElsewhere);
                 },
                 onRefused: () => {
-                    if (!isQuiet) {
+                    if (!isQuiet && !isAnswered) {
                         toFirstError();
                     }
 
@@ -305,13 +311,13 @@ function IntakeFields({
     };
 
     useImperativeHandle(handle, () => ({
-        saveFirst: (waiting, { isQuiet } = {}) => {
+        saveFirst: (waiting, options) => {
             if (busy) {
                 // The last press counts.
                 took()?.dropped();
                 waits.current = waiting;
             } else if (form.touched) {
-                save(form.version, waiting, isQuiet);
+                save(form.version, waiting, options);
             } else {
                 waiting.next(false);
             }

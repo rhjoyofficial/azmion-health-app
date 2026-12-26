@@ -99,10 +99,11 @@ describe('on the website', function (): void {
         wp12a_b_form($this->user, 'cancel', ['share_bp' => null, 'version' => null], $unpaid->id)->assertStatus(303);
         expect($unpaid->refresh()->status)->toBe('cancelled');
 
-        // Paid in the other tab: "nothing was paid yet" is no longer true, so the page is shown again and money is spoken of.
+        // Paid in the other tab: the page that opens is the paid consult, and it has to say why the time was not let go (WALK-W12A-4, 1).
+        // Its own field: a refusal under `form` belongs to the part of the page that sent it.
         $before = MyBookingFixtures::picture();
         $late = wp12a_b_form($this->user, 'cancel', ['share_bp' => null, 'version' => null]);
-        expect(array_values(PeopleFixtures::errors($late)))->toBe([Words::get('booking_errors.share_changed')])
+        expect(PeopleFixtures::errors($late))->toBe(['let_go' => Words::get('booking_errors.paid_meanwhile')])
             ->and(MyBookingFixtures::picture())->toEqual($before);
 
         // With a share there is a page that knew the version: without it nothing is cancelled.

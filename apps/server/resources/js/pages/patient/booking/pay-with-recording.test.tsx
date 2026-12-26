@@ -10,6 +10,7 @@ import {
     it,
     vi,
 } from 'vite-plus/test';
+import { forgetPayments } from '@/kit/booking/pay-desk';
 import {
     PlayedRecorder,
     playMicrophone,
@@ -46,7 +47,10 @@ beforeEach(() => {
     signedIn({}, PAGE);
     playMicrophone();
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+    vi.unstubAllGlobals();
+    forgetPayments();
+});
 
 async function recorded() {
     const user = userEvent.setup();
@@ -164,7 +168,8 @@ describe('paying with a recording that is not sent', () => {
 
         expect(sentTo()).toEqual([`${PAGE}/intake`]);
         expect(send()).toBeEnabled();
-        expect(screen.getByText(word('pay.stopped'))).toBeVisible();
+        // Nobody pressed anything here.
+        expect(screen.getByText(word('pay.stopped_by_page'))).toBeVisible();
 
         // The recording alone, and it is interrupted as well.
         await user.click(button('pay.practice_paid'));

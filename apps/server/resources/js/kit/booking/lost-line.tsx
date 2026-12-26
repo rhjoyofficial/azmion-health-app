@@ -27,7 +27,11 @@ export function LostLine({
     const isLine = lost === 'line';
 
     return (
-        <div ref={news} tabIndex={-1} className="scroll-mt-24 outline-none">
+        <div
+            ref={news}
+            tabIndex={-1}
+            className="scroll-mt-24 scroll-mb-6 outline-none"
+        >
             <Alert
                 tone="danger"
                 announce

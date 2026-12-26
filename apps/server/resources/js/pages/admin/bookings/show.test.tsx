@@ -257,7 +257,7 @@ describe('AD-15, the cancel', () => {
     });
 
     it.each([
-        [null, null, /Nobody has paid/],
+        [null, null, /If nobody has paid yet/],
         [10000, 500, /all of it back: .*500/],
     ] as const)(
         'asks for no choice when there is none (%s)',

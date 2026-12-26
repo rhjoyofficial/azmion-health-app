@@ -10,6 +10,7 @@ import {
     it,
     vi,
 } from 'vite-plus/test';
+import { forgetPayments } from '@/kit/booking/pay-desk';
 import { PAGE, consentStep, stepsPage } from '@/kit/booking/test-fixtures';
 import {
     lastVisit,
@@ -40,7 +41,10 @@ beforeEach(() => {
     signedIn({}, PAGE);
 });
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+    vi.useRealTimers();
+    forgetPayments();
+});
 
 describe('BookingSteps', () => {
     it('shows what is held, and 999 one tap away', async () => {

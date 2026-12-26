@@ -162,7 +162,10 @@ final class CancelBooking
     private function owed(Booking $booking, CancelBy $by, bool $isPaid, bool $doctorCannotCome): ?RefundShare
     {
         $rule = $isPaid ? RefundRule::patientCancels($booking, $booking->moves()->get(), $this->clock->now(), $doctorCannotCome) : null;
-        if (! $by->giveAll && (($by->shareShown === null) !== ($rule === null) || ($rule !== null && $rule->bp < $by->shareShown))) {
+        if (! $by->giveAll && $by->shareShown === null && $rule !== null) {
+            throw BookingProblem::alreadyPaid();
+        }
+        if (! $by->giveAll && $by->shareShown !== null && ($rule === null || $rule->bp < $by->shareShown)) {
             throw new BookingProblem('share_changed');
         }
         if ($rule === null || $booking->fee_taka === 0) {

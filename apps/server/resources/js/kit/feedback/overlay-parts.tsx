@@ -60,6 +60,20 @@ export function useReturnFocus() {
         const target = opener.current;
         opener.current = null;
 
+        // The window takes its time to go away. What the page has said meanwhile has the focus, and keeps it. A window
+        // below this one takes the focus only to hold it: that is no news.
+        const active = document.activeElement;
+
+        if (
+            active !== null &&
+            active !== document.body &&
+            !active.matches('[role="dialog"], [role="alertdialog"]')
+        ) {
+            event.preventDefault();
+
+            return;
+        }
+
         if (target && target.isConnected) {
             event.preventDefault();
             target.focus({ preventScroll: true });

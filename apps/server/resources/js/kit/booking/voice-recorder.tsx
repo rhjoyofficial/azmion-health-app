@@ -27,7 +27,7 @@ import { formatClock } from '@/kit/booking/clock';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { VoiceNote, VoiceStep } from '@/types/booking-pages';
 import type { Waiting } from './intake-section';
-import { useUnsaved } from './leave-guard';
+import { useLeaveGuard, useUnsaved } from './leave-guard';
 import { LostLine } from './lost-line';
 import { partOf, useSend } from './use-send';
 
@@ -176,6 +176,7 @@ function Recorder({
         }
     }, [phase, taken, busy]);
 
+    const { unsavedNow } = useLeaveGuard();
     const unsent = taken !== null || phase === 'recording';
 
     useUnsaved('recording', unsent);
@@ -229,6 +230,14 @@ function Recorder({
                     ? 'denied'
                     : 'no_microphone',
             );
+
+            return;
+        }
+
+        // A payment went out while the phone asked: the page that comes would take away what is said now (WALK-W12A-4, 5).
+        if (unsavedNow().payment) {
+            stream.getTracks().forEach((track) => track.stop());
+            setPhase('idle');
 
             return;
         }

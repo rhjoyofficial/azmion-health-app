@@ -83,7 +83,7 @@
     "booking_office.cancel.open": "রোগীর হয়ে বাতিল করুন",
     "booking_office.cancel.title": "এই বুকিং বাতিল করবেন?",
     "booking_office.cancel.body": "সময়টি সঙ্গে সঙ্গে অন্য কেউ নিতে পারবে। এটি আর ফেরানো যায় না।",
-    "booking_office.cancel.unpaid": "টাকা দেওয়া হয়নি, তাই ফেরতও নেই।",
+    "booking_office.cancel.unpaid": "এখনো কেউ টাকা না দিয়ে থাকলে কিছু ফেরত যাবে না।",
     "booking_office.cancel.all_only": "রোগী পুরো টাকা ফেরত পাবেন: {taka}।",
     "booking_office.cancel.gives": "রোগী কত টাকা ফেরত পাবেন?",
     "booking_office.cancel.gives_rule": "নিয়ম অনুযায়ী: {taka}",

@@ -130,14 +130,17 @@ function useWrite() {
 export default function BookingShow(props: BookingShowPage) {
     const { t } = useI18n();
     const { booking, own } = props;
-    const stale = (usePageErrors() as Record<string, string | undefined>)
-        .stale_write;
+    const { stale_write: stale, let_go: notLetGo } = usePageErrors() as Record<
+        string,
+        string | undefined
+    >;
     const { busy, lost, done, refused, answers, send, look } = useWrite();
     const [cancelling, setCancelling] = useState(false);
     const news = useRef<HTMLDivElement>(null);
     const title = t('booking_mine.show.title');
     // The form and the recording on this page show their own refusals. A stale save starts the page again, so only its props know it.
-    const refusal = refused ?? stale;
+    // "Let this time go" of the page before this one, when it was paid meanwhile (BookingProblem::alreadyPaid), has a field of its own.
+    const refusal = refused ?? stale ?? notLetGo;
 
     useEffect(() => {
         if (refusal !== undefined || lost !== null || done !== null) {
@@ -181,7 +184,16 @@ export default function BookingShow(props: BookingShowPage) {
                             />
                         )}
                         {refusal === undefined ? null : (
-                            <Alert tone="danger" announce title={refusal} />
+                            <Alert tone="danger" announce title={refusal}>
+                                {refusal === notLetGo && own?.cancel ? (
+                                    <p>
+                                        <CancelWords
+                                            offer={own.cancel}
+                                            feeTaka={booking.feeTaka}
+                                        />
+                                    </p>
+                                ) : null}
+                            </Alert>
                         )}
                         {lost === null ? null : (
                             <Alert
@@ -523,7 +535,10 @@ function MoveCard({
     );
 }
 
-/** What comes back, said before the button. An unpaid booking owes nothing, so there is no word of money. */
+/**
+ * What comes back, said before the button. An unpaid booking owes nothing, and whether it is still unpaid only the server knows: it
+ * compares the share that was shown.
+ */
 function CancelWords({
     offer,
     feeTaka,

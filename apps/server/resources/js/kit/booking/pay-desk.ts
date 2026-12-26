@@ -3,7 +3,11 @@
 // itself included, and it ends for good with the first thing the person does or the page has to ask: only a new press on "Pay" pays.
 //
 // The rule is turned round on purpose. Nobody has to remember to end the wish: EVERY press on a link or a button, every typed
-// letter, "Back", every other visit and every open window ends it, also those of a part that is written later.
+// letter, "Back", Escape, every other visit and every open window ends it, also those of a part that is written later. The one press
+// that does not is the second one of a double press on the button that made the wish (WALK-W12A-4, 2).
+//
+// This page knows what its press did, and no more: another window, another person of the family or a slow server may have paid
+// meanwhile. So no word here is about the state of the booking, unless the server has just been asked.
 //
 // This file is the only way to the payment: only `sendPayment` knows the address, it takes a wish, and only `press` can make one
 // (pay-desk.test.ts reads the source and lists every caller).
@@ -28,8 +32,17 @@ class PayWish {
     constructor(readonly how: How) {}
 }
 
-/** Why a wish ended: the person did something else, or the words or the recording could not be saved. */
-export type Ended = 'stopped' | 'words' | 'recording';
+type Fails = 'words' | 'recording';
+
+/**
+ * What became of the last press. `stopped`: the person did something else. `by_page`: they did not, a window opened by itself.
+ * `changed`: the booking does not wait for a payment any more. `words`, `recording`: these could not be saved. `not_paid`: the server
+ * was asked just now.
+ */
+export type Ended = 'stopped' | 'by_page' | 'changed' | 'not_paid' | Fails;
+
+/** `left`: the page was left while a payment was out, and here it is again. */
+export type Doubt = Lost | 'left';
 
 /** What a step says when it has its answer. */
 export type StepAnswer = {
@@ -42,7 +55,7 @@ export type StepAnswer = {
 
 /** Something that has to be safe before the payment. */
 export type PayStep = {
-    fails: Exclude<Ended, 'stopped'>;
+    fails: Fails;
     run: (answer: StepAnswer) => void;
 };
 
@@ -53,8 +66,11 @@ export type PayDesk = {
     /** The person was told that these words cannot be saved: the next press pays without them. Typing takes that back. */
     knowsWords: boolean;
     /** A payment went out and nobody knows whether it arrived. No sentence may claim that nothing was paid. */
-    doubt: Lost | null;
+    doubt: Doubt | null;
+    /** What the server said to the last payment, until the next press. */
     errors: Record<string, string>;
+    /** A new press begins: what was said about the last one goes. */
+    clear: () => void;
     /** The person looked, and this booking still waits for its payment. */
     settle: () => void;
     press: (how: How, steps: PayStep[]) => void;
@@ -67,6 +83,32 @@ const PRESSABLE =
 const OPEN_WINDOW =
     '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]';
 
+/** A second press on the same spot within this time is the same press: nobody reads and decides that fast. */
+const DOUBLE_PRESS_MS = 500;
+const SAME_SPOT_PX = 24;
+
+type Press = { button: Element | null; at: number; x: number; y: number };
+
+/** The hand fell twice. A key has no place on the screen. */
+const isAgain = (
+    press: Press,
+    { detail, timeStamp, clientX, clientY }: MouseEvent,
+) =>
+    detail > 0 &&
+    (clientX !== 0 || clientY !== 0) &&
+    timeStamp - press.at < DOUBLE_PRESS_MS &&
+    Math.hypot(clientX - press.x, clientY - press.y) < SAME_SPOT_PX;
+
+/**
+ * Payments that went out from this window and whose answer nobody has seen, by their address. They live as long as the window: the
+ * phone keeps nothing, and the server cannot tell that one is on its way to it.
+ */
+const unseen = new Set<string>();
+
+export function forgetPayments(): void {
+    unseen.clear();
+}
+
 export function usePayDesk(
     { url }: BookingStepsPage['pay'],
     isOver: boolean,
@@ -74,14 +116,19 @@ export function usePayDesk(
     const [phase, setPhase] = useState<PayDesk['phase']>('idle');
     const [ended, setEnded] = useState<Ended | null>(null);
     const [knowsWords, setKnowsWords] = useState(false);
-    const [doubt, setDoubt] = useState<Lost | null>(null);
+    const [doubt, setDoubt] = useState<Doubt | null>(() =>
+        url !== null && unseen.has(url) ? 'left' : null,
+    );
     const { leaveNow, unsaved } = useLeaveGuard();
-    const { errors, send } = useSend();
+    const { errors, clear, send } = useSend();
     /** The one wish that lives. */
     const living = useRef<PayWish | null>(null);
     const isPaying = useRef(false);
     /** True while a step starts: its own visit is no other visit. */
     const isStarting = useRef(false);
+    const lastPress = useRef<Press | null>(null);
+    /** The one that made the last wish. */
+    const paying = useRef<Press | null>(null);
 
     useUnsaved('payment', phase === 'paying');
 
@@ -97,25 +144,57 @@ export function usePayDesk(
         }
     }, []);
 
-    const endNow = useEffectEvent(() => end('stopped'));
+    const endByPage = useEffectEvent(() => end('by_page'));
 
     // The time ran out, or a recording began after the press: the phone asked for the microphone, and the answer came late.
     useEffect(() => {
         if (isOver || unsaved.recording) {
             // Both come from outside: a clock and a microphone. Once for each, and only while a wish lives.
             // oxlint-disable-next-line react/set-state-in-effect
-            endNow();
+            endByPage();
         }
     }, [isOver, unsaved.recording]);
 
     useEffect(() => {
         const stop = () => end('stopped');
-        const onPress = ({ target }: Event) => {
+        const onPress = (event: MouseEvent) => {
+            const { target, timeStamp, clientX, clientY } = event;
             const pressed =
                 target instanceof Element ? target.closest(PRESSABLE) : null;
+            const last = lastPress.current;
+            const isDouble = last !== null && isAgain(last, event);
+            const press: Press = isDouble
+                ? last
+                : { button: pressed, at: timeStamp, x: clientX, y: clientY };
 
-            // The second press of a double press falls on the button that is shut already.
+            press.at = timeStamp;
+            lastPress.current = press;
+
+            const isOut = living.current !== null || isPaying.current;
+            const isSameButton =
+                pressed !== null && pressed === paying.current?.button;
+
+            if (
+                (isOut &&
+                    (isSameButton || (isDouble && press === paying.current))) ||
+                // The question that the first one opened is not answered by the second.
+                (isDouble &&
+                    pressed !== press.button &&
+                    pressed?.closest(OPEN_WINDOW))
+            ) {
+                // It has done nothing yet: what it fell on may be another button, one of the window that is going away or one behind it.
+                event.preventDefault();
+                event.stopPropagation();
+
+                return;
+            }
+
             if (pressed !== null && !pressed.matches(':disabled')) {
+                stop();
+            }
+        };
+        const onKey = ({ key }: KeyboardEvent) => {
+            if (key === 'Escape') {
                 stop();
             }
         };
@@ -128,19 +207,20 @@ export function usePayDesk(
         // A window takes the focus when it opens, also one that nobody pressed for and that is shut again before the next step.
         const onFocus = ({ target }: Event) => {
             if (target instanceof Element && target.closest(OPEN_WINDOW)) {
-                stop();
+                end('by_page');
             }
         };
         const stopBack = onBackButton(stop);
         const stopVisits = router.on('before', ({ detail: { visit } }) => {
             if (!isStarting.current && !visit.async && !visit.prefetch) {
-                stop();
+                end('by_page');
             }
         });
 
         // The browser asks its own question then, and the person may stay.
         window.addEventListener('beforeunload', stop);
         document.addEventListener('click', onPress, { capture: true });
+        document.addEventListener('keydown', onKey, { capture: true });
         document.addEventListener('input', onTyped, { capture: true });
         document.addEventListener('focusin', onFocus, { capture: true });
 
@@ -150,6 +230,7 @@ export function usePayDesk(
             stopVisits();
             window.removeEventListener('beforeunload', stop);
             document.removeEventListener('click', onPress, { capture: true });
+            document.removeEventListener('keydown', onKey, { capture: true });
             document.removeEventListener('input', onTyped, { capture: true });
             document.removeEventListener('focusin', onFocus, { capture: true });
         };
@@ -158,7 +239,7 @@ export function usePayDesk(
     /** Asked right before every step. A window may have opened by itself (the session ends soon). */
     const isAlive = (wish: PayWish) => {
         if (living.current === wish && document.querySelector(OPEN_WINDOW)) {
-            end('stopped');
+            end('by_page');
         }
 
         return living.current === wish;
@@ -184,8 +265,11 @@ export function usePayDesk(
             setPhase('idle');
         };
 
+        const wasUnseen = unseen.has(url);
+
         isPaying.current = true;
         setPhase('paying');
+        unseen.add(url);
         send(
             'post',
             url,
@@ -193,10 +277,18 @@ export function usePayDesk(
             {
                 leaves: true,
                 onDone: () => {
+                    unseen.delete(url);
                     setDoubt(null);
                     answered();
                 },
                 onRefused: (lost) => {
+                    if (
+                        lost === 'refused' ||
+                        (lost === 'turned_away' && !wasUnseen)
+                    ) {
+                        unseen.delete(url);
+                    }
+
                     // Refused at the door (429, 419): an earlier payment is as unknown as before.
                     setDoubt((now) =>
                         lost === 'refused'
@@ -243,15 +335,14 @@ export function usePayDesk(
             next: (isElsewhere) =>
                 once(() => {
                     if (isElsewhere) {
-                        // It may be over, or paid by somebody of the family.
-                        setDoubt('server');
-                        end('stopped');
+                        // Let go, over, or paid by somebody of the family. No payment went out here, so there is no doubt about one.
+                        end('changed');
                     } else {
                         go(wish, later);
                     }
                 }),
             failed: () => once(() => end(step.fails)),
-            dropped: () => once(() => end('stopped')),
+            dropped: () => once(() => end('by_page')),
         });
         isStarting.current = wasStarting;
     };
@@ -262,15 +353,27 @@ export function usePayDesk(
         knowsWords,
         doubt,
         errors,
-        settle: () => setDoubt(null),
+        clear: () => {
+            clear();
+            setEnded((now) => (now === 'changed' ? now : null));
+        },
+        settle: () => {
+            if (url !== null) {
+                unseen.delete(url);
+            }
+
+            setDoubt(null);
+            setEnded('not_paid');
+        },
         press: (how, steps) => {
-            if (isPaying.current || isOver) {
+            if (isPaying.current || isOver || ended === 'changed') {
                 return;
             }
 
             const wish = new PayWish(how);
 
             living.current = wish;
+            paying.current = lastPress.current;
             setEnded(null);
             setPhase('saving');
             go(wish, steps);

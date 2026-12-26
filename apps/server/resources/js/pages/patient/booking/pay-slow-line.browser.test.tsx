@@ -204,7 +204,7 @@ it('pays nothing once the person has gone on to something else', async () => {
             await allArrives();
             expect(sent('pay')).toBe(0);
 
-            // "Let this time go": its question says that nothing was paid.
+            // "Let this time go": its question claims nothing about a payment.
             await waits(place);
             await press(word('let_go.button'));
             await expect.poll(question).not.toBeNull();
@@ -281,6 +281,16 @@ it('pays nothing once the person has gone on to something else', async () => {
         expect(text()).not.toMatch(/nothing was paid/i);
         await allArrives();
         expect(sent('pay')).toBe(1);
+
+        // The page is left with the doubt, and the booking is opened again: it says so by itself (WALK-W12A-4, 1).
         isSlow = false;
+        await openPage(HOME);
+        await openPage(STEPS);
+        expect(text()).toContain(word('pay.left'));
+        expect(text()).not.toContain(word('let_go.button'));
+        await press(word('failed.look'));
+        await expect.poll(text).toContain(word('failed.not_paid'));
+        expect(text()).not.toContain(word('pay.left'));
+        await expect.poll(focused).toContain(word('failed.not_paid'));
     }
 }, 180_000);
