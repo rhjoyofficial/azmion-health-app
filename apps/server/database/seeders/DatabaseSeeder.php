@@ -25,5 +25,7 @@ final class DatabaseSeeder extends Seeder
         $this->call(Foundation\PermissionCatalogueSeeder::class);
         // The two sign-up consent documents (plan-WP-07 decision 37).
         $this->call(Accounts\ConsentDocumentSeeder::class);
+        // The general form before a consult (plan-WP-12 decision 27).
+        $this->call(Booking\IntakeTemplateSeeder::class);
     }
 }

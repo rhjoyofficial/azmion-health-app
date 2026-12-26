@@ -38,7 +38,7 @@ function priSender(): array
 function priSend(User $user, Person|FamilyGroup $for, User $to, string $kind): TestResponse
 {
     [$url, $form] = $kind === 'caregiver'
-        ? ["/api/v1/profiles/{$for->id}/caregiver-links", ['scopes' => ['bookings'], 'end_preset_days' => 30, 'versions' => ['caregiver_link' => 1]]]
+        ? ["/api/v1/profiles/{$for->id}/caregiver-links", ['scopes' => ['bookings'], 'end_preset_days' => 30, 'versions' => ['caregiver_link' => 2]]]
         : ["/api/v1/families/{$for->id}/invitations", ['relationship' => 'spouse']];
 
     return PeopleFixtures::api('POST', $url, ['phone' => $to->phone_enc, 'confirmed' => true, ...$form], PeopleFixtures::app($user->refresh(), stepUp: true));

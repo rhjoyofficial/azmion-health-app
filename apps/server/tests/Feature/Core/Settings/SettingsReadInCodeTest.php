@@ -50,32 +50,35 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-18 group A: OpenUpload reads uploads.target_kb, OpenUploadRequest vault.item_max_pages: 174 to 172.
 // plan-WP-18 group D: ShareItemsWithDoctor reads vault.share_max_items, ShareEnd the two windows of a share: 172 to 169.
 // WP-10 joined (its videos and website settings are read), counted from the list: 169.
-const SETTINGS_NOT_READ_YET_MAX = 169;
+// plan-WP-12 step 1: booking, its rules and the reading time of a doctor are read now (12 keys), two new rows wait: 169 to 159.
+// plan-WP-12 group E: PurgeIntakeAfterYearsJob reads the years of the health record (HealthRecordYears): 158 to 157.
+// The groups of WP-12a joined: BookingWay reads coverage.outside_text, SaveVoiceNote the two limits of a recording: 157 to 154.
+// All joined, counted from the list: 154.
+const SETTINGS_NOT_READ_YET_MAX = 154;
 
 const SETTINGS_NOT_READ_YET = [
-    'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
+    'access.emergency_minutes', 'access.emergency_notify_patient',
     'access.emergency_review_days',
     'ai.adapter.llm', 'ai.adapter.ocr',
     'ai.adapter.stt_batch', 'ai.adapter.stt_live', 'ai.breaker_failures', 'ai.confidence_bands',
     'ai.daily_budget_usd_micros', 'ai.helper.rule_text', 'ai.indicator', 'ai.live_batch_ms',
     'ai.prompt_min_gap_seconds', 'ai.usd_to_bdt_rate', 'ai.vendor_mode', 'alerts.critical_ack_minutes',
     'api.v1_sunset_days', 'app.min_version', 'app_lock.background_seconds', 'booking.doctor_drop_hold_minutes',
-    'booking.hold_minutes', 'booking.max_reschedules', 'booking.reschedule_min_hours',
     'calls.invite_code.expiry_minutes', 'calls.ring_seconds', 'calls.room_empty_seconds',
     'calls.sms_fallback_seconds', 'calls.token_minutes', 'complaints.resolve_days',
-    'consult.types', 'coverage.outside_text', 'doctor.brief',
+    'consult.types', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
     'doctor_chat.fee_taka',
     'documents.invoice_purposes', 'documents.number_prefix', 'dues.allowed', 'dues.max_open_taka',
     'followup.report_window_days', 'fraud.max_accounts_per_device',
     'fraud.rewards_per_device_days', 'helper.doctor_finder', 'helper.general_info', 'helper.medicine_explainer',
     'helper.own_condition_to_duty_doctor', 'helper.report_reader', 'helper.triage', 'hw.assist_session_hours',
-    'intake.voice_note.max_seconds', 'invite.reward_tokens', 'invite.reward_tokens_new_user',
+    'invite.reward_tokens', 'invite.reward_tokens_new_user',
     'lang.number_grouping',
     'low_data.video_off_by_default', 'loyalty.enabled',
     'loyalty.stack_with_perk', 'loyalty.window_days', 'money.two_person_threshold_taka',
-    'noshow.doctor_flag_after_count', 'noshow.doctor_grace_minutes', 'noshow.patient_fee_kept_bp',
-    'noshow.patient_grace_minutes', 'notifications.lock_screen_detail', 'notifications.quiet_hours',
+    'noshow.doctor_flag_after_count',
+    'notifications.lock_screen_detail', 'notifications.quiet_hours',
     'pass.decision_minutes', 'payments.discount_borne_by',
     'payments.gateway_fee_on_refund', 'payments.money_model',
     'payments.sslcommerz_ipn_ips', 'payouts.bank_change_cooloff_hours', 'payouts.earnings_hold_days',
@@ -84,10 +87,8 @@ const SETTINGS_NOT_READ_YET = [
     'rate_limits.ai_helper', 'rate_limits.api', 'rate_limits.booking_write', 'rate_limits.exports',
     'rate_limits.hw_lookup', 'rate_limits.media', 'rate_limits.otp_send', 'rate_limits.otp_verify', 'rate_limits.pin_verify',
     'rate_limits.public', 'rate_limits.qr_verify', 'rate_limits.second_step', 'rate_limits.site',
-    'rate_limits.site_search', 'rate_limits.site_video', 'rate_limits.two_factor',
-    'rate_limits.upload', 'rate_limits.webhooks', 'recordings.default_mode', 'recordings.patient_replay_days',
-    'refunds.destination', 'refunds.doctor_no_show_bp', 'refunds.instant_queue_timeout_bp',
-    'refunds.not_enough_service_bp', 'refunds.patient_cancel_full_hours', 'refunds.patient_cancel_late_bp',
+    'rate_limits.site_search', 'rate_limits.site_video', 'rate_limits.two_factor', 'rate_limits.upload',
+    'rate_limits.webhooks', 'recordings.patient_replay_days', 'refunds.not_enough_service_bp',
     'reminders.before_consult_minutes', 'reminders.medicine_default_times', 'reminders.snooze_minutes',
     'reports.min_cell_size', 'retention.access_logs.years', 'retention.accounts.years_after_close',
     'retention.ai_chat.days', 'retention.ai_chat_danger.years', 'retention.ai_jobs.days',
@@ -95,7 +96,7 @@ const SETTINGS_NOT_READ_YET = [
     'retention.complaints.years', 'retention.consent_records.years_after_close', 'retention.data_rights.years',
     'retention.deletion_logs.years', 'retention.device_sessions.days_after_revoke',
     'retention.doctors.years_after_leave', 'retention.finance.years',
-    'retention.fraud_signals.years', 'retention.health_records.years_after_last_activity',
+    'retention.fraud_signals.years',
     'retention.incidents.years', 'retention.message_logs.days', 'retention.notifications.days',
     'retention.operations.years', 'retention.perks.years', 'retention.quality.years', 'retention.recordings.years',
     'retention.recordings_video.years', 'retention.reviews.years', 'retention.stats.years',
@@ -114,6 +115,8 @@ const SETTINGS_NOT_READ_YET = [
     // plan-WP-11 decision 53: the 15 rows of the Doctors work, read by its later rounds.
     'rate_limits.doctor_registration',
     'payments.fee.min_taka', 'payments.fee.max_taka',
+    // plan-WP-12 decision 47: the limiter is read at run time by name.
+    'rate_limits.danger_check',
 ];
 
 /**

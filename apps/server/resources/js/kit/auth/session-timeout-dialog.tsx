@@ -14,6 +14,7 @@ import {
     FolderHeart,
     House,
     ShieldCheck,
+    Stethoscope,
     TimerReset,
     UserRound,
 } from 'lucide-react';
@@ -41,7 +42,11 @@ export function SessionTimeoutDialog({
     warnBeforeSeconds,
     keepaliveUrl,
     signOutUrl,
-}: SessionTimeoutProps) {
+    children,
+}: SessionTimeoutProps & {
+    /** Stands in the window before the end and after it: 999 on a page whose own 999 it covers. */
+    children?: ReactNode;
+}) {
     const { t } = useI18n();
     const [phase, setPhase] = useState<SessionTimerPhase>('idle');
     const [left, setLeft] = useState<number>(warnBeforeSeconds);
@@ -102,7 +107,9 @@ export function SessionTimeoutDialog({
                 title={t('auth.signed_out')}
                 description={t('auth.session.expired_body', { m: idleMinutes })}
                 closeLabel={t('auth.sign_in_again')}
-            />
+            >
+                {children}
+            </Dialog>
         );
     }
 
@@ -124,6 +131,7 @@ export function SessionTimeoutDialog({
             }
             closeLabel={t('auth.stay_signed_in')}
         >
+            {children ? <div className="mb-3">{children}</div> : null}
             {/* AD-02: an outlined Sign out beside the main Stay signed in. */}
             <Button
                 variant="secondary"
@@ -147,6 +155,19 @@ const menus: Record<AuthSurface, NavNode[]> = {
             labelKey: 'nav.patient.home',
             icon: House,
             href: '/app',
+        },
+        // WP-12: both addresses send on to the person who is picked.
+        {
+            key: 'book',
+            labelKey: 'nav.patient.book',
+            icon: Stethoscope,
+            href: '/app/book',
+        },
+        {
+            key: 'bookings',
+            labelKey: 'nav.patient.consults',
+            icon: CalendarDays,
+            href: '/app/bookings',
         },
         // WP-18: the own records; of the picked person once there is one (patientMenu below).
         {
@@ -184,6 +205,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: CalendarClock,
             href: '/console/shifts',
             permission: 'doctors.duty_status.set_own',
+        },
+        // WP-12: the own booked consults of a doctor.
+        {
+            key: 'bookings',
+            labelKey: 'nav.console.consults',
+            icon: Stethoscope,
+            href: '/console/bookings',
+            permission: 'booking.intake.read',
         },
         {
             // No key: an applicant has no role, and the page answers 404 to a login without an application.
@@ -269,12 +298,15 @@ export function AuthWorkArea({
     title,
     activeKey,
     actingFor,
+    sessionWindow,
     children,
 }: {
     surface: AuthSurface;
     title: string;
     activeKey:
         | 'home'
+        | 'book'
+        | 'bookings'
         | 'vault'
         | 'account'
         | 'shifts'
@@ -290,6 +322,12 @@ export function AuthWorkArea({
      * `null` = no bar, a node = that bar (PatientWebLayout says the same).
      */
     actingFor?: ReactNode;
+    /**
+     * What the window "your session ends" also shows: `HelpInWindow` on the pages before a booking.
+     * `false` = no window on this page: on the emergency page nothing may cover the numbers. The
+     * server ends the session all the same.
+     */
+    sessionWindow?: ReactNode;
     children: ReactNode;
 }) {
     const { t } = useI18n();
@@ -326,7 +364,11 @@ export function AuthWorkArea({
         <>
             <RecoveryCodeBanner securityHref={securityHref} className="mb-4" />
             {children}
-            {session ? <SessionTimeoutDialog {...session} /> : null}
+            {session && sessionWindow !== false ? (
+                <SessionTimeoutDialog {...session}>
+                    {sessionWindow}
+                </SessionTimeoutDialog>
+            ) : null}
         </>
     );
 

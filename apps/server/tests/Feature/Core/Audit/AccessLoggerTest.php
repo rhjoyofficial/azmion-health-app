@@ -55,6 +55,37 @@ it('records who read whose record, as what, on which basis, when and from where'
         ->and($row->part)->toBe('access_logs_2027_01');
 });
 
+it('writes the reads of one page in one insert, each with its own person and record', function (): void {
+    $user = signedInAs('ops');
+    $other = Person::factory()->create();
+    $reads = [
+        ['person' => ACCESS_PERSON, 'subject' => PlainSubject::fixture('0194b3a0-0000-7000-8000-0000000000bb')],
+        ['person' => $other->id, 'subject' => PlainSubject::fixture('0194b3a0-0000-7000-8000-0000000000cc')],
+    ];
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+    app(AccessLogger::class)->logMany($reads, AccessBasis::StaffPermission);
+    app(AccessLogger::class)->logMany([], AccessBasis::StaffPermission);
+
+    expect(DB::getQueryLog())->toHaveCount(1);
+    $rows = DB::table('access_logs')->orderBy('subject_id')->get();
+    expect($rows->pluck('person_id')->all())->toBe([ACCESS_PERSON, $other->id])
+        ->and($rows->pluck('subject_id')->all())->toBe(['0194b3a0-0000-7000-8000-0000000000bb', '0194b3a0-0000-7000-8000-0000000000cc'])
+        ->and($rows->pluck('user_id')->unique()->all())->toBe([$user->id])
+        ->and($rows->pluck('basis')->unique()->all())->toBe(['staff_permission'])
+        ->and($rows->pluck('id')->unique())->toHaveCount(2);
+});
+
+it('writes nothing of a page when one of its reads is refused', function (): void {
+    signedInAs('ops');
+    $good = ['person' => ACCESS_PERSON, 'subject' => PlainSubject::fixture()];
+
+    expect(fn () => app(AccessLogger::class)->logMany([$good, ['person' => '42', 'subject' => PlainSubject::fixture()]], AccessBasis::StaffPermission))
+        ->toThrow(AuditException::class, 'person id must be a uuid')
+        ->and(fn () => app(AccessLogger::class)->logMany([$good], AccessBasis::Emergency))->toThrow(AuditException::class, 'emergency access id')
+        ->and(DB::table('access_logs')->count())->toBe(0);
+});
+
 it('records an emergency read with its emergency access', function (): void {
     signedInAs('doc');
 

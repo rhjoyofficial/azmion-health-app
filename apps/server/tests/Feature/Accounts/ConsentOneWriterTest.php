@@ -41,7 +41,7 @@ function cowDependant(array $change = []): array
 function cowCaregiver(User $caregiver, array $change = []): array
 {
     return array_replace(['phone' => (string) $caregiver->phone_enc, 'confirmed' => true, 'scopes' => ['bookings'], 'end_preset_days' => 30,
-        'versions' => ['caregiver_link' => 1], 'shownLocale' => 'bn'], $change);
+        'versions' => ['caregiver_link' => 2], 'shownLocale' => 'bn'], $change);
 }
 
 /** @return list<array{0: string, 1: string, 2: string}> key, action and language of the consent rows of a person, oldest first */

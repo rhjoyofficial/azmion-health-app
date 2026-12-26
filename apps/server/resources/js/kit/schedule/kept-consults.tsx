@@ -8,7 +8,43 @@ import { spanText } from './plan';
 
 const FIRST = 10;
 
-export function KeptConsults({ consults }: { consults: KeptConsult[] }) {
+/** What becomes of them, said by the cause: what the patient was told, the reader is told too (plan-WP-12 decision 31). */
+export function KeptByCause({
+    consults,
+    isStaff = false,
+}: {
+    consults: KeptConsult[];
+    isStaff?: boolean;
+}) {
+    const { t } = useI18n();
+    const out = consults.filter((consult) => consult.cannotCome);
+    const stay = consults.filter((consult) => !consult.cannotCome);
+
+    return (
+        <>
+            {out.length > 0 ? (
+                <>
+                    <p>
+                        {t(
+                            isStaff
+                                ? 'schedule.kept.out'
+                                : 'schedule.kept.out_own',
+                        )}
+                    </p>
+                    <KeptConsults consults={out} />
+                </>
+            ) : null}
+            {stay.length > 0 ? (
+                <>
+                    <p>{t('schedule.kept.note')}</p>
+                    <KeptConsults consults={stay} />
+                </>
+            ) : null}
+        </>
+    );
+}
+
+function KeptConsults({ consults }: { consults: KeptConsult[] }) {
     const { t, digits } = useI18n();
     const [isLong, setIsLong] = useState(false);
     const shown = isLong ? consults : consults.slice(0, FIRST);

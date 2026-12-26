@@ -13,6 +13,9 @@ use App\Modules\Accounts\Policies\PhoneChangeRequestPolicy;
 use App\Modules\Accounts\Support\DataRequests;
 use App\Modules\Accounts\Support\MoveDeciders;
 use App\Modules\Admin\Policies\SettingDefinitionPolicy;
+use App\Modules\Booking\Models\Booking;
+use App\Modules\Booking\Policies\BookingPolicy;
+use App\Modules\Booking\Support\BookingPermissions;
 use App\Modules\Doctors\Policies\CredentialFilePolicy;
 use App\Modules\Doctors\Policies\DoctorAdminPolicy;
 use App\Modules\Doctors\Policies\DoctorApplicationPolicy;
@@ -62,10 +65,13 @@ function policyScopeRows(): array
     $hold = static fn (User $user): array => [$user, LegalHold::factory()->create()];
     $move = static fn (User $user): array => [$user, PhoneChangeRequest::factory()->support()->create()];
     $item = static fn (User $user): array => [$user, VaultItem::factory()->create()];
+    $booking = static fn (User $user): array => [$user, Booking::factory()->create()];
     $user = static fn (User $user): array => [$user];
 
     return [
         DataRightsRequestPolicy::class => [DataRequests::PROCESS, ['OPS', 'ADM', 'DOC', 'ML'], ['viewAny' => $user, 'view' => $request, 'update' => $request, 'create' => $user, 'accept' => $request, 'undoAccept' => $request]],
+        // `view`, `change` and `readAsDoctor` ask whose booking it is: here it is a stranger's.
+        BookingPolicy::class => [BookingPermissions::READ_OFFICE, ['OPS', 'FIN'], ['view' => $booking, 'change' => $booking, 'readAsDoctor' => $booking, 'readOffice' => $user, 'changeAsOffice' => $booking]],
         LegalHoldPolicy::class => [LegalHoldPolicy::KEY, ['ADM'], ['viewAny' => $user, 'create' => $user, 'release' => $hold]],
         // `object` asks for no key: it is the owner's own, and none of these roles owns the account that would be moved.
         PhoneChangeRequestPolicy::class => [MoveDeciders::KEY, ['OPS', 'ADM'], ['object' => $move, 'decide' => $move]],

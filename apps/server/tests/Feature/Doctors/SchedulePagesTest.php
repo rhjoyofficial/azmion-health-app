@@ -71,7 +71,7 @@ it('shows the plan, the days off and the consults outside the hours, as the cont
         ->and($props['plan']['exceptions'][0])->toMatchArray([
             'id' => $leave, 'startsAt' => '2027-01-17T04:00:00Z', 'endsAt' => '2027-01-17T05:00:00Z', 'removeUrl' => url(WP11D_PAGE."/exceptions/{$leave}"),
         ])
-        ->and($props['plan']['keptConsults'])->toBe([['startsAt' => '2027-01-17T04:00:00Z', 'endsAt' => '2027-01-17T04:30:00Z', 'status' => 'booked']])
+        ->and($props['plan']['keptConsults'])->toBe([['startsAt' => '2027-01-17T04:00:00Z', 'endsAt' => '2027-01-17T04:30:00Z', 'status' => 'booked', 'cannotCome' => true]])
         ->and($props['plan']['effectiveFrom'])->toBe(['first' => '2027-01-15', 'last' => '2027-02-15'])
         ->and([$props['plan']['version'], $props['plan']['defaultSlotMinutes'], $props['plan']['maxBlocks']])->toBe([0, 15, 28])
         ->and(array_column($props['plan']['specialities'], 'id'))->toBe([CalendarFixtures::primary($this->doctor)]);
@@ -109,6 +109,24 @@ it('shows a note only to the side that wrote it, on the console and on the tab',
         ->and(array_filter(array_column($tab['plan']['exceptions'], 'removeUrl')))->toHaveCount(4);
 });
 
+it('says by the cause whether the doctor comes to a consult outside the hours: yes after a changed plan, no in days off or while suspended', function (): void {
+    CalendarFixtures::book(CalendarFixtures::slotAt($this->doctor, '2027-01-17 09:00'));
+    CalendarFixtures::book(CalendarFixtures::slotAt($this->doctor, '2027-01-17 10:30'));
+    $seen = fn (): array => array_column(wp11d_page($this->get(WP11D_PAGE))['plan']['keptConsults'], 'cannotCome', 'startsAt');
+    [$early, $late] = ['2027-01-17T03:00:00Z', '2027-01-17T04:30:00Z'];
+
+    wp11d_inertia('PUT', WP11D_PAGE, wp11d_plan_body([ScheduleFixtures::block(7, '10:00', '11:00')]))->assertStatus(303);
+    expect($seen())->toBe([$early => false]);
+
+    CalendarFixtures::exception($this->doctor, 'blocked', '2027-01-17 10:30', '2027-01-17 11:00');
+    app(ReconcileSlots::class)->handle($this->doctor);
+    expect($seen())->toBe([$early => false, $late => true]);
+
+    DB::table('doctors')->where('id', $this->doctor)->update(['status' => 'suspended', 'is_bookable' => false]);
+    $tab = app(WeeklyPlanProps::class)->staffTab(Doctor::query()->findOrFail($this->doctor), AccessFixtures::staff(['OPS']));
+    expect(array_column($tab['plan']['keptConsults'], 'cannotCome', 'startsAt'))->toBe([$early => true, $late => true]);
+});
+
 it('previews without a store and without a change, and saves with the number the page got', function (): void {
     CalendarFixtures::hold(CalendarFixtures::slotAt($this->doctor, '2027-01-17 09:00'));
     $body = wp11d_plan_body([ScheduleFixtures::block(7, '10:00', '11:00')]);
@@ -116,7 +134,7 @@ it('previews without a store and without a change, and saves with the number the
 
     $preview = $this->postJson(WP11D_PAGE.'/preview', $body)->assertOk();
     expect($preview->headers->get('Cache-Control'))->toContain('no-store')
-        ->and($preview->json())->toBe(['timesRemoved' => 9, 'timesAdded' => 0, 'keptConsults' => [['startsAt' => '2027-01-17T03:00:00Z', 'endsAt' => '2027-01-17T03:30:00Z', 'status' => 'held']]])
+        ->and($preview->json())->toBe(['timesRemoved' => 9, 'timesAdded' => 0, 'keptConsults' => [['startsAt' => '2027-01-17T03:00:00Z', 'endsAt' => '2027-01-17T03:30:00Z', 'status' => 'held', 'cannotCome' => false]]])
         ->and(ScheduleFixtures::rows($this->doctor))->toEqual($before);
 
     wp11d_inertia('PUT', WP11D_PAGE, $body)->assertStatus(303)->assertRedirect(WP11D_PAGE);

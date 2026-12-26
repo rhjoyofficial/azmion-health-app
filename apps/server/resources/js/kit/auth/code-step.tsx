@@ -18,6 +18,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
 import { Badge } from '@/kit/display/badge';
 import { Alert } from '@/kit/feedback/alert';
+import { EmergencyLine } from '@/kit/feedback/emergency';
 import { IconBadge } from '@/kit/feedback/overlay-parts';
 import { ErrorSummary } from '@/kit/forms/error-summary';
 import { FormField } from '@/kit/forms/form-field';
@@ -34,6 +35,7 @@ import { SkipLink } from '@/kit/navigation/bars';
 import { BrandLogo } from '@/kit/navigation/brand-logo';
 import { LanguageToggle } from '@/kit/navigation/preferences';
 import { SignInPhotoPanel } from './sign-in-photo-panel';
+import { useNextPage } from '@/lib/next-page';
 import { cn } from '@/lib/utils';
 import type {
     AuthProblem,
@@ -119,9 +121,10 @@ export function firstError(
 
 /**
  * POSTs a form to a URL from the props and keeps the busy flag and a submit counter (the error
- * summary takes focus again on each submit). Scroll stays; the server answers with the next page.
+ * summary takes focus again on each submit). Another page opens at its top (lib/next-page.ts).
  */
 export function useAuthSubmit() {
+    const nextPage = useNextPage();
     const [busy, setBusy] = useState(false);
     const [submits, setSubmits] = useState(0);
 
@@ -132,20 +135,23 @@ export function useAuthSubmit() {
             options: VisitOptions = {},
         ) => {
             setSubmits((count) => count + 1);
-            router.post(url, data as RequestPayload, {
-                preserveScroll: true,
-                ...options,
-                onStart: (visit) => {
-                    setBusy(true);
-                    options.onStart?.(visit);
-                },
-                onFinish: (visit) => {
-                    setBusy(false);
-                    options.onFinish?.(visit);
-                },
-            });
+            router.post(
+                url,
+                data as RequestPayload,
+                nextPage({
+                    ...options,
+                    onStart: (visit) => {
+                        setBusy(true);
+                        options.onStart?.(visit);
+                    },
+                    onFinish: (visit) => {
+                        setBusy(false);
+                        options.onFinish?.(visit);
+                    },
+                }),
+            );
         },
-        [],
+        [nextPage],
     );
 
     return { busy, submit, submits };
@@ -679,6 +685,8 @@ export function SignInScreen(props: SignInPageProps) {
             description={description}
             photo
         >
+            {/* Somebody who ticked a danger sign after their session had ended lands here (BR-10). */}
+            {patient ? <EmergencyLine /> : null}
             {props.notice ? (
                 <Alert
                     tone={props.notice === 'freeze_done' ? 'success' : 'info'}

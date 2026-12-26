@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\Speciality;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +17,11 @@ use Tests\Support\IndexPlan;
 const INDEX_USE_ID = '0194b3a0-0000-7000-8000-0000000000aa';
 
 it('serves each hot query with its own index', function (string $sql, array $bindings, string|array $index): void {
+    if ($index === 'consent_records_current_index') {
+        // Consents of other people. On an empty table whose indexes still have pages (a race test wrote rows and took them away)
+        // every index costs the same, and one that only filters can win the draw (26 Dec 2026).
+        ConsentRecord::factory()->count(40)->create();
+    }
     $plan = IndexPlan::of($sql, $bindings);
 
     // Where spec/02 builds two indexes that both serve the query, either is right; which one the planner picks
@@ -23,6 +29,25 @@ it('serves each hot query with its own index', function (string $sql, array $bin
     expect(collect((array) $index)->contains(fn (string $name): bool => str_contains($plan, $name)))
         ->toBeTrue("no expected index in the plan:\n{$plan}");
 })->with([
+    // plan-WP-12, "Every real query and its index".
+    'WP-12 Q2: my consults, newest first' => [
+        'SELECT * FROM bookings WHERE person_id = ? ORDER BY created_at DESC, id DESC LIMIT 21', [INDEX_USE_ID], 'bookings_newest_index',
+    ],
+    'WP-12 Q3: unpaid bookings whose time is over' => [
+        "SELECT id FROM bookings WHERE status = 'pending_payment' AND pay_by < now() ORDER BY pay_by LIMIT 200", [], 'bookings_pay_by_index',
+    ],
+    'WP-12 Q5: taken times that no longer fit the plan' => [
+        "SELECT id FROM slots WHERE status IN ('held','booked') AND release_to <> 'open' AND starts_at > now() ORDER BY starts_at LIMIT 200", [], 'slots_unkept_index',
+    ],
+    'WP-12 Q9: the office list, newest time first' => [
+        'SELECT id FROM bookings WHERE scheduled_start IS NOT NULL ORDER BY scheduled_start DESC, id DESC LIMIT 51', [], 'bookings_office_index',
+    ],
+    'WP-12 Q10: bookings to look at for a no-show' => [
+        "SELECT id FROM bookings WHERE status = 'confirmed' AND scheduled_start < now() ORDER BY scheduled_start LIMIT 200", [], ['bookings_noshow_index', 'bookings_office_index'],
+    ],
+    'WP-12: what is owed back and not settled' => [
+        'SELECT id FROM bookings WHERE refund_decided_at IS NOT NULL AND refund_settled_at IS NULL ORDER BY refund_decided_at LIMIT 200', [], 'bookings_refund_due_index',
+    ],
     'latest OTP code to verify (FR-FND-05)' => [
         "SELECT * FROM otp_codes WHERE phone_hash = '\\x00'::bytea AND purpose = 'login' ORDER BY created_at DESC LIMIT 1",
         [], 'otp_codes_lookup_index',

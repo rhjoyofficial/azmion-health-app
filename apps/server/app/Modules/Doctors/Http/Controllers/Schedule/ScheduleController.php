@@ -49,12 +49,12 @@ final class ScheduleController
     }
 
     /** `SchedulePreviewAnswer`; nothing is saved. */
-    public function preview(WeeklyPlanRequest $request, PreviewWeeklyPlan $preview): JsonResponse
+    public function preview(WeeklyPlanRequest $request, PreviewWeeklyPlan $preview, WeeklyPlanProps $props): JsonResponse
     {
         $changes = $preview->handle(self::ownDoctor($request)->id, $request->effectiveFrom(), $request->blocks());
 
         return new JsonResponse([
-            'timesRemoved' => $changes['removed'], 'timesAdded' => $changes['added'], 'keptConsults' => WeeklyPlanProps::kept($changes['kept']),
+            'timesRemoved' => $changes['removed'], 'timesAdded' => $changes['added'], 'keptConsults' => $props->keptByCause($changes['kept']),
         ]);
     }
 

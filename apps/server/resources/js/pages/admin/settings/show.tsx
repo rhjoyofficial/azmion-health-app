@@ -8,7 +8,7 @@
 // stands on (kit/data/versioned-form), so a value another admin set meanwhile is never lost. Brand keys are
 // changed on AD-38 only and cannot be scheduled, nor can `system.sample_mode` (decision 10).
 import { Link, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { buttonVariants } from '@/kit/actions/button';
 import { Button } from '@/kit/actions/button';
 import { requestJson } from '@/kit/admin/request-json';
@@ -29,6 +29,7 @@ import {
     SettingConfirmDialog,
 } from '@/kit/settings/setting-confirm-dialog';
 import { SettingEditor } from '@/kit/settings/setting-editor';
+import type { SettingEditorHandle } from '@/kit/settings/setting-editor';
 import { ValueView } from '@/kit/settings/value-view';
 import type {
     ScheduledSettingChange,
@@ -113,6 +114,7 @@ export default function SettingShow({
         prefill,
     );
     const value = form.typed;
+    const editor = useRef<SettingEditorHandle>(null);
     const oldValue =
         chosenLevel && !chosenLevel.isCleared
             ? chosenLevel.value
@@ -129,6 +131,11 @@ export default function SettingShow({
 
     const check = async () => {
         setProblems([]);
+
+        // What cannot be read would be left out: the window would name the value from before it as the new one.
+        if (editor.current?.isReadable() === false) {
+            return;
+        }
 
         if (choice.scope !== 'global' && choice.scopeId === null) {
             setErrors({ scopeId: t('admin_settings.editor.pick_target') });
@@ -428,6 +435,7 @@ export default function SettingShow({
                                 <ChangedElsewhere onReload={form.refill} />
                             ) : null}
                             <SettingEditor
+                                ref={editor}
                                 definition={definition}
                                 value={value}
                                 onChange={(next) => {

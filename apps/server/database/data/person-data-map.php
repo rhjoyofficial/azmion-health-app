@@ -95,10 +95,16 @@ return [
         'partner_users.user_id' => ['subject' => 'user', 'export' => 'partners.users', 'erase' => 'keep_until_retention:retention.operations.years', 'owner_wp' => 'WP-22', 'implemented' => false],
 
         // Later modules: the strategy proposed now, flipped by the owner work package.
-        'bookings.person_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => false],
-        'bookings.cancelled_by' => ['subject' => 'person', 'export' => 'none: who cancelled; the booking itself is exported', 'erase' => 'keep_tombstoned: points at the tombstoned login', 'owner_wp' => 'WP-12', 'implemented' => false],
-        'booking_status_history.changed_by' => ['subject' => 'person', 'export' => 'none: who changed the status; the booking itself is exported', 'erase' => 'keep_tombstoned: points at the tombstoned login', 'owner_wp' => 'WP-12', 'implemented' => false],
-        'danger_sign_checks.person_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => false],
+        'bookings.person_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
+        'bookings.cancelled_by' => ['subject' => 'person', 'export' => 'none: who cancelled; the booking itself is exported', 'erase' => 'keep_tombstoned: points at the tombstoned login', 'owner_wp' => 'WP-12', 'implemented' => true],
+        'booking_status_history.changed_by' => ['subject' => 'person', 'export' => 'none: who changed the status; the booking itself is exported', 'erase' => 'keep_tombstoned: points at the tombstoned login', 'owner_wp' => 'WP-12', 'implemented' => true],
+        'danger_sign_checks.person_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
+        // Text the office types about the patient when it cancels: a name may stand in it.
+        'bookings.cancel_reason' => ['subject' => 'person', 'export' => 'none: words of the office for the office; no page of the patient shows them', 'erase' => 'anonymise:cancel_reason', 'owner_wp' => 'WP-12', 'implemented' => true],
+        // No key to a person: these hang on their booking. The form and the recording go when the years are over (PurgeIntakeAfterYearsJob).
+        'booking_moves.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
+        'intake_forms.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
+        'voice_notes.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
         'checkouts.person_id' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => false],
         'checkouts.payer_user_id' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => false],
         'invoices.person_id' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => false],
@@ -153,7 +159,7 @@ return [
 
     'actor_reference' => [
         'access_grants.granted_by', 'account_invitations.invited_by', 'assist_sessions.health_worker_user_id',
-        'bookings.assisted_by_user_id', 'bookings.booked_by_user_id', 'call_invites.invited_by',
+        'booking_moves.moved_by', 'bookings.assisted_by_user_id', 'bookings.booked_by_user_id', 'bookings.doctor_out_called_by', 'call_invites.invited_by',
         'caregiver_links.ended_by', 'caregiver_links.invited_by', 'cms_entry_versions.edited_by',
         'complaint_events.by_user_id', 'complaints.assigned_to', 'consent_documents.published_by',
         'consent_records.given_by_user_id', 'consults.assisted_by_user_id', 'coupons.created_by',
@@ -189,6 +195,6 @@ return [
         'auth_events.phone_hash', 'family_groups.name', 'notifications.title', 'notifications.body_enc',
         'data_rights_requests.details_enc', 'data_rights_requests.outcome_enc', 'sessions.payload',
         'staff_approvals.new_phone_enc', 'message_logs.to_hash', 'message_logs.to_masked',
-        'duty_shift_swap_requests.note', 'duty_shift_swap_requests.decided_reason',
+        'duty_shift_swap_requests.note', 'duty_shift_swap_requests.decided_reason', 'bookings.cancel_reason',
     ],
 ];

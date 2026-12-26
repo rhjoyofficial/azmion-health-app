@@ -7,6 +7,8 @@ import { searchHeaders } from '@/kit/data/list-search';
 
 import { noteAnswer } from '@/lib/forget-history';
 
+import { noteAnswer } from '@/lib/forget-history';
+
 export type JsonFailure = {
     ok: false;
     status: number;

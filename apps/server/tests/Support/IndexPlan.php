@@ -24,10 +24,8 @@ final class IndexPlan
         // unrelated index whose cost on a near-empty table is close (13 Dec, bookings_id_doctor_unique; flaky 1 run in 5).
         // Eloquent writes the names in quotes; a name the query gives itself (WITH) is no table.
         preg_match_all('/\b(?:FROM|JOIN)\s+"?([a-z_][a-z0-9_]*)"?/i', $sql, $tables);
-        foreach (array_unique($tables[1]) as $table) {
-            if (DB::scalar('SELECT to_regclass(?) IS NOT NULL', [$table]) === true) {
-                DB::statement('ANALYZE '.$table);
-            }
+        foreach (array_unique(array_merge(...array_map(self::tablesOf(...), array_unique($tables[1])))) as $table) {
+            DB::statement('ANALYZE '.$table);
         }
         DB::statement('SET LOCAL enable_seqscan = off');
         // A plan that needs a Sort loses to one that reads an index in order: PostgreSQL 18 counts disabled nodes before
@@ -36,5 +34,25 @@ final class IndexPlan
         DB::statement('SET LOCAL enable_sort = off');
 
         return collect(DB::select('EXPLAIN '.$sql, $bindings))->map(fn (object $row): string => $row->{'QUERY PLAN'})->implode("\n");
+    }
+
+    /**
+     * The tables a name stands for: itself, or what a view reads, also through another view. ANALYZE passes over a view with a
+     * warning only, so the tables behind it kept the statistics of whatever ran before. None for a name of the query itself.
+     *
+     * @return list<string>
+     */
+    private static function tablesOf(string $name): array
+    {
+        return array_column(DB::select(<<<'SQL'
+            WITH RECURSIVE reads AS (
+                SELECT to_regclass(?)::oid AS id
+                UNION
+                SELECT d.refobjid FROM reads
+                  JOIN pg_rewrite r ON r.ev_class = reads.id
+                  JOIN pg_depend d ON d.classid = 'pg_rewrite'::regclass AND d.objid = r.oid AND d.refclassid = 'pg_class'::regclass
+            )
+            SELECT c.oid::regclass::text AS name FROM reads JOIN pg_class c ON c.oid = reads.id WHERE c.relkind IN ('r', 'p') ORDER BY 1
+            SQL, [$name]), 'name');
     }
 }

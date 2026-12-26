@@ -10,6 +10,7 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SetApiLocale;
 use App\Http\Middleware\SetLocale;
 use App\Modules\Foundation\Http\Middleware\SetActiveRole;
+use App\Modules\Foundation\SignIn\KeptWish;
 use App\Modules\Foundation\Support\LostStep;
 use App\Modules\Vault\Support\UploadTooLarge;
 use App\Modules\Web\Http\Middleware\HandleSiteRequests;
@@ -42,8 +43,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Read by the server before any page renders and allow-listed there (plan-WP-06 R23); none holds a secret.
         $middleware->encryptCookies(except: ['appearance', 'locale', 'dorodi_sidebar', 'dorodi_large_text', 'dorodi_low_data']);
 
-        // A guest is sent to the sign-in page of the surface asked for (plan-WP-07 decision 6, R5).
-        $middleware->redirectGuestsTo(LostStep::guestsTo(...));
+        // A guest is sent to the sign-in page of the surface asked for (plan-WP-07 decision 6, R5), and is told there when a step
+        // was lost; the doctor they wanted is kept.
+        $middleware->redirectGuestsTo(KeptWish::before(LostStep::guestsTo(...)));
 
         // R18: forwarded headers only from the proxies in config('trustedproxy.proxies') (TRUSTED_PROXIES; empty = none,
         // fail closed), read by the framework's TrustProxies at each request. Only For, Proto and Host are believed.
@@ -103,6 +105,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'old_phone', 'details', 'note', 'outcome', 'reason', 'name', 'birth_date',
             // The fields of a paper in the vault, and a search word, which can name an illness (props reviews 18a: L5, N2).
             'title', 'occurred_on', 'kind', 'search',
+            // The form before a consult and the ticked danger signs (plan-WP-12, privacy reading L8).
+            'answers', 'signs',
         ]);
 
         $exceptions->shouldRenderJsonWhen(

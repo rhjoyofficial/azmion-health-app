@@ -1,0 +1,80 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Booking\Actions\Console;
+
+use App\Core\Audit\AccessBasis;
+use App\Core\Audit\AccessLogger;
+use App\Core\Files\FileStore;
+use App\Core\Files\FileUnavailable;
+use App\Core\Files\Models\StoredFile;
+use App\Core\Time\DhakaTime;
+use App\Models\User;
+use App\Modules\Booking\Actions\Intake\OpenForm;
+use App\Modules\Booking\Actions\Intake\ReadIntake;
+use App\Modules\Booking\Http\Support\DoctorBookingRows;
+use App\Modules\Booking\Models\Booking;
+use App\Modules\Booking\Policies\BookingPolicy;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+/**
+ * One own booking with what the patient wrote and said (plan-WP-12 decisions 6, 24 and 27). Every opening writes the access log
+ * before the form is read. A colleague's booking, one that ended, and one that does not exist are the same 404.
+ */
+final class ShowDoctorBooking
+{
+    public const string VOICE_ROUTE = 'console.bookings.voice-notes.show';
+
+    public function __construct(
+        private readonly BookingPolicy $policy,
+        private readonly DoctorBookingRows $rows,
+        private readonly AccessLogger $access,
+        private readonly FileStore $files,
+        private readonly OpenForm $form,
+    ) {}
+
+    /**
+     * @return array<string, mixed> ConsoleBookingPage
+     *
+     * @throws NotFoundHttpException
+     */
+    public function handle(User $doctor, string $bookingId): array
+    {
+        $booking = Str::isUuid($bookingId) ? Booking::query()->find($bookingId) : null;
+        if ($booking === null || ! $this->policy->readAsDoctor($doctor, $booking)->allowed()) {
+            throw new NotFoundHttpException;
+        }
+        $this->access->log($booking->person_id, $booking, AccessBasis::Consult);
+        // Asked from the container: the class is final, and a test may put a stand-in there.
+        $intake = app(ReadIntake::class)->handle($booking);
+
+        return [
+            'booking' => $this->rows->of([$booking])[0],
+            // Without a form there is no question to show: the template of today was never answered.
+            'questions' => $intake['version'] === null ? [] : $intake['questions'],
+            'answers' => $intake['answers'],
+            'voice' => $this->voice($intake['voice']),
+            'patientCanWrite' => $this->form->isOpen($booking),
+            'listUrl' => '/console/bookings?day='.DhakaTime::date($booking->scheduled_start ?? $booking->created_at),
+        ];
+    }
+
+    /**
+     * @param  array{id: string, fileId: string, seconds: int, recordedAt: string}|null  $voice
+     * @return array{url: string, seconds: int, recordedAt: string}|null VoiceNote; null when the file is gone
+     */
+    private function voice(?array $voice): ?array
+    {
+        $file = $voice === null ? null : StoredFile::query()->find($voice['fileId']);
+        if ($voice === null || $file === null) {
+            return null;
+        }
+        try {
+            return ['url' => $this->files->link($file, self::VOICE_ROUTE), 'seconds' => $voice['seconds'], 'recordedAt' => $voice['recordedAt']];
+        } catch (FileUnavailable) {
+            return null;
+        }
+    }
+}

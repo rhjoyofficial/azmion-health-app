@@ -18,6 +18,9 @@ use Illuminate\Support\Facades\DB;
  * `doctor_consent_records`). Bangla and English, version 1, published by the system user. Sample text carrying the legal
  * draft mark (FR-WEB-03); the company replaces it through AD-36 (WP-08)
  * with a new version before real use. Insert-or-skip on (key, version, locale): a published text is frozen.
+ *
+ * `caregiver_link` has a second version (plan-WP-08 decision 48 as corrected on 25 Dec 2026): it says that booking also opens the
+ * form and the recording for the doctor, and carries the purpose `consult_form`. A link agreed to on version 1 stays on version 1.
  */
 final class ConsentDocumentSeeder extends Seeder
 {
@@ -49,6 +52,11 @@ final class ConsentDocumentSeeder extends Seeder
                 'bn' => ['ডাক্তারদের জন্য শর্ত', "{$mark} আইনি খসড়া, চূড়ান্ত নয়।\n\nআমি দরদীতে ডাক্তার হিসেবে কাজ করার শর্ত পড়েছি এবং মেনে নিচ্ছি। আমার দেওয়া তথ্য ও কাগজপত্র সঠিক।\n\nআমি জানি পরামর্শের কল রেকর্ড করা হতে পারে, এবং আমাকে সাহায্য করতে এআই কল শুনতে পারে। রোগীর চিকিৎসার সব সিদ্ধান্ত আমার নিজের।"],
                 'en' => ['Terms for doctors', "{$mark} Legal draft, not final.\n\nI have read and accept the terms for working as a doctor on Dorodi. The information and documents I gave are correct.\n\nI know a consultation call may be recorded, and an AI assistant may listen to help me. Every decision about a patient's treatment is my own."],
             ]],
+            // plan-WP-12 decision 25: asked for each consult, never at sign-up. A caregiver with the scope may say it for the patient.
+            ['consult_consent', 'patient', 1, true, null, '{consult}', [
+                'bn' => ['এই পরামর্শের সম্মতি', "{$mark} আইনি খসড়া, চূড়ান্ত নয়।\n\nআমি এই ডাক্তারের সাথে ভিডিও বা অডিও কলে পরামর্শ নিতে রাজি। আমি জানি, কলে শরীর পরীক্ষা করা যায় না, তাই ডাক্তার আমাকে সরাসরি হাসপাতালে যেতে বলতে পারেন।\n\nডাক্তার আমার দেওয়া ফর্ম ও আমার স্বাস্থ্যের তথ্য দেখবেন, শুধু এই পরামর্শের জন্য।\n\nজরুরি অবস্থায় আমি অপেক্ষা করব না। ৯৯৯ নম্বরে ফোন করব বা কাছের হাসপাতালে যাব।"],
+                'en' => ['Consent to this consult', "{$mark} Legal draft, not final.\n\nI agree to a consult with this doctor by video or audio call. I know that a call cannot replace an examination in person, so the doctor may send me to a hospital.\n\nThe doctor sees the form I filled in and my health information, for this consult only.\n\nIn an emergency I do not wait. I call 999 or go to the nearest hospital."],
+            ]],
         ];
 
         $rows = [];
@@ -72,5 +80,36 @@ final class ConsentDocumentSeeder extends Seeder
         }
 
         DB::table('consent_documents')->insertOrIgnore($rows);
+
+        $this->newVersion('caregiver_link', 2, '{sharing,consult_form}', [
+            'bn' => ['দেখাশোনাকারী যুক্ত করা', "{$mark} আইনি খসড়া, চূড়ান্ত নয়।\n\nআমি যাঁকে দেখাশোনাকারী হিসেবে যুক্ত করছি, তিনি শুধু আমার টিক দেওয়া কাজগুলো করতে পারবেন।\n\nবুকিংয়ে টিক দিলে তিনি আমার হয়ে পরামর্শ বুক করতে, দেখতে, সময় বদলাতে ও বাতিল করতে পারবেন। ডাক্তারের জন্য ফর্মটিও তিনি পড়তে ও পূরণ করতে পারবেন, আর ডাক্তারের জন্য কথার রেকর্ডিং শুনতে ও করতে পারবেন। এতে তিনি আমার স্বাস্থ্যের কথা জানবেন।\n\nপেমেন্টে টিক দিলে তিনি আমার হয়ে টাকা দিতে পারবেন।\n\nআমি যেকোনো সময় এই সংযোগ বন্ধ করতে পারি।"],
+            'en' => ['Adding a caregiver', "{$mark} Legal draft, not final.\n\nThe person I add as my caregiver can do only what I tick.\n\nIf I tick booking, they can book, see, move and cancel consults for me. They can also read and fill in the form for the doctor, and hear and make the voice recording for the doctor. This tells them about my health.\n\nIf I tick payments, they can pay for me.\n\nI can end this link at any time."],
+        ]);
+    }
+
+    /**
+     * The next version of a text, the way PublishConsentText does it: a draft in both languages, then the old one retired and the new
+     * one published in ONE transaction. Only right after the version before it: a version the office drafted or published itself stays.
+     *
+     * @param  array<'bn'|'en', array{string, string}>  $texts
+     */
+    private function newVersion(string $key, int $version, string $purposes, array $texts): void
+    {
+        DB::transaction(function () use ($key, $version, $purposes, $texts): void {
+            $rows = DB::table('consent_documents')->where('key', $key)->orderBy('id')->lockForUpdate()->get();
+            $before = $rows->where('status', 'published')->firstWhere('version', $version - 1);
+            if ($before === null || $rows->max('version') >= $version) {
+                return;
+            }
+            foreach ($texts as $locale => [$title, $body]) {
+                DB::table('consent_documents')->insert([
+                    'key' => $key, 'audience' => $before->audience, 'purposes' => $purposes, 'version' => $version, 'locale' => $locale, 'title' => $title,
+                    'body' => $body, 'signup_tick' => $before->signup_tick, 'is_required' => $before->is_required, 'status' => 'draft',
+                ]);
+            }
+            DB::table('consent_documents')->where('key', $key)->where('status', 'published')->update(['status' => 'retired']);
+            DB::table('consent_documents')->where('key', $key)->where('version', $version)
+                ->update(['status' => 'published', 'published_at' => DB::raw('now()'), 'published_by' => SystemActor::ID]);
+        });
     }
 }

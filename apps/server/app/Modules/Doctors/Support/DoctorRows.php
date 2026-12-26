@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Modules\Doctors\Support;
 
 use App\Models\User;
-use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Foundation\Support\PermissionKeys;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -51,6 +50,6 @@ final class DoctorRows
      */
     public static function supervisingIds(?User $user): Builder
     {
-        return self::ownIds($user)->where('status', DoctorStatus::Approved->value);
+        return ApprovedDoctor::ids($user);
     }
 }

@@ -21,7 +21,8 @@ use Illuminate\Support\Facades\Route;
 
 // plan-WP-07 decision 29, R18, spec/03 8.3, spec/05 1.4 and 1.8: the 14 named limiters, read from settings, and the
 // limiters `media` of plan-WP-09 decision 28, `site`, `site_search` of plan-WP-10 decision 10 and
-// `site_video` of its decision 24a, and `doctor_registration` of plan-WP-11 decision 5 (all five per IP only).
+// `site_video` of its decision 24a, and `doctor_registration` of plan-WP-11 decision 5 (all five per IP only), and
+// `danger_check` of plan-WP-12 decision 11.
 
 beforeEach(function (): void {
     $this->seed(SettingDefinitionSeeder::class);
@@ -57,7 +58,7 @@ function codesLimitSetting(string $key, mixed $value): void
     app(SettingsService::class)->forget([$key]);
 }
 
-it('registers all 23 limiters (spec/03 8.3, media, the three of the website, the four of WP-08 and doctor_registration), each read from its rate_limits setting', function (string $name, array $expected): void {
+it('registers all 26 limiters (spec/03 8.3, media, the three of the website, the four of WP-08, doctor_registration, the two of the vault and danger_check), each read from its rate_limits setting', function (string $name, array $expected): void {
     $limits = codesLimitsFor($name, codesLimitRequest(headers: ['X-Device-Id' => 'install-1'], input: ['phone' => '01712345678']));
 
     expect(array_map(fn (Limit $l): array => [$l->maxAttempts, $l->decaySeconds], $limits))->toBe($expected);
@@ -71,6 +72,7 @@ it('registers all 23 limiters (spec/03 8.3, media, the three of the website, the
     'public' => ['public', [[60, 60]]],
     'qr_verify' => ['qr_verify', [[30, 60]]],
     'booking_write' => ['booking_write', [[10, 3600]]],
+    'danger_check (plan-WP-12 decision 11: a bucket of its own)' => ['danger_check', [[60, 60]]],
     'upload' => ['upload', [[30, 3600]]],
     'ai_helper (per hour and per day)' => ['ai_helper', [[30, 3600], [200, 86400]]],
     'hw_lookup (per health worker; the phone part is counted in the lookup Action)' => ['hw_lookup', [[20, 3600]]],
@@ -123,10 +125,11 @@ it('reads the per-IP count of the sign-in limiters from their own per_ip member,
     'two_factor' => ['two_factor', 'per_account', [5, 5]],
 ]);
 
-it('names exactly the 25 limiters of the settings catalogue', function (): void {
+it('names exactly the 26 limiters of the settings catalogue', function (): void {
     // The 15 of main, three of plan-WP-10 (site, site_search, site_video), four of plan-WP-08 decision 41, doctor_registration of
-    // plan-WP-11 decision 5, and upload_pages and vault_files of plan-WP-18 decision 47.
-    expect(RateLimits::LIMITERS)->toHaveCount(25)
+    // plan-WP-11 decision 5, upload_pages and vault_files of plan-WP-18 decision 47, and danger_check of
+    // plan-WP-12 decision 11.
+    expect(RateLimits::LIMITERS)->toHaveCount(26)
         ->and(RateLimits::LIMITERS)->toBe(RateLimitShape::LIMITERS);
 });
 

@@ -44,7 +44,9 @@ it('has both forms in both languages', function (): void {
     foreach (['en', 'bn'] as $locale) {
         app()->setLocale($locale);
         foreach (['one', 'other'] as $form) {
-            expect(Words::get("schedule.toast.kept.{$form}", ['count' => 1]))->toContain('1')->not->toContain('schedule.');
+            // The list stands above everything else on the page of the hours (WALK-W12A-2, finding F).
+            expect(Words::get("schedule.toast.kept.{$form}", ['count' => 1]))->toContain('1')->not->toContain('schedule.')
+                ->toContain($locale === 'en' ? 'at the top of this page' : 'পাতার একেবারে উপরের তালিকা');
         }
     }
 });

@@ -324,15 +324,4 @@ final class SettingPages
     {
         return DhakaTime::toDhaka($moment)->toIso8601String();
     }
-
-    /** A refusal of the settings service with the settings named as the page names them, in its language, and not by their keys. */
-    public static function named(string $problem): string
-    {
-        return (string) preg_replace_callback('/\b[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+\b/', function (array $key): string {
-            $label = "settings_catalogue.{$key[0]}.label";
-            $name = Words::get($label);
-
-            return $name === $label ? $key[0] : "“{$name}”";
-        }, $problem);
-    }
 }

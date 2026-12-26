@@ -35,11 +35,13 @@ function Harness({
     start = [],
     onChange,
     offered = caregiverScopes,
+    shared,
     error,
 }: {
     start?: CaregiverScope[];
     onChange?: (next: CaregiverScope[]) => void;
     offered?: CaregiverScope[];
+    shared?: boolean;
     error?: string;
 }) {
     const [value, setValue] = useState<CaregiverScope[]>(start);
@@ -48,6 +50,7 @@ function Harness({
         <ScopePicker
             legend="What they may see and do"
             offered={offered}
+            shared={shared}
             value={value}
             error={error}
             onChange={(next) => {
@@ -80,7 +83,7 @@ describe('ScopePicker', () => {
         renderKit(<Harness />);
 
         const names = [
-            'Book consults',
+            'Book consults, see them, and read and hear what is told to the doctor',
             'Join calls',
             'Give the consult consent for me',
             'See prescriptions',
@@ -107,7 +110,17 @@ describe('ScopePicker', () => {
             for (const scope of [...caregiverScopes, ...shareScopes]) {
                 expect(words[`accounts.scopes.${scope}`], scope).toBeTruthy();
             }
+
+            expect(words['accounts.scopes.bookings_shared']).toBeTruthy();
         }
+    });
+
+    it('says less for a share than for a caregiver: who only sees the consults books nothing', () => {
+        renderKit(<Harness offered={['bookings']} shared />);
+
+        expect(
+            screen.getByRole('checkbox', { name: 'See my consults' }),
+        ).toBeVisible();
     });
 
     it('shows only the scopes offered', () => {
@@ -129,7 +142,9 @@ describe('ScopePicker', () => {
 
         await user.click(screen.getByRole('checkbox', { name: 'Pay' }));
         await user.click(
-            screen.getByRole('checkbox', { name: 'Book consults' }),
+            screen.getByRole('checkbox', {
+                name: 'Book consults, see them, and read and hear what is told to the doctor',
+            }),
         );
 
         expect(onChange).toHaveBeenLastCalledWith(['bookings', 'payments']);

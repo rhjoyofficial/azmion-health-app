@@ -28,6 +28,7 @@ final class RateLimitShape implements CrossSettingCheck
         'invites', 'invite_sms', 'nid_save', 'patient_lookup',
         'upload_pages', 'vault_files', // plan-WP-18 decision 47: pages sent, pictures and PDFs opened, per user
         'doctor_registration', // plan-WP-11 decision 5: new doctor applications, per IP only
+        'danger_check', // plan-WP-12 decision 11: never the bucket of bookings, or ten bookings would shut the emergency page
     ];
 
     private const int MAX_MINUTES = 1440;

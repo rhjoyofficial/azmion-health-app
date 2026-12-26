@@ -22,8 +22,9 @@ final class SampleRunner
 
     /**
      * The sample reset's door through the frozen tables (plan-WP-11 decision 49): a transaction-local flag that their
-     * guards read. While it is on, the evidence rows and fee offers of a SAMPLE doctor, and fee rows, may be deleted.
-     * This class is the only writer; a WP-11 migration is the only reader.
+     * guards read. While it is on, the evidence rows and fee offers of a SAMPLE doctor, fee rows, the history and moves of a
+     * booking of a SAMPLE person, and that person's consent to a consult may be deleted. This class is the only writer; the
+     * guards of the WP-11 migrations, of 2026_12_24_012000 and of 2026_12_24_012030 are the only readers.
      */
     private const string RESET_DOOR = 'dorodi.sample_reset';
 

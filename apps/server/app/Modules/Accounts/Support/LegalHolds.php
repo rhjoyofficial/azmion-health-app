@@ -8,11 +8,11 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The one reader of legal holds (plan-WP-08 decision 34, spec/03 9.1): a live hold on a person, or on any consult of
- * that person, stops the destructions that ask here, the five callers of the plan: AcceptDeletion and RunDeletion (both
- * through DeletionChecks; RunDeletion before EraseAccount and EraseDependant, which refuse a held person themselves too),
- * the own-account merge, PurgePhoneMoveEvidenceJob and PruneExportsJob. The Vault asks through its own MayDestroy. They keep
- * the data while it is true. What a person or manager takes off the profile by hand (RemoveAllergy, RemoveCondition) does
- * not ask, and a hold never blocks the person's own export or consent rights.
+ * that person, stops the destructions that ask here, its callers: AcceptDeletion and RunDeletion (both through
+ * DeletionChecks; RunDeletion before EraseAccount and EraseDependant, which refuse a held person themselves too), the
+ * own-account merge, PurgePhoneMoveEvidenceJob, PruneExportsJob and PurgeIntakeAfterYearsJob. The Vault asks through its own
+ * MayDestroy. They keep the data while it is true. What a person or manager takes off the profile by hand (RemoveAllergy,
+ * RemoveCondition) does not ask, and a hold never blocks the person's own export or consent rights.
  */
 final class LegalHolds
 {

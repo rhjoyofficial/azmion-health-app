@@ -56,6 +56,18 @@ describe('ValueView', () => {
         expect(screen.getByText(words)).toBeInTheDocument();
     });
 
+    it('gives days to the one key that names them in its middle', () => {
+        renderKit(
+            <ValueView
+                type="int"
+                value={30}
+                settingKey="booking.max_days_ahead"
+            />,
+        );
+
+        expect(screen.getByText('30 days')).toBeInTheDocument();
+    });
+
     it('shows a switch as On or Off', () => {
         renderKit(
             <ValueView type="bool" value={true} settingKey="dues.allowed" />,

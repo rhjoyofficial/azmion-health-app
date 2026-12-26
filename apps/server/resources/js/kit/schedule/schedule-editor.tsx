@@ -29,7 +29,7 @@ import type {
 import { BlockSheet } from './block-sheet';
 import { ExceptionList } from './exception-list';
 import { ExceptionSheet } from './exception-sheet';
-import { KeptConsults } from './kept-consults';
+import { KeptByCause } from './kept-consults';
 import {
     WEEK,
     blocksOn,
@@ -296,8 +296,10 @@ export function ScheduleEditor({
                         count: plan.keptConsults.length,
                     })}
                 >
-                    <p>{t('schedule.kept.note')}</p>
-                    <KeptConsults consults={plan.keptConsults} />
+                    <KeptByCause
+                        consults={plan.keptConsults}
+                        isStaff={isStaff}
+                    />
                 </Alert>
             ) : null}
 

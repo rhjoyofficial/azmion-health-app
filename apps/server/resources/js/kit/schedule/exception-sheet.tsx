@@ -195,7 +195,6 @@ export function ExceptionSheet({
                 }
             }}
             title={t('schedule.exceptions.add_title')}
-            description={t('schedule.exceptions.add_description')}
             footer={
                 // Outside the part that scrolls, so a phone shows it at once.
                 <div className="flex flex-col gap-2">
@@ -221,6 +220,16 @@ export function ExceptionSheet({
                     }
                 }}
             >
+                {/* Inside the part that scrolls: on a small screen with large text a long note above it leaves no room for the boxes. */}
+                <p className="text-body text-text-secondary">
+                    {t(
+                        kind === 'leave' || kind === 'blocked'
+                            ? isStaff
+                                ? 'schedule.exceptions.add_out'
+                                : 'schedule.exceptions.add_out_own'
+                            : 'schedule.exceptions.add_description',
+                    )}
+                </p>
                 {other.length > 0 ? (
                     <Alert
                         tone="danger"

@@ -103,6 +103,7 @@ describe('SlotPreview', () => {
             startsAt: `2027-01-17T${String(index).padStart(2, '0')}:00:00Z`,
             endsAt: `2027-01-17T${String(index).padStart(2, '0')}:15:00Z`,
             status: 'booked' as const,
+            cannotCome: false,
         }));
         renderKit(
             <SlotPreview

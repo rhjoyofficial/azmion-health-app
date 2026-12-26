@@ -312,6 +312,24 @@ final class NotificationTemplateSeeder extends Seeder
     ];
 
     /**
+     * plan-WP-12 decision 49, in-app only. A notice may be read by whoever holds the phone: no template holds a health word, the
+     * speciality, a price or a reason. BookingNotices sends them to the patient's side, the doctor and the office.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array BOOKINGS = [
+        'booking.confirmed' => ['বুকিং নিশ্চিত হয়েছে', '{{doctor}}-এর সাথে {{date}} তারিখে {{time}}-এ আপনার সময় ঠিক হয়েছে।', 'Booking confirmed', 'Your time with {{doctor}} is set for {{date}} at {{time}}.'],
+        'booking.paid_too_late' => ['সময়টি আর পাওয়া যায়নি', 'টাকা আসার আগেই {{date}} তারিখের {{time}}-এর বুকিং শেষ হয়ে গেছে। পুরো টাকা ফেরত পাবেন। চাইলে আবার বুক করুন।', 'The time was gone', 'The booking for {{date}} at {{time}} had ended before the payment came. You get all of it back. You can book again.'],
+        'booking.moved' => ['বুকিংয়ের সময় বদলেছে', '{{doctor}}-এর সাথে আপনার নতুন সময় {{date}} তারিখে {{time}}।', 'Booking moved', 'Your new time with {{doctor}} is {{date}} at {{time}}.'],
+        'booking.cancelled' => ['বুকিং বাতিল হয়েছে', '{{doctor}}-এর সাথে {{date}} তারিখের {{time}}-এর বুকিং বাতিল হয়েছে।', 'Booking cancelled', 'The booking with {{doctor}} on {{date}} at {{time}} is cancelled.'],
+        'booking.doctor_cannot_come' => ['ডাক্তার এই সময়ে আসতে পারবেন না', '{{doctor}} {{date}} তারিখে {{time}}-এ থাকতে পারবেন না। বুকিং খুলে অন্য সময় নিন, অথবা বাতিল করে পুরো টাকা ফেরত নিন।', 'The doctor cannot come at this time', '{{doctor}} cannot be there on {{date}} at {{time}}. Open the booking to choose another time, or cancel and get everything back.'],
+        'booking.doctor_new' => ['নতুন বুকিং', '{{date}} তারিখে {{time}}-এ একজন রোগী আপনার সময় নিয়েছেন।', 'New booking', 'A patient booked your time on {{date}} at {{time}}.'],
+        'booking.doctor_moved' => ['একটি বুকিং সরানো হয়েছে', 'একজন রোগী নতুন সময় নিয়েছেন: {{date}} তারিখে {{time}}।', 'A booking was moved', 'A patient chose another time: {{date}} at {{time}}.'],
+        'booking.doctor_cancelled' => ['একটি বুকিং বাতিল হয়েছে', '{{date}} তারিখের {{time}}-এর বুকিং বাতিল হয়েছে।', 'A booking was cancelled', 'The booking on {{date}} at {{time}} is cancelled.'],
+        'booking.office_doctor_out' => ['রোগীকে ফোন করতে হবে', '{{date}} তারিখে {{time}}-এর বুকিংয়ে ডাক্তার আসতে পারবেন না। রোগী এখনো অন্য সময় নেননি।', 'A patient has to be called', 'The doctor cannot come for the booking on {{date}} at {{time}}. The patient has not chosen another time yet.'],
+    ];
+
+    /**
      * The text messages of the staff pages (plan-WP-09 decisions 36 and 54), key => [bn body, en body]. Sent by
      * StaffTexts through the SmsSender to a staff number: the invite, and after a phone change one to the old number and
      * one to the new. Brand first; no code, PIN or phone number; {{hours}} is the 24 hour sign-in window, {{link}} the
@@ -398,7 +416,7 @@ final class NotificationTemplateSeeder extends Seeder
         // number after a phone move, with the single-use freeze link (R12); it also has an in_app row like every key.
         // SECURITY_SMS adds the sms rows of the notices spec/03 sends by SMS (B-V5).
         $security = [];
-        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::ACCOUNTS, ...self::VAULT] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::ACCOUNTS, ...self::VAULT] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
                 $security[] = ['key' => $key, 'channel' => 'in_app', 'locale' => $locale, 'title' => $title, 'body' => $body];
                 if ($key === 'security.phone_change_not_me') {

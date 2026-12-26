@@ -44,6 +44,8 @@ final class SignOut
 
         $this->auth->guard('web')->logout();
         $request->session()->invalidate();
+        // Only a session that ran out on the way to a doctor has a new wish; after "Sign out" there is none.
+        KeptWish::note($request);
         $request->session()->regenerateToken();
         $request->session()->flash(WebSignIn::NOTICE, $isStepLost ? LostStep::NOTICE : $notice);
         Inertia::clearHistory();

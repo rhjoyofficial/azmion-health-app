@@ -257,6 +257,13 @@ export default function CaregiverLink(props: CaregiverLinkPageProps) {
                             onChange={setScopes}
                             error={shown.scopes}
                         />
+                        {link?.formClosed && scopes.includes('bookings') ? (
+                            <p className="mt-2 text-body text-text-primary">
+                                {t('accounts.caregivers.form_closed', {
+                                    caregiver: link.caregiverName,
+                                })}
+                            </p>
+                        ) : null}
                     </div>
                     <div id="end_preset_days">
                         <RadioGroup<EndChoice>

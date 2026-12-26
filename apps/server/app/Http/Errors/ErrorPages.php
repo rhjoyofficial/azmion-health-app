@@ -6,6 +6,7 @@ namespace App\Http\Errors;
 
 use App\Core\Http\Middleware\SiteRobotsHeader;
 use App\Core\Http\SiteRequest;
+use App\Core\Http\StaleWrite;
 use App\Core\Ui\UiPreferences;
 use App\Modules\Foundation\Support\LostStep;
 use App\Modules\Web\Support\SiteProps;
@@ -39,6 +40,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  *   a form sent to an address of the website, which no route takes. Any other request with the site mark (`/`, the
  *   feeds, a public picture) keeps the plain answer: it shows no page, and the page of the signed-in surfaces would ask
  *   who is reading.
+ * - A write with the header KEEPS_PAGE keeps the plain status of a failure: its page holds words that
+ *   are typed and not saved, and tells the failure itself (resources/js/lib/keeps-page.ts).
  */
 final class ErrorPages
 {
@@ -56,6 +59,9 @@ final class ErrorPages
 
     /** What an error answer tells the browser about waiting; Inertia builds a new response and drops them. */
     private const array WAIT_HEADERS = ['Retry-After', 'X-RateLimit-Limit', 'X-RateLimit-Remaining', 'X-RateLimit-Reset'];
+
+    /** The same name as in resources/js/lib/keeps-page.ts. */
+    public const KEEPS_PAGE = 'X-Dorodi-Keeps-Page';
 
     public static function handle(ExceptionResponse $error): ExceptionResponse|RedirectResponse|Response|null
     {
@@ -101,9 +107,15 @@ final class ErrorPages
             return null;
         }
 
-        return $sitePage
-            ? self::sitePage($error, $status)
-            : $error->render('error', ['status' => $status])->withSharedData();
+        if ($sitePage) {
+            return self::sitePage($error, $status);
+        }
+        $isWrite = ! $request->isMethodSafe();
+        if ($isWrite && $status >= 500 && $request->hasHeader(self::KEEPS_PAGE)) {
+            return null;
+        }
+
+        return $error->render('error', ['status' => $status, 'lastPage' => $isWrite ? self::lastPage($request) : null])->withSharedData();
     }
 
     /**
@@ -191,5 +203,14 @@ final class ErrorPages
     private static function sitePageProps(Request $request, int $status, bool $mayRead): array
     {
         return ['status' => $status, ...app(SiteProps::class)->error($request, $status, $mayRead)];
+    }
+
+    /** Where a write came from, as a path of ours. Its own address answers no GET: a reload there would be a bare 405. */
+    private static function lastPage(Request $request): string
+    {
+        $path = (string) preg_replace('#^https?://[^/]+#i', '', StaleWrite::pageOfTheForm($request) ?? '');
+
+        // "//host" would lead to another website.
+        return preg_match('#^/(?!/)#', $path) !== 1 || $path === $request->getRequestUri() ? '/' : $path;
     }
 }

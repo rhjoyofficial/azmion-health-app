@@ -1218,7 +1218,8 @@ export type ConsentPurposeCode =
     | 'improvement'
     | 'offers'
     | 'consult'
-    | 'sharing';
+    | 'sharing'
+    | 'consult_form';
 
 /** One version of a consent text key, both languages (decision 25). */
 export type ConsentTextVersionRow = {

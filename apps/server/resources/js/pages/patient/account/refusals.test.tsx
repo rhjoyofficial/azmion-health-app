@@ -89,6 +89,7 @@ const link: CaregiverLinkPageProps = {
         linkId: 'l1',
         caregiverName: 'Karim Uddin',
         scopes: ['bookings'],
+        formClosed: false,
         validUntil: null,
         acceptedAt: '2026-12-01T06:00:00Z',
     },
@@ -179,7 +180,9 @@ describe('the cool-off is not a success', () => {
         renderKit(<Sharing {...props} />);
 
         const tick = () =>
-            screen.getByRole('checkbox', { name: 'Book consults' });
+            screen.getByRole('checkbox', {
+                name: 'See my consults',
+            });
 
         await user.click(tick());
         await user.click(screen.getByRole('button', { name: 'Save sharing' }));
@@ -207,6 +210,7 @@ describe('a refused removal closes its confirm', () => {
                     person: rahima,
                     caregiverName: 'Karim Uddin',
                     scopes: ['bookings'],
+                    formClosed: false,
                     validUntil: null,
                     acceptedAt: '2026-12-01T06:00:00Z',
                     url: '/app/caregiver-links/l1',

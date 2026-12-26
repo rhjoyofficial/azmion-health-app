@@ -11,6 +11,7 @@ use App\Modules\Doctors\Jobs\ReconcileDoctorSlotsJob;
 use App\Modules\Doctors\Support\CalendarLock;
 use App\Modules\Doctors\Support\ShiftLock;
 use Database\Seeders\Core\SettingDefinitionSeeder;
+use Illuminate\Database\DeadlockException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -173,7 +174,7 @@ function wp11cChild(string $level, Closure $work): array
         $result = ['value' => null, 'error' => StaleWrite::CODE];
     } catch (Throwable $e) {
         // A serialization failure inside a transaction arrives as another class with the driver's error behind it.
-        for ($cause = $e; $cause !== null && ! $cause instanceof PDOException; $cause = $cause->getPrevious()) {
+        for ($cause = $e; $cause !== null && (! $cause instanceof PDOException || $cause instanceof DeadlockException); $cause = $cause->getPrevious()) {
         }
         $result = ['value' => null, 'error' => $cause instanceof PDOException ? (string) $cause->getCode() : $e::class.': '.$e->getMessage()];
     } finally {

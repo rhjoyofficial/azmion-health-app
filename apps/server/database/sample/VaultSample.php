@@ -15,6 +15,7 @@ use App\Modules\Accounts\Actions\Access\GrantAccess;
 use App\Modules\Accounts\Support\Scope;
 use App\Modules\Vault\Actions\Timeline\WriteTimelineEntry;
 use App\Modules\Vault\Models\VaultItem;
+use App\Modules\Vault\Support\FilesPointedAt;
 use App\Modules\Vault\Support\TimelineRef;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -27,8 +28,9 @@ use RuntimeException;
  *
  * - A person who has any paper is left alone, so a second seed adds nothing and never undoes what a tester renamed, hid or
  *   deleted. `sample:reset` and a new seed give the first set again. Only a share that has run out is given anew.
- * - A reset empties the vaults of all sample people, also of what a tester added. It runs before LoginsSample and PeopleSample
- *   remove the people, and names no other person.
+ * - A reset empties the vaults of all sample people, also of what a tester added. It runs before BookingSample, because a paper can
+ *   name a consult, and before LoginsSample and PeopleSample remove the people. It names no other person, and leaves a file that
+ *   another record still names (the voice for the doctor, voice_notes) to the part that removes that record.
  */
 final class VaultSample extends SamplePart
 {
@@ -121,8 +123,10 @@ final class VaultSample extends SamplePart
         $this->delete($tally, 'privacy_rules', fn (Builder $q) => $ofPeople($q)->where('item_type', 'vault_item'));
         $this->delete($tally, 'vault_items', $ofPeople);
 
-        // The object before its row, so that nothing stays in the storage without a name.
         $files = StoredFile::query()->whereIn('owner_person_id', $people)->where('bucket', Bucket::Vault->value)->orderBy('id')->get();
+        $named = app(FilesPointedAt::class)->among(array_values($files->map(fn (StoredFile $file): string => $file->id)->all()));
+        $files = $files->whereNotIn('id', $named);
+        // The object before its row, so that nothing stays in the storage without a name.
         foreach ($files as $file) {
             app(FileStore::class)->delete($file, 'sample data removed');
         }

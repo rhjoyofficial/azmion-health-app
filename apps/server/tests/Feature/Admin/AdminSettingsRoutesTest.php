@@ -190,7 +190,7 @@ it('previews a value: checked, effect, problems and warnings, and saves nothing'
     ])
         ->and($later->json('effect'))->toBe('new_records')
         ->and($later->json('effectiveFrom'))->toBe('2027-02-01T09:00:00+06:00')
-        ->and($bad->json('problems'))->toBe(['“PIN tries” must be a whole number'])
+        ->and($bad->json('problems'))->toBe(['Type a whole number.'])
         ->and(SettingChange::query()->count())->toBe(0);
 });
 
@@ -282,6 +282,21 @@ it('sends a refused value back to the form with the reason, and asks for a reaso
 
     expect(SettingChange::query()->count())->toBe(0);
 });
+
+it('says what is wrong with a value in plain words, never with a key', function (string $key, mixed $value, string $words): void {
+    SettingsFixtures::adminLogin(['ADM', 'ML'], stepUp: true);
+    $page = url("/admin/settings/{$key}");
+    $sent = ['value' => $value, 'scope' => 'global', 'expectedVersion' => 0];
+
+    expect($this->postJson("/admin/settings/{$key}/preview", $sent)->assertOk()->json('problems'))->toBe([$words]);
+    $this->withHeaders(SettingsFixtures::inertia($page))->put("/admin/settings/{$key}", [...$sent, 'reason' => 'Try'])
+        ->assertRedirect($page)->assertSessionHasErrors(['value' => $words]);
+})->with([
+    'too small' => ['booking.hold_minutes', 1, 'Must be at least 3.'],
+    'too large' => ['booking.max_days_ahead', 91, 'Must be at most 90.'],
+    'more than all of it' => ['quality.sample_bp', 20000, 'Must be at most 100%.'],
+    'a rule between two settings' => ['slots.generate_ahead_days', 7, 'Slot generation horizon would leave free times made 7 days ahead while patients may book 30 days ahead'],
+]);
 
 it('removes an override (a clear change) and refuses the global level', function (): void {
     adminSettingsSeed(ADMIN_SETTINGS_FEE, 2500, SettingScope::speciality($this->speciality->id));

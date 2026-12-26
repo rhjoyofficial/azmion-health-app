@@ -51,6 +51,7 @@
     "permissions.booking.consults.book": "Book a scheduled consult",
     "permissions.booking.queue.join": "Join the instant GP queue",
     "permissions.booking.bookings.change": "Reschedule or cancel a booking (patient side)",
+    "permissions.booking.bookings.read_office": "See the list of bookings (office)",
     "permissions.booking.intake.fill": "Fill the intake form, record a voice note",
     "permissions.booking.intake.read": "Read the intake form and voice note",
     "permissions.booking.referrals.create": "Refer or ask for a second opinion",

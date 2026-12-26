@@ -8,6 +8,7 @@ use App\Core\Database\Casts\PgArray;
 use App\Core\Ids\SystemActor;
 use App\Core\Time\DhakaTime;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\Doctors\Support\SlotDesk;
 use Carbon\CarbonImmutable;
 use Closure;
 use Database\Factories\Doctors\DoctorCredentialFactory;
@@ -18,7 +19,7 @@ use Illuminate\Support\Str;
  * A doctor's calendar for the tests of plan-WP-11 decisions 31 to 42, written with raw rows on the default connection (so
  * the race tests can commit it). Times are typed as a person reads them: Dhaka wall clock, "2027-01-17 09:00".
  *
- * hold(), release() and book() are the statements WP-12 will use on a slot; they stand in for it and are the contract.
+ * hold(), release(), book() and cancel() go through SlotDesk, the one writer of a slot on the patient's side (plan-WP-12).
  */
 final class CalendarFixtures
 {
@@ -135,32 +136,34 @@ final class CalendarFixtures
         DB::table('duty_shifts')->where('id', $shiftId)->update(['published_at' => DB::raw('now()'), 'published_by' => SystemActor::ID]);
     }
 
-    /** WP-12's hold: takes a free slot; the number of rows says whether it got it. */
+    /** The hold of a patient, by the one writer (SlotDesk): 1 when it got the time, 0 when it is not on sale. */
     public static function hold(string $slotId): int
     {
-        return DB::update("UPDATE slots SET status = 'held', hold_expires_at = '2035-01-01 00:00+00' WHERE id = ?::uuid AND status = 'open'", [$slotId]);
+        $slot = DB::selectOne("SELECT starts_at - interval '1 second' AS before, modes[1] AS mode FROM slots WHERE id = ?::uuid", [$slotId]);
+
+        return DB::transaction(fn (): int => app(SlotDesk::class)->hold($slotId, $slot->mode, CarbonImmutable::parse('2035-01-01', 'UTC'), CarbonImmutable::parse($slot->before)) === null ? 0 : 1);
     }
 
-    /** WP-12's release of a hold: always "set open"; the database writes what release_to says. */
+    /** Lets a hold go: always "set open"; the database writes what release_to says. */
     public static function release(string $slotId): int
     {
-        return DB::update("UPDATE slots SET status = 'open', hold_expires_at = NULL WHERE id = ?::uuid AND status = 'held'", [$slotId]);
+        return DB::transaction(fn (): int => app(SlotDesk::class)->free($slotId) ? 1 : 0);
     }
 
     /** A confirmed booking on the slot; gives the booking id. */
     public static function book(string $slotId): string
     {
         $bookingId = (string) Booking::factory()->create(['slot_id' => $slotId, 'status' => 'confirmed'])->id;
-        DB::table('slots')->where('id', $slotId)->update(['status' => 'booked', 'booking_id' => $bookingId]);
+        DB::transaction(fn () => app(SlotDesk::class)->take($slotId, $bookingId));
 
         return $bookingId;
     }
 
-    /** WP-12's release of a booked slot: the booking leaves the live statuses first, then the slot is set open. */
+    /** Lets a booked slot go: the booking leaves the live statuses first, then the slot is set open. */
     public static function cancel(string $slotId, string $bookingId): void
     {
         DB::table('bookings')->where('id', $bookingId)->update(['status' => 'cancelled']);
-        DB::update("UPDATE slots SET status = 'open', booking_id = NULL WHERE id = ?::uuid AND status = 'booked'", [$slotId]);
+        DB::transaction(fn () => app(SlotDesk::class)->free($slotId));
     }
 
     public static function slotAt(string $doctorId, string $start): string

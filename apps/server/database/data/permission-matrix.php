@@ -1207,4 +1207,11 @@ return [
         'scope' => 'R: a written reason before a person or a row shows',
         'reason' => 'plan-WP-08 decision 28: accounts.consent_history.read is also held for the own history, and its holders saw a menu item that refused them',
     ],
+    [
+        'key' => 'booking.bookings.read_office', 'module' => 'M04', 'touches_health_data' => false,
+        'spec_action' => null, 'description' => 'Read the office list of bookings: name, phone, times, state and price (AD-15)',
+        'letters' => 'N N - N N N N N N A A N N N N',
+        'scope' => null,
+        'reason' => 'plan-WP-12 decision 46: no row of spec/03 opens the office list; it shows no form, no voice note and no ticked sign',
+    ],
 ];

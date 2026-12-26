@@ -3,7 +3,7 @@
 import { Alert } from '@/kit/feedback/alert';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { SchedulePreviewAnswer } from '@/types/doctors-pages';
-import { KeptConsults } from './kept-consults';
+import { KeptByCause } from './kept-consults';
 
 export function SlotPreview({ answer }: { answer: SchedulePreviewAnswer }) {
     const { t } = useI18n();
@@ -28,8 +28,7 @@ export function SlotPreview({ answer }: { answer: SchedulePreviewAnswer }) {
                         count: keptConsults.length,
                     })}
                 >
-                    <p>{t('schedule.kept.note')}</p>
-                    <KeptConsults consults={keptConsults} />
+                    <KeptByCause consults={keptConsults} />
                 </Alert>
             )}
         </div>

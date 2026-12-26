@@ -40,6 +40,13 @@ export const adminNav: NavNode[] = [
         labelKey: 'admin_nav.operations',
         icon: Users,
         children: [
+            // WP-12: the bookings (AD-15).
+            {
+                key: 'bookings',
+                labelKey: 'admin_nav.bookings',
+                href: '/admin/bookings',
+                permissions: ['booking.bookings.read_office'],
+            },
             // WP-08: the patient side of operations (AD-09, the moves of a lost number, AD-23, legal holds).
             {
                 key: 'patient-lookup',

@@ -34,7 +34,7 @@ beforeEach(function (): void {
     $this->clock = AccessFixtures::boot(); // seeds ConsentDocumentSeeder
 });
 
-it('seeds family_membership, caregiver_link and dependant_permission, published, version 1, in Bangla and English', function (string $key): void {
+it('seeds family_membership and dependant_permission, published, version 1, in Bangla and English', function (string $key): void {
     $rows = DB::table('consent_documents')->where('key', $key)->orderBy('locale')->get();
 
     expect($rows->pluck('locale')->all())->toBe(['bn', 'en']);
@@ -47,7 +47,7 @@ it('seeds family_membership, caregiver_link and dependant_permission, published,
             ->and($row->title)->not->toBe('')
             ->and(str_contains((string) $row->body, ConsentPages::DRAFT_MARK))->toBeTrue();
     }
-})->with(['family_membership', 'caregiver_link', 'dependant_permission']);
+})->with(['family_membership', 'dependant_permission']);
 
 it('seeds again without a second row, and leaves the two sign-up documents as they were', function (): void {
     $before = DB::table('consent_documents')->orderBy('key')->orderBy('locale')->get(['id', 'key', 'locale'])->all();
@@ -56,7 +56,7 @@ it('seeds again without a second row, and leaves the two sign-up documents as th
 
     expect(DB::table('consent_documents')->orderBy('key')->orderBy('locale')->get(['id', 'key', 'locale'])->all())->toEqual($before)
         ->and(DB::table('consent_documents')->whereNotNull('signup_tick')->distinct()->pluck('key')->sort()->values()->all())->toBe(['signup_optional', 'signup_required'])
-        ->and(DB::table('consent_documents')->count())->toBe(12); // six texts in two languages, the one of the doctors among them
+        ->and(DB::table('consent_documents')->count())->toBe(16); // seven texts in two languages, and the second version of the one of a caregiver
 });
 
 /** @return TestResponse<Response> a form of the admin pages as Inertia sends it, from $from */
@@ -199,7 +199,7 @@ it('lists every key of every audience with its versions, newest first', function
     $props = ctpPage($this, '/admin/consent-texts', 'admin/consent-texts/index');
     $keys = array_column($props['keys'], null, 'key');
 
-    expect(array_keys($keys))->toEqualCanonicalizing(['signup_required', 'signup_optional', 'family_membership', 'caregiver_link', 'dependant_permission', 'doctor_onboarding'])
+    expect(array_keys($keys))->toEqualCanonicalizing(['signup_required', 'signup_optional', 'family_membership', 'caregiver_link', 'consult_consent', 'dependant_permission', 'doctor_onboarding'])
         ->and($keys['doctor_onboarding']['audience'])->toBe('doctor')
         ->and($keys['signup_required'])->toMatchArray(['audience' => 'patient', 'signupTick' => 1, 'required' => true, 'purposes' => CTP_REQUIRED])
         ->and(array_map(fn (array $row): array => [$row['version'], $row['status']], $keys['signup_required']['versions']))->toBe([[2, 'draft'], [1, 'published']])
@@ -256,15 +256,15 @@ it('keeps one draft version open for a key: a second one is refused', function (
 
 it('edits one language of a draft; the purposes belong to the version, so both languages take them', function (): void {
     AccessFixtures::actor(['ADM']);
-    $drafts = ctpDrafts($this, 'caregiver_link', ['sharing']);
-    $page = ctpPage($this, '/admin/consent-texts/caregiver_link/2', 'admin/consent-texts/edit');
+    $drafts = ctpDrafts($this, 'family_membership', ['sharing']);
+    $page = ctpPage($this, '/admin/consent-texts/family_membership/2', 'admin/consent-texts/edit');
     expect($page['lockedPurposes'])->toBe(['sharing'])
         ->and($page['texts']['en']['documentId'])->toBe($drafts['en']->id)
         // A new pair holds the same words twice: nothing to publish yet.
         ->and($page['actions']['publish'])->toBeNull();
 
     ctpSend($this, 'put', (string) parse_url($page['texts']['en']['updateUrl'], PHP_URL_PATH),
-        ['title' => 'English title', 'body' => 'English text', 'purposes' => ['consult', 'sharing'], 'reason' => 'Clearer words', 'version' => $page['texts']['en']['version'] ?? null], '/admin/consent-texts/caregiver_link/2')
+        ['title' => 'English title', 'body' => 'English text', 'purposes' => ['consult', 'sharing'], 'reason' => 'Clearer words', 'version' => $page['texts']['en']['version'] ?? null], '/admin/consent-texts/family_membership/2')
         ->assertSessionHasNoErrors()->assertStatus(303);
 
     $en = $drafts['en']->refresh();
@@ -276,7 +276,7 @@ it('edits one language of a draft; the purposes belong to the version, so both l
         ->and(AccessFixtures::audits('consent_text.updated'))->toHaveCount(1)
         ->and(AccessFixtures::audits('consent_text.updated')[0]->reason)->toBe('Clearer words');
 
-    expect(ctpPage($this, '/admin/consent-texts/caregiver_link/2', 'admin/consent-texts/edit')['actions']['publish'])->toEndWith('/admin/consent-texts/caregiver_link/2/publish');
+    expect(ctpPage($this, '/admin/consent-texts/family_membership/2', 'admin/consent-texts/edit')['actions']['publish'])->toEndWith('/admin/consent-texts/family_membership/2/publish');
 
     // A purpose this draft gained may go again; one the version before it holds never does.
     $put = fn (array $purposes): TestResponse => ctpEdit($this, $en, ['purposes' => $purposes, 'reason' => 'Purposes']);
@@ -287,13 +287,13 @@ it('edits one language of a draft; the purposes belong to the version, so both l
 
 it('refuses an edit of a published or a retired text, on the page and in the database', function (): void {
     AccessFixtures::actor(['ADM']);
-    ctpWritten($this, 'caregiver_link', ['sharing']);
-    ctpPublish($this, 'caregiver_link')->assertSessionHasNoErrors();
+    ctpWritten($this, 'family_membership', ['sharing']);
+    ctpPublish($this, 'family_membership')->assertSessionHasNoErrors();
 
     foreach ([1 => 'retired', 2 => 'published'] as $version => $status) {
-        $document = ctpDocument('caregiver_link', $version, 'en');
+        $document = ctpDocument('family_membership', $version, 'en');
         $title = $document->title;
-        $page = ctpPage($this, "/admin/consent-texts/caregiver_link/{$version}", 'admin/consent-texts/edit');
+        $page = ctpPage($this, "/admin/consent-texts/family_membership/{$version}", 'admin/consent-texts/edit');
         expect($page['status'])->toBe($status)
             ->and([$page['texts']['en']['updateUrl'], $page['texts']['bn']['updateUrl'], $page['actions']['publish']])->toBe([null, null, null]);
 
@@ -363,7 +363,7 @@ it('asks every patient again after a new sign-up text, and nobody after another 
 })->with([
     'the required text' => ['signup_required', CTP_REQUIRED, true],
     'the optional text' => ['signup_optional', ['improvement', 'offers'], true],
-    'the caregiver text' => ['caregiver_link', ['sharing'], false],
+    'the text of an adult dependant' => ['dependant_permission', ['sharing'], false],
     'the family text' => ['family_membership', ['sharing'], false],
     'the declaration' => ['dependant_permission', ['sharing'], false],
 ]);
@@ -481,11 +481,11 @@ it('shows a version of each language and one of the two drafts, and a save moves
 
 it('names the key of the text `textKey` on the edit page: React keeps `key` for itself', function (): void {
     AccessFixtures::actor(['ADM']);
-    ctpDrafts($this, 'caregiver_link', ['sharing']);
+    ctpDrafts($this, 'family_membership', ['sharing']);
 
-    $response = $this->withHeaders(SettingsFixtures::inertia())->get('/admin/consent-texts/caregiver_link/2')->assertOk();
+    $response = $this->withHeaders(SettingsFixtures::inertia())->get('/admin/consent-texts/family_membership/2')->assertOk();
 
-    expect($response->json('props.textKey'))->toBe('caregiver_link')->and($response->json('props.key'))->toBeNull();
+    expect($response->json('props.textKey'))->toBe('family_membership')->and($response->json('props.key'))->toBeNull();
 });
 
 it('saves nothing from a page opened before another admin saved the same language, or new purposes in the other one', function (string $first, string $second, array $purposes): void {

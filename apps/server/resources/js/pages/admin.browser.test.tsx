@@ -1020,4 +1020,29 @@ describe('WP-09 at 360 (CR-15)', () => {
         expectFits(360);
         await shoot(name, 360, 'wp-09');
     });
+
+    // The server is away for a moment: one line and its button stand above the last preview.
+    it.each(['bn', 'en'] as const)(
+        'AD-38, a preview that cannot be made, %s',
+        async (locale) => {
+            await page.viewport(360, 780);
+            await renderKitPage(<BrandIndex {...brandProps()} />, {
+                locale,
+                url: '/admin/brand',
+                props: adminShared('ADM'),
+            });
+            fetchAnswers({}, 503);
+            const box = screen.getByRole('textbox', { name: /^primary/ });
+            await userEvent.clear(box);
+            await userEvent.type(box, LIGHT_PRIMARY);
+            await screen.findByText(w(locale, 'admin_brand.preview.failed'));
+
+            const again = screen.getByRole('button', {
+                name: w(locale, 'common.actions.retry'),
+            });
+            expect(again.getBoundingClientRect().height).toBeGreaterThan(43.5);
+            expectFits(360);
+            await shoot(`AD-38-360-${locale}-preview-failed.png`, 360, 'wp-09');
+        },
+    );
 });

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Errors\ErrorPages;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
 use Illuminate\Session\TokenMismatchException;
@@ -25,6 +26,10 @@ beforeEach(function (): void {
         Route::get('/_errors/broken', fn () => throw new RuntimeException('boom'));
         Route::get('/_errors/down', fn () => abort(503));
         Route::post('/_errors/expired', fn () => throw new TokenMismatchException);
+        Route::post('/_errors/save', fn () => throw new RuntimeException('boom'));
+        Route::put('/_errors/save-down', fn () => abort(503));
+        Route::post('/_errors/save-forbidden', fn () => abort(403));
+        Route::post('/_errors/save-gone', fn () => abort(404));
     });
     Route::getRoutes()->refreshNameLookups();
 });
@@ -178,4 +183,75 @@ it('ignores a locale cookie outside the allow-list on a real token failure', fun
         ]);
 
     expect(app()->getLocale())->toBe('bn');
+});
+
+// WP-12a, second walk, finding A: a write of a page that holds typed words or a recording must not be answered with ANOTHER page
+// when the server fails: Inertia would show it, and everything typed would be gone. Such a write says so with a header.
+describe('a write that keeps its page', function (): void {
+    beforeEach(function (): void {
+        config(['app.debug' => false]);
+        $this->withHeaders([
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request()),
+            'Referer' => url('/settings?tab=two'),
+        ]);
+    });
+
+    it('gets the plain status of a failure, and no page', function (string $method, string $url, int $status): void {
+        $response = $this->withHeader(ErrorPages::KEEPS_PAGE, '1')->call($method, $url, server: $this->transformHeadersToServerVars([]));
+
+        $response->assertStatus($status)->assertHeaderMissing('X-Inertia')->assertDontSee('boom');
+        expect($response->original)->not->toBeInstanceOf(View::class);
+    })->with([
+        'server error' => ['POST', '/_errors/save', 500],
+        'unavailable' => ['PUT', '/_errors/save-down', 503],
+    ]);
+
+    it('gets the error page like every other write when it does not say so', function (): void {
+        $this->post('/_errors/save')->assertStatus(500)->assertHeader('X-Inertia', 'true')->assertJsonPath('component', 'error');
+    });
+
+    it('gets the pages and notices of every other refusal', function (): void {
+        $this->withHeader(ErrorPages::KEEPS_PAGE, '1');
+
+        $this->post('/_errors/save-forbidden')->assertForbidden()->assertJsonPath('component', 'error');
+        $this->post('/_errors/save-gone')->assertNotFound()->assertJsonPath('component', 'error');
+        $this->post('/_errors/expired')->assertRedirect('/settings?tab=two');
+    });
+
+    it('means nothing on a page that is only opened', function (): void {
+        $this->withHeader(ErrorPages::KEEPS_PAGE, '1')
+            ->get('/_errors/broken')->assertStatus(500)->assertJsonPath('component', 'error');
+    });
+
+    it('leaves a partial reload as it is', function (): void {
+        $this->withHeaders([ErrorPages::KEEPS_PAGE => '1', 'X-Inertia-Partial-Component' => 'admin/items', 'X-Inertia-Partial-Data' => 'items'])
+            ->get('/_errors/broken')->assertStatus(500)->assertHeaderMissing('X-Inertia');
+    });
+
+    it('is named alike on both sides', function (): void {
+        expect((string) file_get_contents(resource_path('js/lib/keeps-page.ts')))
+            ->toContain("export const KEEPS_PAGE = '".ErrorPages::KEEPS_PAGE."';");
+    });
+});
+
+// The same walk: the address of a write answers no GET, so "Reload" on the error page ended in a bare 405.
+it('names the last page on the error page of a write, and only a page of ours', function (?string $referer, string $lastPage): void {
+    $this->withHeaders(['X-Inertia' => 'true', ...($referer === null ? [] : ['Referer' => str_replace('{ours}', url(''), $referer)])])
+        ->post('/_errors/save')
+        ->assertStatus(500)
+        ->assertJsonPath('component', 'error')
+        ->assertJsonPath('props.lastPage', $lastPage);
+})->with([
+    'the page with the form' => ['{ours}/settings?tab=two', '/settings?tab=two'],
+    'a page of somebody else' => ['https://elsewhere.example/settings', '/'],
+    'a host that only begins like ours' => ['{ours}1/settings', '/'],
+    'a path that would lead to another host' => ['{ours}//elsewhere.example/settings', '/'],
+    'a host with a name before it' => ['{ours}@elsewhere.example/settings', '/'],
+    'the address of the write itself' => ['{ours}/_errors/save', '/'],
+    'none' => [null, '/'],
+]);
+
+it('names no last page where a reload asks for the same page again', function (): void {
+    $this->get('/_errors/broken')->assertInertia(fn (Assert $page) => $page->where('lastPage', null)->etc());
 });

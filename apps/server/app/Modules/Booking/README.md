@@ -1,0 +1,59 @@
+# Booking module (M04)
+
+From "is there a danger sign" to a paid consult that can be moved and cancelled (WP-12a; tables of WP-03, extended by migrations 012000 to 012020). The instant queue comes with 12b, referrals with 12c.
+
+## Order of the locks
+
+Whoever writes takes the rows in this order and leaves out what it does not need. Another order is a deadlock.
+
+1. the family and the person: `PersonGuard::hold()`
+2. the login that books: `StillSignedIn::assert()`
+3. the slot, two slots by their ids: `SlotDesk::lock()`, or `SlotDesk::hold()` for a new one
+4. the seat (12b)
+5. the booking: `lockForUpdate()`, then `transitionTo()`
+6. the place in the line (12b)
+7. the consult: `MoveConsult`
+8. new rows
+9. money (WP-13)
+
+The rows of 1 to 3 are WRITTEN without a change, not only locked: at REPEATABLE READ a row that was only locked lets the later transaction go on with what it read before. Everything stands in `DB::transaction(..., 3)`, what was read before the locks is read again under them, and nothing leaves the house before the commit.
+
+| Action                                  | Takes            |
+| --------------------------------------- | ---------------- |
+| `BookConsult`                           | 1, 2, 3, 8       |
+| `ConfirmBooking`                        | 1, 3, 5, 7       |
+| `ReleaseUnpaidBookingsJob`              | 3, 5             |
+| `CancelBooking`                         | 2, 3, 5, 7       |
+| `MoveBooking`                           | 1, 2, 3 twice, 5 |
+| `GiveBookingConsent` (through Accounts) | 1, the text, 7   |
+
+## The one place for each thing
+
+- `Actions/Booking/ConfirmBooking`: the only door to "confirmed". Whoever learns that a booking is paid calls it, once or ten times. Every answer gives the consult or writes what is owed back.
+- `Doctors/Support/SlotDesk`: the only writer of a slot on the patient's side. `free()` says "open"; the database makes of it what the slot must be by now.
+- `Support/BookingAccess`: who may do what with a booking. Every no is a 404 with the same body as an id that does not exist.
+  A consult that the person hid from the viewer does not exist for them, and a reader sees only what was confirmed once. A list starts from `visible()`, one booking from `find()` or `openAs...()`, never from the model.
+- `Doctors/Support/ApprovedDoctor`: the doctor behind a login, while approved. `BookingPolicy::readAsDoctor()` and the list of the console ask it at every read, before the states of `BookingAccess::doctorMayRead()`.
+- `Support/BookingAccess::formSide()`: who may read and fill in the form, hear and make the recording. The side, but a caregiver only when the text of their own link named them (`Accounts/Support/CaregiverAgreement`, purpose `consult_form`). An older link hears `form_not_agreed` with the way out: end the link and invite again. Pages show `BookingParts::formClosed()` in place of the two parts.
+- `Http/Support/ChosenPerson`: whom an address without a person means (the two menu entries, the button of the website).
+- `Support/DangerGate`: does a clear danger check count now. A sign ticked later for the person, by any login, ends it, and also closes the way that is open while no list is published. A page asks `isDue()`.
+- `Support/RefundRule` with `Support/RuleSnapshot`: what a cancel gives back, from the rules the booking was sold with, never from today's settings.
+- `Doctors/Support/CannotCome`: "the doctor cannot come" is decided by its cause, never by the mark of the reconcile.
+- `Support/YesBeforePaying`: who may say yes to the consult has said it before a payment starts. Every checkout asks it; `ConfirmBooking` never does.
+- `Contracts/PaymentDoor`: is anything for sale at all. `Defaults/PracticePayments` is open only on a developer's computer with sample mode on.
+- `Support/BookingNotices`: who is told what; sent after the commit, to those who stand on the person's side at that moment.
+- `Http/Support/BookingParts`: the parts of a page that more than one page shows.
+- `Accounts/Support/WhoToCall`: whose number the office calls about a person.
+
+## Rules for a page or an answer
+
+- The props of every page and the fields of every answer stand in `resources/js/types/booking-pages.d.ts`, each with why, who and basis. `Tests\Support\BookingPagesContract` compares a page with it.
+- The form, the recording and the ticked signs go to the patient's side and the doctor of the booking only. Never to the office, never to somebody the booking was shared with.
+- No search word and no field of medicine in an address that holds the id of a person: headers `X-Dorodi-Search` and `X-Dorodi-Filter`.
+- Money is whole taka, a share is basis points, a moment is UTC, a day is a Dhaka day. Time comes from `Clock`.
+
+- A service that remembers what it read (`BookingAccess`, `PersonAccess`) comes as an argument of the controller method, not of its constructor: Laravel keeps the controller on its route, so the next request in the same process would ask the old memory.
+
+## Sample data
+
+`booking_status_history` and `booking_moves` are append-only. `sample:reset` alone may delete them, only for a sample PERSON, and before their booking.

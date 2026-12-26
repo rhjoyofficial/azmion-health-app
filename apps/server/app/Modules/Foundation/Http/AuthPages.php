@@ -9,6 +9,7 @@ use App\Core\Phone\BdPhone;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Http\Dev\DevMessageRoutes;
+use App\Modules\Foundation\SignIn\KeptWish;
 use App\Modules\Foundation\SignIn\SignInFlow;
 use App\Modules\Foundation\SignIn\SignInResult;
 use App\Modules\Foundation\SignIn\SignInStep;
@@ -117,11 +118,12 @@ final class AuthPages
     {
         $session = $request->session();
         if ($result->signedIn() && $result->user !== null && $result->deviceSessionId !== null) {
+            $next = KeptWish::take($request, $surface) ?? self::base($surface);
             app(SignInFlow::class)->logIn($result->user, $result->deviceSessionId, $surface, $session);
             if ($result->recoveryCodes !== null) {
                 $session->flash('security.recovery_codes', $result->recoveryCodes);
             }
-            $response = redirect($result->recoveryCodes !== null ? self::base($surface).'/settings/security' : self::base($surface), 303);
+            $response = redirect($result->recoveryCodes !== null ? self::base($surface).'/settings/security' : $next, 303);
             if ($result->trustToken !== null) {
                 $response->withCookie(self::trustCookie($result->user->account_kind, $result->trustToken));
             }
