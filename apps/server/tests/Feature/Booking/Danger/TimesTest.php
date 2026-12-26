@@ -100,6 +100,21 @@ describe('the page', function (): void {
         expect([$props['day'], $props['times']])->toBe(['2027-01-15', []]);
     });
 
+    it('leads to the list where the unpaid bookings of this login stand, also when they are of a child', function (): void {
+        $own = "/app/people/{$this->person->id}/bookings";
+        expect(wp12a_a_times()['bookingsUrl'])->toBe($own);
+
+        $child = BookingFixtures::child($this->person);
+        PeopleFixtures::sync($this->person);
+        app()->forgetScopedInstances();
+        $held = BookingFixtures::held($this->user, $child->id, BookingFixtures::slot($this->doctor, '2027-01-18 09:00'));
+        expect(wp12a_a_times()['bookingsUrl'])->toBe("/app/people/{$child->id}/bookings");
+
+        // Ran out, so there is nothing to pay there any more.
+        $this->clock->advance('11 minutes');
+        expect(wp12a_a_times()['bookingsUrl'])->toBe($own)->and($held->refresh()->status)->toBe('pending_payment');
+    });
+
     it('names the price of the field of each time, and offers no type without a price', function (): void {
         $second = wp12a_a_field(['audio' => 300]);
         BookingFixtures::slot($this->doctor, '2027-01-17 09:00');

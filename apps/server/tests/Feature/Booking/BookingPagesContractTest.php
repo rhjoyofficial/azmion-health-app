@@ -156,6 +156,7 @@ const WP12A_FIELDS = [
         'holdMinutes' => 'number',
         'bookUrl' => 'string | null',
         'dangerCheckId' => 'string | null',
+        'bookingsUrl' => 'string',
         'startUrl' => 'string',
         'doctorsUrl' => 'string',
         'emergencyUrl' => 'string',

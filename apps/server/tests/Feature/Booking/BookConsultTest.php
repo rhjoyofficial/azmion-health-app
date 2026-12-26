@@ -267,7 +267,7 @@ describe('every no leaves nothing behind', function (): void {
         }
         $no = wp12a_no($this->slot);
 
-        expect([$no->problem, $no->facts])->toBe(['too_many_unpaid', ['reason' => 'unpaid', 'limit' => $most]]);
+        expect([$no->problem, $no->field, $no->facts])->toBe(['too_many_unpaid', 'unpaid', ['reason' => 'unpaid', 'limit' => $most]]);
     });
 
     it('stops a login whose times ran out unpaid again and again, and lets it book the next day', function (): void {

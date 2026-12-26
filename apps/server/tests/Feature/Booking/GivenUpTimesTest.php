@@ -85,7 +85,7 @@ it('refuses the sixth hold after five that were given up, and says when it is po
 
     // The first was given up at 12:09, so the four after it do not fill the limit from 12:09 tomorrow.
     expect([$no->problem, $no->status, $no->field, $no->facts])
-        ->toBe(['too_many_unpaid', 409, 'form', ['reason' => 'lapsed', 'limit' => 5, 'again_at' => '2027-01-16T06:09:00Z']]);
+        ->toBe(['too_many_unpaid', 409, 'unpaid', ['reason' => 'lapsed', 'limit' => 5, 'again_at' => '2027-01-16T06:09:00Z']]);
 
     $this->clock->set('2027-01-16 06:08:59');
     expect(wp12a_gave_no()->facts['again_at'])->toBe('2027-01-16T06:09:00Z');

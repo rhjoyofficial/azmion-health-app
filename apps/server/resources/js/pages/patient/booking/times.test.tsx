@@ -2,7 +2,7 @@
 // gone, a price that changed and a dead line are told in words, and nothing says "booked" by itself.
 import { router } from '@inertiajs/react';
 import type { VisitOptions } from '@inertiajs/core';
-import { act, screen } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
     afterEach,
@@ -65,6 +65,7 @@ const page: BookingTimesPage = {
     holdMinutes: 10,
     bookUrl: '/app/people/p1/bookings',
     dangerCheckId: 'c1',
+    bookingsUrl: '/app/people/p2/bookings',
     startUrl: '/app/people/p1/book',
     doctorsUrl: '/app/people/p1/book/doctors',
     emergencyUrl: '/app/people/p1/emergency',
@@ -195,6 +196,23 @@ describe('what the server refuses', () => {
             ).toHaveAttribute('href', page.startUrl);
         },
     );
+
+    it('leads to the consults when too many of them are unpaid, not to the first page', () => {
+        signedIn({ errors: { unpaid: 'Too many unpaid bookings.' } }, HERE);
+        renderKit(view());
+
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            'Too many unpaid bookings.',
+        );
+        expect(
+            within(screen.getByRole('alert')).getByRole('link', {
+                name: w('en', 'booking_mine.list.title'),
+            }),
+        ).toHaveAttribute('href', page.bookingsUrl);
+        expect(
+            screen.queryByRole('link', { name: t('times.to_start') }),
+        ).toBeNull();
+    });
 
     it('has no button to book while a step is open, and says where it is', () => {
         renderKit(view({ bookUrl: null, dangerCheckId: null }));

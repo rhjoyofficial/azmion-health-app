@@ -104,6 +104,7 @@ const times: BookingTimesPage = {
     holdMinutes: 10,
     bookUrl: `${PERSON}/bookings`,
     dangerCheckId: 'c1',
+    bookingsUrl: '/app/people/p2/bookings',
     startUrl: START,
     doctorsUrl: `${PERSON}/book/doctors`,
     emergencyUrl: EMERGENCY,
