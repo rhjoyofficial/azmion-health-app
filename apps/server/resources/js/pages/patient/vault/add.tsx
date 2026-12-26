@@ -695,6 +695,7 @@ export default function VaultAdd({
                                 onChange={setValues}
                                 errors={errors}
                                 disabled={work !== null || held !== null}
+                                offerName
                             />
                             <div
                                 ref={newsPlace}

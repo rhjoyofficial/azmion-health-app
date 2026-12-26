@@ -5,6 +5,8 @@ import { DateInput } from '@/kit/forms/date-input';
 import { FormField } from '@/kit/forms/form-field';
 import { Select } from '@/kit/forms/select';
 import { TextInput } from '@/kit/forms/text-input';
+import { formatDate } from '@/kit/i18n/format';
+import type { Digits } from '@/kit/i18n/format';
 import type { Translate } from '@/kit/i18n/i18n';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { UploadKind } from '@/types/vault-pages';
@@ -61,18 +63,43 @@ export function paperBody(values: PaperValues) {
     };
 }
 
+/** The name that is offered: the word of the kind and the day (plan-WP-18 decision 17); empty while one of them is missing. */
+function offeredName(
+    { kind, occurredOn }: PaperValues,
+    t: Translate,
+    digits: Digits,
+): string {
+    return kind === '' || occurredOn === null
+        ? ''
+        : `${t(`vault_pages.kind.${kind}`)} ${formatDate(occurredOn, { digits })}`;
+}
+
 export function PaperFields({
     values,
     onChange,
     errors,
     disabled = false,
+    offerName = false,
 }: {
     values: PaperValues;
     onChange: (values: PaperValues) => void;
     errors: PaperErrors;
     disabled?: boolean;
+    /** A new paper: the kind and the day are its name until the person writes one. */
+    offerName?: boolean;
 }) {
-    const { t } = useI18n();
+    const { t, digits } = useI18n();
+    const change = (next: PaperValues) => {
+        const untouched =
+            values.title === '' ||
+            values.title === offeredName(values, t, digits);
+
+        onChange(
+            offerName && untouched
+                ? { ...next, title: offeredName(next, t, digits) }
+                : next,
+        );
+    };
 
     return (
         <div className="flex flex-col gap-4">
@@ -107,7 +134,7 @@ export function PaperFields({
                         {...control}
                         value={values.kind}
                         onChange={(event) =>
-                            onChange({
+                            change({
                                 ...values,
                                 kind: event.target.value as UploadKind,
                             })
@@ -133,7 +160,7 @@ export function PaperFields({
                         min={FIRST_DAY}
                         max={todayInDhaka()}
                         onValueChange={({ value, error }) =>
-                            onChange({
+                            change({
                                 ...values,
                                 occurredOn: value,
                                 dateProblem: error,
