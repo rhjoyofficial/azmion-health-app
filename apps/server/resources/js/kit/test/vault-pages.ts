@@ -317,6 +317,7 @@ const sharedItem: VaultPageComponents['console/shared-records/item'] = {
     ...bloodTest,
     pages: pictures('console', 3),
     linkMinutes: 5,
+    secondsLeft: 24 * 3600,
     backUrl: `${shared}/p1`,
 };
 

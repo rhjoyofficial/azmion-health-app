@@ -95,7 +95,7 @@ const VPC_FIELDS = [
     'SharedPersonPageProps' => ['personName' => 'string', 'items' => 'VaultList<SharedItemRow>', 'backUrl' => 'string'],
     'SharedItemPageProps' => [
         'personName' => 'string', 'kind' => 'VaultItemKind', 'title' => 'string', 'occurredOn' => 'string', 'pages' => 'SignedPage[]',
-        'linkMinutes' => 'number', 'backUrl' => 'string',
+        'linkMinutes' => 'number', 'secondsLeft' => 'number', 'backUrl' => 'string',
     ],
 ];
 
