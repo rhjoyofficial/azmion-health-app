@@ -15,6 +15,9 @@ use App\Modules\Calls\Support\RecordingModeFor;
  */
 final class OpenConsult
 {
+    /** What handle() reads, for SettingsService::readAhead(). */
+    public const array SETTINGS = ['recordings.default_mode'];
+
     public function __construct(private readonly RecordingModeFor $recording, private readonly AiListeningStatus $listening) {}
 
     public function handle(

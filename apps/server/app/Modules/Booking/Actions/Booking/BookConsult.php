@@ -6,6 +6,7 @@ namespace App\Modules\Booking\Actions\Booking;
 
 use App\Core\Audit\AuditLogger;
 use App\Core\Auth\Contracts\StillSignedIn;
+use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
@@ -51,6 +52,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final class BookConsult
 {
+    /** Read in one statement once both locks are held; what the slot decides is read after the hold. */
+    private const array SETTINGS = [...DangerGate::SETTINGS, ...SlotDesk::SETTINGS, 'booking.max_unpaid', 'booking.max_lapsed_per_day', 'booking.hold_minutes'];
+
     public function __construct(
         private readonly PersonGuard $guard,
         private readonly BookingAccess $access,
@@ -87,6 +91,8 @@ final class BookConsult
             $person = $this->guard->hold($personId);
             $basis = $this->access->side($booker, $personId);
             $this->signedIn->assert($booker->id);
+            // Both locks are ours: nothing is waited for between here and the hold.
+            $this->settings->readAhead(self::SETTINGS);
             if (! $this->bookable->is($personId)) {
                 throw new NotFoundHttpException;
             }
@@ -107,6 +113,8 @@ final class BookConsult
             $now = $this->clock->now();
             $payBy = $now->addMinutes($this->settings->int('booking.hold_minutes'));
             $slot = $this->slots->hold($order->slotId, $order->mode, $payBy, $payBy) ?? throw new BookingProblem('slot_taken', field: 'slot');
+            // After the hold, which may have waited for somebody else.
+            $this->settings->readAhead([...RuleSnapshot::SETTINGS, ...OpenConsult::SETTINGS], SettingScope::lookup(speciality: $slot->specialityId));
             $quote = $this->fees->for($slot->doctorId, $slot->specialityId, BookingKindRule::feeKind($order->kind), $order->mode, $now);
             if ($quote === null || $quote->feeTaka !== $order->feeShownTaka) {
                 throw new BookingProblem('price_changed', field: 'fee', facts: ['fee_taka' => $quote?->feeTaka]);
@@ -167,6 +175,7 @@ final class BookConsult
         BookingStatusHistory::query()->create([
             'booking_id' => $booking->id, 'from_status' => null, 'to_status' => $booking->status, 'changed_by' => $booker->id, 'reason' => null, 'changed_at' => $now,
         ]);
+        // Asks for the consent once more, on purpose: the hold may have waited, and a text published meanwhile makes it due.
         $this->openConsult->handle($booking->id, $personId, $slot->doctorId, $slot->specialityId, $order->kind->value, $order->mode, $booking->label,
             $order->assist?->healthWorkerUserId);
         $this->audit->audit('booking.created', $booking, after: [

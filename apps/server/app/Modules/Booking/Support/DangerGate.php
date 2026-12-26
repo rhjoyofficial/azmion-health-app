@@ -24,6 +24,9 @@ use Illuminate\Support\Str;
  */
 final class DangerGate
 {
+    /** What pass() reads, for SettingsService::readAhead(). */
+    public const array SETTINGS = ['booking.danger_check_minutes'];
+
     public const string CLEAR = 'clear';
 
     public const string NO_LIST = 'list_not_available';

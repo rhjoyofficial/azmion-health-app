@@ -15,6 +15,12 @@ use LogicException;
  */
 final readonly class RuleSnapshot
 {
+    /** What now() reads, for SettingsService::readAhead() with the scope of the speciality. */
+    public const array SETTINGS = [
+        'refunds.patient_cancel_full_hours', 'refunds.patient_cancel_late_bp', 'booking.reschedule_min_hours', 'booking.max_reschedules', 'refunds.doctor_no_show_bp',
+        'refunds.instant_queue_timeout_bp', 'noshow.patient_fee_kept_bp', 'noshow.patient_grace_minutes', 'noshow.doctor_grace_minutes',
+    ];
+
     private function __construct(
         /** From this many hours before the start a cancel gives everything back. */
         public int $fullRefundHours,
