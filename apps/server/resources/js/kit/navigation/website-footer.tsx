@@ -38,10 +38,9 @@ function FooterLinks({ column }: { column: FooterColumn }) {
         <ul className="flex flex-col">
             {column.links.map((link) => (
                 <li key={link.href}>
-                    {/* Dense rows for a mouse only: a tablet is touched. */}
                     <Link
                         href={link.href}
-                        className="inline-flex min-h-touch max-w-full items-center text-body break-words text-text-on-inverse underline-offset-4 hover:underline pointer-fine:md:min-h-8"
+                        className="inline-flex min-h-touch max-w-full min-w-touch items-center text-body break-words text-text-on-inverse underline-offset-4 hover:underline"
                     >
                         {t(link.labelKey)}
                     </Link>

@@ -103,7 +103,7 @@ export function DateInput({
                             type="button"
                             disabled={disabled}
                             aria-label={t('forms.date.open_calendar')}
-                            className="absolute top-1/2 right-0.5 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-md text-icon-default hover:bg-surface-sunken disabled:cursor-not-allowed disabled:text-text-disabled disabled:hover:bg-transparent"
+                            className="absolute top-1/2 right-0 inline-flex size-touch -translate-y-1/2 items-center justify-center rounded-md border-2 border-transparent bg-clip-padding text-icon-default hover:bg-surface-sunken disabled:cursor-not-allowed disabled:text-text-disabled disabled:hover:bg-transparent"
                         >
                             <Icon icon={CalendarDays} />
                         </button>
