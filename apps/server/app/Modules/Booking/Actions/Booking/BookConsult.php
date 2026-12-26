@@ -12,7 +12,6 @@ use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Actions\ConsentStatus;
 use App\Modules\Accounts\Support\BookablePerson;
-use App\Modules\Accounts\Support\CurrentConsent;
 use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Admin\Actions\CheckCoverage;
@@ -97,7 +96,9 @@ final class BookConsult
             if (! $this->bookable->is($personId)) {
                 throw new NotFoundHttpException;
             }
-            $consent = $this->consent->currentConsentOf($personId) ?? throw new BookingProblem('consent_due');
+            if (! $this->consent->isCurrentFor($personId)) {
+                throw new BookingProblem('consent_due');
+            }
             $upazilaId = $person->upazila_id;
             if ($upazilaId === null || ! $this->coverage->covers($upazilaId)) {
                 throw new BookingProblem('outside_coverage', 422, 'area');
@@ -119,7 +120,7 @@ final class BookConsult
                 throw new BookingProblem('price_changed', field: 'fee', facts: ['fee_taka' => $quote?->feeTaka]);
             }
 
-            $booking = $this->write($booker, $basis, $personId, $upazilaId, $order, $slot, $quote, $danger, $payBy, $consent);
+            $booking = $this->write($booker, $basis, $personId, $upazilaId, $order, $slot, $quote, $danger, $payBy);
             if ($booking->fee_taka === 0) {
                 $this->confirm->handle($booking->id, PaidBy::free(), $booker);
             }
@@ -144,7 +145,7 @@ final class BookConsult
         }
     }
 
-    private function write(User $booker, PersonBasis $basis, string $personId, string $upazilaId, TimeOrder $order, SlotOffer $slot, FeeQuote $quote, string $danger, CarbonImmutable $payBy, CurrentConsent $consent): Booking
+    private function write(User $booker, PersonBasis $basis, string $personId, string $upazilaId, TimeOrder $order, SlotOffer $slot, FeeQuote $quote, string $danger, CarbonImmutable $payBy): Booking
     {
         $now = $this->clock->now();
         $booking = Booking::query()->create([
@@ -174,8 +175,9 @@ final class BookConsult
         BookingStatusHistory::query()->create([
             'booking_id' => $booking->id, 'from_status' => null, 'to_status' => $booking->status, 'changed_by' => $booker->id, 'reason' => null, 'changed_at' => $now,
         ]);
+        // Asks for the consent once more, on purpose: the hold may have waited, and a text published meanwhile makes it due.
         $this->openConsult->handle($booking->id, $personId, $slot->doctorId, $slot->specialityId, $order->kind->value, $order->mode, $booking->label,
-            $order->assist?->healthWorkerUserId, $consent);
+            $order->assist?->healthWorkerUserId);
         $this->audit->audit('booking.created', $booking, after: [
             'number' => $booking->number, 'kind' => $booking->kind, 'mode' => $booking->mode, 'doctor_id' => $booking->doctor_id, 'slot_id' => $booking->slot_id,
             'scheduled_start' => $booking->scheduled_start, 'fee_taka' => $booking->fee_taka, 'acting_for' => $booking->acting_for, 'danger_check' => $danger,

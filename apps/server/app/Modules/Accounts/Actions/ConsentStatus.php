@@ -6,7 +6,6 @@ namespace App\Modules\Accounts\Actions;
 
 use App\Models\User;
 use App\Modules\Accounts\Models\ConsentDocument;
-use App\Modules\Accounts\Support\CurrentConsent;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -181,19 +180,7 @@ final class ConsentStatus
      */
     public function isCurrentFor(string $personId): bool
     {
-        return $this->currentConsentOf($personId) !== null;
-    }
-
-    /** The question of isCurrentFor(), with an answer that can be handed on in the same transaction; null is no. */
-    public function currentConsentOf(string $personId): ?CurrentConsent
-    {
-        $published = $this->current('bn');
-        $required = fn (ConsentDocument $doc): bool => $doc->is_required;
-        if ($this->dueOf($personId, $published)->contains($required)) {
-            return null;
-        }
-
-        return CurrentConsent::found($personId, $published->filter($required)->map(fn (ConsentDocument $doc): int => $doc->version)->all());
+        return $this->dueFor($personId, 'bn')->filter(fn (ConsentDocument $doc): bool => $doc->is_required)->isEmpty();
     }
 
     /**
@@ -204,15 +191,7 @@ final class ConsentStatus
      */
     public function dueFor(string $personId, string $locale): Collection
     {
-        return $this->dueOf($personId, $this->current($locale));
-    }
-
-    /**
-     * @param  Collection<string, ConsentDocument>  $current  of current()
-     * @return Collection<string, ConsentDocument>
-     */
-    private function dueOf(string $personId, Collection $current): Collection
-    {
+        $current = $this->current($locale);
         if (! self::hasRequired($current)) {
             return $this->nothingPublished();
         }
