@@ -248,6 +248,16 @@ describe('the app of the doctor', function (): void {
         wp12a_c_app($this->doctorUser, 'GET', "{$this->notes}/{$this->noteId}/sound")->assertNotFound();
     });
 
+    it('is closed sixteen days after a start that nobody closed', function (int $days, int $status): void {
+        IntakeFixtures::put($this->booking, 'confirmed');
+        test()->clock->set($this->booking->refresh()->scheduled_start->addDays($days));
+        $doctor = wp12a_c_doctorApp($this->doctor);
+
+        foreach (["/bookings/{$this->booking->id}", $this->form, "{$this->notes}/{$this->noteId}/sound"] as $path) {
+            wp12a_c_app($doctor, 'GET', $path)->assertStatus($status);
+        }
+    })->with([[14, 200], [16, 404]]);
+
     it('is closed from the moment the doctor is suspended: the booking, the form and the recording', function (): void {
         IntakeFixtures::put($this->booking, 'confirmed');
         wp12a_c_app($this->doctorUser, 'GET', "/bookings/{$this->booking->id}")->assertOk();

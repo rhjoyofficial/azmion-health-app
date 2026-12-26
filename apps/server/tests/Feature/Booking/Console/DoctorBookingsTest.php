@@ -120,6 +120,22 @@ it('keeps one that is done for the days after it was closed, and then for nobody
     'nobody closed it' => [null, '2027-01-29 05:00:00', '2027-01-29 05:00:01'],
 ]);
 
+it('closes a consult nobody ever closed after the days of the rule, except while the call runs', function (string $status, bool $staysOpen): void {
+    OfficeFixtures::standInIntake();
+    $booking = wp12a_d_state($status, '2027-01-15 11:00');
+    $fileId = wp12a_d_voice($booking);
+    // Day 14 to the second, the second after it, day 16. The start is 05:00 UTC.
+    foreach (['2027-01-29 05:00:00' => true, '2027-01-29 05:00:01' => $staysOpen, '2027-01-31 05:00:00' => $staysOpen] as $at => $reads) {
+        $this->clock->set($at);
+        ($this->signIn)();
+        $link = app(FileStore::class)->link(StoredFile::query()->findOrFail($fileId), 'console.bookings.voice-notes.show');
+        expect(($this->ids)('?day=2027-01-15'))->toBe($reads ? [$booking->id] : [])
+            ->and(OfficeFixtures::visit("/console/bookings/{$booking->id}")->status())->toBe($reads ? 200 : 404)
+            ->and(OfficeFixtures::visit($link)->baseResponse->getStatusCode())->toBe($reads ? 200 : 404)
+            ->and(app(BookingAccess::class)->doctorMayRead($this->doctor->id, $booking))->toBe($reads);
+    }
+})->with([['confirmed', false], ['assigned', false], ['in_call', true]]);
+
 it('says in one sentence why a doctor who is not approved now sees nobody, and shows them again after the return', function (string $status): void {
     $booking = OfficeFixtures::confirmed($this->user, $this->person->id, $this->doctor->id, '2027-01-15 15:00');
     expect(($this->list)()['isApproved'])->toBeTrue()->and(($this->ids)())->toBe([$booking->id]);
