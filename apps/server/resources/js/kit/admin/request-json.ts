@@ -143,14 +143,18 @@ export async function requestJson<T>(
         detail?: unknown;
     };
     const message = [problem.detail, problem.message, problem.title].find(
-        (value): value is string => typeof value === 'string',
+        (value): value is string => typeof value === 'string' && value !== '',
     );
+    const code = typeof problem.code === 'string' ? problem.code : null;
+    // Laravel's own words for the end of a session are for programmers ("CSRF token mismatch."). Ours come with a code.
+    const isForPeople =
+        code !== null || (response.status !== 401 && response.status !== 419);
 
     return {
         ok: false,
         status: response.status,
         errors: firstMessages(problem.errors),
-        code: typeof problem.code === 'string' ? problem.code : null,
-        message: message ?? null,
+        code,
+        message: isForPeople ? (message ?? null) : null,
     };
 }

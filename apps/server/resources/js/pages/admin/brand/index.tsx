@@ -96,6 +96,9 @@ export default function BrandIndex({
     const [uploading, setUploading] = useState(false);
     const [cssVars, setCssVars] = useState<Record<string, string>>({});
     const [contrast, setContrast] = useState<ContrastPair[]>(savedContrast);
+    // `again`: "Try again" was pressed and its answer is not here yet.
+    const [preview, setPreview] = useState({ failed: false, again: false });
+    const [tries, setTries] = useState(0);
     const [confirming, setConfirming] = useState(false);
     const [busy, setBusy] = useState(false);
     const first = useRef(true);
@@ -133,6 +136,14 @@ export default function BrandIndex({
                 body: { nameEn, nameBn, colourTokens, logoFileId },
                 signal: controller.signal,
             }).then((result) => {
+                // A newer one is on its way: what became of this one says nothing.
+                if (controller.signal.aborted) {
+                    return;
+                }
+
+                // A name the server refuses is said at its field, and trying again would not help.
+                setPreview({ failed: !result.ok && nameValid, again: false });
+
                 if (!result.ok) {
                     return;
                 }
@@ -154,7 +165,15 @@ export default function BrandIndex({
             window.clearTimeout(timer);
             controller.abort();
         };
-    }, [nameEn, nameBn, tokensKey, logoFileId, actions.preview]);
+    }, [
+        nameEn,
+        nameBn,
+        nameValid,
+        tokensKey,
+        logoFileId,
+        actions.preview,
+        tries,
+    ]);
 
     const uploadLogo = async (file: File) => {
         setLogoError(undefined);
@@ -363,6 +382,25 @@ export default function BrandIndex({
                         n: format.number(brandVersion),
                     })}
                 >
+                    {preview.failed && badTokens.length === 0 ? (
+                        <Alert
+                            tone="warning"
+                            announce
+                            title={t('admin_brand.preview.failed')}
+                        >
+                            <Button
+                                variant="secondary"
+                                className="mt-2"
+                                loading={preview.again}
+                                onClick={() => {
+                                    setPreview({ failed: true, again: true });
+                                    setTries((count) => count + 1);
+                                }}
+                            >
+                                {t('common.actions.retry')}
+                            </Button>
+                        </Alert>
+                    ) : null}
                     <BrandPreview
                         name={nameEn || values.nameEn}
                         logoUrl={logo?.url ?? null}
