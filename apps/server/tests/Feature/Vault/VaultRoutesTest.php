@@ -86,7 +86,7 @@ function vaultRouteSignIn(string $route): array
     return match (true) {
         str_starts_with($uri, 'app/') => VAULT_WEB_PATIENT,
         str_starts_with($uri, 'console/') => VAULT_WEB_CONSOLE,
-        str_starts_with($uri, 'api/v1/doctor/') => $app('CheckAbilities', 'app:doctor'),
+        str_starts_with($uri, 'api/v1/doctor/') => [...$app('CheckAbilities', 'app:doctor'), 'consent-current'],
         str_starts_with($uri, 'api/v1/vault/') => [...$app('CheckForAnyAbility', 'app:patient,app:doctor'), 'consent-current'],
         default => [...$app('CheckForAnyAbility', 'app:patient'), 'consent-current'],
     };
