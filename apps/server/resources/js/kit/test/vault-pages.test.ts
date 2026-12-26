@@ -154,6 +154,8 @@ describe('fixture props of the vault pages', () => {
             /^\/(app|console)\/vault\/files\//,
             /^\/console\/shared-records(\/[\w-]+(\/items\/[\w-]+)?)?$/,
             /^\/app\/step-up$/,
+            // The way back of an adult with a family share (walk of 26 Dec, M3).
+            /^\/app\/family$/,
         ];
         expect(uploadOpened.pagesUrl).toBe(
             '/app/people/p1/vault/uploads/up1/pages',
