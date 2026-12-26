@@ -70,7 +70,8 @@ export function VaultFrame({
             }
         >
             <Head title={documentTitle} />
-            <div className="mx-auto flex w-full max-w-4xl min-w-0 flex-col gap-6">
+            {/* Where a line or a focus leads stands under the fixed page head, with the label above it. */}
+            <div className="mx-auto flex w-full max-w-4xl min-w-0 flex-col gap-6 [&_:is([id],[tabindex])]:scroll-mt-36">
                 {backUrl ? (
                     <Link
                         href={backUrl}

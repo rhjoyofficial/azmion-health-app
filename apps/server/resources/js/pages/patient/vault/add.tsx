@@ -689,7 +689,6 @@ export default function VaultAdd({
                                 errors={errors}
                                 fieldIds={paperFieldIds}
                                 focusKey={presses}
-                                className="scroll-mt-20"
                             />
                             <PaperFields
                                 values={values}

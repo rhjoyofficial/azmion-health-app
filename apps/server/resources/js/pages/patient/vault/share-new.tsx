@@ -171,7 +171,6 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
                         end: shareEndId(end),
                     }}
                     focusKey={presses}
-                    className="scroll-mt-20"
                 />
                 <AccountCard
                     title={t('vault_pages.share.papers')}
