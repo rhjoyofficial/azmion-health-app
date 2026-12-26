@@ -45,5 +45,5 @@ it('is one of the checks of the health page', function (): void {
 it('finds the server of this machine set that way', function (): void {
     $says = rescue(fn () => (new DatabaseLogCheck)->run() ?? 'content', fn (Throwable $e): string => $e->getMessage(), false);
 
-    expect($says)->toBe('content', 'The postgres container is older than its command in infra/local/compose.yaml: make it anew (docker compose up -d postgres). '.$says);
+    expect($says)->toBe('content', 'Make the postgres container anew from infra/local/compose.yaml, or run the statements beside DatabaseLogCheck in app/Core/README.md. '.$says);
 });
