@@ -18,6 +18,17 @@ final class VideoTopics
             ->map(fn (HealthVideoTopic $topic): array => ['id' => $topic->id, 'name' => self::name($topic)])->all());
     }
 
+    /**
+     * Every topic, for whoever looks for videos: those of a topic that was switched off are still there.
+     *
+     * @return list<array{id: string, name: array{bn: string, en: string}, isActive: bool}>
+     */
+    public static function all(): array
+    {
+        return array_values(HealthVideoTopic::query()->orderBy('sort')->orderBy('key')->get()
+            ->map(fn (HealthVideoTopic $topic): array => ['id' => $topic->id, 'name' => self::name($topic), 'isActive' => $topic->is_active])->all());
+    }
+
     /** @throws VideoProblem 422 `topic_off` */
     public static function assertActive(string $id): void
     {

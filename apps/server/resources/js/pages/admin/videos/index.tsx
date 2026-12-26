@@ -249,9 +249,13 @@ export default function VideoLibrary({
                         kind: 'select',
                         name: 'topic',
                         label: t('admin_videos.filter.topic'),
-                        options: topics.map(({ id, name }) => ({
+                        options: topics.map(({ id, name, isActive }) => ({
                             value: id,
-                            label: nameOf(name),
+                            label: isActive
+                                ? nameOf(name)
+                                : t('admin_videos.filter.topic_off', {
+                                      name: nameOf(name),
+                                  }),
                         })),
                     },
                 ]}

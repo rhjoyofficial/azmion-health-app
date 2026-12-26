@@ -80,7 +80,8 @@ export type VideoLibraryPageProps = {
         publisher: 'doctor' | 'company' | null;
         topic: string | null;
     };
-    topics: VideoTopicChoice[];
+    /** To look for videos: also those that were switched off. A new video chooses from `create.topics`. */
+    topics: (VideoTopicChoice & { isActive: boolean })[];
     /** Null: the reader may not upload company videos, or has too many that are not finished (then `unfinished` says so). */
     create: NewVideoForm | null;
     /** The company videos of the reader without a finished film, and how many there may be. Null: the reader may not upload any. */

@@ -71,7 +71,7 @@ final class LibraryPages
                 ];
             })->toArray(),
             'filters' => ['state' => $asked['state'] ?? null, 'publisher' => $asked['publisher'] ?? null, 'topic' => $asked['topic'] ?? null],
-            'topics' => VideoTopics::choices($asked['topic'] ?? null),
+            'topics' => VideoTopics::all(),
             'create' => $unfinished !== null && $unfinished['now'] < $unfinished['max'] ? $this->forms->newVideo(VideoSide::Company) : null,
             'unfinished' => $unfinished,
             'review' => $staff->can(VideoKeys::DECIDE) ? self::review() : null,
