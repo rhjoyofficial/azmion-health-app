@@ -18,6 +18,18 @@
 - A customer of the Bionic shop links the account and gets the shop's step. Nothing about health ever goes to the shop.
 - **No real taka moves in this package,** as in WP-13.
 
+## What can be changed without a rebuild (plain words)
+
+Joy's condition of 26 Dec 2026 is that this must scale and stay changeable. So this is how hard each change is:
+
+- **By a setting, at once, by an admin** (some need a second person, 9): what a token is worth, how many tokens a taka earns, the largest part of a bill that tokens may pay, how long tokens live, the reward for an invite and how many of them, the upper bounds for the shop, when finance sees a doctor in red (`perks.doctor_signal`). And five switches that each stop one thing: the perks of the shop, loyalty, coupons, invites, paying with tokens
+- **By a row of data, on a page of the office:** a coupon, a loyalty step, a shop tier, a kind of customer, a rule for earning (also for one doctor or one speciality)
+- **By one class and a small migration, some days:** another source of tokens, another shop beside Bionic
+- **Hard on purpose, with a programmer, a migration and a new run of the model:** a new KIND of discount. It needs its own column on the basket, its own account and its own lines in every way back. If it were easy, a discount could be given and never taken back rightly
+- **Said honestly:** a second country is a rewrite, not a setting (tokens are counted in whole taka, months in the time of Dhaka); we would set up a separate installation for it. The same holds for a second company: there is one token book
+
+What has to be done when we grow stands in the table "When we grow" at the end.
+
 ### Not in WP-14, and who builds it
 
 | What | Who |
@@ -138,6 +150,7 @@ The other hot row is the `T2000` balance of one login: only that person waits fo
 2. **Put aside** when an attempt starts: the coupon use is a row in `coupon_redemptions`, tokens are rows in NEW `token_holds`, first to end first. No entry in any book until the bank confirms (C-22). Let go together with the wallet part. Tokens put aside in time may be spent after their last day; the job does not end a lot that is put aside. **Late money takes coupon and tokens again under the rules of today, or nothing and all goes back** (S6, `basket_changed`). The step (loyalty or shop) stays as the basket has it.
    - A lot shrinks only through a hold. The number of tokens for one taka is written on the basket when they are put aside, so a new token value never touches a payment that is under way.
    - `StartPayment` does it in its first step, `LetGoOfBasket` and `SettlePayment` do the rest; no new way in or out of a basket.
+   - **A switch for coupons, NEW `coupons.enabled`** (yes or no, default yes). "No": the field for a code is gone from the price step, and the one class that reads a code (8) answers "codes are paused", in the quote, the payment and the API. **It stops only the taking, never the giving back:** a use that was put aside before is settled or let go as always, and a code comes back when everything came back (5). Late money whose code can no longer be taken all goes back, as above. The switch stands in our code and not in the guards of the database, because the guards also watch over what still has to be settled.
 3. **Two books that agree.** `tokens = taka x number of tokens of that basket`, always. Example: fee 500, our share 20 percent, tier 50, coupon 50, tokens 20 (2,400), wallet 30, card 350:
    - P2: debit 1100 350, 2220 30, 5100 50, 5105 50, 5130 20; credit 4110 500. Token book: T2000 2,400 to T3000. P3 unchanged (400)
    - half back (price 380): debit 2100 200, 4110 50; credit 2210 190, 5130 10, 5105 25, 5100 25; 1,200 tokens as a new lot
@@ -170,6 +183,7 @@ The other hot row is the `T2000` balance of one login: only that person waits fo
    - `PayInvitesJob(month)` runs at 03:00 Dhaka **every day from the 1st to the 7th**; when the server was off on the first, the next day does it. Each friend is asked once a month (`asked_month`), so a complaint that closes on the 3rd does not pay on the 4th.
    - It looks at every friend for whom nobody was paid yet, not only at those of last month, one transaction per inviter, oldest friend first. **It asks again on that day:** what the basket keeps now, and `EarningHolds::of`. An open complaint, or money that went back: the friend waits, and a later consult can still count.
    - A friend above the ten, or a second one on the same phone, is passed over (`passed_over_at`) and not paid later.
+   - **A switch for invites, NEW `invite.enabled`** (yes or no, default yes). "No": the field at the sign-up and the page with the own code are gone, and no new friend is taken (`RedeemInvite` answers "invites are paused"). **Friends who typed a code before still count, and their inviters are still paid on the first of the month:** a promise stands. Who wants to stop that too sets `invite.reward_tokens` to 0, with the second person that this key needs.
    - A code may be given until the login has its first basket, never from somebody whom you invited yourself. A wrong code never stops the sign-up.
    - `invite.reward_tokens_new_user` (0 today): above 0 the friend gets it on the same day, in the same entry.
    - **The phone rule works only in the app.** The hash comes from the header `X-Device-Id` (`app/Modules/Foundation/SignIn/DeviceInfo.php` on origin/wp/11-r4-join, in `fromRequest`; its own comment says "never a proof"). The website never sends it: the server reads it, and `resources/js` does not contain that name, so on the website the rule catches nobody. Question 1 is about coupons only; the invite reward stays at one per phone in `fraud.rewards_per_device_days`, also when the two friends have two inviters; the second one is simply not paid, without a fraud mark.
@@ -181,7 +195,7 @@ The other hot row is the `T2000` balance of one login: only that person waits fo
    - The page shows before saving what the coupon costs us on a consult of 500 taka together with the best tier and the largest share in tokens, in red when it is more than our share.
    - **It also shows the most it can cost: uses x sum.** Every coupon has a number of uses, a percent coupon a largest sum. Above `money.two_person_threshold_taka` (2,000) it stays off until a second person agreed (T10). The sum of 30 days counts, so ten coupons of 2,000 do not slip through. More uses later: asked again. Other terms: a new coupon.
    - **Never at oneself:** no coupon and no tokens when the doctor of the consult is the payer, the patient, or on their side. Own login and own number: the database. Family: the Action (`PersonAccess`). For "a doctor now" nobody knows the doctor yet when the patient pays; there WP-12b never offers the patient to a doctor who is on their side (Interfaces).
-   - **What finance sees at a withdrawal:** of this doctor's consults of 30 days, how many were paid by our discounts for half or more, the sum of those discounts, and by how many different payers. In red from 5 such consults and a fifth of all. A signal, not a verdict: it stops nothing by itself.
+   - **What finance sees at a withdrawal:** of this doctor's consults of 30 days, how many were paid by our discounts for half or more, the sum of those discounts, and by how many different payers. In red from 5 such consults and a fifth of all. A signal, not a verdict: it stops nothing by itself. The four numbers are one setting, NEW `perks.doctor_signal` (which part of the price our discounts must reach: half; from how many consults: 5; from which part of all: a fifth; over how many days: 30), because they are a guess and will be corrected when real doctors are seen.
    - An earn rule may name a doctor or a speciality (the owner asked for it, CR-09). The patient never reads its name.
 9. **No tokens by hand, neither up nor down.** An apology is money into the wallet (plan-WP-13 decision 30), with its reason and its two people. So nobody in the office can make tokens.
    - **Two people** (`TwoPeople` of plan-WP-13 decision 44, compared by login and by number) for: the token value in both directions, the invite rewards, the ceiling `tokens.max_earn_bp`, coupons above `money.two_person_threshold_taka` in 30 days, every step or shop tier that goes on or gives more. The threshold itself: plan-WP-13, 47.
@@ -337,13 +351,22 @@ Every id has `whereUuid`; every list a cursor. The office pages cannot be opened
   - `Jobs/{CountPerksJob,FillCreditsJob,PayInvitesJob,EndLotsJob,RecountLoyaltyJob}.php`; `Http/*`, `Policies/*`, `routes/{web,admin,api,integrations}.php`, `DataRights/PerksSection.php`, `README.md` MODIFIED
 - `app/Modules/Payments/`: `Contracts/Discounts.php` (`quote`, `putAside`, `letGo`, `spend`, `giveBack`) with an empty default, bound by Perks, so Payments never names Perks. MODIFIED: `Support/{PriceLines,Postings,RefundParts}.php`, `Actions/Checkout/{QuoteCheckout,StartPayment,SettlePayment,LetGoOfBasket}.php`, `Actions/Refunds/{SettleBookingDebts,RefundByHand}.php`, `Support/{PassMoneyDesk,TwoPeople}.php`, `Jobs/{SweepMoneyJob,NightlyCompareJob}.php`, `Contracts/EarningSignals.php` NEW (empty default) and the withdrawal page of finance, which shows it
 - `app/Modules/Accounts/`: `Contracts/InviteDoor.php` with an empty default; MODIFIED `Actions/RegisterPatient.php`, `Http/Requests/SignUpDetailsRequest.php`, `Http/Controllers/Web/SignUpController.php`
+- `app/Core/Settings/Checks/DoctorSignalNumbers.php` (exactly the four keys, each inside its limits)
 - `app/Core/Settings/`: the list of keys that need a second person (built by 13a) MODIFIED: four keys more
 - `database/sample/CatalogueSample.php` MODIFIED (only Silver on; each step and tier that is on gets its `step_terms` row from two sample people)
 - `app/Core/Http/RateLimits.php` and its shape MODIFIED (`coupon_check`, a count of wrong codes beside `hitPhone`)
 - `resources/js/kit/money/{discount-lines,token-slider,code-field}.tsx`; `pages/patient/payments/pay.tsx` MODIFIED; `pages/patient/auth/sign-up-details.tsx` MODIFIED; `pages/admin/perks/*.tsx`; words `lang/json/{perks,perks_admin,perks_errors}/{bn,en}.json`
-- MODIFIED shared lists: settings (eight new), person-data map (`bionic_links`, `coupon_redemptions`, `invite_codes`, `loyalty_status`, the new tables), notices, `routes/console.php`, menus, architecture rows, `database/sample/PerksSample.php`
+- MODIFIED shared lists: settings (eleven new), person-data map (`bionic_links`, `coupon_redemptions`, `invite_codes`, `loyalty_status`, the new tables), notices, `routes/console.php`, menus, architecture rows, `database/sample/PerksSample.php`
 
-**New settings:** `tokens.returned_min_days` 30, `tokens.max_earn_bp` 1000, `invite.max_rewards` 10, `invite.reward_window_days` 90, `shop.max_order_taka` 20000, `shop.max_day_tokens` 24000, `coupons.one_per_phone` off (question 1), `rate_limits.coupon_check`.
+**New settings:** `tokens.returned_min_days` 30, `tokens.max_earn_bp` 1000, `invite.max_rewards` 10, `invite.reward_window_days` 90, `shop.max_order_taka` 20000, `shop.max_day_tokens` 24000, `coupons.one_per_phone` off (question 1), `rate_limits.coupon_check`, `coupons.enabled` yes, `invite.enabled` yes, `perks.doctor_signal`.
+
+The last three in full. All are global, `settings.edit`, count at once, are sensitive and ask for the PIN (class money), like `perks.enabled`; the default is what this plan does without them. No second person: they give nobody anything.
+
+| Key | Type, default, limits | Name and sentence on the settings page, English | The same, Bangla |
+|---|---|---|---|
+| `coupons.enabled` | bool, yes | "Coupons": "When off, no new coupon code is accepted. Discounts already given are still settled and given back." | "কুপন": "বন্ধ থাকলে নতুন কোনো কুপন কোড নেওয়া হয় না। আগে দেওয়া ছাড়ের হিসাব ও ফেরত চলতে থাকে।" |
+| `invite.enabled` | bool, yes | "Invites": "When off, no new invite code is accepted. Rewards for friends who joined before are still paid." | "আমন্ত্রণ": "বন্ধ থাকলে নতুন কোনো আমন্ত্রণ কোড নেওয়া হয় না। আগে যোগ দেওয়া বন্ধুদের পুরস্কার দেওয়া হয়।" |
+| `perks.doctor_signal` | json: `share_bp` 5000 (1000 to 10000), `consults` 5 (1 to 100), `all_bp` 2000 (100 to 10000), `days` 30 (7 to 90) | "Warning about discounts of one doctor": "When finance sees a doctor in red because many consults were paid mostly by our discounts." | "এক ডাক্তারের ছাড় নিয়ে সতর্কতা": "অনেক কনসাল্ট বেশির ভাগ আমাদের ছাড়ে পরিশোধ হলে কখন ফাইন্যান্স ডাক্তারকে লাল রঙে দেখে।" |
 
 **Notices** (keys for `NoticeRules` of plan-WP-15), all in the app only: `perks.tokens_arrived` (account; "tokens have arrived", no consult named), `perks.shop_order_returned` (account), `perks.link_ended` (account). None is an offer: no invite code and no coupon is ever sent by us. Who builds such a sending asks `ConsentStatus::allows('offers')`.
 
@@ -368,7 +391,7 @@ Every id has `whereUuid`; every list a cursor. The office pages cannot be opened
 | Group | Builds | Files it owns | Test database |
 |---|---|---|---|
 | A `price-step` | quote, pay step, code field, tokens | `Http` for patients, `pages/patient/payments/pay.tsx`, `kit/money/{discount-lines,token-slider,code-field}` | `dorodi_test_wp14a_a` |
-| B `coupon-office` | coupons and tiers with their cost, the two kinds on the approvals page | `Actions/{SaveCoupon,SaveTier,SaveLoyaltyTier}`, `pages/admin/perks/{coupons,tiers,loyalty}`, `DoctorSignal` | `dorodi_test_wp14a_b` |
+| B `coupon-office` | coupons and tiers with their cost, the two kinds on the approvals page, the signal with its setting | `Actions/{SaveCoupon,SaveTier,SaveLoyaltyTier}`, `pages/admin/perks/{coupons,tiers,loyalty}`, `DoctorSignal` | `dorodi_test_wp14a_b` |
 | C `rights-sample-a` (after A, B) | data rights, sample, nightly sums | `DataRights`, `PerksSample`, the lines in `NightlyCompareJob` | `dorodi_test_wp14a_c` |
 
 **3.** Stitching, verify, pull request (lead): pay with each discount and with all; fail and pay again; late; half back; all back; free consult; dearer and cheaper doctor.
@@ -406,6 +429,8 @@ Every id has `whereUuid`; every list a cursor. The office pages cannot be opened
 | Invites: the first of a month, a second run, the first run on the 3rd, money that went back since, an open complaint that closes on the 3rd, the line without a day, the sentence at the sign-up | `PHP tests/Feature/Perks/PayInvitesTest.php` |
 | Limiter: ten right codes behind one address pass, the eleventh wrong one of a login does not, in quote, payment, sign-up and API | `PHP tests/Feature/Perks/CouponGuessTest.php` |
 | Each query uses its index | `PHP tests/Feature/Perks/PerksIndexTest.php` |
+| Switches: `coupons.enabled` off, then `invite.enabled` off: no new code is taken in quote, payment, sign-up and API; a basket at the bank with a code is settled, one that failed lets go, a cancel gives tokens, code and money back; a friend of before is counted and the inviter is paid; on again | `PHP tests/Feature/Perks/SwitchesTest.php` |
+| The signal follows `perks.doctor_signal`: the same doctor is red with 5 and not with 6; a fifth key, a missing one and 0 days are refused | `PHP tests/Feature/Perks/DoctorSignalTest.php` |
 | No token source may name a review, a cancel or a no-show | `PHP tests/Architecture` |
 | Types, static checks, style | `npm run types:check`; `vendor/bin/phpstan analyse`; `vendor/bin/pint --test` |
 | Pages in each state, phone width, Bangla | `npx vp test run --project browser resources/js/pages/patient/payments resources/js/pages/admin/perks` |
@@ -415,7 +440,7 @@ Every id has `whereUuid`; every list a cursor. The office pages cannot be opened
 
 ## Rollback
 
-- **The first step is a switch:** `perks.enabled` and `loyalty.enabled` off, `tokens.max_redeem_bp` 0. The price step shows no discount; what was put aside is still settled or let go; what must come back still comes back.
+- **The first step is a switch:** `perks.enabled`, `loyalty.enabled`, `coupons.enabled` and `invite.enabled` off, `tokens.max_redeem_bp` 0. Each one also works alone, so a trouble with coupons does not stop the loyalty steps. The price step shows no discount; what was put aside is still settled or let go; what must come back still comes back.
 - **The code may go back only when no paid discount is still open.** The code of WP-13 would settle a basket with tokens without spending the holds (the database refuses that), and it would give a wrong sum back: price 500, discounts 120, paid 380, late cancel: 190 are due, the old rule gives 130 and no tokens.
   - One query counts (a) baskets at the bank with a discount and (b) paid baskets with a discount whose consult is not over, not final or still has money on its way.
   - Refunds by hand for a basket with a discount wait until the new code is back, also when the query says 0: the old code knows no discounts.
@@ -465,7 +490,7 @@ I am not an accountant or a lawyer; nothing here was looked up.
 
 ## Spec changes this plan carries
 
-CR-14-01 discounts are put aside with the attempt. CR-14-02 `perk_returns`; tokens and code come back at the decision. CR-14-03 tokens, loyalty and invites count when the money is final. CR-14-04 no progress, no clock, no message about ending. CR-14-05 the inviter sees numbers, once a month. CR-14-06 no tokens by hand; spec/05 l.352 is about the wallet only. CR-14-07 purchase feed, own key, upper bounds, orders that come back. CR-14-08 the shop tier stands on the basket; coupon terms frozen. CR-14-09 eight settings, one of them the limiter. CR-14-10 what the person-data map says about four tables. CR-14-11 two people for the token value, the invite rewards, the earning ceiling, coupons above the limit in 30 days, and every step that goes on.
+CR-14-01 discounts are put aside with the attempt. CR-14-02 `perk_returns`; tokens and code come back at the decision. CR-14-03 tokens, loyalty and invites count when the money is final. CR-14-04 no progress, no clock, no message about ending. CR-14-05 the inviter sees numbers, once a month. CR-14-06 no tokens by hand; spec/05 l.352 is about the wallet only. CR-14-07 purchase feed, own key, upper bounds, orders that come back. CR-14-08 the shop tier stands on the basket; coupon terms frozen. CR-14-09 eleven settings, one of them the limiter. CR-14-10 what the person-data map says about four tables. CR-14-11 two people for the token value, the invite rewards, the earning ceiling, coupons above the limit in 30 days, and every step that goes on. CR-14-12 coupons and invites have a switch each; off never stops giving back.
 
 **New acceptance lines in requirements.md** (after Joy's yes):
 
@@ -533,7 +558,7 @@ Three. Each has an answer we use if you say "default".
 - `money_approvals` and the second person for settings are not built, and the scratch SQL of plan-WP-13 does not have them. The trial used a stand-in with the columns and words of plan-WP-13 l.164 and l.412, and a column `payload` that l.164 does not name (`p14/standin.sql`).
 - **R5 and R6 were not tried by anybody**, R14 only by the reviewer, with a plain change of `refunded_taka`. **The Actions do not exist:** every race is SQL, also the order of the rows in R10. That the jobs repeat after a deadlock is a rule, not a trial.
 - In the trial the consult, the link to the shop and the month of a credit were written past their own guards; only our guards read them.
-- That one signal (5 consults and a fifth) finds the right doctors: a guess.
+- That one signal (5 consults and a fifth) finds the right doctors: a guess. That is why its numbers are a setting (8).
 - Q13 to Q16 and the nightly fill job were not measured, nor that an error in the credit leaves the end of a consult alone (savepoint). Who cancelled decides about the 30 days in the code and in the model, not in the database.
 - The measured times come from this PC while other work ran, on made-up rows. They show the shape, not the speed of the server.
 - Nothing was asked at the Bionic shop. Nothing about tax or law was looked up.
@@ -607,3 +632,18 @@ Three. Each has an answer we use if you say "default".
 | L11 | the sample switches all steps on | only Silver; the first real step by two people | 9, Files, Gate |
 | L12 | two indexes | the one of WP-16 | Q15 |
 | L13 | refund by hand with the old code | waits for the new code | Rollback |
+
+**Also folded in, 26 Dec 2026, from the reading for "scaleable and changeable":** the switches `coupons.enabled` (2) and `invite.enabled` (7), the numbers of the signal as a setting (8). No answer of Joy changed.
+
+## When we grow
+
+The numbers are estimates or come from made-up rows on this PC (see "Not proven"). "A day" means paid consults a day; we start at about 100.
+
+| What | Sign that it is time | About when | What to do |
+|---|---|---|---|
+| One very popular code: its uses are counted while its row is locked | the start of a payment with this code waits longer than half a second | 100,000 uses of one code, or some 40 starts in one second | a counter on the coupon row, kept by the same guard |
+| `PayInvitesJob` looks at every friend for whom nobody was paid yet, on seven days of each month | the run takes longer than ten minutes | 100,000 invited people | begin with the friends who have a counted consult (`perk_credits`), not with all friends |
+| `FillCreditsJob` looks at the consults of 60 days every night | the run takes longer than ten minutes | 5,000 a day | 14 days in place of 60, and all 60 once a month |
+| `EndLotsJob`, 500 at a time | tokens stand on the page a day after their last day | 200,000 open lots that end in the same week | several runs a night; the index is there |
+| `perk_credits`, `coupon_redemptions`, `token_lots` | one of them has more than a hundred million rows | far away | split by year; until then nothing |
+| The person who looks at shop orders above the bound | orders wait longer than a day | when the shop grows | raise `shop.max_order_taka` and `shop.max_day_tokens`, after a look at what was refused |
