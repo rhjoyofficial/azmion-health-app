@@ -11,11 +11,11 @@ One line for each finding of the independent review. Findings 1 (a title in the 
 
 | Finding | What stands now | Where | Test |
 |---|---|---|---|
-| 2a, open uploads | one login has at most `vault.max_open_uploads` (10) open in the vault of one person; one more is a 409 `too_many_open_uploads` that says finish or discard one. Counted under the person lock for each login alone (lead, 26 Dec 2026), so a caregiver never blocks the owner; one whose day is over does not count | `Actions/Uploads/OpenUpload.php` | `UploadCeilingsTest`, `UploadCeilingRaceTest` (both isolation levels) |
+| 2a, open uploads | one login has at most `vault.max_open_uploads` (10) open in the vault of one person; one more ends the one that has been quiet for 15 minutes or longer, or is a 409 `too_many_open_uploads` (N2 below). Counted under the person lock for each login alone (lead, 26 Dec 2026), so a caregiver never blocks the owner; one whose day is over does not count | `Actions/Uploads/OpenUpload.php` | `UploadCeilingsTest`, `UploadCeilingRaceTest` (both isolation levels) |
 | 2b, stored bytes | a vault of `vault.max_stored_mb` (2048) opens no new upload: 409 `vault_full`. Papers stay readable and deletable, and an open upload may be finished, so a vault can end above the number by what was open | the same; index `files_vault_owner_size_index`, migration `2026_12_23_018001` | the same, `Index/CeilingIndexTest` |
 | 3, read behind a save | the app's save and edit answer with the whole paper, so they write one row in `access_logs` for everybody but the person, like opening it | `Http/Controllers/Api/VaultItemsController.php` | `AppSaveReadLogTest` |
 | 4, repeated answers | every repeated answer of `Idempotency` carries `Cache-Control: no-store` | `app/Core/Http/Middleware/Idempotency.php` | `IdempotencyNoStoreTest`, `AppSaveReadLogTest` |
-| 5, hidden colours | a page of the vault is laid on white before it is stored (`ImageLimits::$onWhite`); pictures of other areas keep their transparency. A PNG with a colour key is redrawn at its own size before it is made smaller, for every area: GD forgot the key and showed the hidden colour. A key GD cannot compare whole (16 bit, or above the bit depth) is refused as unreadable | `app/Core/Files/ImageReencoder.php`, `Actions/Uploads/StoreUploadPage.php` | `PageOnWhiteTest`, `ImageReencoderOnWhiteTest`, `ImageReencoderColourKeyTest` |
+| 5, hidden colours | a page of the vault is laid on white before it is stored (`ImageLimits::$onWhite`); so are the papers and photo of a doctor and the identity photo of a number move (N4 below); the logo and the pictures of the website keep their transparency. A PNG with a colour key is redrawn at its own size before it is made smaller, for every area: GD forgot the key and showed the hidden colour. A key GD cannot compare whole (16 bit, or above the bit depth) is refused as unreadable | `app/Core/Files/ImageReencoder.php`, `Actions/Uploads/StoreUploadPage.php` | `PageOnWhiteTest`, `ImageReencoderOnWhiteTest`, `ImageReencoderColourKeyTest` |
 | 6, file of another person | a file whose owner is not the person of the item is a 404, with an error line that holds the two ids | `Support/ItemPages.php` | `FileOwnerTest` |
 
 The count of finding 2a needs no new index: for one person with 2,000 uploads among 101,800 the planner joins the indexes that
@@ -33,6 +33,19 @@ Aggregate (actual rows=1.00 loops=1)
         Heap Fetches: 0
 Execution Time: 0.648 ms
 ```
+
+### The second look (26 Dec 2026)
+
+The reviewer read 28af58ed again: findings 1 to 6 are closed, nothing HIGH or MEDIUM is open. Four LOW ones, decided by the lead:
+
+| Finding | What stands now | Where | Test |
+|---|---|---|---|
+| N1, one login can pass 2 GB | **accepted, no code.** Somebody fills the vault of a child, removes the child and adds the next one. It needs a real family that is signed in, the hourly limits allow about 14 GB a day at most (by arithmetic, not tried), and the alarm on free storage, which is on the list of the server package, sees it | | |
+| N2, ten uploads that broke off | at the ceiling the upload of this login in this vault that has been quiet the longest is ended and makes room, one for one, when nothing (opening, page, original) has arrived for it for 15 minutes. The audit row says why, its files go after the commit. When something arrived for all of them just now, it is a 409 whose words ask to try again in a few minutes | `Actions/Uploads/OpenUpload.php`, `AbandonUpload.php` | `UploadQuietTest`, `UploadQuietRaceTest` (both isolation levels), `UploadCeilingsTest` |
+| N3, "hidden" told from "deleted" | a page sent again for an upload that has ended is always a 409 `upload_closed`; while the upload is open a second try is still a 200. `AddOriginalPdf` had this order already | `Actions/Uploads/AddUploadPage.php` | `UploadClosedAnswerTest`, `OrphanPageFileTest` |
+| N4, hidden colours outside the vault | the papers and the photo of a doctor and the identity photo of a number move are laid on white. The logo and the pictures of the website are not: staff choose them, and see-through is wanted there. Pictures stored before this change stay as they are | `UploadCredential.php`, `DoctorPhotoFiles.php`, `StartSupportNumberMove.php` | `PicturesOnWhiteTest` |
+
+When the office makes `vault.max_open_uploads` smaller, a login above the new number goes on with one ended for one opened, so its count does not grow and falls as uploads finish or their day ends.
 
 ## Step 0: baselines
 
