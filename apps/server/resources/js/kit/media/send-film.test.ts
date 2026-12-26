@@ -1,5 +1,6 @@
 // The way of a film to the server (plan-WP-23 decision 1): a stand-in server that behaves like FilmUploadController, with the
 // breaks of a real line. The field that draws it is film-upload.test.tsx.
+import { router } from '@inertiajs/react';
 import { fireEvent } from '@testing-library/react';
 import {
     afterEach,
@@ -241,6 +242,16 @@ describe('sendFilm', () => {
             'POST complete',
         ]);
     });
+
+    it.each([401, 419, 'sign-in'] as const)(
+        'a piece that is answered with %s makes the browser forget the earlier pages',
+        async (answer) => {
+            vi.mocked(router.clearHistory).mockClear();
+            server.next('PUT 2', answer);
+            await send(filmFile('a', 2500));
+            expect(router.clearHistory).toHaveBeenCalled();
+        },
+    );
 
     it('is whole when another tab has finished it', async () => {
         server.next('PUT 2', 'video_state_changed');
