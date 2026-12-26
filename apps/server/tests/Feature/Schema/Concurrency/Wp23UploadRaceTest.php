@@ -96,6 +96,7 @@ beforeEach(function (): void {
     $this->piece = fn (int $number, ?string $bytes = null, string $by = 'staff'): mixed => app(TakePiece::class)
         ->handle(User::query()->findOrFail($this->ids[$by]), $this->ids['video'], 'changeCompany', $number, hash('sha256', $bytes ?? uploadRaceBytes($number)), uploadRaceStream($bytes ?? uploadRaceBytes($number)));
     $this->complete = fn (): mixed => app(CompleteUpload::class)->handle(User::query()->findOrFail($this->ids['staff']), $this->ids['video'], 'changeCompany');
+    $this->stop = fn (int $known): mixed => app(StopUpload::class)->handle(User::query()->findOrFail($this->ids['staff']), $this->ids['video'], 'changeCompany', $known);
     // As "another film" does it: the video is locked, then the upload ends.
     $this->end = fn (): mixed => DB::transaction(function (): void {
         DB::update('UPDATE health_videos SET updated_at = updated_at WHERE id = ?', [$this->ids['video']]);
@@ -194,19 +195,19 @@ it('keeps no file of a piece whose upload ended meanwhile', function (string $is
         DB::update("UPDATE health_video_uploads SET expires_at = now() - interval '1 second' WHERE video_id = ?", [$this->ids['video']]);
         app()->call([new EndOldUploadsJob, 'handle']);
     };
-    expect(VideoFixtures::refusal(fn () => ($this->during)(StoredFile::class, 'created', $second, fn () => ($this->piece)(2))))->toBe('upload_ended')
+    expect(VideoFixtures::refusal(fn () => ($this->during)(StoredFile::class, 'created', $second, fn () => ($this->piece)(2))))->toBe($how === 'another film' ? 'upload_stopped' : 'upload_ended')
         ->and(($this->live)())->toBe($how === 'another film' ? 1 : 0);
 })->with('isolation levels')->with(['another film', 'the clean-up']);
 
 it('hands a film over or stops it, never both, when both come at one moment', function (string $isolation, string $first): void {
     ($this->connect)($isolation);
     $upload = ($this->begun)(1, 2, 3);
-    $stop = fn (): mixed => app(StopUpload::class)->handle(User::query()->findOrFail($this->ids['staff']), $this->ids['video'], 'changeCompany');
+    $stop = fn (): mixed => ($this->stop)(UPLOAD_RACE_FILM);
     // Whoever comes in between is done first; the other one finds it so.
     $refusal = VideoFixtures::refusal(fn () => ($this->during)(HealthVideo::class, 'retrieved',
         $first === 'stopped' ? $stop : $this->complete, $first === 'stopped' ? $this->complete : $stop));
 
-    expect($refusal)->toBe($first === 'stopped' ? 'upload_ended' : 'video_state_changed')
+    expect($refusal)->toBe($first === 'stopped' ? 'upload_stopped' : 'video_state_changed')
         ->and(DB::connection('wp23_second')->table('health_video_uploads')->where('id', $upload)->value('status'))->toBe($first === 'stopped' ? 'ended' : 'complete')
         ->and(($this->rows)('health_video_runs'))->toBe($first === 'stopped' ? 0 : 1);
 })->with('isolation levels')->with(['stopped', 'whole']);
@@ -242,7 +243,7 @@ it('makes one run when two tabs say that the film is whole', function (string $i
 it('makes no run for a film that was given up a moment before', function (string $isolation): void {
     ($this->connect)($isolation);
     ($this->begun)(1, 2, 3);
-    expect(VideoFixtures::refusal(fn () => ($this->during)(HealthVideo::class, 'retrieved', $this->end, $this->complete)))->toBe('upload_ended')
+    expect(VideoFixtures::refusal(fn () => ($this->during)(HealthVideo::class, 'retrieved', $this->end, $this->complete)))->toBe('upload_stopped')
         ->and(($this->rows)('health_video_runs'))->toBe(0)
         ->and(DB::connection('wp23_second')->table('health_videos')->where('id', $this->ids['video'])->value('status'))->toBe('draft');
 })->with('isolation levels');

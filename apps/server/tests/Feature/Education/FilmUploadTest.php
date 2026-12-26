@@ -85,6 +85,12 @@ function filmUploadComplete(HealthVideo $video): TestResponse
     return VideoFixtures::send('POST', filmUploadUrl($video, '/complete'));
 }
 
+/** "Cancel", with what the page believes has arrived. */
+function filmUploadStop(HealthVideo $video, int $known): TestResponse
+{
+    return VideoFixtures::send('DELETE', filmUploadUrl($video), ['arrived_bytes' => $known]);
+}
+
 /** An open upload of the film of these tests, with these pieces really stored. */
 function filmUploadWith(HealthVideo $video, int ...$numbers): HealthVideoUpload
 {
@@ -482,8 +488,9 @@ it('takes no piece after the time, and none for an upload that ended', function 
 });
 
 it('answers without an upload', function (): void {
-    filmUploadExpect(filmUploadPut($this->video, 1, 'x'), 409, 'upload_ended');
-    filmUploadExpect(filmUploadComplete($this->video), 409, 'upload_ended');
+    // Whoever sends without one was sending before it was thrown away.
+    filmUploadExpect(filmUploadPut($this->video, 1, 'x'), 409, 'upload_stopped');
+    filmUploadExpect(filmUploadComplete($this->video), 409, 'upload_stopped');
     VideoFixtures::send('GET', filmUploadUrl($this->video))->assertNotFound();
 });
 
@@ -659,23 +666,23 @@ it('throws a film away that is stopped by hand, so that another one is taken at 
     $second = VideoFixtures::withoutFilm($this->doctor);
     filmUploadExpect(filmUploadOpen($second), 409, 'upload_running');
 
-    VideoFixtures::send('DELETE', filmUploadUrl($this->video))->assertNoContent();
+    filmUploadStop($this->video, count($there) * UPLOAD_PIECE)->assertNoContent();
     // The answer got lost, and the page asks again.
-    VideoFixtures::send('DELETE', filmUploadUrl($this->video))->assertNoContent();
-    expect($upload->refresh()->status)->toBe('ended')->and($this->video->refresh()->status)->toBe('draft');
+    filmUploadStop($this->video, count($there) * UPLOAD_PIECE)->assertNoContent();
+    expect($upload->fresh()?->status)->toBe($there === [] ? null : 'ended')->and($this->video->refresh()->status)->toBe('draft');
     VideoFixtures::send('GET', filmUploadUrl($this->video))->assertNotFound();
-    filmUploadExpect(filmUploadPut($this->video, 3, filmUploadPart(filmUploadBytes(), 3)), 409, 'upload_ended');
+    // The other tab, which was sending it, reads why; its time is not over.
+    filmUploadExpect(filmUploadPut($this->video, 3, filmUploadPart(filmUploadBytes(), 3)), 409, 'upload_stopped');
+    filmUploadExpect(filmUploadComplete($this->video), 409, 'upload_stopped');
 
     filmUploadOpen($where === 'here' ? $this->video : $second, 999)->assertCreated()->assertJsonPath('arrived', []);
-    // The number of a month counts it as before.
-    expect(HealthVideoUpload::query()->where('user_id', $this->login->id)->count())->toBe(2);
-})->with([['here'], ['here', 1, 2], ['another video', 1]]);
+})->with([['here'], ['here', 1, 2], ['another video', 1], ['another video']]);
 
 it('stops no film that is whole', function (): void {
     $upload = filmUploadWith($this->video, 1, 2, 3);
     filmUploadComplete($this->video)->assertNoContent();
 
-    filmUploadExpect(VideoFixtures::send('DELETE', filmUploadUrl($this->video)), 409, 'video_state_changed');
+    filmUploadExpect(filmUploadStop($this->video, UPLOAD_SIZE), 409, 'video_state_changed');
     expect($upload->refresh()->status)->toBe('complete')->and($this->video->refresh()->status)->toBe('processing');
 });
 
@@ -684,11 +691,15 @@ it('lets a company film be stopped only by the person whose upload it is', funct
     $video = HealthVideo::query()->findOrFail($upload->video_id);
     $owner = $upload->user_id;
     VideoFixtures::onAdmin('CE');
-    filmUploadExpect(VideoFixtures::send('DELETE', filmUploadUrl($video)), 409, 'upload_of_somebody_else');
+    foreach ([0, UPLOAD_PIECE] as $known) {
+        $answer = filmUploadStop($video, $known);
+        filmUploadExpect($answer, 409, 'upload_of_somebody_else');
+        expect($answer->json('arrivedBytes'))->toBeNull();
+    }
     expect($upload->refresh()->only(['status', 'user_id']))->toBe(['status' => 'open', 'user_id' => $owner]);
 
     filmUploadOpen($video, more: ['promises' => array_fill_keys(VideoPromises::KEYS, true), 'wording_version' => VideoPromises::VERSION])->assertOk();
-    VideoFixtures::send('DELETE', filmUploadUrl($video))->assertNoContent();
+    filmUploadStop($video, UPLOAD_PIECE)->assertNoContent();
     expect($upload->refresh()->status)->toBe('ended');
 });
 
