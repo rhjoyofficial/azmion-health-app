@@ -79,6 +79,9 @@ final class MyVideoPages
         $mayChange = ! $isSuspended && ! $isGone && ! in_array($video->status, ['in_review', 'published'], true);
         $on = fn (bool $may, string $what = ''): ?string => $may ? $side->to($id, $what) : null;
 
+        $isTakenOffShown = $video->status === 'unpublished'
+            || ($video->unpublished_at !== null && $video->unpublished_by !== $user->id && self::isPutRight($video, $video->unpublished_at));
+
         return [
             'state' => $video->status,
             'version' => ETag::forModel($video),
@@ -93,8 +96,7 @@ final class MyVideoPages
                 'needsCaptions' => $video->has_speech && $video->caption_file_id === null,
             ],
             'sentBack' => $this->sentBack($video),
-            'takenOff' => $video->unpublished_at !== null && ($video->status === 'unpublished'
-                || ($video->unpublished_by !== $user->id && self::isPutRight($video, $video->unpublished_at))) ? [
+            'takenOff' => $video->unpublished_at !== null && $isTakenOffShown ? [
                 'by' => match ($video->unpublished_by) {
                     null => 'system',
                     $user->id => 'me',
