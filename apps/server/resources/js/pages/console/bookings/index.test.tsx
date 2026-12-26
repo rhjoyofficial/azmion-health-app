@@ -69,6 +69,26 @@ describe('the day of a doctor', () => {
         expect(screen.queryByRole('button', { name: 'Day before' })).toBeNull();
     });
 
+    it.each([
+        ['2026-01-01', 0],
+        ['2099-01-01', 1],
+    ])(
+        'promises patients only for a day that can still fill, %s',
+        (day, lines) => {
+            renderKit(<ConsoleBookings {...doctorDay([])} day={day} />);
+
+            expect(screen.getByText('No patients on this day')).toBeVisible();
+            expect(
+                screen.queryAllByText(
+                    w('en', 'booking_office.own.empty.message'),
+                ),
+            ).toHaveLength(lines);
+            expect(
+                screen.queryByText(w('en', 'common.state.empty.message')),
+            ).toBeNull();
+        },
+    );
+
     it('goes to the day before', async () => {
         renderKit(<ConsoleBookings {...doctorDay([])} />);
         await userEvent.click(

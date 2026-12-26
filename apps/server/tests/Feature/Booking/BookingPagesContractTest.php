@@ -222,6 +222,7 @@ const WP12A_FIELDS = [
         'questions' => 'IntakeQuestion[]',
         'answers' => 'IntakeAnswer[]',
         'voice' => 'VoiceNote | null',
+        'patientCanWrite' => 'boolean',
         'listUrl' => 'string',
     ],
     'OfficeBookingRow' => [

@@ -95,13 +95,13 @@ describe('one patient', () => {
     });
 
     it.each([
-        ['confirmed', /has written nothing yet/],
-        ['completed', /^The patient has written nothing\.$/],
-    ] as const)('says that nothing came, %s', (status, line) => {
+        [true, /has written nothing yet/],
+        [false, /^The patient has written nothing\.$/],
+    ] as const)('says that nothing came, still possible: %s', (still, line) => {
         renderKit(
             <ConsoleBooking
                 {...onePatient}
-                booking={{ ...onePatient.booking, status }}
+                patientCanWrite={still}
                 questions={[]}
                 answers={[]}
                 voice={null}

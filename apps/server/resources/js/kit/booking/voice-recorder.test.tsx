@@ -215,6 +215,9 @@ describe('recording', () => {
         expect(
             screen.getAllByRole('button').map((one) => one.textContent),
         ).toEqual(['Listen']);
+        expect(
+            screen.queryByText(w('en', 'booking_steps.voice.intro')),
+        ).toBeNull();
     });
 });
 

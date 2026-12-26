@@ -205,6 +205,16 @@ describe('one booking', function (): void {
         expect(OfficeFixtures::props($this->url))->toMatchArray(['questions' => [], 'answers' => [], 'voice' => null]);
     });
 
+    it('says that the patient can still write until the consult begins, and not from then on', function (): void {
+        OfficeFixtures::standInIntake(filled: false);
+        $this->clock->set('2027-01-17 02:59:59');
+        ($this->signIn)();
+        expect(OfficeFixtures::props($this->url)['patientCanWrite'])->toBeTrue();
+
+        $this->clock->set('2027-01-17 03:00:00');
+        expect(OfficeFixtures::props($this->url)['patientCanWrite'])->toBeFalse();
+    });
+
     it('plays the recording through a signed link, and writes the access log at every play', function (): void {
         $fileId = wp12a_d_voice($this->booking);
         $link = app(FileStore::class)->link(StoredFile::query()->findOrFail($fileId), 'console.bookings.voice-notes.show');

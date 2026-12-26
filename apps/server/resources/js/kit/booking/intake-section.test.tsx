@@ -2,6 +2,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vite-plus/test';
+import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import type { IntakeStep } from '@/types/booking-pages';
 import { IntakeSection } from './intake-section';
@@ -228,6 +229,10 @@ describe('IntakeSection', () => {
         expect(screen.queryByRole('textbox')).toBeNull();
         expect(screen.getByText('Fever')).toBeVisible();
         expect(screen.getByText('A few days')).toBeVisible();
+        // Also after a cancellation: nobody will read it before a call, and nothing can be changed (WALK-W12A, finding 6).
+        expect(
+            screen.queryByText(w('en', 'booking_steps.form.intro')),
+        ).toBeNull();
     });
 
     it('leaves nothing in the storage of the phone', async () => {

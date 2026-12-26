@@ -92,5 +92,6 @@ export const onePatient: ConsoleBookingPage = {
         seconds: 65,
         recordedAt: '2027-01-16T12:00:00Z',
     },
+    patientCanWrite: true,
     listUrl: '/console/bookings?day=2027-01-17',
 };
