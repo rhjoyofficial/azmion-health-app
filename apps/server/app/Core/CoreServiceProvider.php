@@ -77,6 +77,7 @@ use App\Core\Settings\Checks\TriageOnWhileHelpersOn;
 use App\Core\Settings\Checks\UploadTargetBelowOriginal;
 use App\Core\Settings\Checks\VideoRetentionWithinRecordings;
 use App\Core\Settings\SettingsService;
+use App\Core\Settings\TransactionSettings;
 use App\Core\Settings\Warnings\InstantQueueRefundWarning;
 use App\Core\Settings\Warnings\SignInLimitStricterWarning;
 use App\Core\Settings\Warnings\TokenValueWarning;
@@ -119,6 +120,8 @@ final class CoreServiceProvider extends ServiceProvider
         // Settings + RuleSets: scoped (one per request or job), because each tracks its own uncommitted changes.
         // Modules add their spec/08 section 4 checks with $this->app->tag([...], SettingsService::CROSS_CHECKS).
         $this->app->scoped(SettingsService::class);
+        // One for the process: it belongs to a connection and its open transaction, not to a request (see the class).
+        $this->app->singleton(TransactionSettings::class);
         $this->app->scoped(RuleSetService::class);
         // plan-WP-09: modules add scope-picker readers with $this->app->tag([...], Settings\Contracts\ScopeTargets::TAG)
         // (read through Settings\ScopeTargetDirectory; none = no targets) and entry handlers with

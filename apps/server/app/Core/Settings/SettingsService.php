@@ -87,6 +87,7 @@ final class SettingsService
         private readonly Clock $clock,
         private readonly AuditLogger $audit,
         private readonly Container $app,
+        private readonly TransactionSettings $ahead,
         CacheFactory $cache,
     ) {
         $seconds = config('core.settings.cache_seconds', 300);
@@ -97,6 +98,32 @@ final class SettingsService
     public function get(string $key, ?SettingScope $scope = null): mixed
     {
         return $this->read($key, $scope ?? SettingScope::global(), $this->clock->now(), cached: true)['value'];
+    }
+
+    /**
+     * Inside a transaction every setting is read from the database at each reading (plan-WP-09 decision 5b). An Action that needs
+     * several names them here: they are read in one statement and remembered for THIS transaction only (TransactionSettings).
+     *
+     *   $settings->readAhead(RuleSnapshot::SETTINGS, SettingScope::lookup(speciality: $s));
+     *
+     * Call it only AFTER the waits for a lock, never before: from here to the end of the transaction the values are those of this
+     * moment, and what the office saves while we wait for somebody else must still count.
+     *
+     * A key or a level that was not named is read as always, so what is forgotten here is slow and never wrong. fresh() never
+     * answers from it. A job that runs at once inside the transaction (dispatch_sync) reads the same memory, which is right: it is
+     * the same transaction. Outside a transaction this does nothing: there the shared cache serves.
+     *
+     * @param  list<string>  $keys
+     *
+     * @throws UnknownSetting
+     */
+    public function readAhead(array $keys, ?SettingScope $scope = null): void
+    {
+        if ($keys === [] || DB::transactionLevel() === 0) {
+            return;
+        }
+        $chain = ($scope ?? SettingScope::global())->chain();
+        $this->ahead->remember($this->rows($keys, $chain), self::levelNames($chain));
     }
 
     /**
@@ -634,6 +661,7 @@ final class SettingsService
      */
     public function forget(array $keys): void
     {
+        $this->ahead->forget();
         foreach ($keys as $key) {
             $this->cache->dropping($key);
         }
@@ -654,7 +682,7 @@ final class SettingsService
     /** @return array{type: string, value: mixed} */
     private function read(string $key, SettingScope $scope, CarbonImmutable $at, bool $cached): array
     {
-        $load = fn (): array => $this->load($key, $scope);
+        $load = fn (): array => $this->load($key, $scope, $cached);
         $snapshot = $cached ? $this->cache->remember($key, self::SNAPSHOT_FORMAT.'|'.$scope->key(), $load) : $load();
 
         return ['type' => $snapshot['type'], 'value' => $this->inForce($snapshot, $at)];
@@ -666,28 +694,71 @@ final class SettingsService
      *
      * @return array{type: string, default: mixed, changes: list<array{level: int, from_us: int, action: string, value: mixed}>}
      */
-    private function load(string $key, SettingScope $scope): array
+    private function load(string $key, SettingScope $scope, bool $mayBeNamed): array
     {
-        $definition = $this->definition($key);
         $chain = $scope->chain();
+        $found = ($mayBeNamed ? $this->ahead->rows($key, self::levelNames($chain)) : null) ?? $this->rows([$key], $chain)[$key];
 
-        $query = $this->standingChanges($key)
+        $changes = [];
+        foreach ($found['rows'] as $row) {
+            $level = self::levelOf($chain, $row['type'], $row['id']);
+            if ($level !== null) { // null: a level that was named for somebody else
+                $changes[] = ['level' => $level, 'from_us' => $row['from_us'], 'action' => $row['action'], 'value' => $row['value']];
+            }
+        }
+
+        return ['type' => $found['type'], 'default' => $found['default'], 'changes' => $changes];
+    }
+
+    /**
+     * The definitions of these keys with every live change (not a cancel, not cancelled) on the levels of the chain, newest
+     * first, in one statement.
+     *
+     * @param  list<string>  $keys
+     * @param  list<array{0: ScopeType, 1: string|null}>  $chain
+     * @return array<string, array{type: string, default: mixed, rows: list<array{type: string, id: string|null, from_us: int, action: string, value: mixed}>}>
+     *
+     * @throws UnknownSetting
+     */
+    private function rows(array $keys, array $chain): array
+    {
+        $changes = $this->liveChanges()
             ->where(function (Builder $levels) use ($chain): void {
                 foreach ($chain as [$type, $id]) {
                     $levels->orWhere(fn (Builder $level) => $level->where('c.scope_type', $type->value)->where('c.scope_id', $id));
                 }
             })
+            ->select(['c.key', 'c.scope_type', 'c.scope_id', 'c.action', 'c.new_value', 'c.effective_from', 'c.version', DB::raw(self::FROM_US)]);
+        $rows = DB::table('setting_definitions as d')->leftJoinSub($changes, 'c', 'c.key', '=', 'd.key')->whereIn('d.key', $keys)
             ->orderByDesc('c.effective_from')
             ->orderByDesc('c.version')
-            ->get(['c.scope_type', 'c.scope_id', 'c.action', 'c.new_value', DB::raw(self::FROM_US)]);
+            ->get(['d.key', 'd.type', 'd.default_value', 'c.scope_type', 'c.scope_id', 'c.action', 'c.new_value', 'c.from_us']);
 
-        $changes = [];
-        foreach ($query as $row) {
-            $level = $this->levelOf($chain, (string) $row->scope_type, $row->scope_id === null ? null : (string) $row->scope_id);
-            $changes[] = ['level' => $level, 'from_us' => (int) $row->from_us, 'action' => (string) $row->action, 'value' => self::decode($row->new_value)];
+        $found = [];
+        foreach ($rows as $row) {
+            $key = (string) $row->key;
+            $found[$key] ??= ['type' => (string) $row->type, 'default' => self::decode($row->default_value), 'rows' => []];
+            if ($row->action !== null) { // null: a definition nobody changed on these levels
+                $found[$key]['rows'][] = [
+                    'type' => (string) $row->scope_type, 'id' => $row->scope_id === null ? null : (string) $row->scope_id, 'from_us' => (int) $row->from_us,
+                    'action' => (string) $row->action, 'value' => self::decode($row->new_value),
+                ];
+            }
+        }
+        foreach ($keys as $key) {
+            isset($found[$key]) || throw UnknownSetting::key($key);
         }
 
-        return ['type' => $definition->type->value, 'default' => $definition->default_value, 'changes' => $changes];
+        return $found;
+    }
+
+    /**
+     * @param  list<array{0: ScopeType, 1: string|null}>  $chain
+     * @return list<string>
+     */
+    private static function levelNames(array $chain): array
+    {
+        return array_map(fn (array $level): string => TransactionSettings::level($level[0]->value, $level[1]), $chain);
     }
 
     /**
@@ -805,6 +876,7 @@ final class SettingsService
 
     private function lock(): void
     {
+        $this->ahead->forget();
         DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', [self::WRITE_LOCK]);
     }
 
@@ -903,6 +975,7 @@ final class SettingsService
      */
     private function changed(SettingDefinition $definition, CarbonImmutable $effectiveFrom, ScopeType $type, ?string $id): void
     {
+        $this->ahead->forget();
         $this->cache->changing($definition->key);
         if ($definition->step_up_class === 'brand') {
             $this->cache->changing(self::BRAND_VERSION_GROUP);
@@ -949,15 +1022,11 @@ final class SettingsService
     }
 
     /** @param  list<array{0: ScopeType, 1: string|null}>  $chain */
-    private function levelOf(array $chain, string $type, ?string $id): int
+    private static function levelOf(array $chain, string $type, ?string $id): ?int
     {
-        foreach ($chain as $index => [$levelType, $levelId]) {
-            if ($levelType->value === $type && ($levelId === null ? $id === null : strcasecmp($levelId, (string) $id) === 0)) {
-                return $index;
-            }
-        }
+        $place = array_search(TransactionSettings::level($type, $id), self::levelNames($chain), true);
 
-        throw new LogicException("Change outside the scope chain: {$type} {$id}");
+        return $place === false ? null : $place;
     }
 
     private function definition(string $key): SettingDefinition
