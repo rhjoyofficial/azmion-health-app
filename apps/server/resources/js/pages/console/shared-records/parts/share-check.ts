@@ -209,12 +209,10 @@ export function useFreshPages(
 
     const look = useEffectEvent(() => {
         const life = Math.max(linkMinutes - 1, 0.5) * 60_000;
+        // Looked at every time, also in a hidden tab: the count is made of many small steps.
+        const isOld = age.current() >= life;
 
-        if (
-            !document.hidden &&
-            check.refusal === null &&
-            age.current() >= life
-        ) {
+        if (!document.hidden && check.refusal === null && isOld) {
             check.ask('pages');
         }
     });
