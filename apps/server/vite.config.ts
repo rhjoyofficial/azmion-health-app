@@ -143,8 +143,12 @@ export default defineConfig({
                         'resources/js/**/*.browser.test.{ts,tsx}',
                         'resources/js/kit/test/browser-setup.ts',
                     ],
-                    // Named here because the look above misses it: a test only plays this package (vi.mock).
-                    include: ['@laravel/echo-react'],
+                    // Named here because the look above misses them: a test only plays the first (vi.mock), and only a
+                    // worker imports the second (kit/content/pdf-reader.ts).
+                    include: [
+                        '@laravel/echo-react',
+                        'pdfjs-dist/legacy/build/pdf.worker.min.mjs',
+                    ],
                     // Look at every run. Vite keeps the last bundle while its config and the lock file stay
                     // the same, so a folder with an older bundle would miss what a new test imports.
                     force: true,
