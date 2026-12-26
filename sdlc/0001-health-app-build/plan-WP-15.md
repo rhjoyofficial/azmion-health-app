@@ -35,6 +35,19 @@
 
 **What still waits.** Medicine reminders need the prescription (WP-17) and the phone app; here stands only their clock. This package sends no advertising.
 
+## What can be changed without a rebuild (plain words)
+
+Joy's condition of 26 Dec 2026 is that this must scale and stay changeable. So this is how hard each change is:
+
+- **By a setting, at once, by an admin:** which notices also go out as SMS (`notifications.sms_by_notice`), how many SMS a day each share has, how many one person gets, how fast we send (`sms.per_second`), the quiet hours, when reminders come, the hours of support, the phones for the alarm at night, the days for a complaint, when stars are shown. The name of the app in every message is the brand setting
+- **By a row of data, on a page of the office:** the words of every message in both languages, helplines, hospitals, the danger words
+- **By one class and one line in the environment, some days:** another SMS company. The old one is still asked about the messages that it took
+- **By a small migration and some words, some days:** a new topic for a complaint, a new kind of task, a new kind of notice
+- **Hard on purpose, only with a programmer and a new reading:** that an SMS never names an illness, a doctor or a patient; that some warnings can never be switched off (10); that the history of a complaint cannot be changed; who may read a complaint. These protect people
+- **Said honestly:** a second country is a rewrite, not a setting (999, the medical council, the time of Dhaka, the form of the phone numbers, SMS prices); we would set up a separate installation for it. The same holds for a second company: one inbox, one set of texts, one team
+
+What has to be done when we grow stands in the table "When we grow" at the end.
+
 ## Requirements and layers
 
 - **15a builds:** FR-NTF-02 (web), FR-NTF-03, FR-BKG-06, the clock of FR-RX-10. **Not FR-NTF-01** (push on a phone): that is WP-30
@@ -140,10 +153,11 @@ The full draft stands in `H:/WORK/AZMION/wp08-scratch/p15/repair.sql`, the way b
 **015000, `message_logs` becomes the one way out (15a).**
 
 - NEW columns: `pot` (seven, decision 6), `circle` (who is asked again when it leaves: `login`, `side`, `side_payments`, `payer`, `critical`, `number`), `user_id`, `person_id`, `about_type` + `about_id` (what it is about, for "still true"), `once_key`, `notification_id` + `notification_at` (no FK, `notifications` is partitioned), `template_version`, `parts`, `attempts`, `again_after_unknown` (0 or 1), `due_at`, `valid_until`, `claimed_at`, `sent_at`, `delivered_at`, `reason`, `must_arrive`, `followed_up_at` (decision 7)
+- **`provider` holds the `name()` of the service that took the message, and the database keeps no list of companies any more.** The CHECK asks only the form (small letters, digits, `_`, 2 to 40) and that a mail service never stands on an SMS or the other way round. So a new SMS company needs no migration. It is written when the row is taken and does not change while the row is `sending` or later. The draft `repair.sql` (l.26 to 32) still has the old closed list; the build follows this line
 - NEW service `practice` for SMS. The channels stay `sms` and `email`; WP-30 adds `push`
 - States: `queued`, `waiting` (needs `due_at`), `sending` (needs `claimed_at`), `logged`, `sent`, `delivered` (with its time), `failed` and `skipped` (with a reason), `unknown`
 - `to_hash`, `to_masked` may be empty while a row waits (the number is read when it leaves); `body_enc` may be empty (codes, erased people)
-- NEW trigger `message_logs_guard`: states move only as decision 2 says; receiver, channel, key, circle and pot never change; address and text are fixed once the row was taken
+- NEW trigger `message_logs_guard`: states move only as decision 2 says, also from `sending` back to `waiting` after "later" (the draft does not know this step yet); receiver, channel, key, circle and pot never change; address and text are fixed once the row was taken
 
 **015005, `notice_keys` and `sms_day_pots` (15a).** `notice_keys (key PK, created_at, keep_until)`: one row per thing that may happen once. `sms_day_pots (day, pot) PK, parts, messages, refused, told_at`.
 
@@ -180,7 +194,7 @@ The full draft stands in `H:/WORK/AZMION/wp08-scratch/p15/repair.sql`, the way b
 | # | Question | Index |
 |---|---|---|
 | Q1 | What must go out now, what hangs? (every minute) | NEW `message_logs_open_index (due_at, created_at)` where the state is open: only the few open rows |
-| Q2 | Which message does the service mean? | NEW `message_logs_provider_ref_index (provider, provider_ref)` |
+| Q2 | Which message does the service mean? (always asked with the name of the company, because two companies may use the same number) | NEW `message_logs_provider_ref_index (provider, provider_ref)` |
 | Q3 | What was sent to this number? | `message_logs_to_hash_created_index`, exists |
 | Q4 | The messages of one notice; of one login (switch-off, limit per hour) | NEW `message_logs_notification_index`, `message_logs_user_index (user_id, created_at DESC)` |
 | Q5 | Did this happen already? | primary key of `notice_keys` |
@@ -228,7 +242,7 @@ Start: 100 consults a day (spec/02 section 19). About 0.5 million notices and 0.
 |---|---|---|
 | `message_logs`, kept 30 days | about 0.3 million rows: nothing | about 3 million rows in at most 2 to 3 months of partitions: the open index stays small, the nightly end takes about 100,000 rows, in batches |
 | `notifications`, 365 days | 5 million: nothing | 50 million; the unread number reads up to 13 months of a small index for each page: keep it in the cache and clear it when a notice comes or is read |
-| Reminders at the full hour | some hundred in one minute: nothing | consults start at full and half hours, so thousands in the same minute. **First thing that hurts: the speed the SMS service allows.** The queue `messages` stands alone, `urgent`, `critical` and codes do not wait behind it. Then: more workers, and the hour reminder sent over the 5 minutes before its mark |
+| Reminders at the full hour | some hundred in one minute: nothing | consults start at full and half hours, so thousands in the same minute. **First thing that hurts: the speed the SMS service allows.** The queue `messages` stands alone, `urgent`, `critical` and codes do not wait behind it, and `sms.per_second` keeps us under that speed (2). Then: more workers, and the hour reminder sent over the 5 minutes before its mark |
 | `sms_day_pots`: one row per pot that every SMS writes | nothing | some 20 writes a second on one row, each under a millisecond: fine. Above that: 8 rows per pot and their sum |
 | Support by people | 10 times the chats need people, not code | the AI helper (WP-21) answers first, a person second |
 | Cost of SMS | about 2,000 a day | about 20,000 a day: the pots must be raised on purpose, which is the moment to talk about the price |
@@ -244,18 +258,22 @@ Start: 100 consults a day (spec/02 section 19). About 0.5 million notices and 0.
    - *Take:* `UPDATE message_logs SET status = 'sending' ... WHERE id = ? AND status IN ('queued','waiting')`, with all the questions of decisions 5 to 13 in the same short transaction. One worker wins; the other gets no row.
    - *Send:* at most 5 seconds to connect, 15 in all; the job may run 40 seconds, the queue waits 90. The number of our row goes along as our reference, so the service can recognise a second try, if it knows how.
    - *Write:* a clear "no" (wrong number, no credit, no connection made) is tried again after 30 seconds, 2 and 10 minutes, or ends as `failed`. **Silence after we sent it is `unknown`:** time over, connection broken, answer unreadable, error 5xx.
+   - **"Later" is not a "no".** When the service says that we are too fast, the row goes back to `waiting`, due after the seconds that the service names, else after 5. It uses up none of the tries and takes no parts from the pot a second time; `valid_until` still ends it.
+   - **A brake of our own, NEW `sms.per_second`** (0 to 1,000; 0 = no brake, the default, because no company is chosen yet). It is asked before a row is taken, one count in Redis for all workers. Only the pot `normal` waits for it; codes, `critical`, `urgent` and `night_alarm` are counted and go at once. The number comes from the contract with the company.
    - A worker that dies leaves `sending`. After 2 minutes (**`urgent`, `critical` and `night_alarm`: after 45 seconds**, by a second job that is told when the row is taken) we ask the service by our reference, if it can answer that. Else the row becomes `unknown`.
    - **`unknown` is not sent again.** Exception, held by the database: the pots `urgent`, `critical` and `night_alarm`, once, counted in a column of its own.
    - **A code that ends as `unknown` is kept.** `DeliverCode` does not run again, because a second run makes a new code and voids the one that may be on its way. After a clear "no" it runs again as today.
 3. **The same event told twice makes one notice.** NEW table `notice_keys`: who sends names a key (`booking.confirmed:{booking}:{start}:{login}`). It is written in the same transaction as the notice; if it is there already, nothing happens. For reminders and everything that comes from an event it is a must; a test reads the listeners.
    - **One key per step:** the Notifier adds the channel to the key, so an SMS that comes later than its notice is not swallowed by it. `Notifier::notify()` gets `once:`, `validUntil:`, `notBefore:` (holds the SMS, never the notice in the app; its job starts at that second, not with the minute job) and `about:` (type and id, for 13).
    - **The key is freed** when the message ends as "not true any more" (13), in the same transaction. So a consult that is moved away and back gets its reminder.
-4. **The door for an SMS service.** Contract `Core\Notify\Sms\SmsGateway`: `send(SmsMessage $m): SmsAnswer` (accepted with a number, refused with a word, unknown), `ask(string $ourReference): ?SmsAnswer`, `name()`. `SmsSender` stays the only class that uses it.
+4. **The door for an SMS service.** Contract `Core\Notify\Sms\SmsGateway`: `send(SmsMessage $m): SmsAnswer` (accepted with a number, refused with a word, unknown, or **later** with the seconds to wait), `ask(string $ourReference): ?SmsAnswer`, `name()`. `SmsSender` stays the only class that uses it.
    - `SMS_GATEWAY=off` (default), `practice`, later the name of a real one. `practice` works only in `local` and `testing` with sample mode on; elsewhere the application refuses to start with it. The guard for sample numbers stays in front of all of them.
-   - The practice service has numbers with a meaning: arrives, never arrives, refuses, answers late, breaks the line.
+   - **After a change of the company** new messages go to the new one, and `ask()` goes to the one whose name stands on the row. `SmsBinding` finds a service by its name, so the class and the password of the old company stay for 30 days, until its last row has ended.
+   - The practice service has numbers with a meaning: arrives, never arrives, refuses, answers late, breaks the line, says "later". It can also be told a speed (`SMS_PRACTICE_PER_SECOND`), above which it says "later" to everybody, as a real one does.
    - **Delivery reports** come with the real service: each one signs them differently. Here are only the states (`delivered`, and `failed` after `sent`).
 5. **How long a text is.** `SmsLength` counts as the standard does: all letters in the GSM alphabet: 160 in one part, else 153 per part (`^ { } [ ] ~ \ | €` count two and are never cut in half). One letter outside it, so any Bangla letter, and the whole text counts as 70, else 67 per part, in UTF-16 units: an emoji counts two. The number is stored in the row; if the service reports another one, that one counts.
    - Every published text of the pots `normal` and `critical` must fit into **one** part with the longest values it can get. Publishing a longer one needs a tick "this costs N parts". A test holds our own texts to it.
+   - **No text holds our name as letters.** It is always `{brand}` (`brand.name_en`, `brand.name_bn`), so a new name is in every message at once. When somebody changes the name, all published SMS texts are counted again with the new one, and the dialog says before saving: "With this name N messages need more than one SMS. They cost more: ..." with the list and the number of parts. **It is a warning, not a refusal** (`ConfirmWarning`, as for the token value): the messages go on, in two parts, until somebody shortens them.
 6. **Seven pots, each with its own ceiling per Dhaka day** (`sms.daily_parts`). One UPDATE with the ceiling in its WHERE takes the parts, so two workers cannot pass it together. **One pot never takes from another. `code_staff` only alarms and never refuses.**
 
    | Pot | Parts a day | For |
@@ -318,7 +336,7 @@ The first five rows also pass `EndMessagesOf` (9), the limit per login and an em
     - Links lead to the page behind the login (`OutboundUrl`), never with a token, except the freeze and the objection link of WP-07 and WP-08.
     - **No offers.** WP-15 has no key for advertising. A test fails when a key begins with `offer.` and its sender does not ask `ConsentStatus::allows()`.
 
-**Which notice goes where** (`NoticeRules`; the column SMS is the default of Question 1). Every notice stands in the app.
+**Which notice goes where** (`NoticeRules`; the column SMS is the answer to Question 1 and the default of the setting below the table). Every notice stands in the app.
 
 | Notice | SMS | Mail | Pot | Held at night |
 |---|---|---|---|---|
@@ -335,6 +353,35 @@ The first five rows also pass `EndMessagesOf` (9), the limit per login and an em
 | Doctors: new booking, moved, cancelled, shift | only if it starts within 24 hours | yes | normal | no |
 | Staff: pot nearly empty, late complaint, late task | | yes | | |
 | Staff: danger word | to the numbers of decision 34 | yes | night_alarm | no |
+
+   **SMS on or off for each notice: NEW setting `notifications.sms_by_notice`.** Its default is exactly the column above, so nothing changes until an admin changes it.
+
+   - **Can be switched:**
+
+     | Key | Notice | Today |
+     |---|---|---|
+     | `booking_confirmed` | consult confirmed | on |
+     | `booking_changed` | moved, cancelled by us, doctor cannot come | on |
+     | `reminder_minutes` | a list: which marks of `reminders.before_consult_minutes` also go as SMS | 60 |
+     | `payment` | paid, decided, given back, needs you | off |
+     | `complaint_answer` | our final answer to a complaint | on |
+     | `support` | answer from support, other steps of a complaint | off |
+     | `doctor_booking` | doctors: new booking, moved, cancelled, shift (within 24 hours) | on |
+     | `consult_without_prescription` | closed for a doctor, no prescription (WP-17) | on |
+
+   - **Can never be switched off; the list stands in code (`NoticeRules::ALWAYS_SMS`) and the setting does not know their names:** everything about the account (also all of "The 28 SMS of today"), money that leaves, a dangerous value, a changed or cancelled prescription, a note before the first dose, "your doctor is calling". Sign-in codes are no notice. The alarm for a danger word follows its own list of phones (34).
+   - The setting decides only yes or no. Pot, circle, quiet hours and what a text may say stay in code for all of them. `payment`, `support` and a reminder of a day are held at night when they are switched on.
+   - **Off for `booking_changed`:** no SMS row and no task "undelivered"; the booking stands on the office's call list of WP-12 at once, and the dialog says so before saving.
+   - A key that is missing in a saved value counts as its default, so a later package can add one. An unknown key is refused, and so is a mark that is not in `reminders.before_consult_minutes`. The dialog shows how many of these notices were written in the last 7 days, so the admin sees what it will cost.
+   - "How was your consult?" is not in the list: it stays in the app only (T13).
+   - 15a writes the SMS texts of the notices that are off today too, so that switching one on needs no programmer. Each fits into one part with the longest values:
+
+     | Notice | English | Bangla |
+     |---|---|---|
+     | a day before | "{brand}: your consult is on {date} at {time}. Open the app." | "{brand}: আপনার কনসাল্ট {date}, {time}। অ্যাপ খুলুন।" |
+     | 10 minutes before | "{brand}: your consult begins in {minutes} minutes. Open the app." | "{brand}: {minutes} মিনিট পর আপনার কনসাল্ট। অ্যাপ খুলুন।" |
+     | `payment` | "{brand}: there is news about a payment. Open the app." | "{brand}: একটি পেমেন্টের খবর আছে। অ্যাপে দেখুন।" |
+     | `support` | "{brand}: a message from us is waiting. Open the app." | "{brand}: আমাদের একটি বার্তা আছে। অ্যাপে দেখুন।" |
 
 11. **Quiet hours, 23:00 to 07:00 in Dhaka** (`notifications.quiet_hours`), decided when the message leaves, not when it is written. Held means `waiting` until the end of the quiet time; if `valid_until` is before that, it does not go. The notice in the app is there at once. All times are Asia/Dhaka, dates DD/MM/YYYY, digits Latin (BR-12). The code uses the time zone's name, not "+6".
 
@@ -445,7 +492,9 @@ The first five rows also pass `EndMessagesOf` (9), the limit per login and an em
     - **Legal hold.** Rows with a person ask `LegalHolds` for the person; rows with only a login ask for the person of that login; everything from the contact page, also the complaint made of it, for the person whose login has the number of the sender. Where none of the three leads to a person, no hold can name the row, and it ends.
     - `SupportRetentionDoor` is the one class that may open the flag `dorodi.support_retention`. It asks `LegalHolds` first; the database asks again (`support_case_may_go`). An architecture test like `DoctorDoorsTest` holds it.
     - The two monthly tables lose rows by day, not whole months: with months a 30 day rule would mean up to 61 days. A month that is empty and over is then dropped (NEW `Partitions::dropEmptyBefore`; it refuses a month with a row in it).
-41. **New settings (12)**, all with check, unit and text in both languages: `sms.daily_parts`, `sms.per_person`, `complaints.reopen_days` (14), `support.open_hours` (09:00 to 21:00), `support.auto_close_days` (7), `support.alarm_phones` (empty; marked sensitive, so the audit log shows no number), `reviews.min_to_show` (5, from 3 to 50), `reviews.group_size` (3, from 3 to 20), `retention.contact_messages.days` (365), `rate_limits.support_write` (20 in 60 minutes), `rate_limits.contact` (5 in 60 minutes, per address), `rate_limits.otp_number_day` (10 in 24 hours, per number). The names of the three limiters go into `RateLimitShape::LIMITERS`.
+41. **New settings (14)**, all with check, unit and text in both languages: `notifications.sms_by_notice` (json, the keys and defaults of 10), `sms.per_second` (int, 0, from 0 to 1,000), `sms.daily_parts`, `sms.per_person`, `complaints.reopen_days` (14), `support.open_hours` (09:00 to 21:00), `support.auto_close_days` (7), `support.alarm_phones` (empty; marked sensitive, so the audit log shows no number), `reviews.min_to_show` (5, from 3 to 50), `reviews.group_size` (3, from 3 to 20), `retention.contact_messages.days` (365), `rate_limits.support_write` (20 in 60 minutes), `rate_limits.contact` (5 in 60 minutes, per address), `rate_limits.otp_number_day` (10 in 24 hours, per number). The names of the three limiters go into `RateLimitShape::LIMITERS`.
+    - The two that came on 26 December are global, `settings.edit`, count at once and are not sensitive. `notifications.sms_by_notice` asks for the PIN (class money, because it decides what we spend); `sms.per_second` does not.
+    - Their names and sentences. `notifications.sms_by_notice`: "SMS for each notice", "Which notices also go out as SMS. Every notice stays in the app. Warnings about the account, money and medicines cannot be switched off." / "কোন নোটিশ SMS-এ যাবে", "কোন নোটিশ SMS হিসেবেও যাবে। সব নোটিশ অ্যাপে থাকে। অ্যাকাউন্ট, টাকা ও ওষুধের সতর্কতা বন্ধ করা যায় না।" `sms.per_second`: "SMS per second", "The most ordinary SMS we send in one second. 0 means no limit. Codes and urgent messages never wait." / "প্রতি সেকেন্ডে SMS", "এক সেকেন্ডে সর্বোচ্চ কতটি সাধারণ SMS পাঠানো হবে। 0 মানে সীমা নেই। কোড ও জরুরি বার্তা কখনো অপেক্ষা করে না।"
 42. **New permissions (3):** `support.templates.publish` (ADM), `support.message_log.read` (OPS, ADM), `support.complaints.answer_own` (DOC and DUT, own questions). The others of module M09 stand in the matrix (`database/data/permission-matrix.php` l.693 to 758). A complaint and a chat are marked `touches_health_data` from now on.
 43. **Data rights.** `SupportSection` answers the eight rows of the person-data map that name WP-15 (`database/data/person-data-map.php` l.112 to 119) and adds rows for the new tables and columns. Export: complaints with the lines for the person, chats, reviews; not our notes for staff, and not the doctor's answer (it is about the doctor). Erasure: planned notices and open messages go; complaints, chats and tasks stay for their years with a tombstone; the words of reviews go. An open complaint does not stop an erasure, but the person is told before (blocker `open_complaint` only warns).
 44. **Queues.** `critical` (from WP-18b or 12b, whoever is first; else ours) for codes and the pots `critical`, `urgent` and `night_alarm`; NEW `messages` with a supervisor of its own for `normal`, so reminders never stand before a payment job. Minute jobs run in the scheduler and only hand out work. Health page: oldest row in `queued` older than 5 minutes, any `unknown` in the last hour above 20, a pot at 80 %, the danger list missing, no alarm number, late complaints that nobody may read (27).
@@ -478,6 +527,7 @@ The first five rows also pass `EndMessagesOf` (9), the limit per login and an em
 | T22 | Contact page flooded | limits, hidden field, 2,000 letters, no files (32) | `ContactFloodTest` |
 | T23 | The live channel shows somebody else's events | `private-users.{id}` only for that login; the event has no text | `NoticeChannelTest` |
 | T24 | The emergency page is down when it is needed | cached at the edge and in the browser; 999 in the page itself (33) | `EmergencyWithoutDatabaseTest` |
+| T25 | Somebody saves money by switching off an SMS that protects a person | the fixed list stands in code, the setting has no key for it (10) | `SmsByNoticeTest`: each notice of the fixed list still sends with every key off; their names are refused as keys |
 
 Not stopped here, said openly: somebody who holds the patient's unlocked phone; a mobile company that reads SMS; a person who photographs our screen.
 
@@ -565,7 +615,7 @@ Web routes of patients carry the middleware of WP-08 and WP-12. "PIN" = step-up.
 ## Files that change (all NEW unless marked)
 
 - `database/migrations/2026_12_24_015000`, `015005`, `015010`, `015020`, `015025`, `015030`
-- Core: `app/Core/Notify/{Outbox,NoticeRules,NoticeKeys,SmsLength,Pots,QuietHours}.php`, `Contracts/{MayStillHear,StillTrue,ReminderSource,PushSender}.php`, `Jobs/{SendMessage,LookAfterMessage}.php` (`SendMessage` takes the place of `DeliverNotification`, which stays as an empty shell for one release so that jobs on the queue end well), `Sms/{SmsGateway,SmsMessage,SmsAnswer,PracticeSmsGateway}.php`, `Console/{RunMessages,EndOldMessages,RunReminders}.php`; `Notifier.php`, `Channels/*`, `Sms/{SmsSender,SmsBinding,LogOnlySmsSender}.php`, `Database/Partitions.php`, `Queues/QueueName.php` MODIFIED
+- Core: `app/Core/Settings/Checks/SmsByNotice.php`, `app/Core/Settings/Warnings/{BrandNameSmsParts,SmsByNoticeCost}.php`, `app/Core/Notify/{Outbox,NoticeRules,NoticeKeys,SmsLength,Pots,QuietHours}.php`, `Contracts/{MayStillHear,StillTrue,ReminderSource,PushSender}.php`, `Jobs/{SendMessage,LookAfterMessage}.php` (`SendMessage` takes the place of `DeliverNotification`, which stays as an empty shell for one release so that jobs on the queue end well), `Sms/{SmsGateway,SmsMessage,SmsAnswer,PracticeSmsGateway}.php`, `Console/{RunMessages,EndOldMessages,RunReminders}.php`; `Notifier.php`, `Channels/*`, `Sms/{SmsSender,SmsBinding,LogOnlySmsSender}.php`, `Database/Partitions.php`, `Queues/QueueName.php` MODIFIED
 - `app/Modules/Support/`
   - `Actions/Notices/{ListNotices,MarkRead}.php`, `Actions/Texts/{SaveText,PublishText,RestoreText}.php`
   - `Actions/Chat/{WriteMessage,AnswerThread,CloseThread,AskCallBack}.php`, `Actions/Tasks/{OpenSupportTask,TakeTask,FinishTask}.php`, `Actions/Contact/{TakeContactMessage,FinishContactMessage,MakeComplaintOf}.php`, `Actions/Alarm/{AddAlarmPhone,RemoveAlarmPhone,SeeAlarm}.php`
@@ -618,11 +668,13 @@ Rules for every group: as in plan-WP-12 (red commit first, `slot.sh`, `Clock`, n
 |---|---|
 | Each new rule refuses one bad row and lets one good row through; F6, F10 to F14 red on the old schema; up, down, up with rows | `PHP tests/Feature/Schema/Wp15SchemaTest.php` |
 | **The worker dies at every point:** before the take, after it, after the send, before the write, after it. Never two for `normal`, at most two for `urgent`, `critical` and `night_alarm`, no row stays in `queued` or `sending`. A ring, with the real 45 seconds of the bell: the second try leaves within its 2 minutes, also after a clear "no" | `PHP tests/Feature/Notify/KilledWorkerTest.php` |
-| Every answer of the service: yes, no, late, broken line, number wrong; a code with `unknown` still works | `PHP tests/Feature/Notify/SendTest.php` |
+| Every answer of the service: yes, no, late, broken line, number wrong, "later" (back to `waiting`, no try used up, no parts taken twice, ends at `valid_until`); a code with `unknown` still works; the company changes between sending and asking: the old one is asked; two companies with the same number | `PHP tests/Feature/Notify/SendTest.php` |
 | No row is locked while a service is asked | `PHP tests/Feature/Notify/NoCallInTransactionTest.php` |
 | Letters and parts: 160, 161, 153 x 2, 70, 71, 67 x 2, `€` on the edge, an emoji on the edge, Bangla with joiners | `PHP tests/Unit/Core/Notify/SmsLengthTest.php` |
 | Pots, limits per login, codes and dangerous values go on, same words for every number | `PHP tests/Feature/Notify/{PotTest,CodesKeepGoingTest,CriticalAlwaysGoesTest}.php tests/Feature/Foundation/EnumerationTest.php` |
 | All 28 old SMS: receiver, pot, answer, switched off | `PHP tests/Feature/Notify/{OldSendersTest,DeletionTextsTest,OwnerWarnedTest}.php` |
+| SMS by notice: the default equals the table of 10; each key on and off; the fixed list; a missing key, an unknown key, a wrong mark; `booking_changed` off puts the booking on the call list | `PHP tests/Feature/Notify/SmsByNoticeTest.php` |
+| The name: no seeded text holds "Dorodi" or "দরদী" as letters; a longer name warns with the list and the parts and is saved; the next message carries it | `PHP tests/Feature/Notify/BrandInTextsTest.php` |
 | Quiet hours at 22:59, 23:00, 06:59, 07:00 Dhaka; what is not held; too late | `PHP tests/Feature/Notify/QuietHoursTest.php` |
 | Reminders: each mark once; moved earlier, later, away and back; cancelled; passed; booked after the mark; the scheduler stood still for 14 and for 16 minutes; bookings across midnight | `PHP tests/Feature/Support/BookingRemindersTest.php` |
 | Who gets it: own login, two parents, caregiver with and without the scope, child since 16, payer, sample person; a task only for the six reasons | `PHP tests/Feature/Support/{ReceiverTest,SwitchedOffTest,UndeliveredTest}.php tests/Feature/Notify/SampleNeverSentTest.php` |
@@ -634,7 +686,7 @@ Rules for every group: as in plan-WP-12 (red commit first, `slot.sh`, `Clock`, n
 | Old rows end, held people's rows stay, nothing younger goes, an empty month is dropped, a full one is refused | `PHP tests/Feature/Support/{EndOldTest,RetentionDoorTest}.php` |
 | `sample:seed`, `sample:reset`, `sample:seed` with open complaints and chats | `PHP tests/Feature/Sample/SampleDataTest.php` |
 | Strangers, on every route; my data; every query uses its index | `PHP tests/Feature/Support/{SupportIdorTest.php,Rights,Index}` |
-| 5,000 reminders for one minute: time until the last one left, written down | `PHP tests/Feature/Notify/Load/ReminderPeakTest.php` (own group) |
+| 5,000 reminders for one minute: time until the last one left, written down; the same with a service that takes 20 a second, with the brake and without it: none is lost, none fails, a code sent in the middle does not wait | `PHP tests/Feature/Notify/Load/ReminderPeakTest.php` (own group) |
 | Pages in each state, phone width, keyboard, screen reader words, Bangla | `npx vp test run --project browser resources/js/pages/shared/notices` (and `patient/support`, `patient/complaints`, `admin/support`, `website`) |
 
 Then the whole `check.ps1`, by the lead.
@@ -643,7 +695,7 @@ Existing tests that change, by the lead, each with its reason, in `tests/Feature
 
 ## Rollback
 
-- **First step is always a switch:** `SMS_GATEWAY=off`. Messages end as `skipped`, notices stay in the app, the office calls. The public number of reviews has its own switch.
+- **First step is always a switch.** For one kind of notice: its key in `notifications.sms_by_notice`. For all: `SMS_GATEWAY=off`. Messages end as `skipped`, notices stay in the app, the office calls. The public number of reviews has its own switch.
 - **Code goes back, rows stay.** The old code does not send rows that wait: `messages:run --finish` empties them first, or a person reads the list.
 - **A migration goes back only while its new words are unused.** Each `down()` first counts what the old rules could not hold and then stops with the number (table "The way back"). After real use the way back is a new migration forward.
 - **An SMS cannot be taken back.** A wrong text: stop the pot, correct it, ask Joy whether a second message helps.
@@ -682,13 +734,13 @@ Existing tests that change, by the lead, each with its reason, in `tests/Feature
 
 ## Spec changes this plan carries
 
-spec/02: the columns and tables of "Database first", retention of `message_logs` in the growth table, `UNIQUE` of `scheduled_notifications`, `reviews`, `doctor_ratings`. spec/03: M09 (who reads clinical complaints, who publishes texts, three permissions). spec/04: FL-20 (three buttons, the monthly step), FL-21 and FL-22 (no files, the doctor's question, the line about the night, "make it a complaint"). spec/05: section M09 as in "Routes". spec/08: 12 settings in, one text corrected.
+spec/02: the columns and tables of "Database first", no closed list of SMS companies in `message_logs.provider`, retention of `message_logs` in the growth table, `UNIQUE` of `scheduled_notifications`, `reviews`, `doctor_ratings`. spec/03: M09 (who reads clinical complaints, who publishes texts, three permissions). spec/04: FL-20 (three buttons, the monthly step), FL-21 and FL-22 (no files, the doctor's question, the line about the night, "make it a complaint"). spec/05: section M09 as in "Routes". spec/08: 14 settings in, one text corrected.
 
 ## Interfaces: what the next packages may rely on
 
 What they promise us stands in the table of promises. Here only what is new for them.
 
-- **Everybody who sends:** `Notifier::notify($user, $key, $values, link:, personId:, once:, validUntil:, notBefore:, about:)`. Add your key to `NoticeRules` (channels, pot, circle, quiet hours, must arrive) and your texts to the seeder; the tests tell you what is missing. No package calls an SMS or push service itself.
+- **Everybody who sends:** `Notifier::notify($user, $key, $values, link:, personId:, once:, validUntil:, notBefore:, about:)`. Add your key to `NoticeRules` (channels, pot, circle, quiet hours, must arrive, and for an SMS: "always" or its key in `notifications.sms_by_notice` with its default) and your texts to the seeder, our name always as `{brand}`; the tests tell you what is missing. No package calls an SMS or push service itself.
 - **WP-12:** we read from `UpcomingBookings` the id, person, start, state and time of confirmation; its notices get `once:`.
 - **WP-13:** adds its keys to `NoticeRules`, circle `payer`, for debts of the person `side_payments`; the two notices about money that leaves in the pot `urgent`.
 - **WP-16:** the ring is **one call** for its two steps: `notify(..., 'call.ringing', once: ring id, validUntil: +2 min, notBefore: +30 s, about: ring)` writes the notice now and the SMS as a waiting row, each with its own key. WP-16 binds `StillTrue` for a ring with the words of decision 13 and writes `call_rings.sms_at` when our event `MessageSent(about)` comes, not before.
@@ -703,7 +755,7 @@ What they promise us stands in the table of promises. Here only what is new for 
 
 ## Three rows that WP-17 adds (carried over on 26 Dec 2026)
 
-They belong into the table of `NoticeRules` and are built by WP-17 with their two new words for the circle. Numbers in brackets are decisions of plan-WP-17.
+They belong into the table of `NoticeRules` and are built by WP-17 with their two new words for the circle. Rows 1 and 2 stand on the fixed list and can never be switched off; row 3 has the key `consult_without_prescription`, on by default (10). Numbers in brackets are decisions of plan-WP-17.
 
 | Notice | SMS | Mail | Pot | Held at night |
 |---|---|---|---|---|
@@ -711,15 +763,15 @@ They belong into the table of `NoticeRules` and are built by WP-17 with their tw
 | 2. A note before the first dose (`prescription.note`) | yes, must arrive | | urgent | no |
 | 3. Closed for a doctor, no prescription (`consult.closed_for_doctor`) | yes, must arrive | | normal | no |
 
-- Every SMS fits into one part: the Bangla ones have 63 to 65 letters (70 is the end), the English ones 91 to 107 (160).
+- `{brand}` is the name of the app in the language of the text (5). With the name of today every SMS fits into one part: the Bangla ones have 63 to 65 letters (70 is the end), the English ones 91 to 107 (160). A Bangla name that is more than 5 letters longer than today's makes them two parts; then the dialog of the name warns and does not refuse.
 - **Row 1.** Circle: NEW word `side_prescriptions`: `PersonSide` with the scope `prescriptions`, without anybody from whom this prescription is hidden; asked again when it leaves. Written inside the transaction. `about`: the version. `StillTrue`: the version named is still the newest one.
-- SMS, English: "Dorodi: a prescription in your account was changed. Open the app before the next dose. It shows for whom." and "Dorodi: a prescription in your account was cancelled. Open the app before the next dose. It shows for whom."
-- SMS, Bangla: "দরদী: একটি প্রেসক্রিপশন বদলেছে। পরের ডোজের আগে অ্যাপে দেখুন কার।" and "দরদী: একটি প্রেসক্রিপশন বাতিল। পরের ডোজের আগে অ্যাপে দেখুন কার।"
+- SMS, English: "{brand}: a prescription in your account was changed. Open the app before the next dose. It shows for whom." and "{brand}: a prescription in your account was cancelled. Open the app before the next dose. It shows for whom."
+- SMS, Bangla: "{brand}: একটি প্রেসক্রিপশন বদলেছে। পরের ডোজের আগে অ্যাপে দেখুন কার।" and "{brand}: একটি প্রেসক্রিপশন বাতিল। পরের ডোজের আগে অ্যাপে দেখুন কার।"
 - In the app, English: "{person}: the prescription of {date} was changed. Look at it before the next dose." (or "was cancelled. Do not use it any more.") In the app, Bangla: "{person}: {date} তারিখের প্রেসক্রিপশন বদলানো হয়েছে। পরের ডোজের আগে দেখে নিন।" (or "বাতিল করা হয়েছে। এটি আর ব্যবহার করবেন না।")
 - **Row 2.** Circle: NEW word `side_hidden_item`: `side_prescriptions`, and without anybody who may not see the hidden prescription. `about`: the version, never the hidden medicine. `StillTrue`: the version is still the newest one and the note is unread. Only for a serious pair or a double content.
-- SMS, English: "Dorodi: your new prescription has a note for you. Read it in the app before the first dose." SMS, Bangla: "দরদী: প্রেসক্রিপশনে একটি কথা আছে। প্রথম ডোজের আগে অ্যাপে পড়ুন।" In the app: the sentence of 17.
+- SMS, English: "{brand}: your new prescription has a note for you. Read it in the app before the first dose." SMS, Bangla: "{brand}: প্রেসক্রিপশনে একটি কথা আছে। প্রথম ডোজের আগে অ্যাপে পড়ুন।" In the app: the sentence of 17.
 - **Row 3.** Circle: `side`. `about`: the consult. `StillTrue`: always. No sum in the SMS.
-- SMS, English: "Dorodi: the doctor gave no prescription. Open the app: it shows your money and a new booking." SMS, Bangla: "দরদী: ডাক্তার প্রেসক্রিপশন দেননি। টাকা ও নতুন বুকিং অ্যাপে দেখুন।"
+- SMS, English: "{brand}: the doctor gave no prescription. Open the app: it shows your money and a new booking." SMS, Bangla: "{brand}: ডাক্তার প্রেসক্রিপশন দেননি। টাকা ও নতুন বুকিং অ্যাপে দেখুন।"
 - In the app, English: "{person}: after the call on {date} the doctor gave no prescription. Here you see your money and can book again." In the app, Bangla: "{person}: {date} তারিখের কলের পর ডাক্তার প্রেসক্রিপশন দেননি। আপনার টাকা ও নতুন বুকিং এখানে দেখুন।"
 - More notices, all only in the app: signed, a line about a private medicine from a quiet pair (17), end of "until the next visit" (37), a report was answered; to the doctor: a report was sent.
 
@@ -848,3 +900,19 @@ Numbers are decisions unless they say more.
 | C6 | 7, Q18; tried |
 | C7 | 32 |
 | C8 | done in plan-16 (2acfba6f) |
+
+**Also folded in, 26 Dec 2026, from the reading for "scaleable and changeable":** SMS on or off for each notice, with a fixed list (10), "later" and the brake (2, 4), the name of the company on the row without a closed list (015000, 4), `{brand}` in every text with a warning (5). No answer of Joy changed: the default of the new setting is answer (a) of Question 1.
+
+## When we grow
+
+The numbers are estimates, not measurements. "A day" means consults a day; we start at about 100.
+
+| What | Sign that it is time | About when | What to do |
+|---|---|---|---|
+| The pot `normal`, 2,000 parts a day | the staff mail at 80 % comes in a normal week | 700 to 800 a day; it is full at about 1,000 | raise `sms.daily_parts`, and talk about the price that day. The pots for codes grow with it |
+| The speed of the SMS company | "later" on the health page, or the reminder of an hour leaves more than 5 minutes late | many consults that start in the same minute, about 1,000 a day | ask for more speed in the contract and raise `sms.per_second`; more workers for `messages`; send the hour reminder over the 5 minutes before its mark |
+| One row per pot and day, written by every SMS | SMS wait for each other | above 20 SMS a second | 8 rows for each pot, added up by the reader |
+| The unread number on the bell | the page of notices takes longer than half a second | 5,000 to 10,000 a day (50 million notices) | keep the number in the cache; clear it when a notice comes or is read |
+| `messages:end-old` in one night | it is not finished by morning | 10,000 a day | the same batches several times a day |
+| People who answer | the first word to a complaint comes later than 24 hours, chats wait longer than an hour | 300 to 500 a day | more people first; the helper of WP-21 answers the simple questions |
+| A new topic for a complaint, a new kind of task | staff write "other" again and again | at any size | a small migration with its words in both languages; not a rebuild |
