@@ -14,6 +14,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 // No exception keeps the arguments of its calls: a PIN or a phone number would stand in every error text (plan-WP-12, T11). Said here,
 // where a request, artisan and every worker begin, so that a server with another php.ini is safe as well.
@@ -66,6 +67,10 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
+
+        // The language is known before anything can refuse: Laravel puts the sign-in, the limits and the records of a route ahead of
+        // every middleware that is not in its list, and the words of a used-up limit were in the default language of the server.
+        $middleware->appendToPriorityList(after: ShareErrorsFromSession::class, append: SetLocale::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // A refused web form flashes what was typed into the session. Never a second copy there of a NID, an address, a

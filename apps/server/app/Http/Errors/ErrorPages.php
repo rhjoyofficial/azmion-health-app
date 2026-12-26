@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Errors;
 
+use App\Core\Http\RateLimits;
 use App\Core\Http\StaleWrite;
+use App\Core\Ui\RequestLocale;
 use App\Core\Ui\SharedUiProps;
-use App\Core\Ui\UiPreferences;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,6 +23,7 @@ use Throwable;
  *
  * - JSON (api/*, expectsJson) keeps Laravel's JSON; a local machine with debug on keeps the
  *   developer page.
+ * - 429 (a used-up limit): problem+json with our words, as RateLimits says every limit; the browser shows it as a toast.
  * - 419 (page expired): back to the page with a toast, never the Inertia error modal.
  * - A partial reload (a list asking only for its rows) keeps the plain status: the list shows the
  *   "no permission" block or its own error in place (kit/data/use-list.ts).
@@ -40,7 +42,14 @@ final class ErrorPages
     {
         $request = $error->request;
 
-        if ($request->is('api/*') || $request->expectsJson()) {
+        if ($request->is('api/*')) {
+            return null;
+        }
+        // A limit without a name of ours (`throttle:30,1`) says it like all the others.
+        if ($error->statusCode() === 429) {
+            return RateLimits::tooMany($request, array_filter(['Retry-After' => $error->response->headers->get('Retry-After')]));
+        }
+        if ($request->expectsJson()) {
             return null;
         }
         if (app()->environment('local') && config('app.debug')) {
@@ -49,13 +58,9 @@ final class ErrorPages
 
         $status = $error->statusCode();
 
-        // A failure inside the web group (a real 419 from the token check, a 404 outside every
-        // route) happens before SetLocale ran: resolve the language the same way here, from the
-        // allow-listed locale cookie or the setting, never APP_LOCALE (verifier round 2, LOW 1).
-        $isUsual = self::tries(fn () => app()->setLocale(UiPreferences::for($request)->locale()));
-        if (! $isUsual) {
-            app()->setLocale(UiPreferences::fromRequestAlone($request)->locale());
-        }
+        // A failure of the token check (a real 419) or a 404 outside every route happens before SetLocale ran: the same language
+        // here, never APP_LOCALE (verifier round 2, LOW 1).
+        $isUsual = RequestLocale::set($request);
 
         if ($status === 419) {
             return self::expired();

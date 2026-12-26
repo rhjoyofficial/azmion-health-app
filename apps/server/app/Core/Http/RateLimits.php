@@ -8,6 +8,7 @@ use App\Core\Crypto\BlindIndex;
 use App\Core\Phone\BdPhone;
 use App\Core\Settings\Checks\RateLimitShape;
 use App\Core\Settings\SettingsService;
+use App\Core\Ui\RequestLocale;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
@@ -115,6 +116,8 @@ final class RateLimits
     /** @param  array<array-key, mixed>  $headers  Laravel's Retry-After and X-RateLimit-* headers (text or whole numbers) */
     public static function tooMany(Request $request, array $headers): Response
     {
+        // A picture has no session and no SetLocale.
+        RequestLocale::set($request);
         $retry = $headers['Retry-After'] ?? null;
         $seconds = max(1, is_numeric($retry) ? (int) $retry : 60);
         $text = __('auth_errors.too_many_attempts');

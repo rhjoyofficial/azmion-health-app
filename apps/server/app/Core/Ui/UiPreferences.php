@@ -193,7 +193,8 @@ final class UiPreferences
     /** What the signed-in person chose for this column; null for a guest and for a column they never chose. */
     private function chosen(string $column): mixed
     {
-        if ($this->isAlone) {
+        // A web address without a session (a picture) knows nobody, and asking would wake the session guard and its remember-me cookie.
+        if ($this->isAlone || (! $this->request->hasSession() && ! $this->request->is('api/*'))) {
             return null;
         }
 
