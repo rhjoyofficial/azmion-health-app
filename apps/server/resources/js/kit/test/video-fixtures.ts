@@ -317,6 +317,7 @@ export function videoLibrary(
         filters: { state: null, publisher: null, topic: null },
         topics: [DIABETES, PRESSURE],
         create: newVideo('admin'),
+        unfinished: { now: 1, max: 3 },
         review: {
             href: '/admin/videos/review',
             waiting: 3,

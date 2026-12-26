@@ -236,7 +236,12 @@ it('leads to what waits, to the topics and has three filters', () => {
 it('shows whoever only reads no way to approve, to make or to change topics', () => {
     renderKit(
         <VideoLibrary
-            {...videoLibrary({ create: null, review: null, topicsHref: null })}
+            {...videoLibrary({
+                create: null,
+                unfinished: null,
+                review: null,
+                topicsHref: null,
+            })}
         />,
     );
     const main = within(screen.getByRole('main'));
@@ -250,6 +255,23 @@ it('shows whoever only reads no way to approve, to make or to change topics', ()
     expect(
         main.queryByRole('link', { name: word('admin_videos.topics') }),
     ).toBeNull();
+});
+
+it('says why no company video more can be begun, in the place of a form that would be refused', () => {
+    const { rerender } = renderKit(
+        <VideoLibrary
+            {...videoLibrary({ create: null, unfinished: { now: 3, max: 3 } })}
+        />,
+    );
+    const why = word('admin_videos.unfinished_full', { max: 3 });
+
+    expect(screen.getByText(why)).toBeInTheDocument();
+    expect(
+        screen.queryByRole('button', { name: word('admin_videos.new') }),
+    ).toBeNull();
+
+    rerender(<VideoLibrary {...videoLibrary()} />);
+    expect(screen.queryByText(why)).toBeNull();
 });
 
 it('makes a company video, with a key', async () => {

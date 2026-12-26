@@ -284,6 +284,31 @@ it('has the same limit of unsent videos for staff', function (): void {
         ->assertStatus(409)->assertJsonPath('code', 'too_many_unfinished');
 });
 
+it('says before the form that no company video more can be begun, with words that fit', function (): void {
+    $editor = VideoFixtures::onAdmin('CE');
+    $list = fn (): array => VideoVisits::open('/admin/videos', 'admin/videos/index');
+    foreach (['draft', 'processing'] as $state) {
+        VideoFixtures::company($state, ['uploaded_by' => $editor->id]);
+    }
+    expect($list()['create'])->not->toBeNull()->and($list()['unfinished'])->toBe(['now' => 2, 'max' => 3]);
+
+    $failed = VideoFixtures::company('failed', ['uploaded_by' => $editor->id]);
+    expect($list()['create'])->toBeNull()->and($list()['unfinished'])->toBe(['now' => 3, 'max' => 3]);
+
+    // An old page still has the form. A company video is never "sent".
+    $words = VideoFixtures::send('POST', '/admin/videos', ['title' => 'Sample: vaccines', 'description' => null, 'topic_id' => $this->topic->id, 'language' => 'en', 'has_speech' => false])
+        ->assertStatus(409)->json('detail');
+    expect($words)->toContain('company videos')->not->toContain('Send');
+    // The same words where another film takes the last place, and where the film would begin.
+    $off = VideoFixtures::company('unpublished', ['uploaded_by' => $editor->id]);
+    expect(VideoFixtures::send('POST', "/admin/videos/{$off->id}/another-film", ['version' => VideoFixtures::version($off)])->assertStatus(409)->json('detail'))->toBe($words);
+
+    VideoFixtures::send('DELETE', "/admin/videos/{$failed->id}", ['version' => VideoFixtures::version($failed)])->assertStatus(303);
+    expect($list()['create'])->not->toBeNull();
+    VideoFixtures::onAdmin('ML');
+    expect($list()['create'])->toBeNull()->and($list()['unfinished'])->toBeNull();
+});
+
 it('takes the public switch away when speech is added to a live video without subtitles', function (): void {
     $video = VideoFixtures::company('published', ['has_speech' => false]);
     DB::table('health_videos')->where('id', $video->id)->update(['is_public' => true]);
