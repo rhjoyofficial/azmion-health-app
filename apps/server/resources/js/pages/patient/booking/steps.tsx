@@ -142,6 +142,7 @@ function Steps(props: BookingStepsPage) {
                         <PayCard
                             {...props}
                             desk={desk}
+                            hasRunOut={hasRunOut}
                             saveFirst={saveFirst}
                             voice={voice}
                             toConsent={() => {
@@ -353,11 +354,14 @@ function PayCard({
     pay,
     consent,
     desk,
+    hasRunOut,
     saveFirst,
     voice,
     toConsent,
 }: Omit<BookingStepsPage, 'voice'> & {
     desk: PayDesk;
+    /** Seen only while nobody knows what became of a payment: then there is nothing to press but "Look". */
+    hasRunOut: boolean;
     saveFirst: SaveWords;
     voice: RefObject<VoiceHandle | null>;
     toConsent: () => void;
@@ -431,6 +435,7 @@ function PayCard({
                     <div className="flex flex-wrap gap-3">
                         <Button
                             loading={busy}
+                            disabled={hasRunOut}
                             className={wrapButton}
                             onClick={() => press('paid')}
                         >
@@ -438,7 +443,7 @@ function PayCard({
                         </Button>
                         <Button
                             variant="secondary"
-                            disabled={busy}
+                            disabled={busy || hasRunOut}
                             className={wrapButton}
                             onClick={() => press('failed')}
                         >
@@ -449,6 +454,7 @@ function PayCard({
             ) : (
                 <Button
                     loading={busy}
+                    disabled={hasRunOut}
                     className={`${wrapButton} self-start`}
                     onClick={() => press('go')}
                 >

@@ -138,6 +138,8 @@ export function usePayDesk(
             }
         });
 
+        // The browser asks its own question then, and the person may stay.
+        window.addEventListener('beforeunload', stop);
         document.addEventListener('click', onPress, { capture: true });
         document.addEventListener('input', onTyped, { capture: true });
         document.addEventListener('focusin', onFocus, { capture: true });
@@ -146,6 +148,7 @@ export function usePayDesk(
             stop();
             stopBack();
             stopVisits();
+            window.removeEventListener('beforeunload', stop);
             document.removeEventListener('click', onPress, { capture: true });
             document.removeEventListener('input', onTyped, { capture: true });
             document.removeEventListener('focusin', onFocus, { capture: true });
@@ -261,7 +264,7 @@ export function usePayDesk(
         errors,
         settle: () => setDoubt(null),
         press: (how, steps) => {
-            if (isPaying.current) {
+            if (isPaying.current || isOver) {
                 return;
             }
 
