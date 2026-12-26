@@ -29,6 +29,15 @@ function mark(answer: object, who: Asked): void {
     }
 }
 
+/** The visits whose own page has been asked what it says about their failure. */
+const heard = new WeakSet<object>();
+
+/**
+ * The page of this visit knows how it failed. It may send the next write from there, and then Inertia calls the first one interrupted
+ * although its answer is there.
+ */
+export const isHeard = (visit: object): boolean => heard.has(visit);
+
 /** Undefined for something that no visit has marked. */
 export const whoAsked = (answer: object): Asked | undefined =>
     asked.get(answer);
@@ -69,11 +78,13 @@ export function noteWhoAsked(): void {
 
         own.onHttpException = (response) => {
             mark(response, who);
+            heard.add(visit);
 
             return onHttpException?.(response);
         };
         own.onNetworkError = (error) => {
             mark(error, who);
+            heard.add(visit);
 
             return onNetworkError?.(error);
         };

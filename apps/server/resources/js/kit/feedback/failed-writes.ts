@@ -12,7 +12,7 @@ import { router } from '@inertiajs/react';
 import { useEffect, useId, useSyncExternalStore } from 'react';
 import { tellOnThePage } from '@/hooks/server-words';
 import { isExpired } from '@/kit/data/stale-write';
-import { isBehindWrite, whoAsked } from '@/lib/who-asked';
+import { isBehindWrite, isHeard, whoAsked } from '@/lib/who-asked';
 import type { Asked } from '@/lib/who-asked';
 
 export type Failure = {
@@ -200,7 +200,8 @@ function listen() {
         router.on('finish', ({ detail: { visit } }) => {
             const request = waiting.get(visit.id);
             waiting.delete(visit.id);
-            const isCut = visit.interrupted || visit.cancelled;
+            const isCut =
+                (visit.interrupted || visit.cancelled) && !isHeard(visit);
             const why = isCut ? undefined : takeFault(visit.method !== 'get');
 
             if (request === undefined) {
@@ -223,11 +224,11 @@ function listen() {
                 });
             } else if (of !== 'write') {
                 return;
-            } else if (visit.interrupted) {
+            } else if (isCut && visit.interrupted) {
                 // The same write once more takes the words over as its `before`; anything else keeps them.
                 isCutting = next.isRead || next.name !== request.name;
                 change({ failure: { why: 'left', of, look, at: tick() } });
-            } else if (visit.cancelled && here() !== request.from) {
+            } else if (isCut && here() !== request.from) {
                 // The Back button of the browser: the address is already another one.
                 change({ failure: { why: 'left', of, look, at: tick() } });
             } else if (before !== null) {
