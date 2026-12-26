@@ -5,10 +5,20 @@
 // PAT, FAD, DOC, DUT, AD-32 note); int_list chips; json as a form for each shape the catalogue
 // uses (bilingual text, the rate-limit pair or pairs, HH:MM values, the int map from
 // `required_keys`), and a JSON text area only for a json key with no form. The browser checks
-// nothing a person could rely on: the server checks every value and its words are shown.
+// nothing a person could rely on: the server checks every value and its words are shown. Only what is
+// not a value at all ("ten", "12.5" minutes, an empty box) is refused here, because it cannot be sent.
 import { X } from 'lucide-react';
-import { useId, useState } from 'react';
-import type { ReactNode } from 'react';
+import {
+    createContext,
+    useContext,
+    useEffect,
+    useId,
+    useImperativeHandle,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Button } from '@/kit/actions/button';
 import { Checkbox } from '@/kit/forms/checkbox';
 import { FieldError, FormField } from '@/kit/forms/form-field';
@@ -18,6 +28,7 @@ import { Switch } from '@/kit/forms/switch';
 import { TextInput } from '@/kit/forms/text-input';
 import { Textarea } from '@/kit/forms/textarea';
 import { Icon } from '@/kit/icons/icon';
+import { applyDigits } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { SettingDefinitionProp, SettingValue } from '@/types/admin-pages';
 import { bpToPercent, isBilingual, isRatePair, unitOf } from './value-view';
@@ -101,14 +112,34 @@ export function jsonShape(
     return 'text';
 }
 
+/** Which boxes hold something that is not a value, and whether the person asked to go on with it. */
+const Unreadable = createContext<{
+    note: (box: string, is: boolean) => void;
+    isAsked: boolean;
+}>({ note: () => {}, isAsked: false });
+
+/** Says that a box holds something that is not a value. True when its words are to be shown. */
+function useUnreadable(is: boolean): boolean {
+    const { note, isAsked } = useContext(Unreadable);
+    const box = useId();
+
+    useEffect(() => {
+        note(box, is);
+
+        return () => note(box, false);
+    }, [note, box, is]);
+
+    return is && isAsked;
+}
+
 function parseWhole(text: string): number | null {
-    const clean = text.trim();
+    const clean = applyDigits(text, 'latin').trim();
 
     return /^-?\d{1,12}$/.test(clean) ? Number(clean) : null;
 }
 
 function parsePercent(text: string): number | null {
-    const clean = text.trim();
+    const clean = applyDigits(text, 'latin').trim();
 
     if (!/^\d{1,3}(\.\d{1,2})?$/.test(clean)) {
         return null;
@@ -124,6 +155,7 @@ function NumberText({
     onValue,
     toText = (n) => String(n),
     parse = parseWhole,
+    refusal = 'admin_settings.error.whole_number',
     error,
     disabled,
     inputMode = 'numeric',
@@ -133,12 +165,19 @@ function NumberText({
     onValue: (value: number) => void;
     toText?: (value: number) => string;
     parse?: (text: string) => number | null;
+    /** The key of the words for a text that is no number of this kind. */
+    refusal?: string;
     error?: string;
     disabled?: boolean;
     inputMode?: 'numeric' | 'decimal';
 }) {
+    const { t } = useI18n();
     const [text, setText] = useState(value === null ? '' : toText(value));
     const [seen, setSeen] = useState(value);
+    // A setting without a value may stay without one.
+    const isRefused = useUnreadable(
+        parse(text) === null && !(value === null && text.trim() === ''),
+    );
 
     // The parent moved the value (prefill, reset): show it unless the box already means it.
     if (value !== seen) {
@@ -150,7 +189,11 @@ function NumberText({
     }
 
     return (
-        <FormField label={label} error={error} disabled={disabled}>
+        <FormField
+            label={label}
+            error={isRefused ? t(refusal) : error}
+            disabled={disabled}
+        >
             {(control) => (
                 <TextInput
                     {...control}
@@ -213,6 +256,7 @@ function JsonText({
     const { t } = useI18n();
     const [text, setText] = useState(JSON.stringify(value, null, 2));
     const [invalid, setInvalid] = useState(false);
+    useUnreadable(invalid);
 
     return (
         <FormField
@@ -260,10 +304,15 @@ function IntList({
 }) {
     const { t } = useI18n();
     const [adding, setAdding] = useState('');
+    const [isRefused, setIsRefused] = useState(false);
+    const isLeftOut = useUnreadable(adding.trim() !== '');
+    const isWhole = parseWhole(adding) !== null;
     const add = () => {
         const parsed = parseWhole(adding);
 
         if (parsed === null) {
+            setIsRefused(true);
+
             return;
         }
 
@@ -299,6 +348,13 @@ function IntList({
             <div className="flex flex-wrap items-end gap-2">
                 <FormField
                     label={t('admin_settings.list.add_label')}
+                    error={
+                        (isRefused || isLeftOut) && !isWhole
+                            ? t('admin_settings.error.whole_number')
+                            : isLeftOut
+                              ? t('admin_settings.list.not_added')
+                              : undefined
+                    }
                     disabled={disabled}
                     className="min-w-0 flex-1"
                 >
@@ -308,7 +364,10 @@ function IntList({
                             inputMode="numeric"
                             value={adding}
                             disabled={disabled}
-                            onChange={(event) => setAdding(event.target.value)}
+                            onChange={(event) => {
+                                setAdding(event.target.value);
+                                setIsRefused(false);
+                            }}
                             onKeyDown={(event) => {
                                 if (event.key === 'Enter') {
                                     event.preventDefault();
@@ -497,6 +556,65 @@ function RatePair({
     );
 }
 
+/** Whole taka. The words of the money field itself, when it has some. */
+function MoneyValue({
+    label,
+    value,
+    onChange,
+    error,
+    disabled,
+}: {
+    label: string;
+    value: number | null;
+    onChange: (value: SettingValue) => void;
+    error?: string;
+    disabled?: boolean;
+}) {
+    const { t } = useI18n();
+    const [wrong, setWrong] = useState<string | null>(null);
+    const [seen, setSeen] = useState(value);
+
+    // The parent moved the value (another target, reset): the box shows that one.
+    if (value !== seen) {
+        setSeen(value);
+        setWrong(null);
+    }
+
+    const isRefused = useUnreadable(wrong !== null);
+
+    return (
+        <FormField
+            label={label}
+            error={isRefused && wrong !== null ? wrong : error}
+            disabled={disabled}
+        >
+            {(control) => (
+                <MoneyInput
+                    {...control}
+                    value={value}
+                    disabled={disabled}
+                    onValueChange={(result) => {
+                        if (result.value === null) {
+                            setWrong(
+                                result.error ??
+                                    t('admin_settings.error.whole_number'),
+                            );
+                        } else {
+                            setWrong(null);
+                            onChange(result.value);
+                        }
+                    }}
+                />
+            )}
+        </FormField>
+    );
+}
+
+export type SettingEditorHandle = {
+    /** False when a box holds something that is not a value: it says so then, and has the focus. */
+    isReadable: () => boolean;
+};
+
 export type SettingEditorProps = {
     definition: SettingDefinitionProp;
     value: SettingValue;
@@ -506,7 +624,62 @@ export type SettingEditorProps = {
     disabled?: boolean;
 };
 
-export function SettingEditor(props: SettingEditorProps) {
+export function SettingEditor({
+    ref,
+    ...props
+}: SettingEditorProps & { ref?: Ref<SettingEditorHandle> }) {
+    const fields = useRef<HTMLDivElement>(null);
+    const wrong = useRef(new Set<string>());
+    const [isAsked, setIsAsked] = useState(false);
+    /** Counts the refusals: each one brings the focus. */
+    const [refusals, setRefusals] = useState(0);
+
+    const unreadable = useMemo(
+        () => ({
+            isAsked,
+            note: (box: string, is: boolean) => {
+                if (is) {
+                    wrong.current.add(box);
+                } else {
+                    wrong.current.delete(box);
+                }
+            },
+        }),
+        [isAsked],
+    );
+
+    useImperativeHandle(ref, () => ({
+        isReadable: () => {
+            const isFine = wrong.current.size === 0;
+
+            setIsAsked(!isFine);
+
+            if (!isFine) {
+                setRefusals((count) => count + 1);
+            }
+
+            return isFine;
+        },
+    }));
+
+    useEffect(() => {
+        if (refusals > 0) {
+            fields.current
+                ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+                ?.focus();
+        }
+    }, [refusals]);
+
+    return (
+        <Unreadable value={unreadable}>
+            <div ref={fields}>
+                <ValueEditor {...props} />
+            </div>
+        </Unreadable>
+    );
+}
+
+function ValueEditor(props: SettingEditorProps) {
     const { definition, value, onChange, error, disabled } = props;
     const { t } = useI18n();
     const plainLabel = t('admin_settings.editor.value');
@@ -558,6 +731,7 @@ export function SettingEditor(props: SettingEditorProps) {
                     onValue={onChange}
                     toText={bpToPercent}
                     parse={parsePercent}
+                    refusal="admin_settings.error.percent"
                     inputMode="decimal"
                     error={error}
                     disabled={disabled}
@@ -565,26 +739,15 @@ export function SettingEditor(props: SettingEditorProps) {
             );
         case 'money_taka':
             return (
-                <FormField
+                <MoneyValue
                     label={t('admin_settings.editor.value_unit', {
                         unit: t('admin_settings.unit_name.taka'),
                     })}
+                    value={typeof value === 'number' ? value : null}
+                    onChange={onChange}
                     error={error}
                     disabled={disabled}
-                >
-                    {(control) => (
-                        <MoneyInput
-                            {...control}
-                            value={typeof value === 'number' ? value : null}
-                            disabled={disabled}
-                            onValueChange={(result) => {
-                                if (result.value !== null) {
-                                    onChange(result.value);
-                                }
-                            }}
-                        />
-                    )}
-                </FormField>
+                />
             );
         case 'enum':
             return (
