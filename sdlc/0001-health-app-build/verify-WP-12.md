@@ -27,11 +27,11 @@
 
 | The database's own log on the real website | The same three settings on another machine. Without them `/health` answers 503 | Whoever sets up the real website |
 | 50 bookings at the same moment take longer than the plan allows | Missed: 95 % within 348 ms, the plan says 300. The rule itself holds: ten booked, forty refused | The speed package after WP-12a ("Speed, next package" below). Closed when `BookingLoadTest` is green in a quiet window |
-| A walk through the pages by hand | Walked three times on 26 Dec 2026 by somebody who built nothing here, 360 and 1,280 px, both languages (`w12a-walk/WALK-W12A.md`, `-2.md`, `-3.md`). The points of the first and the second walk are gone. The third found one high point about money, two medium and five low ones. Seven of these are repaired, see "The third walk and its repairs"; the empty page with the database down goes into wp/core-failed-writes | The same walker, who walks the repairs of the third walk |
+| A walk through the pages by hand | Walked four times on 26 and 27 Dec 2026 by somebody who built nothing here, 360 and 1,280 px, both languages (`w12a-walk/WALK-W12A.md`, `-2.md`, `-3.md`, `-4.md`). The points of the first three are gone. The fourth found nothing wrong with the money itself, two medium points about words and double presses, and small ones; all are repaired, see "The fourth walk and its repairs". The empty page with the database down goes into wp/core-failed-writes | The same walker, who walks the repairs of the fourth walk |
 | Recording on Firefox, on an iPhone and on Android | Never tried (see the next part). A kind of sound the server does not know is refused with "write it instead" | A person with the phones, before the first patient |
 | Headers of the pages | When the website gets strict headers they must allow `microphone=(self)` and `media-src 'self' blob:`, or recording and listening stop | WP-25 |
 | The text of the consent for a consult | Seeded with "draft" in the text | A lawyer (plan, "Gate") |
-| The new Bangla | Written here, not read by a native reader. The sentences of the repairs are listed under "The walk and its repairs" and in the parts about the second and the third walk | A person |
+| The new Bangla | Written here, not read by a native reader. The sentences of the repairs are listed under "The walk and its repairs" and in the parts about the second, the third and the fourth walk | A person |
 
 ## The walk and its repairs, 26 Dec 2026
 
@@ -199,11 +199,84 @@ Found while it was built, and repaired with it: a double press on "Stop" fell on
 | `booking_steps.pay.saving` | আগে সংরক্ষণ হচ্ছে, তারপর টাকা দেওয়া হবে। | Saving first, then paying. |
 | `booking_steps.pay.paying` | আপনার পেমেন্ট পাঠানো হচ্ছে। একটু অপেক্ষা করুন। | Your payment is on its way. Please wait. |
 | `booking_steps.pay.stop` | থামান | Stop |
-| `booking_steps.pay.stopped` | আপনি থামিয়েছেন। কোনো টাকা দেওয়া হয়নি। | You stopped. Nothing was paid. |
 | `booking_steps.leave.payment` | আপনার পেমেন্ট পাঠানো হচ্ছে। এখন চলে গেলে “আমার পরামর্শ” পাতায় দেখে নিন, টাকা পৌঁছেছে কি না। | Your payment is on its way. If you leave now, look under "My consults" whether it is paid. |
 | `booking_steps.lost.let_go` | সময়টি ছাড়া হয়েছে কি না এখনো জানা যায়নি। সংযোগ ফিরলে দেখে নিন। | We do not know yet whether the time was let go. Look when the connection is back. |
 | `booking_steps.failed.let_go` | সময়টি ছাড়া হয়েছে কি না আমরা জানি না। বুকিংটি দেখে নিন। | We do not know whether the time was let go. Look at the booking. |
 | `booking_steps.failed.look_let_go` | বুকিং দেখুন | Look at the booking |
+
+## The fourth walk and its repairs, 27 Dec 2026
+
+Report: `H:/WORK/AZMION/wp08-scratch/w12a-walk/WALK-W12A-4.md`. The wish of the third round holds: in about 130 tries no stopped payment went out, nobody paid twice, no booking was cancelled with the money kept. Every repair has a test that was red first, in a commit of its own.
+
+| # | What the walker saw | Now | Commit, proof |
+|---|---|---|---|
+| 1 MEDIUM | "Nothing was paid" while it was paid in a second window, or while an earlier payment was still at work | A page says what THIS PRESS did ("You stopped. This press did not pay."), or it says "if it is not paid yet". The state is said only by the server, or by a page that has just asked. The list stands below | dd48ee23, aa400f8e. `pay-desk.test.ts` reads every booking word in both languages |
+| 1 MEDIUM | "Let this time go" on an old page: "Confirmed" opened, not a word why | "It was already paid, so it was not let go.", with what a cancel gives back now, at the top of the page with the focus on it. For the app the code stays `share_changed` | dd48ee23. `MyBookingDoorsTest`, `show.test.tsx`, `focus.browser.test.tsx` |
+| 1 MEDIUM | Coming back to a booking whose payment was still at work: nothing said so | In the same window: "A payment may still be on its way", at the top and beside "Pay", with "Look whether it is paid". See the note for WP-13 | aa400f8e, ba88e1a8. `pay-wish.test.tsx`, `pay-slow-line.browser.test.tsx` |
+| 2 MEDIUM | A double press on "Send it, then pay" stopped the payment of somebody who only waited | A second press on the button that made the wish is the same press, also when its window has gone and something else stands there. Every other button still ends the wish | aa400f8e. `pay-double-press.browser.test.tsx` |
+| 3 LOW | After "Pay" failed because of the words or the recording, the message was below the edge | In view with the focus on it. The cause was not the scrolling: the failure box of the form took the focus first, and the closing question gave it back to "Pay" | 9e013653. `focus.browser.test.tsx` at 360 x 780, 1,280 x 900, 1,280 x 600 |
+| 4 LOW | "We do not know whether the payment arrived", though none was sent | "This booking has changed. This press did not pay.", with "Look at the booking"; the pay buttons are shut until then | aa400f8e. `pay-wish.test.tsx` |
+| 5 LOW | Focus on nothing after "the payment failed" and after "Look"; an old red message beside a new one; "You stopped" when the session window opened by itself; a microphone allowed late recorded into nothing | All four gone. By itself: "The page stopped this press. It did not pay." Escape ends the wish too | aa400f8e. `pay-wish.test.tsx`, `focus.browser.test.tsx` |
+| 5 LOW | "Your payment is on its way" missing twice after a reload and "Stay" | No fault of the page, explained below | |
+
+**The two times "on its way" was missing (BK-69, BK-71).** The walker's script had answered "Leave", not "Stay". Before each of the two, an earlier script had left a handler behind that says yes to the browser's question and had never been used; it answered first, so the page was really loaded again, and by then the booking was paid. Before the three tries that were right there was none. Played again with the built app in real Chrome: with such a handler left behind it is missing 4 times of 4, without one it is there 30 times of 30.
+
+**Double presses, tried in real Chrome** on the built app, with a played server: "Pay", "Send it, then pay" and "Pay without it"; mouse, touch, Enter and Space; 40, 60, 100, 150 and 300 ms; 360 and 1,280 px: 120 of 120 paid once, and none was stopped. A double press on "Pay" that opens the question does not answer it (12 of 12). "Go back" and "Pay without it" 40 ms after "Send it, then pay", "Stop" and Escape: 0 payments (8 of 8). A second press counts as the same one within half a second and 24 px, or on the same button.
+
+### Every sentence of booking about money, and where it comes from
+
+| Sentences | Where they know it from |
+|---|---|
+| `booking.status.pending_payment`, `.expired`; `booking_mine.list.pay_by`, `.pay`; `booking_steps.form.earlier_body`; `booking_office.empty.calls.message` | The server, from the row it read for this page |
+| `booking.paid.*` (5) | The server, the answer to this very payment (`ConfirmAnswer`) |
+| `booking.refund.reason.*`; `booking_mine.refund.*`; `booking_office.one.refund*` | The server, the debt that is written on the booking |
+| `booking_mine.cancel.all`, `.part`, `.none`, `.no_fee`; `booking_office.cancel.all_only`, `.gives*` | The server's amount for this page. It goes back with the cancel and is compared under the lock: less than shown is refused |
+| `booking_mine.cancel.unpaid`, `booking_office.cancel.unpaid`, `booking_steps.let_go.body`, `booking_steps.over.body` | Nobody at that moment, so they say "if it is not paid". **Changed** |
+| `booking_errors.paid_meanwhile` | The server, under the lock. **New** |
+| `booking_errors.share_changed`, `booking_office.share_changed`, `.too_many_unpaid`, `.too_many_let_go`, `.practice_failed`, `.consult_consent_due` | The server, the refusal of this request. The app gets the same words as the title of the problem |
+| `booking_steps.pay.stopped`, `.unsent_failed` (**changed**), `.stopped_by_page`, `.changed_body` (**new**) | The page: what this press did |
+| `booking_steps.pay.saving`, `.paying`, `.leave.payment` | The page: what it is doing now |
+| `booking_steps.lost.payment`, `.failed.payment`, `.pay.left`, `.pay.left_body` | The page: that it does not know |
+| `booking_steps.failed.not_paid` | The server, asked a moment ago by "Look". It now says so: "We looked just now". **Changed** |
+| Rules (`booking_steps.rules.*`, `booking_mine.rules.*`, `booking_mine.doctor_out.money`, `booking_office.calls.body`), names of buttons and headings, `booking_find.times.hold` | Rules and names, no state |
+| Notices `booking.paid_too_late`, `booking.doctor_cannot_come` | The server, in the transaction that decided it |
+
+### Note for WP-13: a payment that is still at work
+
+The server cannot tell today that a payment is on its way. Nothing is written before `ConfirmBooking` has its locks; a request that waits in front of them has left no trace, a locked row may be locked for other reasons, and the web payment has no idempotency key (the app's has one, for one key only). No state was invented for the practice payment. What there is: the window that sent a payment remembers it (`unseen` in `pay-desk.ts`) until it sees an answer or somebody looks. It is gone after a full reload, and another phone never has it. **The real payment needs a state of its own, written before the person is sent to pay, and the page, "Let this time go" and "My consults" have to show it.**
+
+Checked after these repairs. Not the whole suite again:
+
+| Part | Result | Log |
+|---|---|---|
+| PHP: Booking 833, `tests/Architecture` 87, shared words and pages 112 | 1,032 passed | `l1` to `l6` |
+| Unit tests of the pages, all of them | 3,977 passed | `lu1` to `lu8` |
+| Browser: booking pages 123; booking parts, windows, sign-in and form parts, layouts and the office 137 | 260 passed | `lb1`, `lb2`, `lb3` |
+| Browser, because every window of the app uses `overlay-parts.tsx`: admin pages (the office once more), console, account, sign-in | 808 passed | `lb4`, `lb5` |
+| Page weight | passed | `lpw` |
+| Types, lint, format, Pint, Larastan, build | no error | `llint`, `lfmt`, `lstan`, `lbuild` |
+
+All on ba88e1a8. After it only a comment in `types/booking-pages.d.ts` and this text.
+
+Shared files these repairs touch: `kit/feedback/overlay-parts.tsx` (a window that has gone does not take the focus away from what the page has said meanwhile; every window of the app uses it) and `kit/booking/news-focus.ts`, `lost-line.tsx`, `intake-section.tsx`, `voice-recorder.tsx`. `use-send.ts` and `step-up-dialog.tsx` are as they were.
+
+**New or changed Bangla of these repairs, for the native reader:**
+
+| Key | Bangla | English |
+|---|---|---|
+| `booking_errors.paid_meanwhile` | টাকা আগেই দেওয়া হয়েছে, তাই সময়টি ছাড়া হয়নি। | It was already paid, so it was not let go. |
+| `booking_mine.cancel.unpaid` | এখনো টাকা দেওয়া না হয়ে থাকলে ফেরতেরও কিছু নেই। | If it is not paid yet, there is nothing to give back. |
+| `booking_office.cancel.unpaid` | এখনো কেউ টাকা না দিয়ে থাকলে কিছু ফেরত যাবে না। | If nobody has paid yet, nothing goes back. |
+| `booking_steps.over.body` | টাকা দেওয়া না হয়ে থাকলে সময়টি আবার সবার জন্য খোলা। আবার একটি সময় বেছে নিন। তার আগে আপনার লেখা রাখা হবে, নতুন বুকিংয়ে তা কাজে লাগাতে পারবেন। | If it was not paid, this time is free for others again. Choose a time again. What you wrote is saved first, so you can use it for the new booking. |
+| `booking_steps.let_go.body` | সঙ্গে সঙ্গে অন্যরা এটি বুক করতে পারবেন। এখনো টাকা দেওয়া না হয়ে থাকলে কোনো দেনাও নেই। | Others can book it at once. If it is not paid yet, nothing is owed. |
+| `booking_steps.failed.not_paid` | এইমাত্র দেখা হয়েছে: টাকা এখনো দেওয়া হয়নি। এখন দিতে পারেন। | We looked just now: it is not paid yet. You can pay now. |
+| `booking_steps.pay.unsent_failed` | রেকর্ডিং পাঠানো যায়নি, তাই এই চাপে টাকা দেওয়া হয়নি। | The recording could not be sent, so this press did not pay. |
+| `booking_steps.pay.stopped` | আপনি থামিয়েছেন। এই চাপে টাকা দেওয়া হয়নি। | You stopped. This press did not pay. |
+| `booking_steps.pay.stopped_by_page` | পাতাটি নিজে থেকে এটি থামিয়েছে। এই চাপে টাকা দেওয়া হয়নি। আবার চাপতে পারেন। | The page stopped this press. It did not pay. You can press again. |
+| `booking_steps.pay.changed` | এই বুকিং বদলে গেছে। | This booking has changed. |
+| `booking_steps.pay.changed_body` | এই চাপে টাকা দেওয়া হয়নি। এগোনোর আগে বুকিংটি দেখে নিন। | This press did not pay. Look at the booking before you go on. |
+| `booking_steps.pay.left` | একটি পেমেন্ট হয়তো এখনো পথে আছে। | A payment may still be on its way. |
+| `booking_steps.pay.left_body` | পাঠানোর সময় পাতাটি ছেড়ে যাওয়া হয়েছিল। আবার টাকা দেওয়ার আগে দেখে নিন। | The page was left while it was being sent. Look before you pay again. |
 
 ## The first tries (step 0 of the plan)
 
@@ -336,4 +409,5 @@ Notes of the review that need no code in 12a:
 
 - **For the owner:** there is no upper number of PAID bookings per login. All the money comes back until 24 hours before the start, so somebody with money could keep many times for a while.
 - **For WP-12b:** "a doctor is never the doctor of themselves, of the payer or of their own side" is built there, in one place, and for booked times as well.
+- **For WP-13:** a payment that is still at work needs a state of its own, see "The fourth walk and its repairs".
 - **For WP-13:** the database does not freeze the fee, the rules and the refund columns of a booking; only the code leaves them alone. Look at it when real money comes.

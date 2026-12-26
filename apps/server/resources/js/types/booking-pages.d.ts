@@ -416,7 +416,8 @@ export type MoveOffer = {
 
 /**
  * POST `url` with { share_bp (as shown, null for an unpaid one), refund_to (only when `asksRefundTo`), version }; goes to the
- * page of the booking (303). Refusals in errors.form: `share_changed`, `too_late_to_cancel`, `not_open_any_more`, `stale_write`.
+ * page of the booking (303). Refusals in errors.form: `share_changed`, `too_late_to_cancel`, `not_open_any_more`, `stale_write`;
+ * in errors.let_go: null was sent and it is paid.
  */
 export type CancelOffer = {
     /** Why: cancels. Who: side. Basis: D29, D30. */
