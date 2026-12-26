@@ -232,6 +232,8 @@ it('names the last page on the error page of a write, and only a page of ours', 
     'the page with the form' => ['{ours}/settings?tab=two', '/settings?tab=two'],
     'a page of somebody else' => ['https://elsewhere.example/settings', '/'],
     'a host that only begins like ours' => ['{ours}1/settings', '/'],
+    'a path that would lead to another host' => ['{ours}//elsewhere.example/settings', '/'],
+    'a host with a name before it' => ['{ours}@elsewhere.example/settings', '/'],
     'the address of the write itself' => ['{ours}/_errors/save', '/'],
     'none' => [null, '/'],
 ]);
