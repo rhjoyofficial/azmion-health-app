@@ -164,7 +164,7 @@ describe('paying with a recording that is not sent', () => {
 
         expect(sentTo()).toEqual([`${PAGE}/intake`]);
         expect(send()).toBeEnabled();
-        expect(screen.getByText(word('pay.unsent_failed'))).toBeVisible();
+        expect(screen.getByText(word('pay.stopped'))).toBeVisible();
 
         // The recording alone, and it is interrupted as well.
         await user.click(button('pay.practice_paid'));
@@ -181,7 +181,8 @@ describe('paying with a recording that is not sent', () => {
         expect(sentTo()).not.toContain(`${PAGE}/pay`);
     });
 
-    it('does not take the place of a payment that is on its way', async () => {
+    // The last press counts (WALK-W12A-3, finding 1): who presses "Send" has gone on to something else.
+    it('ends with a press on "Send": the recording goes, and nothing is paid', async () => {
         const user = await recorded();
 
         await user.type(
@@ -193,9 +194,10 @@ describe('paying with a recording that is not sent', () => {
         await user.click(button('voice.send'));
         expect(sentTo()).toEqual([`${PAGE}/intake`]);
         serverAnswers();
+        serverAnswers();
 
-        expect(sentTo()).toEqual([`${PAGE}/intake`, `${PAGE}/pay`]);
-        expect(button('voice.send')).toBeEnabled();
+        expect(sentTo()).toEqual([`${PAGE}/intake`, `${PAGE}/voice-note`]);
+        expect(screen.getByText(word('pay.stopped'))).toBeVisible();
     });
 
     it('pays without it when the person says so', async () => {

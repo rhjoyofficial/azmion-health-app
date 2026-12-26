@@ -7,6 +7,8 @@ export type PlayedAnswer = {
     /** A page of Inertia; without it `body` is sent as it is. */
     page?: object;
     body?: string;
+    /** A slow line: the answer comes when this is done. "dies" = then the line is dead. */
+    after?: Promise<'dies' | void>;
 };
 
 export type Asked = { method: string; path: string };
@@ -22,6 +24,9 @@ export function playServer(
         responseText = '';
         upload = {};
         onload: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        onabort: (() => void) | null = null;
+        private isOver = false;
         private asked: Asked = { method: 'GET', path: '/' };
         private headers: Record<string, string> = {};
         private isPage = false;
@@ -37,7 +42,12 @@ export function playServer(
             this.headers[name.toLowerCase()] = value;
         }
 
-        abort() {}
+        abort() {
+            if (!this.isOver) {
+                this.isOver = true;
+                this.onabort?.();
+            }
+        }
 
         getAllResponseHeaders() {
             return this.isPage ? 'x-inertia: true' : 'content-type: text/html';
@@ -49,13 +59,21 @@ export function playServer(
                 status = 200,
                 page,
                 body = '',
+                after = Promise.resolve(),
             } = answer(this.asked, this.headers);
 
             this.status = status;
             this.isPage = page !== undefined;
             this.responseText =
                 page === undefined ? body : JSON.stringify(page);
-            queueMicrotask(() => this.onload?.());
+            void after.then((how) => {
+                if (this.isOver) {
+                    return;
+                }
+
+                this.isOver = true;
+                (how === 'dies' ? this.onerror : this.onload)?.();
+            });
         }
     }
 

@@ -1,6 +1,5 @@
 // The page after a time was picked: one page, in the order of a consult, and paying never throws words away (plan-WP-12, decisions 16, 23,
 // 25 and 27).
-import { router } from '@inertiajs/react';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
@@ -152,12 +151,8 @@ describe('BookingSteps', () => {
         );
 
         // The same page came back: the booking still waits for its payment.
-        const { onSuccess, onFinish } =
-            vi.mocked(router).reload.mock.lastCall?.[0] ?? {};
-        act(() => {
-            onSuccess?.({ props: given } as never);
-            onFinish?.({} as never);
-        });
+        expect(lastVisit()[1]).toMatchObject({ method: 'get' });
+        serverAnswers({ ...given });
         view.rerender(<BookingSteps {...given} />);
         const answer = w('en', 'booking_steps.failed.not_paid');
         expect(screen.getByText(answer)).toBeVisible();
