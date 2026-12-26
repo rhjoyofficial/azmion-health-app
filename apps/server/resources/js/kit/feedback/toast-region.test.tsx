@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { router } from '@inertiajs/react';
 import { act, configure, screen, waitFor } from '@testing-library/react';
 import { useLayoutEffect } from 'react';
+import { w } from '@/kit/test/lang-words';
 import {
     afterEach,
     beforeAll,
@@ -131,10 +132,56 @@ it('says everything that came while it loaded, once, and then listens itself', a
     expect(await screen.findAllByText('One more.')).toHaveLength(1);
 });
 
-it('leaves an answer alone that is not a used-up limit', async () => {
+const UNKNOWN = w('en', 'feedback.failed_answer.unknown');
+const REFUSED = w('en', 'feedback.failed_answer.refused');
+
+// Inertia would show its white box, or nothing at all, until the toast is there.
+it.each<[string, () => Event, string]>([
+    ['a server that failed', () => refused(500), UNKNOWN],
+    ['a refusal', () => refused(403), REFUSED],
+    [
+        'a dead line',
+        () => send('networkError', { error: new Error('offline') }),
+        UNKNOWN,
+    ],
+])('says %s that came while it loaded, once', async (_name, fail, words) => {
     await show(false);
 
-    expect(refused(500).defaultPrevented).toBe(false);
+    expect(fail().defaultPrevented).toBe(true);
+    // The second one takes the place of the first.
+    fail();
+
+    const said = await screen.findAllByText(words);
+    expect(said).toHaveLength(1);
+    await waitFor(() => expect(region()).toBeInTheDocument());
+    expect(await screen.findAllByText(words)).toHaveLength(1);
+    expect(
+        screen.getByText(words).closest('[data-testid="kit-toast"]'),
+    ).toHaveAttribute('data-tone', 'error');
+
+    // The next write: it was about the one before.
+    send('start', { visit: { method: 'post' } });
+    await waitFor(() => expect(screen.queryByText(words)).toBeNull());
+});
+
+it('leaves the error page of an address that was opened to Inertia', async () => {
+    await show(false);
+    const { noteWhoAsked } = await import('@/lib/who-asked');
+    noteWhoAsked();
+    const visit: {
+        method: string;
+        id: string;
+        onHttpException?: (response: object) => void;
+    } = { method: 'get', id: '1' };
+    send('start', { visit });
+    const response = {
+        status: 404,
+        headers: { 'x-inertia': 'true' },
+        data: {},
+    };
+    visit.onHttpException?.(response);
+
+    expect(send('httpException', { response }).defaultPrevented).toBe(false);
     expect(region()).toBeNull();
 });
 
