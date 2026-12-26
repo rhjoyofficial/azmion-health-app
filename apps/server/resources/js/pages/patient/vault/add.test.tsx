@@ -304,9 +304,10 @@ describe('before anything is sent', () => {
         await pick('Choose photos or a PDF', photo('a.jpg'));
         await screen.findByRole('img');
         await press('Confirm and upload');
-        expect(
-            screen.getByText('Write a name for the paper.'),
-        ).toBeInTheDocument();
+        // At the field and in the box above the form.
+        expect(screen.getAllByText('Write a name for the paper.')).toHaveLength(
+            2,
+        );
         expect(screen.getByRole('link', { name: 'Cancel' })).toHaveAttribute(
             'href',
             vault,
@@ -549,9 +550,8 @@ describe('after Confirm', () => {
             answer().onError({ occurred_on: 'This day is after today.' });
             answer().onFinish();
         });
-        expect(
-            screen.getByText('This day is after today.'),
-        ).toBeInTheDocument();
+        // At the field and in the box above the form.
+        expect(screen.getAllByText('This day is after today.')).toHaveLength(2);
 
         fetchMock.mockClear();
         await press('Confirm and upload');
@@ -739,9 +739,10 @@ describe('after Confirm', () => {
             );
 
             expectOpen();
-            expect(
-                screen.getByText('This name is too long.'),
-            ).toBeInTheDocument();
+            // At the field and in the box above the form.
+            expect(screen.getAllByText('This name is too long.')).toHaveLength(
+                2,
+            );
         });
 
         it('stays open after a limit, but a limit does not open a locked form', async () => {

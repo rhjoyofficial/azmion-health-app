@@ -224,11 +224,12 @@ describe('the share form', () => {
         renderKit(<VaultShareNew {...full} chosen={null} />);
         await next();
 
-        expect(
-            screen.getByText('Choose at least one paper.'),
-        ).toBeInTheDocument();
-        expect(screen.getByText('Choose a doctor.')).toBeInTheDocument();
-        expect(screen.getByText('Choose how long.')).toBeInTheDocument();
+        // At the field and in the box above the form.
+        expect(screen.getAllByText('Choose at least one paper.')).toHaveLength(
+            2,
+        );
+        expect(screen.getAllByText('Choose a doctor.')).toHaveLength(2);
+        expect(screen.getAllByText('Choose how long.')).toHaveLength(2);
         expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     });
 
@@ -280,7 +281,8 @@ describe('the share form', () => {
             screen.getByRole('radio', { name: 'Choose the last day' }),
         );
         await next();
-        expect(screen.getByText('Write the last day.')).toBeInTheDocument();
+        // At the field and in the box above the form.
+        expect(screen.getAllByText('Write the last day.')).toHaveLength(2);
 
         await userEvent.type(screen.getByLabelText(/Last day/), '26/12/2026');
         await next();
