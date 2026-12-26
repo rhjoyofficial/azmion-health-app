@@ -11,6 +11,8 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
+const nothing = { errors: {}, code: null, message: null };
+
 describe('requestJson', () => {
     it('sends JSON with the XSRF header and gives the data back', async () => {
         document.cookie = 'XSRF-TOKEN=abc%3D';
@@ -67,6 +69,64 @@ describe('requestJson', () => {
         });
     });
 
+    // What Laravel itself answers to a JSON caller (Exceptions/Handler: unauthenticated(), convertExceptionToArray()), first as
+    // on the website, then with the lines a developer sees. It is English for programmers, so the caller says its own words.
+    it.each([
+        ['401 of Laravel', 401, { message: 'Unauthenticated.' }],
+        ['401 of abort(401)', 401, { message: '' }],
+        ['419 of Laravel', 419, { message: 'CSRF token mismatch.' }],
+        [
+            '419 of Laravel on the computer of a developer',
+            419,
+            {
+                message: 'CSRF token mismatch.',
+                exception:
+                    'Symfony\\Component\\HttpKernel\\Exception\\HttpException',
+                file: '/app/vendor/laravel/framework/src/Handler.php',
+                line: 755,
+                trace: [],
+            },
+        ],
+    ])('a %s brings no words for the person', async (_what, status, body) => {
+        vi.stubGlobal('fetch', answer(status, body));
+
+        expect(await requestJson('/admin/x')).toEqual({
+            ok: false,
+            status,
+            ...nothing,
+        });
+    });
+
+    it('a 401 of our own keeps its words', async () => {
+        vi.stubGlobal(
+            'fetch',
+            answer(401, {
+                type: 'https://dorodi.test/problems/token-revoked',
+                title: 'You were signed out',
+                status: 401,
+                detail: 'You were signed out',
+                instance: '/admin/step-up',
+                code: 'token_revoked',
+            }),
+        );
+
+        expect(await requestJson('/admin/x')).toMatchObject({
+            status: 401,
+            code: 'token_revoked',
+            message: 'You were signed out',
+        });
+    });
+
+    it('any other refusal keeps the words of the server, but not empty ones', async () => {
+        vi.stubGlobal('fetch', answer(403, { message: 'Not for you' }));
+        expect(await requestJson('/admin/x')).toMatchObject({
+            message: 'Not for you',
+        });
+
+        vi.stubGlobal('fetch', answer(403, { message: '' }));
+        expect(await requestJson('/admin/x')).toMatchObject({ message: null });
+    });
+
     it('sends FormData as it is (uploads)', async () => {
         const fetchMock = answer(200, { fileId: 'f1' });
         vi.stubGlobal('fetch', fetchMock);
@@ -81,8 +141,6 @@ describe('requestJson', () => {
         expect(init.body).toBe(form);
         expect(init.headers).not.toHaveProperty('Content-Type');
     });
-
-    const nothing = { errors: {}, code: null, message: null };
 
     it.each([
         ['a page instead of data', '<!doctype html><title>x</title>'],
