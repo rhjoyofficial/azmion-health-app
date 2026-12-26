@@ -80,7 +80,7 @@ export default function VaultTimeline(props: VaultTimelinePageProps) {
                             {rows.map((row, index) => (
                                 <TimelineItem
                                     key={`${row.url ?? row.kind}-${row.occurredOn}-${index}`}
-                                    state="done"
+                                    state="event"
                                     last={index === rows.length - 1}
                                     title={
                                         row.url ? (
