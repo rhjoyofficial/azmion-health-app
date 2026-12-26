@@ -19,7 +19,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * The one class that decides who may touch whose data (plan-WP-08 decision 3, Risks 1). One indexed query per
- * (viewer, person) per request reads every fact the thirteen scopes need; the facts are memoised for the request only
+ * (viewer, person) per request reads every fact the thirteen scopes need, and about a removed person a second one says
+ * who managed them at the removal; the facts are memoised for the request only
  * (the class is bound with `scoped()`, so a queue worker never carries them into its next job), and nothing is cached
  * across requests, so a revoke applies on the next request. Time is the Clock's, so a passed `valid_until` or restore
  * window ends access at read time; the hourly jobs only tidy up.
@@ -249,7 +250,7 @@ final class PersonAccess implements ActingForResolver, ShareResolver
     }
 
     /**
-     * Every fact the thirteen scopes need, in ONE query, memoised for the request.
+     * Every fact the thirteen scopes need, in ONE query (a second one about a removed person), memoised for the request.
      *
      * @return array{user_id: ?string, deleted_at: ?string, erased_at: ?string, off: bool, manages: bool, manages_removed: bool, caregiver: list<string>, shared: list<string>}|null
      */
@@ -264,9 +265,6 @@ final class PersonAccess implements ActingForResolver, ShareResolver
         }
         $now = $this->clock->now()->format('Y-m-d H:i:s.uP');
 
-        // Who managed the family at the removal and manages it today; basis() adds the restore window (decision 49).
-        $removed = FormerFamily::sql('p.id', ':viewer2');
-
         $off = SwitchedOff::sql('p.id');
 
         $row = DB::selectOne(<<<SQL
@@ -280,7 +278,6 @@ final class PersonAccess implements ActingForResolver, ShareResolver
                       AND m.member_role IN ('holder', 'adult') AND m.left_at IS NULL AND m.can_manage_dependants
                       AND mp.user_id = :viewer1 AND mp.erased_at IS NULL
                 ) AS manages,
-                (p.deleted_at IS NOT NULL AND {$removed}) AS manages_removed,
                 ARRAY(
                     SELECT g.scope || ':' || coalesce(g.item_id::text, '')
                     FROM access_grants g
@@ -313,7 +310,7 @@ final class PersonAccess implements ActingForResolver, ShareResolver
             FROM persons p
             WHERE p.id = :person
             SQL, [
-            'viewer1' => $viewer->id, 'viewer2' => $viewer->id, 'viewer3' => $viewer->id, 'viewer4' => $viewer->id,
+            'viewer1' => $viewer->id, 'viewer3' => $viewer->id, 'viewer4' => $viewer->id,
             'viewer5' => $viewer->id, 'viewer6' => $viewer->id, 'viewer7' => $viewer->id, 'viewer8' => $viewer->id,
             'now1' => $now, 'now2' => $now, 'now3' => $now, 'now4' => $now, 'now5' => $now,
             'person' => $personId,
@@ -327,10 +324,21 @@ final class PersonAccess implements ActingForResolver, ShareResolver
             'erased_at' => $row->erased_at === null ? null : (string) $row->erased_at,
             'off' => (bool) $row->off,
             'manages' => $active && (bool) $row->manages,
-            'manages_removed' => $active && (bool) $row->manages_removed,
+            'manages_removed' => $active && $row->deleted_at !== null && $row->erased_at === null && $this->managedAtTheRemoval($viewer->id, $personId),
             'caregiver' => $active ? self::textArray($row->caregiver) : [],
             'shared' => $active ? self::textArray($row->shared) : [],
         ];
+    }
+
+    /**
+     * Who managed the family at the removal and manages it today; basis() adds the restore window (decision 49). A statement of its own,
+     * for a removed person only: PostgreSQL plans a statement each time, and this part took two thirds of that for everybody (speed
+     * package, 26 Dec 2026: 4.3 ms with it, 2.0 without). It is asked after the first one, so a person who was brought back or a
+     * manager who was removed in between gives no, never a yes too many.
+     */
+    private function managedAtTheRemoval(string $viewerId, string $personId): bool
+    {
+        return (bool) DB::scalar('SELECT '.FormerFamily::sql(':person', ':viewer'), ['person' => $personId, 'viewer' => $viewerId]);
     }
 
     /**
