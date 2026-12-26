@@ -169,3 +169,9 @@ Three unit test files run past the limit of 5 seconds for one test when other wo
 - `resources/js/pages/admin/accounts/phone-move-words.test.tsx`
 - `resources/js/pages/admin/brand/index-stale.test.tsx`
 - `resources/js/pages/admin/data-rights/open-request.test.tsx`
+
+## 18a join: the consent gate in the route table
+
+No fault for any user. The rule of `ConsentGateRoutesTest` is that every signed-in route names the gate `consent-current` or stands on its open list with a reason. The three routes under `api/v1/doctor/shared-with-me` did neither, so the test was red in the whole run. They name the gate now (377ef540), and `VaultRoutesTest` says the same (0dbd3ef2).
+
+The message of 377ef540 says more than is true: it speaks of a doctor who is held back. `EnsureConsentCurrent` holds patient accounts only, so a doctor passes as before.
