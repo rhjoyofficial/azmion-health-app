@@ -69,3 +69,12 @@
 | Security review 26 Dec, MEDIUM: a suspended doctor still read the form and the recording | Health words of patients open to somebody we have just stopped | `doctors.status` is asked at every read: list, booking, form, recording, web and app, also behind a link made before. `ApprovedDoctorTest`, `DoctorBookingsTest`, `IntakeApiTest` |
 | Security review 26 Dec, LOW: the practice payment went through without the tick for the consult; only the page asked | A paid consult without the yes of somebody who could have given it | The server asks before a payment starts, web and app; `ConfirmBooking` never. `YesBeforePayingTest`; written into `PaymentDoor` for WP-13 |
 | Security review 26 Dec, LOW: a sign was ticked, then the list was withdrawn, and the booking went through as "no list" | A person with a danger sign slides into a booking | A fresh emergency of the person closes this way, whoever ticked it. `NoListAfterEmergencyTest` |
+| Security review 26 Dec, LOW: a consult that nobody closed stayed open to its doctor for ever (`confirmed` was a plain yes) | The form and the recording open for years | `confirmed` and `assigned` end with the same days as a finished one, counted from the start: list, page, form, recording, web and app. `DoctorBookingsTest`, `IntakeApiTest` |
+
+The final word of the security review (26 Dec, by somebody who built nothing here): no blocker, no high, two medium and three low, all five repaired above. Races, idempotency keys, foreign ids, the reader of the sound files, the money and the branch of the data rights were found right.
+
+Notes of the review that need no code in 12a:
+
+- **For the owner:** there is no upper number of PAID bookings per login. All the money comes back until 24 hours before the start, so somebody with money could keep many times for a while.
+- **For WP-12b:** "a doctor is never the doctor of themselves, of the payer or of their own side" is built there, in one place, and for booked times as well.
+- **For WP-13:** the database does not freeze the fee, the rules and the refund columns of a booking; only the code leaves them alone. Look at it when real money comes.

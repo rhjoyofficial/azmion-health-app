@@ -17,6 +17,7 @@ use App\Modules\Accounts\Support\Scope;
 use App\Modules\Booking\Enums\BookingStatus;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Calls\Support\ConsultFacts;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -211,9 +212,10 @@ final class BookingAccess
 
     /**
      * Does this doctor read the booking, its form and its voice note now (decision 6, RL-01, RL-07)? Yes while the consult is to
-     * come or runs, and after it until `access.consult_window_days` after it was closed (one nobody closed counts from its
-     * start). No for an unpaid or expired one, and no from the moment it is cancelled, missed, back in the line or given to
-     * another doctor: a patient who cancels because this doctor should not know is obeyed at once.
+     * come or runs, and after it until `access.consult_window_days` after it was closed. One that nobody closed counts from its
+     * start, whatever its state says; only a call that runs has no end. No for an unpaid or expired one, and no from the moment
+     * it is cancelled, missed, back in the line or given to another doctor: a patient who cancels because this doctor should not
+     * know is obeyed at once.
      */
     public function doctorMayRead(string $doctorId, Booking $booking): bool
     {
@@ -222,16 +224,16 @@ final class BookingAccess
         }
 
         return match (BookingStatus::from($booking->status)) {
-            BookingStatus::Confirmed, BookingStatus::Assigned, BookingStatus::InCall => true,
-            BookingStatus::Completed => $this->insideWindow($booking),
+            BookingStatus::InCall => true,
+            BookingStatus::Confirmed, BookingStatus::Assigned => $this->insideWindow($booking->scheduled_start ?? $booking->created_at),
+            BookingStatus::Completed => $this->insideWindow($this->consults->of($booking->id)['closedAt'] ?? $booking->scheduled_start ?? $booking->created_at),
             default => false,
         };
     }
 
-    private function insideWindow(Booking $booking): bool
+    /** A start that is still to come passes too. */
+    private function insideWindow(CarbonImmutable $from): bool
     {
-        $from = $this->consults->of($booking->id)['closedAt'] ?? $booking->scheduled_start ?? $booking->created_at;
-
         return $this->clock->now()->lessThanOrEqualTo($from->addDays($this->settings->int('access.consult_window_days')));
     }
 }

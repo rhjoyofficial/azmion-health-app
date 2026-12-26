@@ -204,7 +204,8 @@ Assumption for the numbers: 200 bookings a day at the start.
 | State | The doctor reads |
 |---|---|
 | unpaid, expired | no |
-| confirmed; assigned after the yes; in the call | yes |
+| confirmed; assigned after the yes | yes, before the start and until `access.consult_window_days` after it. **Corrected 26 Dec (security review):** before WP-16 nothing closes a consult, and a plain yes here stayed open for ever |
+| in the call | yes, as long as the call runs |
 | completed | yes, until `access.consult_window_days` after the consult is CLOSED (RL-01 counts from there). A consult that nobody closed counts from its start |
 | moved to another time, same doctor | yes, it is the same booking |
 | cancelled, no-show, back in line, given to another doctor | no, from that moment |

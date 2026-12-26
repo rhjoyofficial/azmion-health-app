@@ -50,12 +50,14 @@ final class ListDoctorBookings
      */
     private function readable(Builder $bookings): Builder
     {
-        $since = $this->clock->now()->subDays($this->settings->int('access.consult_window_days'));
+        $since = $this->clock->now()->subDays($this->settings->int('access.consult_window_days'))->format('Y-m-d H:i:s.uP');
 
         return $bookings->where(fn (Builder $either) => $either
-            ->whereIn('status', [BookingStatus::Confirmed->value, BookingStatus::Assigned->value, BookingStatus::InCall->value])
+            ->where('status', BookingStatus::InCall->value)
+            ->orWhere(fn (Builder $open) => $open->whereIn('status', [BookingStatus::Confirmed->value, BookingStatus::Assigned->value])
+                ->where('scheduled_start', '>=', $since))
             ->orWhere(fn (Builder $done) => $done->where('status', BookingStatus::Completed->value)
-                ->whereRaw('coalesce((SELECT c.closed_at FROM consults c WHERE c.booking_id = bookings.id), bookings.scheduled_start) >= ?::timestamptz', [$since->format('Y-m-d H:i:s.uP')])));
+                ->whereRaw('coalesce((SELECT c.closed_at FROM consults c WHERE c.booking_id = bookings.id), bookings.scheduled_start) >= ?::timestamptz', [$since])));
     }
 
     /** The day of the address, else today: a page of a day is opened by hand and by an old bookmark. */
