@@ -50,10 +50,14 @@ final class ShareGuard
         }
     }
 
-    /** @throws VaultProblem doctor_not_found or doctor_is_you */
-    public function doctor(User $actor, string $doctorId, string $field = 'form'): ShareableDoctor
+    /**
+     * @param  string|null  $reason  a finer word for a page where no doctor is searched
+     *
+     * @throws VaultProblem doctor_not_found or doctor_is_you
+     */
+    public function doctor(User $actor, string $doctorId, string $field = 'form', ?string $reason = null): ShareableDoctor
     {
-        $doctor = $this->doctors->find($doctorId) ?? throw new VaultProblem('doctor_not_found', field: $field);
+        $doctor = $this->doctors->find($doctorId) ?? throw new VaultProblem('doctor_not_found', field: $field, reason: $reason);
 
         return $doctor->id === ApprovedDoctor::idOf($actor) ? throw new VaultProblem('doctor_is_you', field: $field) : $doctor;
     }

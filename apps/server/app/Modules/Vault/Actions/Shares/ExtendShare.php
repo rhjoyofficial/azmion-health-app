@@ -43,7 +43,7 @@ final class ExtendShare
 
             $moment = ShareMoment::take();
             $share = self::find($moment->shares, $personId, $shareId);
-            $doctor = $this->guard->doctor($actor, $share->doctorId);
+            $doctor = $this->guard->doctor($actor, $share->doctorId, reason: 'extend');
             $until = $end->from($moment->now, $this->settings);
             if ($until->lessThanOrEqualTo($share->endsAt)) {
                 throw new VaultProblem('share_end_not_later', field: 'ends_at');

@@ -25,6 +25,7 @@
     "vault_errors.paper_gone": "This paper is no longer here. Below are the papers that you can open now.",
     "vault_errors.too_many_items": "Share at most {max} papers at once.",
     "vault_errors.doctor_not_found": "This doctor cannot be chosen now. Search again.",
+    "vault_errors.doctor_not_found_reason.extend": "This doctor cannot be chosen now, so the end cannot be moved. The end you gave before stays.",
     "vault_errors.doctor_is_you": "You cannot share your papers with yourself.",
     "vault_errors.share_end_refused": "Choose an end between 1 hour and {hours} hours from now.",
     "vault_errors.share_end_not_later": "Choose an end that is later than now and later than the end this share has.",
