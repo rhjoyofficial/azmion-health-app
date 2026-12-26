@@ -25,6 +25,9 @@ const ASKS_AGAIN = [
     'wording_changed',
 ];
 
+/** After these nothing of the film is on the server any more: it looked at the first piece and threw it away, or the time is over. */
+const LEAVES_NOTHING = ['upload_ended', 'not_a_film', 'kind_not_taken'];
+
 const ACCEPT = ['video/mp4', 'video/quicktime', '.mp4', '.mov'];
 
 export type FilmUploadProps = {
@@ -128,7 +131,7 @@ export function FilmUpload({
                     ? error
                     : new FilmStopped('server', null, true);
 
-            if (stop.code === 'upload_ended') {
+            if (LEAVES_NOTHING.includes(stop.code)) {
                 setThere(null);
             }
             const isForPromises =
@@ -203,7 +206,10 @@ export function FilmUpload({
                       )
                     : null}
             </p>
-            {!isRunning && shown.kind !== 'whole' && there !== null ? (
+            {!isRunning &&
+            shown.kind !== 'whole' &&
+            there !== null &&
+            there.bytes > 0 ? (
                 <p className="max-w-sm text-caption-regular text-text-secondary">
                     {t('videos_common.upload.go_on', {
                         done: formatBytes(there.bytes, digits),
