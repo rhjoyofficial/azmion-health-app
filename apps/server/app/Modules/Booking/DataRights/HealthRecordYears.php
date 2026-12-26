@@ -23,8 +23,11 @@ final class HealthRecordYears
 {
     public const string RULE = 'retention.health_records.years_after_last_activity';
 
-    /** A paper of the person can go at their own wish, so the map gives it another rule; adding one is an entry all the same. */
-    private const array ALSO = ['vault_items.person_id'];
+    /**
+     * What the person put in the vault can go at their own wish, so the map gives papers, values and the timeline another rule
+     * (plan-WP-18 decision 52); adding one is an entry all the same.
+     */
+    private const array ALSO = ['vault_items.person_id', 'observations.person_id', 'timeline_entries.person_id'];
 
     public function __construct(private readonly PersonDataMap $map, private readonly SettingsService $settings, private readonly Clock $clock) {}
 
