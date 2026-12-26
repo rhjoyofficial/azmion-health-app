@@ -299,14 +299,14 @@ Pictures of the pages, beside the drawings, with the usability checklist: `evide
 | The owner's eye on the last pictures (`evidence/wp-10/screens/`), the two video pages above all | the owner |
 | Shall a doctor have a Bangla name beside the one name of today? Without it the Bangla pages show the name as the doctor wrote it, mostly in English letters (`screens.md`, R2-5) | the owner; new work if yes |
 | **A hard upper limit for NFR-03 on GitHub.** There over 3,000 ms is a warning for now, not a failure (section 10, "Where NFR-03 is judged"). After the first two rounds on GitHub the limit is set from their numbers | the lead, after two rounds |
-| All PHP tests and all page tests on the final head. On 27384d76 the parts that the last changes can touch ran (section 12, "The last round"); the whole 2,993 and 865 of section 10 are from before e23069cd | GitHub, on the final head |
+| All PHP tests and all page tests on the final head. On 27384d76 and on f7111119 the parts that the last changes can touch ran (sections 12 and 13); the whole 2,993 and 865 of section 10 are from before e23069cd | GitHub, on the final head |
 | The full gate `scripts/check.ps1` on the final commit, and CI on it (with the WebP test of `CmsImageVariantTest` there) | the lead |
-| The fresh verifier rounds against the plan | the lead |
 
 Closed since 24 Dec:
 
 | What was open | Closed by |
 |---|---|
+| The fresh verifier round against the plan | 26 Dec, on a2d55c1a: no HIGH, no MEDIUM, nine LOW. Section 13 |
 | NFR-03 with a margin, and all eleven journeys in one go | 26 Dec, quiet PC, 27384d76: 11 of 11. `/bn` 2,719 ms, `/bn/doctors` 2,672 ms, each of the ten measurements under 3,000 (section 12). The aim of 2,500 ms, which was our own and not the requirement, is not reached |
 | The speed of the doctor list on the real directory, 200 runs, p95 against 50 ms (decision 27) | measured with the doctors package, two runs on a quiet PC: at 1,000 listed doctors the first page 19.4 and 18.9 ms, all orders 21 ms or less; at 20,000 listed 128 to 220 ms, over the limit, with the next step named (`verify-WP-11.md`, "The one table") |
 | The privacy review of the two contracts | both CLEAR, section 11 |
@@ -464,3 +464,39 @@ WP-25 sets up, and then measures the real server with the same script (`apps/ser
 3. The class list of Composer is made for a release (`--optimize-autoloader`). Not measured here; the sampler saw 100 to 140 ms in the search for class files.
 4. Scripts, styles and word files are sent packed (gzip or brotli). On this PC gzip saved 508 and 736 ms on `/bn` in two rounds, on `/bn/doctors` 634 in one and nothing in the other.
 5. A page with a form token is not sent packed without a look at BREACH first (packing a secret together with text a stranger can choose lets the secret be guessed). The pages of the website have no session and no token; those of the sign-in and of the areas have.
+
+## 13. After the fresh check, 26 Dec 2026
+
+The fresh verifier found nothing HIGH or MEDIUM and nine LOW points. Seven are answered here, the time in the ids of sample doctors is known and kept (plan, "Departures during the build"), and the length badge over the sample covers stays as it is. Code: bb605756 (tests first, red: 6 PHP and 14 browser tests), ba43d155, 2f37375e, b1701011, ec498cac. Tested on f7111119.
+
+**A page whose scripts never come** (`app.blade.php`, `css/app.css`, which `css/site.css` takes in). Beside the empty app stands a block from the server in the language of the page, in every area: it could not be loaded, a link to the same address, 999. Its words were there already, so there is no new text to read. No style and no script stands in it. Watched in Chromium on the served app at 360 px (`ps5`, `r5-proof6`):
+
+| Case | Seen |
+|---|---|
+| all script files blocked: `/bn`, `/en/doctors?q=rahman`, `/app/sign-in` | the block after 8 s, both links 44 px high; with the line back, the link opens the same address and the page is there |
+| scripts 6 s late | never in any frame |
+| a normal page | never in any frame, and not in the accessibility tree |
+| the stylesheet blocked too | it stands there at once |
+| JavaScript switched off, website | the `<noscript>` block alone, 999 once |
+| JavaScript switched off, sign-in page (it has no `<noscript>` block) | the block after 8 s in place of a white page |
+| ETag | the second question is answered 304, as before |
+
+It is journey 12 of `page-journeys.mjs` (there the scripts are 5 s late, so that a full PC does not fail it), and `not-loaded.browser.test.tsx` holds the rule of both stylesheets. It costs no time: 9 rounds side by side with 27384d76, the menu open on `/bn` after 3,297 and 3,297 ms, on `/bn/doctors` after 3,355 and 3,171 (PC 63 % in use, `r5-pace`).
+
+**44 px at every width.** The links of the footer (32 px for a mouse before) and the calendar button of the date field (40 before), one class each in the kit. The footer is 60 px taller at 1440 px. Everything else is the same picture, pixel by pixel, date field included: five pages, two widths, Light and Night (`r5-look`). The areas behind a sign-in were not compared this way; the date field is the same part there.
+
+**An empty `topic=`** opens the whole list in the blog too, 200, and is no page of its own for a search engine. A word that is no topic stays 404.
+
+| What ran on f7111119 | Result | Output |
+|---|---|---|
+| PHP: `tests/Feature/Web` in two halves | 679 and 679 passed | `g-web1`, `g-web2` |
+| PHP: `tests/Feature/Ui`, `tests/Architecture` | 203 passed | `g-ui` |
+| jsdom: website, `site`, `lib`, `app`, navigation, forms, words, theme, layouts | 1,017 passed | `g-unit` |
+| Chromium: the block, website, `site`, navigation, forms | 416 passed | `g-br1` |
+| Chromium: layouts, keyboard, theme, roster, patient, sign-in, the kit page | 421 passed | `g-br2` |
+| Page weight | 3 passed | `g-weight` |
+| Pint, Larastan, format, lint, types, the three spec checks | exit 0, each | `g-static` |
+| Production build | exit 0 | `r5-build` |
+| Site journeys | 11 of 12. NFR-03 was red on a PC in use: `/bn` 2,940 ms, `/bn/doctors` 3,305 ms. The quiet run of section 10 was before this change | `ps5` |
+
+**The iPhone try is ready** (24a). The first dry run on the address of the Wi-Fi failed: the app keeps the browser history encrypted (WP-08), which a browser can do only over https or on localhost, so on plain http no click of a page ends. The script of the try switches that off in its own container; after it the dry run passed, 16 pieces, all 206, none over 1 MB (`phone-dry2`). For WP-25 this means: no page of the app works over plain http, so https has to be there before anybody opens it from another machine.
