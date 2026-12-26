@@ -818,7 +818,7 @@ Three. Each has an answer we use if you say "default".
 - [x] The lead confirms (24 Dec 2026): three pull requests; the repairs G1 to G6 and M4; two entries per refund; the PDF container; three permissions, ten settings
 - [x] Joy: questions 1 to 3 as the default (26 Dec 2026); "Told to you" stands
 - [x] Joy: "accept plan" (Joy, 26 Dec 2026, on "default, accept plan 13, 14, 15, 16 and 17": "default, make sure in future scaleable and changeable")
-- [ ] Joy's condition: it must scale and stay changeable. A fresh reader checks the plan for it before the build; what has to change is folded in, and only a change of an answer goes back to Joy
+- [x] Joy's condition: it must scale and stay changeable. A fresh reader checked the plan on 26 Dec 2026, every finding is folded in or stands in "When we grow", the lead has read the changed lines. No answer of Joy changed
 - [ ] WP-12a on `main`
 - [ ] Step 0, answers in `verify-WP-13.md`
 - [ ] K1 (not needed to begin)
