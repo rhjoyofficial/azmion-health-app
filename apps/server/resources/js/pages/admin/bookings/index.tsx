@@ -32,7 +32,6 @@ import {
     Fact,
     WhoToCall,
     useActedByWords,
-    useDeadLineToast,
 } from './parts';
 import { searchHeaders, useOfficeList } from './use-office-list';
 
@@ -71,7 +70,6 @@ export default function OfficeBookings({ bookings }: OfficeBookingsPage) {
         'office-bookings-search',
     );
     const heading = useRef<HTMLHeadingElement>(null);
-    useDeadLineToast();
     const { filters } = parseListState(url);
     const { choice, isAsking, ask } = useChoice(filters);
     const isCalls = searched === null && filters.doctor_out === '1';

@@ -11,7 +11,7 @@ import {
     UserX,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
 import { keepUnlessStale } from '@/kit/data/stale-write';
@@ -19,7 +19,6 @@ import { Badge } from '@/kit/display/badge';
 import type { BadgeTone } from '@/kit/display/badge';
 import { useFocusOnNews } from '@/kit/booking/news-focus';
 import { Alert } from '@/kit/feedback/alert';
-import { toast } from '@/kit/feedback/toast';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { keepPage } from '@/lib/keeps-page';
@@ -120,23 +119,6 @@ export function useActedByWords(): (by: ActedBy) => string {
             ? t('booking_office.by.helper_named', { name })
             : name;
     };
-}
-
-/**
- * A dead line, or an answer that never came, said in words: the buttons only wake up again. The write may
- * have arrived all the same; the server takes a second press for the first.
- */
-export function useDeadLineToast(): void {
-    const { t } = useI18n();
-
-    useEffect(
-        () =>
-            router.on('networkError', (event) => {
-                event.preventDefault();
-                toast.error(t('booking_office.line_dead'));
-            }),
-        [t],
-    );
 }
 
 export type OfficeFailure = 'server_failed' | 'line_dead';

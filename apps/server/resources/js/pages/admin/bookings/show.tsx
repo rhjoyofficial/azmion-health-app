@@ -24,7 +24,6 @@ import {
     WhoToCall,
     useActedByWords,
     FailureLine,
-    useDeadLineToast,
 } from './parts';
 import type { OfficeFailure } from './parts';
 
@@ -44,7 +43,6 @@ export default function OfficeBooking({
     const { t } = useI18n();
     const format = useFormat();
     const actedBy = useActedByWords();
-    useDeadLineToast();
     /** Of the cancel: it stays in the window until the next try. */
     const [failure, setFailure] = useState<OfficeFailure | null>(null);
     const { run, dialog } = useAdminRun();
