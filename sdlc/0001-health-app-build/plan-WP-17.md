@@ -1,7 +1,7 @@
 # Plan: WP-17 Prescriptions (write, check, sign, paper with QR, change, cancel, times of taking)
 
 - Change id: 0001-health-app-build, WP-17 (reads build-readiness.md line 107; requirements.md FR-RX-01 to 14, FR-DPT-03, FR-BKG-13, BR-02, BR-03, BR-05, BR-13, DR-11, DR-19, DR-20, DR-22, CR-03, CR-06, CR-14; spec/02 to 06 and 08; plan-WP-16.md)
-- Status: third version, 25 Dec 2026. Review R1 (0 blocker, 5 high, 20 medium, 15 low) and review R2 (0 blocker, 2 high, 7 medium, 12 low) are folded in, see the two tables at the end. **The lead reads the changed places, then Joy: four questions.** No code.
+- Status: **ACCEPTED 26 Dec 2026** (Joy, 26 Dec 2026, on "default, accept plan 13, 14, 15, 16 and 17": "default, make sure in future scaleable and changeable"). What follows is the state before that word. third version, 25 Dec 2026. Review R1 (0 blocker, 5 high, 20 medium, 15 low) and review R2 (0 blocker, 2 high, 7 medium, 12 low) are folded in, see the two tables at the end. **The lead reads the changed places, then Joy: four questions.** No code.
 - Code read: `origin/wp/11-r4-join`, paths under `apps/server`; the vault on `origin/wp/18a-vault`. WP-12, 13, 15 and 16 are plans today, not code.
 - Tried on 25 Dec 2026: the database part of 17a and 17b on a database of our own (up, broken on purpose, back, up again, races), and the paper in a locked container with made-up text (see "Measured").
 - Branch for the build: `wp/17-prescriptions`, after WP-16a is on `main`.
@@ -686,8 +686,9 @@ If you say "default": a.
 - [x] Plan review R2, the same reviewer on the changed places (25 Dec 2026), folded in
 - [ ] The lead reads the changed places
 - [ ] The lead: CR-17-01 to CR-17-07; the line for plan-WP-12 and the three rows for plan-WP-15; the word of the owners of Vault and Accounts on `CreateSystemVaultItem`, `VaultAccess`, `HideItem`, `UnhideItem` and `PrivacyFilter`
-- [ ] Joy: questions 1 to 4
-- [ ] Joy: "accept plan"
+- [x] Joy: questions 1 to 4 as the default: all a (26 Dec 2026); "Told to you" stands
+- [x] Joy: "accept plan" (Joy, 26 Dec 2026, on "default, accept plan 13, 14, 15, 16 and 17": "default, make sure in future scaleable and changeable")
+- [ ] Joy's condition: it must scale and stay changeable. A fresh reader checks the plan for it before the build; what has to change is folded in, and only a change of an answer goes back to Joy
 - [ ] WP-16a on `main`
 - [ ] Step 0: printer and two phones, answers in `verify-WP-17.md`
 
