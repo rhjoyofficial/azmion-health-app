@@ -2,17 +2,54 @@
 
 Reads `plan-WP-23.md`, section "Proof". This document speaks of 23a, "making a video", on the branch `wp/23-videos`, 25 and 26 Dec 2026. PHP ran in one-off containers on a copy of the branch, on the test databases of this work package only. Output files are named without their folder: `H:/WORK/AZMION/wp08-scratch/w23a/out/<name>.txt`. Each part ran once on the joined branch; where a later commit touched what a part reads, that part ran again.
 
-## Open until done: the walk by hand
+## The walk through the real pages, 26 Dec 2026
 
-| Point | Why no test says it | State |
+A stack of its own (`dorodi-w23`) with a fresh database, the sample data, a real Horizon worker, the schedule, the real file store and the real cutter. Chrome was led by a script that signs in and then only presses what is on the page. Pictures: `H:/WORK/AZMION/wp08-scratch/w23-walk/shots/<run>/`. The PC was busy with other work all the time, so the times are long rather than short.
+
+| Point | What happened | Result |
 |---|---|---|
-| A film through the real page: upload in pieces, a real Horizon worker, the schedule, the real cutter, "ready", watched in the preview | the tests run each job by hand and send the pieces of a small film | open |
-| One film near 2,000 MB, by the same way | time, disk and memory at the real size | open |
-| One real film from a phone with an HDR picture of a person | the test films are drawn; whether skin looks right is for an eye | open |
-| A film from a real Android phone and one from a real iPhone (4K, held upright) over a mobile line that is cut twice; the number of tracks looked at (limit 8) | plan, end of "Proof" | open |
-| Every video page reached by pressing, from the first page after sign-in, never by typing an address: doctor, content editor, medical lead | the tests open addresses | open |
+| Upload in pieces of 8 MB, 360 px, Bangla | line cut in the middle: the page says so within a second and goes on by itself about a second after the line is back; page closed: the same film chosen again, only the missing pieces are sent; another film is refused with words | good |
+| A small film (47.5 MB, 70 s) | whole after 44 s, cut in 62 s, watched in the preview, subtitles added, three statements ticked, sent | good |
+| An old page | saved in one tab, sent from another: refused (409), the page says that it was changed, comes fresh, the ticks are empty | good |
+| Approval | the medical lead watches it with subtitles; "approve" without the six ticks is refused with words; approved: published | good |
+| On the public website (a company video) | plays; after "take it off" the page and the address of the film answer 404; "show again" brings it back for patients, not to the website, until somebody decides that anew | good |
+| "A person is shown" | asked twice; seconds later no file of the film is left, the doctor reads why, no player anywhere | good |
+| A made-up HDR film with everything a phone may say about light (PQ, HDR10, room light, Dolby Vision box), 4K, upright | whole after 12 s, cut in 101 s, first try, upright, right hues | good; white comes out at about three quarters |
+| One film of 1,984 MB, 14:40 min | sent in 8 min in 249 pieces without a repeat; 1 min 27 s to fetch it for the cutter; cut in 9 min 7 s; ready 19 min 44 s after the choice | good |
+| ... and its room | file store: 2.1 GB at the top, 2.4 GB after with the original and both versions; shared folder of the cutter: 1,985 MB in, 276 MB out, empty again a minute later; memory: cutter up to 1.6 of 2.5 GB, app 0.23 and worker 0.52 of 1 GB, Garage below 0.1 GB | inside every limit |
+| A company video by the content editor, 360 px, Bangla | no film can be chosen before the three ticks; whole, cut and to be seen by patients 2 min 11 s after the choice; history shows the four steps | good, but see the next line |
+| The film that was removed because "a person is shown", sent once more by the content editor as a company video | it was published at once and nobody was told. A doctor's video with that film waits for a person; a company video is not asked (plan decision 18 speaks of doctors only) | **open, a decision of the lead** |
+| Every video page by pressing from the first page after sign-in, 360 and 1280 px, Bangla and English: doctor, medical lead, content editor, approver | nothing wider than the screen, no word missing, no error in the browser but the refusals above; two poor words found and repaired (see below) | good |
 
-The local stack of this PC runs the main checkout, an older commit without these tables. The walk needs the code of this branch and a database with its migrations behind the web server, Horizon and the scheduler.
+## Films of real phones: only the owner can send them
+
+No film of a real phone was tried. The made-up ones carry the same boxes and tags, but no person and no Dolby Vision data inside the pictures. Each film: half a minute to a minute, one person's face and hands in it (somebody who agrees), no patient, no patient's paper. Keep the phone's own settings, send the film as it is, not through WhatsApp or Messenger, which make it small.
+
+| No | Film | How | What we look at |
+|---|---|---|---|
+| 1 | iPhone, HDR | camera set to HDR video on, 4K, held upright, speaking | taken at all; skin looks like a person, not grey and not glowing; upright; at most 8 tracks in the file |
+| 2 | iPhone, ordinary | HDR video off, held sideways, speaking | colours as on the phone, not lying on its side |
+| 3 | iPhone, without sound | any film with its sound taken out in Photos | ready; the player does not wait for a sound |
+| 4 | Android, as it comes | the phone's own settings, held upright, speaking | taken, upright, sound and lips together |
+| 5 | Android, HDR10+ or 4K, when the phone has it | the switch stands in the camera's video settings | as number 1 |
+| 6 | One of these, longer than 5 minutes, over mobile internet | flight mode on for a minute, twice, while it is sent; the second time close the page too | goes on by itself; after closing: choose the same film again, and only the rest is sent |
+
+Where to press: sign in as a doctor on the phone, the menu, "My videos", "New video", title and topic, "Make the video", then the green field, choose the film. The page says when it has the whole film. A few minutes later "Look again", watch it in "How patients see it", in both versions.
+
+What to send back: the number of the film, the phone and its year, "good" or a picture of the screen, and the words on the page when it was refused. A white wall in an HDR film comes out a little darker than white (about three quarters); that is the way the cutter brings very bright films down, and the owner's eye decides whether it stays so.
+
+## After the security review and the walk
+
+| Repair | Test | Output |
+|---|---|---|
+| H1: a film that says how bright it is was refused by our own reader | `FilmCutterTest`, eight films, brightness as before | red `cutter-red`, green in `cutter51` and `cutter54` |
+| L1 to L4: a refused film is known again; an upload outlives its video until the end of its month; the reason of a mark; the way back of a marked film | `KnownFilmTest`, `FilmUploadTest`, `EndOldUploadsTest`, `DoctorVideoSampleTest`, `MarkShownPersonTest`, `Wp23VideoSchemaTest` | red `sec-red1`, `sec-red2`; green `sec-green1`, `edu50a`, `edu50b` (344 and 346, 1 skipped) |
+| The cover of an HD film had slightly wrong colours (a red of 200 came out as 187) | `FilmCutterTest`, "the cover has the colours of its film" | red `cutter-red2`, green in `cutter51` and `cutter54` |
+| Staff saw an empty card while a doctor sends a film; the doctor read "no film yet" beside a running upload | `show.test.tsx`, `edit.test.tsx` | red `jred54`, green `js55` (329) |
+
+Neighbours again after these: `arch50` 91, `race50` 86, `schema50` 2,801, `own51` 57 (own account moved), `near52a` 96 (erasure and data rights), `near53-*` and `near52c` (sample data) 30 and 50, `stan50` and `pint53` clean.
+
+The cutter as a whole: `cutter51` looked at it from inside and cut every film, 34 passed; its eight reds compared the brightness with numbers measured on covers of the old colours. The numbers were measured again with the old cutter and the new cover, and the same nine films passed in `cutter54` with the final test file and the same `cut.sh`. After the last code change: `build56` and `words56` (8) are green; the browser tests of these pages did not run again. `stan53` is not a result: it asked Larastan for test files, which the project does not check.
 
 ## The points of the plan and where they are proven
 
