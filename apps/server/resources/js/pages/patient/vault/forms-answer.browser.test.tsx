@@ -47,17 +47,27 @@ async function expectAnswer(problems: string[]) {
 
     return box;
 }
-const follow = (box: HTMLElement, words: string) =>
-    userEvent.click(within(box).getByRole('link', { name: words }));
+/** Where a line leads: the field and its label stand under the fixed head of the page, not behind it (second walk, N3). */
+async function follow(box: HTMLElement, words: string) {
+    await userEvent.click(within(box).getByRole('link', { name: words }));
+    const field = document.activeElement as HTMLInputElement;
+    const bar = document.querySelector('header')!.getBoundingClientRect();
 
-beforeEach(() => page.viewport(360, 640));
+    for (const part of [field, ...(field.labels ?? [])]) {
+        expect(part.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+            bar.bottom,
+        );
+    }
+}
 
 afterEach(() => {
     vi.restoreAllMocks();
     window.history.replaceState(null, '', window.location.pathname);
 });
 
-describe('a form with wrong fields', () => {
+describe.each([360, 1280])('a form with wrong fields, %i px', (width) => {
+    beforeEach(() => page.viewport(width, 640));
+
     const papers = w('en', 'vault_pages.share.papers_missing');
     const doctor = w('en', 'vault_pages.share.doctor_missing');
     const end = w('en', 'vault_pages.end.missing');
