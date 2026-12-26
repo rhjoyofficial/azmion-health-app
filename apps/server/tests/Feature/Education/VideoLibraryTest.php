@@ -72,6 +72,18 @@ it('does not find an unsent video by its topic, and says so of no other filter',
     test()->getJson('/admin/videos?filter[topic]=soap')->assertStatus(422);
 });
 
+it('finds videos also by a topic that is switched off, and says that it is', function (): void {
+    $video = VideoFixtures::company('published', ['topic_id' => $this->topic->id]);
+    $this->topic->update(['is_active' => false]);
+    VideoFixtures::onAdmin('CE');
+
+    $page = VideoVisits::open('/admin/videos', 'admin/videos/index');
+    expect(array_column($page['topics'], 'isActive', 'id')[$this->topic->id])->toBeFalse()
+        // For a new video it cannot be chosen.
+        ->and(array_column($page['create']['topics'], 'id'))->not->toContain($this->topic->id)
+        ->and(VideoVisits::open("/admin/videos?filter[topic]={$this->topic->id}", 'admin/videos/index')['videos']['data'][0]['href'])->toEndWith($video->id);
+});
+
 it('asks nothing for each row', function (): void {
     foreach (range(1, 6) as $ignored) {
         VideoFixtures::video(VideoFixtures::doctor(), 'published', ['cover_file_id' => VideoFixtures::file('image/jpeg')]);

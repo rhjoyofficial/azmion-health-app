@@ -315,7 +315,10 @@ export function videoLibrary(
             libraryRow(),
         ]),
         filters: { state: null, publisher: null, topic: null },
-        topics: [DIABETES, PRESSURE],
+        topics: [
+            { ...DIABETES, isActive: true },
+            { ...PRESSURE, isActive: false },
+        ],
         create: newVideo('admin'),
         unfinished: { now: 1, max: 3 },
         review: {

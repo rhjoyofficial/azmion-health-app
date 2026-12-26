@@ -233,6 +233,18 @@ it('leads to what waits, to the topics and has three filters', () => {
     expect(screen.queryByRole('searchbox')).toBeNull();
 });
 
+it('finds videos also by a topic that is switched off, and says that it is', () => {
+    renderKit(<VideoLibrary {...videoLibrary()} />);
+    const off = word('admin_videos.filter.topic_off', {
+        name: PRESSURE.name.en,
+    });
+
+    expect(screen.getByRole('option', { name: 'Diabetes' })).toHaveValue(
+        videoLibrary().topics[0]!.id,
+    );
+    expect(screen.getByRole('option', { name: off })).toHaveValue(PRESSURE.id);
+});
+
 it('shows whoever only reads no way to approve, to make or to change topics', () => {
     renderKit(
         <VideoLibrary

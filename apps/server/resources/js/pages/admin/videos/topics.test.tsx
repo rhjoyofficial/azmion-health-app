@@ -112,6 +112,10 @@ it('switches a topic off on the version its values came from; its key stays', as
             word('admin_videos.topic.key_fixed', { key: 'sample_diabetes' }),
         ),
     ).toBeInTheDocument();
+    // What it does: gone from the public website, still there for doctors and staff.
+    expect(sheet().getByRole('checkbox')).toHaveAccessibleDescription(
+        /public website.*[Dd]octors and staff/,
+    );
     await userEvent.click(sheet().getByRole('checkbox'));
     await userEvent.click(
         sheet().getByRole('button', { name: word('admin_videos.topic.save') }),
