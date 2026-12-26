@@ -148,9 +148,10 @@ cut_film() {
     make_version standard.mp4 2 "${CLEAR[@]}" || return
     make_version low.mp4 1 "${SMALL[@]}" || return
 
-    # The cover from our own clear version: upright, in normal colours, at one tenth of the film.
+    # The cover from our own clear version: upright, in normal colours, at one tenth of the film. A JPEG is read with the matrix of
+    # bt601, whatever the film has: without the change skin turns greenish.
     work $((COVER_BYTES / 1024)) ffmpeg -v error -y -nostdin "${READ[@]}" -threads 2 -ss "$((ms / 10000)).$(printf %03d $((ms / 10 % 1000)))" \
-        -i /out/standard.mp4 -frames:v 1 -update 1 -q:v 3 -map_metadata -1 -flags:v +bitexact -threads 1 -f image2 /out/cover.jpg \
+        -i /out/standard.mp4 -vf scale=out_color_matrix=bt601:out_range=pc -frames:v 1 -update 1 -q:v 3 -map_metadata -1 -flags:v +bitexact -threads 1 -f image2 /out/cover.jpg \
         || { [ -n "$GONE" ] || END=$(reason damaged); return; }
     [ -s /out/cover.jpg ] || { END=damaged; return; }
     END=done
