@@ -73,11 +73,11 @@ final class VideoVisits
             ['Accept' => 'application/json', 'Accept-Language' => 'en']);
     }
 
-    /** @return array{promises: array<string, bool>, wording_version: string, public_allowed: bool, version: string} what "send" posts */
-    public static function promises(HealthVideo $video, bool $isPublicAllowed = false): array
+    /** @return array{promises: array<string, bool>, wording_version: string, version: string} what "send" posts */
+    public static function promises(HealthVideo $video): array
     {
         return ['promises' => array_fill_keys(VideoPromises::KEYS, true), 'wording_version' => VideoPromises::VERSION,
-            'public_allowed' => $isPublicAllowed, 'version' => VideoFixtures::version($video)];
+            'version' => VideoFixtures::version($video)];
     }
 
     /**

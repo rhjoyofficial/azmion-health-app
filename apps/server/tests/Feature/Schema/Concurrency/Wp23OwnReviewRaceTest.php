@@ -8,6 +8,7 @@ use App\Core\Time\Clock;
 use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Education\Actions\Own\AllowWebsite;
 use App\Modules\Education\Actions\Own\CreateVideo;
 use App\Modules\Education\Actions\Own\DeleteOwnVideo;
 use App\Modules\Education\Actions\Own\SubmitVideo;
@@ -134,7 +135,7 @@ function videoRace(string $level, Closure $first, Closure $second): array
         }),
         function () use ($second, $turn): void {
             // Loading the classes takes longer than the first child waits: before the turn, not inside it.
-            array_map(app(...), [AnswerReview::class, SubmitVideo::class, TakeBackVideo::class, WithdrawVideo::class, UnpublishVideo::class, CreateVideo::class, DeleteOwnVideo::class]);
+            array_map(app(...), [AnswerReview::class, SubmitVideo::class, AllowWebsite::class, TakeBackVideo::class, WithdrawVideo::class, UnpublishVideo::class, CreateVideo::class, DeleteOwnVideo::class]);
             RaceTurn::await($turn);
             $second();
         },
@@ -196,7 +197,7 @@ function videoRaceApprove(string $who, string $version): void
 
 function videoRaceSubmit(string $version): void
 {
-    app(SubmitVideo::class)->handle(videoRaceUser('doctor'), test()->ids['video'], array_fill_keys(VideoPromises::KEYS, true), VideoPromises::VERSION, false, $version);
+    app(SubmitVideo::class)->handle(videoRaceUser('doctor'), test()->ids['video'], array_fill_keys(VideoPromises::KEYS, true), VideoPromises::VERSION, $version);
 }
 
 it('takes the answer of the first of two reviewers, and tells the second', function (string $level): void {
@@ -273,3 +274,14 @@ it('does not delete a video while its film begins to be cut', function (string $
     expect(videoRace($level, $begin, fn () => app(DeleteOwnVideo::class)->handle(videoRaceUser('doctor'), test()->ids['video'], $version)))
         ->toBe(['ok', 'video_state_changed'])->and(videoRaceRow())->not->toBeNull();
 })->with(VIDEO_RACE_LEVELS);
+
+it('keeps the last answer about the website, whether the video is sent before it or after it', function (string $level, bool $answer, bool $isSentFirst): void {
+    videoRaceSetUp('ready');
+    CommittedChild::rawChange('UPDATE health_videos SET public_allowed = ? WHERE id = ?', [$answer ? 'false' : 'true', $this->ids['video']]);
+    $version = videoRaceVersion();
+    $send = fn () => videoRaceSubmit($version);
+    $say = fn () => app(AllowWebsite::class)->handle(videoRaceUser('doctor'), test()->ids['video'], $answer);
+
+    expect($isSentFirst ? videoRace($level, $send, $say) : videoRace($level, $say, $send))->toBe(['ok', 'ok'])
+        ->and(videoRaceRow()->status)->toBe('in_review')->and(videoRaceRow()->public_allowed)->toBe($answer);
+})->with(VIDEO_RACE_LEVELS)->with(['a no' => false, 'a yes' => true])->with(['sent first' => true, 'answered first' => false]);

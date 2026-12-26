@@ -47,17 +47,31 @@ it('sends a ready video to the reviewers, with the promise for this film', funct
         ->and(array_column($page['submit']['promises'], 'key'))->toBe(VideoPromises::KEYS)
         ->and($page['submit']['promises'][1]['text'])->toContain('No patient');
 
-    expect(submitVideo($video, ['public_allowed' => true]))->toBe(303);
+    expect(submitVideo($video))->toBe(303);
 
     $video->refresh();
     $promise = HealthVideoStatement::query()->sole();
-    expect($video->status)->toBe('in_review')->and($video->submitted_at)->toEqual($this->clock->now())->and($video->public_allowed)->toBeTrue()
+    expect($video->status)->toBe('in_review')->and($video->submitted_at)->toEqual($this->clock->now())->and($video->public_allowed)->toBeFalse()
         ->and($video->published_at)->toBeNull()
         ->and($promise->only(['video_id', 'user_id', 'source_file_id', 'wording_version']))->toBe([
             'video_id' => $video->id, 'user_id' => $this->login->id, 'source_file_id' => $video->source_file_id, 'wording_version' => VideoPromises::VERSION])
-        ->and(VideoVisits::audits($video->id))->toEqualCanonicalizing(['video.submitted', 'video.website_allowed'])
+        ->and(VideoVisits::audits($video->id))->toBe(['video.submitted'])
         ->and(VideoFixtures::notices($this->lead, VideoNotices::WAITING))->toBe(1);
 });
+
+it('leaves the answer about the website alone, also when an old page still sends one', function (bool $answer, mixed $sent, bool $needsApproval): void {
+    SiteFixtures::setting('videos.doctor_needs_approval', $needsApproval);
+    $video = VideoFixtures::video($this->doctor, 'ready', ['public_allowed' => ! $answer, 'has_speech' => false]);
+    $body = [...VideoVisits::promises($video), ...$sent];
+    VideoFixtures::send('PUT', "/console/videos/{$video->id}/public-allowed", ['allowed' => $answer])->assertStatus(204);
+
+    VideoFixtures::send('POST', "/console/videos/{$video->id}/submit", $body)->assertStatus(303);
+    expect($video->refresh()->public_allowed)->toBe($answer)->and($video->status)->toBe($needsApproval ? 'in_review' : 'published')
+        ->and(array_values(array_filter(VideoVisits::audits($video->id), fn (string $action): bool => str_starts_with($action, 'video.website'))))
+        ->toBe([$answer ? 'video.website_allowed' : 'video.website_refused']);
+})->with(['a no' => false, 'a yes' => true])
+    ->with(['nothing' => [[]], 'the old yes' => [['public_allowed' => true]], 'the old no' => [['public_allowed' => false]], 'nonsense' => [['public_allowed' => ['x']]]])
+    ->with(['with approval' => true, 'without approval' => false]);
 
 it('refuses without every promise, with older words, and from an old page', function (): void {
     $video = VideoFixtures::video($this->doctor, 'ready');
@@ -68,7 +82,6 @@ it('refuses without every promise, with older words, and from an old page', func
     $send(['promises' => []])->assertStatus(422);
     $send(['promises' => null])->assertStatus(422);
     $send(['wording_version' => '2026-12-1'])->assertStatus(409)->assertJsonPath('code', 'wording_changed');
-    $send(['public_allowed' => null])->assertStatus(422);
     $send(['version' => null])->assertStatus(409)->assertJsonPath('code', 'stale_write');
     expect($video->refresh()->status)->toBe('ready')->and(HealthVideoStatement::query()->count())->toBe(0);
 });

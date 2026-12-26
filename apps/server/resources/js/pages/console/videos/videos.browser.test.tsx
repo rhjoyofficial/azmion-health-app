@@ -2,7 +2,8 @@
 // and Night; nothing past the edge, axe with the real colours, nothing too small to press. The pictures are
 // D-<page>-<width>-<locale>-<theme>.png in node_modules/.cache/dorodi-evidence/wp-23/.
 import type { ReactElement } from 'react';
-import { describe, expect, it } from 'vite-plus/test';
+import { router } from '@inertiajs/react';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { page, userEvent } from 'vite-plus/test/browser/context';
 import { combinations, renderKitPage } from '@/kit/test/browser-pages';
 import { expectNoAxeViolationsAll } from '@/kit/test/browser-setup';
@@ -24,6 +25,8 @@ import type { MyVideoActions } from '@/types/console-videos';
 import EditVideo from './edit';
 import MyVideos from './index';
 
+// oxlint-disable-next-line typescript/unbound-method
+const post = vi.mocked(router.post);
 const watch = { ...preview(), coverUrl: COVER, captionsUrl: null };
 const own = myVideo().actions;
 const none: MyVideoActions = {
@@ -242,5 +245,56 @@ describe('the sheet of a new video', () => {
             width,
             'wp-23',
         );
+    });
+});
+
+describe('the switch for the website while the line is slow', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('shows and keeps the last press, and the video can be sent meanwhile', async () => {
+        const waiting: (() => void)[] = [];
+        const said: unknown[] = [];
+        vi.stubGlobal('fetch', (_url: string, init: RequestInit) => {
+            said.push(JSON.parse(init.body as string));
+
+            return new Promise<Response>((resolve) =>
+                waiting.push(() =>
+                    resolve(new Response(null, { status: 204 })),
+                ),
+            );
+        });
+        const video = myVideo({ preview: watch });
+        await page.viewport(360, 900);
+        await renderKitPage(<EditVideo {...video} />);
+        const toggle = page.getByRole('switch', {
+            name: word('console_videos.website_switch'),
+        });
+        const saving = page.getByText(word('console_videos.website_saving'));
+
+        await userEvent.click(toggle);
+        await expect.element(toggle).not.toBeChecked();
+        await expect.element(saving).toBeVisible();
+        await shoot('D-console-website-waits-360-en-light.png', 360, 'wp-23');
+        await userEvent.click(toggle);
+        await userEvent.click(toggle);
+        expect(said).toEqual([{ allowed: false }]);
+
+        for (const { text } of video.submit!.promises) {
+            await userEvent.click(page.getByRole('checkbox', { name: text }));
+        }
+        await userEvent.click(
+            page.getByRole('button', {
+                name: word('console_videos.send_button'),
+            }),
+        );
+        expect(post.mock.calls.at(-1)![1]).not.toHaveProperty('public_allowed');
+
+        waiting.shift()!();
+        await expect.element(saving).not.toBeInTheDocument();
+        await expect.element(toggle).not.toBeChecked();
+        // The last press is the one that was sent: nothing more to say.
+        expect(said).toEqual([{ allowed: false }]);
     });
 });

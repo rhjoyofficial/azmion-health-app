@@ -4,7 +4,14 @@ import { router } from '@inertiajs/react';
 import type { VisitOptions } from '@inertiajs/core';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import {
+    afterEach,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vite-plus/test';
 import type { FilmUploadProps } from '@/kit/media/film-upload';
 import { LOOKS, applyTheme, lookName } from '@/kit/test/admin';
 import { like, w } from '@/kit/test/lang-words';
@@ -365,7 +372,7 @@ describe('sending', () => {
         ).toHaveFocus();
     });
 
-    it('sends the ticks, the wording, the yes for the website and the version, once', async () => {
+    it('sends the ticks, the wording and the version, once, and nothing about the website', async () => {
         renderKit(<EditVideo {...pages.ready} />);
         await tickAll();
         await userEvent.dblClick(button('console_videos.send_button'));
@@ -376,7 +383,6 @@ describe('sending', () => {
             {
                 promises: { rights: true, people: true, general: true },
                 wording_version: '2026-12-3',
-                public_allowed: true,
                 version: pages.ready.version,
             },
         ]);
@@ -557,33 +563,172 @@ describe('sending', () => {
 });
 
 describe('the public website', () => {
+    type Answer = (status: number, body?: unknown) => void;
+    let answers: Answer[];
+    let sent: unknown[];
     const box = () =>
         screen.getByRole('switch', {
             name: word('console_videos.website_switch'),
         });
+    const saving = () =>
+        screen.queryByText(word('console_videos.website_saving'));
+    /** The server answers the oldest request that waits. */
+    const answer = (status: number, body?: unknown) =>
+        act(async () => {
+            answers.shift()!(status, body);
+            await new Promise((done) => setTimeout(done));
+        });
+    const loaded = () => reload.mock.calls.at(-1)![0] as Required<VisitOptions>;
 
-    it('takes a yes and a no at once', async () => {
+    beforeEach(() => {
+        answers = [];
+        sent = [];
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(
+                (url: string, init: RequestInit) =>
+                    new Promise<Response>((resolve, reject) => {
+                        sent.push([
+                            init.method,
+                            url,
+                            JSON.parse(init.body as string),
+                        ]);
+                        answers.push((status, body) =>
+                            status === 0
+                                ? reject(new TypeError('no line'))
+                                : resolve(
+                                      new Response(
+                                          body === undefined
+                                              ? null
+                                              : JSON.stringify(body),
+                                          { status },
+                                      ),
+                                  ),
+                        );
+                    }),
+            ),
+        );
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('takes a no at once, says that it waits, and then loads what the page shows of the website', async () => {
         renderKit(<EditVideo {...pages.ready} />);
         await userEvent.click(box());
 
-        expect(visited()[0]).toBe(own.website);
-        expect(visited()[1]).toMatchObject({
-            method: 'put',
-            data: { allowed: false },
+        expect(sent).toEqual([['PUT', own.website, { allowed: false }]]);
+        expect(box()).not.toBeChecked();
+        expect(saving()).toBeInTheDocument();
+
+        await answer(204);
+        expect(saving()).toBeNull();
+        expect(box()).not.toBeChecked();
+        expect(
+            screen.getByText(word('videos_common.form.saved')),
+        ).toBeInTheDocument();
+        expect(reload).toHaveBeenCalledTimes(1);
+        expect(loaded().only).toEqual(['website']);
+    });
+
+    it('keeps the last press while the answer is slow', async () => {
+        renderKit(<EditVideo {...pages.ready} />);
+        await userEvent.click(box());
+        await userEvent.click(box());
+
+        expect(box()).toBeChecked();
+        expect(sent).toHaveLength(1);
+
+        await answer(204);
+        expect(sent[1]).toEqual(['PUT', own.website, { allowed: true }]);
+        expect(box()).toBeChecked();
+        expect(saving()).toBeInTheDocument();
+        expect(reload).not.toHaveBeenCalled();
+
+        await answer(204);
+        expect(sent).toHaveLength(2);
+        expect(box()).toBeChecked();
+        expect(saving()).toBeNull();
+    });
+
+    it('sends the last press also when the one before it was refused', async () => {
+        renderKit(<EditVideo {...pages.ready} />);
+        await userEvent.click(box());
+        await userEvent.click(box());
+        await answer(500);
+
+        expect(sent[1]).toEqual(['PUT', own.website, { allowed: true }]);
+        await answer(204);
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(box()).toBeChecked();
+    });
+
+    it('goes back to what the server has when it says no, and says so', async () => {
+        renderKit(
+            <EditVideo
+                {...pages.ready}
+                website={{ ...pages.ready.website, isAllowed: false }}
+            />,
+        );
+        await userEvent.click(box());
+        await answer(403, {
+            code: 'doctor_suspended',
+            detail: 'Your work is paused.',
         });
+
+        expect(box()).not.toBeChecked();
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            word('console_videos.website_failed'),
+        );
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            'Your work is paused.',
+        );
+        expect(loaded().only).toEqual(['website']);
+    });
+
+    it('asks what counts when no answer came, and takes it back when the press did arrive', async () => {
+        const { rerender } = renderKit(<EditVideo {...pages.ready} />);
+        await userEvent.click(box());
+        await answer(0);
+
+        expect(box()).toBeChecked();
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            word('videos_common.form.no_answer'),
+        );
+
+        const website = { ...pages.ready.website, isAllowed: false };
+        act(() => loaded().onSuccess({ props: { website } } as never));
+        rerender(<EditVideo {...pages.ready} website={website} />);
+        expect(box()).not.toBeChecked();
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('offers a sign-in beside the page when nobody is signed in any more', async () => {
+        renderKit(<EditVideo {...pages.ready} />);
+        await userEvent.click(box());
+        await answer(401);
+
+        expect(box()).toBeChecked();
+        const link = within(screen.getByRole('alert')).getByRole('link', {
+            name: like('en', 'auth.sign_in_again'),
+        });
+        expect(link).toHaveAttribute('href', '/console/sign-in');
+        expect(link).toHaveAttribute('target', '_blank');
+        expect(reload).not.toHaveBeenCalled();
     });
 
     it('asks once more before a no takes the video off the website', async () => {
         renderKit(<EditVideo {...pages.published} />);
         await userEvent.click(box());
-        expect(visit).not.toHaveBeenCalled();
+        expect(sent).toEqual([]);
         await userEvent.click(
             dialog().getByRole('button', {
                 name: word('console_videos.website_off.confirm'),
             }),
         );
 
-        expect(visited()[1]).toMatchObject({ data: { allowed: false } });
+        expect(sent).toEqual([['PUT', none.website, { allowed: false }]]);
     });
 
     it('says that subtitles are missing', () => {

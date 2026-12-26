@@ -277,7 +277,7 @@ it('takes the yes and the no in every state, and neither makes an open page old'
 
     foreach ([true, true, false, false] as $answer) {
         $this->clock->advance('1 second');
-        VideoFixtures::send('PUT', $url, ['allowed' => $answer])->assertStatus(303);
+        VideoFixtures::send('PUT', $url, ['allowed' => $answer])->assertStatus(204);
         expect($video->refresh()->public_allowed)->toBe($answer);
     }
     expect(VideoVisits::audits($video->id))->toBe(['video.website_allowed', 'video.website_refused'])
@@ -292,7 +292,7 @@ it('ends the public switch with a no, in the same statement', function (): void 
     VideoFixtures::onConsole($this->doctor);
     expect(VideoVisits::open("/console/videos/{$video->id}", 'console/videos/edit')['website'])->toBe(['isAllowed' => true, 'isPublicNow' => true, 'needsCaptions' => false]);
 
-    VideoFixtures::send('PUT', "/console/videos/{$video->id}/public-allowed", ['allowed' => false])->assertStatus(303);
+    VideoFixtures::send('PUT', "/console/videos/{$video->id}/public-allowed", ['allowed' => false])->assertStatus(204);
     expect($video->refresh()->public_allowed)->toBeFalse()->and($video->is_public)->toBeFalse()->and($video->status)->toBe('published');
 });
 
@@ -303,7 +303,7 @@ it('lets a suspended doctor take the yes, a video and a published one back, and 
 
     $page = VideoVisits::open("/console/videos/{$published->id}", 'console/videos/edit');
     expect(array_keys(array_filter($page['actions'])))->toEqualCanonicalizing(['website', 'withdraw', 'back'])->and($page['isHiddenWithDoctor'])->toBeTrue();
-    VideoFixtures::send('PUT', "/console/videos/{$published->id}/public-allowed", ['allowed' => false])->assertStatus(303);
+    VideoFixtures::send('PUT', "/console/videos/{$published->id}/public-allowed", ['allowed' => false])->assertStatus(204);
     VideoFixtures::send('PUT', "/console/videos/{$published->id}/public-allowed", ['allowed' => true])->assertStatus(403)->assertJsonPath('code', 'doctor_suspended');
     VideoFixtures::send('POST', "/console/videos/{$published->id}/withdraw", ['reason' => 'No longer right'])->assertStatus(303);
     VideoFixtures::send('POST', "/console/videos/{$waiting->id}/take-back")->assertStatus(303);
