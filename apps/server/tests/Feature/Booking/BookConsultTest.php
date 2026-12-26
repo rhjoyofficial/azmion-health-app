@@ -15,6 +15,7 @@ use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\DangerSignCheck;
 use App\Modules\Booking\Support\BookingProblem;
 use App\Modules\Booking\Support\DangerGate;
+use App\Modules\Booking\Support\KindProof;
 use App\Modules\Booking\Support\TimeOrder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -303,3 +304,11 @@ it('sells a normal consult and nothing else without a proof', function (BookingK
     expect(fn () => app(BookConsult::class)->handle($this->user, $this->person->id, new TimeOrder($this->slot, 'video', 0, null, $kind)))->toThrow(LogicException::class)
         ->and(CalendarFixtures::state($this->slot)[0])->toBe('open');
 })->with(array_values(array_filter(BookingKind::cases(), fn (BookingKind $kind): bool => $kind !== BookingKind::Scheduled && $kind !== BookingKind::Instant)));
+
+it('never books a report after a consult, also not with the right to a follow-up of that consult', function (): void {
+    $order = fn (): TimeOrder => new TimeOrder($this->slot, 'video', 0, null, BookingKind::ReportFollowup, KindProof::afterConsult(BookingKind::FollowUp, (string) Str::uuid7()));
+
+    expect(fn () => app(BookConsult::class)->handle($this->user, $this->person->id, $order()))->toThrow(LogicException::class)
+        ->and(Booking::query()->count())->toBe(0)
+        ->and(CalendarFixtures::state($this->slot)[0])->toBe('open');
+});

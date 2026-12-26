@@ -90,17 +90,18 @@ it('sells a kind that sets its own price only with the right to exactly that kin
     $id = (string) Str::uuid7();
     $right = [
         BookingKind::FollowUp->value => KindProof::afterConsult(BookingKind::FollowUp, $id),
-        BookingKind::ReportFollowup->value => KindProof::afterConsult(BookingKind::ReportFollowup, $id),
         BookingKind::AlertFollowup->value => KindProof::afterAlert($id),
         BookingKind::Referral->value => KindProof::referral($id),
     ];
     foreach (BookingKind::cases() as $kind) {
         foreach ([null, ...array_values($right)] as $proof) {
-            $isRight = $proof === ($right[$kind->value] ?? null);
+            // A report after a consult is sent free and answered in writing (WP-17 decision 39): no right makes it a booking.
+            $isRight = $kind !== BookingKind::ReportFollowup && $proof === ($right[$kind->value] ?? null);
             $sold = fn () => BookingKindRule::assertMayBeSold($kind, $proof);
             $isRight ? expect($sold)->not->toThrow(LogicException::class) : expect($sold)->toThrow(LogicException::class);
         }
     }
 
-    expect(fn () => KindProof::afterConsult(BookingKind::Referral, $id))->toThrow(InvalidArgumentException::class);
+    expect(fn () => KindProof::afterConsult(BookingKind::Referral, $id))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => KindProof::afterConsult(BookingKind::ReportFollowup, $id))->toThrow(InvalidArgumentException::class);
 });

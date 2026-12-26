@@ -301,3 +301,23 @@ it('says in words that the line was dead, and the button can be pressed again', 
     expect(error).toHaveBeenCalledWith(w('en', 'booking_office.line_dead'));
     expect(preventDefault).toHaveBeenCalled();
 });
+
+describe('AD-15, the kinds', () => {
+    it('offers every kind that can be booked, and not a report after a consult', () => {
+        renderKit(<OfficeBookings {...officeList([masked])} />);
+
+        const offered = within(
+            screen.getByLabelText(w('en', 'booking_office.filter.kind')),
+        )
+            .getAllByRole<HTMLOptionElement>('option')
+            .map((option) => option.value);
+        expect(offered).toEqual([
+            '',
+            'scheduled',
+            'instant',
+            'follow_up',
+            'referral',
+            'alert_followup',
+        ]);
+    });
+});
