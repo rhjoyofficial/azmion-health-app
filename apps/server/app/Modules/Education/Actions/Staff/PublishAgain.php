@@ -7,6 +7,7 @@ namespace App\Modules\Education\Actions\Staff;
 use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Education\Support\KnownFilm;
 use App\Modules\Education\Support\VideoProblem;
 use App\Modules\Education\Support\VideoRows;
 use App\Modules\Education\Support\VideoStates;
@@ -20,7 +21,7 @@ final class PublishAgain
 
     /**
      * @throws ModelNotFoundException 404
-     * @throws VideoProblem 409 `video_state_changed`, `film_gone`
+     * @throws VideoProblem 409 `video_state_changed`, `film_gone`; `film_closed`: the same film was marked in another video
      */
     public function handle(User $staff, string $videoId): void
     {
@@ -35,8 +36,12 @@ final class PublishAgain
             if ($video->status !== 'unpublished') {
                 throw VideoProblem::of('video_state_changed');
             }
+            if (KnownFilm::isClosedNow($video)) {
+                throw VideoProblem::of('film_closed');
+            }
+            $known = KnownFilm::forAudit($video);
             $video->update(['status' => 'published', 'published_at' => $this->clock->now(), 'unpublished_at' => null, 'unpublished_by' => null, 'unpublish_reason' => null]);
-            $this->audit->audit('video.published', $video, ['status' => 'unpublished'], ['status' => 'published']);
+            $this->audit->audit('video.published', $video, ['status' => 'unpublished', ...array_map(fn (): null => null, $known)], ['status' => 'published', ...$known]);
         }, 2);
     }
 }

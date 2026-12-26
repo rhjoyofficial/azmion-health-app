@@ -85,6 +85,8 @@ final class SubmitVideo
     {
         return $this->settings->bool('videos.doctor_needs_approval')
             || DB::scalar('SELECT health_video_waits_for_person(id, uploaded_by, unpublished_by, unpublished_at) FROM health_videos WHERE id = ?::uuid', [$video->id]) === true
+            // First the one that waits for a mark on its way: the database would refuse to publish such a film.
+            || KnownFilm::isClosedNow($video)
             || KnownFilm::is($video);
     }
 }

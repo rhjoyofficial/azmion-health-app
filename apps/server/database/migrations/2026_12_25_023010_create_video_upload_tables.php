@@ -102,7 +102,7 @@ return new class extends Migration
                 -- The same list as health_videos_fail_code_list_check.
                 CONSTRAINT health_video_runs_fail_code_list_check CHECK (fail_code IN
                     ('not_a_film','wrong_kind','too_long','too_short','damaged','too_heavy','time_up','result_too_big','memory_up',
-                     'result_refused','cutter_lost','given_up')),
+                     'result_refused','cutter_lost','given_up','film_closed')),
                 CONSTRAINT health_video_runs_ended_by_check CHECK (ended_by IS NULL OR coalesce(fail_code = 'given_up', false)),
                 CONSTRAINT health_video_runs_seconds_check CHECK (seconds > 0)
             );

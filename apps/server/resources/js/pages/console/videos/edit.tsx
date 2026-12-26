@@ -95,7 +95,12 @@ export default function EditVideo(page: MyVideoPageProps) {
                                 />
                             </VideoCard>
                         )}
-                        <Website website={page.website} url={actions.website} />
+                        {actions.website === null ? null : (
+                            <Website
+                                website={page.website}
+                                url={actions.website}
+                            />
+                        )}
                         {page.submit === null ? null : (
                             <SendCard
                                 submit={page.submit}

@@ -121,11 +121,26 @@ export type LibraryVideoPageProps = {
      * Staff said that a person is shown who may not be shown. `reason` null: it was said with "sent back" or "taken off", or the
      * reader does not decide about this doctor's video.
      */
-    personShown: { reason: string | null; at: IsoTime } | null;
+    personShown: {
+        reason: string | null;
+        at: IsoTime;
+        /** Other videos with the same film that people can watch now. Nothing takes them off by itself: staff open each one. */
+        stillLive: OtherVideo[];
+    } | null;
+    /**
+     * A company video only: what staff did before with the very same film in other videos, the hardest first. A film that was only sent
+     * back or taken off is published all the same; one that shows a person never is (plan-WP-23 decision 18).
+     */
+    sameFilm: ({
+        what: 'person_shown' | 'taken_off' | 'sent_back';
+    } & OtherVideo)[];
     /** Every round of the approval, newest first. Null: the reader does not decide about doctors' videos, or a company video. */
     rounds: ReviewRound[] | null;
     actions: LibraryVideoActions;
 };
+
+/** `title` null: its doctor works on it, and staff do not read it. */
+export type OtherVideo = { title: string | null; href: string };
 
 /** One answer of a reviewer. */
 export type ReviewRound = {
@@ -237,6 +252,8 @@ export type VideoToReview = {
     takenOffBefore: { by: string | null; reason: string; at: IsoTime } | null;
     /** The same film was taken off or sent back before, perhaps under another title. */
     isKnownFilm: boolean;
+    /** The same film shows a person who may not be shown. It can only be sent back: "approve" answers 409 `film_closed`. */
+    isClosedFilm: boolean;
     rounds: ReviewRound[];
     /** The six ticks, in this order. "Approve" needs every one. */
     checks: {

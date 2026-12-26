@@ -22,7 +22,7 @@ import {
 import { usePromiseTicks } from '@/kit/media/video-promises';
 import { useVideoSend } from '@/kit/media/video-send';
 import { VideoTextCard, useVideoText } from '@/kit/media/video-text-form';
-import type { LibraryVideoPageProps } from '@/types/admin-videos';
+import type { LibraryVideoPageProps, OtherVideo } from '@/types/admin-videos';
 import type { VideoText } from '@/types/console-videos';
 import { ReasonQuestion, Rounds, StaffStateBadge, fullName } from './parts';
 
@@ -281,6 +281,33 @@ function Standing({ page }: { page: LibraryVideoPageProps }) {
                     <Why reason={personShown.reason} isHidden={hidesReasons} />
                 </Alert>
             )}
+            {personShown === null ||
+            personShown.stillLive.length === 0 ? null : (
+                <Alert tone="danger" title={t('admin_videos.still_live')}>
+                    <p>{t('admin_videos.still_live_text')}</p>
+                    <ul className="flex list-disc flex-col gap-1 ps-5">
+                        {personShown.stillLive.map((other) => (
+                            <li key={other.href}>
+                                <OtherVideoLink other={other} />
+                            </li>
+                        ))}
+                    </ul>
+                </Alert>
+            )}
+            {page.sameFilm.length === 0 ? null : (
+                <Alert tone="warning" title={t('admin_videos.same_film')}>
+                    <ul className="flex list-disc flex-col gap-1 ps-5">
+                        {page.sameFilm.map((other) => (
+                            <li key={other.href}>
+                                <span>
+                                    {t(`admin_videos.same_film.${other.what}`)}
+                                </span>{' '}
+                                <OtherVideoLink other={other} />
+                            </li>
+                        ))}
+                    </ul>
+                </Alert>
+            )}
             {takenOff === null ? null : (
                 <Alert
                     tone="warning"
@@ -300,6 +327,19 @@ function Standing({ page }: { page: LibraryVideoPageProps }) {
             )}
             <Deeds page={page} />
         </VideoCard>
+    );
+}
+
+function OtherVideoLink({ other }: { other: OtherVideo }) {
+    const { t } = useI18n();
+
+    return (
+        <Link
+            href={other.href}
+            className="inline-flex min-h-touch items-center break-words text-text-link underline underline-offset-4"
+        >
+            {other.title ?? t('admin_videos.same_film.no_title')}
+        </Link>
     );
 }
 

@@ -120,7 +120,8 @@ final class MyVideoPages
                 'anotherFilm' => $on($mayChange && $this->hasFilmToThrowAway($video), 'another-film'),
                 'cover' => $on($mayChange, 'cover'),
                 'captions' => $on($mayChange, 'captions'),
-                'website' => $side->to($id, 'public-allowed'),
+                // A film that is gone is never published again: a yes would promise what cannot happen.
+                'website' => $on(! $isGone, 'public-allowed'),
                 'takeBack' => $on($video->status === 'in_review', 'take-back'),
                 'withdraw' => $on($video->status === 'published', 'withdraw'),
                 'remove' => $on($mayChange && ! VideoDeletion::wasSent($video)

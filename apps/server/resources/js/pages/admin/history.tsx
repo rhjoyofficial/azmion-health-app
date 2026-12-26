@@ -40,6 +40,11 @@ export default function RecordHistory({
 
         return words === key ? plainAction(action) : words;
     };
+    // So far only the fields of a video have words (RecordHistoryTest checks the server's list); a value stays as it was written.
+    const fieldLabel =
+        subject.type === 'video'
+            ? (field: string) => t(`admin_common.history.field.${field}`)
+            : undefined;
 
     return (
         <AdminPage
@@ -61,6 +66,7 @@ export default function RecordHistory({
                     data={history}
                     title={t('admin_common.history')}
                     actionLabel={actionLabel}
+                    fieldLabel={fieldLabel}
                 />
             </AdminCard>
         </AdminPage>

@@ -11,6 +11,7 @@ use App\Core\Http\StaleWrite;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Education\Models\HealthVideoReview;
+use App\Modules\Education\Support\KnownFilm;
 use App\Modules\Education\Support\ReviewChecks;
 use App\Modules\Education\Support\ShownPerson;
 use App\Modules\Education\Support\VideoNotices;
@@ -42,7 +43,7 @@ final class AnswerReview
      * @param  string|null  $note  for the staff only: it stands in the review
      *
      * @throws ModelNotFoundException 404
-     * @throws VideoProblem 403 `own_video`; 409 `already_decided`, `video_state_changed`; 422 `checks_missing`
+     * @throws VideoProblem 403 `own_video`; 409 `already_decided`, `video_state_changed`, `film_closed`; 422 `checks_missing`
      * @throws StaleWrite 409 or 412: taken back, changed or sent again meanwhile
      */
     public function approve(User $staff, string $videoId, array $checks, ?string $note, ?string $version): void
@@ -79,6 +80,10 @@ final class AnswerReview
             $seen = ETag::check('health_videos', $video->id, $version);
             if ($video->status !== 'in_review') {
                 throw VideoProblem::of('video_state_changed');
+            }
+            if ($isApproved && KnownFilm::isClosedNow($video)) {
+                // Also when it was marked while this video waited: then only "send back" is left.
+                throw VideoProblem::of('film_closed');
             }
             if ($isApproved && ReviewChecks::missing($checks) !== []) {
                 throw VideoProblem::of('checks_missing', 'checks', ['missing' => ReviewChecks::missing($checks)]);

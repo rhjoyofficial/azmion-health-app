@@ -243,7 +243,12 @@ function OpenVideo({
                         </p>
                     </Alert>
                 )}
-                {video.isKnownFilm ? (
+                {video.isClosedFilm ? (
+                    <Alert
+                        tone="danger"
+                        title={t('admin_videos.review.closed')}
+                    />
+                ) : video.isKnownFilm ? (
                     <Alert
                         tone="warning"
                         title={t('admin_videos.review.known')}
@@ -430,9 +435,11 @@ function Decision({ video, answer }: { video: VideoToReview; answer: string }) {
                 >
                     {t('admin_videos.review.send_back')}
                 </Button>
-                <Button loading={busy === 'approved'} onClick={approve}>
-                    {t('admin_videos.review.approve')}
-                </Button>
+                {video.isClosedFilm ? null : (
+                    <Button loading={busy === 'approved'} onClick={approve}>
+                        {t('admin_videos.review.approve')}
+                    </Button>
+                )}
             </div>
             {isSendingBack ? (
                 <ReasonQuestion

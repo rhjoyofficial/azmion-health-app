@@ -58,6 +58,8 @@ final class VideoProblem extends RuntimeException implements ShouldntReport
         'checks_missing' => 422,
         'note_missing' => 422,
         'nothing_to_try' => 409,
+        // For the staff only: the doctor of such a film reads the words of FailCode::FilmClosed (decision 18).
+        'film_closed' => 409,
     ];
 
     /** @param  array<string, mixed>  $facts */

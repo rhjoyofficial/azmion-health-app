@@ -26,6 +26,8 @@ use Illuminate\Support\Facades\Schema;
  * - A doctor who took a video back, or opened it again, has it in `ready`. When its film was sent before, staff have seen it, so
  *   the mark still reaches it: ready to rejected, in the one statement that writes the mark. health_video_film_was_sent() reads
  *   the promises, which come with 023020.
+ * - health_video_film_is_closed(): a film with that mark is never published again, also not in another video with the same bytes
+ *   (decision 18). The Actions ask the same function and say why.
  */
 return new class extends Migration
 {
@@ -64,7 +66,7 @@ return new class extends Migration
                 -- The same list stands in health_video_runs and in App\Modules\Education\Support\FailCode.
                 ADD CONSTRAINT health_videos_fail_code_list_check CHECK (fail_code IN
                     ('not_a_film','wrong_kind','too_long','too_short','damaged','too_heavy','time_up','result_too_big','memory_up',
-                     'result_refused','cutter_lost','given_up')),
+                     'result_refused','cutter_lost','given_up','film_closed')),
                 ADD CONSTRAINT health_videos_source_removed_check CHECK (source_removed_at IS NULL OR source_file_id IS NOT NULL),
                 ADD CONSTRAINT health_videos_files_removed_check CHECK (files_removed_at IS NULL OR status IN ('rejected','unpublished')),
                 ADD CONSTRAINT health_videos_person_shown_check CHECK (person_shown_at IS NULL OR status IN ('rejected','unpublished')),
@@ -98,6 +100,20 @@ return new class extends Migration
             LANGUAGE plpgsql AS $$
             BEGIN
                 RETURN false;
+            END;
+            $$;
+
+            -- Ask it inside the transaction that publishes. A no-op UPDATE of every other video with the same film, not only a lock:
+            -- a mark that is on its way is waited for, a later one waits for us, and at REPEATABLE READ the later of the two gets a
+            -- serialization error (repo CLAUDE.md). The answer is a statement of its own: at READ COMMITTED it reads afresh.
+            CREATE OR REPLACE FUNCTION health_video_film_is_closed(video uuid, film uuid) RETURNS boolean
+            LANGUAGE plpgsql AS $$
+            BEGIN
+                UPDATE health_videos SET updated_at = updated_at
+                    WHERE id <> video AND source_file_id IN (SELECT same.id FROM files mine JOIN files same ON same.sha256 = mine.sha256 WHERE mine.id = film);
+
+                RETURN EXISTS (SELECT 1 FROM health_videos v JOIN files same ON same.id = v.source_file_id JOIN files mine ON mine.sha256 = same.sha256
+                    WHERE mine.id = film AND v.person_shown_at IS NOT NULL);
             END;
             $$;
 
@@ -213,6 +229,11 @@ return new class extends Migration
                 IF OLD.status = 'ready' AND NEW.status = 'published'
                    AND health_video_waits_for_person(OLD.id, OLD.uploaded_by, OLD.unpublished_by, OLD.unpublished_at) THEN
                     RAISE EXCEPTION 'health video %: staff took it off or sent it back: a person has to approve it', OLD.id
+                        USING ERRCODE = 'check_violation';
+                END IF;
+
+                IF NEW.status = 'published' AND health_video_film_is_closed(NEW.id, NEW.source_file_id) THEN
+                    RAISE EXCEPTION 'health video %: its film shows a person who may not be shown, it is never published again', OLD.id
                         USING ERRCODE = 'check_violation';
                 END IF;
 
@@ -440,6 +461,7 @@ return new class extends Migration
                 FOR EACH ROW EXECUTE FUNCTION health_videos_guard();
             DROP FUNCTION health_video_waits_for_person(uuid, uuid, uuid, timestamptz);
             DROP FUNCTION health_video_film_was_sent(uuid, uuid);
+            DROP FUNCTION health_video_film_is_closed(uuid, uuid);
             SQL);
     }
 };

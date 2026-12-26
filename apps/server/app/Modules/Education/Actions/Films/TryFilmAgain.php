@@ -9,6 +9,7 @@ use App\Core\Files\Models\StoredFile;
 use App\Models\User;
 use App\Modules\Education\Jobs\StartFilmRunsJob;
 use App\Modules\Education\Models\HealthVideoRun;
+use App\Modules\Education\Support\FailCode;
 use App\Modules\Education\Support\VideoProblem;
 use App\Modules\Education\Support\VideoRows;
 use App\Modules\Education\Support\VideoStates;
@@ -22,13 +23,14 @@ final class TryFilmAgain
 
     /**
      * @throws ModelNotFoundException 404
-     * @throws VideoProblem 409 `nothing_to_try`: it did not fail (any more), or its film was never stored
+     * @throws VideoProblem 409 `nothing_to_try`: it did not fail (any more), its film was never stored, or its film is closed
      */
     public function handle(User $staff, string $videoId): void
     {
         DB::transaction(function () use ($staff, $videoId): void {
             $video = $this->rows->lockWithoutVersion($staff, $videoId, 'moderate');
-            if ($video->status !== 'failed' || StoredFile::query()->whereKey($video->source_file_id)->whereNull('deleted_at')->doesntExist()) {
+            // A closed film would end the same way every time.
+            if ($video->status !== 'failed' || $video->fail_code === FailCode::FilmClosed->value || StoredFile::query()->whereKey($video->source_file_id)->whereNull('deleted_at')->doesntExist()) {
                 throw VideoProblem::of('nothing_to_try');
             }
             VideoStates::assertMove($video, 'processing');

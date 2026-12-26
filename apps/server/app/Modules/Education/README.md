@@ -37,7 +37,9 @@ General health and lifestyle videos (spec/02 section 17, CR-11, FR-EDU-01 to 06)
 
 **A person who may not be shown** (plan-WP-23 decision 31). Staff tick it when they send a video back or take it off (`Support\ShownPerson::mark()`), or say it later about a video that is off already, or that its doctor has back with a film that was sent before (`Actions\Staff\MarkShownPerson`, which keeps its reason in `person_shown_reason`). From then on `HealthVideo::isFilmGone()` is true and the policy lets nobody play the film; the database keeps the video in its state for good. `Jobs\RemoveShownFilmsJob` removes the files through `Support\FilmRemoval` after the commit and every hour, unless a legal hold stands on a person behind the uploader's phone number. The row, the promises, the reviews and the SHA-256 stay.
 
-**A film that staff know** (`Support\KnownFilm`): while approval is switched off, a film that staff took off or sent back goes to a person again, also under another title. When the same video was approved again since, its film counts as good: a person saw it last and said yes.
+**A film that staff know** (`Support\KnownFilm`): while approval is switched off, a film that staff took off or sent back goes to a person again, also under another title.
+
+A film with the mark "a person is shown" is closed: nobody publishes it again, under any title (decision 18). The database refuses it (`health_video_film_is_closed()`); `EndFilmRun::done()`, `AnswerReview`, `PublishAgain` and `SubmitVideo` ask `KnownFilm::isClosedNow()` first, to say why. **Whoever writes another way to `published` asks it too, inside the transaction.** A film that was only sent back or taken off is published for the company, with `known_film` and `known_film_video_id` in the audit row and a warning on the page of the video. After a mark the page lists the videos with the same film that can still be watched (`KnownFilm::stillLive()`); staff decide about each one.
 
 **Who may change topics:** whoever holds both keys of `Support\VideoKeys::TOPICS`. The medical lead holds only the first one, for the safety text under the videos.
 

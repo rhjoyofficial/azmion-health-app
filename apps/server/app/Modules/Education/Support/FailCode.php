@@ -36,14 +36,20 @@ enum FailCode: string
     /** Staff pressed "Give up". */
     case GivenUp = 'given_up';
 
+    /** Staff marked this very film: a person is shown who may not be shown (decision 18). It is never published again. */
+    case FilmClosed = 'film_closed';
+
     public function words(): string
     {
         return Words::get("videos_common.fail.{$this->value}");
     }
 
-    /** Staff also read when it can have been the server and not the film. */
+    /**
+     * Staff also read when it can have been the server and not the film, and that a film is closed. A doctor reads no reason for
+     * the second: it can be the film of somebody else (decision 34).
+     */
     public function wordsForStaff(): string
     {
-        return $this === self::MemoryUp ? Words::get("videos_common.fail_staff.{$this->value}") : $this->words();
+        return in_array($this, [self::MemoryUp, self::FilmClosed], true) ? Words::get("videos_common.fail_staff.{$this->value}") : $this->words();
     }
 }

@@ -87,6 +87,7 @@ final class LibraryPages
         $mayReadReasons = ! $isDoctors || $decides;
         $rounds = $decides && $isOpen ? $video->reviews()->orderByDesc('decided_at')->orderByDesc('id')->get()->all() : [];
         $names = $isSelf ? [] : $this->names->of([$video->unpublished_by, ...array_column($rounds, 'reviewer_id')]);
+        $stopped = $isDoctors ? [] : KnownFilm::stopped($video);
         $upload = $this->mayUpload($video, $staff) ? FilmPage::uploadUrls($side, $video->id) : null;
 
         return [
@@ -112,9 +113,13 @@ final class LibraryPages
             'personShown' => $video->person_shown_at === null ? null : [
                 'reason' => $mayReadReasons ? $video->person_shown_reason : null,
                 'at' => $video->person_shown_at->toIso8601ZuluString(),
+                // The same harm under another title. Staff decide about each one; nothing goes by itself (decision 18).
+                'stillLive' => array_map(self::other(...), KnownFilm::stillLive($video)),
             ],
+            // Nobody looked at a company film before it was seen; about a doctor's film the approval page says it.
+            'sameFilm' => array_map(fn (array $one): array => ['what' => $one['what'], ...self::other($one['video'])], $stopped),
             'rounds' => $decides ? self::rounds($rounds, $names) : null,
-            'actions' => $this->actions($video, $staff, $upload),
+            'actions' => $this->actions($video, $staff, $upload, in_array('person_shown', array_column($stopped, 'what'), true)),
         ];
     }
 
@@ -140,11 +145,18 @@ final class LibraryPages
         return $userId === null ? Words::get('admin_settings.system_actor') : ($names[$userId] ?? null);
     }
 
+    /** @return array{title: string|null, href: string} no title while its doctor works on it (decision 32) */
+    private static function other(HealthVideo $video): array
+    {
+        return ['title' => $video->isOpenToStaff() ? $video->title : null, 'href' => VideoSide::Company->to($video->id)];
+    }
+
     /**
      * @param  array{open: string, state: string, piece: string, complete: string}|null  $upload
+     * @param  bool  $isClosedFilm  another video with this very film was marked
      * @return array<string, mixed>
      */
-    private function actions(HealthVideo $video, User $staff, ?array $upload): array
+    private function actions(HealthVideo $video, User $staff, ?array $upload, bool $isClosedFilm): array
     {
         $run = $video->status === 'processing' ? FilmPage::run($video) : null;
         $mayChange = $this->mayChange($video, $staff);
@@ -162,11 +174,11 @@ final class LibraryPages
             'anotherFilm' => $on($mayChange && $this->forms->hasFilmToThrowAway($video), 'another-film'),
             'cover' => $on($mayChange, 'cover'),
             'captions' => $on($mayChange, 'captions'),
-            'tryAgain' => $on($moderates && $video->status === 'failed' && $video->source_file_id !== null && $video->source_removed_at === null, 'run/try-again'),
+            'tryAgain' => $on($moderates && $video->status === 'failed' && $video->fail_code !== FailCode::FilmClosed->value && $video->source_file_id !== null && $video->source_removed_at === null, 'run/try-again'),
             'giveUp' => $on($moderates && $run !== null, 'run/give-up'),
             'unpublish' => $on($moderates && $video->status === 'published', 'unpublish'),
             'markPersonShown' => $on($moderates && ShownPerson::mayBeSaidOf($video), 'person-shown'),
-            'publishAgain' => $on($moderates && $isCompany && $video->status === 'unpublished' && ! $video->isFilmGone(), 'publish-again'),
+            'publishAgain' => $on($moderates && $isCompany && $video->status === 'unpublished' && ! $video->isFilmGone() && ! $isClosedFilm, 'publish-again'),
             'remove' => $on($mayChange && $video->published_at === null && ($run === null || ! in_array($run->status, HealthVideoRun::UNFINISHED, true))),
         ];
     }

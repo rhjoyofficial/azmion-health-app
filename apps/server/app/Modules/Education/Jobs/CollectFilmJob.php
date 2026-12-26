@@ -24,6 +24,7 @@ use App\Modules\Education\Support\FailCode;
 use App\Modules\Education\Support\FilmFolder;
 use App\Modules\Education\Support\FilmLeftovers;
 use App\Modules\Education\Support\FilmResults;
+use App\Modules\Education\Support\KnownFilm;
 use App\Modules\Education\Support\VideoNotices;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -128,7 +129,9 @@ final class CollectFilmJob implements ShouldQueue
         }
         $this->writePromise($video);
         $video->update(['status' => 'published', 'published_at' => $clock->now(), 'unpublished_at' => null, 'unpublished_by' => null, 'unpublish_reason' => null]);
-        $audit->audit('video.published', $video, ['status' => 'processing'], ['status' => 'published']);
+        // Nobody looks at a company film before it is seen, so the row says what staff did with the same film before (decision 18).
+        $known = KnownFilm::forAudit($video);
+        $audit->audit('video.published', $video, ['status' => 'processing', ...array_map(fn (): null => null, $known)], ['status' => 'published', ...$known]);
     }
 
     /** The promises of a company film were given before it went up; without them it is never published. */

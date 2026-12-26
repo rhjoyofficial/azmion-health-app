@@ -70,8 +70,8 @@ export type FilmStatus = {
     /**
      * `none`: no film yet. `uploading`: some pieces are there. `waiting` and `preparing`: the server has it. `failed`. `there`: both
      * versions are ready. `gone`: nobody can play it any more, neither the doctor nor the staff, and nothing brings it back
-     * (plan-WP-23 decisions 26 and 31). Then `preview` and every `coverUrl` are null, and of the actions only `website` and the
-     * links stay. It is `gone` as soon as staff marked it, also while the files are still being removed.
+     * (plan-WP-23 decisions 26 and 31). Then `preview` and every `coverUrl` are null, and of the actions only the links
+     * stay. It is `gone` as soon as staff marked it, also while the files are still being removed.
      */
     state:
         | 'none'
@@ -225,8 +225,8 @@ export type MyVideoActions = {
     cover: string | null;
     /** POST multipart { captions, version }: a WebVTT file up to 512 KB. */
     captions: string | null;
-    /** PUT { allowed }. */
-    website: string;
+    /** PUT { allowed }. Null: the film is gone, so no website will ever show it. */
+    website: string | null;
     /** POST: back from the approval. */
     takeBack: string | null;
     /** POST { reason } 5 to 500 characters. */

@@ -29,6 +29,7 @@ use Illuminate\Support\Str;
  * - a change of title, text, topic, language, cover, subtitles or speech of a doctor's video in `in_review` and `published`;
  * - a reviewer who is the uploader; leaving review without a reviewer, or without the same answer in health_video_reviews (asked
  *   at the end of the transaction); a review that stays on the row of a video on its way;
+ * - `published` with a film that was marked "a person is shown", in this video or in another one with the same bytes;
  * - `published` without a review for a video that staff took off or sent back last (health_video_waits_for_person());
  * - `is_public` on a video that is not published, on a doctor's video nobody reviewed or whose doctor said no, and on one with
  *   speech and no subtitles;
@@ -105,6 +106,9 @@ final class HealthVideo extends Model implements DeclaresAuditFields
             'duration_seconds' => AuditField::Clear,
             'person_shown_at' => AuditField::Clear,
             'files_removed_at' => AuditField::Clear,
+            // Not columns: what staff did with the very same film in another video (KnownFilm).
+            'known_film' => AuditField::Clear,
+            'known_film_video_id' => AuditField::Clear,
         ];
     }
 
