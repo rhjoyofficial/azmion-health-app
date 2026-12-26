@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\Speciality;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +17,28 @@ use Illuminate\Support\Facades\DB;
 
 const INDEX_USE_ID = '0194b3a0-0000-7000-8000-0000000000aa';
 
+/**
+ * The tables a name stands for: itself, or what a view reads, also through another view. ANALYZE passes over a view with a
+ * warning only, so the tables behind it kept the statistics of whatever ran before.
+ *
+ * @return list<string>
+ */
+function indexUseTables(string $name): array
+{
+    $tables = array_column(DB::select(<<<'SQL'
+        WITH RECURSIVE reads AS (
+            SELECT to_regclass(?)::oid AS id
+            UNION
+            SELECT d.refobjid FROM reads
+              JOIN pg_rewrite r ON r.ev_class = reads.id
+              JOIN pg_depend d ON d.classid = 'pg_rewrite'::regclass AND d.objid = r.oid AND d.refclassid = 'pg_class'::regclass
+        )
+        SELECT c.oid::regclass::text AS name FROM reads JOIN pg_class c ON c.oid = reads.id WHERE c.relkind IN ('r', 'p') ORDER BY 1
+        SQL, [$name]), 'name');
+
+    return $tables === [] ? throw new RuntimeException("{$name} is no table and no view that reads one") : $tables;
+}
+
 /** @return string The plan as text, one node per line. */
 function indexUsePlan(string $sql, array $bindings = []): string
 {
@@ -23,7 +46,7 @@ function indexUsePlan(string $sql, array $bindings = []): string
     // tests committed and deleted (the race tests) leave statistics that let PostgreSQL 18 pick a skip scan on an
     // unrelated index whose cost on a near-empty table is close (13 Dec, bookings_id_doctor_unique; flaky 1 run in 5).
     preg_match_all('/\b(?:FROM|JOIN)\s+([a-z_]+)/i', $sql, $tables);
-    foreach (array_unique($tables[1]) as $table) {
+    foreach (array_unique(array_merge(...array_map(indexUseTables(...), array_unique($tables[1])))) as $table) {
         DB::statement('ANALYZE '.$table);
     }
     DB::statement('SET LOCAL enable_seqscan = off');
@@ -36,6 +59,11 @@ function indexUsePlan(string $sql, array $bindings = []): string
 }
 
 it('serves each hot query with its own index', function (string $sql, array $bindings, string|array $index): void {
+    if ($index === 'consent_records_current_index') {
+        // Consents of other people. On an empty table whose indexes still have pages (a race test wrote rows and took them away)
+        // every index costs the same, and one that only filters can win the draw (26 Dec 2026).
+        ConsentRecord::factory()->count(40)->create();
+    }
     $plan = indexUsePlan($sql, $bindings);
 
     // Where spec/02 builds two indexes that both serve the query, either is right; which one the planner picks
