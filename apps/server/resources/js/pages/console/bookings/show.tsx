@@ -23,12 +23,12 @@ export default function ConsoleBooking({
     questions,
     answers,
     voice,
+    patientCanWrite,
     listUrl,
 }: ConsoleBookingPage) {
     const { t } = useI18n();
     const format = useFormat();
     const words = useVisitWords();
-    const canStillWrite = booking.status === 'confirmed';
 
     return (
         <AuthWorkArea
@@ -69,7 +69,7 @@ export default function ConsoleBooking({
                     {questions.length === 0 ? (
                         <p className="text-body text-text-secondary">
                             {t(
-                                canStillWrite
+                                patientCanWrite
                                     ? 'booking_office.own.form_empty'
                                     : 'booking_office.own.form_none',
                             )}

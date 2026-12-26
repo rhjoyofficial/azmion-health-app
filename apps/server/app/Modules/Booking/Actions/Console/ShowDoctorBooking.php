@@ -11,6 +11,7 @@ use App\Core\Files\FileUnavailable;
 use App\Core\Files\Models\StoredFile;
 use App\Core\Time\DhakaTime;
 use App\Models\User;
+use App\Modules\Booking\Actions\Intake\OpenForm;
 use App\Modules\Booking\Actions\Intake\ReadIntake;
 use App\Modules\Booking\Http\Support\DoctorBookingRows;
 use App\Modules\Booking\Models\Booking;
@@ -31,6 +32,7 @@ final class ShowDoctorBooking
         private readonly DoctorBookingRows $rows,
         private readonly AccessLogger $access,
         private readonly FileStore $files,
+        private readonly OpenForm $form,
     ) {}
 
     /**
@@ -54,6 +56,7 @@ final class ShowDoctorBooking
             'questions' => $intake['version'] === null ? [] : $intake['questions'],
             'answers' => $intake['answers'],
             'voice' => $this->voice($intake['voice']),
+            'patientCanWrite' => $this->form->isOpen($booking),
             'listUrl' => '/console/bookings?day='.DhakaTime::date($booking->scheduled_start ?? $booking->created_at),
         ];
     }

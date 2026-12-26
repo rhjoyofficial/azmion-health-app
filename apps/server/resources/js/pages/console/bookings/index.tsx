@@ -106,7 +106,12 @@ function DayOfPatients({ day, bookings }: ConsoleBookingsPage) {
                         kind="empty"
                         icon={CalendarDays}
                         title={t('booking_office.own.empty.title')}
-                        message={t('booking_office.own.empty.message')}
+                        // Nobody can book a day that is over, so nothing is promised there.
+                        message={
+                            day < today
+                                ? ''
+                                : t('booking_office.own.empty.message')
+                        }
                     />
                 ) : (
                     <ul className="flex flex-col gap-3">

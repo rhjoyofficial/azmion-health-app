@@ -790,6 +790,8 @@ export type ConsoleBookingPage = {
     answers: IntakeAnswer[];
     /** Why: what the patient said; null without a recording. Who: doctor. Basis: D24. */
     voice: VoiceNote | null;
+    /** Why: "nothing written yet" is said only while the patient can still write. Who: doctor. Basis: D27. */
+    patientCanWrite: boolean;
     /** Why: back to the day. Who: doctor. Basis: route table. */
     listUrl: string;
 };

@@ -78,7 +78,11 @@ export function VoiceRecorder({
     return (
         <AccountCard
             title={t('booking_steps.voice.title')}
-            description={t('booking_steps.voice.intro')}
+            description={
+                step.uploadUrl === null
+                    ? undefined
+                    : t('booking_steps.voice.intro')
+            }
         >
             {step.note === null ? null : (
                 <StoredNote note={step.note} removeUrl={step.removeUrl} />

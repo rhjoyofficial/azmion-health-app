@@ -82,7 +82,12 @@ export function IntakeSection({
     return (
         <AccountCard
             title={t('booking_steps.form.title')}
-            description={t('booking_steps.form.intro')}
+            // Once nothing can be written any more, the sentence about changing it would be untrue.
+            description={
+                step.saveUrl === null
+                    ? undefined
+                    : t('booking_steps.form.intro')
+            }
         >
             <ReadersLine readers={readers} />
             {step.saveUrl === null ? (
