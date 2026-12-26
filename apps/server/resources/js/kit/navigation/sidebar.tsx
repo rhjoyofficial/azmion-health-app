@@ -33,7 +33,7 @@ import { Icon } from '@/kit/icons/icon';
 import { cn } from '@/lib/utils';
 import type { SharedAuth, SidebarState } from '@/types/ui-kit';
 import { BrandLogo, PersonInitials } from './brand-logo';
-import { activePath, visibleNodes } from './nav-tree';
+import { activePath, visibleNodes, waitingIn } from './nav-tree';
 import type { NavNode } from './nav-tree';
 import { useGroupChoices } from './sidebar-memory';
 
@@ -347,8 +347,15 @@ export function NavSidebar({
         isOpen: (key) => choices[key] ?? path.includes(key),
         toggle: choose,
         label: (node) => t(node.labelKey),
-        count: (node, active) =>
-            node.count === undefined ? null : (
+        count: (node, active) => {
+            const waiting = waitingIn(node, page.props.menuCounts ?? {});
+
+            // An open group shows its items, and each of them its own number.
+            if (waiting === 0 || (node.children && ctx.isOpen(node.key))) {
+                return null;
+            }
+
+            return (
                 <span
                     className={cn(
                         'shrink-0 rounded-full px-2 py-0.5 text-small',
@@ -357,12 +364,13 @@ export function NavSidebar({
                             : 'bg-surface-sunken text-text-secondary',
                     )}
                 >
-                    <span aria-hidden="true">{format.number(node.count)}</span>
+                    <span aria-hidden="true">{format.number(waiting)}</span>
                     <span className="sr-only">
-                        {t('nav.sidebar.count', { count: node.count })}
+                        {t('nav.sidebar.count', { count: waiting })}
                     </span>
                 </span>
-            ),
+            );
+        },
         onNavigate: () => {
             if (isMobile) {
                 setOpenMobile(false);

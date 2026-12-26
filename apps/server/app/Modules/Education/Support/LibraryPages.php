@@ -184,7 +184,7 @@ final class LibraryPages
     /** @return array{href: string, waiting: int, oldestAt: string|null} */
     private static function review(): array
     {
-        $waiting = HealthVideo::query()->where('status', 'in_review');
+        $waiting = VideosThatWait::query();
         $oldest = (clone $waiting)->orderBy('submitted_at')->orderBy('id')->first();
 
         return ['href' => PublicUrl::to('/admin/videos/review'), 'waiting' => $waiting->count(), 'oldestAt' => $oldest?->submitted_at?->toIso8601ZuluString()];

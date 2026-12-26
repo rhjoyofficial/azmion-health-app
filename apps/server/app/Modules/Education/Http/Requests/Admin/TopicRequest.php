@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Education\Http\Requests\Admin;
 
+use App\Core\Ui\Words;
 use App\Modules\Education\Http\Requests\TextRules;
 use App\Modules\Education\Http\Requests\VideoRequest;
 
@@ -22,6 +23,12 @@ final class TopicRequest extends VideoRequest
                 ? ['key' => ['required', 'string', 'regex:/\A[a-z][a-z0-9_]{1,63}\z/', 'doesnt_start_with:sample_', 'unique:health_video_topics,key']]
                 : ['is_active' => ['required', 'boolean']]),
         ];
+    }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return ['key.unique' => Words::get('admin_videos.topic.key_taken')];
     }
 
     /** @return array{name_bn: string, name_en: string, sort: int} */

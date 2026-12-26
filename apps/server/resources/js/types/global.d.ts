@@ -2,6 +2,7 @@ import type {
     Auth,
     SessionTimeout,
     SharedAuthProblem,
+    SharedMenuCounts,
     SharedNotices,
     SharedPickedPerson,
     SharedStepUp,
@@ -23,6 +24,7 @@ declare module '@inertiajs/core' {
             stepUp: SharedStepUp;
             problem: SharedAuthProblem;
             pickedPerson: SharedPickedPerson;
+            menuCounts?: SharedMenuCounts;
         };
     }
 }

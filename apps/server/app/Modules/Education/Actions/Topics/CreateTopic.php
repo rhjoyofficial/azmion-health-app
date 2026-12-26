@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Education\Actions\Topics;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Ui\Words;
 use App\Modules\Education\Models\HealthVideoTopic;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -30,7 +31,7 @@ final class CreateTopic
                 return $topic;
             });
         } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['key' => [__('validation.unique', ['attribute' => 'key'])]]);
+            throw ValidationException::withMessages(['key' => Words::get('admin_videos.topic.key_taken')]);
         }
     }
 }

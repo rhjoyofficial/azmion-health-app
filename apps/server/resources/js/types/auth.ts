@@ -71,3 +71,9 @@ export type SharedPickedPerson = {
     /** POST: ends the pick (back to the viewer's own account). */
     backUrl?: string | null;
 } | null;
+
+/**
+ * The shared prop `menuCounts` of the admin pages (App\Core\Ui\MenuCounts): key of a menu item => how much work waits behind it.
+ * The key is there only while something waits.
+ */
+export type SharedMenuCounts = Record<string, number>;

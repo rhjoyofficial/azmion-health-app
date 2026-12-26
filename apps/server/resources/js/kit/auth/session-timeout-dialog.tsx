@@ -10,6 +10,7 @@ import {
     Banknote,
     CalendarDays,
     CalendarClock,
+    Clapperboard,
     FileText,
     House,
     ShieldCheck,
@@ -244,6 +245,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: UserRound,
             href: '/console/profile',
             permission: 'doctors.application.submit_own',
+        },
+        // WP-23: the health videos of the doctor, also of a paused one.
+        {
+            key: 'videos',
+            labelKey: 'nav.console.videos',
+            icon: Clapperboard,
+            href: '/console/videos',
+            permission: 'education.videos.manage_own',
         },
         {
             // No key, as the application: the offer flow begins before the approval.

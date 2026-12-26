@@ -120,6 +120,7 @@
     "admin_videos.topic.sort_error": "0 থেকে {max} পর্যন্ত একটি পূর্ণ সংখ্যা লিখুন।",
     "admin_videos.topic.key_hint": "শুধু ছোট হাতের ইংরেজি অক্ষর, সংখ্যা ও _, যেমন blood_pressure। এটি আর কখনো বদলায় না।",
     "admin_videos.topic.key_error": "ছোট হাতের ইংরেজি অক্ষর দিয়ে শুরু করুন। শুধু ছোট অক্ষর, সংখ্যা ও _ চলবে।",
+    "admin_videos.topic.key_taken": "এই শব্দ অন্য একটি বিষয়ে আগেই আছে। আরেকটি দিন।",
     "admin_videos.topic.active": "নতুন ভিডিওর জন্য বেছে নেওয়া যাবে",
     "admin_videos.topic.active_hint": "বন্ধ করলেও যে ভিডিওতে আছে সেখানে থাকবে।",
     "admin_videos.topic.key_fixed": "ঠিকানার শব্দ একই থাকবে: {key}",

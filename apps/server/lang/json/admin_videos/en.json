@@ -120,6 +120,7 @@
     "admin_videos.topic.sort_error": "Write a whole number from 0 to {max}.",
     "admin_videos.topic.key_hint": "Small English letters, numbers and _ only, for example blood_pressure. It never changes.",
     "admin_videos.topic.key_error": "Start with a small English letter and use only small letters, numbers and _.",
+    "admin_videos.topic.key_taken": "This word is already used by another topic. Choose another one.",
     "admin_videos.topic.active": "Can be chosen for new videos",
     "admin_videos.topic.active_hint": "Switched off, it stays on the videos that have it.",
     "admin_videos.topic.key_fixed": "The word in the address stays: {key}",

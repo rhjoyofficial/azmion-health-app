@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Core\Ui\MenuCounts;
 use App\Core\Ui\RecoveryCodeNotice;
 use App\Core\Ui\SharedUiProps;
 use Closure;
@@ -40,6 +41,7 @@ class HandleInertiaRequests extends Middleware
     public function handle(Request $request, Closure $next): Response
     {
         RecoveryCodeNotice::share();
+        MenuCounts::share();
 
         $response = parent::handle($request, $next);
         RecoveryCodeNotice::spendWhenShown($request, $response);
@@ -49,7 +51,7 @@ class HandleInertiaRequests extends Middleware
 
     /**
      * The shared props, as an allow-list (plan-WP-06 decision 33, R2): `errors` from Inertia, `notices` from
-     * RecoveryCodeNotice (see handle), the rest from SharedUiProps. A PHP test pins the exact key set.
+     * RecoveryCodeNotice and `menuCounts` from MenuCounts (see handle), the rest from SharedUiProps. A PHP test pins the exact key set.
      *
      * @see https://inertiajs.com/shared-data
      *
