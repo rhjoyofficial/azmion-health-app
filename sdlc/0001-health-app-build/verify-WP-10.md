@@ -378,3 +378,53 @@ CLEAR
 ```
 
 0 findings. It covers the three keys that changed since the first review (`site-pages-privacy.md`, 22 Dec, CLEAR for 469a637a): the width and height of a public picture, and the link "See a doctor now", which is null until the queue exists.
+
+## 12. Faster, 26 Dec 2026 (NFR-03)
+
+The run on the quiet PC had no margin (`/bn` 2,947 ms, `/bn/doctors` 3,056 ms), so the pages were made faster. The measure is the same as before: nothing is shown that does not answer yet. Target 2,500 ms for both pages.
+
+**Where the time went** (`where1`, `where`: the page as measured, and in turn with one thing taken away). The answer of the server 1.2 to 1.8 s, the slow processor 0.7 to 1.7 s, the slow line 0.6 to 1.4 s on a full PC; fonts and pictures gave no steady gain.
+
+**1. The server.** Every question to the database and the time of every part were listed (`q`, `q2`, and `q3` with a sampler):
+
+| | `/bn` | `/bn/doctors` |
+|---|---|---|
+| Questions to the database | 13 in 55 to 70 ms | 9 in 30 to 55 ms |
+| The texts of the page: Laravel read all 34 word files of the language with the first text | 589 ms of 1,561 | 639 ms of 1,530 |
+| The rest | PHP looks for and loads about 920 files | the same |
+
+So the database was not the cost, the words were. `WordFiles` (669d16a5) reads a word file when a text of it is asked for. Nothing is kept between two requests, so nothing has to be cleared, and no data of doctors is cached. It serves the whole app, not only the website.
+
+It changes the translator for everything, so more than the website was run on it: `tests/Feature/Ui` 110 passed (the 10,532 texts of both languages one by one, the language switched again and again in one process), the notices, mails and SMS (`tr-notify`, `tr-accounts`) exit 0 and 174 passed, `tests/Architecture` 90, the website 730, the CMS 424.
+
+**2. The stylesheet.** `css/site.css` (8c258123) is `app.css` with the utilities of the website's own files only: 74,678 bytes in place of 128,796, packed about 8 kB less (home 472,002 in place of 479,807 for the whole page).
+
+- A class of a shared part cannot go missing unseen: `site-styles.test.ts` follows every import of every page of the website and holds the list against it, both ways. `SiteStylesTest` fails when a page of the website loads the styles of the other areas.
+- Compared with ce419295 on two servers side by side: 14 pages of the website and the freeze page, Bangla and English, Light and Night, 1440 and 390 px, large text, low data, the open menu, print. 162 views, about 40,000 elements: every computed value and every pixel is the same (`pair-bn`, `pair-bn2`, `pair-en`). Six views of the first Bangla round differed: three prints read before the browser had switched to paper, one page with a relative time, two pixels of a cover twice. All six were the same in the repeat.
+- From the website into the sign-in inside the page: the whole stylesheet comes before the page is shown. Watched in every frame with the stylesheet held back by 1.5 s: no frame with the sign-in and without it, also with Back and Forward; it is asked for once. The sign-in then has the same values as when it is opened by itself, and so has the website after Back. The sign-in of patients and of doctors and the error pages of the patient and staff areas are unchanged (`flash6`).
+
+Before and after, always in one round on two servers side by side, in turn (`pace1`, `pace2`); the PC was in use, so only the difference counts:
+
+| Middle, ms | Before (ce419295) | After step 1 | Before (ce419295) | After steps 1 and 2 |
+|---|---|---|---|---|
+| Answer of the server, `/bn` | 1,050 | 739 | 1,116 | 708 |
+| Answer of the server, `/bn/doctors` | 934 | 631 | 1,013 | 659 |
+| Until the menu is open, `/bn` | 4,050 | 3,560 | 3,909 | 3,480 |
+| Until the menu is open, `/bn/doctors` | 5,106 (one slow outlier) | 3,210 | 3,786 | 3,329 |
+| PC in use | 75 % | | 79 % | |
+
+**Conditions for the release server (WP-25).** The test server stays as it is: it is slower than a release server, and nothing in the repository sets up a release server yet. Three servers with the same page, before step 1, middle of 7 answers in ms on a PC in use (`srv`):
+
+| Server | `/up` | `/bn` | `/bn/doctors` |
+|---|---|---|---|
+| A, as the starter runs it: PHP asks each file on each request whether it changed | 845 | 1,351 | 1,421 |
+| B, as A without that question (`opcache.validate_timestamps=0`) | 328 | 901 | 846 |
+| C, as B, with config, routes and events cached | 155 | 740 | 680 |
+
+WP-25 sets up, and then measures the real server with the same script (`apps/server/tests/site/page-journeys.mjs`):
+
+1. PHP does not check its files on each request (`opcache.validate_timestamps=0`), so a release has to restart PHP or clear opcache.
+2. `config:cache`, `route:cache`, `event:cache` and `view:cache` run in each release.
+3. The class list of Composer is made for a release (`--optimize-autoloader`). Not measured here; the sampler saw 100 to 140 ms in the search for class files.
+4. Scripts, styles and word files are sent packed (gzip or brotli). On this PC gzip saved 508 and 736 ms on `/bn` in two rounds, on `/bn/doctors` 634 in one and nothing in the other.
+5. A page with a form token is not sent packed without a look at BREACH first (packing a secret together with text a stranger can choose lets the secret be guessed). The pages of the website have no session and no token; those of the sign-in and of the areas have.
