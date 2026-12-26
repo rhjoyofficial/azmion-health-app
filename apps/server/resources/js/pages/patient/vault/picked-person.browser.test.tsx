@@ -110,6 +110,8 @@ function answer(
     const [, id = 'p1', rest = ''] =
         /^\/app\/people\/(p\d)(\/.*)$/.exec(path) ?? [];
     const personName = names[id];
+    // As the server: the person of the page, and nobody on the own records.
+    const barName = id === 'p1' ? null : personName;
     const vault = `/app/people/${id}/vault`;
 
     if (path === '/app') {
@@ -132,6 +134,7 @@ function answer(
             props: {
                 ...vaultPageStates['patient/vault/index'].empty.props,
                 personName,
+                barName,
                 items: listOf(papers[id] ?? []),
                 addUrl: `${vault}/add`,
             },
@@ -144,6 +147,7 @@ function answer(
             props: {
                 ...vaultPageStates['patient/vault/add'].full.props,
                 personName,
+                barName,
                 openUrl: `${vault}/uploads`,
                 saveUrl: `${vault}/items`,
                 backUrl: vault,
@@ -167,6 +171,7 @@ function answer(
             props: {
                 ...vaultPageStates['patient/vault/item'].full.props,
                 personName,
+                barName,
                 title: body.title,
                 pages: [],
                 backUrl: vault,
@@ -333,6 +338,9 @@ describe('the health records of the picked child', () => {
             name: w('en', 'vault_pages.add.title'),
         });
         expect(document.querySelector('main')).toHaveTextContent('Tuni');
+        expect(document.querySelector('[data-acting-for]')).toHaveTextContent(
+            'Tuni',
+        );
 
         const files = new DataTransfer();
         files.items.add(await photo());
