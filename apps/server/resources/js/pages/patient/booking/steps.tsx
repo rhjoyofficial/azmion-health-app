@@ -426,7 +426,7 @@ function PayCard({
                 <MoneyText taka={booking.feeTaka} className="text-h2" />
             </p>
             <Rules rules={rules} />
-            <LimitLine sending={busy} />
+            <LimitLine sending={busy} takesFocus />
             {pay.url === null ? (
                 <p className="text-body text-text-primary">
                     {t('booking_steps.pay.patient_pays')}

@@ -13,6 +13,7 @@ import type {
 } from '@inertiajs/core';
 import { http, router, usePage } from '@inertiajs/react';
 import { useRef, useState } from 'react';
+import { isExpired } from '@/kit/data/stale-write';
 import { SIGN_IN_PAGES } from '@/lib/forget-history';
 import { keepPage } from '@/lib/keeps-page';
 import { useNextPage } from '@/lib/next-page';
@@ -37,7 +38,7 @@ export type SendOptions = {
     onRefused?: (why: Lost | 'refused' | 'turned_away') => boolean | void;
 };
 
-/** No answer came, or the server failed. */
+/** No answer came, or the server failed. `server` also when only the page behind the write was refused, by a limit for example. */
 export type Lost = 'line' | 'server';
 
 export type Send = {
@@ -129,6 +130,12 @@ export function useSend(): Send {
             };
             const refused = (found: Errors) => {
                 isAnswered = true;
+
+                // Not read at all, and the notice of the server says it. The error has no words.
+                if (isExpired(found)) {
+                    return onRefused?.('turned_away') === true;
+                }
+
                 setErrors(
                     Object.fromEntries(
                         Object.entries(found).map(([field, words]) => [
@@ -203,6 +210,7 @@ export function useSend(): Send {
                             onError: (found) => {
                                 refused(found);
                             },
+                            // The write itself. The page behind it is `failed('server')` below (lib/keeps-page.ts).
                             onHttpException: () => {
                                 isAnswered = true;
                                 onRefused?.('turned_away');
