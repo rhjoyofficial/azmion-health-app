@@ -62,6 +62,12 @@ describe('the timeline', () => {
         expect(december).toHaveTextContent('Paper · 01/12/2026');
     });
 
+    it('reads no step of a process before an event', () => {
+        renderKit(<Timeline {...states.full.props} />);
+
+        expect(screen.queryByText('Done')).toBeNull();
+    });
+
     it('shows an event without a page as words', () => {
         renderKit(<Timeline {...states.full.props} />);
 
