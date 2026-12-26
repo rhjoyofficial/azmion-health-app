@@ -19,7 +19,11 @@ import {
     VideoViews,
 } from '@/kit/media/video-parts';
 import { NewVideoSheet } from '@/kit/media/video-text-form';
-import type { MyVideoRow, MyVideosPageProps } from '@/types/console-videos';
+import type {
+    MyVideoRow,
+    MyVideosPageProps,
+    NewVideoForm,
+} from '@/types/console-videos';
 
 export default function MyVideos({
     videos,
@@ -30,10 +34,12 @@ export default function MyVideos({
     const { t } = useI18n();
     const format = useFormat();
     const nameOf = useName();
-    const [isMaking, setMaking] = useState(false);
+    // The form keeps the door it was opened with: the limit can be reached in another tab meanwhile, and then the refusal stands in
+    // the form, beside what was typed.
+    const [making, setMaking] = useState<NewVideoForm | null>(null);
     const title = t('console_videos.title');
     const makeNew = create ? (
-        <Button icon={Plus} onClick={() => setMaking(true)}>
+        <Button icon={Plus} onClick={() => setMaking(create)}>
             {t('console_videos.new')}
         </Button>
     ) : null;
@@ -141,12 +147,12 @@ export default function MyVideos({
                     }}
                 />
             </div>
-            {isMaking && create ? (
+            {making ? (
                 <NewVideoSheet
-                    create={create}
+                    create={making}
                     title={t('console_videos.new')}
                     description={t('console_videos.new_text')}
-                    onClose={() => setMaking(false)}
+                    onClose={() => setMaking(null)}
                 />
             ) : null}
         </AuthWorkArea>

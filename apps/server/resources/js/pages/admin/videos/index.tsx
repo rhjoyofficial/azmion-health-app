@@ -20,6 +20,7 @@ import {
 } from '@/kit/media/video-parts';
 import { NewVideoSheet } from '@/kit/media/video-text-form';
 import type { LibraryRow, VideoLibraryPageProps } from '@/types/admin-videos';
+import type { NewVideoForm } from '@/types/console-videos';
 import { StaffStateBadge, fullName } from './parts';
 
 export default function VideoLibrary({
@@ -33,7 +34,9 @@ export default function VideoLibrary({
     const { t } = useI18n();
     const format = useFormat();
     const nameOf = useName();
-    const [isMaking, setMaking] = useState(false);
+    // The form keeps the door it was opened with: the limit can be reached in another tab meanwhile, and then the refusal stands in
+    // the form, beside what was typed.
+    const [making, setMaking] = useState<NewVideoForm | null>(null);
     const title = t('admin_videos.title');
 
     const columns: Column<LibraryRow>[] = [
@@ -156,7 +159,10 @@ export default function VideoLibrary({
                             </Button>
                         )}
                         {create === null ? null : (
-                            <Button icon={Plus} onClick={() => setMaking(true)}>
+                            <Button
+                                icon={Plus}
+                                onClick={() => setMaking(create)}
+                            >
                                 {t('admin_videos.new')}
                             </Button>
                         )}
@@ -264,12 +270,12 @@ export default function VideoLibrary({
                     message: t('admin_videos.empty.message'),
                 }}
             />
-            {isMaking && create ? (
+            {making ? (
                 <NewVideoSheet
-                    create={create}
+                    create={making}
                     title={t('admin_videos.new')}
                     description={t('admin_videos.new_text')}
-                    onClose={() => setMaking(false)}
+                    onClose={() => setMaking(null)}
                 />
             ) : null}
         </AdminPage>
