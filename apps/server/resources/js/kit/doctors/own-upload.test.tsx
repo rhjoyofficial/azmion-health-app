@@ -7,11 +7,14 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { documentTypes } from '@/kit/test/doctor-own-fixtures';
 import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
+import { isBehindWrite } from '@/lib/who-asked';
 import { DocumentUpload, PhotoUpload } from './own-upload';
+
+vi.mock('@/lib/who-asked', () => ({ isBehindWrite: vi.fn(() => false) }));
 
 type Options = {
     onError?: (errors: Record<string, string>) => void;
-    onNetworkError?: (error: Error) => void;
+    onNetworkError?: (error: Error) => boolean | void;
     onHttpException?: (response: { status: number }) => boolean | void;
     onFinish?: () => void;
 };
@@ -79,7 +82,10 @@ describe('a photo', () => {
 
     it('blames the network only when there was no answer because of it', async () => {
         await photo();
-        answer((options) => options.onNetworkError?.(new Error('offline')));
+        answer((options) => {
+            // The card says it, so the notice for the whole app does not.
+            expect(options.onNetworkError?.(new Error('offline'))).toBe(false);
+        });
 
         expect(await screen.findByRole('alert')).toHaveTextContent(NETWORK);
         expect(again()).toBeEnabled();
@@ -111,6 +117,18 @@ describe('a photo', () => {
             expect(container).not.toHaveTextContent(NETWORK);
             expect(again()).toBeEnabled();
         },
+    );
+});
+
+it('does not say that a photo was not sent when only the page behind it is refused', async () => {
+    await photo();
+    vi.mocked(isBehindWrite).mockReturnValueOnce(true);
+    answer((options) => {
+        expect(options.onHttpException?.({ status: 429 })).toBe(false);
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+        w('en', 'forms.file.unknown'),
     );
 });
 

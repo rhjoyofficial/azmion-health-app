@@ -4,7 +4,7 @@ import { http, router } from '@inertiajs/core';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 import { playServer, playedFailure } from '@/kit/test/played-server';
-// It starts lib/forget-history.ts, as in the app.
+// It starts lib/forget-history.ts and lib/who-asked.ts, as in the app.
 import '@/kit/theme/kit-root';
 import { useBookingVisit } from './use-booking-visit';
 
@@ -110,6 +110,18 @@ it('forgets the earlier pages also when the visit does not count any more', asyn
 
     expect(readable()).toBe(false);
     expect(result.current.failure).toBeNull();
+});
+
+// The time was held, and the page behind it is over a limit: "too many tries" would be said about something that is done.
+it('a limit of the page behind a write is a failure that nobody knows more about', async () => {
+    playServer(() => ({ status: 429, isAfterRedirect: true }));
+    const { result } = renderHook(() => useBookingVisit());
+
+    act(() => {
+        router.post(HERE, {}, result.current.options());
+    });
+
+    await waitFor(() => expect(result.current.failure).toBe('server'));
 });
 
 // A form sent after the cookies of the session are gone is refused with 419, and the page stays.

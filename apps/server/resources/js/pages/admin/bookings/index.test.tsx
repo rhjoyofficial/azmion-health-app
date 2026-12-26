@@ -17,8 +17,6 @@ import { called, masked, officeList, toCall } from './samples';
 const get = vi.mocked(router.get);
 // oxlint-disable-next-line typescript/unbound-method
 const post = vi.mocked(router.post);
-// oxlint-disable-next-line typescript/unbound-method
-const on = vi.mocked(router.on);
 
 const CALLS = '/admin/bookings?filter[doctor_out]=1';
 
@@ -362,19 +360,6 @@ describe('AD-15, the day', () => {
             expect(screen.queryByRole('searchbox')).toBeNull();
         },
     );
-});
-
-it('says in words that the line was dead, and the button can be pressed again', () => {
-    const error = vi.spyOn(toast, 'error').mockReturnValue('id');
-    renderKit(<OfficeBookings {...officeList([toCall])} />);
-    const heard = on.mock.calls.find(
-        ([name]) => String(name) === 'networkError',
-    )?.[1] as unknown as (event: unknown) => void;
-    const preventDefault = vi.fn();
-    heard({ preventDefault });
-
-    expect(error).toHaveBeenCalledWith(w('en', 'booking_office.line_dead'));
-    expect(preventDefault).toHaveBeenCalled();
 });
 
 describe('AD-15, the kinds', () => {

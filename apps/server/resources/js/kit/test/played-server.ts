@@ -11,7 +11,7 @@ export type PlayedAnswer = {
     type?: string;
     /** A stale save (App\Core\Http\StaleWrite): 409, and the client opens this page anew with the options of the write. */
     staleOn?: string;
-    /** The write itself went through or was refused, and the page the browser was sent on to failed: that one comes as a page. */
+    /** The write itself went through or was refused, and the page the browser was sent on to failed: the answer is about that GET. */
     isAfterRedirect?: boolean;
     /** A slow line: the answer comes when this is done. "dies" = then the line is dead. */
     after?: Promise<'dies' | void>;
@@ -83,12 +83,19 @@ export function playServer(
                 );
             }
 
-            this.headerLine =
+            this.headerLine = [
                 page !== undefined
                     ? 'x-inertia: true'
                     : staleOn !== undefined
                       ? `x-inertia-redirect: ${staleOn}`
-                      : `content-type: ${type}`;
+                      : `content-type: ${type}`,
+                // App\Http\Middleware\SayWhatFailed. The web server in front does not say it.
+                ...(status >= 400 && ![502, 504].includes(status)
+                    ? [
+                          `x-dorodi-failed: ${isAfterRedirect ? 'GET' : this.asked.method}`,
+                      ]
+                    : []),
+            ].join('\r\n');
             this.status = status;
             this.responseText =
                 page === undefined ? body : JSON.stringify(page);

@@ -20,6 +20,7 @@ import BookingSteps from './steps';
 vi.unmock('@inertiajs/react');
 
 const HOME = '/app';
+const LIMIT = 'Try again in 12 minutes.';
 const SHOW = '/app/people/p1/bookings/b2';
 const startUrl = window.location.href;
 const pages: Record<string, unknown> = {
@@ -75,11 +76,21 @@ it('keeps the page, the words and the recording, whatever was sent', async () =>
 
         // The write went through or was refused, and the page the browser was sent on to failed.
         if (method !== 'GET' && isAfterRedirect) {
-            return {
-                status,
-                isAfterRedirect,
-                page: serverPage('error', path, { status, lastPage: STEPS }),
-            };
+            return status === 429
+                ? {
+                      status,
+                      isAfterRedirect,
+                      type: 'application/problem+json',
+                      body: JSON.stringify({ title: LIMIT }),
+                  }
+                : {
+                      status,
+                      isAfterRedirect,
+                      page: serverPage('error', path, {
+                          status,
+                          lastPage: STEPS,
+                      }),
+                  };
         }
         if (method !== 'GET' || !isReadable) {
             return playedFailure(
@@ -164,15 +175,21 @@ it('keeps the page, the words and the recording, whatever was sent', async () =>
     expect(text()).not.toContain(word('pay.unsent_failed'));
     keptAll();
     isSaidOnce();
-    isAfterRedirect = true;
-    await press(word('failed.look'));
-    await expect.poll(text).toContain(word('failed.not_paid'));
-    await press(word('pay.practice_paid'));
-    await press(word('pay.unsent_without'));
-    await expect.poll(text).toContain(word('failed.payment'));
-    keptAll();
-    isSaidOnce();
-    isAfterRedirect = false;
+    // The payment went through, and the page behind it failed or was refused: over a limit, gone, not allowed.
+    for (const behind of [500, 429, 404, 403]) {
+        await press(word('failed.look'));
+        await expect.poll(text).toContain(word('failed.not_paid'));
+        isAfterRedirect = true;
+        status = behind;
+        await press(word('pay.practice_paid'));
+        await press(word('pay.unsent_without'));
+        await expect.poll(text).toContain(word('failed.payment'));
+        expect(text()).not.toContain(LIMIT);
+        keptAll();
+        isSaidOnce();
+        isAfterRedirect = false;
+        status = 500;
+    }
     // It still fails when the person looks: nothing is lost by looking.
     isReadable = false;
     const before = asked.length;

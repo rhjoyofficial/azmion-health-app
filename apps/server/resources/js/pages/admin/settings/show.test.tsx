@@ -4,7 +4,7 @@
 // problems that do, the reason, and the save through the step-up aware sender. Both languages,
 // Light and Night, axe clean.
 import { router } from '@inertiajs/react';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
     afterEach,
@@ -240,6 +240,21 @@ describe('setting editor page', () => {
                 },
             }),
         );
+
+        // The line dies or the server fails: the question stays with its reason, and it can be sent again.
+        act(() => {
+            const options = visit.mock.lastCall![1]!;
+            options.onNetworkError?.(new Error('offline'));
+            options.onHttpException?.({ status: 500 } as never);
+            options.onFinish?.({} as never);
+        });
+        expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+        expect(
+            screen.getByRole('textbox', { name: /Reason for the change/ }),
+        ).toHaveValue('Launch offer');
+        expect(
+            screen.getByRole('button', { name: 'Save change' }),
+        ).toBeEnabled();
     });
 
     it('warnings are shown and do not block; they go back as confirmWarnings', async () => {

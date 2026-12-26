@@ -14,8 +14,6 @@ import { onePage } from './samples';
 
 // oxlint-disable-next-line typescript/unbound-method
 const post = vi.mocked(router.post);
-// oxlint-disable-next-line typescript/unbound-method
-const on = vi.mocked(router.on);
 const REASON = 'The patient asked on the phone';
 
 type Options = {
@@ -276,17 +274,4 @@ describe('AD-15, the cancel', () => {
             expect(dialog.getByText(line)).toBeInTheDocument();
         },
     );
-});
-
-it('says in words that the line was dead, and the button can be pressed again', () => {
-    const error = vi.spyOn(toast, 'error').mockReturnValue('id');
-    renderKit(<OfficeBooking {...onePage} />);
-    const heard = on.mock.calls.find(
-        ([name]) => String(name) === 'networkError',
-    )?.[1] as unknown as (event: unknown) => void;
-    const preventDefault = vi.fn();
-    heard({ preventDefault });
-
-    expect(error).toHaveBeenCalledWith(w('en', 'booking_office.line_dead'));
-    expect(preventDefault).toHaveBeenCalled();
 });

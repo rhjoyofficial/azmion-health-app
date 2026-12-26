@@ -37,6 +37,10 @@ let failure: Failure | null = null;
 let failsAfterStale = false;
 let locale: Locale = 'en';
 let own: ((status: number) => boolean | void) | undefined;
+/** The part of the page that is asked for in the background fails, whatever becomes of the rest. */
+let rows: Failure | null = null;
+/** A write waits for the line until this is done. */
+let line: Promise<'dies' | void> | undefined;
 
 /** Any page of the app: words, a window over it, and "it worked" in the way every page says it. */
 function AnyForm() {
@@ -63,6 +67,7 @@ function AnyForm() {
                                 setIsOpen(false);
                             },
                             onHttpException: ({ status }) => own?.(status),
+                            onNetworkError: () => own?.(0),
                         },
                     )
                 }
@@ -84,6 +89,15 @@ function AnyForm() {
 
 beforeAll(async () => {
     playServer((asked, headers) => {
+        if (rows !== null && 'x-inertia-partial-data' in headers) {
+            return rows.how ?? playedFailure(asked, headers, {}, rows.status);
+        }
+        if (line !== undefined && asked.method !== 'GET') {
+            return {
+                page: serverPage('patient/home', HERE, {}, { locale }),
+                after: line,
+            };
+        }
         const isStart =
             asked.path === HERE && !('x-inertia-partial-data' in headers);
 
@@ -117,6 +131,8 @@ afterEach(() => {
     failsAfterStale = false;
     locale = 'en';
     own = undefined;
+    rows = null;
+    line = undefined;
     toast.dismiss();
     // The box of Inertia would lie over the next test.
     document.querySelector('dialog')?.remove();
@@ -178,20 +194,100 @@ describe('a write', () => {
         },
     );
 
-    it('is not done when the page behind it fails', async () => {
-        // Refused or saved, and sent back to the page: only that one fails, and it is a page for the server.
-        await typed({
-            status: 500,
-            how: {
-                status: 500,
-                page: serverPage('error', HERE, { status: 500 }),
-                isAfterRedirect: true,
-            },
-        });
+    // Refused or saved, and sent on to a page: only that one fails, and for the server it is a page like any other. A payment was told
+    // as "too many tries" so, although it had gone through.
+    it.each([500, 503, 403, 404])(
+        'is not known when the page behind it fails with %i',
+        async (status) => {
+            await typed({
+                status,
+                how: {
+                    status,
+                    page: serverPage('error', HERE, { status }),
+                    isAfterRedirect: true,
+                },
+            });
+            await press('Send');
+            await expect.poll(text).toContain(say('unknown'));
+            expect(toasts()).toHaveLength(1);
+            nothingHappened();
+        },
+    );
+
+    it.each([429, 401, 419])(
+        'is not known when the page behind it is refused with %i',
+        async (status) => {
+            await typed({
+                status,
+                how: {
+                    status,
+                    type: 'application/problem+json',
+                    body: JSON.stringify({ title: 'Try again in 12 minutes.' }),
+                    isAfterRedirect: true,
+                },
+            });
+            await press('Send');
+            await expect.poll(text).toContain(say('unknown'));
+            expect(text()).not.toContain('Try again in 12 minutes.');
+            expect(toasts()).toHaveLength(1);
+            nothingHappened();
+        },
+    );
+
+    it('is not known when the line dies under it, and that is said once', async () => {
+        for (locale of ['en', 'bn'] as const) {
+            await typed({ status: 0 });
+            line = Promise.resolve('dies');
+            await press('Send');
+            await expect.poll(text).toContain(say('unknown', locale));
+            expect(toasts()).toHaveLength(1);
+            nothingHappened();
+            line = undefined;
+            toast.dismiss();
+        }
+    });
+
+    it('whose page speaks for itself about a dead line has only the words of its page', async () => {
+        const heard: number[] = [];
+        own = (status) => {
+            heard.push(status);
+
+            return false;
+        };
+        await typed({ status: 0 });
+        line = Promise.resolve('dies');
         await press('Send');
-        await expect.poll(text).toContain(say('unknown'));
+        await expect.poll(() => heard).toEqual([0]);
+        expect(toasts()).toEqual([]);
         nothingHappened();
     });
+
+    // The reload of a list fails while a payment is on its way: nothing is known about the payment by that.
+    it.each<[string, Failure]>([
+        ['403', { status: 403 }],
+        ['500', { status: 500 }],
+        ['502', { status: 502 }],
+        ['a dead line', { status: 0, how: { after: Promise.resolve('dies') } }],
+    ])(
+        'is not spoken of when something else fails meanwhile (%s)',
+        async (_, other) => {
+            let arrives = () => {};
+            await typed({ status: 0 });
+            line = new Promise<void>((resolve) => {
+                arrives = resolve;
+            });
+            await press('Send');
+            rows = other;
+            await press('Rows');
+            await expect.poll(text).toContain(say('not_opened'));
+            expect(toasts()).toHaveLength(1);
+            nothingHappened();
+            arrives();
+            await expect.poll(text).toContain('It worked');
+            expect(text()).not.toContain(say('unknown'));
+            expect(text()).not.toContain(say('refused'));
+        },
+    );
 
     // It was refused for certain, so also a page that is gone or not allowed any more must not look like "it worked".
     it.each([
@@ -280,6 +376,17 @@ describe('a page that is only asked for', () => {
             nothingHappened();
         },
     );
+
+    it('says in words that it did not come when the line is dead', async () => {
+        await typed({
+            status: 0,
+            how: { after: Promise.resolve('dies') },
+        });
+        await press('Open');
+        await expect.poll(text).toContain(say('not_opened'));
+        expect(toasts()).toHaveLength(1);
+        nothingHappened();
+    });
 
     it.each([403, 500])(
         'says it in words when it is a part of the page and fails with %i',
