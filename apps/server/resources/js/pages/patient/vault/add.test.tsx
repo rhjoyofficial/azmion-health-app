@@ -14,6 +14,7 @@ import {
 import { looks, signedIn, useLooks, wear } from '@/kit/test/accounts';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
+import { signedOutAnswers } from '@/kit/test/signed-out';
 import { uploadOpened, vaultPageStates } from '@/kit/test/vault-pages';
 import { PdfPagesRefused } from '@/lib/pdf-pages';
 import VaultAdd from './add';
@@ -500,6 +501,39 @@ describe('after Confirm', () => {
         expect(screen.getByRole('img')).toBeInTheDocument();
         expect(post).not.toHaveBeenCalled();
     });
+
+    it.each(signedOutAnswers)(
+        'says that the person is signed out, with the way to sign in beside this page: %s',
+        async (_what, over) => {
+            await readyToSend(photo('a.jpg'), photo('b.jpg'));
+            fetchMock
+                .mockImplementationOnce(() => json(uploadOpened))
+                .mockImplementationOnce(() => json({ page: 1 }))
+                .mockImplementationOnce(() => Promise.resolve(over()));
+            await press('Confirm and upload');
+
+            const alert = await screen.findByRole('alert');
+            expect(alert).toHaveTextContent('You were signed out');
+            expect(alert).toHaveTextContent('press the button again');
+            expect(alert).not.toHaveTextContent('on our side');
+            // A new tab: this page holds the pictures.
+            const link = within(alert).getByRole('link', {
+                name: /Sign in again.*opens in a new tab/,
+            });
+            expect(link).toHaveAttribute('href', '/app/sign-in');
+            expect(link).toHaveAttribute('target', '_blank');
+            expect(screen.getByRole('img')).toBeInTheDocument();
+            expect(screen.getByLabelText(/Name of the paper/)).toHaveValue(
+                'Blood test',
+            );
+
+            fetchMock.mockClear();
+            await press('Confirm and upload');
+            await waitFor(() => expect(post).toHaveBeenCalled());
+            expect(sent()).toEqual(['POST /uploads/up1/pages']);
+            expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        },
+    );
 
     it('shows a refused field at the field, and sends no page a second time', async () => {
         await readyToSend(photo('a.jpg'));

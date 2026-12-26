@@ -14,6 +14,7 @@ import {
 import { looks, signedIn, useLooks, wear } from '@/kit/test/accounts';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
+import { signedOutAnswers } from '@/kit/test/signed-out';
 import { doctorsFound, vaultPageStates } from '@/kit/test/vault-pages';
 import VaultShareNew from './share-new';
 
@@ -190,6 +191,34 @@ describe('the share form', () => {
             await screen.findByRole('list', { name: 'Doctors found' }),
         ).toBeInTheDocument();
     });
+
+    it.each(signedOutAnswers)(
+        'says at the search that the person is signed out, and searches again after a new sign-in: %s',
+        async (_what, over) => {
+            renderKit(<VaultShareNew {...full} />);
+            fetchMock.mockResolvedValueOnce(over());
+            await userEvent.type(
+                screen.getByLabelText(/Name of the doctor/),
+                'xy',
+            );
+
+            const alert = await screen.findByRole('alert');
+            expect(alert).toHaveTextContent('You were signed out');
+            expect(
+                within(alert).getByRole('link', {
+                    name: /Sign in again.*opens in a new tab/,
+                }),
+            ).toHaveAttribute('target', '_blank');
+            expect(screen.queryByText('Could not search.')).toBeNull();
+
+            await userEvent.click(
+                screen.getByRole('button', { name: 'Try again' }),
+            );
+            expect(
+                await screen.findByRole('list', { name: 'Doctors found' }),
+            ).toBeInTheDocument();
+        },
+    );
 
     it('says what is missing, and asks nothing', async () => {
         renderKit(<VaultShareNew {...full} chosen={null} />);

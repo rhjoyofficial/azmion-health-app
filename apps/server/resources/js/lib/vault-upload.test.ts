@@ -8,6 +8,7 @@ import {
     it,
     vi,
 } from 'vite-plus/test';
+import { signedOutAnswers } from '@/kit/test/signed-out';
 import { uploadOpened, uploadOriginalKept } from '@/kit/test/vault-pages';
 import { PAUSES_MS, UploadBroke, VaultUpload } from './vault-upload';
 import type { PaperToSend } from './vault-upload';
@@ -329,6 +330,62 @@ describe('sending a paper', () => {
             );
 
             expect(error).toMatchObject({ words: null, offline });
+        },
+    );
+
+    describe.each(signedOutAnswers)(
+        'when the login has ended, and the answer is %s',
+        (_what, over) => {
+            const endedAt = (wanted: string) => {
+                says = (line) =>
+                    line === wanted ? Promise.resolve(over()) : undefined;
+            };
+
+            it.each([
+                ['the opening', 'POST open', null, []],
+                ['a page', 'POST pages 2', 2, [[1]]],
+                ['the original', 'POST original', null, [[1], [2], [3]]],
+            ] as const)(
+                'says so at %s, counts nothing as arrived, and goes on there after a new sign-in',
+                async (_name, line, at, pages) => {
+                    const upload = new VaultUpload(OPEN);
+                    endedAt(line);
+
+                    expect(
+                        await broke(upload.send(pdf, options())),
+                    ).toMatchObject({ signedOut: true, page: at, words: null });
+                    expect(arrived.mock.calls).toEqual(pages);
+                    // Trying again by itself cannot help.
+                    expect(sent.filter((one) => one === line)).toHaveLength(1);
+
+                    const before = sent.slice(0, -1);
+                    sent = [];
+                    says = () => undefined;
+                    await expect(upload.send(pdf, options())).resolves.toBe(
+                        'up1',
+                    );
+                    expect([...before, ...sent]).toEqual([
+                        'POST open',
+                        'POST pages 1',
+                        'POST pages 2',
+                        'POST pages 3',
+                        'POST original',
+                    ]);
+                },
+            );
+
+            it('gives the upload up without a word, and starts anew the next time', async () => {
+                const upload = new VaultUpload(OPEN);
+                await upload.send(photos, options());
+                endedAt('DELETE up1');
+                upload.abandon();
+                await vi.runAllTimersAsync();
+
+                sent = [];
+                says = () => undefined;
+                await upload.send(photos, options());
+                expect(sent[0]).toBe('POST open');
+            });
         },
     );
 
