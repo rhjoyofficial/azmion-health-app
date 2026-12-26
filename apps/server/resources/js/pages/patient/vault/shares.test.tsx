@@ -272,7 +272,8 @@ describe('my shares', () => {
         renderKit(
             <VaultShares
                 {...full}
-                live={[{ ...full.live[0], endsAt: '2027-01-23T06:00:00Z' }]}
+                // The time of the server goes on while the page opens: a minute more than 30 days from its `now`.
+                live={[{ ...full.live[0], endsAt: '2027-01-23T06:01:00Z' }]}
             />,
         );
         await userEvent.click(
