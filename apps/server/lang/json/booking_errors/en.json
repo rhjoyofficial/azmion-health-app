@@ -17,6 +17,7 @@
     "booking_errors.no_moves_left": "This booking has been moved as often as it can be.",
     "booking_errors.too_late_to_cancel": "The consult has started, so it cannot be cancelled here.",
     "booking_errors.share_changed": "The amount you get back has changed. Look at it again before you cancel.",
+    "booking_errors.paid_meanwhile": "It was already paid, so it was not let go.",
     "booking_errors.not_open_any_more": "This booking is no longer open, so nothing was changed.",
     "booking_errors.intake_closed": "The form can be changed until the start of the consult.",
     "booking_errors.stale_write": "This form was saved somewhere else in the meantime. What you typed is still here. Compare it with the saved text, then save again.",

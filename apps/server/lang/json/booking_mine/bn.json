@@ -67,7 +67,7 @@
     "booking_mine.cancel.part": "এখন বাতিল করলে {taka} ফেরত পাবেন। ফি ছিল {fee}।",
     "booking_mine.cancel.none": "এখন বাতিল করলে কোনো টাকা ফেরত পাবেন না।",
     "booking_mine.cancel.no_fee": "এই পরামর্শের কোনো ফি ছিল না, তাই ফেরতেরও কিছু নেই।",
-    "booking_mine.cancel.unpaid": "এখনো টাকা দেওয়া হয়নি, তাই ফেরতেরও কিছু নেই।",
+    "booking_mine.cancel.unpaid": "এখনো টাকা দেওয়া না হয়ে থাকলে ফেরতেরও কিছু নেই।",
     "booking_mine.cancel.final": "সময়টি আর আপনার থাকবে না, এটি ফেরানোও যাবে না।",
     "booking_mine.cancel.refund_to": "টাকা কোথায় ফেরত চান?",
     "booking_mine.cancel.to.original_method": "যেভাবে টাকা দেওয়া হয়েছিল, সেভাবে",

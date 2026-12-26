@@ -83,7 +83,7 @@
     "booking_office.cancel.open": "Cancel for the patient",
     "booking_office.cancel.title": "Cancel this booking?",
     "booking_office.cancel.body": "The time is given away at once. This cannot be taken back.",
-    "booking_office.cancel.unpaid": "Nobody has paid, so nothing goes back.",
+    "booking_office.cancel.unpaid": "If nobody has paid yet, nothing goes back.",
     "booking_office.cancel.all_only": "The patient gets all of it back: {taka}.",
     "booking_office.cancel.gives": "What does the patient get back?",
     "booking_office.cancel.gives_rule": "By the rule: {taka}",

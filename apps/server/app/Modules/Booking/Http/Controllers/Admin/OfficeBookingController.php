@@ -49,8 +49,8 @@ final class OfficeBookingController
             app(CancelBooking::class)->handle($id, $request->by(self::staff($request)));
         } catch (BookingProblem $problem) {
             // The words of this code speak to the patient ("you get back"); the office reads about the patient.
-            throw $problem->problem !== 'share_changed' ? $problem : new BookingProblem($problem->problem, $problem->status, $problem->field,
-                $problem->facts, Words::get('booking_office.share_changed'));
+            throw $problem->problem !== 'share_changed' ? $problem : new BookingProblem($problem->problem, $problem->status,
+                facts: $problem->facts, sentence: Words::get('booking_office.share_changed'));
         }
 
         return self::back($id, 'cancelled');

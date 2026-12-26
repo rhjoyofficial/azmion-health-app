@@ -50,6 +50,15 @@ final class BookingProblem extends RuntimeException implements ShouldntReport
         });
     }
 
+    /**
+     * "Let this time go" on a page that knew of no payment, and it is paid. The page that opens is the paid consult, so the words have a
+     * field of their own there. For the app it is the `share_changed` that it knows: ask again with the share of now.
+     */
+    public static function alreadyPaid(): self
+    {
+        return new self('share_changed', field: 'let_go', sentence: Words::get('booking_errors.paid_meanwhile'));
+    }
+
     /** Times were held and let go again and again: when it is possible again, to the minute and never too early, and whom to ask. */
     public static function tooManyLetGo(int $limit, CarbonImmutable $again, string $officePhone): self
     {
