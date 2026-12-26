@@ -150,7 +150,7 @@ final class OpenUpload
         // An upload whose time is over does not count, also when the job that ends it has not come by yet.
         $running = $this->time->running(HealthVideoUpload::query()->where('user_id', $user->id))->value('video_id');
         if ($running !== null) {
-            throw VideoProblem::otherFilmRunning(HealthVideo::query()->findOrFail($running));
+            throw VideoProblem::otherFilmRunning(HealthVideo::query()->whereKey($running)->firstOrFail());
         }
 
         $others = HealthVideo::query()->where('uploaded_by', $user->id)->whereKeyNot($video->id)->whereIn('status', VideoStates::UNFINISHED)->count();
