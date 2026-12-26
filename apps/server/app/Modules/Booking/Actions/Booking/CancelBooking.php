@@ -82,6 +82,9 @@ final class CancelBooking
             if ($this->isDoneAlready($by, $booking)) {
                 return;
             }
+            if ($this->isPaidMeanwhile($by, $booking)) {
+                throw BookingProblem::alreadyPaid();
+            }
             if ($by->version !== null) {
                 ETag::check('bookings', $booking->id, $by->version);
             }
@@ -109,6 +112,22 @@ final class CancelBooking
     private function isDoneAlready(CancelBy $by, Booking $booking): bool
     {
         return $by->user !== null && $booking->status === BookingStatus::Cancelled->value && $booking->cancelled_by === $by->user->id;
+    }
+
+    /**
+     * "Let this time go" that crossed a payment: the page knew of none, so its version is old as well. "Something has changed" would be
+     * true and would not say what, so this answer comes before the version is compared. Both refuse. From the start of the consult on,
+     * and for a request that names no version at all, the order is as for everybody else.
+     */
+    private function isPaidMeanwhile(CancelBy $by, Booking $booking): bool
+    {
+        return $by->reason === RefundReason::PatientCancel && $by->shareShown === null && ! $by->giveAll && ($by->version ?? '') !== ''
+            && $booking->status === BookingStatus::Confirmed->value && ! $this->hasBegun($booking);
+    }
+
+    private function hasBegun(Booking $booking): bool
+    {
+        return $booking->scheduled_start === null || $this->clock->now()->greaterThanOrEqualTo($booking->scheduled_start);
     }
 
     private function end(Booking $booking, CancelBy $by): void
@@ -145,7 +164,7 @@ final class CancelBooking
      */
     private function assertOpen(Booking $booking, CancelBy $by, BookingStatus $status, bool $doctorCannotCome): void
     {
-        $hasBegun = $booking->scheduled_start === null || $this->clock->now()->greaterThanOrEqualTo($booking->scheduled_start);
+        $hasBegun = $this->hasBegun($booking);
         $isOpen = match ($by->reason) {
             RefundReason::DoctorUnavailable => $doctorCannotCome && $hasBegun && $booking->doctor_out_since !== null,
             default => in_array($status, [BookingStatus::PendingPayment, BookingStatus::Confirmed], true),

@@ -639,7 +639,7 @@ paths:
         post:
             operationId: cancelBooking
             summary: 'Cancel a booking before its start.'
-            description: 'share_bp is the share that was shown (cancel_share_bp of the booking), null for an unpaid one. Problems: share_changed, too_late_to_cancel and not_open_any_more (409); stale_write (412).'
+            description: 'share_bp is the share that was shown (cancel_share_bp of the booking), null for an unpaid one. When null is sent and the booking was paid meanwhile, the answer is share_changed, also when the version is old: read the booking again and show the share. Problems: share_changed, too_late_to_cancel and not_open_any_more (409); stale_write (412).'
             tags: [Bookings]
             security:
                 - bearer: []
