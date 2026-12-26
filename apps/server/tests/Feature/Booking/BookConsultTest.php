@@ -277,7 +277,7 @@ describe('every no leaves nothing behind', function (): void {
             $this->clock->advance('11 minutes');
         }
         $no = wp12a_no($this->slot);
-        expect([$no->problem, $no->facts])->toBe(['too_many_unpaid', ['reason' => 'lapsed', 'limit' => $most]]);
+        expect([$no->problem, $no->facts])->toBe(['too_many_unpaid', ['reason' => 'lapsed', 'limit' => $most, 'again_at' => '2027-01-16T06:10:00Z']]);
 
         $this->clock->advance('25 hours');
         expect(wp12a_order(BookingFixtures::slot($this->doctor, '2027-01-19 09:00'))->status)->toBe('pending_payment');

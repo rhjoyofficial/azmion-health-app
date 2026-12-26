@@ -21,7 +21,7 @@ uses(RefreshDatabase::class);
  */
 
 /** The tables that grow with every patient. */
-const WP12_GROWING = ['bookings', 'slots', 'danger_sign_checks', 'consent_records', 'caregiver_links', 'access_grants', 'consults', 'persons', 'users'];
+const WP12_GROWING = ['bookings', 'booking_status_history', 'slots', 'danger_sign_checks', 'consent_records', 'caregiver_links', 'access_grants', 'consults', 'persons', 'users'];
 
 /** @return list<string> the plans of what $run asks the database, and in which a growing table is read as a whole */
 function wp12_wholeTables(Closure $run, int &$asked): array
@@ -77,7 +77,7 @@ it('reads no growing table as a whole', function (Closure $run): void {
     }],
     'the unpaid and the lapsed of a login' => [function (): void {
         app(UpcomingBookings::class)->unpaidOf($this->user->id);
-        app(UpcomingBookings::class)->lapsedOf($this->user->id);
+        app(UpcomingBookings::class)->mayHoldAgainAt($this->user->id, 5);
     }],
     'what is ahead for a person' => [function (): void {
         app(UpcomingBookings::class)->hasAny($this->person->id);

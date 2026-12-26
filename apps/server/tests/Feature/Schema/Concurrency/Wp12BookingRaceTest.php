@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
+use Tests\Support\MyBookingFixtures;
 use Tests\Support\RacePair;
 
 /*
@@ -213,6 +214,31 @@ describe('the races of the Actions', function (): void {
         expect($answer)->toBe(['waited' => true, 'value' => null, 'error' => 'too_many_unpaid'])
             ->and($this->pair->on(fn (): int => DB::table('bookings')->where('booked_by_user_id', $user->id)->where('status', 'pending_payment')->count()))->toBe(2);
     })->with(RacePair::LEVELS);
+
+    it('one login gives a time up and holds the next at the same moment: the hold counts what was given up', function (string $level, bool $cancelFirst): void {
+        // Four times were given up before, five are allowed.
+        [$user, $personId, $next, $held, $version] = $this->pair->committed(function (): array {
+            [$user, $person] = BookingFixtures::patient();
+            for ($i = 0; $i < 4; $i++) {
+                MyBookingFixtures::cancel($user, BookingFixtures::held($user, $person->id, $this->slot)->id, null);
+                app()->forgetScopedInstances();
+            }
+            $held = BookingFixtures::held($user, $person->id, $this->slot);
+            $next = BookingFixtures::order($user, $person->id, book12_slot($this->doctor, '2027-01-17 11:00'));
+
+            return [$user, $person->id, $next, $held, MyBookingFixtures::version($held->id)];
+        });
+        $cancel = fn (): string => MyBookingFixtures::cancel($user, $held->id, null, version: $version)->status;
+        $hold = function () use ($user, $personId, $next): string {
+            app()->forgetScopedInstances();
+
+            return app(BookConsult::class)->handle($user, $personId, $next)->status;
+        };
+
+        $answer = $this->pair->raceThenAgain($level, ...($cancelFirst ? [$cancel, $hold] : [$hold, $cancel]));
+
+        expect($answer)->toBe(['waited' => true, 'value' => $cancelFirst ? null : 'cancelled', 'error' => $cancelFirst ? 'too_many_unpaid' : null]);
+    })->with(RacePair::LEVELS)->with(['the cancel first' => [true], 'the hold first' => [false]]);
 
     it('one person never gets two consults at one time, with two doctors at the same moment', function (string $level): void {
         [$user, $personId, $order] = book12_ready($this->pair, $this->slot);
