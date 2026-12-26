@@ -58,12 +58,18 @@ export function FilmUpload({
 }: FilmUploadProps) {
     const { t, digits } = useI18n();
     const { dateTime, number } = useFormat();
-    const [shown, setShown] = useState<Shown>({ kind: 'idle' });
+    const [shown, setNow] = useState<Shown>({ kind: 'idle' });
     // What this page knows is newer than what it was opened with.
     const [there, setThere] = useState<FilmThere | null>(film.uploaded);
     const [asksAgain, setAsksAgain] = useState(false);
     const running = useRef<AbortController | null>(null);
     const isRunning = shown.kind === 'running';
+    const { box, keepFocus } = useKeptFocus(shown.kind);
+
+    const setShown = (next: Shown) => {
+        keepFocus();
+        setNow(next);
+    };
 
     useEffect(() => () => running.current?.abort(), []);
     useKeepOpen(isRunning);
@@ -163,7 +169,7 @@ export function FilmUpload({
         : t('videos_common.problem.promises_missing');
 
     return (
-        <div className="flex flex-col gap-2">
+        <div ref={box} className="flex flex-col gap-2">
             <FileUploadView
                 state={card(shown, there, isPromised)}
                 label={t(
@@ -256,6 +262,31 @@ function card(
                 canRetry: shown.canRetry && isPromised,
             };
     }
+}
+
+/**
+ * The buttons of the card change with what happens: "choose" goes when the film is on its way, "cancel" when it stops. Whoever stood
+ * on one that is gone is led to the first one that came, not to the top of the page. Whoever is elsewhere is left alone.
+ */
+function useKeptFocus(kind: Shown['kind']) {
+    const box = useRef<HTMLDivElement>(null);
+    const wasInside = useRef(false);
+
+    useEffect(() => {
+        if (wasInside.current && document.activeElement === document.body) {
+            box.current
+                ?.querySelector<HTMLElement>('button:enabled')
+                ?.focus({ preventScroll: true });
+        }
+    }, [kind]);
+
+    return {
+        box,
+        keepFocus: () => {
+            wasInside.current =
+                box.current?.contains(document.activeElement) ?? false;
+        },
+    };
 }
 
 /** While a film is on its way: the browser asks before the page is closed, and the phone does not go dark. */

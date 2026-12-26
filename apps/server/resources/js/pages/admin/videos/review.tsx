@@ -4,6 +4,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Button } from '@/kit/actions/button';
 import { LoadMore } from '@/kit/data/pagination';
 import { useCursorList } from '@/kit/data/use-list';
@@ -12,7 +13,6 @@ import { useName } from '@/kit/doctors/own-parts';
 import { Alert } from '@/kit/feedback/alert';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { Checkbox } from '@/kit/forms/checkbox';
-import { FieldError } from '@/kit/forms/form-field';
 import { OtherErrors } from '@/kit/forms/other-errors';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
@@ -59,7 +59,11 @@ export default function ReviewVideos({ queue, open }: VideoReviewPageProps) {
     useEffect(() => {
         if (seen.current !== shown) {
             seen.current = shown;
-            place.current?.focus();
+            // The heading of the open video; the place itself when there is none.
+            (
+                place.current?.querySelector<HTMLElement>('h2[tabindex]') ??
+                place.current
+            )?.focus();
         }
     }, [shown]);
 
@@ -95,6 +99,7 @@ export default function ReviewVideos({ queue, open }: VideoReviewPageProps) {
                     {open !== null || isAsked ? (
                         <Link
                             href={listHref}
+                            preserveState
                             className={cn(
                                 'inline-flex min-h-touch items-center gap-2 self-start text-label text-text-link underline-offset-4 hover:underline',
                                 open !== null && !isEmpty && 'lg:hidden',
@@ -105,7 +110,11 @@ export default function ReviewVideos({ queue, open }: VideoReviewPageProps) {
                         </Link>
                     ) : null}
                     {open !== null ? (
-                        <OpenVideo video={open} backHref={listHref} />
+                        <OpenVideo
+                            key={open.version}
+                            video={open}
+                            backHref={listHref}
+                        />
                     ) : isAsked ? (
                         <StateBlock
                             kind="empty"
@@ -186,6 +195,8 @@ function QueueItem({ row, isOpen }: { row: ReviewQueueRow; isOpen: boolean }) {
         >
             <Link
                 href={row.href}
+                // The page stays, so that it can lead the focus to the video.
+                preserveState
                 aria-current={isOpen ? 'true' : undefined}
                 className="flex min-h-touch items-center text-body-strong break-words text-text-link underline-offset-4 hover:underline"
             >
@@ -388,11 +399,15 @@ function Decision({ video, answer }: { video: VideoToReview; answer: string }) {
             },
             { onDone: close, onStale: close },
         );
+    const missing = video.checks.find(({ key }) => !checks[key]);
     const approve = () => {
-        const missing = video.checks.find(({ key }) => !checks[key]);
-
         if (missing !== undefined) {
-            setErrors({ checks: t('videos_common.problem.checks_missing') });
+            // Drawn before the focus comes: a screen reader reads the words with the box.
+            flushSync(() =>
+                setErrors({
+                    checks: t('videos_common.problem.checks_missing'),
+                }),
+            );
             document.getElementById(`check-${missing.key}`)?.focus();
 
             return;
@@ -409,7 +424,6 @@ function Decision({ video, answer }: { video: VideoToReview; answer: string }) {
             <div
                 role="group"
                 aria-label={t('admin_videos.review.checks')}
-                aria-describedby={errors.checks ? 'checks-error' : undefined}
                 className="flex flex-col gap-1"
             >
                 {video.checks.map(({ key, text }) => (
@@ -417,6 +431,7 @@ function Decision({ video, answer }: { video: VideoToReview; answer: string }) {
                         key={key}
                         id={`check-${key}`}
                         label={text}
+                        error={key === missing?.key ? errors.checks : undefined}
                         checked={checks[key]}
                         onCheckedChange={(checked) =>
                             setChecks((now) => ({
@@ -426,7 +441,6 @@ function Decision({ video, answer }: { video: VideoToReview; answer: string }) {
                         }
                     />
                 ))}
-                <FieldError id="checks-error">{errors.checks}</FieldError>
             </div>
             {video.website.isAllowed && video.website.lacksCaptions ? (
                 <Alert

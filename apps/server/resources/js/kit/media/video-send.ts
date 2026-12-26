@@ -6,13 +6,14 @@
 // answer is known.
 import type { HttpExceptionResponse, Page } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { problemOf, problemText } from '@/kit/auth/code-step';
 import { sendAction } from '@/kit/auth/step-up-dialog';
 import type { PendingAction } from '@/kit/auth/step-up-dialog';
 import { toast } from '@/kit/feedback/toast';
 import { errorWords } from '@/kit/forms/other-errors';
 import { useI18n } from '@/kit/i18n/i18n';
+import { useNextPage } from '@/lib/next-page';
 
 /** `withKey`: the route asks for an Idempotency-Key. `doneAt`: the page that shows the result when an earlier press did it. */
 type Keyed =
@@ -45,6 +46,23 @@ export function useVideoSend() {
     const open = useRef<{ content: string; key: string } | null>(null);
     const [busy, setBusy] = useState<string | null>(null);
     const [errors, setErrors] = useState<Record<string, string>>({});
+    const toNextPage = useNextPage();
+    /** The button that was pressed. It is switched off while it waits, and a browser takes the focus from such a button. */
+    const pressed = useRef<Element | null>(null);
+
+    useEffect(() => {
+        const button = pressed.current;
+
+        if (busy !== null || button === null) {
+            return;
+        }
+        pressed.current = null;
+
+        // The page may have led somewhere better: to a wrong field, or to the heading of the new state.
+        if (document.activeElement === document.body && button.isConnected) {
+            (button as HTMLElement).focus({ preventScroll: true });
+        }
+    }, [busy]);
 
     const keyOf = ({ method, url, data }: PendingAction): string => {
         const content = JSON.stringify([method, url, data]);
@@ -73,6 +91,7 @@ export function useVideoSend() {
 
         let known: 'done' | 'other' | null = null;
         isRunning.current = true;
+        pressed.current = document.activeElement;
         setBusy(name);
         setErrors({});
 
@@ -97,84 +116,90 @@ export function useVideoSend() {
             onEnd?.();
         };
 
-        sendAction(action, {
-            preserveState: true,
-            ...(withKey
-                ? { headers: { 'Idempotency-Key': keyOf(action) } }
-                : {}),
-            onSuccess: (page) => {
-                open.current = null;
-                const problem = problemOf(page);
+        sendAction(
+            action,
+            toNextPage({
+                preserveState: true,
+                ...(withKey
+                    ? { headers: { 'Idempotency-Key': keyOf(action) } }
+                    : {}),
+                onSuccess: (page) => {
+                    open.current = null;
+                    const problem = problemOf(page);
 
-                if (problem !== null) {
-                    refuse({ form: problemText(t, problem) });
+                    if (problem !== null) {
+                        refuse({ form: problemText(t, problem) });
 
-                    return;
-                }
+                        return;
+                    }
 
-                say(page);
-                onDone?.(page);
-            },
-            onError: (found) => {
-                // The page was open too long, which the server says itself. An earlier press is as unknown as it was.
-                if ('expired' in found) {
-                    return;
-                }
+                    say(page);
+                    onDone?.(page);
+                },
+                onError: (found) => {
+                    // The page was open too long, which the server says itself. An earlier press is as unknown as it was.
+                    if ('expired' in found) {
+                        return;
+                    }
 
-                open.current = null;
-                refuse(errorWords(found));
-            },
-            onNetworkError: () => {
-                refuse({ form: lost });
+                    open.current = null;
+                    refuse(errorWords(found));
+                },
+                onNetworkError: () => {
+                    refuse({ form: lost });
 
-                return false;
-            },
-            onHttpException: (response) => {
-                switch (keyAnswer(response)) {
-                    case 'done':
-                        known = 'done';
+                    return false;
+                },
+                onHttpException: (response) => {
+                    switch (keyAnswer(response)) {
+                        case 'done':
+                            known = 'done';
 
-                        return false;
-                    case 'other':
-                        known = 'other';
-                        open.current = null;
-                        refuse({ form: lost });
-
-                        return false;
-                    case 'running':
-                        refuse({ form: lost });
-
-                        return false;
-                    case null:
-                        return undefined;
-                }
-            },
-            onFinish: () => {
-                if (known === 'done' && doneAt !== undefined) {
-                    // Still busy: the kept answer is empty, only the page that opens now shows that it is done.
-                    router.visit(doneAt, {
-                        onSuccess: (page) => {
+                            return false;
+                        case 'other':
+                            known = 'other';
                             open.current = null;
-                            say(page);
-                        },
-                        onNetworkError: () => {
                             refuse({ form: lost });
 
                             return false;
-                        },
-                        onFinish: finish,
-                    });
+                        case 'running':
+                            refuse({ form: lost });
 
-                    return;
-                }
+                            return false;
+                        case null:
+                            return undefined;
+                    }
+                },
+                onFinish: () => {
+                    if (known === 'done' && doneAt !== undefined) {
+                        // Still busy: the kept answer is empty, only the page that opens now shows that it is done.
+                        router.visit(
+                            doneAt,
+                            toNextPage({
+                                onSuccess: (page) => {
+                                    open.current = null;
+                                    say(page);
+                                },
+                                onNetworkError: () => {
+                                    refuse({ form: lost });
 
-                finish();
+                                    return false;
+                                },
+                                onFinish: finish,
+                            }),
+                        );
 
-                if (known === 'other') {
-                    router.reload();
-                }
-            },
-        });
+                        return;
+                    }
+
+                    finish();
+
+                    if (known === 'other') {
+                        router.reload();
+                    }
+                },
+            }),
+        );
     };
 
     return { send, busy, errors, setErrors };

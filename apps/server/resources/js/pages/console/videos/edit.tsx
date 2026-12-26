@@ -4,11 +4,11 @@
 // Every write keeps the page as it is, so a film that is on its way goes on while the words are saved.
 import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
+import { flushSync } from 'react-dom';
 import { Button } from '@/kit/actions/button';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { Alert } from '@/kit/feedback/alert';
 import { Checkbox } from '@/kit/forms/checkbox';
-import { FieldError } from '@/kit/forms/form-field';
 import { OtherErrors } from '@/kit/forms/other-errors';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
@@ -227,7 +227,7 @@ function SendCard({
     const { given, tick, clear } = usePromiseTicks(
         `${submit.wordingVersion} ${film}`,
     );
-    const errorId = errors.promises ? 'promises-error' : undefined;
+    const missing = submit.promises.find(({ key }) => given[key] !== true);
 
     return (
         <VideoCard title={t('console_videos.send')}>
@@ -236,16 +236,16 @@ function SendCard({
                 className="flex flex-col gap-4"
                 onSubmit={(event) => {
                     event.preventDefault();
-                    const missing = submit.promises.find(
-                        ({ key }) => !given[key],
-                    );
 
                     if (missing !== undefined) {
-                        setErrors({
-                            promises: t(
-                                'videos_common.problem.promises_missing',
-                            ),
-                        });
+                        // Drawn before the focus comes: a screen reader reads the words with the box.
+                        flushSync(() =>
+                            setErrors({
+                                promises: t(
+                                    'videos_common.problem.promises_missing',
+                                ),
+                            }),
+                        );
                         document
                             .getElementById(`promise-${missing.key}`)
                             ?.focus();
@@ -277,10 +277,7 @@ function SendCard({
                 }}
             >
                 <OtherErrors errors={errors} fields={['promises']} />
-                <fieldset
-                    aria-describedby={errorId}
-                    className="flex flex-col gap-2"
-                >
+                <fieldset className="flex flex-col gap-2">
                     <legend className="text-body text-text-secondary">
                         {t('console_videos.send_text')}
                     </legend>
@@ -289,15 +286,17 @@ function SendCard({
                             key={key}
                             id={`promise-${key}`}
                             label={text}
+                            error={
+                                key === missing?.key
+                                    ? errors.promises
+                                    : undefined
+                            }
                             checked={given[key] === true}
                             onCheckedChange={(checked) =>
                                 tick(key, checked === true)
                             }
                         />
                     ))}
-                    <FieldError id="promises-error">
-                        {errors.promises}
-                    </FieldError>
                 </fieldset>
                 {hasTyping ? (
                     <Alert
