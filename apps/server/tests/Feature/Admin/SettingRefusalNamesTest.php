@@ -13,7 +13,7 @@ beforeEach(function (): void {
 });
 
 it('names the settings and not their keys when a value is refused, before and at the save', function (string $locale): void {
-    $this->withUnencryptedCookie('locale', $locale);
+    $this->withCredentials()->withUnencryptedCookie('locale', $locale);
     $names = '“'.__('settings_catalogue.vault.share_custom_max_hours.label', [], $locale).'” would offer a share window (720 hours) longer than the longest one allowed (48 hours)';
     $value = ['value' => 48, 'scope' => 'global', 'scopeId' => null, 'expectedVersion' => 0, 'reason' => 'Shorter'];
 
