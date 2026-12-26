@@ -13,6 +13,7 @@ import type { ComponentType } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { page as browser, userEvent } from 'vite-plus/test/browser/context';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { toast } from '@/kit/feedback/toast';
 import { like, w } from '@/kit/test/lang-words';
 import { siteProps } from '@/kit/test/site-props';
 import { myVideo, myVideos } from '@/kit/test/video-fixtures';
@@ -169,6 +170,8 @@ const leaveByLink = async () =>
     );
 
 afterEach(() => {
+    // Sonner keeps what is said for the next region that stands.
+    toast.dismiss();
     cleanup();
     place?.remove();
     window.sessionStorage.clear();
@@ -251,12 +254,17 @@ describe('leaving while a press is not through', () => {
 
         expect(await screen.findByText('Too short.')).toBeVisible();
         expect(screen.getByText(word('form.not_sent_after'))).toBeVisible();
-        expect(screen.queryByRole('alertdialog')).toBeNull();
+        await waitFor(() =>
+            expect(screen.queryByRole('alertdialog')).toBeNull(),
+        );
         expect(server.asked).toHaveLength(1);
     });
 
     it('asks for "Back" of the browser as well', async () => {
         const server = await open(list());
+        // Two pages of Inertia in the history of the browser.
+        router.visit(path(actions.back));
+        await expect.poll(() => server.asked).toHaveLength(1);
         await expectList();
         router.visit(PAGE);
         await saveTwo(server);
@@ -274,6 +282,7 @@ describe('leaving while a press is not through', () => {
     it('the page that was wanted does not come: this one stays, and says of each press what is known', async () => {
         const server = await open();
         server.isListDown = true;
+        const stop = router.on('networkError', () => false);
         await saveTwo(server);
         await leaveByLink();
         await inQuestion('leave.go');
@@ -281,6 +290,7 @@ describe('leaving while a press is not through', () => {
         expect(await screen.findByText(word('form.no_answer'))).toBeVisible();
         expect(screen.getByText(word('form.not_sent_after'))).toBeVisible();
         expect(await button('form.save')).toBeEnabled();
+        stop();
     });
 });
 
