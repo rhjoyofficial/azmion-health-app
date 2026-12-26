@@ -128,7 +128,10 @@ it('keeps the page, the words and the recording, whatever was sent', async () =>
     ] as const) {
         const before = asked.length;
         await press(word(name));
-        await expect.poll(() => asked.length).toBe(before + 1);
+        // A recording sends the words first.
+        await expect
+            .poll(() => asked.length)
+            .toBe(before + (name === 'voice.send' ? 2 : 1));
         await expect.poll(text).toContain(word(says));
         expect(question()).toBeNull();
         keptAll();
