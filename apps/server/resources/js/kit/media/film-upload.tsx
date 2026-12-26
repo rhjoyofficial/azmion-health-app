@@ -16,6 +16,7 @@ import type {
 } from '@/types/console-videos';
 import { FilmStopped, filmExtension, sendFilm } from './send-film';
 import type { FilmPromises, FilmStep, FilmThere } from './send-film';
+import { SignedOutNote } from './signed-out';
 
 /** A promise belongs to one upload: after these answers of the server a company film needs the ticks again. */
 const ASKS_AGAIN = [
@@ -48,7 +49,13 @@ type Shown =
     | { kind: 'idle' }
     | { kind: 'running'; file: File; step: FilmStep }
     | { kind: 'whole'; file: File }
-    | { kind: 'stopped'; file: File; message: string; canRetry: boolean };
+    | {
+          kind: 'stopped';
+          file: File;
+          message: string;
+          canRetry: boolean;
+          isSignedOut?: boolean;
+      };
 
 export function FilmUpload({
     upload,
@@ -157,6 +164,7 @@ export function FilmUpload({
                 file,
                 message: words(stop),
                 canRetry: stop.canRetry || isForPromises,
+                isSignedOut: stop.code === 'signed_out',
             });
 
             if (isForPromises) {
@@ -180,6 +188,9 @@ export function FilmUpload({
 
     return (
         <div ref={box} className="flex flex-col gap-2">
+            {shown.kind === 'stopped' && shown.isSignedOut ? (
+                <SignedOutNote />
+            ) : null}
             <FileUploadView
                 state={card(shown, there, isPromised)}
                 label={t(
