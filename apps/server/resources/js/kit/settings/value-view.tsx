@@ -10,11 +10,11 @@ import { useFormat } from '@/kit/i18n/hooks';
 import { cn } from '@/lib/utils';
 import type { SettingType, SettingValue } from '@/types/admin-pages';
 
-export type Unit = 'minutes' | 'hours' | 'days' | 'seconds';
+export type Unit = 'minutes' | 'hours' | 'days' | 'seconds' | 'mb' | 'kb';
 
 /** The unit a number setting carries in its key (`noshow.patient_grace_minutes`). */
 export function unitOf(settingKey: string): Unit | null {
-    const match = /_(minutes|hours|days|seconds)$/.exec(settingKey);
+    const match = /_(minutes|hours|days|seconds|mb|kb)$/.exec(settingKey);
 
     return match ? (match[1] as Unit) : null;
 }

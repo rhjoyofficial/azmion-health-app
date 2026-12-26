@@ -96,7 +96,7 @@ final class SettingsController
             'value' => $preview['value'],
             'effect' => $preview['effect'],
             'effectiveFrom' => DhakaTime::toDhaka($preview['effectiveFrom'])->toIso8601String(),
-            'problems' => $preview['problems'],
+            'problems' => array_map(SettingPages::named(...), $preview['problems']),
             'warnings' => array_map(fn (WarningText $warning): string => $warning->text(), $preview['warnings']),
         ]);
     }
@@ -152,7 +152,7 @@ final class SettingsController
                 // The target went after the form request saw it (review-B item 2): the answer of a missing target.
                 throw ValidationException::withMessages(['scopeId' => [Words::get('admin_settings.error.no_target')]]);
             }
-            throw ValidationException::withMessages([$field => [$refused->getMessage()]]);
+            throw ValidationException::withMessages([$field => [SettingPages::named($refused->getMessage())]]);
         } catch (StepUpRequired) {
             // The route's step-up check already ran; the service asks again (plan-WP-07 decision 31).
             return AuthProblem::stepUpRequired()->render($request);
