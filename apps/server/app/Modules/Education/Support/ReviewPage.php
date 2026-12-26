@@ -120,9 +120,9 @@ final class ReviewPage
         ];
     }
 
-    /** By staff or by the server: what the doctor alone took off is no warning. */
+    /** By staff or by the server: what the doctor alone took off is no warning. Whoever made a company video is staff too. */
     public static function wasTakenOff(HealthVideo $video): bool
     {
-        return $video->unpublished_at !== null && $video->unpublished_by !== $video->uploaded_by;
+        return $video->unpublished_at !== null && ($video->publisher_type === 'company' || $video->unpublished_by !== $video->uploaded_by);
     }
 }
