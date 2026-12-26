@@ -209,7 +209,7 @@ describe('my shares', () => {
         const [url, data, options] = post.mock.lastCall ?? [];
 
         expect(url).toBe(`${vault}/shares/g1/extend`);
-        expect(data).toEqual({ hours: 168 });
+        expect(data).toEqual({ ends_at: '2026-12-31T06:00:00.000Z' });
         act(() => {
             const { onSuccess, onFinish } = options as unknown as Callbacks;
             onSuccess(page);

@@ -16,11 +16,10 @@ describe('the end of a share', () => {
         expect(endOf({ choice: 'day', day: null }, noon)).toBeNull();
     });
 
-    it('sends the hours of a length, and says the moment they mean', () => {
-        expect(endOf({ choice: '72', day: null }, noon)).toEqual({
-            at: plus(noon, 72),
-            body: { hours: 72 },
-        });
+    it('is the moment a length means', () => {
+        expect(endOf({ choice: '72', day: null }, noon)).toEqual(
+            plus(noon, 72),
+        );
     });
 
     it('ends on a whole minute, as it is shown', () => {
@@ -28,13 +27,13 @@ describe('the end of a share', () => {
             endOf(
                 { choice: '24', day: null },
                 new Date('2026-12-24T06:00:42.500Z'),
-            )?.at,
+            ),
         ).toEqual(plus(noon, 24));
     });
 
-    it('sends 11:59 pm in Dhaka for a day', () => {
-        expect(endOf({ choice: 'day', day: '2026-12-31' }, noon)?.body).toEqual(
-            { ends_at: '2026-12-31T17:59:00.000Z' },
+    it('is 11:59 pm in Dhaka for a day', () => {
+        expect(endOf({ choice: 'day', day: '2026-12-31' }, noon)).toEqual(
+            new Date('2026-12-31T17:59:00.000Z'),
         );
     });
 
