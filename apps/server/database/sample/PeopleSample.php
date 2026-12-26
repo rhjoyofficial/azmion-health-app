@@ -90,7 +90,7 @@ final class PeopleSample extends SamplePart
             for ($a = 0; $a < $adults; $a++) {
                 $this->ensure($tally, 'family_members', ['family_group_id' => $family, 'person_id' => $persons[$next + $a]['person'], 'left_at' => null], [
                     ...($a === 0 ? ['id' => $holderRow] : []),
-                    'member_role' => $a === 0 ? 'holder' : 'adult', 'relationship' => $a === 0 ? null : 'relative', 'can_manage_dependants' => true, 'joined_at' => $now,
+                    'member_role' => $a === 0 ? 'holder' : 'adult', 'relationship' => $a === 0 ? null : 'sibling', 'can_manage_dependants' => true, 'joined_at' => $now,
                 ]);
             }
             for ($d = 0; $d < $dependants; $d++) {
@@ -103,7 +103,7 @@ final class PeopleSample extends SamplePart
                     'upazila_id' => $upazilas[$child % count($upazilas)], 'preferred_language' => 'bn', 'completeness_pct' => 40, 'created_by' => $holder['user'],
                 ]);
                 $this->ensure($tally, 'family_members', ['family_group_id' => $family, 'person_id' => $personId, 'left_at' => null], [
-                    'member_role' => 'dependant', 'relationship' => 'child', 'can_manage_dependants' => false, 'joined_at' => $now,
+                    'member_role' => 'dependant', 'relationship' => $sex === 'male' ? 'son' : 'daughter', 'can_manage_dependants' => false, 'joined_at' => $now,
                 ]);
             }
             $next += $adults;
