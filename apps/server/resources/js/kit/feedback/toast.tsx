@@ -120,6 +120,8 @@ export const toast = {
         open('success', message, options),
     error: (message: string, options?: ToastOptions) =>
         open('error', message, options),
+    has: (id: string | number) =>
+        early.has(id) || sonner.getToasts().some((one) => one.id === id),
     dismiss: (id?: string | number) => {
         if (id === undefined) {
             early.clear();
@@ -131,14 +133,14 @@ export const toast = {
     },
 };
 
-export function sayAsToast({ tone, message }: ServerWords): void {
-    open(tone, message);
+export function sayAsToast({ tone, message, id, duration }: ServerWords): void {
+    open(tone, message, { id, duration });
 }
 
 /**
  * The toast region with its name in the page language. KitRoot mounts it once (it needs the
  * I18nProvider), through toast-region.tsx, which loads this file; server flashes
- * (`Inertia::flash('toast', ...)`), used-up limits show through it.
+ * (`Inertia::flash('toast', ...)`), used-up limits and failed answers show through it.
  */
 export function KitToaster() {
     const { t } = useI18n();

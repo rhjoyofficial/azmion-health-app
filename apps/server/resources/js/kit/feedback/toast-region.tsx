@@ -6,13 +6,22 @@ import { router } from '@inertiajs/react';
 import {
     useCallback,
     useEffect,
+    useEffectEvent,
     useLayoutEffect,
     useRef,
     useState,
 } from 'react';
 import type { ComponentType } from 'react';
-import { EARLY_TOAST, flashWords, limitWords } from '@/hooks/server-words';
-import type { ServerWords } from '@/hooks/server-words';
+import {
+    deadLine,
+    EARLY_TOAST,
+    FAILED_TOAST,
+    failedAnswer,
+    flashWords,
+    limitWords,
+} from '@/hooks/server-words';
+import type { Failed, ServerWords } from '@/hooks/server-words';
+import { useI18n } from '@/kit/i18n/i18n';
 
 export type ToastRegionProps = {
     /** The words that waited, handed over once; from then on the region listens itself. */
@@ -22,6 +31,7 @@ export type ToastRegionProps = {
 const TRY_AGAIN_MS = 5_000;
 
 export function ToastRegion({ atOnce }: { atOnce: boolean }) {
+    const { t } = useI18n();
     /** Read by the listeners; null: the region is there. */
     const waiting = useRef<readonly ServerWords[] | null>([]);
     const [words, setWords] = useState<readonly ServerWords[]>([]);
@@ -39,12 +49,35 @@ export function ToastRegion({ atOnce }: { atOnce: boolean }) {
         return left;
     }, []);
 
+    const failedWords = useEffectEvent(
+        (what: Failed | null): ServerWords | null =>
+            what === null
+                ? null
+                : {
+                      tone: 'error',
+                      message: t(`feedback.failed_answer.${what}`),
+                      ...FAILED_TOAST,
+                  },
+    );
+
     // A layout effect: Inertia says the flash of the first page right after the first render, and an effect may come
     // after that.
     useLayoutEffect(() => {
-        const wait = (said: ServerWords) => {
-            waiting.current = [...(waiting.current ?? []), said];
-            setWords(waiting.current);
+        const keep = (left: readonly ServerWords[]) => {
+            waiting.current = left;
+            setWords(left);
+        };
+        const without = (id: string | undefined) =>
+            (waiting.current ?? []).filter(
+                (one) => id === undefined || one.id !== id,
+            );
+        const wait = (said: ServerWords) => keep([...without(said.id), said]);
+        /** Said here, so Inertia opens no box of its own. */
+        const waitInstead = (event: Event, said: ServerWords | null) => {
+            if (said) {
+                event.preventDefault();
+                wait(said);
+            }
         };
         const offs = [
             router.on('flash', (event) => {
@@ -54,15 +87,37 @@ export function ToastRegion({ atOnce }: { atOnce: boolean }) {
                     wait(said);
                 }
             }),
-            // As useLimitToast: Inertia would open its own dialog with the raw JSON.
+            // As useLimitToast and useFailedAnswerToast.
             router.on('httpException', (event) => {
-                const message = waiting.current
-                    ? limitWords(event.detail.response)
-                    : null;
+                if (waiting.current) {
+                    const { response } = event.detail;
+                    const message = limitWords(response);
+                    waitInstead(
+                        event,
+                        message === null
+                            ? failedWords(failedAnswer(response))
+                            : { tone: 'error', message },
+                    );
+                }
+            }),
+            router.on('networkError', (event) => {
+                if (waiting.current) {
+                    waitInstead(
+                        event,
+                        failedWords(deadLine(event.detail.error)),
+                    );
+                }
+            }),
+            router.on('start', ({ detail: { visit } }) => {
+                const left = without(FAILED_TOAST.id);
 
-                if (message !== null) {
-                    event.preventDefault();
-                    wait({ tone: 'error', message });
+                // It was about the write before this one.
+                if (
+                    visit.method !== 'get' &&
+                    waiting.current &&
+                    left.length < waiting.current.length
+                ) {
+                    keep(left);
                 }
             }),
         ];

@@ -6,9 +6,14 @@
 // The work area frame listens once for the whole page (`useFailedWrites`), so a page does nothing
 // for it. A visit that handles its own failure returns false in `onNetworkError` or
 // `onHttpException`, and Inertia then fires no event. `FailedNote` (failed.tsx) shows the words.
+//
+// What it takes is told here only; every other failed answer is a message (hooks/server-words.ts, tellOnThePage).
 import { router } from '@inertiajs/react';
 import { useEffect, useId, useSyncExternalStore } from 'react';
+import { tellOnThePage } from '@/hooks/server-words';
 import { isExpired } from '@/kit/data/stale-write';
+import { isBehindWrite, whoAsked } from '@/lib/who-asked';
+import type { Asked } from '@/lib/who-asked';
 
 export type Failure = {
     /** `left`: another page was opened, or another button pressed, before the answer came. */
@@ -70,17 +75,38 @@ type Request = {
 
 /** Every request that waits for its answer, by the id of its visit. */
 const waiting = new Map<string, Request>();
-/** The faults whose request is not known yet: Inertia names it in the `finish` that follows at once. */
-const faults: Failure['why'][] = [];
+/** The faults whose visit is not known yet: Inertia names it in the `finish` that follows. */
+const faults: { why: Failure['why']; who: Asked | undefined }[] = [];
 let frames = 0;
 
-/** A fault of the server, or the first try of the same write still at work (Idempotency, 409). */
-function isUnanswered({ status, data }: { status: number; data: unknown }) {
+/**
+ * A fault of the server, a write whose page was refused after it went through, or the first try of the same write still at work
+ * (Idempotency, 409).
+ */
+function isUnanswered(response: {
+    status: number;
+    data: unknown;
+    headers: Record<string, unknown>;
+}) {
+    const { status, data } = response;
     const { code } = (
         typeof data === 'object' && data !== null ? data : {}
     ) as { code?: unknown };
 
-    return status >= 500 || code === 'idempotency_request_in_progress';
+    return (
+        status >= 500 ||
+        isBehindWrite(response) ||
+        code === 'idempotency_request_in_progress'
+    );
+}
+
+/** The fault of this visit: one of a write never goes to a list that was fetched beside it, nor the other way round. */
+function takeFault(isWrite: boolean): Failure['why'] | undefined {
+    const at = faults.findIndex(
+        ({ who }) => who === undefined || (who === 'write') === isWrite,
+    );
+
+    return at < 0 ? undefined : faults.splice(at, 1)[0]?.why;
 }
 
 function listen() {
@@ -104,6 +130,9 @@ function listen() {
     };
 
     const offs = [
+        tellOnThePage(
+            (response) => response === null || isUnanswered(response),
+        ),
         router.on('before', ({ detail: { visit } }) => {
             const isRead = visit.method === 'get';
             next = { isRead, name: `${visit.method} ${String(visit.url)}` };
@@ -141,17 +170,19 @@ function listen() {
         }),
         router.on('networkError', (event) => {
             event.preventDefault();
-            faults.push('offline');
+            faults.push({
+                why: 'offline',
+                who: whoAsked(event.detail.error),
+            });
         }),
         router.on('httpException', (event) => {
-            if (isUnanswered(event.detail.response)) {
-                // Without this the whole page gives way to an error page, with all that was typed. A
-                // developer keeps the debug page of Laravel.
-                if (import.meta.env.MODE !== 'development') {
-                    event.preventDefault();
-                }
+            const { response } = event.detail;
 
-                faults.push('server');
+            if (isUnanswered(response)) {
+                // Without this the whole page gives way to an error page, with all that was typed. For a developer too: the
+                // cause stands in the log.
+                event.preventDefault();
+                faults.push({ why: 'server', who: whoAsked(response) });
             }
         }),
         // Before the page's own onSuccess and onError: these may open another page.
@@ -170,7 +201,7 @@ function listen() {
             const request = waiting.get(visit.id);
             waiting.delete(visit.id);
             const isCut = visit.interrupted || visit.cancelled;
-            const why = isCut ? undefined : faults.shift();
+            const why = isCut ? undefined : takeFault(visit.method !== 'get');
 
             if (request === undefined) {
                 return;
