@@ -14,8 +14,8 @@ const TOAST = 'failed-answer';
  * server. A page that speaks for itself returns false from its own `onHttpException` and never comes here.
  *
  * The server never answers a failed write with a page (App\Http\Errors\ErrorPages): for Inertia every page is a success, so the page
- * said "Saved" about nothing. One way is left: the write was sent on to a page, and that page failed. Nobody knows then whether it
- * was saved, so that error page is held back too.
+ * said "Saved" about nothing. One way is left: the write was sent on to a page (after a save, a refusal, a stale save), and that page
+ * failed. Nobody knows then whether it was saved, so that error page is held back too.
  */
 export function useFailedAnswerToast(): void {
     const { t } = useI18n();
@@ -27,17 +27,33 @@ export function useFailedAnswerToast(): void {
     );
 
     useEffect(() => {
-        const writing = new Set<string>();
+        /** The writes on their way, by the id of the visit, and how many requests each of them has. */
+        const writing = new Map<string, number>();
+        const count = (id: string, by: 1 | -1) => {
+            const left = (writing.get(id) ?? 0) + by;
+
+            if (left > 0) {
+                writing.set(id, left);
+            } else {
+                writing.delete(id);
+            }
+        };
         const off = [
+            // A stale save: Inertia opens the page anew under the id of the write and with its onSuccess, before the write ends.
+            router.on('before', ({ detail: { visit } }) => {
+                if (visit.method === 'get' && writing.has(visit.id)) {
+                    count(visit.id, 1);
+                }
+            }),
             router.on('start', ({ detail: { visit } }) => {
                 if (visit.method !== 'get') {
-                    writing.add(visit.id);
+                    count(visit.id, 1);
                     // It is about the write before this one.
                     toast.dismiss(TOAST);
                 }
             }),
             router.on('finish', ({ detail: { visit } }) => {
-                writing.delete(visit.id);
+                count(visit.id, -1);
             }),
             router.on('httpException', (event) => {
                 const { response } = event.detail;

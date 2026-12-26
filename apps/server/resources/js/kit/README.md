@@ -33,6 +33,18 @@ Shared base of WP-08 and WP-09 (plan-WP-09 decision 46, CR-15). The ONE menu tre
 
 The admin menu words live in `lang/json/admin_nav/{bn,en}.json` (34 keys today). They were `nav.admin.*` in the `nav` namespace until this piece; the gallery sample menu (`pages/dev/ui-kit/demo-menus.ts`) uses the same words with sample routes.
 
+## A write that fails (`hooks/use-failed-answer-toast.ts`)
+
+For Inertia every page is a success. With debug off the server used to answer a failed write with the error page, so a page said "Saved" about nothing, and what was typed was gone (WALK-W23A-2, N1). On a developer PC with debug on nobody saw it. Now, for every page and without anything to do for it:
+
+- The server (`App\Http\Errors\ErrorPages`) answers a failed write of Inertia with its plain status, always. A page that is opened, and a form without Inertia, get the error page. `FailedWritesTest` walks every write route from the list of routes.
+- `useFailedAnswerToast` (in `KitToaster`) says every failed answer in words, never with the white box of Inertia: 403 and 404 "this could not be done", everything else "we do not know whether it was saved, look before you press again", and a page or a list that did not come "could not be opened". A used-up limit keeps the words of the server (`useLimitToast`). An error page that comes after the redirect of a write is held back too.
+- A page that knows more says it itself, beside the button: return `false` from `onHttpException` (`lib/keeps-page.ts` does it for a server that failed). Its words must be true for every status it takes. 5xx never means "not saved".
+- Close a window, empty a form or go on in `onSuccess` and `onError` (`onDeferred` with a second step), never in `onFinish`: that one runs always, also when nobody knows.
+- `requestJson` has no `message` for the statuses the framework words itself (401, 403, 404, 405, 413, 419, 5xx), unless the answer has a `code`. Say your own words then.
+- In a browser test play a failure with `playedFailure()` (`kit/test/played-server.ts`); the played server throws when a failed write is played as a page.
+- With debug on, a failed write is no longer shown as the page of Laravel in the white box. The cause stands in the log and in the network tab of the browser.
+
 ## A stale save on a form (`stale_write`)
 
 Shared base of WP-08 and WP-09 (plan-WP-09 decision 53, plan-WP-08 decision 8). The server side is `App\Core\Http\ETag` and `StaleWrite` (see `app/Core/README.md`, section 6). What a page does:
