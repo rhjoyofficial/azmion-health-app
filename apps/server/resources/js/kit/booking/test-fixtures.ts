@@ -50,6 +50,7 @@ export const voiceStep: VoiceStep = {
     maxMb: 3,
     uploadUrl: `${PAGE}/voice-note`,
     removeUrl: null,
+    earlierGone: false,
 };
 
 export const consentStep: ConsentStep = {

@@ -170,3 +170,49 @@ describe('the words of a booking that ran out', function (): void {
         expect(wp12a_c_form($caregiver, $this->next)['earlier'])->toBeNull();
     });
 });
+
+describe('the recording of a booking that ran out', function (): void {
+    beforeEach(function (): void {
+        $this->say = function (User $by, Booking $booking): void {
+            $note = VoiceNote::factory()->create(['booking_id' => $booking->id]);
+            DB::table('files')->where('id', $note->file_id)->update(['uploaded_by' => $by->id]);
+        };
+        $this->gone = function (User $viewer, Booking $booking): bool {
+            PeopleFixtures::web($viewer);
+            app()->forgetScopedInstances();
+
+            return app(IntakeParts::class)->voice($viewer, $booking->refresh())['earlierGone'];
+        };
+        ($this->say)($this->user, $this->booking);
+        IntakeFixtures::put($this->booking, 'expired');
+        $this->next = BookingFixtures::held($this->user, $this->person->id, BookingFixtures::slot($this->doctor, '2027-01-19 09:00'))->refresh();
+    });
+
+    it('is not taken over, and the login that sent it is told, also when it wrote nothing', function (): void {
+        $voice = wp12a_c_steps($this->user, $this->next)['voice'];
+
+        expect([$voice['note'], $voice['earlierGone']])->toBe([null, true])
+            ->and(VoiceNote::query()->where('booking_id', $this->next->id)->exists())->toBeFalse()
+            ->and(wp12a_c_form($this->user, $this->next)['earlier'])->toBeNull();
+    });
+
+    it('is not mentioned once the new booking has one', function (): void {
+        ($this->say)($this->user, $this->next);
+        expect(($this->gone)($this->user, $this->next))->toBeFalse();
+    });
+
+    it('is not mentioned to another login, nor in a booking of another person', function (): void {
+        $child = BookingFixtures::child($this->person);
+        PeopleFixtures::sync($this->person);
+        app()->forgetScopedInstances();
+        $other = BookingFixtures::held($this->user, $child->id, BookingFixtures::slot($this->doctor, '2027-01-20 09:00'))->refresh();
+
+        expect(($this->gone)(BookingFixtures::caregiver($this->person, ['bookings']), $this->next))->toBeFalse()
+            ->and(($this->gone)($this->user, $other))->toBeFalse();
+    });
+
+    it('is mentioned only after a booking that ran out unpaid', function (string $status): void {
+        IntakeFixtures::put($this->booking, $status);
+        expect(($this->gone)($this->user, $this->next))->toBeFalse();
+    })->with(['cancelled', 'completed']);
+});

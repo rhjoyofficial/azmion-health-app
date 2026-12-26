@@ -206,6 +206,19 @@ describe('recording', () => {
         expect(stopTrack).toHaveBeenCalled();
     });
 
+    it.each([true, false])(
+        'says that an earlier recording has to be made again: %s',
+        (earlierGone) => {
+            renderKit(<VoiceRecorder step={{ ...voiceStep, earlierGone }} />);
+
+            expect(
+                screen.queryAllByText(
+                    w('en', 'booking_steps.voice.earlier_gone'),
+                ),
+            ).toHaveLength(earlierGone ? 1 : 0);
+        },
+    );
+
     it('is closed after the consult began', () => {
         renderKit(
             <VoiceRecorder

@@ -94,6 +94,7 @@ const WP12A_FIELDS = [
         'maxMb' => 'number',
         'uploadUrl' => 'string | null',
         'removeUrl' => 'string | null',
+        'earlierGone' => 'boolean',
     ],
     'ConsentText' => ['version' => 'number', 'locale' => 'string', 'title' => 'string', 'body' => 'string'],
     'ConsentStep' => ['state' => 'ConsentState', 'text' => 'ConsentText | null', 'giveUrl' => 'string | null'],
