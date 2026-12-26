@@ -77,6 +77,7 @@ export function film(state: FilmStatus['state'] = 'there'): FilmStatus {
             state === 'failed'
                 ? 'The film is damaged. Play it on your phone first, then send it again.'
                 : null,
+        waitsForStaff: false,
         goneBecause:
             state === 'gone'
                 ? 'The film was removed, because a person is shown who may not be shown.'
@@ -275,6 +276,7 @@ export function libraryRow(over: Partial<LibraryRow> = {}): LibraryRow {
         views: 412,
         isPublic: false,
         stuck: null,
+        waitsForStaff: false,
         ...over,
     };
 }

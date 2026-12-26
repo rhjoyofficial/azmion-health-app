@@ -240,6 +240,23 @@ it('says why a film failed as staff read it, and what hangs since when', functio
     expect($page['failedBecauseForStaff'])->not->toBeNull()->and($page['actions']['tryAgain'])->not->toBeNull()->and($page['film']['state'])->toBe('failed');
 });
 
+it('says of a film that failed on our side that staff have to start it, and that nobody has to send it again', function (): void {
+    [$ours, $theirs] = [VideoFixtures::video($this->doctor, 'failed'), VideoFixtures::video($this->doctor, 'failed')];
+    foreach ([[$ours, 'cutter_lost'], [$theirs, 'too_long']] as [$video, $code]) {
+        VideoVisits::unguarded('health_videos', fn () => DB::table('health_videos')->where('id', $video->id)->update(['fail_code' => $code]));
+    }
+    VideoFixtures::onAdmin('ML');
+    $rows = array_column(VideoVisits::open('/admin/videos', 'admin/videos/index')['videos']['data'], 'waitsForStaff', 'href');
+    expect($rows)->toBe([PublicUrl::to("/admin/videos/{$theirs->id}") => false, PublicUrl::to("/admin/videos/{$ours->id}") => true])
+        ->and(libraryPage($ours)['failedBecauseForStaff'])->toContain('Try again')
+        ->and(libraryPage($ours)['actions']['tryAgain'])->not->toBeNull();
+
+    VideoFixtures::onConsole($this->doctor);
+    $own = VideoVisits::open("/console/videos/{$ours->id}", 'console/videos/edit')['film'];
+    expect($own['waitsForStaff'])->toBeTrue()->and($own['failedBecause'])->toContain('our side')->toContain('need not send it again')->not->toContain('Try again')
+        ->and(VideoVisits::open("/console/videos/{$theirs->id}", 'console/videos/edit')['film']['waitsForStaff'])->toBeFalse();
+});
+
 // ---------------------------------------------------------------- Company videos
 
 it('makes, changes and deletes a company video, with the promises on its page', function (): void {

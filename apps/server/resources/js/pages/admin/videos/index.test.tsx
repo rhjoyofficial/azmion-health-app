@@ -197,6 +197,26 @@ it('says what hangs, and which doctor cannot be booked', () => {
     expect(rows()[1]).toHaveTextContent('BMDC SAMPLE-0001');
 });
 
+it('marks the film that failed on our side: it waits for staff', () => {
+    const failed = { state: 'failed' as const, title: null };
+    renderKit(
+        <VideoLibrary
+            {...videoLibrary({
+                videos: {
+                    ...videoLibrary().videos,
+                    data: [
+                        libraryRow({ ...failed, waitsForStaff: true }),
+                        libraryRow({ ...failed, href: '/admin/videos/2' }),
+                    ],
+                },
+            })}
+        />,
+    );
+
+    expect(rows()[0]).toHaveTextContent(word('admin_videos.our_side'));
+    expect(rows()[1]).not.toHaveTextContent(word('admin_videos.our_side'));
+});
+
 it('leads to what waits, to the topics and has three filters', () => {
     renderKit(<VideoLibrary {...videoLibrary()} />);
 

@@ -247,6 +247,22 @@ describe('the film', () => {
         ).toBeInTheDocument();
     });
 
+    it('asks nothing of the doctor when it failed on our side', () => {
+        renderKit(
+            <EditVideo
+                {...pages.failed}
+                film={{ ...film('failed'), waitsForStaff: true }}
+            />,
+        );
+
+        expect(
+            screen.getByText(word('console_videos.next.failed_ours')),
+        ).toBeInTheDocument();
+        expect(
+            screen.queryByText(word('console_videos.next.failed')),
+        ).toBeNull();
+    });
+
     it('is thrown away only after one more question, with the version, and the field starts new', async () => {
         const draft = {
             ...pages.draft,
