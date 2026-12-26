@@ -51,6 +51,11 @@ function keptAll() {
     expect(recording()).not.toBeNull();
 }
 
+/** The part that sent says it. The words for the whole app do not come as well. */
+function isSaidOnce() {
+    expect(document.querySelector('[data-testid="kit-toast"]')).toBeNull();
+}
+
 afterEach(() => {
     vi.unstubAllGlobals();
     window.sessionStorage.clear();
@@ -62,11 +67,20 @@ it('keeps the page, the words and the recording, whatever was sent', async () =>
     playMicrophone();
     let status = 500;
     let isReadable = true;
+    let isAfterRedirect = false;
     let steps: object = stepsPage;
     let paid = false;
     const asked = playServer((one, headers) => {
         const { method, path } = one;
 
+        // The write went through or was refused, and the page the browser was sent on to failed.
+        if (method !== 'GET' && isAfterRedirect) {
+            return {
+                status,
+                isAfterRedirect,
+                page: serverPage('error', path, { status, lastPage: STEPS }),
+            };
+        }
         if (method !== 'GET' || !isReadable) {
             return playedFailure(
                 one,
@@ -97,6 +111,7 @@ it('keeps the page, the words and the recording, whatever was sent', async () =>
         await press(word('voice.send'));
         await expect.poll(text).toContain(word('failed.recording'));
         keptAll();
+        isSaidOnce();
     }
     status = 500;
 
@@ -104,6 +119,22 @@ it('keeps the page, the words and the recording, whatever was sent', async () =>
     await press(word('form.save'));
     await expect.poll(text).toContain(word('failed.typed_words'));
     keptAll();
+
+    // The same with the error page behind the write: nobody knows, and nothing looks done.
+    isAfterRedirect = true;
+    for (const [name, says] of [
+        ['voice.send', 'failed.recording'],
+        ['form.save', 'failed.typed_words'],
+    ] as const) {
+        const before = asked.length;
+        await press(word(name));
+        await expect.poll(() => asked.length).toBe(before + 1);
+        await expect.poll(text).toContain(word(says));
+        expect(question()).toBeNull();
+        keptAll();
+        isSaidOnce();
+    }
+    isAfterRedirect = false;
 
     // The consent.
     await userEvent.click(browser.getByRole('checkbox'));
@@ -129,6 +160,16 @@ it('keeps the page, the words and the recording, whatever was sent', async () =>
     await expect.poll(text).toContain(word('failed.payment'));
     expect(text()).not.toContain(word('pay.unsent_failed'));
     keptAll();
+    isSaidOnce();
+    isAfterRedirect = true;
+    await press(word('failed.look'));
+    await expect.poll(text).toContain(word('failed.not_paid'));
+    await press(word('pay.practice_paid'));
+    await press(word('pay.unsent_without'));
+    await expect.poll(text).toContain(word('failed.payment'));
+    keptAll();
+    isSaidOnce();
+    isAfterRedirect = false;
     // It still fails when the person looks: nothing is lost by looking.
     isReadable = false;
     const before = asked.length;
