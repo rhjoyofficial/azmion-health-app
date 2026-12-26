@@ -33,6 +33,20 @@ it('reads only the file a text comes from, in the language asked for', function 
         ->and(wordsLoadingNames('bn'))->toBe(['nav']);
 });
 
+it('answers in the language of the moment when one process changes it again and again, as a worker of the queue does', function (): void {
+    $text = fn (string $locale): string => json_decode((string) file_get_contents(lang_path("json/auth_errors/{$locale}.json")), true, flags: JSON_THROW_ON_ERROR)['auth_errors.too_many_attempts'];
+    $filled = fn (string $locale): string => str_replace('{m}', '5', $text($locale));
+
+    expect($text('bn'))->not->toBe($text('en'));
+    foreach (['bn', 'en', 'bn', 'bn', 'en'] as $locale) {
+        app()->setLocale($locale);
+        expect(Words::get('auth_errors.too_many_attempts', ['m' => 5]))->toBe($filled($locale))
+            // The texts of Laravel follow too, and a text named with its language does not change the language.
+            ->and(__('validation.required'))->toBe((require lang_path("{$locale}/validation.php"))['required'])
+            ->and(__('auth_errors.too_many_attempts', [], $locale === 'bn' ? 'en' : 'bn'))->toBe($text($locale === 'bn' ? 'en' : 'bn'));
+    }
+});
+
 it('finds every text of every word file in both languages', function (string $locale): void {
     $wrong = [];
     $count = 0;
