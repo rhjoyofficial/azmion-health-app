@@ -23,6 +23,15 @@ export function serverAnswers(props: Record<string, unknown> = {}): void {
     });
 }
 
+/** Another visit of the page took the place of this one: Inertia ends it without an answer. */
+export function visitEnds(): void {
+    const [, options] = lastVisit();
+
+    act(() => {
+        options.onFinish?.({} as never);
+    });
+}
+
 export function serverRefuses(errors: Record<string, string>): void {
     const [, options] = lastVisit();
 

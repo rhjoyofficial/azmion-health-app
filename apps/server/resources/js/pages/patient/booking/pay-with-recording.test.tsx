@@ -22,6 +22,7 @@ import {
     serverFails,
     serverRefuses,
     visit,
+    visitEnds,
 } from '@/kit/booking/visits';
 import { signedIn } from '@/kit/test/accounts';
 import { w } from '@/kit/test/lang-words';
@@ -146,6 +147,55 @@ describe('paying with a recording that is not sent', () => {
         expect(sentTo()).toEqual([`${PAGE}/intake`]);
         serverAnswers();
         expect(sentTo()).toEqual([`${PAGE}/intake`, `${PAGE}/pay`]);
+    });
+
+    it('gives up when another press takes the place of the words, and never pays later by itself', async () => {
+        const user = await recorded();
+        const send = () => button('voice.send');
+
+        await user.type(
+            screen.getByRole('textbox', { name: /What is wrong/ }),
+            'Fever',
+        );
+        await user.click(button('pay.practice_paid'));
+        await user.click(button('pay.unsent_send'));
+        expect(sentTo()).toEqual([`${PAGE}/intake`]);
+        visitEnds();
+
+        expect(sentTo()).toEqual([`${PAGE}/intake`]);
+        expect(send()).toBeEnabled();
+        expect(screen.getByText(word('pay.unsent_failed'))).toBeVisible();
+
+        // The recording alone, and it is interrupted as well.
+        await user.click(button('pay.practice_paid'));
+        await user.click(button('pay.unsent_send'));
+        serverAnswers();
+        expect(sentTo().at(-1)).toBe(`${PAGE}/voice-note`);
+        visitEnds();
+        visit.mockClear();
+
+        await user.click(send());
+        serverAnswers();
+        serverAnswers();
+        expect(sentTo().at(-1)).toBe(`${PAGE}/voice-note`);
+        expect(sentTo()).not.toContain(`${PAGE}/pay`);
+    });
+
+    it('does not take the place of a payment that is on its way', async () => {
+        const user = await recorded();
+
+        await user.type(
+            screen.getByRole('textbox', { name: /What is wrong/ }),
+            'Fever',
+        );
+        await user.click(button('pay.practice_paid'));
+        await user.click(button('pay.unsent_without'));
+        await user.click(button('voice.send'));
+        expect(sentTo()).toEqual([`${PAGE}/intake`]);
+        serverAnswers();
+
+        expect(sentTo()).toEqual([`${PAGE}/intake`, `${PAGE}/pay`]);
+        expect(button('voice.send')).toBeEnabled();
     });
 
     it('pays without it when the person says so', async () => {
