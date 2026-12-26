@@ -505,6 +505,71 @@ describe('after Confirm', () => {
         },
     );
 
+    // Second walk, N4: the right was taken back, or somebody else has signed in beside this page. The server gives the same 404.
+    describe('when this person cannot add here any more', () => {
+        const expectClosed = async () => {
+            const alert = await screen.findByRole('alert');
+            expect(alert).toHaveTextContent(
+                'This paper cannot be added here now',
+            );
+            expect(alert).toHaveTextContent(
+                'You can no longer add papers for Rahima Begum, or somebody else is signed in now in this browser.',
+            );
+            expect(alert).not.toHaveTextContent('again');
+            expect(alert).not.toHaveTextContent('our side');
+            expect(
+                within(alert).getByRole('link', {
+                    name: 'Go to the home page',
+                }),
+            ).toHaveAttribute('href', '/app');
+            expect(screen.getByLabelText(/Name of the paper/)).toHaveValue(
+                'Blood test',
+            );
+            expect(screen.getByRole('img')).toBeInTheDocument();
+        };
+
+        it.each([404, 403])(
+            'says so at the opening of the upload: %i',
+            async (status) => {
+                await readyToSend(photo('a.jpg'));
+                fetchMock.mockImplementation(() =>
+                    json({ message: 'Not Found' }, status),
+                );
+                await press('Confirm and upload');
+
+                await expectClosed();
+            },
+        );
+
+        it('says so at the save', async () => {
+            await readyToSend(photo('a.jpg'));
+            await press('Confirm and upload');
+            await waitFor(() => expect(post).toHaveBeenCalled());
+            const options = post.mock.lastCall![2]!;
+            act(() => {
+                expect(
+                    options.onHttpException?.({ status: 404 } as never),
+                ).toBe(false);
+                options.onFinish?.({} as never);
+            });
+
+            await expectClosed();
+        });
+
+        // An upload can be over while the right still stands: then the next press begins anew.
+        it('still asks for one more press when only the upload is gone', async () => {
+            await readyToSend(photo('a.jpg'));
+            fetchMock
+                .mockImplementationOnce(() => json(uploadOpened))
+                .mockImplementationOnce(() =>
+                    json({ message: 'Not Found' }, 404),
+                );
+            await press('Confirm and upload');
+
+            expect(await screen.findByRole('alert')).toHaveTextContent('again');
+        });
+    });
+
     it('shows the page that was refused, and sends only its new picture', async () => {
         const refusal = {
             code: 'image_too_small',
