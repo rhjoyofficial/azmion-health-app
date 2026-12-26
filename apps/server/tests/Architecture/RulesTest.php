@@ -466,6 +466,18 @@ function archRunsNamingAPerson(array $files): array
     return $found;
 }
 
+/*
+ * CurrentConsent says "this person's sign-up consent is current". Whoever holds one opens a consult without asking again, so it is made
+ * where the question is asked and nowhere else (speed package).
+ */
+test('only ConsentStatus says that the consent of a person is current', function (): void {
+    $class = 'App\Modules\Accounts\Support\CurrentConsent';
+
+    expect(archHitFiles(SourceScan::staticCalls(SourceScan::appFiles(), ['CurrentConsent'], ['found'])))->toBe(['app/Modules/Accounts/Actions/ConsentStatus.php'])
+        // Nobody can write `new` either.
+        ->and(new ReflectionMethod($class, '__construct')->isPrivate())->toBeTrue();
+});
+
 test('only EraseAccount builds an erasure run that names a person', function (): void {
     $fixture = dirname(__DIR__).'/Fixtures/Architecture/ErasureRunsWithPerson.php';
     $planted = array_keys(array_filter(file($fixture) ?: [], fn (string $line): bool => str_contains($line, '// BAD')));
