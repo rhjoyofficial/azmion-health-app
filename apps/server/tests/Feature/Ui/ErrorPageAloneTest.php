@@ -154,7 +154,7 @@ it('takes the language, the size of the text and the theme from the cookies', fu
         'large_text' => true, 'low_data' => true, 'theme' => 'dark',
     ]);
     if (! $isVisit) {
-        $answer->assertSee('<html lang="en" class="dark large-text">', false);
+        $answer->assertSee('<html lang="en" class="dark large-text" data-low-data>', false);
     }
 })->with('ways');
 
