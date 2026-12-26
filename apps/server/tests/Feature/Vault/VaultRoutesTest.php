@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Vault\Http\Middleware\BackToRecords;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
 
@@ -19,14 +20,14 @@ const VAULT_ROUTES = [
     'GET app/vault/files/{file}' => ['read', 'throttle:vault_files'],
     'GET app/people/{person}/vault' => ['read', 'throttle:api', 'person:vault_all'],
     'GET app/people/{person}/vault/add' => ['upload', 'throttle:api', 'person:vault_all'],
-    'GET app/people/{person}/vault/items/{item}' => ['read', 'throttle:api', 'person:vault_all'],
+    'GET app/people/{person}/vault/items/{item}' => ['read', 'throttle:api', 'person:vault_all', 'back'],
     'POST app/people/{person}/vault/uploads' => ['upload', 'throttle:upload', 'person:vault_all'],
     'POST app/people/{person}/vault/uploads/{upload}/pages' => ['upload', 'throttle:upload_pages', 'person:vault_all'],
     'POST app/people/{person}/vault/uploads/{upload}/original' => ['upload', 'throttle:upload', 'person:vault_all'],
     'DELETE app/people/{person}/vault/uploads/{upload}' => ['upload', 'throttle:api', 'person:vault_all'],
     'POST app/people/{person}/vault/items' => ['upload', 'throttle:api', 'person:vault_all'],
-    'PATCH app/people/{person}/vault/items/{item}' => ['upload', 'throttle:api', 'person:vault_all'],
-    'DELETE app/people/{person}/vault/items/{item}' => ['delete', 'throttle:api', 'person:vault_all', 'step_up'],
+    'PATCH app/people/{person}/vault/items/{item}' => ['upload', 'throttle:api', 'person:vault_all', 'back'],
+    'DELETE app/people/{person}/vault/items/{item}' => ['delete', 'throttle:api', 'person:vault_all', 'back', 'step_up'],
     'GET app/people/{person}/vault/timeline' => ['read', 'throttle:api', 'person:vault_all'],
     'GET app/people/{person}/vault/shares' => ['read', 'throttle:api', 'person:vault_all'],
     'GET app/people/{person}/vault/shares/new' => ['share', 'throttle:api', 'person:vault_all'],
@@ -69,6 +70,8 @@ const VAULT_ROUTES = [
 
 /** The words of the table that stand for a longer middleware. */
 const VAULT_ROUTE_WORDS = [
+    // Guards nothing: it leads a 404 of a paper that is gone to the list, behind the person rule (walk of 26 Dec, L2).
+    'back' => BackToRecords::class,
     'read' => 'can:vault.records.read',
     'upload' => 'can:vault.items.upload',
     'delete' => 'can:vault.items.delete_own',
