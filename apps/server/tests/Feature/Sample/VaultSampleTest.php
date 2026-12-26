@@ -161,7 +161,8 @@ it('takes everything in the vaults of the sample people away, bytes included, an
         ->and(array_filter($files, VaultPapers::hasObject(...)))->toBe([])
         ->and(array_filter(VaultPapers::filesOf($paper), VaultPapers::hasObject(...)))->toHaveCount(2)
         ->and(DB::table('privacy_rules')->where('item_type', 'vault_item')->count())->toBe(0)
-        ->and(Person::query()->where('display_name', LoginsSample::DEPENDANT)->exists())->toBeFalse();
+        // The parent agreed for the child (WP-12), and whoever a consent names is kept, without any paper (plan-WP-07 decision 41).
+        ->and(Person::query()->where('display_name', LoginsSample::DEPENDANT)->exists())->toBeTrue();
 });
 
 it('seeds the papers again after a reset', function (): void {
