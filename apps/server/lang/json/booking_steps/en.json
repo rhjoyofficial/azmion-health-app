@@ -38,6 +38,7 @@
     "booking_steps.readers_nameless": "{names} can read this too, because they may book for this person.",
     "booking_steps.voice.title": "Or say it",
     "booking_steps.voice.intro": "If writing is hard, record your voice. The doctor listens to it before the call.",
+    "booking_steps.voice.earlier_gone": "The recording from your earlier booking is not kept for this one. If the doctor should hear it, please record it again.",
     "booking_steps.voice.cannot": "This phone or browser cannot record here. Please write it in the form above.",
     "booking_steps.voice.start": "Start recording",
     "booking_steps.voice.start_new": "Record a new one instead",

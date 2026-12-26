@@ -313,6 +313,12 @@ function Recorder({
 
     return (
         <div className="flex min-w-0 flex-col gap-4">
+            {step.earlierGone ? (
+                <Alert
+                    tone="info"
+                    title={t('booking_steps.voice.earlier_gone')}
+                />
+            ) : null}
             <OtherErrors errors={errors} fields={[]} />
             {trouble === null ? null : (
                 <Alert

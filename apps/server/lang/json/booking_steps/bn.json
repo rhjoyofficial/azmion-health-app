@@ -38,6 +38,7 @@
     "booking_steps.readers_nameless": "{names} এটিও পড়তে পারেন, কারণ এই মানুষটির হয়ে বুক করার অনুমতি তাঁদের আছে।",
     "booking_steps.voice.title": "অথবা মুখে বলুন",
     "booking_steps.voice.intro": "লিখতে কষ্ট হলে কথা রেকর্ড করুন। কলের আগে ডাক্তার শুনবেন।",
+    "booking_steps.voice.earlier_gone": "আগের বুকিংয়ের রেকর্ডিং এই বুকিংয়ে আসেনি। ডাক্তারকে শোনাতে চাইলে আবার রেকর্ড করুন।",
     "booking_steps.voice.cannot": "এই ফোন বা ব্রাউজারে রেকর্ড করা যাচ্ছে না। উপরের ফর্মে লিখে জানান।",
     "booking_steps.voice.start": "রেকর্ড শুরু করুন",
     "booking_steps.voice.start_new": "এর বদলে নতুন রেকর্ড করুন",

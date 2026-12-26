@@ -351,6 +351,8 @@ export type VoiceStep = {
     uploadUrl: string | null;
     /** Why: takes it away; null without a recording or from the start on. Who: side. Basis: D24. */
     removeUrl: string | null;
+    /** Why: "record it again": THIS login sent a recording in a booking of this person that ran out, and it is not taken over. Who: side with the form. Basis: D24, D27. */
+    earlierGone: boolean;
 };
 
 /** The published text, in the one language it was read in. */

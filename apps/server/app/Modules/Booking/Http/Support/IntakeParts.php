@@ -12,9 +12,11 @@ use App\Modules\Booking\Actions\Intake\OpenForm;
 use App\Modules\Booking\Actions\Intake\ReadIntake;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\IntakeForm;
+use App\Modules\Booking\Models\VoiceNote;
 use App\Modules\Booking\Support\BookingAccess;
 use App\Modules\Booking\Support\FormReader;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * The form and the recording as the patient's side sees them: on the page of the steps and on the page of the booking. Null for
@@ -83,6 +85,7 @@ final class IntakeParts
             'maxMb' => $this->settings->int('intake.voice_note.max_mb'),
             'uploadUrl' => $canWrite ? self::address('voice-note', $booking) : null,
             'removeUrl' => $canWrite && $note !== null ? self::address('voice-note', $booking) : null,
+            'earlierGone' => $canWrite && $note === null && $this->saidBefore($viewer, $booking),
         ];
     }
 
@@ -102,7 +105,7 @@ final class IntakeParts
     private function earlier(User $viewer, Booking $booking, array $questions): ?array
     {
         $form = IntakeForm::query()->where('submitted_by', $viewer->id)
-            ->whereIn('booking_id', $this->access->visible($viewer, $booking->person_id)->where('status', 'expired')->whereKeyNot($booking->id)->select('id'))
+            ->whereIn('booking_id', $this->ranOut($viewer, $booking))
             ->orderByDesc('submitted_at')->orderByDesc('id')->first();
         if ($form === null) {
             return null;
@@ -121,6 +124,22 @@ final class IntakeParts
         }
 
         return $answers === [] ? null : ['answers' => $answers, 'writtenAt' => $writtenAt->toIso8601ZuluString()];
+    }
+
+    /**
+     * Did this login send a recording for this person in a booking that ran out unpaid? It is never taken over: a voice goes only to
+     * the doctor it was spoken for.
+     */
+    private function saidBefore(User $viewer, Booking $booking): bool
+    {
+        return VoiceNote::query()->whereIn('booking_id', $this->ranOut($viewer, $booking))
+            ->whereIn('file_id', StoredFile::query()->where('uploaded_by', $viewer->id)->select('id'))->exists();
+    }
+
+    /** @return Builder<Booking> the ids of the other bookings of this person that ran out unpaid, as far as this viewer may see them */
+    private function ranOut(User $viewer, Booking $booking): Builder
+    {
+        return $this->access->visible($viewer, $booking->person_id)->where('status', 'expired')->whereKeyNot($booking->id)->select('id');
     }
 
     private static function address(string $what, Booking $booking): string
