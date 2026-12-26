@@ -25,13 +25,20 @@ import {
     VideoPreviewPlayer,
 } from '@/kit/media/video-parts';
 import { useVideoSend } from '@/kit/media/video-send';
+import type { VideoWrite } from '@/kit/media/video-send';
 import { cn } from '@/lib/utils';
 import type {
     ReviewQueueRow,
     VideoReviewPageProps,
     VideoToReview,
 } from '@/types/admin-videos';
-import { ReasonQuestion, Rounds, fullName } from './parts';
+import {
+    ReasonQuestion,
+    Rounds,
+    StillLive,
+    fullName,
+    useSaidAfterMark,
+} from './parts';
 
 const NO_FILTERS = { filters: [], sorts: [] };
 
@@ -254,6 +261,7 @@ function OpenVideo({
                         title={t('admin_videos.review.known')}
                     />
                 ) : null}
+                <StillLive videos={video.stillLive} />
                 <VideoPreviewPlayer
                     preview={video.preview}
                     title={video.title}
@@ -346,6 +354,7 @@ function Decision({ video, answer }: { video: VideoToReview; answer: string }) {
     const { t } = useI18n();
     const { url } = usePage();
     const { send, busy, errors, setErrors } = useVideoSend();
+    const saidAfterMark = useSaidAfterMark();
     const [checks, setChecks] = useState<Record<string, boolean>>(() =>
         Object.fromEntries(video.checks.map(({ key }) => [key, false])),
     );
@@ -358,7 +367,7 @@ function Decision({ video, answer }: { video: VideoToReview; answer: string }) {
         decision: 'approved' | 'sent_back',
         note: string | null,
         isPersonShown: boolean,
-        said: string,
+        said: VideoWrite['said'],
     ) =>
         send(
             {
@@ -373,8 +382,8 @@ function Decision({ video, answer }: { video: VideoToReview; answer: string }) {
                     version: video.version,
                 },
                 withKey: true,
-                // What waits still, without this one.
-                doneAt: url.split('?')[0]!,
+                // What waits still, without this one. After the mark the page of the video: it knows whether the film lives elsewhere.
+                doneAt: isPersonShown ? video.page : url.split('?')[0]!,
                 said,
             },
             { onDone: close, onStale: close },
@@ -458,11 +467,9 @@ function Decision({ video, answer }: { video: VideoToReview; answer: string }) {
                             'sent_back',
                             note,
                             isPersonShown,
-                            t(
-                                isPersonShown
-                                    ? 'videos_common.person_shown_done'
-                                    : 'admin_videos.review.sent_back',
-                            ),
+                            isPersonShown
+                                ? saidAfterMark
+                                : t('admin_videos.review.sent_back'),
                         )
                     }
                 />

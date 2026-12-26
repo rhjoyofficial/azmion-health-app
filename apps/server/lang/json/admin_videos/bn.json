@@ -53,6 +53,7 @@
     "admin_videos.person_shown": "{date} চিহ্নিত: এতে এমন কাউকে দেখা যায় যাঁকে দেখানো যাবে না",
     "admin_videos.still_live": "একই ভিডিও ফাইল অন্য জায়গায় এখনো দেখা যাচ্ছে",
     "admin_videos.still_live_text": "এগুলো নিজে থেকে সরবে না। একটি একটি করে খুলে সিদ্ধান্ত নিন।",
+    "admin_videos.person_shown_twin": "এই ভিডিওটি সরানো হয়েছে। একই ভিডিও ফাইল অন্য জায়গায় এখনো দেখা যাচ্ছে।",
     "admin_videos.same_film": "একই ভিডিও ফাইল আগে আটকানো হয়েছিল",
     "admin_videos.same_film.person_shown": "এতে এমন কাউকে দেখা যায় যাঁকে দেখানো যাবে না। আগের ভিডিও:",
     "admin_videos.same_film.taken_off": "সরানো হয়েছিল। আগের ভিডিও:",

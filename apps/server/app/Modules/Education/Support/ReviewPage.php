@@ -104,9 +104,11 @@ final class ReviewPage
             ] : null,
             'isKnownFilm' => KnownFilm::is($video),
             'isClosedFilm' => KnownFilm::isClosed($video),
+            'stillLive' => array_map(LibraryPages::other(...), KnownFilm::stillLive($video)),
             'rounds' => LibraryPages::rounds($rounds, $names),
             'checks' => array_map(fn (string $key): array => ['key' => $key, 'text' => Words::get("videos_common.check.{$key}")], ReviewChecks::KEYS),
             'answer' => $isSelf ? null : VideoSide::Company->to($video->id, 'review'),
+            'page' => VideoSide::Company->to($video->id),
         ];
     }
 

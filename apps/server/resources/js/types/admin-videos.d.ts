@@ -254,6 +254,8 @@ export type VideoToReview = {
     isKnownFilm: boolean;
     /** The same film shows a person who may not be shown. It can only be sent back: "approve" answers 409 `film_closed`. */
     isClosedFilm: boolean;
+    /** Other videos with the same film that people can watch now: with the mark they need a decision too. */
+    stillLive: OtherVideo[];
     rounds: ReviewRound[];
     /** The six ticks, in this order. "Approve" needs every one. */
     checks: {
@@ -269,9 +271,12 @@ export type VideoToReview = {
     /**
      * POST { decision: 'approved' | 'sent_back', checks, note, person_shown, version } with an Idempotency-Key. `sent_back` needs
      * the note. `person_shown` goes with `sent_back` only and means the same as at `unpublish`: the film is removed for good.
-     * Null: it is the reader's own video, and the page says that somebody else has to decide.
+     * Null: it is the reader's own video, and the page says that somebody else has to decide. The answer opens this page again, or
+     * `page` when the film was marked and can still be watched in another video.
      */
     answer: string | null;
+    /** The page of this video in the library. */
+    page: string;
 };
 
 // ---------------------------------------------------------------- component `admin/videos/topics`

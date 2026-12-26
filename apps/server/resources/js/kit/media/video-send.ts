@@ -23,8 +23,8 @@ export type VideoWrite = PendingAction &
     Keyed & {
         /** Which button it is, for its spinner. */
         name?: string;
-        /** Said when the server took it. */
-        said?: string;
+        /** Said when the server took it; a function reads it from the page that came. */
+        said?: string | ((page: Page) => string);
         /** Said when no answer came. */
         lost?: string;
     };
@@ -76,6 +76,11 @@ export function useVideoSend() {
         setBusy(name);
         setErrors({});
 
+        const say = (page: Page) => {
+            if (said !== undefined) {
+                toast.success(typeof said === 'string' ? said : said(page));
+            }
+        };
         const refuse = (found: Record<string, string>) => {
             if (found.stale_write !== undefined) {
                 onStale?.();
@@ -107,10 +112,7 @@ export function useVideoSend() {
                     return;
                 }
 
-                if (said !== undefined) {
-                    toast.success(said);
-                }
-
+                say(page);
                 onDone?.(page);
             },
             onError: (found) => {
@@ -151,12 +153,9 @@ export function useVideoSend() {
                 if (known === 'done' && doneAt !== undefined) {
                     // Still busy: the kept answer is empty, only the page that opens now shows that it is done.
                     router.visit(doneAt, {
-                        onSuccess: () => {
+                        onSuccess: (page) => {
                             open.current = null;
-
-                            if (said !== undefined) {
-                                toast.success(said);
-                            }
+                            say(page);
                         },
                         onNetworkError: () => {
                             refuse({ form: lost });

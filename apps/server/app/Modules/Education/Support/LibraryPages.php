@@ -146,7 +146,7 @@ final class LibraryPages
     }
 
     /** @return array{title: string|null, href: string} no title while its doctor works on it (decision 32) */
-    private static function other(HealthVideo $video): array
+    public static function other(HealthVideo $video): array
     {
         return ['title' => $video->isOpenToStaff() ? $video->title : null, 'href' => VideoSide::Company->to($video->id)];
     }

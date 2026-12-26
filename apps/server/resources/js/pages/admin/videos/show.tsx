@@ -22,9 +22,17 @@ import {
 import { usePromiseTicks } from '@/kit/media/video-promises';
 import { useVideoSend } from '@/kit/media/video-send';
 import { VideoTextCard, useVideoText } from '@/kit/media/video-text-form';
-import type { LibraryVideoPageProps, OtherVideo } from '@/types/admin-videos';
+import type { LibraryVideoPageProps } from '@/types/admin-videos';
 import type { VideoText } from '@/types/console-videos';
-import { ReasonQuestion, Rounds, StaffStateBadge, fullName } from './parts';
+import {
+    OtherVideoLink,
+    ReasonQuestion,
+    Rounds,
+    StaffStateBadge,
+    StillLive,
+    fullName,
+    useSaidAfterMark,
+} from './parts';
 
 /** The server tries three times by itself (plan-WP-23 decision 7). */
 const MAX_TRIES = 3;
@@ -281,19 +289,7 @@ function Standing({ page }: { page: LibraryVideoPageProps }) {
                     <Why reason={personShown.reason} isHidden={hidesReasons} />
                 </Alert>
             )}
-            {personShown === null ||
-            personShown.stillLive.length === 0 ? null : (
-                <Alert tone="danger" title={t('admin_videos.still_live')}>
-                    <p>{t('admin_videos.still_live_text')}</p>
-                    <ul className="flex list-disc flex-col gap-1 ps-5">
-                        {personShown.stillLive.map((other) => (
-                            <li key={other.href}>
-                                <OtherVideoLink other={other} />
-                            </li>
-                        ))}
-                    </ul>
-                </Alert>
-            )}
+            <StillLive videos={personShown?.stillLive ?? []} />
             {page.sameFilm.length === 0 ? null : (
                 <Alert tone="warning" title={t('admin_videos.same_film')}>
                     <ul className="flex list-disc flex-col gap-1 ps-5">
@@ -330,19 +326,6 @@ function Standing({ page }: { page: LibraryVideoPageProps }) {
     );
 }
 
-function OtherVideoLink({ other }: { other: OtherVideo }) {
-    const { t } = useI18n();
-
-    return (
-        <Link
-            href={other.href}
-            className="inline-flex min-h-touch items-center break-words text-text-link underline underline-offset-4"
-        >
-            {other.title ?? t('admin_videos.same_film.no_title')}
-        </Link>
-    );
-}
-
 function Why({
     reason,
     isHidden,
@@ -362,6 +345,7 @@ function Why({
 function Deeds({ page }: { page: LibraryVideoPageProps }) {
     const { t } = useI18n();
     const { actions, version } = page;
+    const saidAfterMark = useSaidAfterMark();
     const isDoctors = page.publisher.kind === 'doctor';
     const { send, busy, errors, setErrors } = useVideoSend();
     const [asking, setAsking] = useState<'unpublish' | 'mark' | null>(null);
@@ -490,11 +474,9 @@ function Deeds({ page }: { page: LibraryVideoPageProps }) {
                                 method: 'post',
                                 url: actions.unpublish!,
                                 data: { reason, person_shown: isPersonShown },
-                                said: t(
-                                    isPersonShown
-                                        ? 'videos_common.person_shown_done'
-                                        : 'admin_videos.unpublished',
-                                ),
+                                said: isPersonShown
+                                    ? saidAfterMark
+                                    : t('admin_videos.unpublished'),
                             },
                             { onDone: close, onStale: close },
                         )
@@ -517,7 +499,7 @@ function Deeds({ page }: { page: LibraryVideoPageProps }) {
                                 method: 'post',
                                 url: actions.markPersonShown!,
                                 data: { reason, version },
-                                said: t('videos_common.person_shown_done'),
+                                said: saidAfterMark,
                             },
                             { onDone: close, onStale: close },
                         )

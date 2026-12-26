@@ -1,7 +1,10 @@
 // What the video pages of the staff share (plan-WP-23, 23a): the name of a doctor, the rounds of the approval, and the question
 // before staff take a video off, send it back or say that a person is shown who may not be shown (decision 31).
+import type { Page } from '@inertiajs/core';
+import { Link } from '@inertiajs/react';
 import { useId, useRef, useState } from 'react';
 import { Badge } from '@/kit/display/badge';
+import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { Checkbox } from '@/kit/forms/checkbox';
 import { FormField } from '@/kit/forms/form-field';
@@ -10,7 +13,12 @@ import { Textarea } from '@/kit/forms/textarea';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { VideoStateBadge } from '@/kit/media/video-parts';
-import type { ReviewRound, VideoPublisher } from '@/types/admin-videos';
+import type {
+    LibraryVideoPageProps,
+    OtherVideo,
+    ReviewRound,
+    VideoPublisher,
+} from '@/types/admin-videos';
 import type { VideoState } from '@/types/console-videos';
 
 export const fullName = ({
@@ -41,6 +49,52 @@ export function StaffStateBadge({
             )}
         />
     );
+}
+
+export function OtherVideoLink({ other }: { other: OtherVideo }) {
+    const { t } = useI18n();
+
+    return (
+        <Link
+            href={other.href}
+            className="inline-flex min-h-touch items-center break-words text-text-link underline underline-offset-4"
+        >
+            {other.title ?? t('admin_videos.same_film.no_title')}
+        </Link>
+    );
+}
+
+/** The other videos in which people can watch the same film: nothing takes them off by itself. */
+export function StillLive({ videos }: { videos: OtherVideo[] }) {
+    const { t } = useI18n();
+
+    return videos.length === 0 ? null : (
+        <Alert tone="danger" title={t('admin_videos.still_live')}>
+            <p>{t('admin_videos.still_live_text')}</p>
+            <ul className="flex list-disc flex-col gap-1 ps-5">
+                {videos.map((other) => (
+                    <li key={other.href}>
+                        <OtherVideoLink other={other} />
+                    </li>
+                ))}
+            </ul>
+        </Alert>
+    );
+}
+
+/** After the mark. "Nobody can play it" is true only when no other video has the film. */
+export function useSaidAfterMark(): (page: Page) => string {
+    const { t } = useI18n();
+
+    return ({ props }) => {
+        const { personShown } = props as Partial<LibraryVideoPageProps>;
+
+        return t(
+            personShown?.stillLive.length
+                ? 'admin_videos.person_shown_twin'
+                : 'videos_common.person_shown_done',
+        );
+    };
 }
 
 const REASON = { min: 5, max: 500 };
