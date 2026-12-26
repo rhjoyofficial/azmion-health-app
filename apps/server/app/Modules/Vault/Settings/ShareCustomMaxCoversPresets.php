@@ -24,7 +24,12 @@ final class ShareCustomMaxCoversPresets implements CrossSettingCheck
 
     public function problem(string $key, mixed $value, SettingScope $scope, CarbonImmutable $effectiveFrom, SettingsService $settings): ?string
     {
-        return SettingPair::problem(self::FIRST, self::SECOND, $key, $value, $effectiveFrom, $settings, $this->broken(...));
+        $problem = SettingPair::problem(self::FIRST, self::SECOND, $key, $value, $effectiveFrom, $settings, $this->broken(...));
+
+        // The words are put after the name of the setting that is saved. When that is the longest window, the choices offer too much.
+        return $problem !== null && $key === self::SECOND && is_int($value)
+            ? "cannot be {$value} hours: ".self::FIRST." {$problem}"
+            : $problem;
     }
 
     private function broken(mixed $presets, mixed $longest): ?string
