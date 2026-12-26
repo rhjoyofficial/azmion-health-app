@@ -102,13 +102,14 @@ it('keeps the file when the page was written and only the answer was lost', func
     expect(VaultItemPage::query()->sole()->id)->toBe($page->id)->and(opfLive())->toBe([$page->file_id]);
 });
 
-it('stores nothing for a page that is there already, also when the upload is closed since', function (): void {
+it('stores nothing for a page that is there already, and says "ended" for it when the upload is closed since', function (): void {
     ($this->send)();
+    ($this->send)();
+    expect(StoredFile::query()->count())->toBe(1);
     DB::table('upload_sessions')->where('id', $this->upload->id)->update(['status' => 'abandoned']);
 
-    ($this->send)();
-
-    expect(StoredFile::query()->count())->toBe(1)
+    expect(fn () => ($this->send)())->toThrow(UploadRefused::class, 'upload_closed')
+        ->and(StoredFile::query()->count())->toBe(1)
         ->and(fn () => ($this->send)(2))->toThrow(UploadRefused::class, 'upload_closed');
 });
 
