@@ -8,6 +8,7 @@ use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Accounts\Support\Scope;
+use App\Modules\Foundation\Actions\RevokeRole;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\DeletionFixtures;
 use Tests\Support\PeopleFixtures;
@@ -69,6 +70,23 @@ it('shows the link for the dependants of a manager and for the own row, and for 
         // An adult who manages no dependant reads no dependant.
         ->and(FamilyMember::query()->whereKey($this->member->id)->update(['can_manage_dependants' => false]))->toBe(1)
         ->and(wsrLink(User::query()->findOrFail($this->salma->user_id), $this->child))->toBeNull();
+});
+
+// Second walk, N5: the head of a family without the family role had the links, and the pages behind them said 404.
+it('shows no link to somebody else without the permission the pages ask for, and keeps the own ones', function (): void {
+    $own = Person::query()->where('user_id', $this->reader->id)->sole();
+    PeopleFixtures::share($this->salma, $this->reader, ['vault_all', 'profile']);
+    expect(app(RevokeRole::class)->handle($this->reader, 'FAD'))->toBe(1);
+    PeopleFixtures::web($this->reader);
+    $members = collect(PeopleFixtures::page('/app/family')[1]['groups'])->flatMap(fn (array $group): array => $group['members'])->keyBy('personId');
+
+    foreach ([$this->child, $this->salma] as $person) {
+        expect([$members[$person->id]['vaultUrl'], $members[$person->id]['url']])->toBe([null, null]);
+        PeopleFixtures::visit("/app/people/{$person->id}/vault")->assertNotFound();
+        PeopleFixtures::visit("/app/people/{$person->id}")->assertNotFound();
+    }
+    expect([$members[$own->id]['vaultUrl'], $members[$own->id]['url']])->toBe(["/app/people/{$own->id}/vault", "/app/people/{$own->id}"]);
+    PeopleFixtures::visit("/app/people/{$own->id}/vault")->assertOk();
 });
 
 it('asks the database the same number of questions for one member as for many', function (): void {
