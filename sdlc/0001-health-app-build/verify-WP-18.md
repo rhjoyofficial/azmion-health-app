@@ -47,6 +47,31 @@ The reviewer read 28af58ed again: findings 1 to 6 are closed, nothing HIGH or ME
 
 When the office makes `vault.max_open_uploads` smaller, a login above the new number goes on with one ended for one opened, so its count does not grow and falls as uploads finish or their day ends.
 
+### The fresh walk (26 Dec 2026)
+
+Somebody who had not built it walked the package with two browsers: nothing HIGH, 4 MEDIUM, 13 LOW, and one wish of the lead. All are repaired on `wp/18a-join`, each with a test that was red before.
+
+| Finding | What stands now | Test |
+|---|---|---|
+| M1, a sign-in page counted as "arrived" | the sign-in page, 401 and 419 mean "You are signed out" in every call of the vault. Sign in opens in a new tab, the pictures stay on the page, and the same press goes on. Taken over from `wp/12a-booking` | `forget-history.test.ts`, `UploadSignedOutTest`, `add-signed-out.browser.test.tsx` |
+| M2, a new paper opened in the middle of the page | it opens at the top and says once that it was added, the focus is on that word | `item.test.tsx`, `add-signed-out.browser.test.tsx` |
+| M3, no way by pressing for an adult with a family share | "Health records" at the person on the Family page and on the person's page, exactly when `PersonAccess` says `vault_all`; the vault page has the way back | `WayToSharedRecordsTest` |
+| M4, the forms had no list of what is missing | both forms use `ErrorSummary` with the focus, each line leads to its field | `add.test.tsx`, `share-new.test.tsx`, `forms-answer.browser.test.tsx` |
+| L1, a deleted paper stayed under "Hidden" | the deletion takes the line away, and lines that are left from before are not shown | `HiddenPaperDeletedTest` |
+| L2, a button on a paper that is gone ended on the 404 page | back to the records with one sentence, the same for a deleted, hidden, foreign and unknown paper. After deleting, Back asks the server. An address typed by hand keeps its 404, and so does a reader who can open the paper but may not change it | `GonePaperTest`, `VaultItemTest` |
+| L3, the words of a limit in the wrong language | Laravel ran `auth` and `throttle` before the language was set. This was so for every route of the app, not only here. The language comes first now | `LimitLanguageTest` |
+| L4, "press again" where it cannot help | only after a break, a busy server or no answer | `add.test.tsx` |
+| L5, a later end with a suspended doctor | the words say that the end given before stays, and speak of no search | `ShareExtendTest` |
+| L6, sideways scroll with large text | list and paper wrap at 360 px and 200 percent | `large-text.browser.test.tsx` |
+| L7, the papers were not named in "My data" | "health records" is in both texts | `data-rights.test.tsx` |
+| L8, the offline bar promised what the website cannot do | one new wording, in the shared kit, for all pages | `global-feedback.test.tsx` |
+| L9, "Done" before every paper of the timeline | the kit's timeline has a state `event` that says nothing | `timeline.test.tsx` |
+| L10, the focus fell away after choosing a doctor | the focus goes to the chosen doctor, the number found is said | `share-new.test.tsx` |
+| L11, no name was offered | the kind and the day, until the person writes a name (decision 17) | `add.test.tsx` |
+| L12, "From" later than "To" | it says so | `index.test.tsx` |
+| L13, settings without unit, raw keys in a refusal | MB and KB; a refusal names the setting as the page does. The rest of that sentence is still English on the Bangla page, as for every setting | `value-view.test.tsx`, `SettingRefusalNamesTest` |
+| The end of a share while the paper is open | the page closes at that moment (decision 42) | `item.test.tsx` of the console, `DoctorShareTest` |
+
 ## Step 0: baselines
 
 Paths are under `apps/server/`. "Pinned" = the test that goes red when the number changes.
