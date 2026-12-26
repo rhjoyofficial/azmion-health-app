@@ -8,6 +8,7 @@ import {
     EyeOff,
     Film,
     LoaderCircle,
+    Minus,
     Pencil,
     TriangleAlert,
     Undo2,
@@ -19,6 +20,7 @@ import { requestJson } from '@/kit/admin/request-json';
 import { Badge } from '@/kit/display/badge';
 import type { BadgeTone } from '@/kit/display/badge';
 import { Alert } from '@/kit/feedback/alert';
+import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import { cn } from '@/lib/utils';
@@ -54,14 +56,38 @@ const LOOK: Record<VideoState, [BadgeTone, LucideIcon]> = {
     unpublished: ['neutral', EyeOff],
 };
 
-export function VideoStateBadge({ state }: { state: VideoState }) {
+export function VideoStateBadge({
+    state,
+    words,
+}: {
+    state: VideoState;
+    /** Staff read a state in other words than the doctor. */
+    words?: string;
+}) {
     const { t } = useI18n();
     const [tone, icon] = LOOK[state];
 
     return (
         <Badge tone={tone} icon={icon}>
-            {t(`videos_common.state.${state}`)}
+            {words ?? t(`videos_common.state.${state}`)}
         </Badge>
+    );
+}
+
+/** How often it was watched. Before it was ever published that is no number: a mark, and words for whoever listens. */
+export function VideoViews({ views }: { views: number | null }) {
+    const { t } = useI18n();
+    const { number } = useFormat();
+
+    return views === null ? (
+        <>
+            <Icon icon={Minus} size="sm" className="inline" />
+            <span className="sr-only">
+                {t('videos_common.form.views_none')}
+            </span>
+        </>
+    ) : (
+        number(views)
     );
 }
 

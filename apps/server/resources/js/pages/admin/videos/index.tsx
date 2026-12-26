@@ -14,12 +14,12 @@ import { AdminCard, AdminPage } from '@/kit/layouts/admin-page';
 import {
     VIDEO_STATES,
     VideoFacts,
-    VideoStateBadge,
     VideoThumb,
+    VideoViews,
 } from '@/kit/media/video-parts';
 import { NewVideoSheet } from '@/kit/media/video-text-form';
 import type { LibraryRow, VideoLibraryPageProps } from '@/types/admin-videos';
-import { fullName } from './parts';
+import { StaffStateBadge, fullName } from './parts';
 
 export default function VideoLibrary({
     videos,
@@ -49,7 +49,7 @@ export default function VideoLibrary({
                         >
                             {row.title ?? (
                                 <>
-                                    {t('videos_common.state.draft')}
+                                    {t('admin_videos.state.draft')}
                                     {/* Many rows say the same: the name of the link says whose it is. */}
                                     <span className="sr-only">
                                         {row.publisher.kind === 'doctor'
@@ -99,7 +99,10 @@ export default function VideoLibrary({
             priority: 3,
             cell: (row) => (
                 <span className="flex flex-col items-start gap-1">
-                    <VideoStateBadge state={row.state} />
+                    <StaffStateBadge
+                        state={row.state}
+                        publisher={row.publisher}
+                    />
                     {row.stuck === null ? null : (
                         <Badge tone="danger" icon={TriangleAlert}>
                             {t('admin_videos.stuck', {
@@ -120,7 +123,8 @@ export default function VideoLibrary({
             header: t('admin_videos.column.views'),
             align: 'end',
             priority: 5,
-            cell: (row) => (row.views === null ? '' : format.number(row.views)),
+            cell: (row) => <VideoViews views={row.views} />,
+            isEmpty: (row) => row.views === null,
         },
         {
             key: 'created',
@@ -201,7 +205,14 @@ export default function VideoLibrary({
                         label: t('admin_videos.column.state'),
                         options: VIDEO_STATES.map((state) => ({
                             value: state,
-                            label: t(`videos_common.state.${state}`),
+                            // One choice finds the videos of doctors and of the company, so two of them need more words.
+                            label: t(
+                                state === 'draft'
+                                    ? 'admin_videos.filter.draft'
+                                    : state === 'ready'
+                                      ? 'admin_videos.filter.ready'
+                                      : `admin_videos.state.${state}`,
+                            ),
                         })),
                     },
                     {

@@ -16,6 +16,7 @@ import {
     VideoFacts,
     VideoStateBadge,
     VideoThumb,
+    VideoViews,
 } from '@/kit/media/video-parts';
 import { NewVideoSheet } from '@/kit/media/video-text-form';
 import type { MyVideoRow, MyVideosPageProps } from '@/types/console-videos';
@@ -72,7 +73,8 @@ export default function MyVideos({
             header: t('console_videos.column.views'),
             align: 'end',
             priority: 3,
-            cell: (row) => (row.views === null ? '' : format.number(row.views)),
+            cell: (row) => <VideoViews views={row.views} />,
+            isEmpty: (row) => row.views === null,
         },
         {
             key: 'changed',

@@ -9,7 +9,9 @@ import { OtherErrors } from '@/kit/forms/other-errors';
 import { Textarea } from '@/kit/forms/textarea';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
-import type { ReviewRound } from '@/types/admin-videos';
+import { VideoStateBadge } from '@/kit/media/video-parts';
+import type { ReviewRound, VideoPublisher } from '@/types/admin-videos';
+import type { VideoState } from '@/types/console-videos';
 
 export const fullName = ({
     title,
@@ -18,6 +20,28 @@ export const fullName = ({
     title: string | null;
     name: string;
 }) => (title === null ? name : `${title} ${name}`);
+
+/** Where a video stands, in the words of the staff: they send nothing, and a company video waits for its film only. */
+export function StaffStateBadge({
+    state,
+    publisher,
+}: {
+    state: VideoState;
+    publisher: VideoPublisher;
+}) {
+    const { t } = useI18n();
+
+    return (
+        <VideoStateBadge
+            state={state}
+            words={t(
+                state === 'draft' && publisher.kind === 'company'
+                    ? 'admin_videos.state.company_draft'
+                    : `admin_videos.state.${state}`,
+            )}
+        />
+    );
+}
 
 const REASON = { min: 5, max: 500 };
 /** A second press that comes this soon belongs to the question before. */

@@ -133,6 +133,7 @@
     "videos_common.form.remove_text": "The film and the text are deleted for good.",
     "videos_common.form.remove_confirm": "Delete for good",
     "videos_common.form.removed": "The video is deleted",
+    "videos_common.form.views_none": "Not published yet",
     "videos_common.form.views.one": "Watched {count} time",
     "videos_common.form.views.other": "Watched {count} times"
 }

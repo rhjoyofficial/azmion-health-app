@@ -136,9 +136,14 @@ describe.each(readers)('%s', (_reader, props) => {
             });
 
             expect(
-                screen.getByText(
-                    w(look.locale, `videos_common.state.${props.state}`),
-                ),
+                screen.getAllByText(
+                    w(
+                        look.locale,
+                        props.state === 'draft'
+                            ? 'admin_videos.state.company_draft'
+                            : `admin_videos.state.${props.state}`,
+                    ),
+                )[0],
             ).toBeInTheDocument();
             expect(container.textContent).not.toMatch(
                 /_videos\.|_common\.|null|undefined/,
@@ -168,6 +173,36 @@ describe('a video a doctor has not sent', () => {
             libraryVideoNotSent().actions.tryAgain,
             {},
         ]);
+    });
+
+    it('has that it was not sent as its heading, whatever became of the film', () => {
+        renderKit(<ShowVideo {...libraryVideoNotSent()} />);
+
+        expect(
+            screen.getByRole('heading', { name: 'Not sent by the doctor yet' }),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText('The film could not be prepared'),
+        ).toBeInTheDocument();
+    });
+
+    it('never asks the staff to watch and send it', () => {
+        renderKit(
+            <ShowVideo
+                {...libraryVideoNotSent({
+                    state: 'ready',
+                    film: film(),
+                    failedBecauseForStaff: null,
+                })}
+            />,
+        );
+
+        expect(screen.getAllByText('Not sent by the doctor yet')).toHaveLength(
+            2,
+        );
+        expect(
+            screen.queryByText(word('videos_common.state.ready')),
+        ).toBeNull();
     });
 
     it('says when it is the turn of the doctor', () => {
