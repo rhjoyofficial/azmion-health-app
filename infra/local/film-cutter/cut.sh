@@ -172,6 +172,9 @@ make_version() {
             filter+=",zscale=p=bt709:t=bt709:m=bt709:r=tv" ;;
         *) filter+=':out_range=tv' ;;
     esac
+    # What the film says about its light, and anything else beside its pictures, ends here: ffmpeg writes some of it into boxes of the
+    # result, and FilmBoxes takes no box it does not know. Not earlier: tonemap reads the brightest point from it.
+    filter+=',sidedata=mode=delete'
 
     # -crf gives the picture what it needs and -maxrate ends that: calm films, most of ours, become much smaller than they may be.
     # -threads 2 on both sides: ffmpeg sees all processors of the server and would start more processes than it may.
