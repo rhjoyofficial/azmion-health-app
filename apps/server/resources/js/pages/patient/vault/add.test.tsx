@@ -22,6 +22,12 @@ import VaultAdd from './add';
 import { PhotoRefused, preparePdf, preparePhoto } from './parts/prepare';
 import { takeAddedWord } from './parts/shared-word';
 
+// No visit runs here that could mark its answers.
+vi.mock('@/lib/who-asked', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/lib/who-asked')>()),
+    isBehindWrite: ({ headers }: { headers?: Record<string, unknown> }) =>
+        headers?.['x-dorodi-failed'] === 'GET',
+}));
 vi.mock('./parts/prepare', async (importOriginal) => ({
     ...(await importOriginal<typeof import('./parts/prepare')>()),
     preparePhoto: vi.fn(),
@@ -750,6 +756,11 @@ describe('after Confirm', () => {
             options.onNetworkError?.(new Error('offline'));
         const status = (code: number) => (options: Options) =>
             options.onHttpException?.({ status: code } as never);
+        const behind = (code: number) => (options: Options) =>
+            options.onHttpException?.({
+                status: code,
+                headers: { 'x-dorodi-failed': 'GET' },
+            } as never);
         const landsOn = (component: string) => (options: Options) =>
             options.onSuccess?.({ component } as never);
 
@@ -790,6 +801,8 @@ describe('after Confirm', () => {
         it.each([
             ['a dead line', offline],
             ['a fault of the server', status(500)],
+            ['a refusal of the page behind the save', behind(404)],
+            ['a limit on the page behind the save', behind(429)],
         ])(
             'locks the form, and sends the very same again: %s',
             async (_name, how) => {
