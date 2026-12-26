@@ -19,6 +19,7 @@ import { formatDate } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import { VaultFrame } from '@/kit/vault/vault-frame';
+import { useNextPage } from '@/lib/next-page';
 import type {
     EndedShareRow,
     LiveSharePaper,
@@ -75,7 +76,7 @@ function ExtendForm({
 }) {
     const { t } = useI18n();
     const moment = useMoment();
-    const run = usePlainRun();
+    const run = usePlainRun(useNextPage());
     const problemOf = useEndProblem();
     const [end, setEnd] = useState(noEnd);
     const [error, setError] = useState<string>();
@@ -284,7 +285,7 @@ const ENDED_DAYS = 30;
 
 export default function VaultShares(props: VaultSharesPageProps) {
     const { t } = useI18n();
-    const run = usePlainRun();
+    const run = usePlainRun(useNextPage());
     const [stopping, setStopping] = useState<string | null>(null);
     const [done, setDone] = useState<'shared' | 'stopped' | 'extended' | null>(
         null,

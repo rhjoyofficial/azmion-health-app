@@ -5,6 +5,7 @@
 import { router } from '@inertiajs/react';
 import type { Page } from '@inertiajs/core';
 import { useEffect, useRef, useState } from 'react';
+import { useOtherPageAtTop } from '@/lib/open-at-top';
 import { countFromNow } from '@/lib/time-gone';
 import type { VaultItemPageProps } from '@/types/vault-pages';
 
@@ -24,6 +25,7 @@ export function useFreshLinks(
     /** The server says no to a reader who had the page open: hidden, deleted, or the right has ended. */
     onGone: () => void,
 ) {
+    const openAtTop = useOtherPageAtTop();
     const age = useRef<() => number>(() => 0);
     const [busy, setBusy] = useState(false);
     const [failed, setFailed] = useState(false);
@@ -46,7 +48,10 @@ export function useFreshLinks(
                 setBusy(false);
                 ended?.();
             },
-            onSuccess: (page) => then?.(page),
+            onSuccess: (page) => {
+                openAtTop(page);
+                then?.(page);
+            },
             onHttpException: ({ status }) => {
                 if (status === 403 || status === 404) {
                     onGone();

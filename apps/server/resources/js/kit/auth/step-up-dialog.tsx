@@ -50,6 +50,9 @@ export type RunOptions = {
     preserveState?: VisitOptions['preserveState'];
 };
 
+/** Adds the place of the answer to a send (lib/next-page.ts); left out = the page keeps its scroll place whatever comes. */
+export type PlaceOfAnswer = (options: VisitOptions) => VisitOptions;
+
 /** Sends an action now (or again after a step-up). */
 export type RunAction = (action: PendingAction, options?: RunOptions) => void;
 
@@ -92,6 +95,7 @@ export function StepUpDialog({
     stepUpUrl,
     stepUpMinutes,
     onConfirmed,
+    place = (options) => options,
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
@@ -100,6 +104,7 @@ export function StepUpDialog({
     stepUpMinutes: number;
     /** Called after the server accepted the second step. */
     onConfirmed: () => void;
+    place?: PlaceOfAnswer;
 }) {
     const { t } = useI18n();
     const [value, setValue] = useState('');
@@ -143,7 +148,7 @@ export function StepUpDialog({
         };
 
         setError(undefined);
-        router.post(stepUpUrl, { [field]: typed } as RequestPayload, {
+        const visit: VisitOptions = {
             preserveScroll: true,
             preserveState: true,
             onStart: () => setBusy(true),
@@ -170,7 +175,12 @@ export function StepUpDialog({
                         t('auth.problem.generic'),
                 );
             },
-        });
+        };
+        router.post(
+            stepUpUrl,
+            { [field]: typed } as RequestPayload,
+            place(visit),
+        );
     };
 
     return (
@@ -213,33 +223,39 @@ export function useStepUp({
     stepUpUrl,
     method,
     stepUpMinutes,
+    place,
 }: {
     stepUpUrl: string;
     method: SecondStepMethod;
     stepUpMinutes: number;
+    place?: PlaceOfAnswer;
 }) {
     const [pending, setPending] = useState<{
         action: PendingAction;
         options: RunOptions;
     } | null>(null);
 
-    const run: RunAction = useCallback((action, options = {}) => {
-        sendAction(action, {
-            onSuccess: (page: Page) => {
-                if (needsStepUp(page)) {
-                    setPending({ action, options });
-                    options.onDeferred?.();
+    const run: RunAction = useCallback(
+        (action, options = {}) => {
+            const visit: VisitOptions = {
+                onSuccess: (page: Page) => {
+                    if (needsStepUp(page)) {
+                        setPending({ action, options });
+                        options.onDeferred?.();
 
-                    return;
-                }
+                        return;
+                    }
 
-                options.onSuccess?.(page);
-            },
-            onError: (errors: Errors) => options.onError?.(errors),
-            onFinish: () => options.onFinish?.(),
-            ...keepingState(options),
-        });
-    }, []);
+                    options.onSuccess?.(page);
+                },
+                onError: (errors: Errors) => options.onError?.(errors),
+                onFinish: () => options.onFinish?.(),
+                ...keepingState(options),
+            };
+            sendAction(action, place ? place(visit) : visit);
+        },
+        [place],
+    );
 
     const dialog = (
         <StepUpDialog
@@ -252,6 +268,7 @@ export function useStepUp({
             method={method}
             stepUpUrl={stepUpUrl}
             stepUpMinutes={stepUpMinutes}
+            place={place}
             onConfirmed={() => {
                 const waiting = pending;
                 setPending(null);

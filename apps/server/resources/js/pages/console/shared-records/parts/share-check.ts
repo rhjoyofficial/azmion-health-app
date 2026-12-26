@@ -6,6 +6,7 @@
 // paper left open never keeps somebody signed in (IdleTimeout).
 import { router } from '@inertiajs/react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useOtherPageAtTop } from '@/lib/open-at-top';
 import { countFromNow } from '@/lib/time-gone';
 
 const POLL = 'X-Dorodi-Poll';
@@ -20,6 +21,7 @@ export type Refusal = 'ended' | 'forbidden';
 
 /** One question at a time: the page asks for one of its own props again. */
 export function useShareCheck() {
+    const openAtTop = useOtherPageAtTop();
     const asking = useRef(false);
     const [busy, setBusy] = useState(false);
     const [failed, setFailed] = useState(false);
@@ -39,7 +41,10 @@ export function useShareCheck() {
         router.reload({
             only: [prop],
             headers: { [POLL]: '1' },
-            onSuccess: () => setFailed(false),
+            onSuccess: (page) => {
+                setFailed(false);
+                openAtTop(page);
+            },
             onHttpException: ({ status }) => {
                 if (status === 404 || status === 403) {
                     setRefusal(status === 404 ? 'ended' : 'forbidden');

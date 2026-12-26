@@ -18,7 +18,7 @@ import type { ReactNode, RefObject } from 'react';
 import { ProblemAlert, problemOf, usePageErrors } from '@/kit/auth/code-step';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { sendAction, useStepUp } from '@/kit/auth/step-up-dialog';
-import type { RunAction } from '@/kit/auth/step-up-dialog';
+import type { PlaceOfAnswer, RunAction } from '@/kit/auth/step-up-dialog';
 import { Alert } from '@/kit/feedback/alert';
 import { FailedNote } from '@/kit/feedback/failed';
 import type { FailedWrite } from '@/kit/feedback/failed';
@@ -88,27 +88,32 @@ function honest(run: RunAction): RunAction {
  * and, when the server asks for a fresh second step, opens the dialog and sends the same write
  * again. Render `dialog` once, through AccountPage's `dialog`.
  */
-export function useAccountRun(stepUp: AccountStepUp) {
+export function useAccountRun(stepUp: AccountStepUp, place?: PlaceOfAnswer) {
     const { run, dialog, open } = useStepUp({
         stepUpUrl: stepUp.url,
         method: stepUp.method,
         stepUpMinutes: stepUp.minutes,
+        place,
     });
 
     return { run: useMemo(() => honest(run), [run]), dialog, open };
 }
 
-const plainRun: RunAction = honest((action, options = {}) =>
-    sendAction(action, {
-        onSuccess: (page: Page) => options.onSuccess?.(page),
-        onError: (errors: Errors) => options.onError?.(errors),
-        onFinish: () => options.onFinish?.(),
-    }),
-);
+const plainRun = (place: PlaceOfAnswer = (options) => options): RunAction =>
+    honest((action, options = {}) =>
+        sendAction(
+            action,
+            place({
+                onSuccess: (page: Page) => options.onSuccess?.(page),
+                onError: (errors: Errors) => options.onError?.(errors),
+                onFinish: () => options.onFinish?.(),
+            }),
+        ),
+    );
 
 /** `run(action)` for a page with no step-up action: the write goes out as it is. */
-export function usePlainRun(): RunAction {
-    return plainRun;
+export function usePlainRun(place?: PlaceOfAnswer): RunAction {
+    return useMemo(() => plainRun(place), [place]);
 }
 
 /**

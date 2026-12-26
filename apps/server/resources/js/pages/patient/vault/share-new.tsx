@@ -20,6 +20,7 @@ import { ErrorSummary } from '@/kit/forms/error-summary';
 import { FieldError } from '@/kit/forms/form-field';
 import { useI18n } from '@/kit/i18n/i18n';
 import { VaultFrame } from '@/kit/vault/vault-frame';
+import { useNextPage } from '@/lib/next-page';
 import type {
     ShareableDoctorRow,
     ShareableItemRow,
@@ -47,7 +48,7 @@ type Problems = { papers?: string; doctor?: string; end?: string };
 export default function VaultShareNew(props: VaultShareNewPageProps) {
     const { t } = useI18n();
     const { chosen, maxItems } = props;
-    const run = usePlainRun();
+    const run = usePlainRun(useNextPage());
     const errors = usePageErrors();
     const paperLine = usePaperLine();
     const moment = useMoment();

@@ -19,6 +19,7 @@ import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { Sheet } from '@/kit/feedback/sheet';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
+import { useNextPage } from '@/lib/next-page';
 import type {
     ItemChange,
     UploadKind,
@@ -57,6 +58,7 @@ function ChangeForm({
     const [errors, setErrors] = useState<PaperErrors>({});
     const [busy, setBusy] = useState(false);
 
+    const nextPage = useNextPage();
     const save = () => {
         const problems = paperProblems(values, t);
         setErrors(problems);
@@ -65,25 +67,27 @@ function ChangeForm({
             return;
         }
 
-        router.visit(change.updateUrl, {
-            method: 'patch',
-            data: { ...paperBody(values), version },
-            preserveScroll: true,
-            preserveState: keepUnlessStale,
-            onStart: () => setBusy(true),
-            onFinish: () => setBusy(false),
-            onSuccess: (_page: Page) => onDone(),
-            onError: unlessExpired((answer) => {
-                const { title, kind, occurred_on } = answer as PaperErrors;
+        router.visit(
+            change.updateUrl,
+            nextPage({
+                method: 'patch',
+                data: { ...paperBody(values), version },
+                preserveState: keepUnlessStale,
+                onStart: () => setBusy(true),
+                onFinish: () => setBusy(false),
+                onSuccess: (_page: Page) => onDone(),
+                onError: unlessExpired((answer) => {
+                    const { title, kind, occurred_on } = answer as PaperErrors;
 
-                if (title || kind || occurred_on) {
-                    setErrors({ title, kind, occurred_on });
-                } else {
-                    // The words of a refusal stand at the top of the page.
-                    onRefused();
-                }
+                    if (title || kind || occurred_on) {
+                        setErrors({ title, kind, occurred_on });
+                    } else {
+                        // The words of a refusal stand at the top of the page.
+                        onRefused();
+                    }
+                }),
             }),
-        });
+        );
     };
 
     return (
@@ -115,7 +119,7 @@ export function OwnSideActions({
     own: VaultItemOwnSide;
 }) {
     const { t } = useI18n();
-    const { run, dialog } = useAccountRun(own.stepUp);
+    const { run, dialog } = useAccountRun(own.stepUp, useNextPage());
     const { busy, send } = useBusy(run);
     const [editing, setEditing] = useState(false);
     const [saved, setSaved] = useState(false);

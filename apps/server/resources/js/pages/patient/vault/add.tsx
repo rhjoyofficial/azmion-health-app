@@ -23,6 +23,7 @@ import { formatBytes } from '@/kit/forms/parse';
 import { useI18n } from '@/kit/i18n/i18n';
 import { SignedOutNote, stayAtSignIn } from '@/kit/vault/signed-out';
 import { VaultFrame } from '@/kit/vault/vault-frame';
+import { useNextPage } from '@/lib/next-page';
 import { PdfPagesRefused } from '@/lib/pdf-pages';
 import {
     OriginalNotArrived,
@@ -168,6 +169,7 @@ export default function VaultAdd({
     const [originalLost, setOriginalLost] = useState(false);
     /** The login ended on the way: the page and its pictures stay until the person has signed in beside it. */
     const [signedOut, setSignedOut] = useState(false);
+    const nextPage = useNextPage();
     const running = useRef<AbortController | null>(null);
     const heading = useRef<HTMLHeadingElement>(null);
     const problemPlace = useIntoView(problem);
@@ -362,10 +364,9 @@ export default function VaultAdd({
         router.post(
             saveUrl,
             { upload_id: one.uploadId, ...paperBody(one.values) },
-            {
+            // The new paper opens at its top; a refused field comes back to where the person is.
+            nextPage({
                 ...stay.options,
-                // The new paper opens at its top; a refused field comes back to where the person is.
-                preserveScroll: 'errors',
                 // Any other page says nothing about the paper.
                 onSuccess: ({ component }) => {
                     if (component === 'patient/vault/item') {
@@ -416,7 +417,7 @@ export default function VaultAdd({
                     setHeld(saves.get(saveUrl) ?? null);
                     setWork(null);
                 },
-            },
+            }),
         );
     };
 
