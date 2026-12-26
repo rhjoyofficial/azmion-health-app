@@ -8,7 +8,7 @@
 // 4. `complete`. A piece the server misses then is sent once more.
 //
 // The name of the file goes nowhere: it can name a person or an illness.
-import { requestJson, xsrfToken } from '@/kit/admin/request-json';
+import { noteStatus, requestJson, xsrfToken } from '@/kit/admin/request-json';
 import type { JsonResult } from '@/kit/admin/request-json';
 import { SIGNED_OUT_EVENT, workWithoutVisit } from '@/lib/page-activity';
 import type { FilmUploadState, FilmUploadUrls } from '@/types/console-videos';
@@ -429,8 +429,8 @@ async function call<T>(
         });
         signal.throwIfAborted();
 
-        // The idle end answers with a redirect to the sign-in page, which the browser follows by itself.
-        if (result.ok && result.status !== 204 && result.data === null) {
+        // A page instead of an answer of ours: nobody is signed in here any more.
+        if (!result.ok && result.status >= 200 && result.status < 300) {
             throw new FilmStopped('signed_out', null, true);
         }
 
@@ -514,9 +514,14 @@ function pieceAnswer(request: XMLHttpRequest, url: string): Answer {
         request.responseURL !== '' &&
         request.responseURL !== asked;
     const seconds = Number(request.getResponseHeader('Retry-After') ?? '');
+    const status = isLedAway ? 401 : request.status;
+
+    if (status !== 0) {
+        noteStatus(status);
+    }
 
     return {
-        status: isLedAway ? 401 : request.status,
+        status,
         code: typeof problem.code === 'string' ? problem.code : null,
         words: typeof problem.detail === 'string' ? problem.detail : null,
         retryAfter: seconds > 0 ? seconds : null,

@@ -18,6 +18,7 @@ import { FilterChip } from '@/kit/forms/filter-chip';
 import { useLowData } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
+import { noteAnswer } from '@/lib/forget-history';
 import { cn } from '@/lib/utils';
 import { CoverTile, LengthBadge } from './cover';
 import { megabytes } from './media-text';
@@ -246,11 +247,14 @@ export function VideoPlayer({
             headers: { Range: 'bytes=0-1' },
             cache: 'no-store',
         }).then(
-            (response) =>
-                new PlayRefused(
+            (response) => {
+                noteAnswer(response);
+
+                return new PlayRefused(
                     response.status,
                     response.headers.get('Retry-After'),
-                ),
+                );
+            },
             () => new PlayRefused(0),
         );
         if (mine === turn.current) {
