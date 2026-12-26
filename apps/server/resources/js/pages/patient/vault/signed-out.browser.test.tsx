@@ -1,0 +1,242 @@
+// The login is over and the answer to a press is the sign-in page (second walk of 26 Dec, N2): it opened as far down as the page
+// before it, on a phone only its footer was seen. With the REAL client of Inertia, because it is the client that moves the page.
+import { createInertiaApp, router } from '@inertiajs/react';
+import { screen, within } from '@testing-library/react';
+import { afterAll, beforeAll, expect, it, vi } from 'vite-plus/test';
+import { page as browser, userEvent } from 'vite-plus/test/browser/context';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { w } from '@/kit/test/lang-words';
+import { playServer } from '@/kit/test/played-server';
+import type { PlayedAnswer } from '@/kit/test/played-server';
+import { siteProps } from '@/kit/test/site-props';
+import { vaultPageStates } from '@/kit/test/vault-pages';
+import { KitRoot, preloadMessages } from '@/kit/theme/kit-root';
+import SharedItem from '@/pages/console/shared-records/item';
+import VaultItem from './item';
+import VaultShares from './shares';
+import VaultShareNew from './share-new';
+
+vi.unmock('@inertiajs/react');
+
+const SIGN_IN = 'Sign in to Dorodi';
+const pages: Record<string, unknown> = {
+    'patient/vault/item': VaultItem,
+    'patient/vault/share-new': VaultShareNew,
+    'patient/vault/shares': VaultShares,
+    'console/shared-records/item': SharedItem,
+    // As tall as the real one with its footer.
+    'patient/auth/sign-in': () => (
+        <main style={{ minHeight: 3000 }}>
+            <h1>{SIGN_IN}</h1>
+        </main>
+    ),
+    start: () => <main>Start</main>,
+};
+const startUrl = window.location.href;
+const shared = {
+    ...siteProps('en'),
+    auth: { user: { id: 'u1', name: 'Rahima Begum' }, permissions: [] },
+    pickedPerson: null,
+    sidebar: 'expanded',
+    sampleMode: false,
+    sessionTimeout: null,
+    errors: {},
+};
+const pageOf = (component: string, url: string, props: object = {}) =>
+    ({
+        component,
+        url,
+        props: { ...shared, ...props },
+        version: null,
+        flash: {},
+    }) as never;
+let next: PlayedAnswer = {};
+
+const button = (key: string) =>
+    screen.getByRole('button', { name: w('en', key) });
+const inDialog = async (role: 'alertdialog' | 'dialog', key: string) =>
+    userEvent.click(
+        within(await screen.findByRole(role)).getByRole('button', {
+            name: w('en', key),
+        }),
+    );
+
+async function open(component: string, url: string, props: object) {
+    next = { page: pageOf(component, url, props) };
+    router.visit(url);
+    await expect.poll(() => window.location.pathname).toBe(url);
+    // The page is longer than the window whatever its pictures do: a press happens far down.
+    document.getElementById('app')!.style.paddingTop = '900px';
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    expect(window.scrollY).toBeGreaterThan(300);
+}
+
+/** The login ends now: every later answer is the sign-in page. Before that a reload of the page itself gets its own page. */
+function loginEnds() {
+    next = { page: pageOf('patient/auth/sign-in', '/app/sign-in') };
+}
+
+async function expectSignInAtItsTop(withFocus: boolean) {
+    const heading = await screen.findByRole('heading', { name: SIGN_IN });
+    await expect.poll(() => window.scrollY).toBe(0);
+
+    if (withFocus) {
+        await expect.poll(() => document.activeElement).toBe(heading);
+    }
+}
+
+const item = vaultPageStates['patient/vault/item'].full.props;
+const share = vaultPageStates['patient/vault/share-new'].full.props;
+const shares = vaultPageStates['patient/vault/shares'].full.props;
+const openItem = () =>
+    open('patient/vault/item', '/app/people/p1/vault/items/i1', item);
+
+beforeAll(async () => {
+    await preloadMessages('en', 'patient');
+    await preloadMessages('en', 'console');
+    window.history.replaceState(null, '', '/start');
+    playServer(() => next);
+    const mount = document.createElement('div');
+    mount.id = 'app';
+    document.body.append(mount);
+    await createInertiaApp({
+        page: pageOf('start', '/start'),
+        resolve: (name) => pages[name] as never,
+        layout: () => KitRoot,
+        progress: false,
+        withApp: (app) => (
+            <TooltipProvider delayDuration={0}>{app}</TooltipProvider>
+        ),
+    });
+});
+
+afterAll(() => {
+    vi.unstubAllGlobals();
+    window.history.replaceState(null, '', startUrl);
+});
+
+/** What was pressed, and whether the focus goes to the new heading: a page that only asks for its own props keeps to the place. */
+const presses: [string, () => Promise<unknown>, boolean?][] = [
+    [
+        'hide',
+        async () => {
+            await openItem();
+            await userEvent.click(button('vault_pages.action.hide'));
+            loginEnds();
+            await inDialog('alertdialog', 'vault_pages.hide.confirm');
+        },
+    ],
+    [
+        'save a change',
+        async () => {
+            await openItem();
+            await userEvent.click(button('vault_pages.action.edit'));
+            loginEnds();
+            await inDialog('dialog', 'vault_pages.edit.save');
+        },
+    ],
+    [
+        'delete',
+        async () => {
+            await openItem();
+            await userEvent.click(button('vault_pages.action.delete'));
+            loginEnds();
+            await inDialog('alertdialog', 'vault_pages.delete.confirm');
+        },
+    ],
+    [
+        'share',
+        async () => {
+            await open(
+                'patient/vault/share-new',
+                '/app/people/p1/vault/shares/new',
+                share,
+            );
+            window.fetch = (async () =>
+                Response.json({
+                    data: [
+                        {
+                            id: 'd1',
+                            name: 'Dr. Salma Karim',
+                            bmdcNumber: 'A-12345',
+                            specialities: [],
+                        },
+                    ],
+                })) as typeof fetch;
+            await userEvent.type(screen.getByRole('searchbox'), 'Salma');
+            await userEvent.click(
+                await screen.findByRole('button', { name: /Salma/ }),
+            );
+            await userEvent.click(screen.getAllByRole('radio')[0]);
+            await userEvent.click(button('vault_pages.share.next'));
+            loginEnds();
+            await inDialog('alertdialog', 'vault_pages.share.confirm');
+        },
+    ],
+    [
+        'stop a share',
+        async () => {
+            await open(
+                'patient/vault/shares',
+                '/app/people/p1/vault/shares',
+                shares,
+            );
+            loginEnds();
+            await userEvent.click(
+                screen.getAllByRole('button', {
+                    name: new RegExp(w('en', 'vault_pages.shares.stop')),
+                })[0],
+            );
+        },
+    ],
+    [
+        'turn a page whose links are old',
+        async () => {
+            await open(
+                'patient/vault/item',
+                '/app/people/p1/vault/items/i1',
+                // One minute before their end the links are not used: these are old at once.
+                { ...item, linkMinutes: 1 },
+            );
+            loginEnds();
+            await userEvent.click(button('vault_pages.viewer.next'));
+        },
+        false,
+    ],
+    [
+        'the question of the open page of a doctor',
+        async () => {
+            const { props } =
+                vaultPageStates['console/shared-records/item'].full;
+            await open(
+                'console/shared-records/item',
+                '/console/shared-records/p1/items/i1',
+                { ...props, secondsLeft: 1 },
+            );
+            loginEnds();
+        },
+        false,
+    ],
+];
+
+it.each(
+    [360, 1280].flatMap((width) =>
+        presses.map(
+            ([name, press, withFocus = true]) =>
+                [width, name, press, withFocus] as const,
+        ),
+    ),
+)(
+    '%i px: the sign-in page opens at its top after: %s',
+    async (width, _name, press, withFocus) => {
+        await browser.viewport(width, 740);
+        const realFetch = window.fetch;
+
+        try {
+            await press();
+            await expectSignInAtItsTop(withFocus);
+        } finally {
+            window.fetch = realFetch;
+        }
+    },
+);
