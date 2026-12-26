@@ -203,6 +203,20 @@ describe('the film', () => {
         expect(reload).toHaveBeenCalledTimes(1);
     });
 
+    it('is on its way: the top of the page asks for no film meanwhile', () => {
+        renderKit(<EditVideo {...pages.draft} />);
+        const next = (key: string) =>
+            screen.queryByText(word(`console_videos.next.${key}`));
+        expect(next('draft')).toBeInTheDocument();
+
+        act(() => field.props!.onSending!(true));
+        expect(next('sending')).toBeInTheDocument();
+        expect(next('draft')).toBeNull();
+
+        act(() => field.props!.onSending!(false));
+        expect(next('draft')).toBeInTheDocument();
+    });
+
     it('waits with its place, and says that the page may be closed', async () => {
         renderKit(<EditVideo {...pages.processing} />);
 
@@ -751,12 +765,19 @@ describe('the public website', () => {
         expect(sent).toEqual([['PUT', none.website, { allowed: false }]]);
     });
 
-    it('says that subtitles are missing', () => {
-        renderKit(<EditVideo {...pages.ready} />);
+    it('says that subtitles are missing as soon as the answer is yes, not before', async () => {
+        renderKit(
+            <EditVideo
+                {...pages.ready}
+                website={{ ...pages.ready.website, isAllowed: false }}
+            />,
+        );
+        const missing = () =>
+            screen.queryByText(word('console_videos.website_captions'));
+        expect(missing()).toBeNull();
 
-        expect(
-            screen.getByText(word('console_videos.website_captions')),
-        ).toBeInTheDocument();
+        await userEvent.click(box());
+        expect(missing()).toBeInTheDocument();
     });
 });
 

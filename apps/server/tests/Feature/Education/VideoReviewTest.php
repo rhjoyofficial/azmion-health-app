@@ -295,3 +295,12 @@ it('keeps the reason why staff took a video off until it is sent again, and says
     VideoFixtures::send('POST', "{$url}/submit", VideoVisits::promises($video->refresh()))->assertStatus(303);
     expect(VideoVisits::open($url, 'console/videos/edit')['takenOff'])->toBeNull();
 })->with(['staff' => [true], 'the doctor' => [false]]);
+
+it('does not warn of another video when it is this very one that was sent back or taken off', function (): void {
+    $known = fn (HealthVideo $video): bool => VideoVisits::open("/admin/videos/review?video={$video->id}", 'admin/videos/review')['open']['isKnownFilm'];
+    VideoFixtures::review($this->video, 'sent_back');
+    expect($known($this->video))->toBeFalse();
+
+    $twin = VideoFixtures::video($this->doctor, 'in_review', ['source_file_id' => $this->video->source_file_id]);
+    expect($known($twin))->toBeTrue();
+});

@@ -140,6 +140,13 @@ it('opens an unsent video for nobody, also after it was sent and taken back', fu
     VideoFixtures::send('POST', "/admin/videos/{$video->id}/play")->assertNotFound();
 })->with(['ML', 'ADM']);
 
+it('names the topic of a video that is only read, as far as it is open', function (): void {
+    VideoFixtures::onAdmin('ML');
+    $topics = fn (HealthVideo $video): array => array_column(libraryPage($video)['topics'], 'id');
+    [$sent, $unsent, $company] = [VideoFixtures::video($this->doctor, 'published'), VideoFixtures::video($this->doctor, 'ready'), VideoFixtures::company('published')];
+    expect($topics($sent))->toBe([$sent->topic_id])->and($topics($unsent))->toBe([])->and($topics($company))->toBe([$company->topic_id]);
+});
+
 it('gives a content editor of a doctor video what patients see, and no way in', function (): void {
     $video = VideoFixtures::video($this->doctor, 'rejected');
     VideoFixtures::review($video, 'sent_back');

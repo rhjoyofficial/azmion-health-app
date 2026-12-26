@@ -100,6 +100,19 @@ describe('FilmUpload', () => {
         await expectNoAxeViolations(container);
     });
 
+    it('tells the page while a film is on its way', async () => {
+        const onSending = vi.fn();
+        server.next('PUT 2', 'silent');
+        const { choose } = show({ onSending });
+        choose(filmFile('a', 2500));
+        await waitFor(() => expect(server.calls).toContain('PUT 2'));
+        expect(onSending).toHaveBeenLastCalledWith(true);
+        await userEvent.click(
+            screen.getByRole('button', { name: w('en', 'forms.file.cancel') }),
+        );
+        expect(onSending).toHaveBeenLastCalledWith(false);
+    });
+
     it('asks for the same film again after a break, with what is there', () => {
         const { container } = show({ film: begun });
         expect(
