@@ -17,6 +17,7 @@ import { FilterChip } from '@/kit/forms/filter-chip';
 import { FormField } from '@/kit/forms/form-field';
 import { TextInput } from '@/kit/forms/text-input';
 import { useI18n } from '@/kit/i18n/i18n';
+import { useChoice } from '@/lib/choice';
 import { useNextPage } from '@/lib/next-page';
 import type { BookableDoctor, BookingDoctorsPage } from '@/types/booking-pages';
 
@@ -68,6 +69,8 @@ export default function BookingDoctors({
         },
         'booking-doctors',
     );
+    const { search, speciality } = asked;
+    const { choice, ask } = useChoice({ search, speciality });
     const filtered = asked.search !== '' || asked.speciality !== null;
 
     const load = (
@@ -75,44 +78,53 @@ export default function BookingDoctors({
         change: Partial<Pick<Asked, 'word' | 'search' | 'speciality'>>,
         more: boolean,
     ) => {
-        const wanted = { ...asked, ...change };
+        const wanted = {
+            search: change.search ?? choice.search,
+            speciality:
+                change.speciality === undefined
+                    ? choice.speciality
+                    : change.speciality,
+        };
 
         router.get(
             url,
             {},
             nextPage(
-                visit.options({
-                    only: ['doctors'],
-                    headers: headersOf(wanted.search, wanted.speciality),
-                    // The cursor stays out of the address bar as well.
-                    preserveUrl: true,
-                    preserveState: true,
-                    onSuccess: (page) => {
-                        const list = (
-                            page.props as unknown as BookingDoctorsPage
-                        ).doctors;
+                visit.options(
+                    ask(wanted, {
+                        only: ['doctors'],
+                        headers: headersOf(wanted.search, wanted.speciality),
+                        // The cursor stays out of the address bar as well.
+                        preserveUrl: true,
+                        preserveState: true,
+                        onSuccess: (page) => {
+                            const list = (
+                                page.props as unknown as BookingDoctorsPage
+                            ).doctors;
 
-                        setAsked((before) => ({
-                            ...before,
-                            ...change,
-                            rows: more
-                                ? [
-                                      ...before.rows,
-                                      // A doctor whose free time moved meanwhile may come twice.
-                                      ...list.data.filter(
-                                          (row) =>
-                                              !before.rows.some(
-                                                  (old) =>
-                                                      old.doctor.id ===
-                                                      row.doctor.id,
-                                              ),
-                                      ),
-                                  ]
-                                : list.data,
-                            next: list.links.next,
-                        }));
-                    },
-                }),
+                            setAsked((before) => ({
+                                ...before,
+                                ...change,
+                                ...wanted,
+                                rows: more
+                                    ? [
+                                          ...before.rows,
+                                          // A doctor whose free time moved meanwhile may come twice.
+                                          ...list.data.filter(
+                                              (row) =>
+                                                  !before.rows.some(
+                                                      (old) =>
+                                                          old.doctor.id ===
+                                                          row.doctor.id,
+                                                  ),
+                                          ),
+                                      ]
+                                    : list.data,
+                                next: list.links.next,
+                            }));
+                        },
+                    }),
+                ),
             ),
         );
     };
@@ -206,7 +218,7 @@ export default function BookingDoctors({
                         >
                             <FilterChip
                                 className="min-h-touch"
-                                selected={asked.speciality === null}
+                                selected={choice.speciality === null}
                                 onSelectedChange={() =>
                                     load(here(), { speciality: null }, false)
                                 }
@@ -217,7 +229,7 @@ export default function BookingDoctors({
                                 <FilterChip
                                     key={one.slug}
                                     className="min-h-touch max-w-full text-left"
-                                    selected={asked.speciality === one.slug}
+                                    selected={choice.speciality === one.slug}
                                     onSelectedChange={(on) =>
                                         load(
                                             here(),

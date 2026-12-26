@@ -16,6 +16,7 @@ import { DateInput } from '@/kit/forms/date-input';
 import { FormField } from '@/kit/forms/form-field';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
+import { useChoice } from '@/lib/choice';
 import { useNextPage } from '@/lib/next-page';
 import type {
     ConsoleBookingRow,
@@ -58,8 +59,13 @@ function DayOfPatients({ day, bookings }: ConsoleBookingsPage) {
     const nextPage = useNextPage();
     const [today] = useState(() => dhakaDay(new Date().toISOString()));
     const list = useCursorList('bookings', bookings, ALLOWED);
+    const { choice, isAsking, ask } = useChoice(day);
     const go = (next: string) =>
-        router.get(LIST, { day: next }, nextPage({ preserveState: true }));
+        router.get(
+            LIST,
+            { day: next },
+            nextPage(ask(next, { preserveState: true })),
+        );
 
     return (
         <div className="mx-auto flex w-full max-w-[900px] flex-col gap-6">
@@ -71,11 +77,11 @@ function DayOfPatients({ day, bookings }: ConsoleBookingsPage) {
                     {(control) => (
                         <DateInput
                             {...control}
-                            key={day}
-                            defaultValue={day}
+                            key={choice}
+                            defaultValue={choice}
                             today={today}
                             onValueChange={({ value }) => {
-                                if (value !== null && value !== day) {
+                                if (value !== null && value !== choice) {
                                     go(value);
                                 }
                             }}
@@ -85,13 +91,13 @@ function DayOfPatients({ day, bookings }: ConsoleBookingsPage) {
                 <div className="flex flex-wrap gap-2">
                     <Button
                         variant="secondary"
-                        onClick={() => go(addDays(day, -1))}
+                        onClick={() => go(addDays(choice, -1))}
                     >
                         {t('booking_office.filter.previous')}
                     </Button>
                     <Button
                         variant="secondary"
-                        onClick={() => go(addDays(day, 1))}
+                        onClick={() => go(addDays(choice, 1))}
                     >
                         {t('booking_office.filter.next')}
                     </Button>
@@ -127,7 +133,7 @@ function DayOfPatients({ day, bookings }: ConsoleBookingsPage) {
                 {list.hasMore ? (
                     <LoadMore
                         onClick={list.loadMore}
-                        loading={list.loadingMore}
+                        loading={list.loadingMore || isAsking}
                         failed={list.moreFailed}
                     />
                 ) : null}

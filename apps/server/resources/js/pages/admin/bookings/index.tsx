@@ -19,6 +19,7 @@ import { TextInput } from '@/kit/forms/text-input';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard, AdminPage } from '@/kit/layouts/admin-page';
+import { useChoice } from '@/lib/choice';
 import { useNextPage } from '@/lib/next-page';
 import { cn } from '@/lib/utils';
 import type {
@@ -72,6 +73,7 @@ export default function OfficeBookings({ bookings }: OfficeBookingsPage) {
     const heading = useRef<HTMLHeadingElement>(null);
     useDeadLineToast();
     const { filters } = parseListState(url);
+    const { choice, isAsking, ask } = useChoice(filters);
     const isCalls = searched === null && filters.doctor_out === '1';
     const headers = searchHeaders(searched);
     const list = useOfficeList(bookings, headers);
@@ -81,10 +83,12 @@ export default function OfficeBookings({ bookings }: OfficeBookingsPage) {
         router.get(
             LIST,
             toQuery({ path: LIST, filters: next, rest: {} }, ALLOWED),
-            nextPage({
-                preserveState: true,
-                onSuccess: () => setSearched(null),
-            }),
+            nextPage(
+                ask(next, {
+                    preserveState: true,
+                    onSuccess: () => setSearched(null),
+                }),
+            ),
         );
     const search = (word: string) =>
         router.get(
@@ -119,7 +123,7 @@ export default function OfficeBookings({ bookings }: OfficeBookingsPage) {
                 <AdminCard>
                     <SearchForm onSearch={search} />
                     {searched === null ? (
-                        <DayFilters filters={filters} onChange={change} />
+                        <DayFilters filters={choice} onChange={change} />
                     ) : null}
                 </AdminCard>
             )}
@@ -170,7 +174,8 @@ export default function OfficeBookings({ bookings }: OfficeBookingsPage) {
                 {list.hasMore ? (
                     <LoadMore
                         onClick={list.loadMore}
-                        loading={list.loading}
+                        // More of the old list would take the place of what was just chosen.
+                        loading={list.loading || isAsking}
                         failed={list.failed}
                     />
                 ) : null}
