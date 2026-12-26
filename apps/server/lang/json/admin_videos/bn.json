@@ -38,6 +38,7 @@
     "admin_videos.website_no": "সবার জন্য খোলা ওয়েবসাইটে নেই",
     "admin_videos.stuck": "{minutes} মিনিট ধরে আটকে আছে",
     "admin_videos.stuck_text": "{max} বারের মধ্যে {attempt} নম্বর চেষ্টা। সার্ভার নিজে থেকেই আবার চেষ্টা করে; শেষ না হলে থামান।",
+    "admin_videos.our_side": "আমাদের দিকের সমস্যা: আবার চালু করুন",
     "admin_videos.empty.title": "এখনো কোনো ভিডিও নেই",
     "admin_videos.empty.message": "ডাক্তারদের ও প্রতিষ্ঠানের ভিডিও এখানে থাকবে।",
     "admin_videos.one": "স্বাস্থ্য ভিডিও",

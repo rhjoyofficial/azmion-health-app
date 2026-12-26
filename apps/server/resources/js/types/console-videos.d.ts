@@ -89,6 +89,8 @@ export type FilmStatus = {
     isSlow: boolean;
     /** Only `failed`: the reason in plain words, with what to do. */
     failedBecause: string | null;
+    /** `failed` on our side: the film is good, and staff have to start the work again. */
+    waitsForStaff: boolean;
     /** Only `gone`: why, in plain words (`videos_common.gone.*`). A legal hold is never named. */
     goneBecause: string | null;
     /** Only `uploading`: how much is there, so that the page can offer to go on. */

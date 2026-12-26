@@ -15,6 +15,7 @@
     "console_videos.next.draft": "Choose the film below. You can change the words until you send the video.",
     "console_videos.next.processing": "When it is ready, watch it here and send it. You may go on with the words meanwhile.",
     "console_videos.next.failed": "Read below what went wrong, then take another film.",
+    "console_videos.next.failed_ours": "There is nothing for you to do now. Our staff will start the work again.",
     "console_videos.next.ready": "Watch it, tick the three statements and send it.",
     "console_videos.next.in_review": "A person of our staff watches it. To change something, take it back first.",
     "console_videos.next.rejected": "Put it right and save. Then the video is open again and you can send it once more.",

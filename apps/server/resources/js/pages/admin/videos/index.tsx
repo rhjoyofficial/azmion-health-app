@@ -110,6 +110,11 @@ export default function VideoLibrary({
                             })}
                         </Badge>
                     )}
+                    {row.waitsForStaff ? (
+                        <Badge tone="danger" icon={TriangleAlert}>
+                            {t('admin_videos.our_side')}
+                        </Badge>
+                    ) : null}
                     {row.isPublic ? (
                         <span className="text-small text-text-secondary">
                             {t('admin_videos.website_yes')}

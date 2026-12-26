@@ -65,6 +65,7 @@ final class LibraryPages
                     'views' => $wasPublished ? $video->play_count : null,
                     'isPublic' => $video->is_public,
                     'stuck' => $stuck[$video->id] ?? null,
+                    'waitsForStaff' => FilmPage::waitsForStaff($video),
                 ];
             })->toArray(),
             'filters' => ['state' => $asked['state'] ?? null, 'publisher' => $asked['publisher'] ?? null, 'topic' => $asked['topic'] ?? null],

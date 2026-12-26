@@ -64,6 +64,8 @@ export type LibraryRow = {
     isPublic: boolean;
     /** Null: nothing hangs. */
     stuck: StuckFilm | null;
+    /** The film failed on our side: staff have to start the work again (`tryAgain` on its page). */
+    waitsForStaff: boolean;
 };
 
 export type VideoLibraryPageProps = {

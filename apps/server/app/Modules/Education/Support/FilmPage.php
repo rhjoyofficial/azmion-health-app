@@ -45,7 +45,7 @@ final class FilmPage
 
     /**
      * @param  bool  $isOwnWork  false: staff look at a video the doctor has not sent, and read neither its place nor its pieces
-     * @return array{state: string, seconds: int|null, placeInQueue: int|null, isSlow: bool, failedBecause: string|null, goneBecause: string|null, uploaded: array{bytes: int, ofBytes: int, until: string}|null}
+     * @return array{state: string, seconds: int|null, placeInQueue: int|null, isSlow: bool, failedBecause: string|null, waitsForStaff: bool, goneBecause: string|null, uploaded: array{bytes: int, ofBytes: int, until: string}|null}
      */
     public function status(HealthVideo $video, bool $isOwnWork = true): array
     {
@@ -66,6 +66,7 @@ final class FilmPage
             'placeInQueue' => $isOwnWork && $run?->status === 'waiting' ? self::placeOf($run) : null,
             'isSlow' => $run !== null && $this->minutesSince($run->created_at) > self::SLOW_MINUTES,
             'failedBecause' => $state === 'failed' ? self::failCode($video)?->words() : null,
+            'waitsForStaff' => self::waitsForStaff($video),
             'goneBecause' => $state === 'gone' ? Words::get('videos_common.gone.'.($video->person_shown_at !== null ? 'person_shown' : 'unused')) : null,
             'uploaded' => $isOwnWork && $upload !== null ? [
                 'bytes' => (int) HealthVideoUploadPiece::query()->where('upload_id', $upload->id)->sum('size_bytes'),
@@ -73,6 +74,12 @@ final class FilmPage
                 'until' => $this->time->endsAt($upload)->toIso8601ZuluString(),
             ] : null,
         ];
+    }
+
+    /** The film is good and our side lost the work: only staff can start it again, and the doctor need not send it anew. */
+    public static function waitsForStaff(HealthVideo $video): bool
+    {
+        return $video->status === 'failed' && self::failCode($video) === FailCode::CutterLost;
     }
 
     /** Why it failed, as staff read it. */

@@ -45,11 +45,11 @@ enum FailCode: string
     }
 
     /**
-     * Staff also read when it can have been the server and not the film, and that a film is closed. A doctor reads no reason for
-     * the second: it can be the film of somebody else (decision 34).
+     * Staff also read when it was the server or can have been, and that a film is closed. A doctor reads no reason for the last: it
+     * can be the film of somebody else (decision 34).
      */
     public function wordsForStaff(): string
     {
-        return in_array($this, [self::MemoryUp, self::FilmClosed], true) ? Words::get("videos_common.fail_staff.{$this->value}") : $this->words();
+        return in_array($this, [self::MemoryUp, self::CutterLost, self::FilmClosed], true) ? Words::get("videos_common.fail_staff.{$this->value}") : $this->words();
     }
 }

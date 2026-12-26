@@ -38,6 +38,7 @@
     "admin_videos.website_no": "Not on the public website",
     "admin_videos.stuck": "Stuck for {minutes} minutes",
     "admin_videos.stuck_text": "Try {attempt} of {max}. The server tries again by itself; stop it if it does not end.",
+    "admin_videos.our_side": "Our side failed: start it again",
     "admin_videos.empty.title": "There are no videos yet",
     "admin_videos.empty.message": "Videos of doctors and of the company stand here.",
     "admin_videos.one": "Health video",

@@ -132,7 +132,9 @@ function Standing({ page }: { page: MyVideoPageProps }) {
             ? 'videos_common.problem.film_gone'
             : isPaused
               ? 'videos_common.problem.doctor_suspended'
-              : `console_videos.next.${state}`,
+              : page.film.waitsForStaff
+                ? 'console_videos.next.failed_ours'
+                : `console_videos.next.${state}`,
     );
     const dates = [
         state === 'published' && page.publishedAt !== null
