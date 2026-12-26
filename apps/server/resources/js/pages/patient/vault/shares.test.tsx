@@ -1,7 +1,13 @@
 // PA-59, "My shares" (plan-WP-18 decisions 41 and 46, CR-29): who can open what and until when, a stop
 // in one tap, a later end, and the trace of a share that is over.
 import { router } from '@inertiajs/react';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import {
+    act,
+    fireEvent,
+    screen,
+    waitFor,
+    within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
     afterEach,
@@ -266,6 +272,109 @@ describe('my shares', () => {
         });
 
         expect(sheet.getByText('This end is too late.')).toBeInTheDocument();
+    });
+
+    // Third walk, W1: the form said one end and the database held a later one. What is shown is what is sent.
+    describe('the end that is shown is the end that is sent', () => {
+        const MINUTE = 60_000;
+        const wait = (minutes: number) =>
+            act(() => {
+                vi.advanceTimersByTime(minutes * MINUTE);
+            });
+        const sheet = () => within(screen.getByRole('dialog'));
+        const showsEnd = (end: string) =>
+            expect(sheet().getByText(`Ends on ${end}`)).toBeInTheDocument();
+        const pressExtend = () =>
+            fireEvent.click(sheet().getByRole('button', { name: 'Extend' }));
+        const answer = (run: (callbacks: Callbacks) => void) =>
+            act(() => {
+                const callbacks = post.mock
+                    .lastCall![2] as unknown as Callbacks;
+                run(callbacks);
+                callbacks.onFinish();
+            });
+        const openForm = (length: string) => {
+            const shown = renderKit(<VaultShares {...full} />);
+            fireEvent.click(
+                within(live()).getAllByRole('button', { name: 'Extend' })[0],
+            );
+            fireEvent.click(sheet().getByRole('radio', { name: length }));
+
+            return shown;
+        };
+
+        beforeEach(() => {
+            vi.useFakeTimers({ now: new Date('2026-12-24T06:00:00Z') });
+        });
+
+        afterEach(() => {
+            vi.restoreAllMocks();
+        });
+
+        it.each([
+            ['3 days', '27/12/2026 12:00 pm', '2026-12-27T06:00:00.000Z'],
+            ['7 days', '31/12/2026 12:00 pm', '2026-12-31T06:00:00.000Z'],
+            ['30 days', '23/01/2027 12:00 pm', '2027-01-23T06:00:00.000Z'],
+        ])('sends the moment of %s, not a length', (length, end, sentEnd) => {
+            openForm(length);
+            showsEnd(end);
+            pressExtend();
+
+            expect(post.mock.lastCall?.[1]).toEqual({ ends_at: sentEnd });
+        });
+
+        it('moves on with every minute the form lies open', () => {
+            openForm('7 days');
+            wait(3);
+            showsEnd('31/12/2026 12:03 pm');
+            pressExtend();
+
+            expect(post.mock.lastCall?.[1]).toEqual({
+                ends_at: '2026-12-31T06:03:00.000Z',
+            });
+        });
+
+        it('sends what the person has read, also when the minute has just changed', () => {
+            openForm('7 days');
+            const read = performance.now();
+            vi.spyOn(performance, 'now').mockReturnValue(read + 1.5 * MINUTE);
+            pressExtend();
+            showsEnd('31/12/2026 12:00 pm');
+
+            expect(post.mock.lastCall?.[1]).toEqual({
+                ends_at: '2026-12-31T06:00:00.000Z',
+            });
+        });
+
+        it('stays at what was sent while the answer is on its way, and is counted anew after a refusal', () => {
+            openForm('7 days');
+            pressExtend();
+            wait(3);
+            showsEnd('31/12/2026 12:00 pm');
+
+            answer(({ onError }) =>
+                onError({ ends_at: 'This end is too late.' }),
+            );
+            expect(
+                sheet().getByText('This end is too late.'),
+            ).toBeInTheDocument();
+            showsEnd('31/12/2026 12:03 pm');
+        });
+
+        it('stands still while nobody can see the page, and is right again when somebody does', () => {
+            const hidden = vi
+                .spyOn(document, 'hidden', 'get')
+                .mockReturnValue(true);
+            openForm('7 days');
+            wait(3);
+            showsEnd('31/12/2026 12:00 pm');
+
+            hidden.mockReturnValue(false);
+            act(() => {
+                document.dispatchEvent(new Event('visibilitychange'));
+            });
+            showsEnd('31/12/2026 12:03 pm');
+        });
     });
 
     it('says that a share has the longest time already', async () => {

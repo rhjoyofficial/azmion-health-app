@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Core\Settings\SettingScope;
+use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Modules\Vault\Actions\Shares\ExtendShare;
 use App\Modules\Vault\Actions\Shares\ShareEnd;
@@ -48,6 +50,33 @@ it('gives a later end without a PIN, and the list shows one share from its first
         ->and(ShareFixtures::noticed('vault.share.started'))->toBe([$this->user->id])
         ->and(DB::table('audit_logs')->where('action', 'access_grant.revoked')->pluck('reason')->all())->toBe(['extended']);
     ShareFixtures::console($this->doctor, "/console/shared-records/{$this->person->id}/items/{$this->item->id}")->assertOk();
+});
+
+/*
+ * The page sends the end it shows and no length (third walk, W1): what is stored is what the person has read, to the minute, however
+ * long the request was on its way.
+ */
+it('stores the end the page has shown, also when the request arrives three minutes later', function (int $hours, string $late): void {
+    $shown = CarbonImmutable::now()->addHours($hours)->startOfMinute();
+    $this->clock->advance($late);
+
+    ShareFixtures::send($this->user, 'post', ShareFixtures::url($this->person, "/{$this->grant}/extend"), ['ends_at' => $shown->format('Y-m-d\TH:i:s.v\Z')])
+        ->assertStatus(303)->assertSessionHasNoErrors();
+
+    expect(ShareFixtures::live($this->person)[0]->endsAt->equalTo($shown))->toBeTrue();
+})->with([72, 168, 720])->with(['20 seconds', '3 minutes']);
+
+it('holds the longest time for an end whose length the office has taken away meanwhile', function (): void {
+    $settings = app(SettingsService::class)->asSystem();
+    $extend = fn (int $hours): TestResponse => ShareFixtures::send($this->user, 'post', ShareFixtures::url($this->person, '/'.ShareFixtures::live($this->person)[0]->id.'/extend'),
+        ['ends_at' => CarbonImmutable::now()->addHours($hours)->format('Y-m-d\TH:i:s\Z')]);
+    $settings->set('vault.share_window_presets', [24, 72], SettingScope::global(), 'test of the settings');
+    $settings->set('vault.share_custom_max_hours', 100, SettingScope::global(), 'test of the settings');
+
+    $extend(168)->assertStatus(303)->assertSessionHasErrors('ends_at');
+    expect(ShareFixtures::live($this->person)[0]->id)->toBe($this->grant);
+    $extend(96)->assertStatus(303)->assertSessionHasNoErrors();
+    expect(ShareFixtures::live($this->person)[0]->endsAt->equalTo(CarbonImmutable::now()->addHours(96)))->toBeTrue();
 });
 
 it('stops the old grant and gives the new one on one moment, however slow the server is', function (): void {

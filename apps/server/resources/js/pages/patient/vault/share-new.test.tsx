@@ -1,7 +1,13 @@
 // PA-58, sharing papers with a doctor (plan-WP-18 decisions 39 to 41, CR-29): papers, one doctor and an
 // end, then one question that names all three. No PIN. The doctor's name never stands in an address.
 import { router } from '@inertiajs/react';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import {
+    act,
+    fireEvent,
+    screen,
+    waitFor,
+    within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
     afterEach,
@@ -376,6 +382,64 @@ describe('the share form', () => {
                 ends_at: sentEnd,
             });
         });
+    });
+
+    // Third walk, W1: one end for the form, the question and the request.
+    it('names in the question the end the form shows, holds it while it lies open, and counts anew after a refusal', async () => {
+        const start = performance.now();
+        let ahead = 0;
+        const counted = vi
+            .spyOn(performance, 'now')
+            .mockImplementation(() => start + ahead);
+        vi.useFakeTimers({
+            toFake: ['Date', 'setInterval', 'clearInterval'],
+            now: new Date('2026-12-24T06:00:00Z'),
+            // The search for the doctor is waited for in real time.
+            shouldAdvanceTime: true,
+        });
+        renderKit(<VaultShareNew {...full} />);
+        await chooseDoctor();
+        const wait = (minutes: number) =>
+            act(() => {
+                ahead += minutes * 60_000;
+                vi.advanceTimersByTime(minutes * 60_000);
+            });
+        const press = (role: 'button' | 'radio', name: string) =>
+            fireEvent.click(screen.getByRole(role, { name }));
+        const question = () => screen.getByRole('alertdialog');
+
+        press('radio', '24 hours');
+        expect(
+            screen.getByText('Ends on 25/12/2026 12:00 pm'),
+        ).toBeInTheDocument();
+        wait(3);
+        expect(
+            screen.getByText('Ends on 25/12/2026 12:03 pm'),
+        ).toBeInTheDocument();
+        // The minute changes between the look and the press.
+        ahead += 90_000;
+        press('button', 'Look over and share');
+        expect(question()).toHaveTextContent('until 25/12/2026 12:03 pm');
+        wait(5);
+        expect(question()).toHaveTextContent('until 25/12/2026 12:03 pm');
+
+        press('button', 'Yes, share');
+        expect(post.mock.lastCall?.[1]).toMatchObject({
+            ends_at: '2026-12-25T06:03:00.000Z',
+        });
+        act(() => {
+            const { onError, onFinish } = post.mock.lastCall![2] as unknown as {
+                onError: (errors: object) => void;
+                onFinish: () => void;
+            };
+            onError({ ends_at: 'This end is too soon.' });
+            onFinish();
+        });
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+        expect(
+            screen.getByText('Ends on 25/12/2026 12:09 pm'),
+        ).toBeInTheDocument();
+        counted.mockRestore();
     });
 
     // The day fitted when the form was opened, and does not when it is sent.

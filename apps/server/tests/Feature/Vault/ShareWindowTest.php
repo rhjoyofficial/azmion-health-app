@@ -60,6 +60,16 @@ it('takes each offered window, from now on', function (int $hours): void {
     expect(ShareFixtures::live($this->person)[0]->endsAt->equalTo(CarbonImmutable::now()->addHours($hours)))->toBeTrue();
 })->with([24, 72, 168, 720]);
 
+it('stores the end the question of the page has named, also when the request arrives three minutes later', function (string $shown): void {
+    $this->clock->advance('3 minutes');
+    ShareFixtures::share($this->user, $this->person, [$this->item->id], $this->doctorId, ['ends_at' => $shown])->assertStatus(303)->assertSessionHasNoErrors();
+
+    expect(ShareFixtures::live($this->person)[0]->endsAt->equalTo(CarbonImmutable::parse($shown)))->toBeTrue();
+})->with([
+    '24 hours' => ['2027-01-16T06:00:00.000Z'], '3 days' => ['2027-01-18T06:00:00.000Z'], '7 days' => ['2027-01-22T06:00:00.000Z'],
+    '30 days' => ['2027-02-14T06:00:00.000Z'], 'an own day' => ['2027-01-20T17:59:00.000Z'],
+]);
+
 it('takes an own end between one hour and the longest time, with the time zone it was sent in', function (): void {
     // 13:30 in Dhaka is 07:30 UTC, an hour and a half from now.
     swtShare(['ends_at' => '2027-01-15T13:30:00+06:00'])->assertCreated()->assertJsonPath('data.0.ends_at', '2027-01-15T07:30:00+00:00');
