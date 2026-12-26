@@ -45,6 +45,7 @@ Route::prefix('admin/videos')->name('admin.videos.')->middleware($door)->whereUu
 
         Route::post('{video}/upload', [FilmUploadController::class, 'open'])->middleware([$company, 'throttle:upload'])->defaults('surface', 'admin')->name('upload.open');
         Route::get('{video}/upload', [FilmUploadController::class, 'state'])->middleware([$company, 'throttle:api'])->defaults('surface', 'admin')->name('upload.state');
+        Route::delete('{video}/upload', [FilmUploadController::class, 'stop'])->middleware([$company, 'throttle:api'])->defaults('surface', 'admin')->name('upload.stop');
         Route::put('{video}/upload/{number}', [FilmUploadController::class, 'piece'])->where('number', '[1-9][0-9]{0,3}')
             ->middleware([$company, 'throttle:video_upload'])->defaults('surface', 'admin')->name('upload.piece');
         Route::post('{video}/upload/complete', [FilmUploadController::class, 'complete'])->middleware([$company, 'throttle:api'])->defaults('surface', 'admin')->name('upload.complete');

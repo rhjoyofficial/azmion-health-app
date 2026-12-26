@@ -6,6 +6,7 @@ namespace App\Modules\Education\Http\Controllers;
 
 use App\Modules\Education\Actions\Upload\CompleteUpload;
 use App\Modules\Education\Actions\Upload\OpenUpload;
+use App\Modules\Education\Actions\Upload\StopUpload;
 use App\Modules\Education\Actions\Upload\TakePiece;
 use App\Modules\Education\Actions\Upload\UploadTime;
 use App\Modules\Education\Http\Requests\FilmUploadRequest;
@@ -35,6 +36,13 @@ final class FilmUploadController
         $upload = HealthVideoUpload::query()->where('video_id', $request->videoId())->where('status', 'open')->first();
 
         return $upload !== null && ! $this->time->isOver($upload) ? $this->answer($upload, 200) : throw new NotFoundHttpException;
+    }
+
+    public function stop(FilmUploadRequest $request, string $video, StopUpload $stop): Response
+    {
+        $stop->handle($request->actor(), $video, $request->ability());
+
+        return response()->noContent();
     }
 
     public function piece(FilmUploadRequest $request, string $video, string $number, TakePiece $take): Response

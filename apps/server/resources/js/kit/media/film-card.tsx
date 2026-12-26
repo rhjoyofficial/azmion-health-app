@@ -92,6 +92,16 @@ export function FilmCard({
                         film={film}
                         promises={promises}
                         onSending={onSending}
+                        onOtherFilm={() => line.refresh()}
+                        onStopped={() => {
+                            onNextFilm?.();
+
+                            // The page was opened with this upload under way.
+                            if (film.state === 'uploading') {
+                                setKnown(true);
+                                line.refresh();
+                            }
+                        }}
                         inTurn={(work) => line.inTurn(work)}
                         onPromisesNeeded={() => {
                             setKnown(true);

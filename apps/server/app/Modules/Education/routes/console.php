@@ -25,6 +25,7 @@ Route::prefix('console/videos')->name('console.videos.')->middleware($door)->whe
 
     Route::post('{video}/upload', [FilmUploadController::class, 'open'])->middleware('throttle:upload')->defaults('surface', 'console')->name('upload.open');
     Route::get('{video}/upload', [FilmUploadController::class, 'state'])->middleware('throttle:api')->defaults('surface', 'console')->name('upload.state');
+    Route::delete('{video}/upload', [FilmUploadController::class, 'stop'])->middleware('throttle:api')->defaults('surface', 'console')->name('upload.stop');
     Route::put('{video}/upload/{number}', [FilmUploadController::class, 'piece'])->where('number', '[1-9][0-9]{0,3}')
         ->middleware('throttle:video_upload')->defaults('surface', 'console')->name('upload.piece');
     Route::post('{video}/upload/complete', [FilmUploadController::class, 'complete'])->middleware('throttle:api')->defaults('surface', 'console')->name('upload.complete');

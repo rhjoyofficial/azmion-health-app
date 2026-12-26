@@ -53,6 +53,9 @@ export type SendFilmOptions = {
     signal: AbortSignal;
     onStep: (step: FilmStep) => void;
     onThere: (there: FilmThere) => void;
+    /** The server has not heard yet that the film before this one was stopped. It is told before this one opens. */
+    stopFirst?: boolean;
+    onStopHeard?: () => void;
     /** "It is whole" goes between two writes of the page. Each try takes a turn: a line that is down for hours holds nobody up. */
     inTurn?: <T>(work: () => Promise<T>) => Promise<T>;
 };
@@ -132,6 +135,18 @@ export async function sendFilm(
 
 async function sendAll(file: File, options: SendFilmOptions): Promise<void> {
     options.onStep({ kind: 'checking' });
+
+    if (options.stopFirst) {
+        const result = await patiently(options, null, () =>
+            call<null>(options.urls.state, 'DELETE', options.signal),
+        );
+
+        if (!result.ok) {
+            throw stopped(result);
+        }
+        options.onStopHeard?.();
+    }
+
     let state = await open(file, options);
 
     for (let round = 1; ; round += 1) {
@@ -149,15 +164,20 @@ async function sendAll(file: File, options: SendFilmOptions): Promise<void> {
     }
 }
 
+/**
+ * A stop does not end this call, it only ends what comes after it: the server would open the upload all the same, and the word that
+ * it was stopped has to come behind that.
+ */
 async function open(
     file: File,
     options: SendFilmOptions,
 ): Promise<FilmUploadState> {
+    const toItsEnd = new AbortController().signal;
     const result = await patiently(options, null, async () => {
         const answer = await call<FilmUploadState>(
             options.urls.open,
             'POST',
-            options.signal,
+            toItsEnd,
             {
                 size_bytes: file.size,
                 extension: options.extension,
@@ -195,6 +215,38 @@ async function open(
     }
 
     throw stopped(result);
+}
+
+/**
+ * Tells the server once that the film is thrown away. `whole`: it had arrived already. `unheard`: no answer, so it has to be told
+ * before the next film.
+ */
+export async function stopFilm({
+    state,
+}: FilmUploadUrls): Promise<'stopped' | 'whole' | 'unheard'> {
+    try {
+        const result = await call<null>(
+            state,
+            'DELETE',
+            new AbortController().signal,
+        );
+
+        if (result.ok) {
+            return 'stopped';
+        }
+
+        if (result.code === 'video_state_changed') {
+            return 'whole';
+        }
+
+        // Another refusal: there is no film of this person here.
+        return [0, 401, 419, 429].includes(result.status) ||
+            result.status >= 500
+            ? 'unheard'
+            : 'stopped';
+    } catch {
+        return 'unheard';
+    }
 }
 
 async function stateNow(options: SendFilmOptions): Promise<FilmUploadState> {
@@ -413,7 +465,7 @@ function rest(
 /** requestJson with an end: a dead line would hold it for ever. A page of the sign-in instead of JSON means: signed out. */
 async function call<T>(
     url: string,
-    method: 'GET' | 'POST',
+    method: 'GET' | 'POST' | 'DELETE',
     signal: AbortSignal,
     body?: Record<string, unknown>,
 ): Promise<JsonResult<T>> {

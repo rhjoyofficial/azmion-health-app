@@ -3,7 +3,10 @@
 //
 // A browser cannot open the film again by itself after the page was closed: the field says how much is there and asks for the same
 // film again. The name of the file stands on the card only, and goes nowhere.
+//
+// "Cancel" throws the film away, also on the server: it is the wrong one. Whoever wants to go on later closes the page.
 import { useEffect, useRef, useState } from 'react';
+import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { FileUploadView } from '@/kit/forms/file-upload';
 import type { FileUploadState } from '@/kit/forms/file-upload';
 import { formatBytes } from '@/kit/forms/parse';
@@ -14,7 +17,7 @@ import type {
     FilmStatus,
     FilmUploadUrls,
 } from '@/types/console-videos';
-import { FilmStopped, filmExtension, sendFilm } from './send-film';
+import { FilmStopped, filmExtension, sendFilm, stopFilm } from './send-film';
 import type {
     FilmPromises,
     FilmStep,
@@ -48,6 +51,10 @@ export type FilmUploadProps = {
     onSending?: (isSending: boolean) => void;
     /** The server has the whole film: visit the page again. */
     onWhole: () => void;
+    /** The film was thrown away by hand, and the server knows it. */
+    onStopped?: () => void;
+    /** A film has begun that is not the chosen one: load the page again, it has the button that throws that one away. */
+    onOtherFilm?: () => void;
     /** Hands the whole film over between two writes of the page: it makes the page old as well. */
     inTurn?: SendFilmOptions['inTurn'];
 };
@@ -72,6 +79,8 @@ export function FilmUpload({
     onPromisesNeeded,
     onSending,
     onWhole,
+    onStopped,
+    onOtherFilm,
     inTurn,
 }: FilmUploadProps) {
     const { t, digits } = useI18n();
@@ -80,12 +89,17 @@ export function FilmUpload({
     // What this page knows is newer than what it was opened with.
     const [there, setThere] = useState<FilmThere | null>(film.uploaded);
     const [asksAgain, setAsksAgain] = useState(false);
+    const [isAsking, setAsking] = useState(false);
     const running = useRef<AbortController | null>(null);
+    /** What was sent before, until its last call is over: the next film waits for it. */
+    const before = useRef<Promise<unknown>>(Promise.resolve());
+    const isStopOwed = useRef(false);
+    const isHere = useRef(true);
     const isRunning = shown.kind === 'running';
     const { box, keepFocus } = useKeptFocus(shown.kind);
 
-    const setShown = (next: Shown) => {
-        keepFocus();
+    const setShown = (next: Shown, isFromDialog = false) => {
+        keepFocus(isFromDialog);
         setNow(next);
     };
 
@@ -96,7 +110,14 @@ export function FilmUpload({
 
         return () => onSending?.(false);
     }, [isSending, onSending]);
-    useEffect(() => () => running.current?.abort(), []);
+    useEffect(() => {
+        isHere.current = true;
+
+        return () => {
+            isHere.current = false;
+            running.current?.abort();
+        };
+    }, []);
     useKeepOpen(isRunning);
 
     /** The words that name a limit get it; the others have no place for it. */
@@ -138,18 +159,27 @@ export function FilmUpload({
         running.current?.abort();
         const controller = new AbortController();
         running.current = controller;
+        setAsking(false);
         setShown({ kind: 'running', file, step: { kind: 'checking' } });
-
-        try {
-            await sendFilm(file, {
+        const work = before.current.then(() =>
+            sendFilm(file, {
                 urls: upload,
                 extension,
                 promises,
                 signal: controller.signal,
                 onStep: (step) => setShown({ kind: 'running', file, step }),
                 onThere: setThere,
+                stopFirst: isStopOwed.current,
+                onStopHeard: () => {
+                    isStopOwed.current = false;
+                },
                 inTurn,
-            });
+            }),
+        );
+        before.current = work.catch(() => undefined);
+
+        try {
+            await work;
             setAsksAgain(false);
             setShown({ kind: 'whole', file });
             onWhole();
@@ -180,7 +210,37 @@ export function FilmUpload({
                 setAsksAgain(true);
                 onPromisesNeeded?.();
             }
+
+            if (stop.code === 'other_film') {
+                onOtherFilm?.();
+            }
         }
+    };
+
+    const throwAway = () => {
+        running.current?.abort();
+        isStopOwed.current = true;
+        setAsking(false);
+        setThere(null);
+        setShown({ kind: 'idle' }, true);
+        before.current = before.current.then(async () => {
+            const end = await stopFilm(upload);
+
+            if (end === 'unheard') {
+                return;
+            }
+            isStopOwed.current = false;
+
+            if (!isHere.current) {
+                return;
+            }
+
+            if (end === 'whole') {
+                onWhole();
+            } else {
+                onStopped?.();
+            }
+        });
     };
 
     // Pieces that are there prove that it is the film that was promised, until the server asks again.
@@ -212,8 +272,11 @@ export function FilmUpload({
                 disabled={!isPromised}
                 onPick={(file) => void start(file)}
                 onCancel={() => {
-                    running.current?.abort();
-                    setShown({ kind: 'idle' });
+                    if (there !== null && there.bytes > 0) {
+                        setAsking(true);
+                    } else {
+                        throwAway();
+                    }
                 }}
                 onRetry={() => {
                     if (shown.kind === 'stopped') {
@@ -253,6 +316,20 @@ export function FilmUpload({
                         until: dateTime(there.until),
                     })}
                 </p>
+            ) : null}
+            {/* The film goes on meanwhile. When it is whole there is nothing left to ask. */}
+            {isAsking && isRunning ? (
+                <ConfirmDialog
+                    open
+                    onOpenChange={setAsking}
+                    tone="danger"
+                    title={t('videos_common.upload.stop_title')}
+                    description={t('videos_common.upload.stop_text', {
+                        done: formatBytes(there?.bytes ?? 0, digits),
+                    })}
+                    confirmLabel={t('videos_common.upload.stop_confirm')}
+                    onConfirm={throwAway}
+                />
             ) : null}
         </div>
     );
@@ -303,18 +380,26 @@ function useKeptFocus(kind: Shown['kind']) {
     const wasInside = useRef(false);
 
     useEffect(() => {
-        if (wasInside.current && document.activeElement === document.body) {
-            box.current
-                ?.querySelector<HTMLElement>('button:enabled')
-                ?.focus({ preventScroll: true });
-        }
+        const lead = () => {
+            if (wasInside.current && document.activeElement === document.body) {
+                box.current
+                    ?.querySelector<HTMLElement>('button:enabled')
+                    ?.focus({ preventScroll: true });
+            }
+        };
+        lead();
+        // A question that closes gives the focus back a moment later, here to a button that is gone.
+        const timer = setTimeout(lead);
+
+        return () => clearTimeout(timer);
     }, [kind]);
 
     return {
         box,
-        keepFocus: () => {
+        keepFocus: (isFromDialog: boolean) => {
             wasInside.current =
-                box.current?.contains(document.activeElement) ?? false;
+                isFromDialog ||
+                (box.current?.contains(document.activeElement) ?? false);
         },
     };
 }

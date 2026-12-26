@@ -46,7 +46,7 @@ export type FilmLimits = {
 export type FilmUploadUrls = {
     /** POST { size_bytes, extension: 'mp4' | 'mov' } -> 201 FilmUploadState. The same size again while one is open: 200, the open one. */
     open: string;
-    /** GET -> FilmUploadState; 404: no upload is open. */
+    /** GET -> FilmUploadState; 404: no upload is open. DELETE -> 204, the film is thrown away; 409 `video_state_changed`: it is whole. */
     state: string;
     /** PUT raw bytes with `Content-SHA256` (64 hex) -> 204. Holds `{number}`, counted from 1. */
     piece: string;
