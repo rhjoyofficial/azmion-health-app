@@ -22,6 +22,7 @@ vi.unmock('@inertiajs/react');
 
 const HOME = '/app';
 const WORDS = 'Fever since Friday';
+const LIMIT = 'Try again in 12 minutes.';
 const startUrl = window.location.href;
 const word = (key: string) => w('en', `booking_steps.${key}`);
 const text = () => document.body.textContent;
@@ -53,7 +54,17 @@ it('pays nothing once the person has gone on to something else', async () => {
     /** The answers that wait. */
     let waiting: ((how?: 'dies') => void)[] = [];
     let isSlow = false;
+    /** The page behind a payment is over a limit. The payment itself is made. */
+    let isLimited = false;
     const asked = playServer(({ method, path }) => {
+        if (isLimited && method !== 'GET') {
+            return {
+                status: 429,
+                isAfterRedirect: true,
+                type: 'application/problem+json',
+                body: JSON.stringify({ title: LIMIT }),
+            };
+        }
         const after =
             isSlow && method !== 'GET'
                 ? new Promise<'dies' | void>((resolve) => {
@@ -292,5 +303,18 @@ it('pays nothing once the person has gone on to something else', async () => {
         await expect.poll(text).toContain(word('failed.not_paid'));
         expect(text()).not.toContain(word('pay.left'));
         await expect.poll(focused).toContain(word('failed.not_paid'));
+
+        // The payment went through, and only the page behind it was refused: "too many tries" would be said about a payment that is made.
+        isLimited = true;
+        await press(word('pay.practice_paid'));
+        await expect.poll(text).toContain(word('failed.payment'));
+        await expect.poll(focused).toContain(word('failed.payment'));
+        expect(text()).not.toContain(LIMIT);
+        isLimited = false;
+        await openPage(HOME);
+        await openPage(STEPS);
+        expect(text()).toContain(word('pay.left'));
+        await press(word('failed.look'));
+        await expect.poll(text).not.toContain(word('pay.left'));
     }
 }, 180_000);
