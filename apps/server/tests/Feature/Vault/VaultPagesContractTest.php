@@ -463,7 +463,7 @@ it('sees what hides in a list, in its meta and links, and in a plain value', fun
     $index['items']['meta'] += ['hidden_count' => 3, 'total' => 9];
     $index['items']['links'] += ['hidden' => '/x'];
     $page = vpcItemProps()['pages'][0];
-    $doctor = [...array_diff_key(vpcItemProps(), ['mayDownload' => 1, 'barName' => 1]), 'pages' => [[...$page, 'url' => ['fileId' => 'f1', 'sha256' => 'x']]]];
+    $doctor = [...array_diff_key(vpcItemProps(), ['mayDownload' => 1, 'barName' => 1]), 'secondsLeft' => 86400, 'pages' => [[...$page, 'url' => ['fileId' => 'f1', 'sha256' => 'x']]]];
 
     expect(VaultPagesContract::mismatchesFor('patient/vault/index', $index, false))->toBe([
         'VaultIndexPageProps.items.meta: extra hidden_count', 'VaultIndexPageProps.items.meta: extra total', 'VaultIndexPageProps.items.links: extra hidden',
