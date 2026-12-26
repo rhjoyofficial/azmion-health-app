@@ -69,9 +69,10 @@ function verHanded(): array
     return Queue::pushed(DeleteErasedFilesJob::class)->flatMap(fn (DeleteErasedFilesJob $job): array => $job->fileIds)->sort()->values()->all();
 }
 
+/** A consult that is over: a booking that still runs stops a deletion (WP-12). */
 function verConsult(Person $person): string
 {
-    return Consult::factory()->create(['booking_id' => Booking::factory()->create(['person_id' => $person->id])->id])->id;
+    return Consult::factory()->create(['booking_id' => Booking::factory()->create(['person_id' => $person->id, 'status' => 'completed'])->id])->id;
 }
 
 // ---- the papers ----
