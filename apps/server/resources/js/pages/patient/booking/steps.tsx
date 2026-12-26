@@ -513,7 +513,7 @@ function PayNews({ desk, unsaved }: { desk: PayDesk; unsaved: Unsaved }) {
                 ref={news}
                 tabIndex={-1}
                 // As high in every state: else "Let this time go" moves up under the second press of a double press on "Stop".
-                className="flex min-h-28 scroll-mt-24 flex-col items-start gap-3 outline-none empty:hidden"
+                className="flex min-h-28 scroll-mt-24 scroll-mb-6 flex-col items-start gap-3 outline-none empty:hidden"
             >
                 {told === 'saving' || told === 'paying' ? (
                     <p
@@ -581,6 +581,10 @@ function PayNews({ desk, unsaved }: { desk: PayDesk; unsaved: Unsaved }) {
                     />
                 ) : null}
             </div>
+            {phase === 'idle' && doubt === 'left' ? (
+                // Said in full at the top. "Back" of the browser opens the page where it was left, and that is here.
+                <Alert tone="warning" title={t('booking_steps.pay.left')} />
+            ) : null}
             {phase === 'idle' && doubt !== 'left' ? (
                 <LostLine lost={doubt} what="payment">
                     <LookButton
