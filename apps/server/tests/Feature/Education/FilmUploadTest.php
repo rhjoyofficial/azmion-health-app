@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Files\FileStore;
 use App\Core\Files\Models\StoredFile;
+use App\Core\Http\PublicUrl;
 use App\Modules\Education\Actions\Upload\EndUpload;
 use App\Modules\Education\Models\HealthVideo;
 use App\Modules\Education\Models\HealthVideoRun;
@@ -17,6 +18,7 @@ use Tests\Support\ContentFixtures;
 use Tests\Support\SignUpFixtures;
 use Tests\Support\VideoFixtures;
 use Tests\Support\VideoPagesContract;
+use Tests\Support\VideoVisits;
 
 /*
  * A film comes in pieces, with going on after a break (plan-WP-23 decisions 1 to 4). Two requests at the same moment stand in
@@ -678,6 +680,40 @@ it('throws a film away that is stopped by hand, so that another one is taken at 
     filmUploadOpen($where === 'here' ? $this->video : $second, 999)->assertCreated()->assertJsonPath('arrived', []);
 })->with([['here'], ['here', 1, 2], ['another video', 1], ['another video']]);
 
+it('throws nothing away when more has arrived than the page knows, and says how much', function (): void {
+    $upload = filmUploadWith($this->video, 1, 3);
+    foreach ([0, 1000, 1499] as $known) {
+        $answer = filmUploadStop($this->video, $known);
+        filmUploadExpect($answer, 409, 'more_has_arrived');
+        expect($answer->json('arrivedBytes'))->toBe(1500);
+    }
+    expect($upload->refresh()->status)->toBe('open')->and($upload->arrived()->count())->toBe(2)->and(filmUploadLiveFiles())->toBe(2);
+    filmUploadPut($this->video, 2, filmUploadPart(filmUploadBytes(), 2))->assertNoContent();
+
+    // The page may count the piece in that it was sending at that moment.
+    filmUploadStop($this->video, UPLOAD_SIZE)->assertNoContent();
+    expect($upload->refresh()->status)->toBe('ended');
+});
+
+it('wants to know what the page believes, and asks it only of who may have the video', function (mixed $known): void {
+    $upload = filmUploadWith($this->video, 1);
+    VideoFixtures::send('DELETE', filmUploadUrl($this->video), $known === 'nothing' ? [] : ['arrived_bytes' => $known])->assertStatus(422)->assertJsonPath('code', 'validation_failed');
+    expect($upload->refresh()->status)->toBe('open');
+})->with(['nothing', -1, 'all of it', null]);
+
+it('counts a film for its month only when a part of it had arrived', function (): void {
+    SignUpFixtures::setting('videos.uploads_per_month', 1);
+    foreach ([1, 2, 3] as $time) {
+        filmUploadOpen($this->video)->assertCreated();
+        filmUploadStop($this->video, 0)->assertNoContent();
+    }
+    expect(HealthVideoUpload::query()->count())->toBe(0);
+
+    filmUploadWith($this->video, 1);
+    filmUploadStop($this->video, UPLOAD_PIECE)->assertNoContent();
+    filmUploadExpect(filmUploadOpen($this->video), 409, 'monthly_limit');
+});
+
 it('stops no film that is whole', function (): void {
     $upload = filmUploadWith($this->video, 1, 2, 3);
     filmUploadComplete($this->video)->assertNoContent();
@@ -701,6 +737,47 @@ it('lets a company film be stopped only by the person whose upload it is', funct
     filmUploadOpen($video, more: ['promises' => array_fill_keys(VideoPromises::KEYS, true), 'wording_version' => VideoPromises::VERSION])->assertOk();
     filmUploadStop($video, UPLOAD_PIECE)->assertNoContent();
     expect($upload->refresh()->status)->toBe('ended');
+});
+
+it('takes no piece of the film that was stopped into the next one', function (): void {
+    filmUploadWith($this->video, 1);
+    filmUploadStop($this->video, UPLOAD_PIECE)->assertNoContent();
+    filmUploadOpen($this->video, 3_000_000)->assertCreated();
+    HealthVideoUpload::query()->where('status', 'open')->update(['piece_bytes' => UPLOAD_PIECE, 'pieces' => 3000]);
+
+    $second = filmUploadPart(filmUploadBytes(), 2);
+    filmUploadExpect(filmUploadPut($this->video, 2, $second, more: ['HTTP_FILM_SIZE' => (string) UPLOAD_SIZE]), 409, 'upload_stopped');
+    expect(DB::table('health_video_upload_pieces')->count())->toBe(1);
+    filmUploadPut($this->video, 2, $second, more: ['HTTP_FILM_SIZE' => '3000000'])->assertNoContent();
+});
+
+it('names the video whose film is on its way, and leads to it', function (string $side): void {
+    if ($side === 'company') {
+        $staff = VideoFixtures::onAdmin('CE');
+        $empty = ['source_file_id' => null, 'duration_seconds' => null, 'uploaded_by' => $staff->id];
+        [$first, $second] = [VideoFixtures::company(over: [...$empty, 'title' => 'Salt at home']), VideoFixtures::company(over: $empty)];
+    } else {
+        [$first, $second] = [VideoFixtures::withoutFilm($this->doctor, ['title' => 'Salt at home']), $this->video];
+    }
+    VideoFixtures::upload($first);
+    $more = $side === 'company' ? ['promises' => array_fill_keys(VideoPromises::KEYS, true), 'wording_version' => VideoPromises::VERSION] : [];
+
+    $answer = filmUploadOpen($second, more: $more);
+    filmUploadExpect($answer, 409, 'upload_running');
+    expect($answer->json('running'))->toBe(['title' => 'Salt at home', 'href' => PublicUrl::to(($side === 'company' ? '/admin' : '/console')."/videos/{$first->id}")])
+        ->and((string) $answer->json('detail'))->not->toContain('Salt');
+
+    // The film of this very video: the page knows its way out.
+    expect(filmUploadOpen($first, 77, more: $more)->assertStatus(409)->json('running'))->toBeNull();
+})->with(['doctor', 'company']);
+
+it('says on the page whose film is on its way', function (): void {
+    $upload = filmUploadCompany(VideoPromises::VERSION, 1);
+    $video = HealthVideo::query()->findOrFail($upload->video_id);
+    $isOwn = fn (): mixed => VideoVisits::open("/admin/videos/{$video->id}", 'admin/videos/show')['film']['uploaded']['isOwn'];
+    expect($isOwn())->toBeTrue();
+    VideoFixtures::onAdmin('ML');
+    expect($isOwn())->toBeFalse();
 });
 
 // ---- who, and what is told

@@ -212,6 +212,28 @@ it('hands a film over or stops it, never both, when both come at one moment', fu
         ->and(($this->rows)('health_video_runs'))->toBe($first === 'stopped' ? 0 : 1);
 })->with('isolation levels')->with(['stopped', 'whole']);
 
+it('stops a film while a piece of it arrives: the piece is refused with the true reason, and its file goes', function (string $isolation, int ...$there): void {
+    ($this->connect)($isolation);
+    $upload = ($this->begun)(...$there);
+    $next = count($there) + 1;
+    expect(VideoFixtures::refusal(fn () => ($this->during)(StoredFile::class, 'created',
+        fn () => ($this->stop)(count($there) * UPLOAD_RACE_PIECE), fn () => ($this->piece)($next))))->toBe('upload_stopped')
+        ->and(($this->live)())->toBe(count($there))
+        // Nothing had arrived: it never was, also for the number of the month.
+        ->and(DB::connection('wp23_second')->table('health_video_uploads')->where('id', $upload)->value('status'))->toBe($there === [] ? null : 'ended');
+})->with('isolation levels')->with([[], [1]]);
+
+it('throws nothing away when a piece arrives a moment before the stop, and says how much is there', function (string $isolation, int ...$there): void {
+    ($this->connect)($isolation);
+    $upload = ($this->begun)(...$there);
+    $next = count($there) + 1;
+    expect(VideoFixtures::refusal(fn () => ($this->during)(HealthVideo::class, 'retrieved',
+        fn () => ($this->piece)($next), fn () => ($this->stop)(count($there) * UPLOAD_RACE_PIECE))))->toBe('more_has_arrived')
+        ->and(($this->live)())->toBe($next)
+        ->and(DB::connection('wp23_second')->table('health_video_uploads')->where('id', $upload)->value('status'))->toBe('open')
+        ->and(DB::connection('wp23_second')->table('health_video_upload_pieces')->where('upload_id', $upload)->count())->toBe($next);
+})->with('isolation levels')->with([[], [1]]);
+
 it('keeps no file of a piece when a colleague took the upload over meanwhile', function (string $isolation): void {
     ($this->connect)($isolation);
     $upload = ($this->begun)(1);
