@@ -4,7 +4,7 @@
 - Branch `wp/12a-booking`. PHP runs only in one-off containers on a copy of the branch, on test databases whose names begin with `dorodi_test_wp12a`.
 - Output files are named without their folder: `H:/WORK/AZMION/wp08-scratch/out/<name>.txt`.
 
-- Brought up to date on 26 Dec 2026. In this order: what is still open, the first tries, notes for the join, the one whole run, the load test, the threat model with its tests, the findings of the reviews.
+- Brought up to date on 26 Dec 2026. In this order: what is still open, the first tries, notes for the join, the one whole run, the load test, what the next package can make faster, where we depart from the plan, the threat model with its tests, the findings of the reviews.
 - "The lead" is the lead of the project, who reads and joins the packages. "WP-18a" is the vault and the data rights, "WP-23a" the videos; both are built beside this package.
 - Decisions with a number stand in `plan-WP-12.md`.
 
@@ -26,7 +26,7 @@
 | The danger signs, the helplines and the questions of the form | Sample lists; they need the signature of the medical lead (plan, "Nothing clinical is live before these are signed"). | The medical lead |
 
 | The database's own log on the real website | The same three settings on another machine. Without them `/health` answers 503 | Whoever sets up the real website |
-| 50 bookings at the same moment take longer than the limit | 95 % within 432 ms, the limit is 300 ("The load test" below). The rule itself holds: ten booked, forty refused | The lead decides what is done about it |
+| 50 bookings at the same moment take longer than the plan allows | Missed: 95 % within 348 ms, the plan says 300. The rule itself holds: ten booked, forty refused | The speed package after WP-12a ("Speed, next package" below). Closed when `BookingLoadTest` is green in a quiet window |
 | A walk through the pages by hand, 360 px wide | The browser tests open every page alone; nobody has walked the whole way yet | Somebody who built nothing here |
 | Recording on Firefox, on an iPhone and on Android | Never tried (see the next part). A kind of sound the server does not know is refused with "write it instead" | A person with the phones, before the first patient |
 | Headers of the pages | When the website gets strict headers they must allow `microphone=(self)` and `media-src 'self' blob:`, or recording and listening stop | WP-25 |
@@ -79,23 +79,44 @@ Files that ran a second time, and why:
 
 The three red tests had been wrong since the first days of this package. They were not in the smaller runs before, because those runs named the files of booking and not every file that uses `CalendarFixtures` or `BookingFactory`. A throw-away copy then wrote down every `CalendarFixtures::hold()` that takes nothing: only the four race tests that expect it (`W12A-hold-1` to `-3`).
 
-## The load test, 26 Dec 2026, 14:25
+## The load test: the rule holds, the time is MISSED
 
-50 patients want 10 times in the same moment, each a process of its own (`BookingLoadTest`, run by hand, `W12A-load`). No other test ran; two people walked in browsers beside it, and the PC was 11 to 43 % busy just before.
+50 patients want 10 times in the same moment, each a process of its own (`BookingLoadTest`, run by hand on this PC, 12 processors). The plan asks: the slowest 5 % within 300 ms. The product asks (NFR-03): API 95 % under 500 ms.
 
-- **The rule holds:** 10 booked, 40 heard "somebody took it", 10 rows in the table.
-- **The time is over the limit:** half within 406 ms, 95 % within 432 ms, the slowest 434 ms. The limit is 300 ms.
+| Run, 26 Dec | The PC just before | Half | 95 % | Slowest | Ten booked, forty refused |
+|---|---|---|---|---|---|
+| 14:25, no other test, two people in browsers (`W12A-load`). Each process booked for the first time | 11 to 43 % busy | 406 ms | **432 ms** | 434 ms | yes |
+| 14:50, the same, but each process had booked once before (01817e8c, `W12A-load2`). The last patient began 133 ms after the bell, so the PC was not free enough for this run to count | 42 to 62 % busy | 504 ms | **560 ms** | 600 ms | yes |
+| A try of the changed test beside other work (`W12A-loadtry`). All began within 8 ms | not looked at | 405 ms | **438 ms** | 446 ms | yes |
+| 14:54, the same again, because 14:50 did not count. All began within 13 ms (`W12A-load3`). **This is the number that counts** | 11 to 24 % busy | 281 ms | **348 ms** | 349 ms | yes |
 
-Where the time goes, measured in throw-away copies while others worked on the PC, so these numbers are for comparing with each other (`W12A-loadprobe`, `-2`, `-3`, `W12A-access`):
+- **The rule holds in every run:** never an eleventh booking.
+- **The 300 ms of the plan are missed in every run.** The limit stays, and the test stays red when it is run by hand, until the speed package has made it green. It is not part of the daily run.
+- The 500 ms of the product (NFR-03) are held in three runs and missed in the one on the busiest PC.
+- It is not a lock but the processor. Each patient with a time of their own: 1 patient 64 ms, 12 patients 107, 25 patients 241, 50 patients 696. 50 patients on one single time: 309 ms. The losers wait about 40 ms for the winner.
 
-| Question | Measured |
-|---|---|
-| One booking alone, warm | 54 to 81 ms, 62 statements. 34 of them read settings, because inside a transaction settings are read past the cache on purpose (plan-WP-09 decision 5b) |
-| The first booking of a fresh process | 112 and 195 ms alone. 50 at once: half within 772 to 829 ms, against 364 to 544 ms when each process had booked once before. The test measures the first one, and a running server has its classes loaded |
-| Processor or lock | The processor. Everybody with a time of their own: 1 patient 64 ms, 12 patients 107, 25 patients 241, 50 patients 696, on 12 processors. 50 patients on one single time: 309 ms |
-| How long the losers wait for the winner | about 40 ms of their time |
-| The same 50 with the settings from the cache | half within 248 to 323 ms, against 364 to 544 ms |
-| The dearest single statement | who may act for this person (`PersonAccess`): 6 to 7 ms, of which 3.4 ms is planning and 0.3 ms the work. Older than this package, and every page asks it |
+## Speed, next package
+
+Not repaired here, by decision of the lead (26 Dec): a small package of its own after WP-12a is on `main`. Measured in throw-away copies while others worked on the PC, so these numbers are for comparing with each other (`W12A-loadprobe`, `-2` with every statement and its time, `-3`, `W12A-access`).
+
+Today: **one booking alone, warm, 62 statements, 54 to 81 ms**, of it 38 to 55 ms in the database and 25 to 39 ms in PHP.
+
+| What | Statements | Time, one booking alone | What to do |
+|---|---|---|---|
+| Settings: 17 readings, two statements each (`setting_definitions`, `setting_changes`). Inside a transaction they go past the cache on purpose (`VersionedCache`, plan-WP-09 decision 5b) | 34 | 0.4 to 1.2 ms each, about 21 ms | ONE statement in `SettingsService` that reads all the settings an Action needs, inside the transaction. "True at the commit" stays. It helps every transaction of the app |
+| Who may act for this person (`PersonAccess`) | 1 | 5.7 to 7.2 ms: 3.4 ms planning, 0.3 ms the work | Keep the plan, or ask in parts. Every page asks this question |
+| Asked twice: the published consent texts, the current consents of the person, the booking read again at the end | 3 of 6 | 0.6 ms each | Hand the answer on |
+| Everything else: locks, the hold, the price, the clash, the limits, the writes | the other 24 | 0.4 to 1.5 ms each | Nothing found |
+
+- A loser is through after 27 statements, 12 of them settings and one the access question.
+- What the settings cost: the same 50 on 10 times with the settings from the cache, tried only to measure: half within 304, 323 and 248 ms, against 364, 426 and 544 ms; 95 % within 467, 442 and 302, against 467, 544 and 685. So the settings alone may not be enough for 300 ms on this PC.
+- A first booking of a fresh process: 112 and 195 ms alone; 50 at once half within 772, 779 and 829 ms.
+
+## Where 12a departs from its plan
+
+- **Missed:** "the slowest 5 % stay under 300 ms" (order of work, step 1). See above.
+- **Open:** the voice recording in "my data" and the other rows of "Open before real patients".
+- **More than the plan says:** row versions on bookings and forms; the rule "money is given back only after somebody decided" as a CHECK; guards in the database for the history of a booking, the consent records and a published form; the danger list keeps the same answer for 60 seconds when it is sent twice; the change of the texts of errors in the log (Core).
 
 ## The threat model, and what proves each line of 12a
 
