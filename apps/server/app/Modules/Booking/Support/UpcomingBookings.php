@@ -43,14 +43,31 @@ final class UpcomingBookings
             ->where('pay_by', '>', $this->clock->now())->count();
     }
 
-    /** How many bookings of this login ran out unpaid in the last 24 hours, one the clean-up job has not reached included. */
-    public function lapsedOf(string $userId): int
+    /**
+     * From when may this login hold a time again, when it let $most or more of them go unpaid in the last 24 hours? Null: it may now.
+     * Let go is what ran out, one the clean-up job has not reached included, and what the patient's side cancelled before it was
+     * paid, whoever of the side did it. What the office or the system ended does not count, and neither does a booking that was
+     * confirmed once: its step to "cancelled" did not come from "waits for payment".
+     */
+    public function mayHoldAgainAt(string $userId, int $most): ?CarbonImmutable
     {
         $now = $this->clock->now();
+        // The limit is full until the $most-th latest of them is a day old.
+        $at = DB::scalar(<<<'SQL'
+            SELECT let_go.at
+              FROM (SELECT b.pay_by AS at
+                      FROM bookings b
+                     WHERE b.booked_by_user_id = ?::uuid AND b.status IN ('expired', 'pending_payment') AND b.pay_by > ? AND b.pay_by <= ?
+                     UNION ALL
+                    SELECT h.changed_at
+                      FROM bookings b
+                      JOIN booking_status_history h ON h.booking_id = b.id
+                     WHERE b.booked_by_user_id = ?::uuid AND b.status = 'cancelled' AND h.from_status = 'pending_payment' AND h.to_status = 'cancelled'
+                       AND h.reason = 'patient_cancel' AND h.changed_at > ?) let_go
+             ORDER BY let_go.at DESC OFFSET ?::int LIMIT 1
+            SQL, [$userId, $now->subDay(), $now, $userId, $now->subDay(), $most - 1]);
 
-        return Booking::query()->where('booked_by_user_id', $userId)
-            ->whereIn('status', [BookingStatus::Expired->value, BookingStatus::PendingPayment->value])
-            ->where('pay_by', '>', $now->subDay())->where('pay_by', '<=', $now)->count();
+        return is_string($at) ? CarbonImmutable::parse($at)->utc()->addDay() : null;
     }
 
     /**

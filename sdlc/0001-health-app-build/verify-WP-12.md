@@ -35,7 +35,7 @@
 |---|---|
 | T1 somebody else's person | `BookingIdorTest`: 30 doors times a stranger, an ended caregiver, a caregiver without the scope, a relative who only reads, another doctor; the same bytes as for an id that does not exist, nothing written; a new route with an id turns it red. Office and console: `WhoMayLookTest`, `DoctorBookingsTest` |
 | T2 one time, two patients | races R1, R2, R5 in `Wp12BookingRaceTest`, both isolation levels |
-| T3 blocked days | `BookConsultTest` (unpaid and lapsed limits), race R3 |
+| T3 blocked days | `BookConsultTest` (unpaid and lapsed limits), `GivenUpTimesTest`, race R3 and the race of cancel and hold |
 | T4 a held time that never comes back | `ConfirmBookingTest` (the clean-up and its safety pass), race R4 |
 | T5 a late payment | `ConfirmBookingTest`, races R4 to R6 |
 | T6 a doctor who left the list | `BookConsultTest`, `MoveBookingTest` |
@@ -63,3 +63,4 @@
 | A write that loses against another one (40001) comes wrapped as `DeadlockException`, and its text is ONE line with the values in it | The typed word stayed in the log after the first repair | The text is made from the inside out; the wrapper's own message is never used. Two real connections at REPEATABLE READ, one line and two lines |
 | PHP keeps the first 15 characters of every argument in an exception (`zend.exception_ignore_args` was Off) | A whole PIN, a phone number, the beginning of a reason in `failed_jobs` and in Horizon | Two walls, each tested alone: the stored text has no arguments whatever PHP kept, and `bootstrap/app.php` tells PHP to keep none (request, artisan, worker; `infra/local/php/php.ini` says it too) |
 | PostgreSQL writes a log of its own, past the app: "DETAIL: Failing row contains (...)" | The same row in plain words in the log of the database server | `log_error_verbosity=terse` and no bound values, in the command of `infra/local/compose.yaml`. Proven by the coordinator on 25 Dec, 11:22, with a probe word: by default the row stands in the server's log, with terse only the rule and the statement with $1. The health page asks the server for the three settings (`DatabaseLogCheck`), because the database of the real website is another machine. `DatabaseLogCheckTest` "the server of this machine" stays red until the container is made anew |
+| Security review 26 Dec, MEDIUM: hold, cancel after nine minutes, hold again. Only what ran out was counted | One login keeps a time off sale for a whole day | What the patient's side gave up unpaid counts too, for the login that held it. `GivenUpTimesTest`, `Wp12BookingRaceTest` |

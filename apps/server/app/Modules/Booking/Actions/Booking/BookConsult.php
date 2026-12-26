@@ -131,8 +131,9 @@ final class BookConsult
             throw new BookingProblem('too_many_unpaid', facts: ['reason' => 'unpaid', 'limit' => $most]);
         }
         $most = $this->settings->int('booking.max_lapsed_per_day');
-        if ($this->upcoming->lapsedOf($booker->id) >= $most) {
-            throw new BookingProblem('too_many_unpaid', facts: ['reason' => 'lapsed', 'limit' => $most]);
+        $again = $this->upcoming->mayHoldAgainAt($booker->id, $most);
+        if ($again !== null) {
+            throw BookingProblem::tooManyLetGo($most, $again, (string) $this->settings->get('brand.support_phone'));
         }
     }
 

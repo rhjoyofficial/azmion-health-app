@@ -163,7 +163,7 @@ Measured with EXPLAIN (ANALYZE) on `dorodi_test_r4_money`, in one transaction th
 | Q1 | free times of one doctor, 7 days | `slots_open_index` | 31 rows, 0.7 ms |
 | Q2 | my consults, newest first, 21 rows | `bookings_newest_index` | 9 rows, 5 pages of `bookings`, 5.7 ms * |
 | Q3 | unpaid bookings whose time is over | `bookings_pay_by_index` | 177 rows, 0.2 ms |
-| Q4 | unpaid and lapsed bookings of one login in 24 hours | `bookings_booked_by_index` | 2 rows, 5 pages, 4.2 ms * |
+| Q4 | unpaid and lapsed bookings of one login in 24 hours; since 26 Dec also what was given up, through `booking_status_history (booking_id, changed_at)` | `bookings_booked_by_index` | 2 rows, 5 pages, 4.2 ms * |
 | Q5 | taken times that no longer fit the plan (candidates, decision 31) | `slots_unkept_index` | 200 rows, 0.2 ms |
 | Q6 | next in line | `queue_entries_waiting_index` | under 0.1 ms |
 | Q7 | my place in the line | `queue_entries_waiting_index` | 0.1 ms (it adds `queue_entries_max_wait_index`) |
@@ -229,7 +229,7 @@ So a patient who cancels because this doctor should not know is obeyed at once. 
     - What can still slip through: the doctor is suspended in the same moment. Then the reconcile marks the held slot (`release_to`), and decision 31 finds it within minutes.
 15. **The database refuses a live booking on a slot nobody holds** (012000). The Actions never need it. It is there for the next developer.
 16. **10 minutes from the pick, no extension.** `booking.hold_minutes`, one number for slot and booking. The page counts down with the server's time. Reason: an extension on every step would let one tab keep a time for an hour.
-17. **One login cannot empty a doctor's day.** At most 2 unpaid bookings at once (NEW `booking.max_unpaid`), at most 5 that ran out in 24 hours (NEW `booking.max_lapsed_per_day`), and the limiter `booking_write` (10 an hour, catalogue l.947). The count is safe because `StillSignedIn` holds the login's row.
+17. **One login cannot empty a doctor's day.** At most 2 unpaid bookings at once (NEW `booking.max_unpaid`), at most 5 that ran out in 24 hours (NEW `booking.max_lapsed_per_day`), and the limiter `booking_write` (10 an hour, catalogue l.947). The count is safe because `StillSignedIn` holds the login's row. **Corrected 26 Dec (security review):** an unpaid booking that was given up counts like one that ran out, against the same 5 in the same 24 hours, for the login that held it, whoever of the patient's side cancelled it; else hold, cancel after nine minutes and hold again keeps a time off sale for ever. What the office or the system ended does not count, and a booking that was confirmed once never does. It is read from the history (`pending_payment` to `cancelled`, reason `patient_cancel`). The refusal has its own words: from when it is possible again (`again_at`), and the phone of the office.
 18. **The price is the one the patient saw.** The form sends the amount it showed. The server asks `FeeLookup` with the time of the booking, not of the slot. Another amount = 409 `price_changed` and nothing is held. No price = the time is not sold. `fee_taka`, `fee_schedule_id` and `platform_fee_bp` are stored; a later fee change never touches the booking (CR-26).
 19. **Which price for which kind** (`BookingKindRule`, one table in code): `scheduled` and `referral` pay the scheduled fee, `alert_followup` pays the follow-up fee (Joy, D14 of 19 Dec), `follow_up` the follow-up fee, `report_followup` the report follow-up fee, `instant` the instant fee. **Changed by WP-17 (accepted 26 Dec 2026):** `report_followup` is no kind of booking any more: a report after a consult is sent free and answered in writing (WP-17 decision 39, FL-17); `BookConsult` refuses this kind, its fee key stays unused, and a visit the doctor offers is a `follow_up`.
     - **The browser never names a kind that sets a price.** The routes for a time sell `scheduled` and nothing else (12a); the route of the queue sells `instant` (12b). A field `kind` with another word is refused with 422, on the web and in the API.
@@ -738,7 +738,7 @@ Two. Each has an answer we use if you say "default". Everything else was already
 - T5. **"A doctor now" has one price per speciality.** The patient pays before we know which doctor comes (G5), so an own price of one doctor cannot be shown. The own prices from the fee offers are for booked times only (plan-WP-11 decision 30).
 - T6. **When a doctor cannot come, the patient is told inside the app, and the office calls.** SMS and push come with WP-15. Only if nobody decides is the booking cancelled at its start, with everything owed back.
 - T7. Sending a patient on to another doctor (referral) is built a little later, when a doctor can do it from the call (12c).
-- T8. A patient may hold 2 unpaid times at once and let 5 run out in a day. Both are settings.
+- T8. A patient may hold 2 unpaid times at once and let 5 run out, or cancel them unpaid, in a day. Both are settings.
 - T9. The office can see who has a booking and when, but not why.
 
 ## Gate

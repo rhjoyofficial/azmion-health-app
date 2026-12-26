@@ -897,7 +897,7 @@ export type OfficeBookingPage = {
 // The same facts, permissions and limits as the pages. openapi/openapi.yaml holds the shapes the apps are generated from; the
 // names here are the names there, without `Api`. Errors: problem+json with `code` = the word of booking_errors; a 422 names the
 // field in `errors`; `slot_taken` brings `free_slots: ApiFreeSlot[]`, `price_changed` brings `fee_taka`, `too_many_unpaid`
-// brings `reason` ('unpaid' | 'lapsed') and `limit`, `danger_list_changed` brings the new `danger_list`, and the 429 of
+// brings `reason` ('unpaid' | 'lapsed') and `limit`, with 'lapsed' also `again_at`, `danger_list_changed` brings the new `danger_list`, and the 429 of
 // POST /danger-checks brings `help` (D11).
 //
 // GET /bookings/{id} has two shapes: ApiBooking for the side and a reader, ApiDoctorBooking for the doctor of the booking. The list

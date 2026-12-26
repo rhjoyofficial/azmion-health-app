@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Modules\Booking\Support;
 
 use App\Core\Http\ProblemDetails;
+use App\Core\Time\DateFormat;
 use App\Core\Ui\Words;
 use App\Modules\Accounts\Support\PersonBasis;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Debug\ShouldntReport;
 use Illuminate\Http\Request;
 use RuntimeException;
@@ -46,6 +48,15 @@ final class BookingProblem extends RuntimeException implements ShouldntReport
             $personName === null || $personName === '' => Words::get('booking_errors.time_clash_nameless'),
             default => Words::get('booking_errors.time_clash_for', ['person' => $personName]),
         });
+    }
+
+    /** Times were held and let go again and again: when it is possible again, to the minute and never too early, and whom to ask. */
+    public static function tooManyLetGo(int $limit, CarbonImmutable $again, string $officePhone): self
+    {
+        $again = $again->ceilMinute();
+
+        return new self('too_many_unpaid', facts: ['reason' => 'lapsed', 'limit' => $limit, 'again_at' => $again->toIso8601ZuluString()],
+            sentence: Words::get('booking_errors.too_many_let_go', ['time' => DateFormat::dateTime($again), 'phone' => $officePhone]));
     }
 
     public function words(): string

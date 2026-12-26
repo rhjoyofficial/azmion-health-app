@@ -5,6 +5,7 @@
     "booking_errors.danger_check_due": "Answer the danger-sign questions first.",
     "booking_errors.danger_list_changed": "The questions have changed. Please answer them again.",
     "booking_errors.too_many_unpaid": "You have too many unpaid bookings. Pay or cancel one, or try again later.",
+    "booking_errors.too_many_let_go": "In the last 24 hours, times were held again and again and not paid for. You can book again from {time}. If you need help, call our office: {phone}.",
     "booking_errors.time_clash": "You already have a consult at that time.",
     "booking_errors.time_clash_for": "This time does not work for {person}. Please choose another.",
     "booking_errors.time_clash_nameless": "This time does not work for this person. Please choose another.",

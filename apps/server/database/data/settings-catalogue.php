@@ -2109,7 +2109,7 @@ return [
         'min' => 1, 'max' => 50, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
-        'description' => 'Bookings one login may let run out unpaid in 24 hours before new bookings are refused.',
+        'description' => 'Unpaid bookings of one login that ran out, or that the patient cancelled, in 24 hours. When this many are reached, new bookings are refused.',
     ],
     [
         'key' => 'booking.danger_check_minutes', 'spec_row' => null, 'type' => 'int',
