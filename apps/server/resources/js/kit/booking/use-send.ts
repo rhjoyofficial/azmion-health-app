@@ -23,9 +23,11 @@ export type SendOptions = {
     /** What is safe once this has arrived. */
     saves?: keyof Unsaved;
     /** Another write follows at once: when a page waits for a question, that one brings it. */
-    goesOn?: boolean;
+    goesOn?: () => boolean;
     /** The person has decided to leave (pay, let the time go): whatever page comes is shown. */
     leaves?: boolean;
+    /** Another visit of the page took its place: nobody knows an answer, and none will come. */
+    onInterrupted?: () => void;
     onDone?: (page: Page) => void;
     onRefused?: () => void;
 };
@@ -85,7 +87,14 @@ export function useSend(): Send {
             method,
             url,
             data,
-            { saves, goesOn = false, leaves = false, onDone, onRefused } = {},
+            {
+                saves,
+                goesOn,
+                leaves = false,
+                onDone,
+                onRefused,
+                onInterrupted,
+            } = {},
         ) => {
             if (underWay.current) {
                 return;
@@ -96,20 +105,24 @@ export function useSend(): Send {
             clear();
 
             let stop = () => {};
+            let isAnswered = false;
             const done = () => {
                 underWay.current = false;
                 setBusy(false);
             };
             const failed = (how: Lost) => {
+                isAnswered = true;
                 setLost(how);
                 onRefused?.();
             };
             const succeeded = (page: Page) => {
+                isAnswered = true;
                 // Before the next write of the same press.
                 done();
                 onDone?.(page);
             };
             const refused = (found: Errors) => {
+                isAnswered = true;
                 setErrors(
                     Object.fromEntries(
                         Object.entries(found).map(([field, words]) => [
@@ -148,6 +161,9 @@ export function useSend(): Send {
                 const page = takingAway(response);
 
                 if (page !== null) {
+                    const isLast = goesOn?.() !== true;
+
+                    isAnswered = true;
                     stop();
 
                     if (isRefusal(page)) {
@@ -156,7 +172,7 @@ export function useSend(): Send {
                         succeeded(page);
                     }
 
-                    if (!goesOn) {
+                    if (isLast) {
                         askToLeave(() =>
                             router.visit(window.location.pathname),
                         );
@@ -180,6 +196,7 @@ export function useSend(): Send {
                             onSuccess: succeeded,
                             onError: refused,
                             onHttpException: () => {
+                                isAnswered = true;
                                 onRefused?.();
                             },
                             onNetworkError: () => {
@@ -190,6 +207,10 @@ export function useSend(): Send {
                             onFinish: () => {
                                 unwatch();
                                 done();
+
+                                if (!isAnswered) {
+                                    onInterrupted?.();
+                                }
                             },
                         },
                         () => failed('server'),

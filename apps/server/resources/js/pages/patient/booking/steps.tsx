@@ -58,11 +58,11 @@ export default function BookingSteps(props: BookingStepsPage) {
     };
 
     /** Before a recording goes. A form that is not complete stays as it is, and the recording goes all the same. */
-    const saveWords = (then: () => void) => {
+    const saveWords = (then: () => void, dropped: () => void) => {
         if (form.current === null) {
             then();
         } else {
-            form.current.saveFirst(then, then, { isQuiet: true });
+            form.current.saveFirst(then, then, { isQuiet: true, dropped });
         }
     };
 

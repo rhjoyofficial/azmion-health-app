@@ -71,8 +71,8 @@ export function VoiceRecorder({
     ref,
 }: {
     step: VoiceStep;
-    /** Saves the typed words of the page, when they can be saved, and goes on either way. */
-    saveWords?: (then: () => void) => void;
+    /** Saves the typed words of the page, when they can be saved, and goes on either way; `dropped` when another press goes first. */
+    saveWords?: (then: () => void, dropped: () => void) => void;
     /** For a page with a button that leaves it ("Pay"). */
     ref?: Ref<VoiceHandle>;
 }) {
@@ -110,7 +110,7 @@ function Recorder({
 }: {
     step: VoiceStep;
     uploadUrl: string;
-    saveWords?: (then: () => void) => void;
+    saveWords?: (then: () => void, dropped: () => void) => void;
     handle?: Ref<VoiceHandle>;
 }) {
     const { t, digits } = useI18n();
@@ -299,10 +299,16 @@ function Recorder({
 
         // The answer may be another page, when the held time is over: then the words are safe already.
         setIsWaiting(true);
-        saveWords(() => {
-            setIsWaiting(false);
-            transmit(taken);
-        });
+        saveWords(
+            () => {
+                setIsWaiting(false);
+                transmit(taken);
+            },
+            () => {
+                setIsWaiting(false);
+                afterwards.current?.failed();
+            },
+        );
     };
 
     const transmit = ({ blob }: Taken) =>
@@ -319,6 +325,8 @@ function Recorder({
                     afterwards.current?.next();
                 },
                 onRefused: () => afterwards.current?.failed(),
+                // Else a recording that is sent later would pay by itself.
+                onInterrupted: () => afterwards.current?.failed(),
             },
         );
 
