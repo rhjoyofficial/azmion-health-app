@@ -10,12 +10,14 @@ use App\Http\Middleware\SetLocale;
 use App\Modules\Foundation\Http\Middleware\SetActiveRole;
 use App\Modules\Foundation\Support\LostStep;
 use App\Modules\Vault\Support\UploadTooLarge;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\PostTooLargeException;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 
 // No exception keeps the arguments of its calls: a PIN or a phone number would stand in every error text (plan-WP-12, T11). Said here,
 // where a request, artisan and every worker begin, so that a server with another php.ini is safe as well.
@@ -64,6 +66,10 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
+
+        // Laravel moves `auth` and `throttle` ahead of everything that is not in its list of priorities. The language comes before
+        // both, or the words of a limit are in the default language on every page (walk of WP-18a, L3).
+        $middleware->prependToPriorityList(before: [AuthenticatesRequests::class, ThrottleRequests::class], prepend: SetLocale::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // A refused web form flashes what was typed into the session. Never a second copy there of a NID, an address, a
