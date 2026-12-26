@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Errors\ErrorPages;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Routing\Middleware\SubstituteBindings;
@@ -81,6 +82,18 @@ it('finds the write routes of every surface', function (): void {
     expect($of('admin'))->toBeGreaterThan(80)->and($of('console'))->toBeGreaterThan(20)->and($of('app'))->toBeGreaterThan(50);
 });
 
+it('leaves out only what Inertia never calls: the API of the phone app, the pages of Horizon, the file store', function (): void {
+    $writes = array_filter(Route::getRoutes()->getRoutes(), fn (AppRoute $route): bool => array_intersect($route->methods(), ['POST', 'PUT', 'PATCH', 'DELETE']) !== []);
+    $walked = array_map(spl_object_id(...), fwRoutes());
+    $left = array_filter($writes, fn (AppRoute $route): bool => ! in_array(spl_object_id($route), $walked, true));
+
+    expect(count($left) + count($walked))->toBe(count($writes))
+        ->and(array_values(array_filter(
+            array_map(fn (AppRoute $route): string => $route->uri(), $left),
+            fn (string $uri): bool => preg_match('#^(api/v1/|horizon/api/|storage/\{path\}$)#', $uri) !== 1,
+        )))->toBe([]);
+});
+
 it('answers a write that fails before the route ran with the plain status', function (): void {
     Event::listen(RouteMatched::class, fn () => throw new RuntimeException(FAILED_WRITE_SECRET));
     $wrong = [];
@@ -104,3 +117,8 @@ it('answers a write whose controller fails with the plain status', function (int
 
     expect(array_filter($wrong))->toBe([]);
 })->with([403, 404, 500, 503]);
+
+it('is played in the browser tests as it is here', function (): void {
+    expect((string) file_get_contents(resource_path('js/kit/test/played-server.ts')))
+        ->toContain('const STATUSES_WITH_A_PAGE = ['.implode(', ', ErrorPages::STATUSES).'];');
+});
