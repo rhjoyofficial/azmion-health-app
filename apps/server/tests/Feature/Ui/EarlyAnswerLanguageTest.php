@@ -36,6 +36,9 @@ const EARLY_ONCE = [
     'per_ip' => [1, 1], 'per_phone' => [1, 1], 'per_account' => [1, 1], 'per_device' => [1, 1], 'per_user' => [1, 1], 'hour' => 1, 'day' => 1,
 ];
 
+/** They answer a visitor with a page or plain text, and only a search is counted: SiteRateLimitTest has their language. */
+const EARLY_ON_THE_WEBSITE = ['site', 'site_search'];
+
 beforeEach(function (): void {
     $this->withoutVite();
     config(['app.debug' => false]);
@@ -129,7 +132,7 @@ function earlyOverLimit(string $url, array $headers = []): TestResponse
 it('says a used-up limit in the language of the reader, for every limiter of the web', function (string $surface, ?string $cookie, ?string $chosen, string $locale): void {
     earlyReader($cookie, $chosen);
 
-    foreach (RateLimits::LIMITERS as $limiter) {
+    foreach (array_diff(RateLimits::LIMITERS, EARLY_ON_THE_WEBSITE) as $limiter) {
         $answer = earlyOverLimit(EARLY_SURFACES[$surface]."/_early/{$limiter}", ['X-Inertia' => 'true']);
 
         // The one of the hour says 60 minutes.
@@ -140,7 +143,7 @@ it('says a used-up limit in the language of the reader, for every limiter of the
 })->with('early readers');
 
 it('says a used-up limit in the language of Accept-Language, for every limiter of the API', function (?string $header, string $locale): void {
-    foreach (RateLimits::LIMITERS as $limiter) {
+    foreach (array_diff(RateLimits::LIMITERS, EARLY_ON_THE_WEBSITE) as $limiter) {
         $answer = earlyOverLimit("/api/v1/_early/{$limiter}", $header === null ? [] : ['Accept-Language' => $header]);
 
         // The one of the hour says 60 minutes.
