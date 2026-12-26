@@ -67,10 +67,13 @@ beforeEach(function (): void {
 afterEach(function (): void {
     DB::connection('wp11a_first')->rollBack(0);
     $pdo = DB::connection('wp11a_first')->getPdo();
-    foreach ($pdo->query("SELECT bucket, object_key FROM files WHERE id >= '{$this->marker}'::uuid")->fetchAll(PDO::FETCH_ASSOC) as $file) {
+    // The id of a public photo is random, so the marker misses about one in a hundred: the login finds them all.
+    $files = "WHERE id >= '{$this->marker}'::uuid OR uploaded_by = '{$this->login->id}'::uuid";
+    foreach ($pdo->query("SELECT bucket, object_key FROM files {$files}")->fetchAll(PDO::FETCH_ASSOC) as $file) {
         Storage::build(['bucket' => Bucket::from($file['bucket'])->s3Name(), 'throw' => false] + config('filesystems.disks.s3'))->delete($file['object_key']);
     }
     $pdo->exec('SET session_replication_role = replica');
+    $pdo->exec("DELETE FROM files {$files}");
     $tables = $pdo->query("SELECT c.relname FROM pg_class c
         JOIN pg_namespace n ON n.oid = c.relnamespace
         JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'id' AND a.atttypid = 'uuid'::regtype
