@@ -11,6 +11,9 @@ const LARGE_TEXT = 'বড় লেখা';
 
 const LOADS = 5;
 
+/** How long the scripts of a slow page wait in `notLoaded`: well under the eight seconds of css/app.css, for a busy PC. */
+const SCRIPTS_LATE_MS = 5_000;
+
 const heading = (page) => page.getByRole('heading', { level: 1 });
 
 /** A click of the site itself: the menu, not the address bar. */
@@ -330,6 +333,99 @@ async function ready(page, site, write) {
     assert.ok(failures.length === 0, failures.join('; '));
 }
 
+/** When the block for a page without its scripts was there, and when it was first seen: looked at in every frame. */
+function watchBlock() {
+    window.notLoaded = { there: null, seen: null };
+    const look = () => {
+        const block = document.getElementById('not-loaded');
+        if (block) {
+            window.notLoaded.there ??= performance.now();
+        }
+        if (block?.checkVisibility({ visibilityProperty: true })) {
+            window.notLoaded.seen ??= performance.now();
+        }
+        requestAnimationFrame(look);
+    };
+    look();
+}
+
+/** The texts a screen reader is given, the names of the links among them. */
+async function readAloud(page) {
+    const wire = await page.context().newCDPSession(page);
+    const { nodes } = await wire.send('Accessibility.getFullAXTree');
+
+    return nodes
+        .filter(({ ignored }) => !ignored)
+        .map(({ name }) => name?.value ?? '')
+        .join('\n');
+}
+
+/** A page whose script files never come says so after eight seconds; one whose files are slow, or as usual, never does. */
+async function notLoaded(page, site) {
+    const SCRIPTS = '**/build/assets/*.js';
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.addInitScript(watchBlock);
+    const block = page.locator('#not-loaded');
+    const seen = () => page.evaluate(() => window.notLoaded.seen);
+    const words = {
+        '/bn': [
+            'এটি লোড করা যায়নি। সংযোগ দেখে আবার চেষ্টা করুন।',
+            'পাতাটি আবার লোড করুন',
+        ],
+        '/en/doctors?q=rahman': [
+            'We could not load this. Check your connection and try again.',
+            'Reload the page',
+        ],
+        '/app/sign-in': [
+            'এটি লোড করা যায়নি। সংযোগ দেখে আবার চেষ্টা করুন।',
+            'পাতাটি আবার লোড করুন',
+        ],
+    };
+
+    for (const [path, [message, again]] of Object.entries(words)) {
+        await page.route(SCRIPTS, (route) => route.abort());
+        await page.goto(site.origin + path);
+        await block.waitFor();
+        const waited = await page.evaluate(
+            () => window.notLoaded.seen - window.notLoaded.there,
+        );
+        assert.ok(waited > 7_500, `${path}, seen after ${waited} ms`);
+        assert.ok((await block.innerText()).includes(message), path);
+        for (const link of await block.locator('a').all()) {
+            const box = await link.boundingBox();
+            assert.ok(box.height >= 44, `a link of ${path} is 44 px high`);
+            assert.ok(box.x >= 0 && box.x + box.width <= 360, 'inside 360 px');
+        }
+        assert.equal(
+            await block.locator('a[href="tel:999"]').count(),
+            1,
+            'the emergency number',
+        );
+
+        // The connection is back: the link opens the very same address, and the page is there.
+        await page.unroute(SCRIPTS);
+        await page.getByRole('link', { name: again }).click();
+        await heading(page).waitFor();
+        assert.equal(page.url(), site.origin + path);
+        assert.equal(await block.isVisible(), false, `${path}, loaded`);
+        assert.equal(await seen(), null, `${path}: seen on a page that loads`);
+        assert.ok(!(await readAloud(page)).includes(message), 'never read');
+    }
+
+    // The scripts are slow: none of them comes in the first seconds.
+    const from = performance.now() + SCRIPTS_LATE_MS;
+    await page.route(SCRIPTS, async (route) => {
+        await new Promise((resolve) =>
+            setTimeout(resolve, Math.max(0, from - performance.now())),
+        );
+        await route.continue();
+    });
+    await page.goto(`${site.origin}/bn/faq`, { waitUntil: 'commit' });
+    await heading(page).waitFor();
+    assert.ok(performance.now() > from, 'the scripts were held back');
+    assert.equal(await seen(), null, 'seen while the scripts are on their way');
+}
+
 /** Each entry: what it proves, and the walk. `write(name, text)` puts a file into the evidence folder. */
 export const pageJourneys = [
     ['a chosen language holds, and the site can always change it', language],
@@ -341,4 +437,5 @@ export const pageJourneys = [
     ['from the home page to a doctor and on to the sign-in', doctors],
     ['a phone on 4G can use the page (NFR-03)', ready],
     ['a page that did not change is not sent again', unchanged],
+    ['a page whose scripts never come says so', notLoaded],
 ];

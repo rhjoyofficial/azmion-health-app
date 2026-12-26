@@ -221,22 +221,34 @@ describe.each(['bn', 'en'] as const)('the frame, %s', (locale) => {
         },
     );
 
-    it('every control of the footer is 44 px on a phone, the switches at every width', async () => {
+    it.each([360, 768, 1280])(
+        'every control of the footer is 44 px at %i px, for a mouse too',
+        async (width) => {
+            await page.viewport(width, 900);
+            await renderKitPage(shell(), { locale, props });
+            const footer = screen.getByRole('contentinfo');
+
+            expect(smallControls(footer)).toEqual([]);
+            // Decision 38 holds at every width; a short word is not a narrow target either.
+            for (const link of footer.querySelectorAll('nav a')) {
+                expect(link.getBoundingClientRect().width).toBeGreaterThan(
+                    43.9,
+                );
+            }
+        },
+    );
+
+    it('the footer has no folds after a change to a wide window', async () => {
         await page.viewport(360, 900);
         await renderKitPage(shell(), { locale, props });
         const footer = screen.getByRole('contentinfo');
-        expect(smallControls(footer)).toEqual([]);
+        expect(footer.querySelectorAll('details').length).toBeGreaterThan(0);
 
         await page.viewport(1280, 900);
         // A fold is a group too, until the footer has seen the new width.
-        const switches = (await within(footer).findByRole('group'))
-            .parentElement!;
-        expect(smallControls(switches)).toEqual([]);
-        // Dense rows are for a mouse only: a tablet is touched at these widths too.
-        expect(window.matchMedia('(pointer: fine)').matches).toBe(true);
-        for (const link of footer.querySelectorAll('nav a')) {
-            expect(link.className).not.toMatch(/(^|\s)md:min-h-8/);
-        }
+        await within(footer).findByRole('group');
+        expect(footer.querySelectorAll('details')).toHaveLength(0);
+        expect(smallControls(footer)).toEqual([]);
     });
 
     it.each([

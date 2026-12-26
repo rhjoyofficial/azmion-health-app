@@ -95,7 +95,7 @@ it('gives a topic of the blog that is not one of the live ones the common 404, b
         ->and(siteStableHeaders($answer))->toBe(siteStableHeaders($unknown));
 })->with([
     'unknown' => 'topic=nothing', 'switched off' => 'topic=off', 'of the other language only' => 'topic=english', 'of a coming post only' => 'topic=coming',
-    'no post' => 'topic=unused', 'capital letters' => 'topic=Heart', 'a list' => 'topic[]=heart', 'empty' => 'topic=', 'too long' => 'topic='.str_repeat('a', 81),
+    'no post' => 'topic=unused', 'capital letters' => 'topic=Heart', 'a list' => 'topic[]=heart', 'a space' => 'topic=%20', 'too long' => 'topic='.str_repeat('a', 81),
     'crooked bytes' => 'topic=heart%FF', 'with a cursor' => 'topic=off&cursor=first-post',
 ]);
 
