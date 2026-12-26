@@ -99,6 +99,20 @@ it('refuses an old page, no version, and a reason that is too short or too long'
     Queue::assertNothingPushed();
 });
 
+it('takes a reason of several lines, and none with signs nobody sees', function (string $reason, int $status): void {
+    $video = VideoFixtures::video($this->doctor, 'unpublished');
+    VideoFixtures::onAdmin('ML');
+
+    expect(markShown($video, ['reason' => $reason, 'version' => VideoFixtures::version($video)]))->toBe($status)
+        ->and($video->refresh()->person_shown_reason)->toBe($status === 303 ? $reason : null)
+        ->and($video->person_shown_at !== null)->toBe($status === 303);
+})->with([
+    'two lines' => ["A patient is shown\nin bed 4", 303],
+    'a NUL, where the database would cut the text' => ["A pat\u{0000}ient is shown", 422],
+    'a sign that turns the direction' => ["A patient \u{202E}nwohs si", 422],
+    'a control sign' => ["A patient\u{0007} is shown", 422],
+]);
+
 it('refuses a video that is not off, with one code', function (string $state): void {
     $video = VideoFixtures::video($this->doctor, $state);
     VideoFixtures::onAdmin('ML');
