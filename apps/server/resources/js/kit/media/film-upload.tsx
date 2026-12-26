@@ -306,12 +306,14 @@ export function FilmUpload({
 
         if (question?.kind === 'more') {
             const { file, isNext } = question;
+            // Another tab goes on sending the same film while this is read: with the exact number the question would never end.
+            const all = there?.ofBytes ?? 0;
 
             if (isYes && isNext) {
-                stopOwed.current = ownBytes;
+                stopOwed.current = all;
                 void start(file);
             } else if (isYes) {
-                throwAway(file, ownBytes);
+                throwAway(file, all);
             } else if (!isNext) {
                 void start(file);
             }
