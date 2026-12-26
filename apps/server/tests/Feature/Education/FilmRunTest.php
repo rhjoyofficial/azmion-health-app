@@ -604,7 +604,8 @@ it('gives up in every step, names who did it, and the next film passes', functio
     $staff = VideoFixtures::onAdmin('ML');
 
     VideoFixtures::send('POST', "/admin/videos/{$this->video->id}/run/give-up")->assertStatus(303);
-    expect(session()->get('inertia.flash_data.toast.message'))->toBe(__('videos_common.given_up_done'));
+    // The page says it (show.test.tsx). Said here too, two equal messages lay on each other.
+    expect(session()->get('inertia.flash_data.toast'))->toBeNull();
     // The worker is late: it finds the film given up.
     if ($job !== null && $step !== 'cutting') {
         FilmFixtures::run($job);
@@ -671,7 +672,8 @@ it('tries a failed film again from the original, once, however often it is press
     VideoFixtures::onAdmin('ML');
 
     VideoFixtures::send('POST', "/admin/videos/{$this->video->id}/run/try-again")->assertStatus(303);
-    expect(session()->get('inertia.flash_data.toast.message'))->toBe(__('videos_common.tried_again_done'));
+    // The page says it (show.test.tsx). Said here too, two equal messages lay on each other.
+    expect(session()->get('inertia.flash_data.toast'))->toBeNull();
     VideoFixtures::send('POST', "/admin/videos/{$this->video->id}/run/try-again")->assertStatus(409)->assertJsonPath('code', 'nothing_to_try');
 
     $second = HealthVideoRun::query()->where('video_id', $this->video->id)->where('status', 'waiting')->sole();

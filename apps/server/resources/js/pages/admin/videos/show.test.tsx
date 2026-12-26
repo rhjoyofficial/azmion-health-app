@@ -180,6 +180,20 @@ describe('a video a doctor has not sent', () => {
         ]);
     });
 
+    it('says once that it is tried again', async () => {
+        renderKit(<ShowVideo {...libraryVideoNotSent()} />);
+        await press('admin_videos.try_again');
+        act(() => {
+            const heard = post.mock.calls[0]![2] as Required<VisitOptions>;
+            heard.onSuccess({ props: {} } as never);
+            heard.onFinish({} as never);
+        });
+
+        expect(toast.success.mock.calls).toEqual([
+            [word('videos_common.tried_again_done')],
+        ]);
+    });
+
     it('has that it was not sent as its heading, whatever became of the film', () => {
         renderKit(<ShowVideo {...libraryVideoNotSent()} />);
 
