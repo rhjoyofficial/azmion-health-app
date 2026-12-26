@@ -245,7 +245,7 @@ it('does not let a rotated phone field escape the otp_verify limit, web or API (
 });
 
 it('answers 429 problem+json with Retry-After and retry_after_seconds over the limit (spec/05 1.4)', function (): void {
-    app()->setLocale('en');
+    $this->withCredentials()->withUnencryptedCookie('locale', 'en');
     codesLimitSetting('rate_limits.otp_verify', ['per_phone' => [2, 30], 'per_ip' => [2, 30]]);
     Route::post('/_codes-test/verify', fn () => response('ok'))->middleware('throttle:otp_verify');
 
