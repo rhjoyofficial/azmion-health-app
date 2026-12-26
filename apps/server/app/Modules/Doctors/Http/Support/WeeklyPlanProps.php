@@ -14,6 +14,7 @@ use App\Modules\Doctors\Models\ScheduleException;
 use App\Modules\Doctors\Models\Speciality;
 use App\Modules\Doctors\Policies\SchedulePolicy;
 use App\Modules\Doctors\Support\CalendarChange;
+use App\Modules\Doctors\Support\CannotCome;
 use App\Modules\Doctors\Support\KeptTimes;
 use App\Modules\Doctors\Support\WeeklyPlan;
 use Carbon\CarbonInterface;
@@ -28,7 +29,7 @@ use Illuminate\Support\Facades\DB;
  */
 final readonly class WeeklyPlanProps
 {
-    public function __construct(private Clock $clock, private SettingsService $settings, private WeeklyPlan $plan, private KeptTimes $keptTimes) {}
+    public function __construct(private Clock $clock, private SettingsService $settings, private WeeklyPlan $plan, private KeptTimes $keptTimes, private CannotCome $cannotCome) {}
 
     /** @return array{plan: array<string, mixed>, actions: array{save: string, addException: string}} `DoctorScheduleTab` */
     public function staffTab(Doctor $doctor, User $reader): array
@@ -58,7 +59,7 @@ final readonly class WeeklyPlanProps
                 'modes' => $block['modes'], 'specialityId' => $block['speciality_id'], 'validFrom' => $block['valid_from'], 'validTo' => $block['valid_to'],
             ], $this->plan->from($doctor->id, $this->plan->firstDay())),
             'exceptions' => $this->exceptions($doctor, $reader, $base),
-            'keptConsults' => self::kept($this->keptTimes->of($doctor->id)),
+            'keptConsults' => $this->keptByCause($this->keptTimes->of($doctor->id)),
             'specialities' => $specialities->map(fn (Speciality $row): array => [
                 'id' => (string) $row->id, 'name' => ['bn' => (string) $row->name_bn, 'en' => (string) $row->name_en], 'isActive' => (bool) $row->is_active,
             ])->values()->all(),
@@ -75,6 +76,20 @@ final readonly class WeeklyPlanProps
     public static function kept(array $times): array
     {
         return array_map(fn (array $time): array => ['startsAt' => self::iso($time['starts_at']), 'endsAt' => self::iso($time['ends_at']), 'status' => $time['status']], $times);
+    }
+
+    /**
+     * The same for the pages, with the cause (plan-WP-12 decision 31): after a changed plan the consult takes place, after days off
+     * or a suspension the patient has been told that it does not.
+     *
+     * @param  list<KeptTime>  $times
+     * @return list<array{startsAt: string, endsAt: string, status: string, cannotCome: bool}>
+     */
+    public function keptByCause(array $times): array
+    {
+        $out = array_flip($this->cannotCome->among(array_column($times, 'id')));
+
+        return array_map(fn (array $time): array => [...self::kept([$time])[0], 'cannotCome' => isset($out[$time['id']])], $times);
     }
 
     public static function iso(CarbonInterface $moment): string

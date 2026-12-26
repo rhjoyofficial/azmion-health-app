@@ -214,7 +214,7 @@
     "doctors_admin.status.title": "Work of this doctor",
     "doctors_admin.status.suspend": "Suspend",
     "doctors_admin.status.suspend.title": "Suspend {name}?",
-    "doctors_admin.status.suspend.body": "No new booking and no duty from now on. Booked consults stay in the list and someone must handle them.",
+    "doctors_admin.status.suspend.body": "No new booking and no duty from now on. Patients who have paid for a consult are told that the doctor cannot come. They stand under Bookings, \"To call\". A consult that nobody moves or cancels ends by itself when it should begin, and the whole fee goes back.",
     "doctors_admin.status.reinstate": "Bring back",
     "doctors_admin.status.reinstate.title": "Bring {name} back?",
     "doctors_admin.status.reinstate.body": "The free times open again.",

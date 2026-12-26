@@ -214,7 +214,7 @@
     "doctors_admin.status.title": "এই ডাক্তারের কাজ",
     "doctors_admin.status.suspend": "স্থগিত করুন",
     "doctors_admin.status.suspend.title": "{name}-কে স্থগিত করবেন?",
-    "doctors_admin.status.suspend.body": "এখন থেকে নতুন বুকিং ও ডিউটি বন্ধ। আগের বুকিংগুলো তালিকায় থাকবে, সেগুলোর ব্যবস্থা কাউকে করতে হবে।",
+    "doctors_admin.status.suspend.body": "এখন থেকে নতুন বুকিং ও ডিউটি বন্ধ। যাঁদের টাকা দেওয়া পরামর্শ আছে, তাঁদের জানানো হবে যে ডাক্তার আসতে পারবেন না। তাঁরা বুকিংয়ের \"ফোন করতে হবে\" তালিকায় থাকবেন। কেউ সময় না বদলালে বা বাতিল না করলে শুরুর সময়ে পরামর্শটি নিজে থেকে বাতিল হবে, পুরো ফি ফেরত যাবে।",
     "doctors_admin.status.reinstate": "আবার চালু করুন",
     "doctors_admin.status.reinstate.title": "{name}-কে আবার চালু করবেন?",
     "doctors_admin.status.reinstate.body": "ফাঁকা সময়গুলো আবার খুলবে।",

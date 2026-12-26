@@ -474,6 +474,8 @@ export type KeptConsult = {
     startsAt: IsoTime;
     endsAt: IsoTime;
     status: 'held' | 'booked';
+    /** Days off, a block or a suspension: the patient was told. False after a changed plan: the consult takes place. */
+    cannotCome: boolean;
 };
 
 /** A speciality of the doctor in the plan. */
