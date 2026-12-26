@@ -51,11 +51,11 @@ const STATES = [
     'expired',
 ] as const;
 
+// Not `report_followup`: a report after a consult is no booking any more (plan-WP-17 decision 39).
 const KINDS = [
     'scheduled',
     'instant',
     'follow_up',
-    'report_followup',
     'referral',
     'alert_followup',
 ] as const;

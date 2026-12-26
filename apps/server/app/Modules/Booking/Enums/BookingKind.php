@@ -10,6 +10,7 @@ enum BookingKind: string
     case Scheduled = 'scheduled';
     case Instant = 'instant';
     case FollowUp = 'follow_up';
+    /** Not sold any more: a report after a consult is sent free and answered in writing (WP-17 decision 39). The word stays in the database. */
     case ReportFollowup = 'report_followup';
     case Referral = 'referral';
     case AlertFollowup = 'alert_followup';

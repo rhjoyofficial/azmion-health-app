@@ -16,10 +16,10 @@ final readonly class KindProof
 {
     private function __construct(public BookingKind $kind, public ?string $parentConsultId = null, public ?string $criticalAlertId = null) {}
 
-    /** The right to a follow-up of a closed consult (WP-17). */
+    /** The right to a follow-up of a closed consult (WP-17). A report after a consult is sent free and is no booking (WP-17 decision 39). */
     public static function afterConsult(BookingKind $kind, string $consultId): self
     {
-        if (! in_array($kind, [BookingKind::FollowUp, BookingKind::ReportFollowup], true)) {
+        if ($kind !== BookingKind::FollowUp) {
             throw new InvalidArgumentException("{$kind->value} does not follow a consult");
         }
 
