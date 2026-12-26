@@ -1,7 +1,7 @@
 // AD-12, what group B draws on the page of one doctor (plan-WP-11 decisions 12, 16, 23, 47; R9): the card "status" and the
 // tabs profile, credentials and history. Each form sends the values and the version of the moment it opened.
 import { router } from '@inertiajs/react';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
@@ -425,6 +425,21 @@ describe('the tab "profile"', () => {
                 version: 'W/"1"',
             },
         });
+
+        // The server failed, or the line died: what was typed is still there.
+        const { onError, onFinish } = visited() as {
+            onError: (errors: Record<string, string>) => void;
+            onFinish: () => void;
+        };
+        act(onFinish);
+        expect(screen.getByRole('textbox')).toHaveValue('Not about work');
+
+        act(() => {
+            onError({ decision: 'It is decided already.' });
+            onFinish();
+        });
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        expect(screen.getByText('It is decided already.')).toBeVisible();
     });
 
     it("offers no change of the reader's own record", () => {

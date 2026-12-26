@@ -9,7 +9,6 @@ import { LOOKS, applyTheme, lookName, setAdminPage } from '@/kit/test/admin';
 import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
-import { KEEPS_PAGE } from '@/lib/keeps-page';
 import OfficeBooking from './show';
 import { onePage } from './samples';
 
@@ -209,7 +208,6 @@ describe('AD-15, the cancel', () => {
             dialog.getByRole('button', { name: /Cancel the booking/ }),
         );
         const { options } = sent();
-        expect(options.headers).toEqual({ [KEEPS_PAGE]: '1' });
         act(() => {
             expect(options.onHttpException?.({ status: 500 })).toBe(false);
             options.onFinish?.();

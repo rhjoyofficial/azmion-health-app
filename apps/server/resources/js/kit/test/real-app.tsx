@@ -4,7 +4,7 @@
 //
 // The test file calls vi.unmock('@inertiajs/react') itself.
 import { createInertiaApp, router } from '@inertiajs/react';
-import { render } from '@testing-library/react';
+import { createRoot } from 'react-dom/client';
 import { expect } from 'vite-plus/test';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { KitRoot, preloadMessages } from '@/kit/theme/kit-root';
@@ -73,11 +73,12 @@ export async function startApp(
         layout: () => KitRoot,
         progress: false,
         setup: ({ App, props }) => {
-            render(
+            // Not the render() of the testing library: it would take the app away after the first test of a file, and the client
+            // of Inertia starts only once in a page.
+            createRoot(mount).render(
                 <TooltipProvider delayDuration={0}>
                     <App {...props} />
                 </TooltipProvider>,
-                { container: mount },
             );
         },
     });

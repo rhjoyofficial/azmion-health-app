@@ -1,6 +1,7 @@
 // The editor of a weekly plan, for the doctor and for staff. The rule that matters most: the values, what they are compared
 // with and the version are one snapshot, so a save can never carry a newer version than the values it was made from.
-import { screen, waitFor, within } from '@testing-library/react';
+import type { Page } from '@inertiajs/core';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
     afterEach,
@@ -807,7 +808,55 @@ describe('for staff', () => {
             url: '/admin/doctors/d1/schedule',
             data: { version: 4, reason: 'Asked by phone' },
         });
+
+        // No answer that says yes or no: a server that failed, a line that died.
+        act(() => sent[0]!.options.onFinish?.());
+        expect(dialog.getByRole('textbox', { name: /^Reason/ })).toHaveValue(
+            ' Asked by phone ',
+        );
+        expect(
+            dialog.getByRole('button', { name: 'Save schedule' }),
+        ).toBeEnabled();
+        act(() => {
+            sent[0]!.options.onSuccess?.({} as Page);
+            sent[0]!.options.onFinish?.();
+        });
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     });
+
+    it.each(['onSuccess', 'onError', 'onDeferred'] as const)(
+        'removes one with a reason, which stays until the answer is there (%s)',
+        async (answer) => {
+            const user = userEvent.setup();
+            renderKit(
+                <ScheduleEditor
+                    plan={weeklyPlan({ exceptions: [planException()] })}
+                    actions={actions}
+                    isStaff
+                    run={run}
+                />,
+            );
+            await user.click(
+                screen.getByRole('button', { name: /^Remove Days off/ }),
+            );
+            const dialog = within(screen.getByRole('alertdialog'));
+            await user.type(
+                dialog.getByRole('textbox', { name: /^Reason/ }),
+                'Back again',
+            );
+            await user.click(dialog.getByRole('button', { name: 'Remove' }));
+            act(() => sent[0]!.options.onFinish?.());
+            expect(
+                dialog.getByRole('textbox', { name: /^Reason/ }),
+            ).toHaveValue('Back again');
+
+            act(() => {
+                sent[0]!.options[answer]?.({} as never);
+                sent[0]!.options.onFinish?.();
+            });
+            expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+        },
+    );
 
     it('blocks a time with a reason', async () => {
         const user = userEvent.setup();

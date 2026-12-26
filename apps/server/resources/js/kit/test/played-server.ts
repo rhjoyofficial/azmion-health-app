@@ -7,6 +7,10 @@ export type PlayedAnswer = {
     /** A page of Inertia; without it `body` is sent as it is. */
     page?: object;
     body?: string;
+    /** The content type of `body`; default HTML. */
+    type?: string;
+    /** The write itself went through or was refused, and the page the browser was sent on to failed: that one comes as a page. */
+    isAfterRedirect?: boolean;
 };
 
 export type Asked = { method: string; path: string };
@@ -24,6 +28,7 @@ export function playServer(
         onload: (() => void) | null = null;
         private asked: Asked = { method: 'GET', path: '/' };
         private headers: Record<string, string> = {};
+        private type = 'text/html';
         private isPage = false;
 
         open(method: string, url: string) {
@@ -40,7 +45,9 @@ export function playServer(
         abort() {}
 
         getAllResponseHeaders() {
-            return this.isPage ? 'x-inertia: true' : 'content-type: text/html';
+            return this.isPage
+                ? 'x-inertia: true'
+                : `content-type: ${this.type}`;
         }
 
         send() {
@@ -49,8 +56,23 @@ export function playServer(
                 status = 200,
                 page,
                 body = '',
+                type = 'text/html',
+                isAfterRedirect = false,
             } = answer(this.asked, this.headers);
 
+            // A test that plays it proves nothing: "it worked" was said about failed writes for weeks, and every test was green.
+            if (
+                page !== undefined &&
+                status >= 400 &&
+                this.asked.method !== 'GET' &&
+                !isAfterRedirect
+            ) {
+                throw new Error(
+                    `The real server never answers a failed write with a page (${this.asked.method} ${this.asked.path}, ${status}): use playedFailure().`,
+                );
+            }
+
+            this.type = type;
             this.status = status;
             this.isPage = page !== undefined;
             this.responseText =
@@ -65,8 +87,9 @@ export function playServer(
 }
 
 /**
- * What the server says when it fails and debug is off (App\Http\Errors\ErrorPages, ErrorPagesTest): ANOTHER page of Inertia, unless
- * the write asked with the header to keep its own, or only a part of the page was asked for. 502 and 504 come from the web server in front, which knows no pages.
+ * What the server says when it fails and debug is off (App\Http\Errors\ErrorPages, ErrorPagesTest, FailedWritesTest): a write gets the
+ * plain status, and so does a visit that asks only for a part of the page. A visit to a page gets `page`, the error page, when the
+ * status has one. 502 and 504 come from the web server in front, which knows no pages.
  */
 export function playedFailure(
     { method }: Asked,
@@ -75,12 +98,14 @@ export function playedFailure(
     status = 500,
 ): PlayedAnswer {
     const isPlain =
-        status === 502 ||
-        status === 504 ||
-        'x-inertia-partial-data' in headers ||
-        (method !== 'GET' && 'x-dorodi-keeps-page' in headers);
+        method !== 'GET' ||
+        !STATUSES_WITH_A_PAGE.includes(status) ||
+        'x-inertia-partial-data' in headers;
 
     return isPlain
         ? { status, body: '<h1>Server Error</h1>' }
         : { status, page };
 }
+
+/** ErrorPages::STATUSES. */
+const STATUSES_WITH_A_PAGE = [403, 404, 500, 503];

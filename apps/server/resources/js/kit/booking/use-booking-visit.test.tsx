@@ -6,7 +6,6 @@ import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 import { playServer, playedFailure } from '@/kit/test/played-server';
 // It starts lib/forget-history.ts, as in the app.
 import '@/kit/theme/kit-root';
-import { KEEPS_PAGE } from '@/lib/keeps-page';
 import { useBookingVisit } from './use-booking-visit';
 
 // The whole client is the real one here, also in the hook.
@@ -181,6 +180,6 @@ it('keeps the other headers of the visit', () => {
     act(() => {
         expect(
             result.current.options({ headers: { 'X-Other': 'kept' } }).headers,
-        ).toEqual({ 'X-Other': 'kept', [KEEPS_PAGE]: '1' });
+        ).toEqual({ 'X-Other': 'kept' });
     });
 });

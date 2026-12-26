@@ -75,6 +75,17 @@ describe('requestJson', () => {
         ['401 of Laravel', 401, { message: 'Unauthenticated.' }],
         ['401 of abort(401)', 401, { message: '' }],
         ['419 of Laravel', 419, { message: 'CSRF token mismatch.' }],
+        ['403 of a policy', 403, { message: 'This action is unauthorized.' }],
+        [
+            '404 of a record',
+            404,
+            { message: 'No query results for model [App\\Models\\User].' },
+        ],
+        ['404 of an address', 404, { message: 'Not Found' }],
+        ['405 of an address', 405, { message: 'Method Not Allowed' }],
+        ['413 of an upload', 413, { message: 'The POST data is too large.' }],
+        ['500 of Laravel', 500, { message: 'Server Error' }],
+        ['503 of Laravel', 503, { message: 'Service Unavailable' }],
         [
             '419 of Laravel on the computer of a developer',
             419,
@@ -117,13 +128,32 @@ describe('requestJson', () => {
         });
     });
 
+    it.each([403, 404, 503])(
+        'a %i of our own keeps its words',
+        async (status) => {
+            vi.stubGlobal(
+                'fetch',
+                answer(status, {
+                    title: 'Say why',
+                    status,
+                    code: 'reason_required',
+                }),
+            );
+
+            expect(await requestJson('/admin/x')).toMatchObject({
+                code: 'reason_required',
+                message: 'Say why',
+            });
+        },
+    );
+
     it('any other refusal keeps the words of the server, but not empty ones', async () => {
-        vi.stubGlobal('fetch', answer(403, { message: 'Not for you' }));
+        vi.stubGlobal('fetch', answer(409, { message: 'Somebody was here' }));
         expect(await requestJson('/admin/x')).toMatchObject({
-            message: 'Not for you',
+            message: 'Somebody was here',
         });
 
-        vi.stubGlobal('fetch', answer(403, { message: '' }));
+        vi.stubGlobal('fetch', answer(409, { message: '' }));
         expect(await requestJson('/admin/x')).toMatchObject({ message: null });
     });
 
