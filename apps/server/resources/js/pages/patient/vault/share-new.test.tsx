@@ -420,7 +420,7 @@ describe('the share form', () => {
                 screen.getByRole('button', { name: 'Yes, share' }),
             );
 
-            return (post.mock.lastCall?.[1] as { ends_at: string }).ends_at;
+            return (post.mock.lastCall![1] as { ends_at: string }).ends_at;
         };
 
         it('a clock that is moved forward gives no later end', async () => {

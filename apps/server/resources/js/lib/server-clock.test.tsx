@@ -49,17 +49,20 @@ it('does not follow a clock that is moved while the page is open', () => {
 it('asks the server for its time when somebody sees the page again', () => {
     const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
     const { unmount } = renderHook(() => useServerClock(NOON));
-    const turn = () => document.dispatchEvent(new Event('visibilitychange'));
+    const turn = () =>
+        act(() => {
+            document.dispatchEvent(new Event('visibilitychange'));
+        });
 
-    act(turn);
+    turn();
     expect(reload).not.toHaveBeenCalled();
     hidden.mockReturnValue(false);
-    act(turn);
+    turn();
     expect(reload).toHaveBeenCalledTimes(1);
     expect(reload.mock.lastCall?.[0]).toMatchObject({ only: ['now'] });
 
     unmount();
-    act(turn);
+    turn();
     expect(reload).toHaveBeenCalledTimes(1);
     hidden.mockRestore();
 });
