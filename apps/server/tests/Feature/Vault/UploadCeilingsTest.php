@@ -150,7 +150,7 @@ describe('stored bytes', function (): void {
         $open = VaultPapers::upload($this->user, $this->person);
         VaultPapers::row($this->person->id, values: ['size_bytes' => 100 * 1024 * 1024]);
         uclOpen($this->user, $this->person)->assertStatus(409);
-        $headers = PeopleFixtures::app($this->user);
+        $headers = PeopleFixtures::app($this->user, stepUp: true); // a delete asks for a fresh second step
         $url = "/api/v1/profiles/{$this->person->id}/vault-items";
 
         $shown = PeopleFixtures::api('GET', "{$url}/{$paper->id}", [], $headers)->assertOk();

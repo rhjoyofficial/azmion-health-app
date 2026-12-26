@@ -34,6 +34,11 @@ function cixPlan(string $piece): string
 }
 
 it('adds up the bytes of one person from the index alone', function (): void {
+    // A test's rows were never vacuumed, so an index-only scan costs here what the plain index of the owner costs and either may
+    // win. Without the plain one the plan shows whether the new index holds all that the sum asks for. The free choice on
+    // vacuumed rows (203,000 files) is in verify-WP-18.md.
+    DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+    DB::statement('DROP INDEX files_owner_person_id_index');
     VaultPapers::rows($this->person->id, 500);
     foreach (range(1, 5) as $i) {
         VaultPapers::rows(PeopleFixtures::patient("Person {$i}")[1]->id, 300);
@@ -43,7 +48,12 @@ it('adds up the bytes of one person from the index alone', function (): void {
 });
 
 it('counts the open uploads of one person through an index of the person', function (): void {
-    expect(cixPlan('count(*) as aggregate from "upload_sessions"'))->toMatch('/Index (Only )?Scan (using|on) upload_sessions_person_id_index/');
+    // Open uploads of somebody else: with an empty table the index of the expiry would do as well.
+    [$user, $other] = PeopleFixtures::patient('Kamal Hossain');
+    DB::insert("INSERT INTO upload_sessions (id, user_id, person_id, status, page_count, from_pdf, original_size_bytes, target_bytes, expires_at)
+        SELECT uuidv7(), ?, ?, 'received', 1, false, 1, 1048576, '2027-01-15 12:00:00+00' FROM generate_series(1, 500)", [$user->id, $other->id]);
+
+    expect(cixPlan('from "upload_sessions"'))->toMatch('/Index (Only )?Scan (using|on) upload_sessions_person_id_index/');
 });
 
 it('takes the index away and brings it back', function (): void {
