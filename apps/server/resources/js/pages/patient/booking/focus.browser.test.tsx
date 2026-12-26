@@ -59,7 +59,11 @@ const times: BookingTimesPage = {
 const word = (key: string) => w('en', `booking_steps.${key}`);
 const press = (name: string) =>
     userEvent.click(browser.getByRole('button', { name, exact: true }));
-const focused = () => document.activeElement?.textContent;
+/** What has the focus. Not the whole page: that is where it stands when nothing has it. */
+const focused = () =>
+    document.activeElement === document.body
+        ? ''
+        : document.activeElement?.textContent;
 
 afterEach(() => {
     vi.unstubAllGlobals();

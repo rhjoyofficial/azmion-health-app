@@ -29,6 +29,11 @@ const heading = () => document.querySelector('h1')?.textContent;
 const words = () => document.querySelector('textarea');
 const question = () =>
     document.querySelector<HTMLElement>('[role="alertdialog"]');
+/** What has the focus. Not the whole page: that is where it stands when nothing has it. */
+const focused = () =>
+    document.activeElement === document.body
+        ? ''
+        : document.activeElement?.textContent;
 const button = (name: string) =>
     browser.getByRole('button', { name, exact: true });
 const press = (name: string) => userEvent.click(button(name));
@@ -217,9 +222,7 @@ it('pays nothing once the person has gone on to something else', async () => {
             await pressTwice(word('pay.stop'));
             await expect.poll(text).toContain(word('pay.stopped'));
             // The button is gone, and the reading goes on at what became of it.
-            expect(document.activeElement).toHaveTextContent(
-                word('pay.stopped'),
-            );
+            expect(focused()).toContain(word('pay.stopped'));
             await left();
         }
 
@@ -267,6 +270,14 @@ it('pays nothing once the person has gone on to something else', async () => {
         await expect.poll(() => sent('pay')).toBe(1);
         await arrives('dies');
         await expect.poll(text).toContain(word('lost.payment'));
+        // The line "on its way" had the focus and is gone.
+        await expect.poll(focused).toContain(word('lost.payment'));
+        // All of it can be seen, with the way to find out.
+        await settled();
+        expect(
+            button(word('failed.look')).element().getBoundingClientRect()
+                .bottom,
+        ).toBeLessThanOrEqual(window.innerHeight);
         expect(text()).not.toMatch(/nothing was paid/i);
         await allArrives();
         expect(sent('pay')).toBe(1);
