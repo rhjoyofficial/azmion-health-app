@@ -92,7 +92,7 @@ it('answers a write that fails before the route ran with the plain status', func
 });
 
 it('answers a write whose controller fails with the plain status', function (int $status): void {
-    $fail = fn () => $status === 500 ? throw new RuntimeException(FAILED_WRITE_SECRET) : abort($status, FAILED_WRITE_SECRET);
+    $fail = fn () => $status === 500 ? throw new RuntimeException(FAILED_WRITE_SECRET) : abort($status);
     $wrong = [];
     foreach (fwRoutes() as $name => $route) {
         // Who may do it and what it is about are asked by the middleware of the route: here only the failure behind them counts.

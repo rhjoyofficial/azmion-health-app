@@ -23,7 +23,7 @@ it('asks until the document is gone', async () => {
     await user.click(screen.getByRole('button', { name: new RegExp(name) }));
     const dialog = within(screen.getByRole('alertdialog'));
     await user.click(dialog.getByRole('button', { name }));
-    const { onSuccess, onFinish } = remove.mock.lastCall?.[1] as Options;
+    const { onSuccess, onFinish } = remove.mock.lastCall![1] as Options;
 
     act(() => onFinish?.());
     expect(screen.getByRole('alertdialog')).toBeVisible();

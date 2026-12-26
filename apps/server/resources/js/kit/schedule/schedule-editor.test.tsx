@@ -398,6 +398,7 @@ describe('a newer plan from the server', () => {
         await confirmSave(user);
         expect(sent[0]!.action.data).toMatchObject({ version: 4 });
 
+        sent[0]!.options.onError?.({ stale_write: 'It has changed.' });
         sent[0]!.options.onFinish?.();
         await waitFor(() =>
             expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),

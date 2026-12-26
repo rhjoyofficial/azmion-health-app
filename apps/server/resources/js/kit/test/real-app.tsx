@@ -5,7 +5,7 @@
 // The test file calls vi.unmock('@inertiajs/react') itself.
 import { createInertiaApp, router } from '@inertiajs/react';
 import { createRoot } from 'react-dom/client';
-import { expect } from 'vite-plus/test';
+import { expect, vi } from 'vite-plus/test';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { KitRoot, preloadMessages } from '@/kit/theme/kit-root';
 import type { Locale } from '@/types/ui-kit';
@@ -82,6 +82,10 @@ export async function startApp(
             );
         },
     });
+    // The client can be asked for another page from now on.
+    await vi.waitFor(() =>
+        expect(mount.childElementCount).toBeGreaterThan(0),
+    );
     await document.fonts.ready;
 }
 

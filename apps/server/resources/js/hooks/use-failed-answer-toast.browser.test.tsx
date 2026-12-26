@@ -232,6 +232,7 @@ describe('a write', () => {
         failure = null;
         await press('Send');
         await expect.poll(text).toContain('It worked');
+        await expect.poll(() => toasts().length).toBe(0);
     });
 });
 

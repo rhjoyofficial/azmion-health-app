@@ -427,7 +427,7 @@ describe('the tab "profile"', () => {
         });
 
         // The server failed, or the line died: what was typed is still there.
-        const { onError, onFinish } = visited() as {
+        const { onError, onFinish } = visited() as unknown as {
             onError: (errors: Record<string, string>) => void;
             onFinish: () => void;
         };
