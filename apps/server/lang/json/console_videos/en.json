@@ -35,6 +35,8 @@
     "console_videos.website_now": "Everybody can see it on the website now.",
     "console_videos.website_not_now": "It is not on the website now.",
     "console_videos.website_captions": "For the public website this film needs subtitles.",
+    "console_videos.website_saving": "Your answer is being saved.",
+    "console_videos.website_failed": "Your answer was not saved. The switch is back where it was.",
     "console_videos.website_off.title": "Take it off the website?",
     "console_videos.website_off.text": "It is gone from the website at once. Signed-in patients still see it.",
     "console_videos.website_off.confirm": "Take it off the website",

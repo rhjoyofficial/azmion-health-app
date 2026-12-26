@@ -4,15 +4,12 @@
 // Every write keeps the page as it is, so a film that is on its way goes on while the words are saved.
 import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
-import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { Alert } from '@/kit/feedback/alert';
-import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { Checkbox } from '@/kit/forms/checkbox';
 import { FieldError } from '@/kit/forms/form-field';
 import { OtherErrors } from '@/kit/forms/other-errors';
-import { Switch } from '@/kit/forms/switch';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
@@ -29,6 +26,7 @@ import { usePromiseTicks } from '@/kit/media/video-promises';
 import { useVideoSend } from '@/kit/media/video-send';
 import { VideoTextCard, useVideoText } from '@/kit/media/video-text-form';
 import type { MyVideoPageProps, SubmitForm } from '@/types/console-videos';
+import { WebsiteCard } from './website-card';
 
 /** A reason of the doctor, as the server takes it. */
 const REASON = { minLength: 5, maxLength: 500 };
@@ -96,7 +94,7 @@ export default function EditVideo(page: MyVideoPageProps) {
                             </VideoCard>
                         )}
                         {actions.website === null ? null : (
-                            <Website
+                            <WebsiteCard
                                 website={page.website}
                                 url={actions.website}
                             />
@@ -105,7 +103,6 @@ export default function EditVideo(page: MyVideoPageProps) {
                             <SendCard
                                 submit={page.submit}
                                 film={filmMark(page)}
-                                isAllowed={page.website.isAllowed}
                                 version={version}
                                 hasTyping={form.touched}
                             />
@@ -202,69 +199,6 @@ function Said({ children }: { children: string }) {
     return <p className="break-words whitespace-pre-line">{children}</p>;
 }
 
-function Website({
-    website,
-    url,
-}: {
-    website: MyVideoPageProps['website'];
-    url: string;
-}) {
-    const { t } = useI18n();
-    const { send, busy, errors, setErrors } = useVideoSend();
-    const [isAsking, setAsking] = useState(false);
-    const set = (isAllowed: boolean) =>
-        send(
-            { method: 'put', url, data: { allowed: isAllowed } },
-            {
-                onDone: () => setAsking(false),
-                onStale: () => setAsking(false),
-            },
-        );
-
-    return (
-        <VideoCard
-            title={t('console_videos.website')}
-            description={t('console_videos.website_text')}
-        >
-            {isAsking ? null : <OtherErrors errors={errors} fields={[]} />}
-            <Switch
-                label={t('console_videos.website_switch')}
-                hint={t(
-                    website.isPublicNow
-                        ? 'console_videos.website_now'
-                        : 'console_videos.website_not_now',
-                )}
-                checked={website.isAllowed}
-                onCheckedChange={(isAllowed) => {
-                    if (!isAllowed && website.isPublicNow) {
-                        setErrors({});
-                        setAsking(true);
-                    } else {
-                        set(isAllowed);
-                    }
-                }}
-            />
-            {website.needsCaptions ? (
-                <Alert
-                    tone="info"
-                    title={t('console_videos.website_captions')}
-                />
-            ) : null}
-            <ConfirmDialog
-                open={isAsking}
-                onOpenChange={setAsking}
-                title={t('console_videos.website_off.title')}
-                description={t('console_videos.website_off.text')}
-                confirmLabel={t('console_videos.website_off.confirm')}
-                busy={busy !== null}
-                onConfirm={() => set(false)}
-            >
-                <OtherErrors errors={errors} fields={[]} />
-            </ConfirmDialog>
-        </VideoCard>
-    );
-}
-
 /** Tells one film from the next: the page gets no number of a film, but its length and the sizes of its two versions. */
 function filmMark({ film, preview }: MyVideoPageProps): string {
     return [film.seconds, preview?.bytes.standard, preview?.bytes.lowData].join(
@@ -275,14 +209,12 @@ function filmMark({ film, preview }: MyVideoPageProps): string {
 function SendCard({
     submit,
     film,
-    isAllowed,
     version,
     hasTyping,
 }: {
     submit: SubmitForm;
     /** Which film it is about: another one, or other words, needs new ticks. */
     film: string;
-    isAllowed: boolean;
     version: string;
     /** Words on this page that the server does not have yet. */
     hasTyping: boolean;
@@ -331,7 +263,6 @@ function SendCard({
                                 // Every one of them is ticked here.
                                 promises: given,
                                 wording_version: submit.wordingVersion,
-                                public_allowed: isAllowed,
                                 version,
                             },
                             withKey: true,

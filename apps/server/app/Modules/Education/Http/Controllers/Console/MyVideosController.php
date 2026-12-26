@@ -27,6 +27,7 @@ use App\Modules\Education\Support\VideoRows;
 use App\Modules\Education\Support\VideoSide;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Response as EmptyResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -76,11 +77,12 @@ final class MyVideosController
         return self::page($video);
     }
 
-    public function publicAllowed(AllowWebsiteRequest $request, string $video, AllowWebsite $allow): RedirectResponse
+    /** No page: the switch asks beside every other write of the page, so neither of them ends the other. */
+    public function publicAllowed(AllowWebsiteRequest $request, string $video, AllowWebsite $allow): EmptyResponse
     {
         $allow->handle($request->actor(), $video, $request->boolean('allowed'));
 
-        return self::page($video);
+        return response()->noContent();
     }
 
     public function play(VideoPress $request, string $video, FilmPreview $preview): JsonResponse
@@ -90,8 +92,7 @@ final class MyVideosController
 
     public function submit(SubmitVideoRequest $request, string $video, SubmitVideo $submit): RedirectResponse
     {
-        $submit->handle($request->actor(), $video, $request->promises(), (string) $request->text('wording_version'),
-            $request->boolean('public_allowed'), ETag::sent($request));
+        $submit->handle($request->actor(), $video, $request->promises(), (string) $request->text('wording_version'), ETag::sent($request));
 
         return self::page($video);
     }

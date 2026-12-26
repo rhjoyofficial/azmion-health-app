@@ -23,7 +23,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * "Send" (plan-WP-23 decisions 12, 16, 18 and 34): the three promises for this film, and then a person looks at it. While approval
  * is switched off the video is published at once, but never one that staff took off or sent back, and never a film they refused
- * under any title. The doctor reads the new state and no reason.
+ * under any title. The doctor reads the new state and no reason. The yes or no to the website is not a part of it: only AllowWebsite
+ * writes that, so nothing a page was opened with can overwrite a later answer.
  */
 final class SubmitVideo
 {
@@ -41,9 +42,9 @@ final class SubmitVideo
      * @throws VideoProblem 403 `doctor_suspended`; 409 `video_state_changed`, `film_gone`, `wording_changed`; 422 `promises_missing`
      * @throws StaleWrite 409 or 412
      */
-    public function handle(User $doctor, string $videoId, array $promises, string $wordingVersion, bool $isPublicAllowed, ?string $version): void
+    public function handle(User $doctor, string $videoId, array $promises, string $wordingVersion, ?string $version): void
     {
-        DB::transaction(function () use ($doctor, $videoId, $promises, $wordingVersion, $isPublicAllowed, $version): void {
+        DB::transaction(function () use ($doctor, $videoId, $promises, $wordingVersion, $version): void {
             $this->rows->assertMayPublish($doctor);
             $video = $this->rows->lock($doctor, $videoId, 'changeOwn', $version);
             if ($video->status !== 'ready') {
@@ -61,16 +62,11 @@ final class SubmitVideo
             $now = $this->clock->now();
             $to = $needsPerson ? 'in_review' : 'published';
             VideoStates::assertMove($video, $to);
-            $wasAllowed = $video->public_allowed;
             $video->update([
-                'status' => $to, 'submitted_at' => $now, 'public_allowed' => $isPublicAllowed,
+                'status' => $to, 'submitted_at' => $now,
                 ...($needsPerson ? [] : ['published_at' => $now, 'unpublished_at' => null, 'unpublished_by' => null, 'unpublish_reason' => null]),
             ]);
 
-            if ($wasAllowed !== $isPublicAllowed) {
-                $this->audit->audit($isPublicAllowed ? 'video.website_allowed' : 'video.website_refused', $video,
-                    ['public_allowed' => $wasAllowed], ['public_allowed' => $isPublicAllowed]);
-            }
             $this->audit->audit('video.submitted', $video, ['status' => 'ready'], ['status' => $to]);
             if ($needsPerson) {
                 VideoNotices::toReviewers($video);

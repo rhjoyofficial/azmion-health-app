@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The doctor's yes or no to the public website (plan-WP-23 decision 17), in every state of the video. A no takes the video off the
- * website in the same statement. A suspended doctor may say no.
+ * website in the same statement. A suspended doctor may say no. Nothing else writes `public_allowed`.
  */
 final class AllowWebsite
 {

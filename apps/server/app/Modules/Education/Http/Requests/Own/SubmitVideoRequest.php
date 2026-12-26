@@ -6,7 +6,7 @@ namespace App\Modules\Education\Http\Requests\Own;
 
 use App\Modules\Education\Http\Requests\ChangeVideoRequest;
 
-/** { promises: { rights, people, general }, wording_version, public_allowed, version }. Which promise is missing says VideoPromises. */
+/** { promises: { rights, people, general }, wording_version, version }. Which promise is missing says VideoPromises. */
 final class SubmitVideoRequest extends ChangeVideoRequest
 {
     /** @return array<string, mixed> */
@@ -15,7 +15,6 @@ final class SubmitVideoRequest extends ChangeVideoRequest
         return [
             'promises' => ['present', 'array'],
             'wording_version' => ['required', 'string', 'max:20'],
-            'public_allowed' => ['required', 'boolean'],
         ];
     }
 

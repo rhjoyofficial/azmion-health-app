@@ -202,7 +202,7 @@ export type MyVideoPageProps = {
 
 /** The three promises and "send" (decisions 16 and 18). */
 export type SubmitForm = {
-    /** POST { promises: { rights, people, general }, wording_version, public_allowed, version } with an Idempotency-Key. */
+    /** POST { promises: { rights, people, general }, wording_version, version } with an Idempotency-Key. */
     url: string;
     wordingVersion: string;
     promises: { key: 'rights' | 'people' | 'general'; text: string }[];
@@ -225,7 +225,7 @@ export type MyVideoActions = {
     cover: string | null;
     /** POST multipart { captions, version }: a WebVTT file up to 512 KB. */
     captions: string | null;
-    /** PUT { allowed }. Null: the film is gone, so no website will ever show it. */
+    /** PUT { allowed }, answered with 204 and no page. Null: the film is gone, so no website will ever show it. */
     website: string | null;
     /** POST: back from the approval. */
     takeBack: string | null;
