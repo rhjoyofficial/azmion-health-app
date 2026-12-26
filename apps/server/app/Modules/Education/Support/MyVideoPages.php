@@ -14,7 +14,9 @@ use App\Models\User;
 use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Doctors\Support\OwnDoctor;
 use App\Modules\Education\Models\HealthVideo;
+use App\Modules\Education\Models\HealthVideoReview;
 use App\Modules\Education\Models\HealthVideoRun;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -90,9 +92,9 @@ final class MyVideoPages
                 'isPublicNow' => $video->is_public && $isListed,
                 'needsCaptions' => $video->has_speech && $video->caption_file_id === null,
             ],
-            'sentBack' => $video->status === 'rejected' && $video->review_note !== null && $video->reviewed_at !== null
-                ? ['note' => $video->review_note, 'at' => $video->reviewed_at->toIso8601ZuluString()] : null,
-            'takenOff' => $video->status === 'unpublished' && $video->unpublished_at !== null ? [
+            'sentBack' => $this->sentBack($video),
+            'takenOff' => $video->unpublished_at !== null && ($video->status === 'unpublished'
+                || ($video->unpublished_by !== $user->id && self::isPutRight($video, $video->unpublished_at))) ? [
                 'by' => match ($video->unpublished_by) {
                     null => 'system',
                     $user->id => 'me',
@@ -129,6 +131,31 @@ final class MyVideoPages
                 'back' => $side->list(),
             ],
         ];
+    }
+
+    /**
+     * What the reviewer wants put right. The row forgets it when the doctor opens the video again, just when it is needed; the
+     * review keeps it.
+     *
+     * @return array{note: string, at: string}|null
+     */
+    private function sentBack(HealthVideo $video): ?array
+    {
+        if ($video->status === 'rejected') {
+            return $video->review_note === null || $video->reviewed_at === null ? null
+                : ['note' => $video->review_note, 'at' => $video->reviewed_at->toIso8601ZuluString()];
+        }
+        $last = in_array($video->status, VideoStates::UNFINISHED, true)
+            ? $video->reviews()->orderByDesc('decided_at')->orderByDesc('id')->first() : null;
+
+        return $last !== null && $last->decision === HealthVideoReview::SENT_BACK && $last->note !== null && self::isPutRight($video, $last->decided_at)
+            ? ['note' => $last->note, 'at' => $last->decided_at->toIso8601ZuluString()] : null;
+    }
+
+    /** The doctor has the video back since then and has not sent it again. */
+    private static function isPutRight(HealthVideo $video, CarbonImmutable $since): bool
+    {
+        return in_array($video->status, VideoStates::UNFINISHED, true) && ($video->submitted_at === null || $video->submitted_at <= $since);
     }
 
     /** @return array{url: string, topics: list<array{id: string, name: array{bn: string, en: string}}>, limits: array{maxMb: int, maxMinutes: int, uploadHours: int}} */
