@@ -46,22 +46,19 @@ final class VaultItemsController
     {
         $item = $create->handle(VaultPages::user($request), BindPerson::person($request)->id, $request->uploadId(), $request->kind(), $request->title(), $request->occurredOn());
 
-        return $this->answer($request, $this->open($request, $item->id), 201);
+        return $this->answerRead($request, $item->id, 201);
     }
 
     public function show(Request $request): JsonResponse
     {
-        $paper = $this->open($request, self::itemId($request));
-        VaultPages::logRead($request, $paper->item);
-
-        return $this->answer($request, $paper);
+        return $this->answerRead($request, self::itemId($request));
     }
 
     public function update(UpdateItemRequest $request, UpdateVaultItem $update): JsonResponse
     {
         $item = $update->handle(VaultPages::user($request), BindPerson::person($request)->id, self::itemId($request), $request->changes(), ETag::sent($request));
 
-        return $this->answer($request, $this->open($request, $item->id));
+        return $this->answerRead($request, $item->id);
     }
 
     public function destroy(Request $request, DeleteVaultItem $delete): Response
@@ -84,8 +81,17 @@ final class VaultItemsController
         return $this->show->handle(VaultPages::user($request), BindPerson::person($request)->id, $itemId);
     }
 
+    /** The whole paper as the answer. After a save or an edit too that is a read, so it is logged like one. */
+    private function answerRead(Request $request, string $itemId, int $status = 200): JsonResponse
+    {
+        $paper = $this->open($request, $itemId);
+        VaultPages::logRead($request, $paper->item);
+
+        return $this->answer($request, $paper, $status);
+    }
+
     /** The version goes to the own side only: it would tell anybody else of a change. */
-    private function answer(Request $request, OpenedPaper $paper, int $status = 200): JsonResponse
+    private function answer(Request $request, OpenedPaper $paper, int $status): JsonResponse
     {
         $own = $paper->isOwnSide() ? $this->show->own(VaultPages::user($request), $paper->item, self::FILE_ROUTE) : null;
         $answer = response()->json(VaultItemResource::opened($paper, $this->pages->links($paper->item, self::FILE_ROUTE), $own), $status)->header('Cache-Control', 'no-store');

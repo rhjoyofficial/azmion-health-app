@@ -29,6 +29,8 @@ it('starts with the numbers of the plan and refuses one outside its range', func
     'the kept original PDF, in MB (CR-30)' => ['vault.pdf_original_max_mb', 10, 1, 50],
     'papers in one share' => ['vault.share_max_items', 20, 1, 50],
     'the longest share, in hours' => ['vault.share_custom_max_hours', 720, 1, 8760],
+    'open uploads of one person' => ['vault.max_open_uploads', 10, 1, 100],
+    'what one vault may hold, in MB' => ['vault.max_stored_mb', 2048, 100, 51200],
 ]);
 
 it('never offers a share window longer than the longest one allowed', function (): void {

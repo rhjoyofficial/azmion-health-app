@@ -10,6 +10,7 @@ use App\Modules\Vault\Models\VaultItem;
 use App\Modules\Vault\Models\VaultItemPage;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -59,6 +60,11 @@ final class ItemPages
 
         return $this->files->serve($request, $file, function (StoredFile $file) use ($mayRead): bool {
             [$item, $isOriginal] = self::itemOf($file->id) ?? throw new NotFoundHttpException;
+            // The right is asked for the person of the item, so the file must be of the same person.
+            if ($file->owner_person_id !== $item->person_id) {
+                Log::error('Vault: an item points at a file that is not of its person; the file was not sent.', ['file_id' => $file->id, 'vault_item_id' => $item->id]);
+                throw new NotFoundHttpException;
+            }
             $mayRead($item, $isOriginal);
 
             return true;

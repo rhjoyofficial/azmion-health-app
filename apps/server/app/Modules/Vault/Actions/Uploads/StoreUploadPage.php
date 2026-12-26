@@ -93,13 +93,14 @@ final class StoreUploadPage
 
     /**
      * The picture as large as it came, or in the largest step that fits the target. Every step starts from the bytes that
-     * were sent: a picture made smaller twice loses more than one made smaller once.
+     * were sent: a picture made smaller twice loses more than one made smaller once. On white: words somebody only made
+     * see-through would still be in the file.
      *
      * @param  list<string>  $types
      */
     private function fitting(string $bytes, array $types, int $targetBytes): ReencodedImage
     {
-        $page = $this->reencoder->reencode($bytes, new ImageLimits($types, UploadLimits::MIN_SIDE_PX, UploadLimits::MAX_EDGE_PX));
+        $page = $this->reencoder->reencode($bytes, new ImageLimits($types, UploadLimits::MIN_SIDE_PX, UploadLimits::MAX_EDGE_PX, onWhite: true));
         $edge = max($page->width, $page->height);
 
         while (strlen($page->bytes) > $targetBytes) {
@@ -107,7 +108,7 @@ final class StoreUploadPage
                 throw UploadRefused::because('cannot_reach_target');
             }
             $edge = UploadLimits::nextEdge($edge);
-            $page = $this->reencoder->reencode($bytes, new ImageLimits($types, UploadLimits::MIN_SIDE_PX, $edge, downscale: true));
+            $page = $this->reencoder->reencode($bytes, new ImageLimits($types, UploadLimits::MIN_SIDE_PX, $edge, downscale: true, onWhite: true));
         }
 
         return $page;

@@ -151,7 +151,8 @@ final class Idempotency
     private static function replay(Claim $claim): Response
     {
         $status = $claim->status ?? Response::HTTP_OK;
-        $headers = [self::REPLAYED_HEADER => 'true'];
+        // The headers of the first answer are not kept, and what it held may be private: nothing on the way may keep this one.
+        $headers = [self::REPLAYED_HEADER => 'true', 'Cache-Control' => 'no-store'];
 
         return $claim->body === null
             ? new Response('', $status, $headers)
