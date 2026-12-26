@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\DataRights\PersonDataMap;
 use App\Models\User;
 use App\Modules\Accounts\Actions\ConsentStatus;
 use App\Modules\Accounts\Models\AccessGrant;
@@ -19,6 +20,7 @@ use App\Modules\Accounts\Models\PrivacyRule;
 use App\Modules\Accounts\Support\PeopleLists;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\Scope;
+use App\Modules\Booking\Models\Booking;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -245,6 +247,19 @@ describe('the consent of the young person', function (): void {
     });
 });
 
+/** The map of the person data with these rows in place of those of the later work packages. @param array<string, array<string, mixed>> $rows */
+function oamMap(array $rows): void
+{
+    $map = require database_path('data/person-data-map.php');
+    $map['rows'] = [...array_filter($map['rows'], fn (array $row): bool => $row['owner_wp'] === 'WP-08'), ...$rows];
+    $path = (string) tempnam(sys_get_temp_dir(), 'oam');
+    file_put_contents($path, '<?php return '.var_export($map, true).';');
+    $planted = new PersonDataMap($path);
+    $planted->rows();
+    unlink($path);
+    app()->bind(PersonDataMap::class, fn (): PersonDataMap => $planted);
+}
+
 /** Puts one thing in the way of the move. */
 function oamObstacle(string $what, User $holder, Person $child, User $young, Person $signUp): void
 {
@@ -266,6 +281,9 @@ function oamObstacle(string $what, User $holder, Person $child, User $young, Per
         'invited a caregiver' => AccountInvitation::factory()->caregiver()->create(['person_id' => $signUp->id, 'invited_by' => $young->id, 'status' => 'cancelled']),
         'a file' => ErasureFixtures::file($signUp, 'vault'),
         'a perk' => DB::table('invite_codes')->insert(['id' => (string) Str::uuid7(), 'user_id' => $young->id, 'code' => 'FARID123']),
+        'a booking' => Booking::factory()->create(['person_id' => $signUp->id, 'status' => 'completed']),
+        'a booking with words' => Booking::factory()->create(['person_id' => $signUp->id, 'status' => 'cancelled', 'cancel_reason' => 'They rang us']),
+        'cancelled a booking' => Booking::factory()->create(['person_id' => $stranger()[1]->id, 'status' => 'cancelled', 'cancelled_by' => $young->id]),
         'another birth date' => DB::table('persons')->where('id', $signUp->id)->update(['birth_date' => '2010-05-02']),
         'a hold on the child' => LegalHold::factory()->create(['person_id' => $child->id]),
         'a hold on the login' => LegalHold::factory()->create(['person_id' => $signUp->id]),
@@ -299,9 +317,39 @@ describe('the accept is refused, and changes nothing', function (): void {
         ['shares something', 'login_not_empty'], ['was given something', 'login_not_empty'],
         ['an old request', 'login_not_empty'], ['an export', 'login_not_empty'], ['invited a caregiver', 'login_not_empty'], ['login asked', 'login_not_empty'],
         ['a file', 'login_used_elsewhere'], ['a perk', 'login_used_elsewhere'],
+        ['a booking', 'login_used_elsewhere'], ['a booking with words', 'login_used_elsewhere'], ['cancelled a booking', 'login_used_elsewhere'],
         ['a hold on the child', 'legal_hold'], ['a hold on the login', 'legal_hold'],
         ['child asked', 'deletion_open'], ['starter asked', 'deletion_open'],
         ['both too young', 'not_at_the_age'],
+    ]);
+
+    it('passes over a column of words only beside the person_id that is asked in its place; every doubt is a no', function (array $columns, bool $isTheirs, ?string $reason): void {
+        [$holder, , , $child] = OwnMoveFixtures::family();
+        [$young, $signUp] = OwnMoveFixtures::young();
+        $move = OwnMoveFixtures::started($holder, $child, $young);
+        DB::statement('CREATE TABLE oam_planted (id uuid PRIMARY KEY, person_id uuid, some_user_id uuid, booking_id uuid, words text)');
+        DB::table('oam_planted')->insert(['id' => (string) Str::uuid7(), 'person_id' => $child->id, 'some_user_id' => $isTheirs ? $young->id : $holder->id, 'words' => 'x']);
+        $rows = [];
+        foreach ($columns as $column => $row) {
+            $rows["oam_planted.{$column}"] = ['subject' => 'person', 'export' => 'none: planted', 'erase' => 'delete', 'owner_wp' => 'WP-99', 'implemented' => false, ...$row];
+        }
+        oamMap($rows);
+
+        OwnMoveFixtures::accept($young, $move);
+
+        expect(OwnMoveFixtures::refusedFor())->toBe($reason)
+            ->and($child->refresh()->user_id)->toBe($reason === null ? $young->id : null);
+    })->with([
+        'words beside the person' => [['person_id' => [], 'words' => ['erase' => 'anonymise:words']], false, null],
+        // Asked like every id, not passed over: only this column names the login.
+        'an id that a deletion empties' => [['person_id' => [], 'some_user_id' => ['erase' => 'anonymise:some_user_id']], true, 'login_used_elsewhere'],
+        'words with another rule' => [['person_id' => [], 'words' => []], false, 'login_used_elsewhere'],
+        'words with more in the rule' => [['person_id' => [], 'words' => ['erase' => 'anonymise:words,note']], false, 'login_used_elsewhere'],
+        'a column the database does not have' => [['person_id' => [], 'gone' => ['erase' => 'anonymise:gone']], false, 'login_used_elsewhere'],
+        'words beside a booking only' => [['booking_id' => [], 'words' => ['erase' => 'anonymise:words']], false, 'login_used_elsewhere'],
+        'words beside a person who is not asked: WP-08' => [['person_id' => ['owner_wp' => 'WP-08'], 'words' => ['erase' => 'anonymise:words']], false, 'login_used_elsewhere'],
+        'words beside a person who is not asked: a login' => [['person_id' => ['subject' => 'user'], 'words' => ['erase' => 'anonymise:words']], false, 'login_used_elsewhere'],
+        'words alone' => [['words' => ['erase' => 'anonymise:words']], false, 'login_used_elsewhere'],
     ]);
 
     it('when a parent typed their own number: neither profile changes', function (): void {
