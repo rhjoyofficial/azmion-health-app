@@ -1,7 +1,7 @@
 # Plan: WP-15 Notifications, reminders, support, complaints, reviews with admin approval, helplines
 
 - Change id: 0001-health-app-build, WP-15 (reads build-readiness.md; requirements.md FR-NTF-01 to 08, FR-BKG-06, FR-DPT-09, BR-09, BR-10, BR-12, CR-16 to CR-20, CR-28, CR-36; spec/01 to spec/08; plan-WP-04, 05, 07 to 11, 18; plan-WP-12, 13, 16, 23 on their own branches; the repo CLAUDE.md; the code at f0a44c75)
-- Status: DRAFT 3 (25 Dec 2026), reviews R1 and R2 folded (tables at the end). The guards were tried on a database of their own. The lead has read the last changes. **Waits for Joy: three questions, then "accept plan"**
+- Status: **ACCEPTED 26 Dec 2026** (Joy, 26 Dec 2026, on "default, accept plan 13, 14, 15, 16 and 17": "default, make sure in future scaleable and changeable"). What follows is the state before that word. DRAFT 3 (25 Dec 2026), reviews R1 and R2 folded (tables at the end). The guards were tried on a database of their own. The lead has read the last changes. **Waits for Joy: three questions, then "accept plan"**
 - Branches: `wp/15a-messages`, `wp/15b-support`, `wp/15c-reviews`, each cut from `main` after the one before is merged. 15a needs WP-12a on `main`; 15c is only of use to real people after WP-17
 - Size: build-readiness says M. Measured here it is **L**, so **three pull requests**:
   - **15a, what we send:** one way out for SMS and mail, each thing once, limits, quiet hours, reminders, the notice centre, message texts, message log, the end of old rows
@@ -701,6 +701,28 @@ What they promise us stands in the table of promises. Here only what is new for 
 - **WP-27 to 31:** `/me/notifications`, `/support`, `/complaints`, `/emergency-info` (made to be kept on the phone). WP-27 decides D12.
 - **WP-30, push:** binds `PushSender`; adds the channel `push` to `message_logs`; the routes `/me/push-tokens`. **It must bring:** one address belongs to one live login, with a UNIQUE over a keyed hash (F15); `DeviceSessionRevoker` l.60 already empties it at sign out; the same list of allowed values, because a lock screen is a shared screen (`notifications.lock_screen_detail`); a short life of each message. Checked on 24 Dec: in Firebase's current interface the field `token` is marked as deprecated, `fid` (installation id) takes its place.
 
+## Three rows that WP-17 adds (carried over on 26 Dec 2026)
+
+They belong into the table of `NoticeRules` and are built by WP-17 with their two new words for the circle. Numbers in brackets are decisions of plan-WP-17.
+
+| Notice | SMS | Mail | Pot | Held at night |
+|---|---|---|---|---|
+| 1. Prescription changed or cancelled (`prescription.changed`, `prescription.cancelled`) | yes, must arrive | | urgent | no |
+| 2. A note before the first dose (`prescription.note`) | yes, must arrive | | urgent | no |
+| 3. Closed for a doctor, no prescription (`consult.closed_for_doctor`) | yes, must arrive | | normal | no |
+
+- Every SMS fits into one part: the Bangla ones have 63 to 65 letters (70 is the end), the English ones 91 to 107 (160).
+- **Row 1.** Circle: NEW word `side_prescriptions`: `PersonSide` with the scope `prescriptions`, without anybody from whom this prescription is hidden; asked again when it leaves. Written inside the transaction. `about`: the version. `StillTrue`: the version named is still the newest one.
+- SMS, English: "Dorodi: a prescription in your account was changed. Open the app before the next dose. It shows for whom." and "Dorodi: a prescription in your account was cancelled. Open the app before the next dose. It shows for whom."
+- SMS, Bangla: "দরদী: একটি প্রেসক্রিপশন বদলেছে। পরের ডোজের আগে অ্যাপে দেখুন কার।" and "দরদী: একটি প্রেসক্রিপশন বাতিল। পরের ডোজের আগে অ্যাপে দেখুন কার।"
+- In the app, English: "{person}: the prescription of {date} was changed. Look at it before the next dose." (or "was cancelled. Do not use it any more.") In the app, Bangla: "{person}: {date} তারিখের প্রেসক্রিপশন বদলানো হয়েছে। পরের ডোজের আগে দেখে নিন।" (or "বাতিল করা হয়েছে। এটি আর ব্যবহার করবেন না।")
+- **Row 2.** Circle: NEW word `side_hidden_item`: `side_prescriptions`, and without anybody who may not see the hidden prescription. `about`: the version, never the hidden medicine. `StillTrue`: the version is still the newest one and the note is unread. Only for a serious pair or a double content.
+- SMS, English: "Dorodi: your new prescription has a note for you. Read it in the app before the first dose." SMS, Bangla: "দরদী: প্রেসক্রিপশনে একটি কথা আছে। প্রথম ডোজের আগে অ্যাপে পড়ুন।" In the app: the sentence of 17.
+- **Row 3.** Circle: `side`. `about`: the consult. `StillTrue`: always. No sum in the SMS.
+- SMS, English: "Dorodi: the doctor gave no prescription. Open the app: it shows your money and a new booking." SMS, Bangla: "দরদী: ডাক্তার প্রেসক্রিপশন দেননি। টাকা ও নতুন বুকিং অ্যাপে দেখুন।"
+- In the app, English: "{person}: after the call on {date} the doctor gave no prescription. Here you see your money and can book again." In the app, Bangla: "{person}: {date} তারিখের কলের পর ডাক্তার প্রেসক্রিপশন দেননি। আপনার টাকা ও নতুন বুকিং এখানে দেখুন।"
+- More notices, all only in the app: signed, a line about a private medicine from a quiet pair (17), end of "until the next visit" (37), a report was answered; to the doctor: a report was sent.
+
 ## Questions for Joy
 
 Three. If you say "default", we take the answer marked so.
@@ -754,8 +776,9 @@ Three. If you say "default", we take the answer marked so.
 - [x] Review R1 in a fresh context, all 32 findings folded (table below)
 - [x] Review R2 by the same reader, all 17 findings folded (second table)
 - [x] The lead has read the lines changed after R2 (25 Dec 2026)
-- [ ] Joy: questions 1 to 3, and a look at "Told to you"
-- [ ] Joy: "accept plan"
+- [x] Joy: questions 1 to 3 as the default (26 Dec 2026); "Told to you" stands
+- [x] Joy: "accept plan" (Joy, 26 Dec 2026, on "default, accept plan 13, 14, 15, 16 and 17": "default, make sure in future scaleable and changeable")
+- [ ] Joy's condition: it must scale and stay changeable. A fresh reader checks the plan for it before the build; what has to change is folded in, and only a change of an answer goes back to Joy
 - [ ] WP-12a on `main` (for 15a), WP-10 on `main` (for 15b)
 
 Before real patients (not before the build):
