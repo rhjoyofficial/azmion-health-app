@@ -268,6 +268,35 @@ describe('the pictures of a paper', () => {
         },
     );
 
+    it('takes the buttons away with the pictures, and leads to the records', async () => {
+        renderKit(<VaultItem {...full} />);
+        fireEvent.load(picture());
+        later(5);
+        await press('Next page');
+        expect(
+            screen.getByRole('button', { name: 'Delete this upload' }),
+        ).toBeInTheDocument();
+        act(() => {
+            asked().onHttpException({ status: 404 });
+        });
+
+        for (const name of [
+            'Change name, kind or date',
+            'Hide',
+            'Delete this upload',
+            'Download the original PDF',
+        ]) {
+            expect(screen.queryByRole('button', { name })).toBeNull();
+        }
+
+        expect(
+            screen.queryByRole('link', { name: 'Share with a doctor' }),
+        ).toBeNull();
+        expect(
+            screen.getByRole('link', { name: 'Open the health records' }),
+        ).toHaveAttribute('href', full.backUrl);
+    });
+
     it('downloads the open page, with a fresh link when the old one is about to end', async () => {
         renderKit(<VaultItem {...full} />);
         fireEvent.load(picture());
