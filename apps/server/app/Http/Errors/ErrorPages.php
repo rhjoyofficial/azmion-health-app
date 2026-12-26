@@ -111,17 +111,16 @@ final class ErrorPages
             return self::expired($request);
         }
 
-        if ($sitePage) {
-            return in_array($status, self::SITE_STATUSES, true) && ! $request->hasHeader('X-Inertia-Partial-Data')
-                ? self::sitePage($error, $status)
-                : null;
-        }
         $isWrite = ! $request->isMethodSafe();
+        $staysPlain = $request->hasHeader('X-Inertia-Partial-Data') || ($isWrite && $request->hasHeader('X-Inertia'));
+
+        if ($sitePage) {
+            return in_array($status, self::SITE_STATUSES, true) && ! $staysPlain ? self::sitePage($error, $status) : null;
+        }
         if (! in_array($status, self::STATUSES, true)) {
             return self::isBare($error) ? self::plain($error) : null;
         }
-        if ($request->hasHeader('X-Inertia-Partial-Data')
-            || ($isWrite && $request->hasHeader('X-Inertia'))) {
+        if ($staysPlain) {
             return null;
         }
 
