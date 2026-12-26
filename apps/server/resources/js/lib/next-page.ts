@@ -3,6 +3,7 @@
 // `preserveScroll: true` keeps the place for both, and then an emergency page opens with "Call 999" above the screen.
 import { usePage } from '@inertiajs/react';
 import type { VisitOptions } from '@inertiajs/core';
+import { useCallback } from 'react';
 
 function focusHeading(): void {
     const heading = document.querySelector<HTMLElement>('h1');
@@ -18,25 +19,32 @@ function focusHeading(): void {
 
 /** Gives a function that adds the place to the options of a visit. For every send whose answer may be another page. */
 export function useNextPage(): (options?: VisitOptions) => VisitOptions {
-    const { component } = usePage();
+    const { component, props } = usePage();
+    // A page with steps shows one of them, and the next one is a page to whoever reads it.
+    const { step } = props;
 
-    return (options = {}) => {
-        let isOther = false;
+    return useCallback(
+        (options = {}) => {
+            let isOther = false;
 
-        return {
-            ...options,
-            preserveScroll: (page) => {
-                isOther = page.component !== component;
+            return {
+                ...options,
+                preserveScroll: (page) => {
+                    isOther =
+                        page.component !== component ||
+                        page.props.step !== step;
 
-                return !isOther;
-            },
-            onFinish: (visit) => {
-                options.onFinish?.(visit);
+                    return !isOther;
+                },
+                onFinish: (visit) => {
+                    options.onFinish?.(visit);
 
-                if (isOther) {
-                    focusHeading();
-                }
-            },
-        };
-    };
+                    if (isOther) {
+                        focusHeading();
+                    }
+                },
+            };
+        },
+        [component, step],
+    );
 }
