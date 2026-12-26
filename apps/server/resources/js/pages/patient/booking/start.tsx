@@ -20,6 +20,7 @@ import {
     HelpInWindow,
     Hospitals,
 } from '@/kit/booking/help-now';
+import { useAnswerAtTop } from '@/kit/booking/news-focus';
 import { useBookingVisit } from '@/kit/booking/use-booking-visit';
 import { Alert } from '@/kit/feedback/alert';
 import { EmergencyBlock, EmergencyButton } from '@/kit/feedback/emergency';
@@ -114,6 +115,8 @@ function Questions({
     const danger = ticked.length > 0;
     const failed = visit.failure !== null;
     const top = useIntoView(danger || stopped || failed);
+    // The button stands far below: 999 comes to the person, in every way the answer can fail.
+    useAnswerAtTop(top, visit.busy, failed || stopped || refused !== undefined);
 
     const tick = (id: string, on: boolean) => {
         // "None of these" may be on its way: that answer is not true any more.
@@ -157,7 +160,8 @@ function Questions({
             <div
                 ref={top}
                 role="alert"
-                className="flex flex-col gap-4 empty:hidden"
+                tabIndex={-1}
+                className="flex scroll-mt-28 flex-col gap-4 outline-none empty:hidden"
             >
                 {danger || stopped ? (
                     <Alert

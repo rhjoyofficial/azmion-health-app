@@ -25,3 +25,31 @@ export function useFocusOnNews(
 
     return box;
 }
+
+/**
+ * For the box at the top of a page that says what became of a press far below it: every answer brings it to the top of the screen, with
+ * the focus on it, also when the same words come a second time. The box stands clear of the title bar with `scroll-mt-28`.
+ */
+export function useAnswerAtTop(
+    box: RefObject<HTMLDivElement | null>,
+    isBusy: boolean,
+    hasNews: boolean,
+): void {
+    const isAsked = useRef(false);
+
+    useEffect(() => {
+        if (isBusy) {
+            isAsked.current = true;
+
+            return;
+        }
+
+        const wasAsked = isAsked.current;
+        isAsked.current = false;
+
+        if (wasAsked && hasNews) {
+            box.current?.scrollIntoView?.({ block: 'start' });
+            box.current?.focus({ preventScroll: true });
+        }
+    }, [box, isBusy, hasNews]);
+}
