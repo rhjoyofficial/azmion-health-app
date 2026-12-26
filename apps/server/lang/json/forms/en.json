@@ -66,6 +66,7 @@
     "forms.file.remove": "Remove {name}",
     "forms.file.failed": "Upload failed. Check the network and try again.",
     "forms.file.not_sent": "The file was not sent. Please try again.",
+    "forms.file.unknown": "This did not work. We do not know whether the file arrived. Look whether it is there before you send it again.",
     "forms.file.retry": "Try again",
     "forms.file.choose_another": "Choose another file",
     "forms.file.type_not_allowed": "This file type cannot be added. Use PDF, JPG or PNG.",

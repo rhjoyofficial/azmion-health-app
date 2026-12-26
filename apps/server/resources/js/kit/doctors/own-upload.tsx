@@ -98,10 +98,29 @@ export function useFileSend(url: string) {
                             );
                         },
                         onNetworkError: () => reject(new Error('network')),
+                        onHttpException: ({ status }) => {
+                            // The limit has its own words, for the whole app (hooks/use-limit-toast.ts).
+                            if (status === 429) {
+                                return;
+                            }
+
+                            reject(
+                                new UploadRefused(
+                                    t(
+                                        status >= 500
+                                            ? 'forms.file.unknown'
+                                            : 'forms.file.not_sent',
+                                    ),
+                                    true,
+                                ),
+                            );
+
+                            return false;
+                        },
                         onCancel: () => reject(new Error('cancelled')),
                         onFinish: () => {
                             setBusy(false);
-                            // No answer of the ones above: the server failed, or there were too many tries.
+                            // No answer of the ones above: too many tries.
                             reject(
                                 new UploadRefused(
                                     t('forms.file.not_sent'),

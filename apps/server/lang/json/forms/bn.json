@@ -66,6 +66,7 @@
     "forms.file.remove": "{name} সরিয়ে দিন",
     "forms.file.failed": "পাঠানো যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।",
     "forms.file.not_sent": "ফাইলটি পাঠানো হয়নি। আবার চেষ্টা করুন।",
+    "forms.file.unknown": "কাজটি হয়নি। ফাইলটি পৌঁছেছে কি না, আমরা জানি না। আবার পাঠানোর আগে দেখে নিন, সেটি আছে কি না।",
     "forms.file.retry": "আবার চেষ্টা করুন",
     "forms.file.choose_another": "অন্য ফাইল বেছে নিন",
     "forms.file.type_not_allowed": "এই ধরনের ফাইল যোগ করা যায় না। PDF, JPG বা PNG দিন।",
