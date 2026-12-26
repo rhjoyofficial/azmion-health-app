@@ -887,7 +887,7 @@ Before real money (not before the build):
 
 **Also folded in, from the review of plan-WP-16:** the release counts from `consults.ended_at` and waits while `service_outcome` is empty (37, Interfaces; second reading of plan-WP-16, M1); `ClinicalDocs` gets our own encryption before the first paper (36, Files).
 
-**Also folded in, 26 Dec 2026, from the reading for "scaleable and changeable":** the queue `payments` (12), the night in batches (42, `night_runs`), the letters of a number (34, 013010), the company in the key of the bank's number (013005), smallest sum and account asked from the company (2, 7), the switch `payments.enabled` (2, 47), the time on each ledger line (013000). No answer of Joy changed.
+**Also folded in, 26 Dec 2026, from the reading for "scaleable and changeable":** the queue `payments` (12), the night in batches (42, `night_runs`), the letters of a number (34, 013010), the company in the key of the bank's number (013005), smallest sum and account asked from the company (2, 7), the switch `payments.enabled` (2, 47), the time on each ledger line (013000). No answer of Joy changed. **These parts came after the trial on the database and were not tried:** `night_runs`, `journal_lines.occurred_at` with its trigger and its way back, the new CHECK on the number, the key with the company in it.
 
 ## When we grow
 
