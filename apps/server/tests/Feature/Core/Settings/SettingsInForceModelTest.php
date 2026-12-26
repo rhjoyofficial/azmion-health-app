@@ -216,6 +216,15 @@ it('agrees with the reference model over 500 generated sequences of set, clear, 
                         ->toBe(inForceModelRead($changes, $chain, inForceModelMicros($at)), "sequence {$sequence}, {$name}, at {$at}, after ".implode('; ', $log));
                     $reads += 3;
                 }
+
+                // The same again from what is read ahead: named once with every level, read by each scope (speed package).
+                $this->settings->readAhead([$key], $chains['doctor > speciality > area > role > global'][0]);
+                foreach ($chains as $name => [$scope, $chain]) {
+                    expect($this->settings->int($key, $scope))
+                        ->toBe(inForceModelRead($changes, $chain, inForceModelMicros($now)), "sequence {$sequence}, {$name}, read ahead, after ".implode('; ', $log));
+                    $reads++;
+                }
+                $this->settings->forget([$key]); // the next step reads for itself again
             }
 
             foreach ([$this->clock->now(), $this->clock->now()->addMinutes(mt_rand(1, 150))] as $from) {
@@ -228,7 +237,7 @@ it('agrees with the reference model over 500 generated sequences of set, clear, 
         }
     }
 
-    expect($reads)->toBeGreaterThan(IN_FORCE_MODEL_SEQUENCES * 12);
+    expect($reads)->toBeGreaterThan(IN_FORCE_MODEL_SEQUENCES * 16);
 });
 
 it('by hand: schedule, cancel, set now, read after the instant gives the value set now', function (): void {
