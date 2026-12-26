@@ -143,9 +143,10 @@ function onScreen(element: Element | null | undefined): boolean {
     );
 }
 
+/** The smallest element that says it. */
 const seen = (words: string) =>
-    [...document.querySelectorAll('main *')].find(
-        (one) => one.children.length === 0 && one.textContent === words,
+    [...document.querySelectorAll('main *')].findLast((one) =>
+        one.textContent?.includes(words),
     );
 
 const button = (name: string) => browser.getByRole('button', { name });

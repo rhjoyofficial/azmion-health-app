@@ -14,7 +14,7 @@ function answer(
         component,
     } as Page);
     draw();
-    void onFinish?.({} as ActiveVisit);
+    onFinish?.({} as ActiveVisit);
 
     return stays;
 }
