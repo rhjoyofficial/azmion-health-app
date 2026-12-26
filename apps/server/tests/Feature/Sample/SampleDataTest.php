@@ -375,7 +375,9 @@ describe('sample:reset', function (): void {
         $adm = sampleDataUserOf('ADM');
         $patients = array_map(fn (string $code): string => sampleDataUserOf($code)->id, ['PAT', 'FAD', 'CG']);
         $pinned = DB::table('medicine_rules')->whereNotNull('medicine_id')->pluck('medicine_id')->all();
-        $consents = DB::table('consent_records')->count();
+        // The consent to a sample consult goes with its consult, through the door of the reset (plan-WP-12, "Sample data").
+        $consents = DB::table('consent_records')->whereNull('consult_id')->count();
+        expect(DB::table('consent_records')->whereNotNull('consult_id')->count())->toBe(2);
         expect($consents)->toBeGreaterThan(0);
 
         sampleDataReset();
@@ -386,7 +388,7 @@ describe('sample:reset', function (): void {
         expect(DB::table('users')->where('is_sample', true)->orderBy('id')->pluck('id')->all())->toBe($keptIds)
             ->and(DB::table('users')->whereIn('id', $keptIds)->where('status', '<>', 'locked')->count())->toBe(0)
             ->and(DB::table('user_roles')->whereIn('user_id', $keptIds)->whereNull('revoked_at')->count())->toBe(0)
-            // consent_records is append-only evidence: kept, and so are the profiles it names.
+            // Every other consent is append-only evidence: kept, and so are the profiles it names.
             ->and(DB::table('consent_records')->count())->toBe($consents)
             ->and(DB::table('persons')->whereIn('user_id', $patients)->count())->toBe(3)
             ->and(DB::table('rule_sets')->where('status', 'active')->count())->toBe(5)
