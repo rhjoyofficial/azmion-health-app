@@ -17,8 +17,8 @@ A stack of its own (`dorodi-w23`) with a fresh database, the sample data, a real
 | A made-up HDR film with everything a phone may say about light (PQ, HDR10, room light, Dolby Vision box), 4K, upright | whole after 12 s, cut in 101 s, first try, upright, right hues | good; white comes out at about three quarters |
 | One film of 1,984 MB, 14:40 min | sent in 8 min in 249 pieces without a repeat; 1 min 27 s to fetch it for the cutter; cut in 9 min 7 s; ready 19 min 44 s after the choice | good |
 | ... and its room | file store: 2.1 GB at the top, 2.4 GB after with the original and both versions; shared folder of the cutter: 1,985 MB in, 276 MB out, empty again a minute later; memory: cutter up to 1.6 of 2.5 GB, app 0.23 and worker 0.52 of 1 GB, Garage below 0.1 GB | inside every limit |
-| A company video by the content editor, 360 px, Bangla | no film can be chosen before the three ticks; whole, cut and to be seen by patients 2 min 11 s after the choice; history shows the four steps | good, but see the next line |
-| The film that was removed because "a person is shown", sent once more by the content editor as a company video | it was published at once and nobody was told. A doctor's video with that film waits for a person; a company video is not asked (plan decision 18 speaks of doctors only) | **open, a decision of the lead** |
+| A company video by the content editor, 360 px, Bangla | no film can be chosen before the three ticks; whole, cut and to be seen by patients 2 min 11 s after the choice; history shows the four steps | good |
+| The film that was removed because "a person is shown", sent once more by the content editor as a company video | it was published at once and nobody was told. A doctor's video with that film waits for a person; a company video was not asked | **wrong, repaired the same day** (plan decision 18, second part; see below) |
 | Every video page by pressing from the first page after sign-in: doctor (360 Bangla and English, 1280 English), content editor and medical lead (360 Bangla, 1280 English), approver (360 English, only the library is theirs) | nothing wider than the screen, no word missing, no error in the browser but the refusals above. Once Chrome itself lost a page while the PC was full; the same way went well a minute later. Two poor words found and repaired (see below) | good for the script and one pair of eyes; a fresh walker has not looked yet |
 
 ## Films of real phones: only the owner can send them
@@ -49,7 +49,39 @@ What to send back: the number of the film, the phone and its year, "good" or a p
 
 Neighbours again after these: `arch50` 91, `race50` 86, `schema50` 2,801, `own51` 57 (own account moved), `near52a` 96 (erasure and data rights), `near53-*` and `near52c` (sample data) 30 and 50, `stan50` and `pint53` clean.
 
-The cutter as a whole: `cutter51` looked at it from inside and cut every film, 34 passed; its eight reds compared the brightness with numbers measured on covers of the old colours. The numbers were measured again with the old cutter and the new cover, and the same nine films passed in `cutter54` with the final test file and the same `cut.sh`. After the last code change: `build56` and `words56` (8) are green; the browser tests of these pages did not run again. `stan53` is not a result: it asked Larastan for test files, which the project does not check.
+The cutter as a whole: `cutter51` looked at it from inside and cut every film, 34 passed; its eight reds compared the brightness with numbers measured on covers of the old colours. The numbers were measured again with the old cutter and the new cover, and the same nine films passed in `cutter54` with the final test file and the same `cut.sh`. After the last code change: `build56` and `words56` (8) are green; the browser tests ran again with the next change (below). `stan53` is not a result: it asked Larastan for test files, which the project does not check.
+
+## A film that shows a person is never published again (plan decision 18, second part)
+
+The walk found the gap; the lead decided the rule the same day. The tests were written first and seen red (`red57a`, `red57b`, `red57c`, `red57j`).
+
+| Rule | Proven where |
+|---|---|
+| A film with the mark is not published for the company nor for another doctor: the run fails with `film_closed`, no version and no cover stays, no promise is written, "Try again" is not offered and refused | `KnownFilmTest`, "never publishes a closed film again" (both) |
+| Staff read why; the doctor reads only that this film cannot be shown here | the same, and "does not tell a doctor why" |
+| The database refuses it by itself, from every state that leads to `published` | `Wp23VideoSchemaTest`, "is not published with a film that shows a person" (4) |
+| A video that was ready or in review when the mark came: the reviewer reads why, "approve" is 409, "send back" works; also with approval switched off it goes to a person | `KnownFilmTest`, "tells the reviewer"; `review.test.tsx` |
+| A film only sent back or taken off is published for the company, with a warning, a link and both facts in the audit row; a title its doctor works on is not shown | `KnownFilmTest`, "lets the company publish" (both); `show.test.tsx` |
+| "Publish again" of a marked film is refused (`film_gone`), and of a video whose film was marked in another one (`film_closed`) | `KnownFilmTest`, "does not publish a closed film again by the button" |
+| After the mark the page lists the videos with the same film that can still be watched; none goes by itself | `KnownFilmTest`, "lists after the mark"; `show.test.tsx` |
+| A mark and the end of a run at the same moment, both orders, both isolation levels: the later one waits and sees the earlier one | `Wp23ClosedFilmRaceTest` (4) |
+| A film that is gone offers no switch for the public website | `VideoIsLiveTest`, `VideoLibraryTest`, `edit.test.tsx` (three tests that expected the switch were changed in a commit of their own) |
+| The history of a video has words for every field, in both languages | `RecordHistoryTest`, `history.test.tsx` |
+
+The original of a stopped film stays in the store like that of every refused film, until its owner chooses another film or 23b cleans up. Nobody can play it.
+
+Checks on the head with this change: `edu60a`, `edu60b` 344 and 355 passed (1 skipped), `schema60` 2,805, `race60` 90, `arch60` 91, `words60` 31, `near60` 116 (audit), `junit60a`, `junit60b` 1,395 and 1,796, `bstaff60`, `bdoctor60`, `field60` 139, 89 and 4 in a real browser (with three new pages about a closed film), `weight60` 3, `build60`, `js60` (format, types, lint), `stan60`, `pint60` clean. The film cutter itself did not change and was not checked again from inside.
+
+Walked again on a fresh database (`w23-walk/closed.mjs`, pictures in `w23-walk/shots/closed`), one film of 70 s, by pressing: a doctor's video approved; the same film for the company, published without a word; the doctor's video taken off; the same film for the company, published with the warning and both facts in the audit row; the mark on the doctor's video, whose page then listed both company videos as still to be watched; the same film for the company again: failed, the reason in words, no version left; the same film from the doctor: failed, neutral words; the first company video taken off: no "Show again" any more. No error in the browser, nothing wider than the screen.
+
+## Seen, and not repaired now
+
+- The tile on the first page of the staff could say how old the oldest waiting video is.
+- The folded menu shows no number of the videos that wait; it stands only at the open entry.
+- The log of the cutter names no seconds.
+- The banner "you are offline" speaks of booking, also on the video pages.
+- The history shows the values as they were written (`published`, `taken_off`, an id), only the names of the fields are words.
+- At the join with booking: `CollectFilmJob` and `FetchFilmJob` go into `jobsStartedElsewhere()` of `JobsAreStartedTest` (`StartFilmRunsJob` makes them and hands the finished job on to be sent, which the reader of the code in that test cannot see).
 
 ## The points of the plan and where they are proven
 
