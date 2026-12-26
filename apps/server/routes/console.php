@@ -21,7 +21,9 @@ use App\Modules\Doctors\Jobs\PruneRejectedApplicationsJob;
 use App\Modules\Doctors\Jobs\PruneSlotsJob;
 use App\Modules\Doctors\Jobs\ShiftTickJob;
 use App\Modules\Doctors\Jobs\WarnCredentialsJob;
+use App\Modules\Education\Jobs\EndOldUploadsJob;
 use App\Modules\Education\Jobs\RemoveShownFilmsJob;
+use App\Modules\Education\Jobs\StartFilmRunsJob;
 use App\Modules\Foundation\Jobs\PruneAuthRecords;
 use App\Modules\Foundation\Jobs\TwoStepRoleGuardJob;
 use Illuminate\Foundation\Inspiring;
@@ -89,6 +91,10 @@ Schedule::job(new ShiftTickJob)->everyMinute()->withoutOverlapping();
 
 // Health videos (plan-WP-23 decision 31): films that show a person who may not be shown, when the first try or a legal hold left some.
 Schedule::job(new RemoveShownFilmsJob)->hourlyAt(20)->withoutOverlapping();
+// Decision 7: the next film that waits goes to the cutter, and a run nobody hears of any more ends.
+Schedule::job(new StartFilmRunsJob)->everyMinute()->withoutOverlapping();
+// Decisions 2 and 4: uploads whose time is over end, and their pieces go.
+Schedule::job(new EndOldUploadsJob)->hourlyAt(35)->withoutOverlapping();
 
 // Failed jobs: a payload may hold a number or a text (sealed), and it stays when its person is erased (review W8F2, L9).
 Schedule::command('queue:prune-failed --hours=720')->dailyAt('04:00')->timezone('Asia/Dhaka')->withoutOverlapping();
