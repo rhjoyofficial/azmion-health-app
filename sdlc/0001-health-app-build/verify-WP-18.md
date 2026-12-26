@@ -193,6 +193,8 @@ In the whole run of 26 Dec 2026 five more files ran past a limit, some with foll
 | `resources/js/pages/dev/ui-kit/sections/forms.test.tsx` | 2 red: one over 5 s, one follower | green, see above |
 | `resources/js/lib/pdf-pages.browser.test.tsx` | 2 red: the memory test over 60 s, and "cancel" after it | 22 of 22 green |
 
+On the same afternoon, on a fuller PC, 120 of 820 page tests in 15 files went red at once: seven files of `resources/js/pages/patient/vault`, six of `resources/js/kit/accounts`, `kit/i18n/surfaces.test.ts` and `kit/test/vault-titles.test.tsx`. The errors are the limit of 5 seconds and what follows from it. Run again with a limit of 60 seconds, all 529 tests of these 15 files are green.
+
 ## 18a join: the consent gate in the route table
 
 No fault for any user. The rule of `ConsentGateRoutesTest` is that every signed-in route names the gate `consent-current` or stands on its open list with a reason. The three routes under `api/v1/doctor/shared-with-me` did neither, so the test was red in the whole run. They name the gate now (377ef540), and `VaultRoutesTest` says the same (0dbd3ef2).
