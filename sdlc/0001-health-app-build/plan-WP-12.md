@@ -677,7 +677,7 @@ CR-12-01 one runner for the queue, 5 seconds. CR-12-02 a move keeps the booking;
 
 ## Interfaces: what the next packages may rely on
 
-- **WP-13 (payments).** Bind `PaymentDoor` (and keep its question for a published danger list). Before you open a checkout call `Booking\Support\YesBeforePaying::assertGiven($payer, $booking)`: 409 `consult_consent_due`. Never when a payment is reported. Call `ConfirmBooking(bookingId, paidBy)` first, inside your transaction, then write your rows; it takes the person, then the slot. Act on its five answers.
+- **WP-13 (payments).** Bind `PaymentDoor` (and keep its question for a published danger list). Before you open a checkout call `Booking\Support\YesBeforePaying::assertGiven($payer, $booking)`: 409 `consult_consent_due`. The order at the start of a payment: is the time still held (else your own reason, and no payment begins), then the yes, then the payment. Never when a payment is reported. Call `ConfirmBooking(bookingId, paidBy)` first, inside your transaction, then write your rows; it takes the person, then the slot. Act on its five answers.
   - `already` with ANOTHER payment than the one that paid: that payment buys nothing. Record it (`payments.late_after_hold`) and send it back alone. The booking does not change.
   - Owed money: `bookings` rows with `refund_decided_at` set and `refund_settled_at` empty. **The hand-over, word for word (plan-WP-13 says the same):**
     - The base of `refund_bp` is the payment that `ConfirmBooking` accepted: the one it answered with `confirmed`, `retaken`, `too_late` or `cancelled_before`. Never a payment marked as extra.
