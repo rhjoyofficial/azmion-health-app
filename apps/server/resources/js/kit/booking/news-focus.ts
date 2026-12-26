@@ -1,7 +1,14 @@
 // A browser takes the focus off a button that is shut while the page waits, and off one that is gone. The reading goes on at what the
-// page says then. Whoever has gone on to something else meanwhile stays there.
+// page says then. Whoever has gone on to something else meanwhile stays there. Two parts of a page may have news from one press: the words
+// failed, and so nothing was paid. Then the last one has it: "Pay" stands below what it saves first.
 import { useEffect, useRef } from 'react';
 import type { RefObject } from 'react';
+
+const CLOSING_WINDOW =
+    '[role="dialog"][data-state="closed"], [role="alertdialog"][data-state="closed"]';
+
+/** The boxes that took the focus: nobody pressed or typed there. */
+const boxes = new WeakSet<Element>();
 
 /** For the box of the words (`tabIndex={-1}`): it takes the focus when `news` comes or changes and the focus stands nowhere. */
 export function useFocusOnNews(
@@ -17,6 +24,9 @@ export function useFocusOnNews(
             (active === null ||
                 active === document.body ||
                 active.matches(':disabled') ||
+                boxes.has(active) ||
+                // A window that is going away, and its button with it.
+                active.closest(CLOSING_WINDOW) !== null ||
                 // The line that said "on its way" is empty and hidden now, and the browser notices it later.
                 (active.checkVisibility as undefined | (() => boolean))?.call(
                     active,
@@ -24,6 +34,10 @@ export function useFocusOnNews(
         ) {
             box.current?.scrollIntoView?.({ block: 'nearest' });
             box.current?.focus({ preventScroll: true });
+
+            if (box.current) {
+                boxes.add(box.current);
+            }
         }
     }, [news]);
 
