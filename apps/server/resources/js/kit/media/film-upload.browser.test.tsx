@@ -74,7 +74,9 @@ describe.each(combinations)(
                 }),
             );
             choose('sign-in');
-            await screen.findByRole('alert');
+            await screen.findByText(
+                w(locale, 'videos_common.upload.signed_out'),
+            );
             expectFits(320);
             await expectNoAxeViolationsAll();
         });

@@ -231,13 +231,19 @@ describe('FilmUpload', () => {
         server.next('PUT 1', 'sign-in');
         const { choose, onWhole } = show();
         choose(filmFile('a', 100));
-        expect(await screen.findByRole('alert')).toHaveTextContent(
-            w('en', 'videos_common.upload.signed_out'),
-        );
+        expect(
+            await screen.findByText(w('en', 'videos_common.upload.signed_out')),
+        ).toBeInTheDocument();
+        const door = screen.getByRole('link', {
+            name: new RegExp(w('en', 'auth.sign_in_again')),
+        });
+        expect(door).toHaveAttribute('href', '/console/sign-in');
+        expect(door).toHaveAttribute('target', '_blank');
         await userEvent.click(
             screen.getByRole('button', { name: w('en', 'forms.file.retry') }),
         );
         await waitFor(() => expect(onWhole).toHaveBeenCalledTimes(1));
+        expect(screen.queryByRole('link')).toBeNull();
     });
 
     it('stops when the session is over, says so, and goes on after a new sign-in', async () => {
@@ -248,9 +254,9 @@ describe('FilmUpload', () => {
         act(() => {
             window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
         });
-        expect(await screen.findByRole('alert')).toHaveTextContent(
-            w('en', 'videos_common.upload.signed_out'),
-        );
+        expect(
+            await screen.findByText(w('en', 'videos_common.upload.signed_out')),
+        ).toBeInTheDocument();
         expect(server.calls).not.toContain('PUT 3');
 
         await userEvent.click(
