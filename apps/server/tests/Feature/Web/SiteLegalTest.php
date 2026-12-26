@@ -114,10 +114,12 @@ it('says of every seeded text when a patient is asked for it, in both languages'
     expect(SiteFixturesCms::props("/{$locale}/legal/consent")['seo']['description'])->toBe($sentence);
 })->with([
     'bn' => ['bn', [
+        'consult_consent' => 'পরামর্শ বুক করা',
         'signup_required' => 'অ্যাকাউন্ট খোলা', 'signup_optional' => 'অ্যাকাউন্ট খোলা', 'family_membership' => 'পরিবারে যোগ দেওয়া',
         'caregiver_link' => 'দেখাশোনাকারী যুক্ত করা', 'dependant_permission' => 'প্রাপ্তবয়স্ক নির্ভরশীল',
     ]],
     'en' => ['en', [
+        'consult_consent' => 'book a consult',
         'signup_required' => 'open an account', 'signup_optional' => 'open an account', 'family_membership' => 'join a family',
         'caregiver_link' => 'add a caregiver', 'dependant_permission' => 'adult dependant',
     ]],
