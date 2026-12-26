@@ -710,7 +710,7 @@ If you say "default": a.
 
 - [x] Plan review R1 in a fresh context (25 Dec 2026), folded in
 - [x] Plan review R2, the same reviewer on the changed places (25 Dec 2026), folded in
-- [ ] The lead reads the changed places
+- [x] (read 26 Dec 2026) The lead reads the changed places
 - [x] The line for plan-WP-12 (5a788cd0) and the three rows for plan-WP-15 are carried over (26 Dec 2026)
 - [ ] The lead: CR-17-01 to CR-17-09; the word of the owners of Vault and Accounts on `CreateSystemVaultItem`, `VaultAccess`, `HideItem`, `UnhideItem` and `PrivacyFilter`
 - [x] Joy: questions 1 to 4 as the default: all a (26 Dec 2026); "Told to you" stands
