@@ -236,6 +236,8 @@ describe('the server knows the key already', () => {
         expect(visit).not.toHaveBeenCalled();
         expect(reload).toHaveBeenCalledTimes(1);
         expect(screen.getByRole('status')).toHaveTextContent(noAnswer);
+        // The next press waits for the fresh page: it goes with the version of that one.
+        act(() => reload.mock.calls[0]![0]!.onFinish!({} as never));
         await press();
         expect(key()).not.toBe(first);
     });

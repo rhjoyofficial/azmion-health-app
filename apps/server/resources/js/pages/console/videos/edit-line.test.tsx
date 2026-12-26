@@ -343,7 +343,6 @@ describe('after an answer that never came', () => {
         });
         act(() => {
             const options = reload.mock.calls[0]![0] as Required<VisitOptions>;
-            options.onSuccess({ props: page } as never);
             options.onFinish({} as never);
         });
 
