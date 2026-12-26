@@ -142,8 +142,6 @@ describe('requestJson', () => {
         expect(init.headers).not.toHaveProperty('Content-Type');
     });
 
-    const nothing = { errors: {}, code: null, message: null };
-
     it.each([
         ['a page instead of data', '<!doctype html><title>x</title>'],
         ['half an answer', '{"value":'],
