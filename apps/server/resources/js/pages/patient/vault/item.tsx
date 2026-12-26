@@ -36,6 +36,7 @@ export default function VaultItem(props: VaultItemPageProps) {
         <VaultFrame
             title={title}
             documentTitle={t('vault_pages.item.title')}
+            barName={props.barName}
             intro={t('vault_pages.item.from', { name: props.personName })}
             backUrl={props.backUrl}
             problem={own?.problem}

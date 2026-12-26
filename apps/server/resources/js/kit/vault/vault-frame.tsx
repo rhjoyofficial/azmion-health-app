@@ -1,12 +1,14 @@
 // The frame of every page of the health records (plan-WP-18, WB-25): the signed-in patient frame, the
 // way back, one line on what the page is for, and the place for a refusal of the server. The tab of
 // the browser gets ONE fixed word (`documentTitle`): it stays in the history of a phone that a
-// family shares, so it never holds a name or the title of a paper. The acting-for bar is the
-// layout's own and follows the picked person.
+// family shares, so it never holds a name or the title of a paper. The bar "acting for" names the
+// person of THE PAGE (`barName`, from the server) and never the one picked on the home page: under a
+// wrong name a paper is saved for the wrong person. It has no "Back to me": that ends a pick.
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useIntoView } from '@/kit/accounts/account-page';
+import { ActingForPersonBar } from '@/kit/accounts/acting-for-bar';
 import { useUnclaimedLimit } from '@/kit/accounts/limit-line';
 import { ProblemAlert, usePageErrors } from '@/kit/auth/code-step';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
@@ -20,6 +22,7 @@ import type { AuthProblem } from '@/types/auth-pages';
 export function VaultFrame({
     title,
     documentTitle,
+    barName,
     intro,
     backUrl,
     backLabel,
@@ -31,6 +34,8 @@ export function VaultFrame({
     /** The h1: may name the person or the paper. */
     title: string;
     documentTitle: string;
+    /** The person of the page when the viewer acts for them; null = no bar. Required: no page may forget it. */
+    barName: string | null;
     intro?: ReactNode;
     backUrl?: string;
     /** Default: back to the health records. */
@@ -56,7 +61,14 @@ export function VaultFrame({
     );
 
     return (
-        <AuthWorkArea surface="patient_web" title={title} activeKey="vault">
+        <AuthWorkArea
+            surface="patient_web"
+            title={title}
+            activeKey="vault"
+            actingFor={
+                barName === null ? null : <ActingForPersonBar name={barName} />
+            }
+        >
             <Head title={documentTitle} />
             <div className="mx-auto flex w-full max-w-4xl min-w-0 flex-col gap-6">
                 {backUrl ? (

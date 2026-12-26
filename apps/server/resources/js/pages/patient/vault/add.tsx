@@ -130,6 +130,7 @@ function Preview({
 
 export default function VaultAdd({
     personName,
+    barName,
     rules,
     openUrl,
     saveUrl,
@@ -491,6 +492,7 @@ export default function VaultAdd({
         <VaultFrame
             title={t('vault_pages.add.title')}
             documentTitle={t('vault_pages.add.title')}
+            barName={barName}
             intro={t('vault_pages.add.intro', { name: personName })}
             backUrl={backUrl}
         >

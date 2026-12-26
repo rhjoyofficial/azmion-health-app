@@ -56,6 +56,7 @@ export default function VaultTimeline(props: VaultTimelinePageProps) {
                 name: props.personName,
             })}
             documentTitle={t('vault_pages.timeline.title')}
+            barName={props.barName}
             intro={t('vault_pages.timeline.intro')}
             backUrl={props.backUrl}
         >

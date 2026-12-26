@@ -53,7 +53,8 @@
 //   address of the next page does not carry it: the page sends the header again with the cursor and
 //   with a retry. The answer never repeats it. A word that is too short, too long or cannot be
 //   decoded comes back in `errors.search`, without the word.
-// - The person picker and the acting-for bar read their shared prop (plan-WP-08), not these props.
+// - The person picker and the menu entry follow the picked person of the shared prop (plan-WP-08). The
+//   bar "acting for" does not: on these pages it names the person of the page, `barName`.
 import type { CursorMeta } from '@/kit/data/list-query';
 import type { AccountStepUp } from '@/types/accounts-pages';
 import type { AuthProblem } from '@/types/auth-pages';
@@ -162,6 +163,11 @@ export type VaultIndexPageProps = {
     /** Why: whose records these are, in the heading. Display name only. Who: readers. Basis: D21, plan-WP-08 D45. */
     personName: string;
     /**
+     * Why: the bar "acting for" names the person of this page, never the one picked on the home page; null = no bar.
+     * Who: own side as a family manager, caregiver; null for the own records and a family adult. Basis: D18, plan-WP-08 D2.
+     */
+    barName: string | null;
+    /**
      * Why: the papers, 20 a page, by filter[kind], filter[from], filter[to] and the word in the header X-Dorodi-Search; one
      * that is hidden from the reader is left out without a word. Order: occurredOn, then id, the newest first. Who: readers.
      * Basis: D20, D21, trap 16.
@@ -247,6 +253,11 @@ export type VaultItemOwnSide = {
 export type VaultItemPageProps = {
     /** Why: whose paper this is. Who: readers. Basis: D21. */
     personName: string;
+    /**
+     * Why: the bar "acting for" names the person of this page, never the one picked on the home page; null = no bar.
+     * Who: own side as a family manager, caregiver; null for the own records and a family adult. Basis: D18, plan-WP-08 D2.
+     */
+    barName: string | null;
     /** Why: the icon and its word; the start value of Edit. A paper not made by an upload is a 404 for a caregiver and a family adult, as in the list. Who: readers. Basis: D17, D24. */
     kind: VaultItemKind;
     /** Why: the heading; the start value of Edit. Who: readers. Basis: D17. */
@@ -287,6 +298,11 @@ export type UploadRules = {
 export type VaultAddPageProps = {
     /** Why: "This goes into the records of <name>": the person of a paper can never be changed later. Who: own side, caregiver. Basis: D18. */
     personName: string;
+    /**
+     * Why: the bar "acting for" names the person of this page, never the one picked on the home page; null = no bar.
+     * Who: own side as a family manager, caregiver; null for the own records and a family adult. Basis: D18, plan-WP-08 D2.
+     */
+    barName: string | null;
     /** Why: the limits. Who: own side, caregiver. Basis: D10. */
     rules: UploadRules;
     /** Why: POST { page_count, from_pdf, original_bytes }, answers UploadOpened. Who: own side, caregiver. Basis: D9. */
@@ -345,6 +361,11 @@ export type TimelineRow = {
 export type VaultTimelinePageProps = {
     /** Why: whose timeline this is. Who: readers. Basis: D24. */
     personName: string;
+    /**
+     * Why: the bar "acting for" names the person of this page, never the one picked on the home page; null = no bar.
+     * Who: own side as a family manager, caregiver; null for the own records and a family adult. Basis: D18, plan-WP-08 D2.
+     */
+    barName: string | null;
     /** Why: the events; what the reader may not see is left out without a word. Order: the time of the event (`occurred_at`), then id, the newest first. Who: readers. Basis: D24, D20. */
     entries: VaultList<TimelineRow>;
     /** Why: back to the list. Who: readers. Basis: D21. */
@@ -409,6 +430,11 @@ export type EndedShareRow = {
 export type VaultSharesPageProps = {
     /** Why: whose papers are shared. Who: own side. Basis: D41. */
     personName: string;
+    /**
+     * Why: the bar "acting for" names the person of this page, never the one picked on the home page; null = no bar.
+     * Who: own side as a family manager, caregiver; null for the own records and a family adult. Basis: D18, plan-WP-08 D2.
+     */
+    barName: string | null;
     /** Why: what doctors can open now, one row for a doctor and an end. No cursor. Order: the end, the soonest first, never the name. Who: own side. Basis: D41, PA-59. */
     live: LiveShareRow[];
     /** Why: the trace of a share that ended. No cursor. Order: the end, the newest first. Who: own side. Basis: D41 (M11). */
@@ -455,6 +481,11 @@ export type ShareableDoctors = {
 export type VaultShareNewPageProps = {
     /** Why: whose papers go out. Who: own side. Basis: D39. */
     personName: string;
+    /**
+     * Why: the bar "acting for" names the person of this page, never the one picked on the home page; null = no bar.
+     * Who: own side as a family manager, caregiver; null for the own records and a family adult. Basis: D18, plan-WP-08 D2.
+     */
+    barName: string | null;
     /** Why: the paper the person came from, already ticked; null without one, or when it can no longer be shared. Who: own side. Basis: D39. */
     chosen: ShareableItemRow | null;
     /** Why: the papers to choose from. Order: occurredOn, then id, the newest first. Who: own side. Basis: D39, PA-58. */

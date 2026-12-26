@@ -118,6 +118,7 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
     const frame = {
         title: t('vault_pages.share.title'),
         documentTitle: t('vault_pages.share.title'),
+        barName: props.barName,
         backUrl: props.backUrl,
         backLabel: t('vault_pages.share.back'),
     };

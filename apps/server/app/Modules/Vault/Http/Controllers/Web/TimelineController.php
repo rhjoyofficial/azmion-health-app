@@ -26,6 +26,7 @@ final class TimelineController
 
         return VaultPages::patient('timeline', [
             'personName' => $person->display_name,
+            'barName' => VaultPages::barName($request),
             'entries' => $entries->through(fn (TimelineEntry $entry): array => [
                 'kind' => $entry->kind,
                 'title' => $entry->title,

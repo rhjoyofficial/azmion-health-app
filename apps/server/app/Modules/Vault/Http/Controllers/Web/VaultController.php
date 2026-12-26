@@ -67,6 +67,7 @@ final class VaultController
 
         return VaultPages::patient('index', [
             'personName' => $person->display_name,
+            'barName' => VaultPages::barName($request),
             'items' => $items->toArray(),
             'addUrl' => VaultPages::rights($basis)['upload'] ? VaultAddress::of($person->id, 'add') : null,
             'timelineUrl' => VaultAddress::of($person->id, 'timeline'),
@@ -85,6 +86,7 @@ final class VaultController
 
         return VaultPages::patient('item', [
             'personName' => $person->display_name,
+            'barName' => VaultPages::barName($request),
             'kind' => $item->kind,
             'title' => $item->title,
             'occurredOn' => $item->occurred_on->format('Y-m-d'),
@@ -104,6 +106,7 @@ final class VaultController
 
         return VaultPages::patient('add', [
             'personName' => $person->display_name,
+            'barName' => VaultPages::barName($request),
             'rules' => [
                 'accept' => array_values(array_intersect(self::READABLE, $settings->list('uploads.allowed_types'))),
                 'originalMb' => $settings->int('uploads.max_original_mb'),

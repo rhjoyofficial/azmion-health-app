@@ -91,6 +91,7 @@ const discharge = {
 
 const readerIndex: VaultPageComponents['patient/vault/index'] = {
     personName,
+    barName: null,
     items: list(
         vault,
         [
@@ -116,6 +117,7 @@ const index: VaultPageComponents['patient/vault/index'] = {
 
 const readerItem: VaultItemPageProps = {
     personName,
+    barName: null,
     ...bloodTest,
     pages: pictures('app', 3),
     linkMinutes: 5,
@@ -157,6 +159,7 @@ function ownItem(over: Partial<VaultItemOwnSide> = {}): VaultItemPageProps {
 
 const add: VaultPageComponents['patient/vault/add'] = {
     personName,
+    barName: null,
     rules: {
         accept: ['application/pdf', 'image/jpeg', 'image/png'],
         originalMb: 20,
@@ -186,6 +189,7 @@ export const uploadOriginalKept: UploadOriginalKept = { kept: true };
 
 const timeline: VaultPageComponents['patient/vault/timeline'] = {
     personName,
+    barName: null,
     entries: list(
         `${vault}/timeline`,
         [
@@ -213,6 +217,7 @@ const shareWindow = { presetHours: [24, 72, 168, 720], maxHours: 720 };
 
 const shares: VaultPageComponents['patient/vault/shares'] = {
     personName,
+    barName: null,
     live: [
         {
             doctorName: 'Dr. Anwar Hossain',
@@ -255,6 +260,7 @@ const shares: VaultPageComponents['patient/vault/shares'] = {
 
 const shareNew: VaultPageComponents['patient/vault/share-new'] = {
     personName,
+    barName: null,
     chosen: { id: 'i1', ...bloodTest },
     items: list(`${vault}/shares/new`, [
         { id: 'i1', ...bloodTest },
@@ -476,6 +482,7 @@ const personalKeys = [
     'titles',
     'name',
     'personName',
+    'barName',
     'doctorName',
     'sharedByName',
     'uploadedByName',

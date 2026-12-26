@@ -34,6 +34,17 @@ final class VaultPages
     }
 
     /**
+     * The name in the bar "acting for": the person of the PAGE, never the one picked on the home page, so nobody saves a paper
+     * for the wrong person. Null for the own records, and for an adult who only reads what was shared. Asks nothing again.
+     */
+    public static function barName(Request $request): ?string
+    {
+        return in_array(BindPerson::basis($request), [PersonBasis::FamilyManager, PersonBasis::Caregiver], true)
+            ? BindPerson::person($request)->display_name
+            : null;
+    }
+
+    /**
      * What this reader may do, for whoever builds the props: never a prop itself. A page gets an address where there is a
      * yes, and nothing where there is a no. Each Action asks for itself.
      *

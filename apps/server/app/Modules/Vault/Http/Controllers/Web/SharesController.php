@@ -46,6 +46,7 @@ final class SharesController
 
         return VaultPages::patient('shares', [
             'personName' => $person->display_name,
+            'barName' => VaultPages::barName($request),
             'live' => ShareResource::liveRows($person->id, $live, $titles),
             'ended' => ShareResource::endedRows($ended, $titles),
             'shareWindow' => ShareEnd::offered($settings),
@@ -65,6 +66,7 @@ final class SharesController
 
         return VaultPages::patient('share-new', [
             'personName' => $person->display_name,
+            'barName' => VaultPages::barName($request),
             'chosen' => $chosen === null ? null : ShareResource::paper($chosen),
             'items' => $papers->through(ShareResource::paper(...)),
             'maxItems' => $settings->int('vault.share_max_items'),

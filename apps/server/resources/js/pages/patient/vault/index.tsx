@@ -195,6 +195,7 @@ export default function VaultIndex(props: VaultIndexPageProps) {
         <VaultFrame
             title={t('vault_pages.title_of', { name: props.personName })}
             documentTitle={t('vault_pages.title')}
+            barName={props.barName}
             intro={t(
                 props.own
                     ? 'vault_pages.list.intro_own'

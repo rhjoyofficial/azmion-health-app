@@ -313,6 +313,7 @@ export default function VaultShares(props: VaultSharesPageProps) {
         <VaultFrame
             title={t('vault_pages.shares.title')}
             documentTitle={t('vault_pages.shares.title')}
+            barName={props.barName}
             intro={t('vault_pages.shares.intro', { name: props.personName })}
             backUrl={props.backUrl}
             failedWrite="stop"
