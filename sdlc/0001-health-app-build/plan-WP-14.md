@@ -574,7 +574,7 @@ Three. Each has an answer we use if you say "default".
 - [x] plan-WP-16 calls `ConsultFinal::credit` (ff0c3c7f)
 - [x] Joy: questions 1 to 3 as the default: 1b, 2a, 3a (26 Dec 2026); "Told to you" stands
 - [x] Joy: "accept plan" (Joy, 26 Dec 2026, on "default, accept plan 13, 14, 15, 16 and 17": "default, make sure in future scaleable and changeable")
-- [ ] Joy's condition: it must scale and stay changeable. A fresh reader checks the plan for it before the build; what has to change is folded in, and only a change of an answer goes back to Joy
+- [x] Joy's condition: it must scale and stay changeable. A fresh reader checked the plan on 26 Dec 2026, every finding is folded in or stands in "When we grow", the lead has read the changed lines. No answer of Joy changed
 - [ ] 13a and 13b on `main` before 14a; 14a on `main` before 14b
 - [ ] Before real money: the accountant and the lawyer have answered
 - [ ] Before the launch: an admin makes the first real loyalty step (question 2), a second person confirms it
