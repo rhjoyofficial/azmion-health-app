@@ -556,8 +556,19 @@ describe('after Confirm', () => {
             await expectClosed();
         });
 
-        // An upload can be over while the right still stands: then the next press begins anew.
-        it('still asks for one more press when only the upload is gone', async () => {
+        // In the middle of the sending the same 404 can also mean that only the upload is over: opening anew tells which it is.
+        it('says so when a page gets no and no new upload can be opened', async () => {
+            await readyToSend(photo('a.jpg'));
+            fetchMock
+                .mockImplementation(() => json({ message: 'Not Found' }, 404))
+                .mockImplementationOnce(() => json(uploadOpened));
+            await press('Confirm and upload');
+
+            await expectClosed();
+            expect(sent()).toHaveLength(3);
+        });
+
+        it('begins anew by itself when only the upload is over', async () => {
             await readyToSend(photo('a.jpg'));
             fetchMock
                 .mockImplementationOnce(() => json(uploadOpened))
@@ -566,7 +577,40 @@ describe('after Confirm', () => {
                 );
             await press('Confirm and upload');
 
-            expect(await screen.findByRole('alert')).toHaveTextContent('again');
+            await waitFor(() => expect(post).toHaveBeenCalled());
+            expect(sent()).toHaveLength(4);
+            expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        });
+
+        it('keeps a save whose answer never came, and asks for no more presses', async () => {
+            await readyToSend(photo('a.jpg'));
+            await press('Confirm and upload');
+            await waitFor(() => expect(post).toHaveBeenCalled());
+            const end = (how: 'offline' | 404) => {
+                const options = post.mock.lastCall![2]!;
+                act(() => {
+                    if (how === 404) {
+                        options.onHttpException?.({ status: 404 } as never);
+                    } else {
+                        options.onNetworkError?.(new Error('offline') as never);
+                    }
+
+                    options.onFinish?.({} as never);
+                });
+            };
+            end('offline');
+            await press('Try again');
+            end(404);
+
+            const words = screen
+                .getAllByRole('alert')
+                .map(({ textContent }) => textContent)
+                .join(' ');
+            expect(words).toContain('This paper cannot be added here now');
+            expect(words).toContain(
+                'We do not know yet whether the paper was saved',
+            );
+            expect(words).not.toContain('Press once more');
         });
     });
 
