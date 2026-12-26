@@ -830,7 +830,7 @@ Three. If you say "default", we take the answer marked so.
 - [x] The lead has read the lines changed after R2 (25 Dec 2026)
 - [x] Joy: questions 1 to 3 as the default (26 Dec 2026); "Told to you" stands
 - [x] Joy: "accept plan" (Joy, 26 Dec 2026, on "default, accept plan 13, 14, 15, 16 and 17": "default, make sure in future scaleable and changeable")
-- [ ] Joy's condition: it must scale and stay changeable. A fresh reader checks the plan for it before the build; what has to change is folded in, and only a change of an answer goes back to Joy
+- [x] Joy's condition: it must scale and stay changeable. A fresh reader checked the plan on 26 Dec 2026, every finding is folded in or stands in "When we grow", the lead has read the changed lines. No answer of Joy changed
 - [ ] WP-12a on `main` (for 15a), WP-10 on `main` (for 15b)
 
 Before real patients (not before the build):
