@@ -194,6 +194,19 @@ describe('the list of papers', () => {
         expect(asked().query).toEqual({});
     });
 
+    it('says that the days are the wrong way round, and not only that nothing matches', () => {
+        signedIn({}, `${vault}?filter[from]=2026-12-20&filter[to]=2026-12-01`);
+        renderKit(<VaultIndex {...states.empty.props} />);
+
+        expect(
+            screen.getByText('The first day is after the last day'),
+        ).toBeInTheDocument();
+        expect(screen.queryByText('No results match')).toBeNull();
+        expect(
+            screen.getByRole('button', { name: 'Clear filters' }),
+        ).toBeInTheDocument();
+    });
+
     it('sends the days as filters', async () => {
         renderKit(<VaultIndex {...states.full.props} />);
         await userEvent.type(screen.getByLabelText('From'), '01/11/2026');
