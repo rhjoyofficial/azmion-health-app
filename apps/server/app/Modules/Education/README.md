@@ -28,6 +28,7 @@ General health and lifestyle videos (spec/02 section 17, CR-11, FR-EDU-01 to 06)
 - `Support\FilmRoom` keeps `videos.min_free_gb` free for everything else in the same store, and refuses films when nobody knows how much is free. At REPEATABLE READ two people who open an upload at the same moment may not see each other there; the app runs at READ COMMITTED, and the floor is a big reserve.
 - Waiting for room stops the clock of an upload, for at most `videos.upload_hours` in one go (`Actions\Upload\UploadTime`, the one place that decides). Then it is over, so films that wait never keep the disk full.
 - Pieces and "it is whole" are taken only from the person the upload belongs to. A colleague opens it anew with the own promises and goes on from what is there.
+- "Cancel" is `Actions\Upload\StopUpload`: the upload ends, its pieces go with `EndOldUploadsJob`. The page tells it only after its call to open has come to an end, because a stop that overtakes the opening finds nothing.
 
 **Words of the promises.** `Support\VideoPromises::VERSION` and `WORDS_SHA256` belong to the six texts `videos_common.promise.*`. Changing one needs a new version and a new sum, and the old words are kept here:
 
