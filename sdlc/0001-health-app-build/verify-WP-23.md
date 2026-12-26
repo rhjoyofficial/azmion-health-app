@@ -74,6 +74,58 @@ Checks on the head with this change: `edu60a`, `edu60b` 344 and 355 passed (1 sk
 
 Walked again on a fresh database (`w23-walk/closed.mjs`, pictures in `w23-walk/shots/closed`), one film of 70 s, by pressing: a doctor's video approved; the same film for the company, published without a word; the doctor's video taken off; the same film for the company, published with the warning and both facts in the audit row; the mark on the doctor's video, whose page then listed both company videos as still to be watched; the same film for the company again: failed, the reason in words, no version left; the same film from the doctor: failed, neutral words; the first company video taken off: no "Show again" any more. No error in the browser, nothing wider than the screen.
 
+## The fresh walk of 26 Dec, and what was repaired after it
+
+Somebody who had not built it walked the head 391d8c0d on a fresh database: one HIGH, one MEDIUM, ten LOW. Every one was repaired on the same day, each with its tests first and seen red, except the two at the end of this section. Later on the same day the automatic review of the repair found one more (last row).
+
+| Finding | Now | Proven where |
+|---|---|---|
+| HIGH. The doctor's no to the website was overwritten by "Send it" | Only the switch writes the answer (`AllowWebsite`); sending says nothing about it, and what an old page still sends is ignored. The switch shows that it waits, keeps the last press, and goes back to what the server has when it fails, with words | `SubmitVideoTest`, `MyVideosTest`; `Wp23OwnReviewRaceTest` (send and switch at once, both orders, both isolation levels); `edit.test.tsx` and `console/videos/videos.browser.test.tsx` with a slow answer |
+| MEDIUM. "Nobody can play it" while the same film was live elsewhere | The review names the live twins before the decision, with links; after the mark the reviewer comes to the page that lists them, from the review and from the library | `KnownFilmTest`, "names the live twins"; `review.test.tsx`, `show.test.tsx` |
+| After a refused file "a part of it is here already" | only the refusal | `film-upload.test.tsx` |
+| "Try again a little later" when our side lost the work | the doctor reads that nothing is to be done; the library of the staff marks the row | `VideoLibraryTest`, "says of a film that" |
+| The company's limit came after the form, in words of a doctor | said before the form, in words that fit | `VideoLibraryTest`, "says before the form"; `index.test.tsx` |
+| The note of the reviewer went with "save and open it again" | stays until the next send; so does the reason of a taking off | `MyVideosTest` |
+| A topic that is switched off could not be found in the library, and its switch did not say what it does | both put right | `VideoLibraryTest`, `topics.test.tsx` |
+| Two topics with one name; a refusal in words of the code; a button half hidden at 360 px | refused in both languages without looking at case and spaces, in the database too; plain words; both buttons in view | `VideoTopicsTest`, `EducationSchemaTest`, `topics.test.tsx` |
+| Limits not named | the largest file and the longest film, as the settings have them | `FilmUploadTest`, `film-upload.test.tsx` |
+| "Show it again" did not say that the website is another matter | it does | `show.test.tsx` |
+| The focus fell to the top of the page | after a send to the button or the heading of the next page, in the upload field to its next button, in the review to the heading of the video; a missing tick is said at its box | `edit.test.tsx`, `film-upload.test.tsx`, `review.test.tsx` |
+| Small words; signed out during an upload | put right; the words and the link of the health records, in a new tab | the same files |
+| The reviewer lost a warning: film A taken off, film B approved in the same video, film A sent again | "Staff took this same film off this video on (date)", once and only when no other line says it; every round says whether it was about the film of now; the queue marks the video as sent again; the staff page says the same | `KnownFilmTest`, seven tests from "tells the reviewer when the very film" on; `review.test.tsx`, `show.test.tsx` |
+
+A video with the mark "a person is shown" takes no film at all any more, so the same film cannot come back into it: `KnownFilmTest`, "keeps a marked video closed". In another video it is stopped as before (section above).
+
+Not repaired here, on the list of 23b in the plan: subtitles cannot be removed, an own cover cannot be set back.
+
+Checks (`out/<name>.txt`), at 066d3459; what came after it is one changed test and one tidied condition, and what reads those ran again:
+
+| Part | Output | Result |
+|---|---|---|
+| Education, without the film cutter (it did not change) | `edu71a`, `edu71b`; again after the last change `my74` | 354 and 391 passed, 1 skipped (it needs the cutter); 76 |
+| Races of the package, two connections, both isolation levels | `race71` | 98 |
+| Schema without races | `schema72` (`schema71` never started, its database was in use) | 2,806 |
+| Architecture; words and the history page | `arch71`; `words71` | 91; 31 |
+| Sample data and the contracts of the website | `near71` | 67, 1 red: see below |
+| Everything else outside the module that touches videos | `web72` | 203 |
+| Larastan, Pint, whole tree | `stan74`, `pint74` | clean (`pint71` had one file, put right) |
+| Format, types, lint, build, page weight | `js71`, `build71`, `weight71` | clean; 3 |
+| Unit tests of the kit; pages of the staff, of the doctor, of patients and website with `lib` | `junit71b`; `junit74a`, `junit74b`, `junit74c` (`junit71a`, all pages in one run, met the time limit without a red) | 1,891; 1,137, 283, 1,049 |
+| A real browser: staff, doctor, the upload field, page weight | `bstaff71`, `bdoctor71`, `field71`, `weight71` | 139, 90, 7, 3 |
+
+The red one was `Wp10VideoQueryPlanTest`: it publishes 500 videos with one and the same film in a single statement. Since the database refuses closed films (the section above) a video that becomes published touches the others with its film, and one statement cannot do that for all of them. No page and no job publishes more than one video in a statement. It was missed then, because that round did not run this file. The test gives every video its own film now (1e521a4a).
+
+Walked once by the script (`w23-walk/self.mjs`, pictures in `w23-walk/shots/self`), by pressing, on a fresh database: a refused file, upload, cancel and upload again with the keyboard, one missing tick, the switch and "Send it" at once, the review by keyboard, the note after opening again, and the whole way of film A, film B, film A. Nothing wider than the screen, no error in the browser but the refused file.
+
+### For the second round of the walker
+
+1. The switch for the website: no, then "Send it" at once; yes, then "Send it" at once; two presses while it waits; with a slow line and with the line cut.
+2. The same film live elsewhere: what the reviewer reads before the decision, and where the mark leads to, from the review and from the library.
+3. Film A approved and taken off; film B in the same video, approved; the doctor takes it off and sends film A again (the same file from the PC). The reviewer reads "Staff took this same film off this video on (date)" once, the rounds about film A carry "The same film as now", the library page says the same. With a third film nothing of it stands there.
+4. A video taken off and sent again as it was: one line about it, not two.
+5. A video with the mark: no film can be put in, no "approve", the page says why.
+6. Every LOW of the first round, with the keyboard for the focus.
+
 ## Seen, and not repaired now
 
 - The tile on the first page of the staff could say how old the oldest waiting video is.
