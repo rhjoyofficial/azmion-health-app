@@ -101,6 +101,19 @@ const REASON = { min: 5, max: 500 };
 /** A second press that comes this soon belongs to the question before. */
 const TOO_SOON_MS = 400;
 
+/** The film that is in the video now was taken off this very video before. */
+export function SameFilmHere({ at }: { at: string | null }) {
+    const { t } = useI18n();
+    const format = useFormat();
+
+    return at === null ? null : (
+        <Alert
+            tone="warning"
+            title={t('admin_videos.same_film_here', { date: format.date(at) })}
+        />
+    );
+}
+
 export function Rounds({ rounds }: { rounds: ReviewRound[] }) {
     const { t } = useI18n();
     const format = useFormat();
@@ -131,6 +144,11 @@ export function Rounds({ rounds }: { rounds: ReviewRound[] }) {
                                   date: format.date(round.at),
                               })}
                     </span>
+                    {round.isSameFilm ? (
+                        <span className="text-small text-text-secondary">
+                            {t('admin_videos.round_same_film')}
+                        </span>
+                    ) : null}
                     {round.note === null ? null : (
                         <span className="break-words whitespace-pre-line">
                             {round.note}

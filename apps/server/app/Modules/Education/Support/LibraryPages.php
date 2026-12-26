@@ -126,7 +126,9 @@ final class LibraryPages
             ],
             // Nobody looked at a company film before it was seen; about a doctor's film the approval page says it.
             'sameFilm' => array_map(fn (array $one): array => ['what' => $one['what'], ...self::other($one['video'])], $stopped),
-            'rounds' => $decides ? self::rounds($rounds, $names) : null,
+            // Which film a doctor tries now is the doctor's own until the video is sent.
+            'sameFilmTakenOffAt' => $isOpen ? KnownFilm::takenOffHere($video, isLastShown: $video->status === 'unpublished' && ReviewPage::wasTakenOff($video))?->toIso8601ZuluString() : null,
+            'rounds' => $decides ? self::rounds($rounds, $names, $rounds === [] ? [] : KnownFilm::roundsOfFilm($video)) : null,
             'actions' => $this->actions($video, $staff, $upload, in_array('person_shown', array_column($stopped, 'what'), true)),
         ];
     }
@@ -134,12 +136,14 @@ final class LibraryPages
     /**
      * @param  array<array-key, HealthVideoReview>  $rounds
      * @param  array<string, string>  $names
-     * @return list<array{decision: string, by: string|null, at: string, note: string|null}>
+     * @param  list<string>  $ofThisFilm  the rounds about the film that is in the video now
+     * @return list<array{decision: string, by: string|null, at: string, isSameFilm: bool, note: string|null}>
      */
-    public static function rounds(array $rounds, array $names): array
+    public static function rounds(array $rounds, array $names, array $ofThisFilm): array
     {
         return array_values(array_map(fn (HealthVideoReview $round): array => [
-            'decision' => $round->decision, 'by' => $names[$round->reviewer_id] ?? null, 'at' => $round->decided_at->toIso8601ZuluString(), 'note' => $round->note,
+            'decision' => $round->decision, 'by' => $names[$round->reviewer_id] ?? null, 'at' => $round->decided_at->toIso8601ZuluString(),
+            'isSameFilm' => in_array($round->id, $ofThisFilm, true), 'note' => $round->note,
         ], $rounds));
     }
 

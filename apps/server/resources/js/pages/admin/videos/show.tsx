@@ -28,6 +28,7 @@ import {
     OtherVideoLink,
     ReasonQuestion,
     Rounds,
+    SameFilmHere,
     StaffStateBadge,
     StillLive,
     fullName,
@@ -290,6 +291,7 @@ function Standing({ page }: { page: LibraryVideoPageProps }) {
                 </Alert>
             )}
             <StillLive videos={personShown?.stillLive ?? []} />
+            <SameFilmHere at={page.sameFilmTakenOffAt} />
             {page.sameFilm.length === 0 ? null : (
                 <Alert tone="warning" title={t('admin_videos.same_film')}>
                     <ul className="flex list-disc flex-col gap-1 ps-5">

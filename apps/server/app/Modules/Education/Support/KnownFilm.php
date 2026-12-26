@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Education\Support;
 
 use App\Modules\Education\Models\HealthVideo;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -61,6 +62,19 @@ final class KnownFilm
         ORDER BY array_position(ARRAY['person_shown','taken_off','sent_back'], what) NULLS LAST, id LIMIT ?
         SQL;
 
+    private const string HERE = <<<'SQL'
+        WITH promised AS (
+            SELECT s.accepted_at, s.id, s.taken_off_at, f.sha256 = (SELECT sha256 FROM files WHERE id = mine.film) AS is_same, v.unpublished_at, mine.is_last_shown
+            FROM (SELECT ?::uuid AS video, ?::uuid AS film, ?::boolean AS is_last_shown) mine
+            JOIN health_videos v ON v.id = mine.video
+            JOIN health_video_statements s ON s.video_id = v.id
+            JOIN files f ON f.id = s.source_file_id
+        )
+        SELECT max(taken_off_at) FROM promised
+        WHERE is_same AND NOT (is_last_shown AND coalesce(
+            (SELECT last.is_same FROM promised last WHERE last.accepted_at <= last.unpublished_at ORDER BY last.accepted_at DESC, last.id DESC LIMIT 1), false))
+        SQL;
+
     public static function is(HealthVideo $video): bool
     {
         return $video->source_file_id !== null && DB::scalar(self::SQL, [$video->source_file_id]) === true;
@@ -85,6 +99,27 @@ final class KnownFilm
     {
         return array_map(fn (HealthVideo $other): array => ['what' => (string) $other->getAttribute('what'), 'video' => $other],
             array_values(array_filter(self::others($video), fn (HealthVideo $other): bool => $other->getAttribute('what') !== null)));
+    }
+
+    /**
+     * When did staff take this very film off THIS video? The video forgets that when a person approves another film for it; the promise
+     * keeps it. Null as well while the page shows the last taking off (`$isLastShown`) and that one was about the same film: one fact
+     * is said once. Which film it was about: the one promised last before it.
+     */
+    public static function takenOffHere(HealthVideo $video, bool $isLastShown): ?CarbonImmutable
+    {
+        $at = $video->source_file_id === null ? null : DB::scalar(self::HERE, [$video->id, $video->source_file_id, $isLastShown]);
+
+        return $at === null ? null : CarbonImmutable::parse($at);
+    }
+
+    /** @return list<string> the rounds of the approval that were about the film that is in the video now */
+    public static function roundsOfFilm(HealthVideo $video): array
+    {
+        return $video->source_file_id === null ? [] : array_column(DB::select(<<<'SQL'
+            SELECT r.id FROM health_video_reviews r JOIN files f ON f.id = r.source_file_id
+            WHERE r.video_id = ?::uuid AND f.sha256 = (SELECT sha256 FROM files WHERE id = ?::uuid)
+            SQL, [$video->id, $video->source_file_id]), 'id');
     }
 
     /** @return array{}|array{known_film: string, known_film_video_id: string} for the audit row of a publishing */

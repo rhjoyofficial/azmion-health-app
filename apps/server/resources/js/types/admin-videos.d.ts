@@ -139,6 +139,8 @@ export type LibraryVideoPageProps = {
     sameFilm: ({
         what: 'person_shown' | 'taken_off' | 'sent_back';
     } & OtherVideo)[];
+    /** Staff took this very film off this video before, and `takenOff` does not say so. Null: they did not, or it was not sent. */
+    sameFilmTakenOffAt: IsoTime | null;
     /** Every round of the approval, newest first. Null: the reader does not decide about doctors' videos, or a company video. */
     rounds: ReviewRound[] | null;
     actions: LibraryVideoActions;
@@ -153,6 +155,8 @@ export type ReviewRound = {
     /** Null: it is the reader's own video. */
     by: string | null;
     at: IsoTime;
+    /** The film that is in the video now; false: the answer was about another one. */
+    isSameFilm: boolean;
     note: string | null;
 };
 
@@ -255,7 +259,9 @@ export type VideoToReview = {
     };
     /** Shown in red. Null: staff never took it off. */
     takenOffBefore: { by: string | null; reason: string; at: IsoTime } | null;
-    /** The same film was taken off or sent back before, perhaps under another title. */
+    /** Staff took this very film off this video before another one was approved for it. Null: no, or `takenOffBefore` says it. */
+    sameFilmTakenOffAt: IsoTime | null;
+    /** The same film was taken off or sent back before in ANOTHER video, perhaps under another title. */
     isKnownFilm: boolean;
     /** The same film shows a person who may not be shown. It can only be sent back: "approve" answers 409 `film_closed`. */
     isClosedFilm: boolean;

@@ -39,7 +39,11 @@ final class ReviewPage
     public function props(Request $request, User $staff): array
     {
         $page = ListQuery::from($request)->defaultSort('submitted_at')->cursor(HealthVideo::query()->with('topic')->where('status', 'in_review')
-            ->withExists(['reviews as was_sent_back' => fn ($query) => $query->where('decision', HealthVideoReview::SENT_BACK)]));
+            ->withExists([
+                'reviews as was_sent_back' => fn ($query) => $query->where('decision', HealthVideoReview::SENT_BACK),
+                // The video itself forgets it with the next approval.
+                'statements as was_taken_off' => fn ($query) => $query->whereNotNull('taken_off_at'),
+            ]));
         $asked = $request->query('video');
         $open = is_string($asked) ? $this->waiting($staff, $asked) : null;
         $doctors = $this->publishers->doctors([...$page->data, ...($open === null ? [] : [$open])]);
@@ -53,7 +57,7 @@ final class ReviewPage
                 'language' => $video->language,
                 'seconds' => (int) $video->duration_seconds,
                 'submittedAt' => $video->submitted_at?->toIso8601ZuluString(),
-                'isAgain' => $video->getAttribute('was_sent_back') === true || self::wasTakenOff($video),
+                'isAgain' => $video->getAttribute('was_sent_back') === true || $video->getAttribute('was_taken_off') === true || self::wasTakenOff($video),
             ])->toArray(),
             'open' => $open === null ? null : $this->open($open, $staff, $doctors),
         ];
@@ -103,11 +107,13 @@ final class ReviewPage
                 'reason' => (string) $video->unpublish_reason,
                 'at' => $video->unpublished_at?->toIso8601ZuluString(),
             ] : null,
-            // In other videos. What was done to this very one stands in `takenOffBefore` and in the rounds.
+            // The same film came back after another one was approved: `takenOffBefore` has forgotten it.
+            'sameFilmTakenOffAt' => KnownFilm::takenOffHere($video, isLastShown: self::wasTakenOff($video))?->toIso8601ZuluString(),
+            // In other videos.
             'isKnownFilm' => $stopped !== [],
             'isClosedFilm' => in_array('person_shown', array_column($stopped, 'what'), true),
             'stillLive' => array_map(LibraryPages::other(...), KnownFilm::stillLive($video)),
-            'rounds' => LibraryPages::rounds($rounds, $names),
+            'rounds' => LibraryPages::rounds($rounds, $names, KnownFilm::roundsOfFilm($video)),
             'checks' => array_map(fn (string $key): array => ['key' => $key, 'text' => Words::get("videos_common.check.{$key}")], ReviewChecks::KEYS),
             'answer' => $isSelf ? null : VideoSide::Company->to($video->id, 'review'),
             'page' => VideoSide::Company->to($video->id),
@@ -115,7 +121,7 @@ final class ReviewPage
     }
 
     /** By staff or by the server: what the doctor alone took off is no warning. */
-    private static function wasTakenOff(HealthVideo $video): bool
+    public static function wasTakenOff(HealthVideo $video): bool
     {
         return $video->unpublished_at !== null && $video->unpublished_by !== $video->uploaded_by;
     }

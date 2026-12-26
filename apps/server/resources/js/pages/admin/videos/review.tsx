@@ -35,6 +35,7 @@ import type {
 import {
     ReasonQuestion,
     Rounds,
+    SameFilmHere,
     StillLive,
     fullName,
     useSaidAfterMark,
@@ -261,6 +262,7 @@ function OpenVideo({
                         </p>
                     </Alert>
                 )}
+                <SameFilmHere at={video.sameFilmTakenOffAt} />
                 {video.isClosedFilm ? (
                     <Alert
                         tone="danger"
