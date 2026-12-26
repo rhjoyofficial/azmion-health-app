@@ -4,9 +4,6 @@
 // as the X-XSRF-TOKEN header. Nothing is cached, nothing is retried, no URL is built here (each
 // URL arrives as a page prop).
 import { searchHeaders } from '@/kit/data/list-search';
-
-import { noteAnswer } from '@/lib/forget-history';
-
 import { noteAnswer } from '@/lib/forget-history';
 
 export type JsonFailure = {
