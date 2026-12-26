@@ -118,7 +118,8 @@ function filmCutterBrightness(HealthVideo $video): float
 /*
  * What a phone says about the light of its film (the screen, the brightest point, the room, Dolby Vision) helps to bring the colours to
  * normal and then ends: ffmpeg would write it into our versions too, and FilmBoxes takes nothing it does not know.
- * The numbers are what this cutter made before it took the light out. Taken out too early, a film of 4,000 nits comes out too bright.
+ * The numbers are what the cutter of a2fbe6e6 made, before it took the light out, its cover read with the right colours. PHP reads a cover
+ * up to 0.9 brighter than ffmpeg, which measured them. Taken out too early, a film of 4,000 nits comes out 2.5 too bright.
  */
 it('takes a film that says how bright it is, and its picture is as bright as before', function (string $name, float $brightness): void {
     $video = filmCutterRun($name);
@@ -126,14 +127,14 @@ it('takes a film that says how bright it is, and its picture is as bright as bef
         ->and(array_keys(filmCutterVersions($video)))->toEqualCanonicalizing(['standard', 'low_data'])
         ->and(filmCutterBrightness($video))->toEqualWithDelta($brightness, 1.0);
 })->with([
-    'HLG, says nothing' => ['hlg.mp4', 127.3],
-    'PQ, says nothing' => ['pq.mp4', 129.5],
-    'the screen' => ['light-mdcv.mp4', 127.0],
-    'the brightest point' => ['light-clli.mp4', 127.0],
-    'the light of the room' => ['light-amve.mp4', 127.3],
-    'Dolby Vision, as a new iPhone' => ['light-dolby.mp4', 127.3],
-    'all of it' => ['light-all.mp4', 127.0],
-    'HDR10, said inside the pictures only' => ['light-inside.mp4', 127.0],
+    'HLG, says nothing' => ['hlg.mp4', 125.5],
+    'PQ, says nothing' => ['pq.mp4', 126.5],
+    'the screen' => ['light-mdcv.mp4', 125.0],
+    'the brightest point' => ['light-clli.mp4', 125.0],
+    'the light of the room' => ['light-amve.mp4', 125.5],
+    'Dolby Vision, as a new iPhone' => ['light-dolby.mp4', 125.5],
+    'all of it' => ['light-all.mp4', 125.0],
+    'HDR10, said inside the pictures only' => ['light-inside.mp4', 125.0],
     'a film of ordinary colours' => ['light-ordinary.mp4', 155.1],
 ]);
 
