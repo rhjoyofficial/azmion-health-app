@@ -415,6 +415,20 @@ it('says once that a video was taken off and sent again as it was', function ():
         ->and([knownFilmPage($video)['takenOff'], knownFilmPage($video)['sameFilmTakenOffAt']])->toBe([null, $at]);
 });
 
+it('says once that the maker of a company video took it off, as when somebody else did', function (string $who): void {
+    $maker = VideoFixtures::onAdmin('CE');
+    $video = VideoFixtures::company(over: ['source_file_id' => null, 'duration_seconds' => null, 'uploaded_by' => $maker->id]);
+    FilmFixtures::wholeWay(FilmFixtures::whole($video, KNOWN_FILM));
+    if ($who === 'somebody else') {
+        VideoFixtures::onAdmin('ML');
+    }
+    knownFilmStep("/admin/videos/{$video->id}/unpublish", ['reason' => 'Not up to date', 'person_shown' => false]);
+    expect($video->refresh()->unpublished_by === $maker->id)->toBe($who === 'the maker');
+
+    $page = knownFilmPage($video);
+    expect([$page['takenOff']['at'], $page['sameFilmTakenOffAt']])->toBe([$video->unpublished_at->toIso8601ZuluString(), null]);
+})->with(['the maker', 'somebody else']);
+
 it('says it beside the line about another film that was taken off later', function (): void {
     $video = knownFilmTakenOffAndReplaced();
     knownFilmStep("/admin/videos/{$video->id}/unpublish", ['reason' => 'This one too', 'person_shown' => false]);
