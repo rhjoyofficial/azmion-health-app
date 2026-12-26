@@ -3,6 +3,7 @@
 use App\Core\Health\Checks\CacheCheck;
 use App\Core\Health\Checks\CallServerCheck;
 use App\Core\Health\Checks\DatabaseCheck;
+use App\Core\Health\Checks\DatabaseLogCheck;
 use App\Core\Health\Checks\MailCheck;
 use App\Core\Health\Checks\QueueCheck;
 use App\Core\Health\Checks\RealtimeCheck;
@@ -14,6 +15,7 @@ return [
     // Checks run by GET /health and GET /api/v1/health (NFR-05), in this order.
     'checks' => [
         DatabaseCheck::class,
+        DatabaseLogCheck::class,
         CacheCheck::class,
         QueueCheck::class,
         StorageCheck::class,
