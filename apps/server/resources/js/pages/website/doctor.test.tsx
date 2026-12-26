@@ -169,10 +169,11 @@ describe('the fees', () => {
     });
 });
 
+// The same words for everybody: a page of the website never asks who is reading.
 it('books at the address of the server, and leads back to the list', () => {
     show();
 
-    const book = main().getAllByRole('link', { name: 'Sign in to book' });
+    const book = main().getAllByRole('link', { name: 'Book a consult' });
     expect(book.length).toBeGreaterThan(0);
     for (const link of book) {
         expect(link).toHaveAttribute('href', '/app');

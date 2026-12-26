@@ -187,7 +187,7 @@ describe('the strip (G1)', () => {
 
 describe('the profile', () => {
     const book = () =>
-        seen(screen.getAllByRole('link', { name: 'Sign in to book' }));
+        seen(screen.getAllByRole('link', { name: 'Book a consult' }));
 
     it('at 1440 px: one book button, in the card right of the doctor', async () => {
         await page.viewport(1440, 900);

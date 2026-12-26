@@ -64,7 +64,7 @@ const GLOSSARY: [key: string, english: string, bangla: string][] = [
         'The doctor list is being prepared',
         'ডাক্তারদের তালিকা তৈরি হচ্ছে',
     ],
-    ['site.doctors.sign_in_to_book', 'Sign in to book', 'বুক করতে সাইন ইন করুন'],
+    ['site.doctors.book', 'Book a consult', 'পরামর্শ বুক করুন'],
     ['nav.patient.videos', 'Health videos', 'স্বাস্থ্য ভিডিও'],
     ['site.home.get_app', 'Get the app', 'অ্যাপ নামান'],
     ['site.home.coming_soon', 'Coming soon', 'শিগগির আসছে'],
