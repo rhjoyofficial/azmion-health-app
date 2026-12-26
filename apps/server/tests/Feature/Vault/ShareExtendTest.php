@@ -189,5 +189,8 @@ it('keeps the old ids of a share of somebody else unknown, and says "ended" when
 it('makes no share longer with a doctor who may not be chosen any more', function (): void {
     DB::table('doctors')->where('id', $this->doctorId)->update(['status' => 'suspended', 'is_bookable' => false]);
 
-    setExtend($this->grant, ['hours' => 72])->assertStatus(422)->assertJsonPath('code', 'doctor_not_found');
+    // There is nothing to search on that page: the words say what stays (walk of 26 Dec, L5).
+    setExtend($this->grant, ['hours' => 72])->assertStatus(422)->assertJsonPath('code', 'doctor_not_found')
+        ->assertJsonPath('errors.form.0', __('vault_errors.doctor_not_found_reason.extend', [], 'en'));
+    expect(__('vault_errors.doctor_not_found_reason.extend', [], 'en'))->not->toContain('Search')->toContain('stays');
 });
