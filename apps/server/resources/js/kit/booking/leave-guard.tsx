@@ -19,7 +19,14 @@ import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { useI18n } from '@/kit/i18n/i18n';
 import { holdBackButton } from '@/lib/back-button';
 
-export type Unsaved = { words: boolean; recording: boolean };
+export type Unsaved = {
+    words: boolean;
+    recording: boolean;
+    /** Not something to save: a payment that is on its way, and nobody can take it back. */
+    payment: boolean;
+};
+
+const NOTHING: Unsaved = { words: false, recording: false, payment: false };
 
 const Guard = createContext<{
     unsaved: Unsaved;
@@ -31,10 +38,10 @@ const Guard = createContext<{
     /** Asks before it goes. */
     askToLeave: (go: () => void) => void;
 }>({
-    unsaved: { words: false, recording: false },
+    unsaved: NOTHING,
     note: () => {},
     leaveNow: (go) => go(),
-    unsavedNow: () => ({ words: false, recording: false }),
+    unsavedNow: () => NOTHING,
     askToLeave: (go) => go(),
 });
 
@@ -100,15 +107,12 @@ export function useUnsaved(what: keyof Unsaved, is: boolean): void {
 
 export function LeaveGuard({ children }: { children: ReactNode }) {
     const { t } = useI18n();
-    const [unsaved, setUnsaved] = useState<Unsaved>({
-        words: false,
-        recording: false,
-    });
+    const [unsaved, setUnsaved] = useState<Unsaved>(NOTHING);
     /** Where the person wants to go; null = nobody asked. */
     const [wish, setWish] = useState<{ go: () => void } | null>(null);
     const isFree = useRef(false);
     const latest = useRef(unsaved);
-    const isUnsaved = unsaved.words || unsaved.recording;
+    const isUnsaved = unsaved.words || unsaved.recording || unsaved.payment;
 
     // The same functions for as long as the page lives: useUnsaved() would start again with every new one.
     const note = useCallback((what: keyof Unsaved, is: boolean) => {
@@ -202,13 +206,18 @@ export function LeaveGuard({ children }: { children: ReactNode }) {
                 open={wish !== null && isUnsaved}
                 onOpenChange={() => setWish(null)}
                 title={t('booking_steps.leave.title')}
-                description={t(
+                description={[
+                    unsaved.payment ? t('booking_steps.leave.payment') : null,
                     unsaved.words && unsaved.recording
-                        ? 'booking_steps.leave.both'
+                        ? t('booking_steps.leave.both')
                         : unsaved.recording
-                          ? 'booking_steps.leave.recording'
-                          : 'booking_steps.leave.words',
-                )}
+                          ? t('booking_steps.leave.recording')
+                          : unsaved.words
+                            ? t('booking_steps.leave.words')
+                            : null,
+                ]
+                    .filter((line) => line !== null)
+                    .join(' ')}
                 cancelLabel={t('booking_steps.leave.stay')}
                 cancelFirst
                 confirmLabel={t('booking_steps.leave.go')}

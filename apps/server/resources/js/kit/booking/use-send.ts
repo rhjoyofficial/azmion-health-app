@@ -22,14 +22,19 @@ import type { Unsaved } from './leave-guard';
 export type SendOptions = {
     /** What is safe once this has arrived. */
     saves?: keyof Unsaved;
-    /** Another write follows at once: when a page waits for a question, that one brings it. */
-    goesOn?: () => boolean;
+    /** Only these parts of the page are asked for (a GET). */
+    only?: string[];
     /** The person has decided to leave (pay, let the time go): whatever page comes is shown. */
     leaves?: boolean;
     /** Another visit of the page took its place: nobody knows an answer, and none will come. */
     onInterrupted?: () => void;
-    onDone?: (page: Page) => void;
-    onRefused?: () => void;
+    /**
+     * `isElsewhere`: the answer is another page. True = another write of the same press follows at once: when that page waits for a
+     * question, the next answer brings it.
+     */
+    onDone?: (page: Page, isElsewhere: boolean) => boolean | void;
+    /** `refused`: the server read it and said no. `turned_away`: it was not read (too many at once, the page is too old). */
+    onRefused?: (why: Lost | 'refused' | 'turned_away') => boolean | void;
 };
 
 /** No answer came, or the server failed. */
@@ -89,7 +94,7 @@ export function useSend(): Send {
             data,
             {
                 saves,
-                goesOn,
+                only,
                 leaves = false,
                 onDone,
                 onRefused,
@@ -113,13 +118,14 @@ export function useSend(): Send {
             const failed = (how: Lost) => {
                 isAnswered = true;
                 setLost(how);
-                onRefused?.();
+                onRefused?.(how);
             };
             const succeeded = (page: Page) => {
                 isAnswered = true;
                 // Before the next write of the same press.
                 done();
-                onDone?.(page);
+
+                return onDone?.(page, page.component !== component) === true;
             };
             const refused = (found: Errors) => {
                 isAnswered = true;
@@ -131,7 +137,8 @@ export function useSend(): Send {
                         ]),
                     ),
                 );
-                onRefused?.();
+
+                return onRefused?.('refused') === true;
             };
             /** The page of this answer, when it would take away something that is nowhere else. */
             const takingAway = (response: HttpResponse): Page | null => {
@@ -161,20 +168,16 @@ export function useSend(): Send {
                 const page = takingAway(response);
 
                 if (page !== null) {
-                    const isLast = goesOn?.() !== true;
-
                     isAnswered = true;
                     stop();
 
-                    if (isRefusal(page)) {
-                        refused(page.props.errors as Errors);
-                    } else {
-                        succeeded(page);
-                    }
+                    const goesOn = isRefusal(page)
+                        ? refused(page.props.errors as Errors)
+                        : succeeded(page);
 
-                    if (isLast) {
+                    if (!goesOn) {
                         askToLeave(() =>
-                            router.visit(window.location.pathname),
+                            router.visit(window.location.pathname, nextPage()),
                         );
                     }
                 }
@@ -189,15 +192,20 @@ export function useSend(): Send {
                         {
                             method,
                             data,
+                            ...(only === undefined ? {} : { only }),
                             preserveState: true,
                             onCancelToken: (token) => {
                                 stop = () => token.cancel();
                             },
-                            onSuccess: succeeded,
-                            onError: refused,
+                            onSuccess: (page) => {
+                                succeeded(page);
+                            },
+                            onError: (found) => {
+                                refused(found);
+                            },
                             onHttpException: () => {
                                 isAnswered = true;
-                                onRefused?.();
+                                onRefused?.('turned_away');
                             },
                             onNetworkError: () => {
                                 failed('line');
