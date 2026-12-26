@@ -17,7 +17,11 @@ import { ConsentSection } from '@/kit/booking/consent-section';
 import { HelpInWindow } from '@/kit/booking/help-now';
 import { HoldClock, useHeldSeconds } from '@/kit/booking/hold-clock';
 import { IntakeSection } from '@/kit/booking/intake-section';
-import type { IntakeHandle, Waiting } from '@/kit/booking/intake-section';
+import type {
+    IntakeHandle,
+    SaveOptions,
+    Waiting,
+} from '@/kit/booking/intake-section';
 import { LeaveGuard, useLeaveGuard } from '@/kit/booking/leave-guard';
 import type { Unsaved } from '@/kit/booking/leave-guard';
 import { LostLine } from '@/kit/booking/lost-line';
@@ -63,7 +67,7 @@ function Steps(props: BookingStepsPage) {
     const hasRunOut = useHeldSeconds(props.payBy, props.serverNow) === 0;
     const desk = usePayDesk(props.pay, hasRunOut);
     const isPaying = desk.phase === 'paying';
-    // "Nothing was paid, so this time is free again" is said only when that is known.
+    // Not while a payment is out, nor while nobody knows what became of one: then there is only to wait, or to look.
     const isOver = hasRunOut && !isPaying && desk.doubt === null;
 
     /** Leaves the page only when the typed words are safe, or when the person says so. */
@@ -89,6 +93,7 @@ function Steps(props: BookingStepsPage) {
         >
             <Head title={t('booking_steps.document_title')} />
             <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-6">
+                {desk.doubt === 'left' ? <LeftWhilePaying desk={desk} /> : null}
                 <Held booking={props.booking} isOver={isOver}>
                     <HoldClock
                         payBy={props.payBy}
@@ -155,8 +160,10 @@ function Steps(props: BookingStepsPage) {
                                 });
                             }}
                         />
-                        {/* Its question says that nothing was paid. */}
-                        {isPaying || desk.doubt !== null ? null : (
+                        {/* Not while there is something to look at first. */}
+                        {isPaying ||
+                        desk.doubt !== null ||
+                        desk.ended === 'changed' ? null : (
                             <LetGo cancel={props.cancel} />
                         )}
                     </>
@@ -214,7 +221,7 @@ function Held({
     );
 }
 
-type SaveWords = (waiting: Waiting, options?: { isQuiet?: boolean }) => void;
+type SaveWords = (waiting: Waiting, options?: SaveOptions) => void;
 
 function TimeIsOver({
     timesUrl,
@@ -368,21 +375,19 @@ function PayCard({
 }) {
     const { t } = useI18n();
     const { unsaved } = useLeaveGuard();
-    /** The person looked after a failure, and this page came again: it still waits for the payment. */
-    const [notPaid, setNotPaid] = useState(false);
     /** The button that was pressed while a recording is not sent. The question about it is open. */
     const [asksAbout, setAsksAbout] = useState<
         Parameters<PayDesk['press']>[0] | null
     >(null);
-    const { look, looking } = useLook();
     const busy = desk.phase !== 'idle';
+    const isShut = hasRunOut || desk.ended === 'changed';
 
     const words = (isQuiet: boolean): PayStep => ({
         fails: 'words',
         run: ({ next, failed, dropped }) =>
             saveFirst(
                 { next, failed: isQuiet ? () => next(false) : failed, dropped },
-                { isQuiet },
+                { isQuiet, isAnswered: true },
             ),
     });
     const recording: PayStep = {
@@ -395,7 +400,7 @@ function PayCard({
     const lastWords = desk.knowsWords ? [] : [words(false)];
 
     const press = (how: Parameters<PayDesk['press']>[0]) => {
-        setNotPaid(false);
+        desk.clear();
 
         if (consent.state === 'due') {
             toConsent();
@@ -421,7 +426,6 @@ function PayCard({
                 <MoneyText taka={booking.feeTaka} className="text-h2" />
             </p>
             <Rules rules={rules} />
-            <OtherErrors errors={desk.errors} fields={[]} />
             <LimitLine sending={busy} />
             {pay.url === null ? (
                 <p className="text-body text-text-primary">
@@ -435,7 +439,7 @@ function PayCard({
                     <div className="flex flex-wrap gap-3">
                         <Button
                             loading={busy}
-                            disabled={hasRunOut}
+                            disabled={isShut}
                             className={wrapButton}
                             onClick={() => press('paid')}
                         >
@@ -443,7 +447,7 @@ function PayCard({
                         </Button>
                         <Button
                             variant="secondary"
-                            disabled={busy || hasRunOut}
+                            disabled={busy || isShut}
                             className={wrapButton}
                             onClick={() => press('failed')}
                         >
@@ -454,35 +458,14 @@ function PayCard({
             ) : (
                 <Button
                     loading={busy}
-                    disabled={hasRunOut}
+                    disabled={isShut}
                     className={`${wrapButton} self-start`}
                     onClick={() => press('go')}
                 >
                     {t('booking_steps.pay.go')}
                 </Button>
             )}
-            <PayNews desk={desk} unsaved={unsaved}>
-                <Button
-                    variant="secondary"
-                    loading={looking}
-                    className={wrapButton}
-                    onClick={() =>
-                        look(() => {
-                            desk.settle();
-                            setNotPaid(true);
-                        })
-                    }
-                >
-                    {t('booking_steps.failed.look')}
-                </Button>
-            </PayNews>
-            {notPaid && !busy && desk.doubt === null ? (
-                <Alert
-                    tone="info"
-                    announce
-                    title={t('booking_steps.failed.not_paid')}
-                />
-            ) : null}
+            <PayNews desk={desk} unsaved={unsaved} />
             <ConfirmDialog
                 open={asksAbout !== null}
                 onOpenChange={() => setAsksAbout(null)}
@@ -505,25 +488,23 @@ function PayCard({
 }
 
 /** What happens to the press on "Pay", beside its button. Below it, so that a double press does not fall on "Stop". */
-function PayNews({
-    desk,
-    unsaved,
-    children,
-}: {
-    desk: PayDesk;
-    unsaved: Unsaved;
-    /** The way to find out whether it is paid. */
-    children: ReactNode;
-}) {
+function PayNews({ desk, unsaved }: { desk: PayDesk; unsaved: Unsaved }) {
     const { t } = useI18n();
-    const { phase, ended, doubt } = desk;
-    // After a payment that nobody knows about, no sentence says that nothing was paid.
+    const { phase, ended, doubt, errors } = desk;
     // Said only for as long as it is so.
     const isTrue =
-        ended === 'words'
-            ? unsaved.words
-            : doubt === null && (ended !== 'recording' || unsaved.recording);
-    const told = phase !== 'idle' ? phase : isTrue ? ended : null;
+        (ended !== 'words' || unsaved.words) &&
+        (ended !== 'recording' || unsaved.recording);
+    const told =
+        phase !== 'idle'
+            ? phase
+            : ended !== null
+              ? isTrue
+                  ? ended
+                  : null
+              : Object.keys(errors).length > 0
+                ? 'refused'
+                : null;
     const news = useFocusOnNews(told);
 
     return (
@@ -547,11 +528,40 @@ function PayNews({
                         {t('booking_steps.pay.stop')}
                     </Button>
                 ) : null}
-                {told === 'stopped' ? (
+                {told === 'refused' ? (
+                    <OtherErrors errors={errors} fields={[]} />
+                ) : null}
+                {told === 'stopped' || told === 'by_page' ? (
                     <Alert
                         tone="info"
                         announce
-                        title={t('booking_steps.pay.stopped')}
+                        title={t(
+                            told === 'stopped'
+                                ? 'booking_steps.pay.stopped'
+                                : 'booking_steps.pay.stopped_by_page',
+                        )}
+                    />
+                ) : null}
+                {told === 'changed' ? (
+                    <Alert
+                        tone="warning"
+                        announce
+                        title={t('booking_steps.pay.changed')}
+                    >
+                        <div className="flex flex-col items-start gap-3">
+                            <p>{t('booking_steps.pay.changed_body')}</p>
+                            <LookButton
+                                desk={desk}
+                                label={t('booking_steps.failed.look_let_go')}
+                            />
+                        </div>
+                    </Alert>
+                ) : null}
+                {told === 'not_paid' ? (
+                    <Alert
+                        tone="info"
+                        announce
+                        title={t('booking_steps.failed.not_paid')}
                     />
                 ) : null}
                 {told === 'words' ? (
@@ -571,12 +581,48 @@ function PayNews({
                     />
                 ) : null}
             </div>
-            {phase === 'idle' ? (
+            {phase === 'idle' && doubt !== 'left' ? (
                 <LostLine lost={doubt} what="payment">
-                    {children}
+                    <LookButton
+                        desk={desk}
+                        label={t('booking_steps.failed.look')}
+                    />
                 </LostLine>
             ) : null}
         </>
+    );
+}
+
+/** The way to find out what became of a payment: when it is paid or over, another page comes. */
+function LookButton({ desk, label }: { desk: PayDesk; label: string }) {
+    const { look, looking } = useLook();
+
+    return (
+        <Button
+            variant="secondary"
+            loading={looking}
+            className={wrapButton}
+            onClick={() => look(desk.settle)}
+        >
+            {label}
+        </Button>
+    );
+}
+
+/** The booking was opened again in the window that sent a payment and never saw its answer. At the top: whoever comes back reads it. */
+function LeftWhilePaying({ desk }: { desk: PayDesk }) {
+    const { t } = useI18n();
+
+    return (
+        <Alert tone="warning" title={t('booking_steps.pay.left')}>
+            <div className="flex flex-col items-start gap-3">
+                <p>{t('booking_steps.pay.left_body')}</p>
+                <LookButton
+                    desk={desk}
+                    label={t('booking_steps.failed.look')}
+                />
+            </div>
+        </Alert>
     );
 }
 
