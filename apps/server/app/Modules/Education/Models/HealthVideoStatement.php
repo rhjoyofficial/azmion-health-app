@@ -12,7 +12,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * The three promises of whoever uploaded a film (plan-WP-23 decision 16): one row for each video, film and wording.
- * APPEND-ONLY: the database refuses UPDATE, DELETE and TRUNCATE; a sample video's rows go at sample:reset.
+ * APPEND-ONLY: the database refuses UPDATE, DELETE and TRUNCATE; a sample video's rows go at sample:reset. Only taken_off_at is
+ * written later, once and for good: staff took this film off (Actions\Staff\UnpublishVideo).
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
  *
  * @property string $id
@@ -21,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $source_file_id
  * @property string $wording_version
  * @property CarbonImmutable $accepted_at
+ * @property CarbonImmutable|null $taken_off_at
  * @property CarbonImmutable $created_at
  */
 final class HealthVideoStatement extends Model
@@ -39,6 +41,7 @@ final class HealthVideoStatement extends Model
     {
         return [
             'accepted_at' => 'immutable_datetime',
+            'taken_off_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
         ];
     }

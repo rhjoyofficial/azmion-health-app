@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\DB;
  *   version of the page the reviewer saw, the film and what was ticked.
  * - Both are proof: never changed, never deleted, and the video they point at stays as well (RESTRICT). One door: a sample
  *   video, while sample:reset holds it open (dorodi.sample_reset, set by SampleRunner only).
+ *   taken_off_at is the one thing that may be written later, once: staff took this film off. The video forgets that when it is
+ *   approved with another film; the row of the film never does, so the same film is known when it is sent again.
  * - health_videos_answer_has_row: a video leaves `in_review` with an answer only when that answer stands in the reviews, with the
  *   same film, person and time. Without it "sent back" could be lost, and the short way to `published` would be open again.
  *   Asked at the end of the transaction, so the row and the move may come in either order.
@@ -31,6 +33,7 @@ return new class extends Migration
                 source_file_id uuid NOT NULL,
                 wording_version text NOT NULL,
                 accepted_at timestamptz(6) NOT NULL,
+                taken_off_at timestamptz(6) NULL,
                 created_at timestamptz(6) NOT NULL DEFAULT now(),
                 -- Also serves the video_id foreign key.
                 CONSTRAINT health_video_statements_video_film_wording_unique UNIQUE (video_id, source_file_id, wording_version),
@@ -76,6 +79,12 @@ return new class extends Migration
                 IF TG_OP = 'DELETE' AND coalesce(current_setting('dorodi.sample_reset', true), '') = 'on'
                    AND EXISTS (SELECT 1 FROM health_videos v WHERE v.id = OLD.video_id AND v.is_sample) THEN
                     RETURN OLD;
+                END IF;
+                IF TG_OP = 'UPDATE' AND TG_TABLE_NAME = 'health_video_statements' THEN
+                    IF OLD.taken_off_at IS NULL AND NEW.taken_off_at IS NOT NULL
+                       AND to_jsonb(NEW) - 'taken_off_at' = to_jsonb(OLD) - 'taken_off_at' THEN
+                        RETURN NEW;
+                    END IF;
                 END IF;
                 RAISE EXCEPTION 'append-only table %: % refused', TG_TABLE_NAME, TG_OP
                     USING ERRCODE = 'restrict_violation';
