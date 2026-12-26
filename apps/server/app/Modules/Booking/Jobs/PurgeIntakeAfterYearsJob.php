@@ -8,7 +8,6 @@ use App\Core\Files\FileStore;
 use App\Core\Files\Models\StoredFile;
 use App\Core\Queues\QueueName;
 use App\Core\Time\Clock;
-use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\LegalHolds;
 use App\Modules\Booking\DataRights\HealthRecordYears;
 use App\Modules\Booking\Models\Booking;
@@ -68,7 +67,7 @@ final class PurgeIntakeAfterYearsJob implements ShouldQueue
     private function purge(string $class, HealthRecordYears $years, Closure $remove): int
     {
         $gone = 0;
-        $due = Booking::query()->select('bookings.id')->whereIn('person_id', $years->over(Person::query())->select('persons.id'));
+        $due = Booking::query()->select('bookings.id')->whereIn('person_id', $years->over(DB::table('persons'))->select('persons.id'));
         $class::query()->whereIn('booking_id', $due)->chunkById(self::AT_ONCE, function (Collection $rows) use ($remove, &$gone): void {
             foreach ($rows as $row) {
                 try {
@@ -89,7 +88,7 @@ final class PurgeIntakeAfterYearsJob implements ShouldQueue
         $personId = (string) Booking::query()->whereKey($found->booking_id)->value('person_id');
         // The meeting point with a new booking and with a hold: both write or lock this row.
         DB::update('UPDATE persons SET updated_at = updated_at WHERE id = ?', [$personId]);
-        if ($holds->blocks($personId) || $years->over(Person::query()->whereKey($personId))->doesntExist()) {
+        if ($holds->blocks($personId) || $years->over(DB::table('persons')->where('id', $personId))->doesntExist()) {
             return 0;
         }
         $row = $found::query()->whereKey($found->id)->lockForUpdate()->first();

@@ -7,10 +7,8 @@ namespace App\Modules\Booking\DataRights;
 use App\Core\DataRights\PersonDataMap;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
-use App\Modules\Accounts\Models\Person;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Query\Builder as Rows;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -38,7 +36,7 @@ final class HealthRecordYears
     /** The moment the years of this person end; null when there is nothing in the record. */
     public function endFor(string $personId): ?CarbonImmutable
     {
-        $newest = Person::query()->whereKey($personId)->toBase();
+        $newest = DB::table('persons')->where('id', $personId);
         foreach ($this->entries() as $index => [$table, $column, $moment]) {
             $newest->selectSub(self::of($table, $column)->selectRaw("max({$moment})"), "entry_{$index}");
         }
@@ -50,8 +48,7 @@ final class HealthRecordYears
     /**
      * The people whose years are over now.
      *
-     * @param  Builder<Person>  $people
-     * @return Builder<Person>
+     * @param  Builder  $people  rows of `persons`
      */
     public function over(Builder $people): Builder
     {
@@ -64,7 +61,7 @@ final class HealthRecordYears
     }
 
     /** The rows of this table that belong to the person of the outer question: by the person, else by the login. */
-    private static function of(string $table, string $column): Rows
+    private static function of(string $table, string $column): Builder
     {
         return DB::table($table)->whereColumn("{$table}.{$column}", str_ends_with($column, 'user_id') ? 'persons.user_id' : 'persons.id');
     }
