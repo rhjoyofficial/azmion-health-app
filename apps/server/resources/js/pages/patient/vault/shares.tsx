@@ -20,6 +20,7 @@ import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import { VaultFrame } from '@/kit/vault/vault-frame';
 import { useNextPage } from '@/lib/next-page';
+import { useServerClock } from '@/lib/server-clock';
 import type {
     EndedShareRow,
     LiveSharePaper,
@@ -65,12 +66,14 @@ function ExtendForm({
     paper,
     endsAt,
     shareWindow,
+    clock,
     onDone,
     onRefused,
 }: {
     paper: LiveSharePaper;
     endsAt: string;
     shareWindow: ShareWindow;
+    clock: () => Date;
     onDone: () => void;
     onRefused: () => void;
 }) {
@@ -83,7 +86,7 @@ function ExtendForm({
     const [busy, setBusy] = useState(false);
     const [after] = useState(() => new Date(endsAt));
     const [possible] = useState(() => {
-        const { hours, days } = endChoices(shareWindow, after);
+        const { hours, days } = endChoices(shareWindow, after, clock());
 
         return hours.length > 0 || days !== null;
     });
@@ -95,7 +98,7 @@ function ExtendForm({
             onSubmit={(event) => {
                 event.preventDefault();
 
-                const chosen = endOf(end);
+                const chosen = endOf(end, clock());
                 setError(problemOf(end));
 
                 if (busy || chosen === null) {
@@ -129,6 +132,7 @@ function ExtendForm({
                 <>
                     <ShareEndField
                         shareWindow={shareWindow}
+                        clock={clock}
                         after={after}
                         value={end}
                         onChange={(next) => {
@@ -297,6 +301,7 @@ export default function VaultShares(props: VaultSharesPageProps) {
         endsAt: string;
     } | null>(null);
     const { live, ended } = props;
+    const clock = useServerClock(props.now);
 
     const stop = (url: string) => {
         setDone(null);
@@ -402,6 +407,7 @@ export default function VaultShares(props: VaultSharesPageProps) {
                         paper={extending.paper}
                         endsAt={extending.endsAt}
                         shareWindow={props.shareWindow}
+                        clock={clock}
                         onDone={() => {
                             setExtending(null);
                             setDone('extended');

@@ -6,6 +6,7 @@ namespace App\Modules\Vault\Http\Controllers\Web;
 
 use App\Core\Http\ListQuery;
 use App\Core\Settings\SettingsService;
+use App\Core\Time\Clock;
 use App\Core\Ui\Words;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Vault\Actions\Shares\ExtendShare;
@@ -38,7 +39,7 @@ final class SharesController
 {
     private const int DOCTORS_SHOWN = 20;
 
-    public function __construct(private readonly ShareGuard $guard) {}
+    public function __construct(private readonly ShareGuard $guard, private readonly Clock $clock) {}
 
     public function index(Request $request, ListShares $shares, SettingsService $settings): Response
     {
@@ -53,6 +54,7 @@ final class SharesController
             'live' => ShareResource::liveRows($person->id, $live, $titles),
             'ended' => ShareResource::endedRows($ended, $titles),
             'shareWindow' => ShareEnd::offered($settings),
+            'now' => $this->clock->now()->toIso8601String(),
             'newUrl' => self::url($person->id).'/new',
             'backUrl' => "/app/people/{$person->id}/vault",
         ]);
@@ -77,6 +79,7 @@ final class SharesController
             'items' => $papers->through(ShareResource::paper(...)),
             'maxItems' => $settings->int('vault.share_max_items'),
             'shareWindow' => ShareEnd::offered($settings),
+            'now' => $this->clock->now()->toIso8601String(),
             'searchUrl' => self::url($person->id).'/doctors',
             'shareUrl' => self::url($person->id),
             'backUrl' => self::url($person->id),

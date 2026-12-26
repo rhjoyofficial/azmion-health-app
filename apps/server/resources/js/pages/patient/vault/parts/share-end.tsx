@@ -1,6 +1,7 @@
 // How long a share lasts (plan-WP-18 decisions 39, 41 and 48): one of the lengths of the settings, or
 // a day of the person's own, which ends at 11:59 pm in Dhaka. The same choice stands in the share
-// form and in "Extend". The end is always said as a date and a time before anything is sent.
+// form and in "Extend". The end is always said as a date and a time before anything is sent. "Now" is
+// always the time of the server (lib/server-clock.ts), never the clock of the device.
 import { useState } from 'react';
 import { todayInDhaka } from '@/kit/forms/calendar';
 import { DateInput } from '@/kit/forms/date-input';
@@ -19,6 +20,10 @@ export function endOfDay(day: string): Date {
     return new Date(`${day}T23:59:00+06:00`);
 }
 
+/** Whether there is an end at all: a length, or a day that can be read. */
+const isChosen = ({ choice, day }: ShareEnd) =>
+    choice !== null && (choice !== OWN_DAY || day !== null);
+
 export type ShareEnd = {
     /** The hours chosen, `day` for a day of their own, or null while nothing is chosen. */
     choice: string | null;
@@ -32,7 +37,7 @@ export const noEnd: ShareEnd = { choice: null, day: null };
 /** The body of the request, and the moment it means; null while no end is chosen. */
 export function endOf(
     end: ShareEnd,
-    now: Date = new Date(),
+    now: Date,
 ): { at: Date; body: { hours: number } | { ends_at: string } } | null {
     if (end.choice === null) {
         return null;
@@ -62,7 +67,7 @@ export function endOf(
 export function endChoices(
     { presetHours, maxHours }: ShareWindow,
     after: Date,
-    now: Date = new Date(),
+    now: Date,
 ) {
     const moved = (moment: Date, hours: number) =>
         new Date(moment.getTime() + hours * HOUR);
@@ -86,12 +91,15 @@ export const shareEndId = ({ choice }: ShareEnd) =>
 
 export function ShareEndField({
     shareWindow,
+    clock,
     after,
     value,
     onChange,
     error,
 }: {
     shareWindow: ShareWindow;
+    /** The time of the server. */
+    clock: () => Date;
     /** The end must be later than this: an hour from now, or the end a share has already. */
     after: Date;
     value: ShareEnd;
@@ -101,8 +109,10 @@ export function ShareEndField({
     const { t } = useI18n();
     const moment = useMoment();
     // The choices stay as they were when the form was opened, not one by one while it is read.
-    const [{ hours, days }] = useState(() => endChoices(shareWindow, after));
-    const chosen = endOf(value);
+    const [{ hours, days }] = useState(() =>
+        endChoices(shareWindow, after, clock()),
+    );
+    const chosen = endOf(value, clock());
 
     return (
         <div
@@ -176,7 +186,7 @@ export function useEndProblem(): (end: ShareEnd) => string | undefined {
     const { t } = useI18n();
 
     return (end) =>
-        endOf(end) !== null
+        isChosen(end)
             ? undefined
             : end.choice === null
               ? t('vault_pages.end.missing')

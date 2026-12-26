@@ -21,6 +21,7 @@ import { FieldError } from '@/kit/forms/form-field';
 import { useI18n } from '@/kit/i18n/i18n';
 import { VaultFrame } from '@/kit/vault/vault-frame';
 import { useNextPage } from '@/lib/next-page';
+import { useServerClock } from '@/lib/server-clock';
 import type {
     ShareableDoctorRow,
     ShareableItemRow,
@@ -65,7 +66,8 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
     /** The end the open question names; null = no question. */
     const [endsAt, setEndsAt] = useState<Date | null>(null);
     const [busy, setBusy] = useState(false);
-    const [hourFromNow] = useState(() => new Date(Date.now() + HOUR));
+    const clock = useServerClock(props.now);
+    const [hourFromNow] = useState(() => new Date(clock().getTime() + HOUR));
 
     // The paper the person came from can stand on a later page of the list: it is shown first then.
     const rows =
@@ -80,7 +82,7 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
     };
 
     const check = () => {
-        const chosenEnd = endOf(end);
+        const chosenEnd = endOf(end, clock());
         setPresses((count) => count + 1);
         setProblems({
             papers:
@@ -249,6 +251,7 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
                 <AccountCard title={t('vault_pages.share.window')}>
                     <ShareEndField
                         shareWindow={props.shareWindow}
+                        clock={clock}
                         after={hourFromNow}
                         value={end}
                         onChange={(next) => {

@@ -255,6 +255,7 @@ const shares: VaultPageComponents['patient/vault/shares'] = {
         },
     ],
     shareWindow,
+    now: '2026-12-24T06:00:00+00:00',
     newUrl: `${vault}/shares/new`,
     backUrl: vault,
 };
@@ -270,6 +271,7 @@ const shareNew: VaultPageComponents['patient/vault/share-new'] = {
     ]),
     maxItems: 20,
     shareWindow,
+    now: '2026-12-24T06:00:00+00:00',
     searchUrl: `${vault}/shares/doctors`,
     shareUrl: `${vault}/shares`,
     backUrl: `${vault}/shares`,

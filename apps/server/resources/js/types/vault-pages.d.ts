@@ -446,6 +446,8 @@ export type VaultSharesPageProps = {
     ended: EndedShareRow[];
     /** Why: the choices of Extend. Who: own side. Basis: D41, D48. */
     shareWindow: ShareWindow;
+    /** Why: the time of the server when it answered: the end of a share counts from it, not from the clock of the device. Who: own side. Basis: D39. */
+    now: string;
     /** Why: opens the share form. Who: own side. Basis: D39. */
     newUrl: string;
     /** Why: back to the list. Who: own side. Basis: D21. */
@@ -499,6 +501,8 @@ export type VaultShareNewPageProps = {
     maxItems: number;
     /** Why: the choices of the end. Who: own side. Basis: D39, D48. */
     shareWindow: ShareWindow;
+    /** Why: the time of the server when it answered: the end of a share counts from it, not from the clock of the device. Who: own side. Basis: D39. */
+    now: string;
     /** Why: GET with 2 to 60 characters of a doctor's name in the header X-Dorodi-Search, never in the address; answers ShareableDoctors. Who: own side. Basis: D40, trap 16. */
     searchUrl: string;
     /** Why: POST { item_ids, doctor_id, hours } or { ..., ends_at }, after the confirm; no PIN. Who: own side. Basis: D39, CR-29. */
