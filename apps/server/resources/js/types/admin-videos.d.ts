@@ -48,7 +48,7 @@ export type StuckFilm = {
 // ---------------------------------------------------------------- component `admin/videos/index`
 
 export type LibraryRow = {
-    /** Null: the doctor has not sent it. The page writes "not sent yet" in its place. So are `topic` and `language`. */
+    /** Null: the doctor has not sent it. The page writes the state in its place, "Not sent by the doctor yet". So are `topic` and `language`. */
     title: string | null;
     href: string;
     state: VideoState;

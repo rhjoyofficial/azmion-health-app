@@ -13,7 +13,7 @@
 // - A moment is ISO 8601 (UTC), a length is whole seconds, a size is bytes.
 // - `version` goes back with a save as it came. An old one is answered 409 `stale_write`: the page is visited again.
 // - Words that depend on a code of the server come ready to read in the language of the page (`failedBecause`, `promises[].text`).
-//   The words of a state are the page's own: `videos_common.state.<state>`.
+//   The words of a state are the page's own: `videos_common.state.<state>` for the doctor, `admin_videos.state.<state>` for staff.
 import type { Paginated } from '@/kit/data/list-query';
 import type { Bilingual, IsoTime } from '@/types/doctors-pages';
 
