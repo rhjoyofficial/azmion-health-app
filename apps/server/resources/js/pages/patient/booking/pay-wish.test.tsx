@@ -169,6 +169,12 @@ const ways: Record<string, (user: UserEvent, view: View) => unknown> = {
         }),
     'a visit to another page': () => anotherVisit('get', '/app'),
     'another write': () => anotherVisit('post', '/sign-out'),
+    'the closing of the window, which the browser asks about': () =>
+        act(() => {
+            window.dispatchEvent(
+                new Event('beforeunload', { cancelable: true }),
+            );
+        }),
     'the session that ends soon': () => windowOpens('dialog'),
     'a question that opens': () => windowOpens('alertdialog'),
     'a window that is shut again before the next step': () => {
@@ -367,6 +373,9 @@ describe('a payment that is out', () => {
         // Nobody knows: the page goes on not claiming it.
         lineDies();
         view.rerender(late);
+        // The time is over: nothing can be paid any more, only looked at.
+        expect(button('pay.practice_paid')).toBeDisabled();
+        expect(button('failed.look')).toBeEnabled();
         expect(screen.getByRole('alert')).toHaveTextContent(
             word('lost.payment'),
         );
