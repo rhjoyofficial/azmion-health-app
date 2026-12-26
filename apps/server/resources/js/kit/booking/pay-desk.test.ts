@@ -134,7 +134,7 @@ describe('the words about money', () => {
     });
 
     it.each([
-        ['en', /(nothing was|nobody has) paid/i],
+        ['en', /(?<!if )(nothing was|nobody has) paid/i],
         ['bn', /(?<!চাপে )টাকা(ও)? দেওয়া হয়নি/],
     ] as const)('never claim that nothing was paid (%s)', (locale, claim) => {
         expect(

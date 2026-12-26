@@ -168,7 +168,8 @@ describe('paying with a recording that is not sent', () => {
 
         expect(sentTo()).toEqual([`${PAGE}/intake`]);
         expect(send()).toBeEnabled();
-        expect(screen.getByText(word('pay.stopped'))).toBeVisible();
+        // Nobody pressed anything here.
+        expect(screen.getByText(word('pay.stopped_by_page'))).toBeVisible();
 
         // The recording alone, and it is interrupted as well.
         await user.click(button('pay.practice_paid'));

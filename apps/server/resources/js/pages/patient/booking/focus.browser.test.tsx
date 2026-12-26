@@ -14,6 +14,8 @@ import { w } from '@/kit/test/lang-words';
 import { playServer } from '@/kit/test/played-server';
 import { drawn, openPage, serverPage, startApp } from '@/kit/test/real-app';
 import type { BookingTimesPage } from '@/types/booking-pages';
+import { show } from './mine-fixtures';
+import BookingShow from './show';
 import BookingSteps from './steps';
 import BookingTimes from './times';
 
@@ -75,6 +77,7 @@ it('stands on the refusal, on the next button of the recorder, and the safe answ
     await browser.viewport(360, 780);
     playMicrophone();
     let isBroken = false;
+    let isPaid = false;
     let steps: object = stepsPage;
     playServer(({ method, path }) => ({
         ...(isBroken ? { status: 500, body: '<h1>Server Error</h1>' } : {}),
@@ -82,26 +85,32 @@ it('stands on the refusal, on the next button of the recorder, and the safe answ
             ? undefined
             : path === HOME
               ? serverPage('patient/home', HOME)
-              : path === STEPS
-                ? serverPage('patient/booking/steps', STEPS, steps)
-                : path.startsWith(STEPS)
-                  ? serverPage('patient/booking/steps', STEPS, {
-                        ...stepsPage,
-                        errors: { recording: 'It could not be read.' },
-                    })
-                  : serverPage('patient/booking/times', TIMES, {
-                        ...times,
-                        errors:
-                            method === 'GET'
-                                ? {}
-                                : { unpaid: 'Too many unpaid bookings.' },
-                    }),
+              : isPaid && path.startsWith(STEPS)
+                ? serverPage('patient/booking/show', STEPS, {
+                      ...show,
+                      errors: { let_go: 'It was already paid.' },
+                  })
+                : path === STEPS
+                  ? serverPage('patient/booking/steps', STEPS, steps)
+                  : path.startsWith(STEPS)
+                    ? serverPage('patient/booking/steps', STEPS, {
+                          ...stepsPage,
+                          errors: { recording: 'It could not be read.' },
+                      })
+                    : serverPage('patient/booking/times', TIMES, {
+                          ...times,
+                          errors:
+                              method === 'GET'
+                                  ? {}
+                                  : { unpaid: 'Too many unpaid bookings.' },
+                      }),
     }));
     await startApp(
         {
             'patient/home': () => <h1>The home page</h1>,
             'patient/booking/steps': BookingSteps,
             'patient/booking/times': BookingTimes,
+            'patient/booking/show': BookingShow,
         },
         serverPage('patient/home', HOME),
     );
@@ -178,6 +187,27 @@ it('stands on the refusal, on the next button of the recorder, and the safe answ
         consent: { ...consentStep, state: 'given', giveUrl: null },
     };
     await openPage(STEPS);
+    // "Let this time go", and it was paid in another window: the page that opens says why it was not (WALK-W12A-4, 1).
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    isPaid = true;
+    await press(word('let_go.button'));
+    await userEvent.click(
+        browser
+            .getByRole('alertdialog')
+            .getByRole('button', { name: word('let_go.button') }),
+    );
+    await expect.poll(focused).toContain('It was already paid.');
+    await drawn();
+    const said = document.activeElement!.getBoundingClientRect();
+    expect(said.top).toBeGreaterThanOrEqual(
+        document.querySelector('header')!.getBoundingClientRect().bottom - 1,
+    );
+    expect(said.bottom).toBeLessThanOrEqual(window.innerHeight);
+    expect(focused()).toContain('If you cancel now, you get 600৳');
+    isPaid = false;
+    await openPage(HOME);
+    await openPage(STEPS);
+
     isBroken = true;
     await press(word('pay.practice_paid'));
     await expect.poll(focused).toContain(word('failed.payment'));

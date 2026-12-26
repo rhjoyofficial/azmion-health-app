@@ -196,7 +196,8 @@ it('pays once after a double press, and never after another button', async () =>
             await answers();
             await answers();
             expect(paid(), tried).toBe(0);
-            // The recording is thrown away with the page.
+            // The recording is thrown away with the page. Its question may stand where the last press was, and nobody answers that fast.
+            await wait(500);
             act(() => router.visit(HOME));
             await userEvent.click(button('leave.go'));
             await expect.poll(() => window.location.pathname).toBe(HOME);
