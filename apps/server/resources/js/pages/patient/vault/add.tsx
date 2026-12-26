@@ -18,6 +18,7 @@ import { Button } from '@/kit/actions/button';
 import { isExpired } from '@/kit/data/stale-write';
 import { Alert } from '@/kit/feedback/alert';
 import { Progress } from '@/kit/feedback/spinner';
+import { ErrorSummary } from '@/kit/forms/error-summary';
 import { formatBytes } from '@/kit/forms/parse';
 import { useI18n } from '@/kit/i18n/i18n';
 import { SignedOutNote, stayAtSignIn } from '@/kit/vault/signed-out';
@@ -32,7 +33,12 @@ import type { VaultAddPageProps } from '@/types/vault-pages';
 import { heldSaves } from './parts/held-save';
 import type { HeldSave, Paper } from './parts/held-save';
 import { PageFrame } from './parts/page-frame';
-import { PaperFields, paperBody, paperProblems } from './parts/paper-fields';
+import {
+    PaperFields,
+    paperBody,
+    paperFieldIds,
+    paperProblems,
+} from './parts/paper-fields';
 import type { PaperErrors, PaperValues } from './parts/paper-fields';
 import { PhotoRefused, isPdf, preparePdf, preparePhoto } from './parts/prepare';
 import { leaveAddedWord } from './parts/shared-word';
@@ -150,6 +156,8 @@ export default function VaultAdd({
         held?.values ?? { title: '', kind: '', occurredOn: null },
     );
     const [errors, setErrors] = useState<PaperErrors>({});
+    /** Every press brings the reader to what is wrong, also when it is the same again. */
+    const [presses, setPresses] = useState(0);
     const [work, setWork] = useState<Work | null>(null);
     const [problem, setProblem] = useState<{
         title: string;
@@ -415,6 +423,7 @@ export default function VaultAdd({
     const send = async (ready: Paper) => {
         const missing = paperProblems(values, t);
         setErrors(missing);
+        setPresses((count) => count + 1);
 
         if (work || Object.keys(missing).length > 0) {
             return;
@@ -664,6 +673,12 @@ export default function VaultAdd({
                                 }
                             }}
                         >
+                            <ErrorSummary
+                                errors={errors}
+                                fieldIds={paperFieldIds}
+                                focusKey={presses}
+                                className="scroll-mt-20"
+                            />
                             <PaperFields
                                 values={values}
                                 onChange={setValues}

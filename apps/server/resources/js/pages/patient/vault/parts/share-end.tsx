@@ -80,6 +80,10 @@ export function endChoices(
     };
 }
 
+/** Where a line of the error summary leads: the box of the own day once it is there, else the choices. */
+export const shareEndId = ({ choice }: ShareEnd) =>
+    choice === OWN_DAY ? 'share-end-day' : 'share-end';
+
 export function ShareEndField({
     shareWindow,
     after,
@@ -101,7 +105,11 @@ export function ShareEndField({
     const chosen = endOf(value);
 
     return (
-        <div className="flex flex-col gap-3">
+        <div
+            id="share-end"
+            tabIndex={-1}
+            className="flex flex-col gap-3 outline-none"
+        >
             <RadioGroup
                 label={t('vault_pages.end.label')}
                 required
@@ -130,6 +138,7 @@ export function ShareEndField({
             />
             {value.choice === OWN_DAY && days ? (
                 <FormField
+                    id="share-end-day"
                     label={t('vault_pages.end.day')}
                     error={error}
                     required

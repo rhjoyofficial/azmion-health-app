@@ -27,6 +27,13 @@ export type PaperErrors = Partial<
     Record<'title' | 'kind' | 'occurred_on', string>
 >;
 
+/** Where the lines of the error summary lead. */
+export const paperFieldIds = {
+    title: 'paper-title',
+    kind: 'paper-kind',
+    occurred_on: 'paper-date',
+} as const;
+
 /** What is missing, in words; an empty object = it can be sent. */
 export function paperProblems(values: PaperValues, t: Translate): PaperErrors {
     return {
@@ -70,6 +77,7 @@ export function PaperFields({
     return (
         <div className="flex flex-col gap-4">
             <FormField
+                id={paperFieldIds.title}
                 label={t('vault_pages.field.title')}
                 error={errors.title}
                 required
@@ -88,6 +96,7 @@ export function PaperFields({
                 )}
             </FormField>
             <FormField
+                id={paperFieldIds.kind}
                 label={t('vault_pages.field.kind')}
                 error={errors.kind}
                 required
@@ -111,6 +120,7 @@ export function PaperFields({
                 )}
             </FormField>
             <FormField
+                id={paperFieldIds.occurred_on}
                 label={t('vault_pages.field.date')}
                 error={errors.occurred_on}
                 required

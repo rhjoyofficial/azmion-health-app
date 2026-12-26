@@ -16,6 +16,7 @@ import { useCursorList } from '@/kit/data/use-list';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { Checkbox } from '@/kit/forms/checkbox';
+import { ErrorSummary } from '@/kit/forms/error-summary';
 import { FieldError } from '@/kit/forms/form-field';
 import { useI18n } from '@/kit/i18n/i18n';
 import { VaultFrame } from '@/kit/vault/vault-frame';
@@ -24,14 +25,22 @@ import type {
     ShareableItemRow,
     VaultShareNewPageProps,
 } from '@/types/vault-pages';
-import { DoctorSearch } from './parts/doctor-search';
+import { DoctorSearch, doctorSearchId } from './parts/doctor-search';
 import { useMoment } from './parts/moment';
 import { usePaperLine } from './parts/paper';
-import { ShareEndField, endOf, noEnd, useEndProblem } from './parts/share-end';
+import {
+    ShareEndField,
+    endOf,
+    noEnd,
+    shareEndId,
+    useEndProblem,
+} from './parts/share-end';
 import { leaveSharedWord } from './parts/shared-word';
 
 const ALLOWED = { filters: [], sorts: [] };
 const HOUR = 60 * 60 * 1000;
+/** The first paper: where "choose at least one paper" leads. */
+const PAPERS_ID = 'share-papers';
 
 type Problems = { papers?: string; doctor?: string; end?: string };
 
@@ -50,6 +59,8 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
     const [doctor, setDoctor] = useState<ShareableDoctorRow | null>(null);
     const [end, setEnd] = useState(noEnd);
     const [problems, setProblems] = useState<Problems>({});
+    /** Every press brings the reader to what is wrong, also when it is the same again. */
+    const [presses, setPresses] = useState(0);
     /** The end the open question names; null = no question. */
     const [endsAt, setEndsAt] = useState<Date | null>(null);
     const [busy, setBusy] = useState(false);
@@ -69,6 +80,7 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
 
     const check = () => {
         const chosenEnd = endOf(end);
+        setPresses((count) => count + 1);
         setProblems({
             papers:
                 papers.length === 0
@@ -150,6 +162,16 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
                     check();
                 }}
             >
+                <ErrorSummary
+                    errors={{ ...shown }}
+                    fieldIds={{
+                        papers: PAPERS_ID,
+                        doctor: doctor === null ? doctorSearchId : null,
+                        end: shareEndId(end),
+                    }}
+                    focusKey={presses}
+                    className="scroll-mt-20"
+                />
                 <AccountCard
                     title={t('vault_pages.share.papers')}
                     description={t('vault_pages.share.papers_max', {
@@ -160,7 +182,7 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
                         aria-label={t('vault_pages.share.papers')}
                         className="flex flex-col gap-3"
                     >
-                        {rows.map((paper) => {
+                        {rows.map((paper, index) => {
                             const ticked = papers.some(
                                 ({ id }) => id === paper.id,
                             );
@@ -168,6 +190,7 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
                             return (
                                 <li key={paper.id} className="min-w-0">
                                     <Checkbox
+                                        id={index === 0 ? PAPERS_ID : undefined}
                                         label={
                                             <span className="[overflow-wrap:anywhere]">
                                                 {paper.title}

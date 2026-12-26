@@ -13,6 +13,8 @@ import { SignedOutNote } from '@/kit/vault/signed-out';
 import type { ShareableDoctorRow, ShareableDoctors } from '@/types/vault-pages';
 
 const SHORTEST = 2;
+/** Where a line of the error summary leads. */
+export const doctorSearchId = 'share-doctor';
 
 type Answer =
     | { state: 'none' | 'asking' | 'failed' | 'signed out' }
@@ -111,6 +113,7 @@ export function DoctorSearch({
     return (
         <div className="flex flex-col gap-3">
             <FormField
+                id={doctorSearchId}
                 label={t('vault_pages.doctor.search')}
                 hint={t('vault_pages.doctor.hint', { min: SHORTEST })}
                 error={answer.state === 'refused' ? answer.words : error}
