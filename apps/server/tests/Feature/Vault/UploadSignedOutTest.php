@@ -36,7 +36,7 @@ afterEach(fn () => ContentFixtures::removeObjects());
 it('keeps no page that comes after the end of the login, and goes on in the same upload after a new sign-in', function (string $how): void {
     PeopleFixtures::web($this->user);
     if ($how === 'by hand') {
-        $this->post('/app/sign-out')->assertRedirect();
+        $this->post('/sign-out')->assertRedirect();
         app('auth')->forgetGuards();
         ($this->sendPageTwo)()->assertStatus(401);
     } else {
@@ -48,7 +48,7 @@ it('keeps no page that comes after the end of the login, and goes on in the same
         ->and(UploadSession::query()->sole()->status)->toBe('reduced');
 
     PeopleFixtures::web($this->user);
-    ($this->sendPageTwo)()->assertCreated();
+    ($this->sendPageTwo)()->assertOk();
     PeopleFixtures::form('post', "/app/people/{$this->person->id}/vault/items",
         ['upload_id' => $this->upload->id, 'kind' => 'report', 'title' => 'Blood test', 'occurred_on' => '2027-01-10'], "/app/people/{$this->person->id}/vault/add")
         ->assertSessionHasNoErrors();
