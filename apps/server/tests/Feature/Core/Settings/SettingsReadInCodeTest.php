@@ -39,7 +39,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-11 decision 50: RecoveryPairRule reads doctors.account_recovery.second_admin_hours: 170 to 169.
 // plan-WP-12 step 1: booking, its rules and the reading time of a doctor are read now (12 keys), two new rows wait: 169 to 159.
 // plan-WP-12 group E: PurgeIntakeAfterYearsJob reads the years of the health record (HealthRecordYears): 158 to 157.
-const SETTINGS_NOT_READ_YET_MAX = 157;
+// The groups of WP-12a joined: BookingWay reads coverage.outside_text, SaveVoiceNote the two limits of a recording: 157 to 154.
+const SETTINGS_NOT_READ_YET_MAX = 154;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -51,14 +52,14 @@ const SETTINGS_NOT_READ_YET = [
     'api.v1_sunset_days', 'app.min_version', 'app_lock.background_seconds', 'booking.doctor_drop_hold_minutes',
     'calls.invite_code.expiry_minutes', 'calls.ring_seconds', 'calls.room_empty_seconds',
     'calls.sms_fallback_seconds', 'calls.token_minutes', 'complaints.resolve_days',
-    'consult.types', 'coverage.outside_text', 'doctor.brief',
+    'consult.types', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
     'doctor_chat.fee_taka',
     'documents.invoice_purposes', 'documents.number_prefix', 'dues.allowed', 'dues.max_open_taka',
     'followup.report_window_days', 'fraud.max_accounts_per_device',
     'fraud.rewards_per_device_days', 'helper.doctor_finder', 'helper.general_info', 'helper.medicine_explainer',
     'helper.own_condition_to_duty_doctor', 'helper.report_reader', 'helper.triage', 'hw.assist_session_hours',
-    'intake.voice_note.max_seconds', 'invite.reward_tokens', 'invite.reward_tokens_new_user',
+    'invite.reward_tokens', 'invite.reward_tokens_new_user',
     'lang.number_grouping',
     'low_data.image_max_kb', 'low_data.video_off_by_default', 'loyalty.enabled',
     'loyalty.stack_with_perk', 'loyalty.window_days', 'money.two_person_threshold_taka',
@@ -98,8 +99,8 @@ const SETTINGS_NOT_READ_YET = [
     // plan-WP-11 decision 53: the 15 rows of the Doctors work, read by its later rounds.
     'rate_limits.doctor_registration',
     'payments.fee.min_taka', 'payments.fee.max_taka',
-    // plan-WP-12 decision 47: the limiter is read at run time by name; group C of 12a reads the size of a voice note.
-    'rate_limits.danger_check', 'intake.voice_note.max_mb',
+    // plan-WP-12 decision 47: the limiter is read at run time by name.
+    'rate_limits.danger_check',
 ];
 
 /**
