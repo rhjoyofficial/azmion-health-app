@@ -56,13 +56,15 @@ function videoPlanCrowd(HealthVideo $like): void
 {
     DB::statement(<<<'SQL'
         INSERT INTO files (id, bucket, object_key, mime, size_bytes, sha256, encryption)
-        SELECT uuidv4(), 'health-videos', 'sample/crowd-' || n || '-' || k || '.mp4', 'video/mp4', 4096, sha256('x'), 'bucket'
+        SELECT uuidv4(), 'health-videos', 'sample/crowd-' || n || '-' || k || '.mp4', 'video/mp4', 4096, sha256(convert_to('crowd-' || n || k, 'UTF8')), 'bucket'
           FROM generate_series(1, 500) n CROSS JOIN (VALUES ('standard'), ('low_data')) kinds (k)
         SQL);
+    // Everybody has a film of their own: a video that becomes published touches the others with the same film (023000), and one
+    // statement for them all could not do that.
     DB::statement(<<<'SQL'
         INSERT INTO health_videos (publisher_type, uploaded_by, topic_id, language, title, source_file_id, duration_seconds, status, is_sample, has_speech)
-        SELECT 'company', v.uploaded_by, v.topic_id, v.language, 'Sample: crowd ' || n, v.source_file_id, 180, 'draft', true, false
-          FROM health_videos v CROSS JOIN generate_series(1, 500) n WHERE v.id = ?
+        SELECT 'company', v.uploaded_by, v.topic_id, v.language, 'Sample: crowd ' || n, f.id, 180, 'draft', true, false
+          FROM health_videos v CROSS JOIN generate_series(1, 500) n JOIN files f ON f.object_key = 'sample/crowd-' || n || '-standard.mp4' WHERE v.id = ?
         SQL, [$like->id]);
     DB::statement(<<<'SQL'
         INSERT INTO health_video_renditions (video_id, kind, file_id, height, bitrate_kbps, status)
