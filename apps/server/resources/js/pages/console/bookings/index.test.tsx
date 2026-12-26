@@ -56,6 +56,19 @@ describe('the day of a doctor', () => {
         expect(screen.getByText('Has sent nothing yet')).toBeInTheDocument();
     });
 
+    it('says why a doctor who is not approved now sees nobody, and offers no day', () => {
+        renderKit(<ConsoleBookings {...doctorDay([])} isApproved={false} />);
+
+        expect(
+            screen.getByText(w('en', 'booking_office.own.closed.title')),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText(w('en', 'booking_office.own.closed.message')),
+        ).toBeInTheDocument();
+        expect(screen.queryByText('No patients on this day')).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Day before' })).toBeNull();
+    });
+
     it('goes to the day before', async () => {
         renderKit(<ConsoleBookings {...doctorDay([])} />);
         await userEvent.click(

@@ -120,6 +120,21 @@ it('keeps one that is done for the days after it was closed, and then for nobody
     'nobody closed it' => [null, '2027-01-29 05:00:00', '2027-01-29 05:00:01'],
 ]);
 
+it('says in one sentence why a doctor who is not approved now sees nobody, and shows them again after the return', function (string $status): void {
+    $booking = OfficeFixtures::confirmed($this->user, $this->person->id, $this->doctor->id, '2027-01-15 15:00');
+    expect(($this->list)()['isApproved'])->toBeTrue()->and(($this->ids)())->toBe([$booking->id]);
+
+    DB::table('doctors')->where('id', $this->doctor->id)->update(['status' => $status, 'is_bookable' => false]);
+    $props = ($this->list)();
+    expect(BookingPagesContract::mismatchesFor('console/bookings/index', $props))->toBe([])
+        ->and($props['isApproved'])->toBeFalse()
+        ->and($props['bookings']['data'])->toBe([])
+        ->and($props['bookings']['links']['next'])->toBeNull();
+
+    DB::table('doctors')->where('id', $this->doctor->id)->update(['status' => 'approved']);
+    expect(($this->ids)())->toBe([$booking->id]);
+})->with(['suspended', 'left']);
+
 it('shows no booking of a colleague', function (): void {
     $other = RosterFixtures::doctor(['DUT'], 'Somebody Else');
     OfficeFixtures::confirmed($this->user, $this->person->id, $other->id, '2027-01-15 15:00');
@@ -185,6 +200,24 @@ describe('one booking', function (): void {
             ->and(OfficeFixtures::reads($this->login))->toHaveCount(1);
         OfficeFixtures::visit($link)->assertOk();
         expect(OfficeFixtures::reads($this->login))->toHaveCount(2);
+    });
+
+    it('opens nothing for a doctor who is not approved now, also behind a link that was made before', function (string $status): void {
+        OfficeFixtures::standInIntake();
+        $fileId = wp12a_d_voice($this->booking);
+        $link = app(FileStore::class)->link(StoredFile::query()->findOrFail($fileId), 'console.bookings.voice-notes.show');
+        DB::table('doctors')->where('id', $this->doctor->id)->update(['status' => $status, 'is_bookable' => false]);
+
+        expect(OfficeFixtures::visit($this->url)->status())->toBe(404)
+            ->and(OfficeFixtures::visit($link)->status())->toBe(404)
+            ->and(OfficeFixtures::reads())->toBe([]);
+    })->with(['suspended', 'left']);
+
+    it('stays open for a doctor whose registration has ended: what was theirs to read stays theirs for the days of the rule', function (): void {
+        OfficeFixtures::standInIntake();
+        DB::table('doctors')->where('id', $this->doctor->id)->update(['credentials_valid_until' => '2027-01-14', 'is_bookable' => false]);
+
+        expect(OfficeFixtures::visit($this->url)->status())->toBe(200)->and(($this->ids)('?day=2027-01-17'))->toBe([$this->booking->id]);
     });
 
     it('asks again behind a link that still lives: cancelled, given to a colleague, another login', function (Closure $given): void {

@@ -247,4 +247,16 @@ describe('the app of the doctor', function (): void {
         wp12a_c_app($this->doctorUser, 'GET', $this->form)->assertNotFound();
         wp12a_c_app($this->doctorUser, 'GET', "{$this->notes}/{$this->noteId}/sound")->assertNotFound();
     });
+
+    it('is closed from the moment the doctor is suspended: the booking, the form and the recording', function (): void {
+        IntakeFixtures::put($this->booking, 'confirmed');
+        wp12a_c_app($this->doctorUser, 'GET', "/bookings/{$this->booking->id}")->assertOk();
+        DB::table('doctors')->where('id', $this->doctor)->update(['status' => 'suspended', 'is_bookable' => false]);
+        $before = DB::table('access_logs')->count();
+
+        foreach (["/bookings/{$this->booking->id}", $this->form, "{$this->notes}/{$this->noteId}", "{$this->notes}/{$this->noteId}/sound"] as $path) {
+            wp12a_c_app($this->doctorUser, 'GET', $path)->assertNotFound();
+        }
+        expect(DB::table('access_logs')->count())->toBe($before);
+    });
 });

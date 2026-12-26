@@ -216,7 +216,7 @@ const WP12A_FIELDS = [
         'hasVoice' => 'boolean',
         'url' => 'string',
     ],
-    'ConsoleBookingsPage' => ['day' => 'string', 'bookings' => 'BookingListPage<ConsoleBookingRow>'],
+    'ConsoleBookingsPage' => ['day' => 'string', 'isApproved' => 'boolean', 'bookings' => 'BookingListPage<ConsoleBookingRow>'],
     'ConsoleBookingPage' => [
         'booking' => 'ConsoleBookingRow',
         'questions' => 'IntakeQuestion[]',

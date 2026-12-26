@@ -39,6 +39,7 @@ export function doctorDay(
 ): ConsoleBookingsPage {
     return {
         day: '2027-01-17',
+        isApproved: true,
         bookings: {
             data: rows,
             meta: {
