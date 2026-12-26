@@ -10,11 +10,13 @@ import { useEffect, useRef, useState } from 'react';
 import { problemOf, problemText } from '@/kit/auth/code-step';
 import { sendAction } from '@/kit/auth/step-up-dialog';
 import type { PendingAction } from '@/kit/auth/step-up-dialog';
+import { useLeaveGuard } from '@/kit/booking/leave-guard';
 import { toast } from '@/kit/feedback/toast';
 import { errorWords } from '@/kit/forms/other-errors';
 import { useI18n } from '@/kit/i18n/i18n';
 import { useNextPage } from '@/lib/next-page';
-import { useLine } from './write-line';
+import { useLine, useSayLeft } from './write-line';
+import type { End } from './write-line';
 
 /** `withKey`: the route asks for an Idempotency-Key. `doneAt`: the page that shows the result when an earlier press did it. */
 type Keyed =
@@ -48,6 +50,7 @@ type Heard = {
 export function useVideoSend() {
     const { t } = useI18n();
     const line = useLine();
+    const { leaveNow } = useLeaveGuard();
     const { url } = usePage();
     /** It waits for its turn, or it is on its way. */
     const isRunning = useRef(false);
@@ -96,8 +99,8 @@ export function useVideoSend() {
         isRunning.current = false;
         setBusy(null);
     };
-    /** There is no form any more that could say it. */
-    const sayGone = () => toast.error(t('videos_common.form.not_sent_gone'));
+    /** For when there is no form any more that could say it. */
+    const sayLeft = useSayLeft();
 
     const send = (write: VideoWrite, heard: Heard = {}) => {
         if (isRunning.current) {
@@ -109,6 +112,7 @@ export function useVideoSend() {
         setBusy(write.name ?? 'send');
         setErrors({});
         line.add({
+            isPress: true,
             isKnown: () => open.current !== null,
             start: (end) => {
                 const { data } = write;
@@ -122,7 +126,7 @@ export function useVideoSend() {
                     free();
 
                     if (now === 'gone') {
-                        sayGone();
+                        sayLeft('gone');
                     }
                     end(false);
 
@@ -134,8 +138,8 @@ export function useVideoSend() {
             drop: (why) => {
                 free();
 
-                if (why === 'gone' || isGone.current) {
-                    sayGone();
+                if (why === 'gone' || why === 'left' || isGone.current) {
+                    sayLeft(why === 'left' ? 'left' : 'gone');
 
                     return;
                 }
@@ -161,10 +165,11 @@ export function useVideoSend() {
             ...action
         }: Omit<VideoWrite, 'data'> & Pick<PendingAction, 'data'>,
         { onDone, onRefused, onStale, onEnd }: Heard,
-        end: (isDone: boolean) => void,
+        end: End,
     ) => {
         let known: 'done' | 'other' | null = null;
         let isDone = false;
+        let isCut = false;
 
         const say = (page: Page) => {
             if (said !== undefined) {
@@ -195,7 +200,19 @@ export function useVideoSend() {
 
             return false;
         };
+        /** Another visit ended this one. Not lost yet: the answer may have led to that visit itself, and then it ends once more. */
+        const onCancel = () => {
+            isCut = true;
+        };
         const finish = () => {
+            if (isCut) {
+                isCut = false;
+                line.beUnsure(url);
+                end.cut();
+
+                return;
+            }
+
             free();
             onEnd?.();
             end(isDone);
@@ -208,6 +225,7 @@ export function useVideoSend() {
                 ...(withKey
                     ? { headers: { 'Idempotency-Key': keyOf(action) } }
                     : {}),
+                onCancel,
                 onSuccess: (page) => {
                     open.current = null;
                     line.beSure();
@@ -262,23 +280,27 @@ export function useVideoSend() {
                 onFinish: () => {
                     if (known === 'done' && doneAt !== undefined) {
                         // Still busy: the kept answer is empty, only the page that opens now shows that it is done.
-                        router.visit(
-                            doneAt,
-                            toNextPage({
-                                onSuccess: (page) => {
-                                    open.current = null;
-                                    isDone = true;
-                                    line.beSure();
-                                    say(page);
-                                },
-                                onNetworkError: () => {
-                                    loseIt();
+                        // Its own way on, not somebody leaving.
+                        leaveNow(() =>
+                            router.visit(
+                                doneAt,
+                                toNextPage({
+                                    onSuccess: (page) => {
+                                        open.current = null;
+                                        isDone = true;
+                                        line.beSure();
+                                        say(page);
+                                    },
+                                    onNetworkError: () => {
+                                        loseIt();
 
-                                    return false;
-                                },
-                                onHttpException: failed,
-                                onFinish: finish,
-                            }),
+                                        return false;
+                                    },
+                                    onHttpException: failed,
+                                    onCancel,
+                                    onFinish: finish,
+                                }),
+                            ),
                         );
 
                         return;
