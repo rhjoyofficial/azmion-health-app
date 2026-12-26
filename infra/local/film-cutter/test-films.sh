@@ -87,6 +87,10 @@ calm 6 calm.mp4
 calm 62 long.mp4
 add_boxes calm.mp4 light-ordinary.mp4 "$MDCV$CLLI$AMVE"
 
+# Two flat colours, for the eye of a test: red on the left, skin on the right.
+make -f lavfi -t 6 -i 'color=c=0xC83232:s=1280x720:r=25,format=gbrp,drawbox=x=640:w=640:h=720:c=0xD19A6B:t=fill,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p' \
+    "${H264[@]}" -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv colours.mp4
+
 # Forms a phone or an editor can give: pictures after the sound, few pictures, a strip, points eight times as wide as high.
 make -itsoffset 0.4 -i good.mp4 -i good.mp4 -map 0:v -map 1:a -c copy late.mp4
 draw 1280x720 2 8

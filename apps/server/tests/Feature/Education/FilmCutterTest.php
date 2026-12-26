@@ -137,6 +137,18 @@ it('takes a film that says how bright it is, and its picture is as bright as bef
     'a film of ordinary colours' => ['light-ordinary.mp4', 155.1],
 ]);
 
+it('gives the cover the colours of the film', function (): void {
+    $video = filmCutterRun('colours.mp4');
+    $picture = imagecreatefromstring(app(FileStore::class)->read(StoredFile::query()->findOrFail($video->cover_file_id)));
+
+    foreach ([4 => [0xC8, 0x32, 0x32], 12 => [0xD1, 0x9A, 0x6B]] as $sixteenth => $colour) {
+        $seen = imagecolorat($picture, intdiv(imagesx($picture) * $sixteenth, 16), intdiv(imagesy($picture), 2));
+        foreach ([$seen >> 16 & 255, $seen >> 8 & 255, $seen & 255] as $i => $part) {
+            expect($part)->toEqualWithDelta($colour[$i], 8);
+        }
+    }
+});
+
 it('makes the largest version a setting allows, and believes it', function (): void {
     // At the real time, see below.
     $this->clock->set(CarbonImmutable::createFromTimestampUTC((int) exec('date +%s')));
