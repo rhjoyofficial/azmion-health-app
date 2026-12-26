@@ -27,11 +27,11 @@
 
 | The database's own log on the real website | The same three settings on another machine. Without them `/health` answers 503 | Whoever sets up the real website |
 | 50 bookings at the same moment take longer than the plan allows | Missed: 95 % within 348 ms, the plan says 300. The rule itself holds: ten booked, forty refused | The speed package after WP-12a ("Speed, next package" below). Closed when `BookingLoadTest` is green in a quiet window |
-| A walk through the pages by hand | Walked on 26 Dec 2026 by somebody who built nothing here, 360 and 1,280 px, both languages (`w12a-walk/WALK-W12A.md`): one high, four medium, six low. Repaired since, see "The walk and its repairs" | The same walker, who walks the repaired points again |
+| A walk through the pages by hand | Walked twice on 26 Dec 2026 by somebody who built nothing here, 360 and 1,280 px, both languages. The first walk (`w12a-walk/WALK-W12A.md`) found eleven points, the second (`w12a-walk/WALK-W12A-2.md`) found all eleven gone, and two new medium and four low ones. These are repaired too, see "The second walk and its repairs" | The same walker, who walks A to F once more |
 | Recording on Firefox, on an iPhone and on Android | Never tried (see the next part). A kind of sound the server does not know is refused with "write it instead" | A person with the phones, before the first patient |
 | Headers of the pages | When the website gets strict headers they must allow `microphone=(self)` and `media-src 'self' blob:`, or recording and listening stop | WP-25 |
 | The text of the consent for a consult | Seeded with "draft" in the text | A lawyer (plan, "Gate") |
-| The new Bangla | Written here, not read by a native reader. The sentences of the repairs after the walk are listed under "The walk and its repairs" | A person |
+| The new Bangla | Written here, not read by a native reader. The sentences of the repairs are listed under "The walk and its repairs" and "The second walk and its repairs" | A person |
 
 ## The walk and its repairs, 26 Dec 2026
 
@@ -99,6 +99,59 @@ Left as it is:
 | `schedule.kept.out_own` | এই সময়ে আপনি আসতে পারবেন না। যাঁরা টাকা দিয়েছেন, তাঁদের তা জানানো হয়। তাঁরা অন্য সময় নিতে বা বাতিল করতে পারেন। কেউ সময় না বদলালে বা বাতিল না করলে শুরুর সময়ে পরামর্শটি নিজে থেকে বাতিল হবে, পুরো ফি ফেরত যাবে। | You cannot come at these times. Patients who have paid are told, and can choose another time or cancel. A consult that nobody moves or cancels ends by itself when it should begin, and the whole fee goes back. |
 | `schedule.exceptions.add_out` | এই সময়ে যাঁদের টাকা দেওয়া পরামর্শ আছে, তাঁদের জানানো হবে যে ডাক্তার আসতে পারবেন না। তাঁরা বুকিংয়ের "ফোন করতে হবে" তালিকায় থাকবেন। কেউ সময় না বদলালে বা বাতিল না করলে শুরুর সময়ে পরামর্শটি নিজে থেকে বাতিল হবে, পুরো ফি ফেরত যাবে। | Patients who have paid for a consult in this time are told that the doctor cannot come. They stand under Bookings, "To call". A consult that nobody moves or cancels ends by itself when it should begin, and the whole fee goes back. |
 | `schedule.exceptions.add_out_own` | এই সময়ে যাঁদের টাকা দেওয়া পরামর্শ আছে, তাঁদের জানানো হবে যে আপনি আসতে পারবেন না। তাঁরা অন্য সময় নিতে বা বাতিল করতে পারবেন। কেউ সময় না বদলালে বা বাতিল না করলে শুরুর সময়ে পরামর্শটি নিজে থেকে বাতিল হবে, পুরো ফি ফেরত যাবে। | Patients who have paid for a consult in this time are told that you cannot come. They can choose another time or cancel. A consult that nobody moves or cancels ends by itself when it should begin, and the whole fee goes back. |
+
+## The second walk and its repairs, 26 Dec 2026
+
+Report: `H:/WORK/AZMION/wp08-scratch/w12a-walk/WALK-W12A-2.md`. Again every repair has a test that was red first, in a commit of its own.
+
+| # | What the walker saw | Now | Commit, proof |
+|---|---|---|---|
+| A MEDIUM | A server error while something is sent put the error page in place of the booking page: words and recording gone | A write of a page that must stay says so with the header `X-Dorodi-Keeps-Page`. `ErrorPages` then sends the plain status for 500 and 503, and the page says what happened and keeps everything; a 502 or 504 of the web server in front as well. 403, 404, 419 and 429 are as before. After an error on "Pay" nobody claims that nothing was paid: the page says that it does not know, and "Look whether it is paid" asks the server. "Reload" on the error page opens the last page with GET | 08647ad4, ca5e0d13. `ErrorPagesTest`, `server-fails.browser.test.tsx` (the server answers with an error page of Inertia), `error.browser.test.tsx` |
+| B MEDIUM | After a sign-up with a wish the danger question opened scrolled down | The sign-in, the sign-up, the forgotten PIN and the lost number use `lib/next-page.ts` too. A new step of the same page counts as a new page; a step that puts the focus somewhere itself keeps it | b9ab069f. `next-page.browser.test.tsx` of the sign-in |
+| C | A recording sent after the time ran out took unsaved words with it | The words are saved before the recording goes. When the answer is another page and something here is still nowhere else (the words could not be saved, or a recording was not sent), that page waits for the question "Leave this page?". Never for the end of a session, "Pay" or "Let this time go" | 4d690558, d19c2556. `time-ran-out.browser.test.tsx`, `pay-with-recording.test.tsx` |
+| D | Two filters of the office list chosen quickly: only the second one counted | The next choice stands on what is chosen, not on the last answer (`lib/choice.ts`). Also "Day before" and "Day after" of the office and of the doctor, and the search with the field of medicine in the directory | 0be672f1. `index.test.tsx` of both lists, `doctors.test.tsx` |
+| E | "ten", an empty box or "12.5" in a setting: the window named the old value, or 12, as the new one | Refused with words at the box, and nothing is checked. Bangla digits are read, as the fields for money and time do. The same for a percent, whole taka, each number of a pair or a map, a number typed into a list and not added, and a text that is not JSON | 6fddc6d2. `show.test.tsx` of the settings, `setting-editor.test.tsx` |
+| F | Small things | "Too many unpaid bookings" takes the focus, each time; the focus goes from "Start recording" to "Stop" to "Send to the doctor"; "Stay here" comes first on a phone; the message after days off says "at the top of this page" | 91b84f70. `focus.browser.test.tsx`, `ScheduleToastWordsTest` |
+
+Found while C was read again and repaired with it (d19c2556): when another press interrupted "send it, then pay", the page still remembered the "then pay", and a recording sent later would have paid by itself. Now the chain ends with "nothing was paid".
+
+Checked after these repairs, on ca5e0d13 (the commit after it changes only this file). Not the whole suite again:
+
+| Part | Result | Log |
+|---|---|---|
+| PHP: Booking 833, `tests/Architecture` 87, pages of errors and shared words, stale saves, settings 413, admin settings, sign-in and sessions of accounts 122, schedule and calendar 108, shifts and roster 231, sign-in of Foundation 105 | 1,899 passed | `f1` to `f4`, `h1` to `h6` |
+| Unit tests of the pages, all of them | 3,862 passed | `fv1` to `fv4`, `fu5` to `fu8` |
+| Browser: booking pages 120, booking parts, calendar and windows 80, error page, sign-in and console 169, admin and settings 530, page weight 1 | 900 passed | `fb2` to `fb5`, `fpw` |
+| Types, lint, format, Larastan, Pint on the four changed PHP files, build | no error | `fstan3`, `fbuild2` |
+
+Booking (PHP) ran before ca5e0d13, which changes how the error page finds the last page. The other Doctors, Foundation and Accounts tests were not run again: nothing in their PHP changed. One batch of Doctors tests was stopped by its time limit of ten minutes on a busy PC, without a result; the parts that touch the change ran again as `h4` and `h5`.
+
+One was red and is repaired: `OutboundLinksTest` (the last page on the error page was built from the request). It is read by the careful reader of `StaleWrite` now. The test that came with it found that a path beginning with `//` would have led to another website; that is closed.
+
+Left as it is, for the lead:
+
+- `kit/data/use-list` has the fault of D as well (it builds on the address of the page). Repaired on the booking pages only, as asked.
+- A server error on the other pages of the office (settings, days off, staff) still shows the error page in place of the form. They can take the same header, page by page.
+- In every other question with a red button that button still stands above "Cancel" on a phone. `cancelFirst` of `ConfirmDialog` turns it round where it is wanted.
+
+**New or changed Bangla of these repairs, for the native reader:**
+
+| Key | Bangla | English |
+|---|---|---|
+| `booking_steps.failed.title` | কাজটি হয়নি | This did not work |
+| `booking_steps.failed.typed_words` | সমস্যাটি আমাদের। আপনার লেখা এখানেই আছে। একটু পরে আবার চেষ্টা করুন। | The fault is ours. What you typed is still here. Try again in a moment. |
+| `booking_steps.failed.recording` | সমস্যাটি আমাদের। রেকর্ডিংটি এখানেই আছে। একটু পরে আবার পাঠান। | The fault is ours. The recording is still here. Send it again in a moment. |
+| `booking_steps.failed.try_again` | সমস্যাটি আমাদের। একটু পরে আবার চেষ্টা করুন। | The fault is ours. Try again in a moment. |
+| `booking_steps.failed.payment` | টাকা পৌঁছেছে কি না আমরা জানি না। আবার টাকা দেওয়ার আগে দেখে নিন। | We do not know whether the payment arrived. Look before you pay again. |
+| `booking_steps.failed.look` | টাকা পৌঁছেছে কি না দেখুন | Look whether it is paid |
+| `booking_steps.failed.not_paid` | এই বুকিংয়ের টাকা এখনো দেওয়া হয়নি। এখন দিতে পারেন। | This booking is not paid yet. You can pay now. |
+| `booking_mine.lost.failed` | কাজটি হয়নি। আপনার পরিবর্তন পৌঁছেছে কি না আমরা জানি না। | This did not work. We do not know whether your change arrived. |
+| `booking_office.server_failed` | কাজটি হয়নি। সমস্যাটি আমাদের। আবার চাপুন। দুবার চাপলে ক্ষতি নেই। | This did not work. The fault is ours. Press again. Pressing twice does no harm. |
+| `booking_find.times.failed` | কাজটি হয়নি। সময়টি রাখা হয়েছে কি না আমরা জানি না। আবার চেষ্টা করার আগে আপনার বুকিং দেখে নিন। | This did not work. We do not know whether the time was kept. Look at your bookings before you try again. |
+| `admin_settings.error.percent` | শতাংশ সংখ্যায় লিখুন, দশমিকের পরে সর্বোচ্চ দুই ঘর। যেমন 12.50। | Type a percent with at most two decimals. For example 12.50. |
+| `admin_settings.list.not_added` | এই সংখ্যা এখনো তালিকায় নেই। “যোগ করুন” চাপুন, অথবা ঘরটি খালি করুন। | This number is not in the list yet. Press "Add", or empty the box. |
+| `schedule.toast.kept.one` | বুক করা বা এখন বুক হচ্ছে, এমন {count}টি সময় নতুন সময়ের বাইরে রয়ে গেছে। এই পাতার একেবারে উপরের তালিকা দেখুন। | {count} time stays outside the new hours, because it is booked or being booked. See the list at the top of this page. |
+| `schedule.toast.kept.other` | বুক করা বা এখন বুক হচ্ছে, এমন {count}টি সময় নতুন সময়ের বাইরে রয়ে গেছে। এই পাতার একেবারে উপরের তালিকা দেখুন। | {count} times stay outside the new hours, because they are booked or being booked. See the list at the top of this page. |
 
 ## The first tries (step 0 of the plan)
 
