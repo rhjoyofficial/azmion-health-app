@@ -1,5 +1,6 @@
 // PA-55 and PA-56, adding a paper (plan-WP-18 decisions 7 to 11): nothing leaves the phone before
 // "Confirm and upload", every page is seen first, and a broken line loses nothing.
+import type { Page } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -771,8 +772,14 @@ describe('after Confirm', () => {
             'the word "added" goes to the page of the paper only: %s',
             async (_name, component, times) => {
                 await save();
-                // Only a refused save keeps the place: the new paper opens at its top.
-                expect(post.mock.lastCall![2]!.preserveScroll).toBe('errors');
+                // Only an answer on this page keeps the place: the new paper opens at its top (lib/next-page.ts).
+                const place = post.mock.lastCall![2]!.preserveScroll as (
+                    page: Page,
+                ) => boolean;
+                expect(place({ component, props: {} } as Page)).toBe(false);
+                expect(place({ component: 'test', props: {} } as Page)).toBe(
+                    true,
+                );
                 end(landsOn(component));
                 const say = vi.fn();
                 takeAddedWord(say)();
