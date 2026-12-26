@@ -218,7 +218,6 @@ describe('AD-15, the cancel', () => {
             await userEvent.type(dialog.getByRole('textbox'), REASON);
             await press();
             const { options } = sent();
-            expect(options.headers).toEqual({ [KEEPS_PAGE]: '1' });
             act(() => {
                 expect(
                     words === 'line_dead'

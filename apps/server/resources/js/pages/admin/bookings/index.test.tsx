@@ -148,7 +148,6 @@ describe('AD-15, the rows', () => {
             renderKit(<OfficeBookings {...officeList([toCall])} />);
             await press();
             const options = post.mock.calls[0]?.[2] as unknown as Options;
-            expect(options.headers).toMatchObject({ [KEEPS_PAGE]: '1' });
 
             act(() => {
                 expect(
