@@ -100,6 +100,43 @@ it('makes two versions and a cover of every film we take', function (string $nam
     '4K, HEVC in 10 bit, bright colours, upright' => ['bright.mp4', [720, 1280], [360, 640], false],
 ]);
 
+/** How bright the cover is as a whole, 0 to 255; it is a picture of our clear version. */
+function filmCutterBrightness(HealthVideo $video): float
+{
+    $picture = imagecreatefromstring(app(FileStore::class)->read(StoredFile::query()->findOrFail($video->cover_file_id)));
+    $sum = 0.0;
+    for ($x = 0; $x < imagesx($picture); $x++) {
+        for ($y = 0; $y < imagesy($picture); $y++) {
+            $colour = imagecolorat($picture, $x, $y);
+            $sum += 0.299 * ($colour >> 16 & 255) + 0.587 * ($colour >> 8 & 255) + 0.114 * ($colour & 255);
+        }
+    }
+
+    return $sum / (imagesx($picture) * imagesy($picture));
+}
+
+/*
+ * What a phone says about the light of its film (the screen, the brightest point, the room, Dolby Vision) helps to bring the colours to
+ * normal and then ends: ffmpeg would write it into our versions too, and FilmBoxes takes nothing it does not know.
+ * The numbers are what this cutter made before it took the light out. Taken out too early, a film of 4,000 nits comes out too bright.
+ */
+it('takes a film that says how bright it is, and its picture is as bright as before', function (string $name, float $brightness): void {
+    $video = filmCutterRun($name);
+    expect([$name, $video->status, $video->fail_code])->toBe([$name, 'ready', null])
+        ->and(array_keys(filmCutterVersions($video)))->toEqualCanonicalizing(['standard', 'low_data'])
+        ->and(filmCutterBrightness($video))->toEqualWithDelta($brightness, 1.0);
+})->with([
+    'HLG, says nothing' => ['hlg.mp4', 127.3],
+    'PQ, says nothing' => ['pq.mp4', 129.5],
+    'the screen' => ['light-mdcv.mp4', 127.0],
+    'the brightest point' => ['light-clli.mp4', 127.0],
+    'the light of the room' => ['light-amve.mp4', 127.3],
+    'Dolby Vision, as a new iPhone' => ['light-dolby.mp4', 127.3],
+    'all of it' => ['light-all.mp4', 127.0],
+    'HDR10, said inside the pictures only' => ['light-inside.mp4', 127.0],
+    'a film of ordinary colours' => ['light-ordinary.mp4', 155.1],
+]);
+
 it('makes the largest version a setting allows, and believes it', function (): void {
     // At the real time, see below.
     $this->clock->set(CarbonImmutable::createFromTimestampUTC((int) exec('date +%s')));

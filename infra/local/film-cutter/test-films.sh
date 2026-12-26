@@ -8,6 +8,38 @@ make() { ffmpeg -v error -y -nostdin -filter_threads 2 "$@"; }
 # A picture that moves everywhere, with grain: hard to make small. draw <size> <pictures a second> <seconds>
 draw() { DRAWN=(-f lavfi -t "$3" -i "mandelbrot=s=$1:r=$2:start_scale=2:end_scale=0.02:end_pts=1800,noise=alls=12:allf=t,format=yuv420p" -f lavfi -t "$3" -i 'sine=frequency=330:sample_rate=48000'); }
 H264=(-c:v libx264 -preset ultrafast -threads 2 -c:a aac)
+# In 10 bit and the wide colours of a new phone. bright <transfer> [<more for x265>]
+bright() {
+    BRIGHT=(-c:v libx265 -preset ultrafast -tag:v hvc1 -color_primaries bt2020 -color_trc "$1" -colorspace bt2020nc
+        -x265-params "log-level=none:pools=2:frame-threads=1:rc-lookahead=5:bframes=0:colorprim=bt2020:transfer=$1:colormatrix=bt2020nc${2:+:$2}")
+}
+
+# What a phone says about the light of a film, in boxes beside its pictures: the screen it was made on, the brightest point, the
+# light of the room, Dolby Vision 8.4. The brightest point is 4,000 nits: at 1,000 the picture would be the same without all this.
+# add_boxes <from> <to> <boxes in hex>: into the first track; the index stands at the end.
+MDCV=000000206d64637633c286c41d4c0bb884d03e803d13404202625a0000000032 CLLI=0000000c636c6c690fa00190
+AMVE=00000010616d7665002fe9a03d134042 DVVC=00000020647676430100102540$(printf %038d 0)
+add_boxes() {
+    perl -0777 -e '
+        my ($from, $to, $more) = ($ARGV[0], $ARGV[1], pack "H*", $ARGV[2]);
+        open my $in, "<:raw", $from or die; my $film = <$in>;
+        sub inside {
+            my ($text, $name, @path) = @_;
+            for (my $at = 0; $at < length $text;) {
+                my ($size, $type) = unpack "Na4", substr $text, $at, 8;
+                if ($type =~ /^$name$/) {
+                    my $head = {stsd => 16, hvc1 => 86, avc1 => 86}->{$type} // 8;
+                    my $rest = substr $text, $at + $head, $size - $head;
+                    $rest = @path ? inside($rest, @path) : $rest . $more;
+                    substr($text, $at, $size) = pack("N", $head + length $rest) . substr($text, $at + 4, $head - 4) . $rest;
+                    return $text;
+                }
+                $at += $size;
+            }
+            die "no $name in $from";
+        }
+        open my $out, ">:raw", $to or die; print $out inside($film, qw(moov trak mdia minf stbl stsd hvc1|avc1));' "$@"
+}
 
 # What a phone writes into its film: the place, the model, the time, a name, a chapter; and what a program adds: subtitles in the picture.
 draw 1280x720 30 8
@@ -28,17 +60,32 @@ for rate in 25 30; do for seconds in 5 60; do
     make "${DRAWN[@]}" "${H264[@]}" -b:v 17M "hard-$rate-$seconds.mp4"
 done; done
 
-# A new phone: 4K, 10 bit, bright colours, held upright.
-make -f lavfi -t 5 -i 'testsrc2=s=3840x2160:r=30,format=yuv420p10le' -c:v libx265 -preset ultrafast -b:v 30M -tag:v hvc1 \
-    -x265-params 'log-level=none:pools=2:frame-threads=1:rc-lookahead=5:bframes=0:colorprim=bt2020:transfer=arib-std-b67:colormatrix=bt2020nc' \
-    -color_primaries bt2020 -color_trc arib-std-b67 -colorspace bt2020nc bright0.mp4
-make -display_rotation 90 -i bright0.mp4 -c copy bright.mp4
-rm bright0.mp4
+# A new phone: 4K, 10 bit, bright colours, held upright, with all it says about the light.
+bright arib-std-b67
+make -f lavfi -t 5 -i 'testsrc2=s=3840x2160:r=30,format=yuv420p10le' "${BRIGHT[@]}" -b:v 30M bright0.mp4
+make -display_rotation 90 -i bright0.mp4 -c copy bright1.mp4
+add_boxes bright1.mp4 bright.mp4 "$MDCV$CLLI$AMVE$DVVC"
+rm bright0.mp4 bright1.mp4
+
+# The same light in small films: each box alone and all of them, once only inside the pictures (SEI), and once in a film of ordinary colours.
+small=(-f lavfi -t 6 -i 'testsrc2=s=640x360:r=30,format=yuv420p10le')
+bright arib-std-b67
+make "${small[@]}" "${BRIGHT[@]}" hlg.mp4
+bright smpte2084
+make "${small[@]}" "${BRIGHT[@]}" pq.mp4
+bright smpte2084 'master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(40000000,50):max-cll=4000,400'
+make "${small[@]}" "${BRIGHT[@]}" light-inside.mp4
+add_boxes pq.mp4 light-mdcv.mp4 "$MDCV"
+add_boxes pq.mp4 light-clli.mp4 "$CLLI"
+add_boxes hlg.mp4 light-amve.mp4 "$AMVE"
+add_boxes hlg.mp4 light-dolby.mp4 "$AMVE$DVVC"
+add_boxes pq.mp4 light-all.mp4 "$MDCV$CLLI$AMVE$DVVC"
 
 # Calm pictures: a film that is only long, and the one behind apps/server/tests/Fixtures/films.
 calm() { make -f lavfi -t "$1" -i 'gradients=s=1280x720:r=25:n=2:c0=0x0E7C74:c1=0xF5F1E8:speed=0.01:seed=7' -f lavfi -t "$1" -i 'sine=frequency=330:sample_rate=48000' -pix_fmt yuv420p "${H264[@]}" "$2"; }
 calm 6 calm.mp4
 calm 62 long.mp4
+add_boxes calm.mp4 light-ordinary.mp4 "$MDCV$CLLI$AMVE"
 
 # Forms a phone or an editor can give: pictures after the sound, few pictures, a strip, points eight times as wide as high.
 make -itsoffset 0.4 -i good.mp4 -i good.mp4 -map 0:v -map 1:a -c copy late.mp4
