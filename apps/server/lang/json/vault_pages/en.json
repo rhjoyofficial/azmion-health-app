@@ -2,6 +2,7 @@
     "vault_pages.title": "Health records",
     "vault_pages.title_of": "Health records of {name}",
     "vault_pages.back": "Back to the health records",
+    "vault_pages.back_family": "Back to the family",
     "vault_pages.kind.report": "Report",
     "vault_pages.kind.image": "Picture",
     "vault_pages.kind.prescription": "Paper prescription",

@@ -9,6 +9,7 @@ use App\Core\Settings\SettingsService;
 use App\Core\Ui\Words;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Support\AccountPages;
+use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Vault\Actions\Items\CreateVaultItem;
 use App\Modules\Vault\Actions\Items\DeleteVaultItem;
 use App\Modules\Vault\Actions\Items\ListVaultItems;
@@ -71,6 +72,8 @@ final class VaultController
             'items' => $items->toArray(),
             'addUrl' => VaultPages::rights($basis)['upload'] ? VaultAddress::of($person->id, 'add') : null,
             'timelineUrl' => VaultAddress::of($person->id, 'timeline'),
+            // The menu leads this reader to their own records; they came from the Family page.
+            'familyUrl' => $basis === PersonBasis::Shared ? '/app/family' : null,
             ...(VaultRight::isOwnSide($basis) ? ['own' => ['shareLine' => self::shareLine($person->id), 'sharesUrl' => VaultAddress::of($person->id, 'shares')]] : []),
             ...$errors,
         ]);

@@ -2,6 +2,7 @@
     "vault_pages.title": "স্বাস্থ্য রেকর্ড",
     "vault_pages.title_of": "{name}-এর স্বাস্থ্য রেকর্ড",
     "vault_pages.back": "স্বাস্থ্য রেকর্ডে ফিরে যান",
+    "vault_pages.back_family": "পরিবারে ফিরে যান",
     "vault_pages.kind.report": "রিপোর্ট",
     "vault_pages.kind.image": "ছবি",
     "vault_pages.kind.prescription": "কাগজের প্রেসক্রিপশন",

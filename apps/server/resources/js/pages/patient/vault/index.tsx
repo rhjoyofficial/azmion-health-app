@@ -196,6 +196,8 @@ export default function VaultIndex(props: VaultIndexPageProps) {
             title={t('vault_pages.title_of', { name: props.personName })}
             documentTitle={t('vault_pages.title')}
             barName={props.barName}
+            backUrl={props.familyUrl ?? undefined}
+            backLabel={t('vault_pages.back_family')}
             intro={t(
                 props.own
                     ? 'vault_pages.list.intro_own'

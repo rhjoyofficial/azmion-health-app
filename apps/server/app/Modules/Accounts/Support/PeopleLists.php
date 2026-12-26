@@ -175,14 +175,14 @@ final class PeopleLists
     }
 
     /**
-     * Which of these people the viewer may open the page of (Scope::Profile, decision 48), in one query: the own person, a
-     * managed dependant, a person cared for (`profile` comes with every live link), an adult who shares `profile` in a
-     * common group. The person page asks PersonAccess again; this only decides whether a list shows a link.
+     * Which of these people the viewer may open the page of (Scope::Profile, decision 48) or the health records of
+     * (Scope::VaultAll), in one query: the own person, a managed dependant, a person cared for whose link gives the scope, an
+     * adult who shares it in a common group. The page asks PersonAccess again; this only decides whether a list shows a link.
      *
      * @param  list<string>  $personIds
      * @return list<string>
      */
-    public function openable(User $viewer, array $personIds): array
+    public function openable(User $viewer, array $personIds, Scope $scope = Scope::Profile): array
     {
         if ($personIds === []) {
             return [];
@@ -201,7 +201,7 @@ final class PeopleLists
                       AND m.member_role IN ('holder', 'adult') AND m.left_at IS NULL AND m.can_manage_dependants AND mp.user_id = ?)
                 OR EXISTS (SELECT 1 FROM access_grants g
                     LEFT JOIN caregiver_links l ON l.id = g.caregiver_link_id
-                    WHERE g.person_id = p.id AND g.scope = 'profile' AND g.grantee_type = 'user' AND g.grantee_id = ?
+                    WHERE g.person_id = p.id AND g.scope = ? AND g.grantee_type = 'user' AND g.grantee_id = ?
                       AND g.revoked_at IS NULL AND g.valid_from <= ? AND (g.valid_until IS NULL OR g.valid_until > ?)
                       AND ((g.source = 'caregiver_link' AND l.status = 'active' AND (l.valid_until IS NULL OR l.valid_until > ?))
                         OR (g.source = 'family_share' AND EXISTS (SELECT 1 FROM family_members vm
@@ -209,7 +209,7 @@ final class PeopleLists
                             JOIN family_members pm ON pm.family_group_id = vm.family_group_id
                             WHERE vp.user_id = ? AND vm.member_role IN ('holder', 'adult') AND vm.left_at IS NULL
                               AND pm.person_id = p.id AND pm.left_at IS NULL)))))
-            SQL, [...$personIds, $viewer->id, $viewer->id, $viewer->id, $now, $now, $now, $viewer->id]);
+            SQL, [...$personIds, $viewer->id, $viewer->id, $scope->value, $viewer->id, $now, $now, $now, $viewer->id]);
 
         return array_values(array_map(fn (object $row): string => (string) data_get($row, 'id'), $rows));
     }

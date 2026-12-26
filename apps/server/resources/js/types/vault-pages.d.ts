@@ -177,6 +177,11 @@ export type VaultIndexPageProps = {
     addUrl: string | null;
     /** Why: opens the timeline. Who: readers. Basis: D24. */
     timelineUrl: string;
+    /**
+     * Why: the way back for a reader who came from the Family page: the menu leads them to their own records. Who: family
+     * adult; null for the own side and a caregiver. Basis: D4.
+     */
+    familyUrl: string | null;
     /** Why: what only the own side may know. Who: own side; ABSENT for everybody else. Basis: D4, D41. */
     own?: VaultIndexOwnSide;
 };

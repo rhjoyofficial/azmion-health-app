@@ -8,6 +8,7 @@
 import { Link } from '@inertiajs/react';
 import {
     ChevronRight,
+    FolderHeart,
     Mail,
     TriangleAlert,
     UserPlus,
@@ -171,6 +172,17 @@ function MemberRowItem({
                 ) : null}
             </div>
             <div className="flex max-w-full flex-wrap items-center gap-2">
+                {member.vaultUrl ? (
+                    <Button asChild variant="secondary" className={wrapButton}>
+                        <Link href={member.vaultUrl}>
+                            <Icon icon={FolderHeart} size="sm" />
+                            <span>
+                                {t('vault_pages.title')}
+                                {forName}
+                            </span>
+                        </Link>
+                    </Button>
+                ) : null}
                 {keep ? (
                     <Button
                         className={wrapButton}
