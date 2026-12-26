@@ -15,7 +15,7 @@ function wav(seconds = 3): Uint8Array<ArrayBuffer> {
     const bytes = new Uint8Array(44 + size).fill(128);
     const view = new DataView(bytes.buffer);
     const text = (at: number, word: string) =>
-        [...word].forEach((letter, i) =>
+        Array.from(word).forEach((letter, i) =>
             view.setUint8(at + i, letter.charCodeAt(0)),
         );
     text(0, 'RIFF');

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Health;
 
+use App\Core\Logging\ErrorText;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -34,7 +35,7 @@ final readonly class HealthReport
                 $ok = false;
                 Log::warning('Health check failed', [
                     'check' => $check->name(),
-                    'error' => $e->getMessage(),
+                    'error' => ErrorText::message($e),
                 ]);
             }
 

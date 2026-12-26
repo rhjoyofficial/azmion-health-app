@@ -377,7 +377,21 @@ describe('the window that says the session ends', () => {
                 },
                 '/app/people/p1/book',
             );
-            show();
+            show({
+                help: {
+                    ...page.help,
+                    helplines: [
+                        {
+                            id: 'h0',
+                            nameBn: 'জাতীয় জরুরি সেবা',
+                            nameEn: 'National emergency service',
+                            number: '999',
+                            available: null,
+                        },
+                        ...page.help.helplines,
+                    ],
+                },
+            });
             fireEvent.click(chest());
             act(() => {
                 vi.advanceTimersByTime(minutes * 60_000);
@@ -388,8 +402,8 @@ describe('the window that says the session ends', () => {
                     .querySelectorAll<HTMLAnchorElement>('a[href^="tel:"]'),
             ].map((one) => one.getAttribute('href'));
 
-            expect(numbers[0]).toBe('tel:999');
-            expect(numbers).toContain('tel:16263');
+            // 999 once, on its button: a second one in the list pushes the other lines off a small phone.
+            expect(numbers).toEqual(['tel:999', 'tel:16263']);
         },
     );
 });

@@ -3,20 +3,11 @@
 // A visit can be stopped from the page ("none of these" is on its way and a sign is ticked meanwhile).
 import { http } from '@inertiajs/react';
 import { useRef, useState } from 'react';
-import type { HttpResponse, VisitOptions } from '@inertiajs/core';
+import type { VisitOptions } from '@inertiajs/core';
+import { isSignInPage } from '@/lib/forget-history';
 
 /** `session`: the session has ended, and the sign-in page was not put over this one (`staysAtSignIn`). */
 export type VisitFailure = 'limit' | 'server' | 'line' | 'session';
-
-function isSignIn(response: HttpResponse): boolean {
-    try {
-        const page = JSON.parse(response.data) as { component?: unknown };
-
-        return page.component === 'patient/auth/sign-in';
-    } catch {
-        return false;
-    }
-}
 
 export function useBookingVisit() {
     const [busy, setBusy] = useState(false);
@@ -40,10 +31,11 @@ export function useBookingVisit() {
             return false;
         };
 
-        // Read before Inertia shows it: a visit that is stopped now changes nothing on the page.
+        // Read before Inertia shows it: a visit that is stopped now changes nothing on the page. That the browser
+        // forgets the earlier pages is done for every answer of the app (lib/forget-history.ts).
         const unwatch = staysAtSignIn
             ? http.onResponse((response) => {
-                  if (counts() && isSignIn(response)) {
+                  if (counts() && isSignInPage(response)) {
                       failed('session');
                       stop.current?.();
                   }

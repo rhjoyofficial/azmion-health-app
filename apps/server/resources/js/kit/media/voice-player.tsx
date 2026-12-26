@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { Alert } from '@/kit/feedback/alert';
 import { useI18n } from '@/kit/i18n/i18n';
+import { noteAnswer } from '@/lib/forget-history';
 
 export type VoicePlayerProps = {
     /** The signed address; it lives a few minutes. Another address of the same recording changes nothing that plays. */
@@ -142,6 +143,8 @@ async function fetchSound(
     try {
         const answer = await fetch(url, { credentials: 'same-origin', signal });
         const type = answer.headers.get('Content-Type') ?? '';
+
+        noteAnswer(answer);
 
         if (answer.status === 404) {
             return 'gone';

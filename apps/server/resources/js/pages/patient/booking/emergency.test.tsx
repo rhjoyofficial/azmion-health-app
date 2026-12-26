@@ -17,6 +17,8 @@ import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import type { BookingEmergencyPage } from '@/types/booking-pages';
+// It starts lib/forget-history.ts, as in the app.
+import '@/kit/theme/kit-root';
 import BookingEmergency from './emergency';
 
 // oxlint-disable-next-line typescript/unbound-method
@@ -195,6 +197,8 @@ describe('another place', () => {
         );
         const options = get.mock.calls[0][2]!;
         const cancel = vi.fn(() => options.onFinish?.({} as never));
+        const forget = vi.spyOn(router, 'clearHistory');
+        forget.mockClear();
         options.onCancelToken?.({ cancel });
 
         await act(async () => {
@@ -206,6 +210,7 @@ describe('another place', () => {
         });
 
         expect(cancel).toHaveBeenCalledTimes(1);
+        expect(forget).toHaveBeenCalledTimes(1);
         expect(screen.getByText(t('emergency.session_over'))).toBeVisible();
         expect(screen.queryByText(t('emergency.place_failed'))).toBeNull();
         expect(screen.getByText('Barguna Hospital')).toBeVisible();

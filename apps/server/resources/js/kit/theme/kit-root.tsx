@@ -11,7 +11,11 @@ import { wordSurfaceOf } from '@/kit/i18n/surfaces';
 import type { WordSurface } from '@/kit/i18n/surfaces';
 import type { Locale } from '@/types/ui-kit';
 import { KitToaster } from '@/kit/feedback/toast';
+import { forgetHistoryWhenTheSessionIsOver } from '@/lib/forget-history';
 import { BrandThemeProvider } from './brand-theme';
+
+// Once, with the module: app.tsx loads it before the first page, and no page is shown without it.
+forgetHistoryWhenTheSessionIsOver();
 
 type Words = {
     byLocale: Partial<Record<Locale, Messages>>;
