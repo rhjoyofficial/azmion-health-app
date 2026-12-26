@@ -15,6 +15,7 @@
 | Old error texts on a server that ran before these repairs | Rows of `failed_jobs`, Horizon's failed list and log files of the app and of PostgreSQL keep what they have | Whoever sets up the real website, before the first patient: empty `failed_jobs`, Horizon's failed list and the old log files once |
 | An error about a value itself (SQLSTATE class 22) | PostgreSQL names the value in the first line, with terse as well: `invalid input syntax for type integer: "..."`. Our own texts cut it off, the log of the database server does not. The app checks what it is given before it writes, so it takes a fault of ours | Stays open, known. Who reads the log of the database server is part of the set-up of the real website |
 | "Back" while nobody asks the server | One rule for the whole app forgets the earlier pages as soon as an answer says that the session is over (`lib/forget-history.ts`, group C, 81923723). As long as no request is made after the end, "Back" still shows them, every page of the app and not only these | The coordinator |
+| The price of `report_followup` on the fees page | Nobody can book this kind any more (decision 19, changed on 26 Dec): a report after a consult is sent free and answered in writing. The page still offers its price, which nothing reads | WP-17, together with the free answer to a report |
 | The danger signs, the helplines and the questions of the form | Sample lists; they need the signature of the medical lead (plan, "Nothing clinical is live before these are signed"). | The medical lead |
 
 ## Notes for the join with main
