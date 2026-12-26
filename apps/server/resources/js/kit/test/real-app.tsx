@@ -83,9 +83,7 @@ export async function startApp(
         },
     });
     // The client can be asked for another page from now on.
-    await vi.waitFor(() =>
-        expect(mount.childElementCount).toBeGreaterThan(0),
-    );
+    await vi.waitFor(() => expect(mount.childElementCount).toBeGreaterThan(0));
     await document.fonts.ready;
 }
 
