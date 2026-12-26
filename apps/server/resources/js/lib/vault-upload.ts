@@ -23,12 +23,14 @@ export class UploadBroke extends Error {
     constructor(
         /** The words of the server for the person; null = it gave none. */
         readonly words: string | null,
-        /** The page that did not arrive; null = the upload could not be opened. */
+        /** The page that did not arrive; null = it was not about one page. */
         readonly page: number | null,
         /** This picture will never be taken: the person must replace it. */
         readonly refused: boolean,
         /** The line was dead; false = there was an answer, perhaps without words for the person. */
         readonly offline: boolean,
+        /** Nobody is signed in any more: nothing was looked at, and only a new sign-in helps. */
+        readonly signedOut = false,
     ) {
         super('upload broke');
         this.name = 'UploadBroke';
@@ -57,8 +59,11 @@ export const PAUSES_MS = [2_000, 5_000, 10_000];
 
 const withoutAnswer = ({ status }: JsonFailure) =>
     status === 0 || status >= 500;
-/** Signed out, an old form or a used-up limit: the server never looked at the file. */
-const NOT_LOOKED_AT = [401, 419, 429];
+/** The login is over, or its cookies are gone. The sign-in page counts as a 401 (kit/admin/request-json.ts). */
+const isSignedOut = ({ status }: JsonFailure) =>
+    status === 401 || status === 419;
+/** A used-up limit: the server never looked at the file. */
+const NOT_LOOKED_AT = 429;
 const wordsOf = ({ errors, code, message }: JsonFailure) =>
     Object.values(errors)[0] ?? (code === null ? null : message);
 
@@ -94,10 +99,15 @@ async function post<T>(
     body: Record<string, unknown> | FormData,
     signal: AbortSignal,
     pauses: number[],
+    page: number | null = null,
 ) {
     for (let attempt = 0; ; attempt++) {
         const result = await requestJson<T>(url, { body, signal });
         signal.throwIfAborted();
+
+        if (!result.ok && isSignedOut(result)) {
+            throw new UploadBroke(null, page, false, false, true);
+        }
 
         if (
             result.ok ||
@@ -162,7 +172,7 @@ export class VaultUpload {
 
             if (
                 !result.ok &&
-                (withoutAnswer(result) || NOT_LOOKED_AT.includes(result.status))
+                (withoutAnswer(result) || result.status === NOT_LOOKED_AT)
             ) {
                 throw new OriginalNotArrived();
             }
@@ -247,6 +257,7 @@ export class VaultUpload {
             fileBody(picture, 'page.jpg', page),
             signal,
             PAUSES_MS,
+            page,
         );
 
         if (result.ok) {

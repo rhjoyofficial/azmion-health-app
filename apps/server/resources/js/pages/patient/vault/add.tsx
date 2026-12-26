@@ -20,6 +20,7 @@ import { Alert } from '@/kit/feedback/alert';
 import { Progress } from '@/kit/feedback/spinner';
 import { formatBytes } from '@/kit/forms/parse';
 import { useI18n } from '@/kit/i18n/i18n';
+import { SignedOutNote, stayAtSignIn } from '@/kit/vault/signed-out';
 import { VaultFrame } from '@/kit/vault/vault-frame';
 import { PdfPagesRefused } from '@/lib/pdf-pages';
 import {
@@ -156,11 +157,15 @@ export default function VaultAdd({
     const [upload] = useState(() => held?.upload ?? new VaultUpload(openUrl));
     /** All pages are there, the original PDF is not: the person says how to go on. */
     const [originalLost, setOriginalLost] = useState(false);
+    /** The login ended on the way: the page and its pictures stay until the person has signed in beside it. */
+    const [signedOut, setSignedOut] = useState(false);
     const running = useRef<AbortController | null>(null);
     const heading = useRef<HTMLHeadingElement>(null);
     const problemPlace = useIntoView(problem);
     const waits = held !== null && work === null;
-    const newsPlace = useIntoView(waits || originalLost);
+    const newsPlace = useIntoView(
+        signedOut ? 'signed out' : waits || originalLost,
+    );
     const cameBack = useRef(held !== null);
     const picked = paper !== null;
     const photoTypes = rules.accept.filter((type) => type.startsWith('image/'));
@@ -183,6 +188,7 @@ export default function VaultAdd({
         running.current = controller;
         setProblem(null);
         setOriginalLost(false);
+        setSignedOut(false);
         setWork(first);
 
         return controller.signal;
@@ -191,6 +197,7 @@ export default function VaultAdd({
         running.current?.abort();
         upload.abandon();
         setOriginalLost(false);
+        setSignedOut(false);
         setWork(null);
     };
 
@@ -328,15 +335,28 @@ export default function VaultAdd({
             return false;
         };
 
+        // Turned away at the door. An earlier try may still have made the paper.
+        const turnedAway = () => {
+            if (!wasHeld) {
+                answered();
+            }
+        };
+        const stay = stayAtSignIn(() => {
+            turnedAway();
+            setSignedOut(true);
+        });
+
         // Held from here on: the person may leave before the answer comes.
         saves.set(saveUrl, one);
+        setSignedOut(false);
         setWork({ doing: 'saving' });
         router.post(
             saveUrl,
             { upload_id: one.uploadId, ...paperBody(one.values) },
             {
+                ...stay.options,
                 preserveScroll: true,
-                // Any other page, such as the sign-in, says nothing about the paper.
+                // Any other page says nothing about the paper.
                 onSuccess: ({ component }) => {
                     if (component === 'patient/vault/item') {
                         answered();
@@ -348,19 +368,14 @@ export default function VaultAdd({
                         return unanswered('server');
                     }
 
-                    // This try was turned away at the door. An earlier one may still have made the paper.
-                    if (!wasHeld) {
-                        answered();
-                    }
+                    turnedAway();
                 },
                 // A refused field comes back to this page: the pictures must still be here.
                 preserveState: true,
                 onError: (answer: Errors) => {
                     // The page was open too long: turned away at the door, like a limit above.
                     if (isExpired(answer)) {
-                        if (!wasHeld) {
-                            answered();
-                        }
+                        turnedAway();
 
                         return;
                     }
@@ -386,6 +401,7 @@ export default function VaultAdd({
                     }
                 },
                 onFinish: () => {
+                    stay.end();
                     setHeld(saves.get(saveUrl) ?? null);
                     setWork(null);
                 },
@@ -434,10 +450,22 @@ export default function VaultAdd({
                 return;
             }
 
-            const { words, page, refused, offline } =
-                error instanceof UploadBroke
-                    ? error
-                    : new UploadBroke(null, null, false, false);
+            const {
+                words,
+                page,
+                refused,
+                offline,
+                signedOut: isSignedOut,
+            } = error instanceof UploadBroke
+                ? error
+                : new UploadBroke(null, null, false, false);
+
+            if (isSignedOut) {
+                setSignedOut(true);
+                setWork(null);
+
+                return;
+            }
 
             if (page !== null) {
                 setOpen(page);
@@ -639,7 +667,11 @@ export default function VaultAdd({
                                 errors={errors}
                                 disabled={work !== null || held !== null}
                             />
-                            <div ref={newsPlace} className="empty:hidden">
+                            <div
+                                ref={newsPlace}
+                                className="flex flex-col gap-4 empty:hidden"
+                            >
+                                {signedOut ? <SignedOutNote /> : null}
                                 {waits ? (
                                     <Alert
                                         tone="danger"

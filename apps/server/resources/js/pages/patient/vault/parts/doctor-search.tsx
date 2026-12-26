@@ -9,12 +9,13 @@ import { cleanWord } from '@/kit/data/list-search';
 import { FormField } from '@/kit/forms/form-field';
 import { TextInput } from '@/kit/forms/text-input';
 import { useI18n } from '@/kit/i18n/i18n';
+import { SignedOutNote } from '@/kit/vault/signed-out';
 import type { ShareableDoctorRow, ShareableDoctors } from '@/types/vault-pages';
 
 const SHORTEST = 2;
 
 type Answer =
-    | { state: 'none' | 'asking' | 'failed' }
+    | { state: 'none' | 'asking' | 'failed' | 'signed out' }
     | { state: 'refused'; words: string }
     | { state: 'found'; doctors: ShareableDoctorRow[] };
 
@@ -70,7 +71,11 @@ export function DoctorSearch({
             setAnswer(
                 result.errors.search
                     ? { state: 'refused', words: result.errors.search }
-                    : { state: 'failed' },
+                    : {
+                          state: [401, 419].includes(result.status)
+                              ? 'signed out'
+                              : 'failed',
+                      },
             );
         }
     };
@@ -134,11 +139,15 @@ export function DoctorSearch({
                       ? t('vault_pages.doctor.none')
                       : ''}
             </p>
-            {answer.state === 'failed' ? (
+            {answer.state === 'failed' || answer.state === 'signed out' ? (
                 <div className="flex flex-col items-start gap-2">
-                    <p role="alert" className="text-body text-text-danger">
-                        {t('vault_pages.doctor.failed')}
-                    </p>
+                    {answer.state === 'failed' ? (
+                        <p role="alert" className="text-body text-text-danger">
+                            {t('vault_pages.doctor.failed')}
+                        </p>
+                    ) : (
+                        <SignedOutNote />
+                    )}
                     <Button
                         variant="secondary"
                         onClick={() => void ask(cleanWord(word))}

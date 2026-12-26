@@ -188,6 +188,7 @@
     "vault_pages.add.page_lost": "পাতা {page} পৌঁছায়নি",
     "vault_pages.add.page_refused": "পাতা {page} নেওয়া যায়নি",
     "vault_pages.add.go_on": "আবার “নিশ্চিত করে আপলোড করুন” চাপুন। যে পাতাগুলো পৌঁছে গেছে, সেগুলো আবার পাঠানো হবে না।",
+    "vault_pages.signed_out_hint": "এই পেজের সবকিছু এখানেই থাকবে। নতুন ট্যাবে সাইন ইন করুন, তারপর এখানে ফিরে এসে বোতামটি আবার চাপুন।",
     "vault_pages.photo.type": "এটি ছবি বা PDF নয়। একটি JPG, PNG বা PDF বেছে নিন।",
     "vault_pages.photo.too_large": "এই ছবিটি {mb} MB-এর চেয়ে বড়। ছোট সাইজের ছবি তুলুন।",
     "vault_pages.photo.unreadable": "এই ফোনে ছবিটি খোলা যাচ্ছে না। একটি JPG বা PNG বেছে নিন, ছোট সাইজের ছবি তুলুন, অথবা ছবিটির স্ক্রিনশট নিন।",
