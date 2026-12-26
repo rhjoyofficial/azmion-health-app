@@ -12,7 +12,7 @@ import { DocumentUpload, PhotoUpload } from './own-upload';
 type Options = {
     onError?: (errors: Record<string, string>) => void;
     onNetworkError?: (error: Error) => void;
-    onHttpException?: (response: { status: number }) => void;
+    onHttpException?: (response: { status: number }) => boolean | void;
     onFinish?: () => void;
 };
 
@@ -85,19 +85,33 @@ describe('a photo', () => {
         expect(again()).toBeEnabled();
     });
 
+    // `false`: the card says it, so the notice for the whole app does not. The words of a limit come from there.
     it.each([
-        ['a server that failed', { status: 500 }],
-        ['too many tries', { status: 429 }],
-    ])('does not blame the network for %s', async (_name, response) => {
-        const container = await photo();
-        answer((options) => options.onHttpException?.(response));
+        ['a server that failed', 500, 'forms.file.unknown', false],
+        [
+            'a web server in front that gave up',
+            504,
+            'forms.file.unknown',
+            false,
+        ],
+        ['a file that is too large for it', 413, 'forms.file.not_sent', false],
+        ['no permission', 403, 'forms.file.not_sent', false],
+        ['too many tries', 429, 'forms.file.not_sent', undefined],
+    ])(
+        'does not blame the network for %s',
+        async (_name, status, words, own) => {
+            const container = await photo();
+            answer((options) => {
+                expect(options.onHttpException?.({ status })).toBe(own);
+            });
 
-        expect(await screen.findByRole('alert')).toHaveTextContent(
-            w('en', 'forms.file.not_sent'),
-        );
-        expect(container).not.toHaveTextContent(NETWORK);
-        expect(again()).toBeEnabled();
-    });
+            expect(await screen.findByRole('alert')).toHaveTextContent(
+                w('en', words),
+            );
+            expect(container).not.toHaveTextContent(NETWORK);
+            expect(again()).toBeEnabled();
+        },
+    );
 });
 
 describe('a document', () => {
