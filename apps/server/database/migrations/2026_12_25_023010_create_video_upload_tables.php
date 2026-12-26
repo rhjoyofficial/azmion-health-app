@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\DB;
  *   wording_version and promised_at: the promises of a company upload, given before the film exists (decision 16). They become
  *   a row of health_video_statements in the transaction that publishes the film, so a company video that was never published
  *   can still be deleted (decision 35).
+ *   An upload outlives its video (video_id is empty then) until the month is over: it counts for the monthly number of its person,
+ *   or deleting would give the number back. EndOldUploadsJob deletes it.
  * - health_video_upload_pieces: the key is (upload, number), so the same piece sent twice is one piece.
  * - health_video_runs: one row for each making of the versions of one film, up to three tries. The partial unique index on a
  *   constant allows ONE active run in the whole table: there is one folder and one cutter (decision 6). A restart of the
@@ -29,7 +31,7 @@ return new class extends Migration
         DB::unprepared(<<<'SQL'
             CREATE TABLE health_video_uploads (
                 id uuid NOT NULL DEFAULT uuidv7() PRIMARY KEY,
-                video_id uuid NOT NULL,
+                video_id uuid NULL,
                 user_id uuid NOT NULL,
                 size_bytes bigint NOT NULL,
                 piece_bytes integer NOT NULL,
@@ -41,8 +43,10 @@ return new class extends Migration
                 promised_at timestamptz(6) NULL,
                 created_at timestamptz(6) NOT NULL DEFAULT now(),
                 updated_at timestamptz(6) NOT NULL DEFAULT now(),
-                CONSTRAINT health_video_uploads_video_id_foreign FOREIGN KEY (video_id) REFERENCES health_videos (id) ON DELETE CASCADE,
+                CONSTRAINT health_video_uploads_video_id_foreign FOREIGN KEY (video_id) REFERENCES health_videos (id) ON DELETE SET NULL,
                 CONSTRAINT health_video_uploads_user_id_foreign FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE RESTRICT,
+                -- Whoever deletes a video ends its upload first.
+                CONSTRAINT health_video_uploads_without_video_check CHECK (video_id IS NOT NULL OR status NOT IN ('open','complete')),
                 CONSTRAINT health_video_uploads_size_bytes_check CHECK (size_bytes > 0),
                 CONSTRAINT health_video_uploads_piece_bytes_check CHECK (piece_bytes > 0),
                 -- ceil(size / piece) in whole numbers. An empty film is reported by the check on its size.

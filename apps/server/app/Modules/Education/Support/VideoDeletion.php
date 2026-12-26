@@ -10,7 +10,8 @@ use App\Modules\Education\Models\HealthVideo;
 
 /**
  * The end of a whole video inside the transaction of its Action, which has asked who may and whether it may go: its row, and with it
- * its uploads, runs and versions. The files go after the commit. Its audit trail stays.
+ * its runs and versions. The files go after the commit. Its audit trail stays, and so do its uploads until the month is over: they count
+ * for the monthly number.
  */
 final class VideoDeletion
 {

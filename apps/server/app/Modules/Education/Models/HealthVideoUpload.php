@@ -14,12 +14,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * One film on its way to us, in pieces (plan-WP-23 decisions 1 to 4, migration 023010). `open` takes pieces, `complete` has
  * them all and waits for its run, `used` was put together and stored, `ended` came to nothing. A video has at most one that
- * is open or complete. waiting_since: the disk is nearly full and the pieces wait; that time is added to expires_at.
+ * is open or complete. When the video is deleted the upload stays without it until the month is over, for the monthly number.
+ * waiting_since: the disk is nearly full and the pieces wait; that time is added to expires_at.
  * wording_version and promised_at: the three promises of a company upload, given before the film exists (decision 16).
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
  *
  * @property string $id
- * @property string $video_id
+ * @property string|null $video_id
  * @property string $user_id
  * @property int $size_bytes
  * @property int $piece_bytes

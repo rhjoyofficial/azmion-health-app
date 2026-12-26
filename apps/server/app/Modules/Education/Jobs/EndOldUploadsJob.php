@@ -18,7 +18,7 @@ use Throwable;
  * Ends the uploads whose time is over and deletes the pieces nobody needs (plan-WP-23 decisions 1, 4 and 26); once an hour.
  *
  * A piece is found by its address in the store and not by its row: a worker that is killed between the store and the row leaves a file
- * without one. The pieces of an upload that is open, or complete and waiting for the cutter, are never touched.
+ * without one, or whose upload is forgotten. The pieces of an upload that is open, or complete and waiting for the cutter, are never touched.
  */
 final class EndOldUploadsJob implements ShouldQueue
 {
@@ -51,6 +51,7 @@ final class EndOldUploadsJob implements ShouldQueue
             $time->goOn();
         }
         $time->endOld();
+        $time->forgetOld();
 
         $portion = $this->portion();
         $failures = 0;

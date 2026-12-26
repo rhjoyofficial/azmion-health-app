@@ -6,7 +6,6 @@ namespace App\Modules\Education\Actions\Upload;
 
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
-use App\Core\Time\DhakaTime;
 use App\Models\User;
 use App\Modules\Education\Models\HealthVideo;
 use App\Modules\Education\Models\HealthVideoUpload;
@@ -14,7 +13,6 @@ use App\Modules\Education\Support\FilmRoom;
 use App\Modules\Education\Support\VideoProblem;
 use App\Modules\Education\Support\VideoPromises;
 use App\Modules\Education\Support\VideoStates;
-use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 
@@ -146,7 +144,6 @@ final class OpenUpload
     private function assertPersonMay(User $user, HealthVideo $video, string $ability): void
     {
         DB::update('UPDATE users SET updated_at = updated_at WHERE id = ?', [$user->id]);
-        $now = $this->clock->now();
 
         // An upload whose time is over does not count, also when the job that ends it has not come by yet.
         if ($this->time->running(HealthVideoUpload::query()->where('user_id', $user->id))->exists()) {
@@ -159,15 +156,10 @@ final class OpenUpload
         }
 
         if ($ability === UploadDoor::DOCTOR) {
-            $thisMonth = HealthVideoUpload::query()->where('user_id', $user->id)->where('created_at', '>=', self::monthStart($now))->count();
+            $thisMonth = HealthVideoUpload::query()->where('user_id', $user->id)->where('created_at', '>=', $this->time->monthStart())->count();
             if ($thisMonth >= $this->settings->int('videos.uploads_per_month')) {
                 throw VideoProblem::of('monthly_limit');
             }
         }
-    }
-
-    private static function monthStart(CarbonImmutable $now): CarbonImmutable
-    {
-        return DhakaTime::dayStart(substr(DhakaTime::date($now), 0, 8).'01');
     }
 }

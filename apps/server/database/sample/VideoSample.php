@@ -97,6 +97,9 @@ final class VideoSample extends SamplePart
         foreach (['health_video_reports', 'health_video_reviews', 'health_video_statements'] as $table) {
             $this->delete($tally, $table, fn ($query) => $query->whereIn('video_id', (clone $videos)->select('id')));
         }
+        // An upload holds its video while it runs, and stays when a tester has deleted the video.
+        $this->delete($tally, 'health_video_uploads', fn ($query) => $query->whereIn('video_id', (clone $videos)->select('id'))
+            ->orWhereIn('user_id', DB::table('users')->where('is_sample', true)->select('id')));
         $this->delete($tally, 'health_videos', fn ($query) => $query->where('is_sample', true));
 
         foreach ($covers as $cover) {

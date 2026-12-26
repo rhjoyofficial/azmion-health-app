@@ -6,6 +6,7 @@ namespace App\Modules\Education\Actions\Upload;
 
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
+use App\Core\Time\DhakaTime;
 use App\Modules\Education\Models\HealthVideoUpload;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -73,6 +74,18 @@ final class UploadTime
         $now = $this->now();
         DB::update("UPDATE health_video_uploads SET status = 'ended', waiting_since = NULL, updated_at = ?
              WHERE status = 'open' AND ((waiting_since IS NULL AND expires_at <= ?) OR waiting_since <= ?)", [$now, $now, self::text($this->waitsSince())]);
+    }
+
+    /** The month of `videos.uploads_per_month` began at this moment: the first of the month, 00:00 in Dhaka. */
+    public function monthStart(): CarbonImmutable
+    {
+        return DhakaTime::dayStart(substr(DhakaTime::date($this->clock->now()), 0, 8).'01');
+    }
+
+    /** An upload whose video was deleted counted until the end of its month. Now nothing needs it; its pieces go with their files. */
+    public function forgetOld(): void
+    {
+        DB::delete('DELETE FROM health_video_uploads WHERE video_id IS NULL AND created_at < ?', [self::text($this->monthStart())]);
     }
 
     /** Whoever has waited since this moment, or longer, has waited too long. */

@@ -20,7 +20,7 @@ General health and lifestyle videos (spec/02 section 17, CR-11, FR-EDU-01 to 06)
 
 ## How a film arrives and is made (WP-23a)
 
-- `health_video_uploads` and `health_video_upload_pieces`: a film comes in pieces of 8 MB. One upload under way for each video; the same piece sent twice is one piece. A company upload carries the promises, because its film is published as soon as it is ready.
+- `health_video_uploads` and `health_video_upload_pieces`: a film comes in pieces of 8 MB. One upload under way for each video; the same piece sent twice is one piece. A company upload carries the promises, because its film is published as soon as it is ready. When a video is deleted its uploads stay without it until the month in Dhaka is over, because they count for the monthly number.
 - `health_video_runs`: one row for each making of the versions, up to three tries. A partial UNIQUE index allows ONE active run in the whole table, because there is one folder and one cutter. A restart goes on from this row.
 - `health_video_statements` and `health_video_reviews`: who promised what for which film, and who answered. APPEND-ONLY; only the sample reset may empty them.
 - The film is cut in the container `film-cutter`, which has no network and no secret (`infra/local/README.md`). PHP and the cutter talk through three folders (`core.films.folder`): `in`, `out`, `signs`. PHP trusts nothing that comes out of `out`.
