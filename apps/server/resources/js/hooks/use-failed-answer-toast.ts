@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { useEffect, useEffectEvent } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { limitWords } from '@/hooks/use-limit-toast';
 import { toast } from '@/kit/feedback/toast';
 import { useI18n } from '@/kit/i18n/i18n';
@@ -23,18 +23,21 @@ type What = 'not_opened' | 'refused' | 'unknown';
  */
 export function useFailedAnswerToast(): void {
     const { t } = useI18n();
-    const say = useEffectEvent((what: What) =>
+    const isSaid = useRef(false);
+    const say = useEffectEvent((what: What) => {
+        isSaid.current = true;
         toast.error(t(`feedback.failed_answer.${what}`), {
             id: TOAST,
             duration: READING_TIME,
-        }),
-    );
+        });
+    });
 
     useEffect(() => {
         const off = [
             router.on('start', ({ detail: { visit } }) => {
-                if (visit.method !== 'get') {
+                if (isSaid.current && visit.method !== 'get') {
                     // It is about the write before this one.
+                    isSaid.current = false;
                     toast.dismiss(TOAST);
                 }
             }),
