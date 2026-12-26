@@ -622,11 +622,15 @@ describe('the public website', () => {
             vi.fn(
                 (url: string, init: RequestInit) =>
                     new Promise<Response>((resolve, reject) => {
-                        sent.push([
-                            init.method,
-                            url,
-                            JSON.parse(init.body as string),
-                        ]);
+                        sent.push(
+                            init.method === 'GET'
+                                ? ['GET', url]
+                                : [
+                                      init.method,
+                                      url,
+                                      JSON.parse(init.body as string),
+                                  ],
+                        );
                         answers.push((status, body) =>
                             status === 0
                                 ? reject(new TypeError('no line'))
@@ -721,21 +725,111 @@ describe('the public website', () => {
         expect(loaded().only).toEqual(['website']);
     });
 
-    it('asks what counts when no answer came, and takes it back when the press did arrive', async () => {
-        const { rerender } = renderKit(<EditVideo {...pages.ready} />);
-        await userEvent.click(box());
-        await answer(0);
+    describe('nobody knows whether the press arrived', () => {
+        const unsure = () =>
+            screen.queryByText(word('console_videos.website_unsure'));
+        const online = () =>
+            act(() => {
+                window.dispatchEvent(new Event('online'));
+            });
 
-        expect(box()).toBeChecked();
-        expect(screen.getByRole('alert')).toHaveTextContent(
-            word('videos_common.form.no_answer'),
+        it.each([0, 500, 503])(
+            'after %i: no old value as certain and no words of a machine, and the truth as soon as the line is back',
+            async (status) => {
+                renderKit(<EditVideo {...pages.published} />);
+                await userEvent.click(box());
+                await userEvent.click(
+                    dialog().getByRole('button', {
+                        name: word('console_videos.website_off.confirm'),
+                    }),
+                );
+                await answer(status, { message: 'Server Error' });
+
+                expect(unsure()).toBeInTheDocument();
+                expect(screen.queryByText(/Server Error/)).toBeNull();
+                expect(box()).not.toBeChecked();
+                // It is not known now.
+                expect(
+                    screen.queryByText(word('console_videos.website_now')),
+                ).toBeNull();
+                expect(reload).not.toHaveBeenCalled();
+
+                online();
+                expect(sent[1]).toEqual(['GET', none.website]);
+                await answer(200, { allowed: false });
+                expect(unsure()).toBeNull();
+                expect(box()).not.toBeChecked();
+                expect(
+                    screen.getByText(word('videos_common.form.saved')),
+                ).toBeInTheDocument();
+                expect(loaded().only).toEqual(['website']);
+            },
         );
 
-        const website = { ...pages.ready.website, isAllowed: false };
-        act(() => loaded().onSuccess({ props: { website } } as never));
-        rerender(<EditVideo {...pages.ready} website={website} />);
-        expect(box()).not.toBeChecked();
-        expect(screen.queryByRole('alert')).toBeNull();
+        it('it did not arrive: the switch goes back, and says so', async () => {
+            renderKit(<EditVideo {...pages.ready} />);
+            await userEvent.click(box());
+            await answer(0);
+            online();
+            await answer(200, { allowed: true });
+
+            expect(unsure()).toBeNull();
+            expect(box()).toBeChecked();
+            expect(screen.getByRole('alert')).toHaveTextContent(
+                word('console_videos.website_failed'),
+            );
+        });
+
+        it('it asks again by itself, more and more seldom, and a new press ends the asking', async () => {
+            vi.useFakeTimers({
+                toFake: ['setTimeout', 'clearTimeout'],
+                shouldAdvanceTime: true,
+            });
+            const user = userEvent.setup({
+                advanceTimers: vi.advanceTimersByTime,
+            });
+
+            try {
+                renderKit(<EditVideo {...pages.ready} />);
+                await user.click(box());
+                await answer(0);
+                await act(() => vi.advanceTimersByTimeAsync(2100));
+                expect(sent).toHaveLength(2);
+                await answer(0);
+                await act(() => vi.advanceTimersByTimeAsync(2100));
+                expect(sent).toHaveLength(2);
+                await act(() => vi.advanceTimersByTimeAsync(2100));
+                expect(sent).toHaveLength(3);
+                expect(unsure()).toBeInTheDocument();
+
+                // The question is still on its way: its answer is about the press before.
+                await user.click(box());
+                expect(sent[3]).toEqual([
+                    'PUT',
+                    own.website,
+                    { allowed: true },
+                ]);
+                await answer(200, { allowed: false });
+                expect(box()).toBeChecked();
+                expect(saving()).toBeInTheDocument();
+                await answer(204);
+                expect(box()).toBeChecked();
+                await act(() => vi.advanceTimersByTimeAsync(60_000));
+                expect(sent).toHaveLength(4);
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
+        it('asks no more when the page is left', async () => {
+            const { unmount } = renderKit(<EditVideo {...pages.ready} />);
+            await userEvent.click(box());
+            await answer(0);
+            unmount();
+            online();
+
+            expect(sent).toHaveLength(1);
+        });
     });
 
     it('offers a sign-in beside the page when nobody is signed in any more', async () => {
