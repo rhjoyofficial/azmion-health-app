@@ -74,6 +74,32 @@ describe('AD-15, what stands on the page', () => {
         ).toHaveAttribute('href', onePage.listUrl);
     });
 
+    it.each([
+        ['en', 5000, '250৳ (50% of the price)'],
+        ['bn', 5000, '250৳ (ফির 50%)'],
+        ['en', 3350, '250৳ (33.50% of the price)'],
+    ] as const)(
+        'writes the share as a percent, %s %i',
+        (locale, shareBp, line) => {
+            renderKit(
+                <OfficeBooking
+                    {...onePage}
+                    cancel={null}
+                    refund={{
+                        taka: 250,
+                        shareBp,
+                        reason: 'office_cancel',
+                        decidedAt: '2027-01-16T06:00:00Z',
+                        to: 'original_method',
+                    }}
+                />,
+                { locale },
+            );
+
+            expect(screen.getByText(line)).toBeInTheDocument();
+        },
+    );
+
     it('shows what is owed and why, and no button when it is over', () => {
         renderKit(
             <OfficeBooking

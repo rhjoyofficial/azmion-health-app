@@ -57,7 +57,9 @@ describe('BookingSteps', () => {
 
     it('says what comes back as a part, not as an amount', () => {
         renderKit(<BookingSteps {...stepsPage} />);
-        expect(screen.getByText(/Later than that/)).toHaveTextContent('50.00%');
+        expect(screen.getByText(/Later than that/)).toHaveTextContent(
+            'get 50% back',
+        );
     });
 
     it('pays without a form: it can be written until the consult begins', async () => {
