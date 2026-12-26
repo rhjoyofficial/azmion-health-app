@@ -257,6 +257,17 @@ describe('what stands in the way of a booking', () => {
         expect(screen.queryAllByRole('checkbox')).toEqual([]);
     });
 
+    it('gives no way on while the server says wait, with 999 and no word of a sign', () => {
+        show({ dangerList: null, nextUrl: null });
+
+        expect(screen.getByText(t('start.no_list_wait_body'))).toBeVisible();
+        expect(screen.queryByText(t('start.no_list_body'))).toBeNull();
+        expect(
+            screen.queryByRole('link', { name: t('start.go_on') }),
+        ).toBeNull();
+        expect(callLinks().length).toBeGreaterThan(1);
+    });
+
     it('asks nothing twice while an answer counts, and asks again when something changed', async () => {
         show({ clearUntil: '2027-01-15T08:30:00Z' });
 
