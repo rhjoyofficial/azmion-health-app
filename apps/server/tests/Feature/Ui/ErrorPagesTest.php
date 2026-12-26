@@ -27,6 +27,7 @@ beforeEach(function (): void {
         Route::get('/_errors/down', fn () => abort(503));
         Route::post('/_errors/expired', fn () => throw new TokenMismatchException);
         Route::post('/_errors/save', fn () => throw new RuntimeException('boom'));
+        Route::post('/app/_errors/save', fn () => throw new RuntimeException('boom'));
         Route::put('/_errors/save-down', fn () => abort(503));
         Route::post('/_errors/save-forbidden', fn () => abort(403));
         Route::post('/_errors/save-gone', fn () => abort(404));
@@ -224,7 +225,7 @@ describe('a failed write of Inertia', function (): void {
         'server error' => ['/_errors/broken', 500],
         'unavailable' => ['/_errors/down', 503],
         'no permission' => ['/_errors/forbidden', 403],
-        'not found' => ['/no-such-page', 404],
+        'not found (elsewhere the website answers, SiteNotFoundTest)' => ['/app/no-such-page', 404],
     ]);
 
     it('leaves a partial reload as it is', function (): void {
@@ -246,17 +247,18 @@ describe('a status without a page of its own, opened without Inertia', function 
             ->assertDontSee('Raw English words');
     })->with([400, 401, 413, 422, 429]);
 
+    // Under a signed-in area. Elsewhere the website answers with its 404 (SiteNotFoundTest).
     it('leads away from an address that only takes a form', function (): void {
-        $this->from('/settings')->get('/_errors/save')->assertStatus(405)->assertHeader('Allow', 'POST')->assertSee('href="/settings"', false);
-        $this->flushHeaders()->get('/_errors/save')->assertStatus(405)->assertSee('href="/"', false);
+        $this->from('/settings')->get('/app/_errors/save')->assertStatus(405)->assertHeader('Allow', 'POST')->assertSee('href="/settings"', false);
+        $this->flushHeaders()->get('/app/_errors/save')->assertStatus(405)->assertSee('href="/"', false);
     });
 
     it('leaves the answer of whoever brought one', function (): void {
         Route::middleware('web')->get('/_errors/own', fn () => throw new HttpResponseException(response('Own words', 422)));
 
         $this->get('/_errors/own')->assertStatus(422)->assertSee('Own words');
-        $this->getJson('/_errors/save')->assertStatus(405)->assertHeader('Content-Type', 'application/json');
-        $this->withHeaders(['X-Inertia' => 'true'])->get('/_errors/save')->assertStatus(405)->assertDontSee('This page cannot');
+        $this->getJson('/app/_errors/save')->assertStatus(405)->assertHeader('Content-Type', 'application/json');
+        $this->withHeaders(['X-Inertia' => 'true'])->get('/app/_errors/save')->assertStatus(405)->assertDontSee('This page cannot');
     });
 });
 
