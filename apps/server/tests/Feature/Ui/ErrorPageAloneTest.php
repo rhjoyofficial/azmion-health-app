@@ -6,6 +6,7 @@ use App\Core\Ui\BrandTheme;
 use App\Core\Ui\SharedUiProps;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
+use Illuminate\Http\Request;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -175,6 +176,21 @@ it('stays the usual page while the database answers: the language of the person 
     expect($page['props']['prefs']['locale'])->toBe('en')->and($page['props']['auth']['user']['id'])->toBe($user->id);
 });
 
+it('keeps what the request has read before the database went away', function (bool $isVisit): void {
+    $user = User::factory()->create();
+    $user->forceFill(['locale' => 'en', 'ui_chosen' => ['locale']])->save();
+    Route::middleware('web')->get('/app/_alone/late', function (): never {
+        aloneDatabaseGone();
+        throw new RuntimeException(ALONE_SECRET);
+    })->defaults('surface', 'patient');
+    $this->withSession([Auth::guard('web')->getName() => $user->id]);
+
+    $answer = aloneVisit('/app/_alone/late', $isVisit)->assertStatus(500);
+
+    // Their language, and nothing that would have to be asked for.
+    expect(alonePage($answer, $isVisit)['props'])->prefs->locale->toBe('en')->auth->toBe(['user' => null, 'permissions' => []]);
+})->with('ways');
+
 it('keeps the plain status of a failed write without the database', function (): void {
     aloneSignIn();
     aloneDatabaseGone();
@@ -205,7 +221,13 @@ it('writes the cause into the log and tells nobody else', function (): void {
 });
 
 describe('when even that page cannot be made', function (): void {
-    beforeEach(fn () => app()->bind(HandleInertiaRequests::class, fn () => throw new RuntimeException(ALONE_SECRET)));
+    beforeEach(fn () => app()->bind(HandleInertiaRequests::class, fn () => new class extends HandleInertiaRequests
+    {
+        public function rootView(Request $request): string
+        {
+            throw new RuntimeException(ALONE_SECRET);
+        }
+    }));
 
     it('comes as one plain page in both languages, with its status', function (string $surface, bool $isVisit): void {
         $answer = $this->withHeaders($isVisit ? ['X-Inertia' => 'true'] : [])->get(ALONE_SURFACES[$surface].'/_alone/broken');
