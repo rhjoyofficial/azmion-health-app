@@ -4,8 +4,12 @@
 // when it is asked for and is not followed. The packed size has its own ceiling: kit/test/site-weight.browser.test.tsx.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { wordSurfaceOf } from '@/kit/i18n/surfaces';
+
+// Each case reads every file a page starts. All cases together take under a second on a free machine, but one took 7.3 s
+// on a full PC: over the usual 5 s, which says something about the disk and nothing about the page.
+vi.setConfig({ testTimeout: 20_000 });
 
 const jsRoot = resolve('resources/js');
 const slashes = (path: string) => path.replaceAll('\\', '/');
