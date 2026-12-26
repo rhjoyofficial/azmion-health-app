@@ -20,6 +20,7 @@ import type { BadgeTone } from '@/kit/display/badge';
 import { toast } from '@/kit/feedback/toast';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
+import { useNextPage } from '@/lib/next-page';
 import type {
     ActedBy,
     BookingStatus,
@@ -223,6 +224,7 @@ export function CallNote({
 }) {
     const { t } = useI18n();
     const format = useFormat();
+    const nextPage = useNextPage();
     const [busy, setBusy] = useState(false);
 
     if (row.calledAt !== null) {
@@ -257,14 +259,13 @@ export function CallNote({
                 router.post(
                     calledUrl,
                     {},
-                    {
+                    nextPage({
                         headers,
-                        preserveScroll: true,
                         preserveState: keepUnlessStale,
                         onStart: () => setBusy(true),
                         onFinish: () => setBusy(false),
                         onSuccess: () => onCalled?.(),
-                    },
+                    }),
                 )
             }
         >

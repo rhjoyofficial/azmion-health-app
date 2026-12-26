@@ -16,6 +16,7 @@ import { DateInput } from '@/kit/forms/date-input';
 import { FormField } from '@/kit/forms/form-field';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
+import { useNextPage } from '@/lib/next-page';
 import type {
     ConsoleBookingRow,
     ConsoleBookingsPage,
@@ -52,14 +53,11 @@ export default function ConsoleBookings(props: ConsoleBookingsPage) {
 function DayOfPatients({ day, bookings }: ConsoleBookingsPage) {
     const { t } = useI18n();
     const format = useFormat();
+    const nextPage = useNextPage();
     const [today] = useState(() => dhakaDay(new Date().toISOString()));
     const list = useCursorList('bookings', bookings, ALLOWED);
     const go = (next: string) =>
-        router.get(
-            LIST,
-            { day: next },
-            { preserveState: true, preserveScroll: true },
-        );
+        router.get(LIST, { day: next }, nextPage({ preserveState: true }));
 
     return (
         <div className="mx-auto flex w-full max-w-[900px] flex-col gap-6">

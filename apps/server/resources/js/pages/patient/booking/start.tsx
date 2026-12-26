@@ -27,6 +27,7 @@ import { Checkbox } from '@/kit/forms/checkbox';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
+import { useNextPage } from '@/lib/next-page';
 import type { BookingStartPage, DangerList } from '@/types/booking-pages';
 
 /** What stands in the way of a booking, said before anything is picked. */
@@ -106,6 +107,7 @@ function Questions({
     const questionId = useId();
     const hintId = useId();
     const visit = useBookingVisit();
+    const nextPage = useNextPage();
     const [ticked, setTicked] = useState<string[]>([]);
     // A sign was ticked and the answer came back unjudged: the way on stays shut until the person says so.
     const [stopped, setStopped] = useState(false);
@@ -138,14 +140,15 @@ function Questions({
                 signs,
                 ...(page.doctorId === null ? {} : { doctor: page.doctorId }),
             },
-            visit.options({
-                preserveScroll: true,
-                preserveState: true,
-                onError: () => {
-                    setStopped(signs.length > 0);
-                    setTicked([]);
-                },
-            }),
+            nextPage(
+                visit.options({
+                    preserveState: true,
+                    onError: () => {
+                        setStopped(signs.length > 0);
+                        setTicked([]);
+                    },
+                }),
+            ),
         );
     };
 

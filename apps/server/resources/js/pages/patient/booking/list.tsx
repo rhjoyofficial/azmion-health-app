@@ -14,6 +14,7 @@ import { StateBlock } from '@/kit/feedback/state-block';
 import { Tabs } from '@/kit/forms/tabs';
 import { formatTime } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
+import { useNextPage } from '@/lib/next-page';
 import type {
     BookingListViewPage,
     BookingRow,
@@ -24,12 +25,13 @@ import { BookingBadge, DoctorLine, ModeText, When } from './parts';
 export default function BookingList(props: BookingListViewPage) {
     const { t } = useI18n();
     const { url } = usePage();
+    const nextPage = useNextPage();
     const list = useAccountList<BookingRow>('bookings', props.bookings);
     const title = t('booking_mine.list.title');
 
     const open = (tab: BookingTab) => {
         if (tab !== props.tab) {
-            router.get(url.split('?')[0], { tab }, { preserveScroll: true });
+            router.get(url.split('?')[0], { tab }, nextPage());
         }
     };
 

@@ -19,6 +19,7 @@ import { Alert } from '@/kit/feedback/alert';
 import { RadioGroup } from '@/kit/forms/radio-group';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
+import { useNextPage } from '@/lib/next-page';
 import type { BookingMode, BookingTimesPage } from '@/types/booking-pages';
 
 /** The refusals that are put right on the first page: the danger questions, the area, the terms. */
@@ -42,6 +43,7 @@ export default function BookingTimes({
     const errors = (usePage().props.errors ?? {}) as Record<string, string>;
     const dayVisit = useBookingVisit();
     const booking = useBookingVisit();
+    const nextPage = useNextPage();
     const [slotId, setSlotId] = useState<string | null>(null);
     const [mode, setMode] = useState<BookingMode | null>(null);
     // A time that is no longer on the list is no longer chosen, and neither is a type it has not got.
@@ -70,13 +72,14 @@ export default function BookingTimes({
         router.get(
             window.location.pathname,
             { day: next },
-            dayVisit.options({
-                only: ['day', 'days', 'times', 'bookUrl', 'dangerCheckId'],
-                preserveState: true,
-                preserveScroll: true,
-                replace: true,
-                onSuccess: () => setSlotId(null),
-            }),
+            nextPage(
+                dayVisit.options({
+                    only: ['day', 'days', 'times', 'bookUrl', 'dangerCheckId'],
+                    preserveState: true,
+                    replace: true,
+                    onSuccess: () => setSlotId(null),
+                }),
+            ),
         );
     };
 
@@ -99,7 +102,7 @@ export default function BookingTimes({
                 fee_shown_taka: price,
                 danger_check_id: dangerCheckId,
             },
-            booking.options({ preserveState: true, preserveScroll: true }),
+            nextPage(booking.options({ preserveState: true })),
         );
     };
 

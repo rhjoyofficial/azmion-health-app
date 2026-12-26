@@ -4,6 +4,7 @@
 import type { Errors, Method, Page, RequestPayload } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { useRef, useState } from 'react';
+import { useNextPage } from '@/lib/next-page';
 
 export type SendOptions = {
     onDone?: (page: Page) => void;
@@ -25,6 +26,7 @@ export type Send = {
 };
 
 export function useSend(): Send {
+    const nextPage = useNextPage();
     const [busy, setBusy] = useState(false);
     const [lost, setLost] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
@@ -55,38 +57,40 @@ export function useSend(): Send {
                 setBusy(false);
             };
 
-            router.visit(url, {
-                method,
-                data,
-                preserveScroll: true,
-                preserveState: true,
-                onSuccess: (page: Page) => {
-                    // Before the next write of the same press.
-                    done();
-                    onDone?.(page);
-                },
-                onError: (found: Errors) => {
-                    setErrors(
-                        Object.fromEntries(
-                            Object.entries(found).map(([field, words]) => [
-                                field,
-                                String(words),
-                            ]),
-                        ),
-                    );
-                    onRefused?.();
-                },
-                onHttpException: () => {
-                    onRefused?.();
-                },
-                onNetworkError: () => {
-                    setLost(true);
-                    onRefused?.();
+            router.visit(
+                url,
+                nextPage({
+                    method,
+                    data,
+                    preserveState: true,
+                    onSuccess: (page: Page) => {
+                        // Before the next write of the same press.
+                        done();
+                        onDone?.(page);
+                    },
+                    onError: (found: Errors) => {
+                        setErrors(
+                            Object.fromEntries(
+                                Object.entries(found).map(([field, words]) => [
+                                    field,
+                                    String(words),
+                                ]),
+                            ),
+                        );
+                        onRefused?.();
+                    },
+                    onHttpException: () => {
+                        onRefused?.();
+                    },
+                    onNetworkError: () => {
+                        setLost(true);
+                        onRefused?.();
 
-                    return false;
-                },
-                onFinish: done,
-            });
+                        return false;
+                    },
+                    onFinish: done,
+                }),
+            );
         },
     };
 }

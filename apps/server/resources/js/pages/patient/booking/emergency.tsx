@@ -14,6 +14,7 @@ import { EmergencyBlock } from '@/kit/feedback/emergency';
 import { FormField } from '@/kit/forms/form-field';
 import { Select } from '@/kit/forms/select';
 import { useI18n } from '@/kit/i18n/i18n';
+import { useNextPage } from '@/lib/next-page';
 import { cn } from '@/lib/utils';
 import type {
     ApiAreaDistrict,
@@ -28,6 +29,7 @@ type Areas =
 function PlacePicker({ areasUrl }: { areasUrl: string }) {
     const { t, locale } = useI18n();
     const visit = useBookingVisit();
+    const nextPage = useNextPage();
     const [areas, setAreas] = useState<Areas>({ state: 'closed' });
     const [district, setDistrict] = useState('');
     const [upazila, setUpazila] = useState('');
@@ -58,14 +60,15 @@ function PlacePicker({ areasUrl }: { areasUrl: string }) {
         router.get(
             window.location.pathname,
             { upazila },
-            visit.options(
-                {
-                    only: ['help', 'place'],
-                    preserveState: true,
-                    preserveScroll: true,
-                    replace: true,
-                },
-                { staysAtSignIn: true },
+            nextPage(
+                visit.options(
+                    {
+                        only: ['help', 'place'],
+                        preserveState: true,
+                        replace: true,
+                    },
+                    { staysAtSignIn: true },
+                ),
             ),
         );
     };
@@ -197,6 +200,7 @@ function GoHome({
 }) {
     const { t } = useI18n();
     const visit = useBookingVisit();
+    const nextPage = useNextPage();
 
     if (leftUrl === null || visit.failure !== null) {
         return (
@@ -224,7 +228,11 @@ function GoHome({
             loading={visit.busy}
             onClick={() => {
                 if (!visit.busy) {
-                    router.post(leftUrl, { to: 'left' }, visit.options());
+                    router.post(
+                        leftUrl,
+                        { to: 'left' },
+                        nextPage(visit.options()),
+                    );
                 }
             }}
         >

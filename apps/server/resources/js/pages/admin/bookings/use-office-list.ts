@@ -4,6 +4,7 @@
 import { router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { MAX_LIMIT } from '@/kit/data/list-query';
+import { useNextPage } from '@/lib/next-page';
 import type { BookingListPage, OfficeBookingRow } from '@/types/booking-pages';
 
 export const SEARCH_HEADER = 'X-Dorodi-Search';
@@ -18,6 +19,7 @@ export function useOfficeList(
     headers: Record<string, string>,
 ) {
     const { url } = usePage();
+    const nextPage = useNextPage();
     const [view, setView] = useState({ source: page, rows: page.data });
     const [appending, setAppending] = useState(false);
     const [loading, setLoading] = useState(false);
@@ -42,18 +44,17 @@ export function useOfficeList(
         router.get(
             address,
             {},
-            {
+            nextPage({
                 headers,
                 only: ['bookings'],
                 preserveState: true,
-                preserveScroll: true,
                 preserveUrl: true,
                 onStart: () => setLoading(true),
                 onFinish: () => setLoading(false),
                 onCancel: () => setAppending(false),
                 onHttpException: stop,
                 onNetworkError: stop,
-            },
+            }),
         );
     const { next } = page.links;
 

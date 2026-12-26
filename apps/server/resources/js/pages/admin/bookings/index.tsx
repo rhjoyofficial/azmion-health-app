@@ -19,6 +19,7 @@ import { TextInput } from '@/kit/forms/text-input';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard, AdminPage } from '@/kit/layouts/admin-page';
+import { useNextPage } from '@/lib/next-page';
 import { cn } from '@/lib/utils';
 import type {
     OfficeBookingRow,
@@ -63,6 +64,7 @@ const KINDS = [
 export default function OfficeBookings({ bookings }: OfficeBookingsPage) {
     const { t } = useI18n();
     const { url, props } = usePage();
+    const nextPage = useNextPage();
     const [searched, setSearched] = useRemember<string | null>(
         null,
         'office-bookings-search',
@@ -79,25 +81,23 @@ export default function OfficeBookings({ bookings }: OfficeBookingsPage) {
         router.get(
             LIST,
             toQuery({ path: LIST, filters: next, rest: {} }, ALLOWED),
-            {
+            nextPage({
                 preserveState: true,
-                preserveScroll: true,
                 onSuccess: () => setSearched(null),
-            },
+            }),
         );
     const search = (word: string) =>
         router.get(
             LIST,
             {},
-            {
+            nextPage({
                 headers: searchHeaders(word),
                 preserveState: true,
-                preserveScroll: true,
                 onSuccess: () => {
                     setSearched(word);
                     heading.current?.focus();
                 },
-            },
+            }),
         );
 
     return (

@@ -31,6 +31,7 @@ import {
 } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
+import { useNextPage } from '@/lib/next-page';
 import type {
     ActedBy,
     BookingOwnPart,
@@ -51,6 +52,7 @@ type Send = (what: Done, url: string, data: Data, close: () => void) => void;
 
 /** One write at a time, and what became of it. When the line dies nobody knows whether the write arrived: `lost` says so, and the page can be asked again. */
 function useWrite() {
+    const nextPage = useNextPage();
     const [busy, setBusy] = useState(false);
     const [lost, setLost] = useState(false);
     const [done, setDone] = useState<Done | null>(null);
@@ -67,27 +69,30 @@ function useWrite() {
         setLost(false);
         setRefused(undefined);
         setDone(null);
-        router.post(url, data, {
-            preserveScroll: true,
-            preserveState: keepUnlessStale,
-            onStart: () => setBusy(true),
-            onSuccess: () => {
-                worked = true;
-            },
-            onError: (errors) => setRefused(Object.values(errors)[0]),
-            // Together with the closing of the dialog: while it is open it holds the focus.
-            onFinish: () => {
-                setBusy(false);
-                setDone(worked ? what : null);
-                setAnswers((count) => count + 1);
-                close();
-            },
-            onNetworkError: () => {
-                setLost(true);
+        router.post(
+            url,
+            data,
+            nextPage({
+                preserveState: keepUnlessStale,
+                onStart: () => setBusy(true),
+                onSuccess: () => {
+                    worked = true;
+                },
+                onError: (errors) => setRefused(Object.values(errors)[0]),
+                // Together with the closing of the dialog: while it is open it holds the focus.
+                onFinish: () => {
+                    setBusy(false);
+                    setDone(worked ? what : null);
+                    setAnswers((count) => count + 1);
+                    close();
+                },
+                onNetworkError: () => {
+                    setLost(true);
 
-                return false;
-            },
-        });
+                    return false;
+                },
+            }),
+        );
     };
 
     return {
@@ -386,6 +391,7 @@ function MoveCard({
 }) {
     const { t, digits, grouping } = useI18n();
     const { url } = usePage();
+    const nextPage = useNextPage();
     const [picked, setPicked] = useState<string | null>(null);
     const [asking, setAsking] = useState(false);
     const time = offer.times.find((one) => one.id === picked) ?? null;
@@ -437,11 +443,10 @@ function MoveCard({
                                     router.get(
                                         url.split('?')[0],
                                         { day },
-                                        {
+                                        nextPage({
                                             preserveState: true,
-                                            preserveScroll: true,
                                             replace: true,
-                                        },
+                                        }),
                                     )
                                 }
                             />

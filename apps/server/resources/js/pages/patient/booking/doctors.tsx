@@ -17,6 +17,7 @@ import { FilterChip } from '@/kit/forms/filter-chip';
 import { FormField } from '@/kit/forms/form-field';
 import { TextInput } from '@/kit/forms/text-input';
 import { useI18n } from '@/kit/i18n/i18n';
+import { useNextPage } from '@/lib/next-page';
 import type { BookableDoctor, BookingDoctorsPage } from '@/types/booking-pages';
 
 /** What was asked for and what came: kept with this entry of the (encrypted) history, gone after a reload. */
@@ -55,6 +56,7 @@ export default function BookingDoctors({
 }: BookingDoctorsPage) {
     const { t } = useI18n();
     const visit = useBookingVisit();
+    const nextPage = useNextPage();
     const chipsId = useId();
     const [asked, setAsked] = useRemember<Asked>(
         {
@@ -78,38 +80,40 @@ export default function BookingDoctors({
         router.get(
             url,
             {},
-            visit.options({
-                only: ['doctors'],
-                headers: headersOf(wanted.search, wanted.speciality),
-                // The cursor stays out of the address bar as well.
-                preserveUrl: true,
-                preserveState: true,
-                preserveScroll: true,
-                onSuccess: (page) => {
-                    const list = (page.props as unknown as BookingDoctorsPage)
-                        .doctors;
+            nextPage(
+                visit.options({
+                    only: ['doctors'],
+                    headers: headersOf(wanted.search, wanted.speciality),
+                    // The cursor stays out of the address bar as well.
+                    preserveUrl: true,
+                    preserveState: true,
+                    onSuccess: (page) => {
+                        const list = (
+                            page.props as unknown as BookingDoctorsPage
+                        ).doctors;
 
-                    setAsked((before) => ({
-                        ...before,
-                        ...change,
-                        rows: more
-                            ? [
-                                  ...before.rows,
-                                  // A doctor whose free time moved meanwhile may come twice.
-                                  ...list.data.filter(
-                                      (row) =>
-                                          !before.rows.some(
-                                              (old) =>
-                                                  old.doctor.id ===
-                                                  row.doctor.id,
-                                          ),
-                                  ),
-                              ]
-                            : list.data,
-                        next: list.links.next,
-                    }));
-                },
-            }),
+                        setAsked((before) => ({
+                            ...before,
+                            ...change,
+                            rows: more
+                                ? [
+                                      ...before.rows,
+                                      // A doctor whose free time moved meanwhile may come twice.
+                                      ...list.data.filter(
+                                          (row) =>
+                                              !before.rows.some(
+                                                  (old) =>
+                                                      old.doctor.id ===
+                                                      row.doctor.id,
+                                              ),
+                                      ),
+                                  ]
+                                : list.data,
+                            next: list.links.next,
+                        }));
+                    },
+                }),
+            ),
         );
     };
     const here = () => window.location.pathname;
