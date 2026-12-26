@@ -297,8 +297,9 @@ Pictures of the pages, beside the drawings, with the usability checklist: `evide
 | The test clip on a real iPhone (24a), and the number of `rate_limits.site_video` from it | the owner |
 | The native read of the Bangla words (the list is in `parts/verify-W10-E1.md`) | the owner or a Bangla reader |
 | The owner's eye on the last pictures (`evidence/wp-10/screens/`), the two video pages above all | the owner |
-| NFR-03 on GitHub. The CI job walks the same journeys, on a machine of unknown speed; with 2,614 and 2,873 ms here there is little room under 3,000. The journey has never run there (section 10) | the lead, at the pull request |
-| All eleven journeys in one go on the final branch: on 25 Dec the PC was busy, and the run stopped at NFR-03. The other ten passed | the lead, on a quiet PC |
+| **A hard upper limit for NFR-03 on GitHub.** There over 3,000 ms is a warning for now, not a failure (section 10, "Where NFR-03 is judged"). After the first two rounds on GitHub the limit is set from their numbers | the lead, after two rounds |
+| The PHP tests and the page tests on the final head: the 2,993 and 865 of section 10 are from before e23069cd | GitHub, on the final head |
+| **NFR-03 with a margin, and all eleven journeys in one go.** On a quiet PC on 26 Dec `/bn` needed 2,947 ms and `/bn/doctors` 3,056 ms: over the ceiling, the run is red (section 10). The pages have to get faster, target 2,500 ms | work in hand |
 | The full gate `scripts/check.ps1` on the final commit, and CI on it (with the WebP test of `CmsImageVariantTest` there) | the lead |
 | The fresh verifier rounds against the plan | the lead |
 
@@ -314,6 +315,8 @@ Closed since 24 Dec:
 ## 10. Again on the joined branch, 25 Dec 2026
 
 `wp/12-r4-join` at a708a9db: the website with the final doctors package. Three files were in conflict (`app.tsx`, `site-words.json`, `surfaces.test.ts`: the words by area, which this branch already held whole); the website's side was taken. Output files: `H:/WORK/AZMION/wp08-scratch/out/W10J-<name>.txt`.
+
+**The 2,993 PHP tests and the 865 page tests (jsdom) of this table are from before e23069cd**, the repair of `hooks/use-mobile.tsx`. No PHP file changed after them. Of the page tests, those of the website, `site`, the navigation, layouts and data of the kit ran again after the repair and passed (`last-unit`, `last-unit2`, `br-mobile`); the others did not. GitHub runs all of them again on the final head.
 
 | What ran | Result | Output |
 |---|---|---|
@@ -338,7 +341,21 @@ Closed since 24 Dec:
 
 A second run, this time with the build the starter makes itself, ended the same way (output `ps2`): `8 of 11 passed`, NFR-03 12,291 and 8,839 ms on a PC still fuller. These two numbers say nothing about the pages, and they do not prove NFR-03 on the final branch either.
 
+**A third run, on the quiet PC, 26 Dec 09:05** (output `quiet`, started by the lead): 8 journeys passed, then NFR-03 was red: `/bn` 2,947 ms (2,745 to 3,016), `/bn/doctors` 3,056 ms (2,714 to 3,467). The two journeys behind it did not run, because the script stopped at the first red one. Since then it goes on: a broken journey stops there, all the others run and are reported, and the exit code is 1 as before. Shown with a server that does not answer: 11 of 11 `FAILED`, exit 1 (`goon`). A foreign host is now charged to the journey that asked it, not to those behind it.
+
 **The starter of CI, `scripts/ci-site-journeys.sh`**: `ci.yml` calls it as the last step of the job "server". It ran on GitHub on 24 Dec for 050f12ef (run 51542321304): `Site journeys: 2 of 2 passed`, 54 s for the step, 24 minutes for the job of 40 allowed. So the missing database, the sample, the keys, the test buckets and Google Chrome are proven there. The nine page journeys came after that run and are new to GitHub; only NFR-03 depends on the speed of the machine.
+
+**Where NFR-03 is judged (decision of the lead, 25 Dec).** The requirement is not changed: 3,000 ms, measured as in decision 33 (five first visits, the middle value, "Fast 4G", processor four times slower). A departure from decision 33 is only that GitHub does not fail on it.
+
+- Why: the slow processor of the measure is "four times slower than this machine". The machines of GitHub are shared and have no known speed, and no number from there exists yet. The same pages needed 2,614 ms on this PC on 24 Dec and 12,291 ms on 25 Dec when it was full. A round on GitHub should not fail for that.
+- On GitHub: over 3,000 ms is a warning at the top of the run. The numbers stand in the summary of the job and in `nfr03.json`. What does not depend on the machine stays hard there: the ceilings in bytes and files (`site-weight.browser.test.tsx`), which fail when the website gets heavier.
+- Everywhere else, `scripts/check.ps1` included: over 3,000 ms is red, as before.
+- Under both rules a page that does not open, or has no number, is red. "Only slow" is never said of a broken page.
+- The switch is one variable, `SITE_READY_RULE`, which `ci.yml` sets to `warn`. Without it the rule is `fail`; an unknown word is refused. The output names the rule that was used.
+- Proof: `ready-rule.test.ts`, 12 cases, 7 of them red on the rule as it was (`rule-red`), all green after (`rule-green`). The journey itself was tried on a page of three lines without the app: slow with `warn` is green with a warning, slow without the variable is red, a page without a menu is red also with `warn` (`rule-proof`).
+- Open: until the hard limit for GitHub is set, a website that answers more slowly without getting heavier shows there only as a warning.
+
+`site-start.test.ts` has a time limit of its own now, 20 s in place of 5: one case took 7.3 s on the full PC (`last-unit`). What it checks is the same.
 
 ## 11. Privacy of the two contracts (decision 39)
 
