@@ -33,6 +33,8 @@ export class UploadBroke extends Error {
         readonly signedOut = false,
         /** The same press can work now: the words may ask for it. */
         readonly pressAgain = true,
+        /** There is no such place for this person (any more): the right has ended, or somebody else is signed in now. */
+        readonly gone = false,
     ) {
         super('upload broke');
         this.name = 'UploadBroke';
@@ -64,6 +66,8 @@ const withoutAnswer = ({ status }: JsonFailure) =>
 /** The login is over, or its cookies are gone. The sign-in page counts as a 401 (kit/admin/request-json.ts). */
 const isSignedOut = ({ status }: JsonFailure) =>
     status === 401 || status === 419;
+/** The server says the same for an upload that is over and for a person who may not add here. */
+const isGone = ({ status }: JsonFailure) => status === 404 || status === 403;
 /** A used-up limit: the server never looked at the file. */
 const NOT_LOOKED_AT = 429;
 const wordsOf = ({ errors, code, message }: JsonFailure) =>
@@ -123,6 +127,8 @@ async function post<T>(
     }
 }
 
+type OnTheWay = { signal: AbortSignal; onArrived: (pages: number) => void };
+
 /** One paper on its way. `send` again after a break: only what is missing goes. */
 export class VaultUpload {
     private opened: UploadOpened | null = null;
@@ -139,17 +145,32 @@ export class VaultUpload {
     constructor(private readonly openUrl: string) {}
 
     /** Gives the id of the upload when everything has arrived; throws UploadBroke, OriginalNotArrived, or the reason of the abort. */
-    async send(
-        paper: PaperToSend,
-        {
-            signal,
-            onArrived,
-        }: { signal: AbortSignal; onArrived: (pages: number) => void },
-    ): Promise<string> {
+    async send(paper: PaperToSend, way: OnTheWay): Promise<string> {
         if (!this.isStill(paper)) {
             this.abandon();
         }
 
+        try {
+            return await this.sendAll(paper, way);
+        } catch (error) {
+            // A page was told that there is no such upload. Opening a new one tells what it was: the upload alone, and
+            // then the paper goes anew, or the right to add here.
+            if (
+                error instanceof UploadBroke &&
+                error.gone &&
+                error.page !== null
+            ) {
+                return this.sendAll(paper, way);
+            }
+
+            throw error;
+        }
+    }
+
+    private async sendAll(
+        paper: PaperToSend,
+        { signal, onArrived }: OnTheWay,
+    ): Promise<string> {
         const { uploadId, pagesUrl, originalUrl } =
             this.opened ?? (await this.open(paper, signal));
 
@@ -243,6 +264,7 @@ export class VaultUpload {
                 withoutAnswer(result) ||
                     BUSY.includes(result.code ?? '') ||
                     wordsOf(result) === null,
+                isGone(result),
             );
         }
 
@@ -280,7 +302,7 @@ export class VaultUpload {
         }
 
         // Any other "no" about a file or an upload that is gone ends this upload on the server too.
-        if (!thisPageOnly && [404, 409, 422].includes(result.status)) {
+        if (!thisPageOnly && [403, 404, 409, 422].includes(result.status)) {
             this.forget();
         }
 
@@ -293,6 +315,7 @@ export class VaultUpload {
             result.status !== NOT_LOOKED_AT ||
                 BUSY.includes(result.code ?? '') ||
                 wordsOf(result) === null,
+            isGone(result),
         );
     }
 }

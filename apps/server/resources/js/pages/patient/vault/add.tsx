@@ -167,12 +167,14 @@ export default function VaultAdd({
     const [upload] = useState(() => held?.upload ?? new VaultUpload(openUrl));
     /** All pages are there, the original PDF is not: the person says how to go on. */
     const [originalLost, setOriginalLost] = useState(false);
+    /** The server has no place here for whoever is signed in: no press can help, what was typed stays to be read. */
+    const [closed, setClosed] = useState(false);
     /** The login ended on the way: the page and its pictures stay until the person has signed in beside it. */
     const [signedOut, setSignedOut] = useState(false);
     const nextPage = useNextPage();
     const running = useRef<AbortController | null>(null);
     const heading = useRef<HTMLHeadingElement>(null);
-    const problemPlace = useIntoView(problem);
+    const problemPlace = useIntoView(closed || problem);
     const waits = held !== null && work === null;
     const newsPlace = useIntoView(
         signedOut ? 'signed out' : waits || originalLost,
@@ -198,6 +200,7 @@ export default function VaultAdd({
         running.current?.abort();
         running.current = controller;
         setProblem(null);
+        setClosed(false);
         setOriginalLost(false);
         setSignedOut(false);
         setWork(first);
@@ -360,6 +363,7 @@ export default function VaultAdd({
         // Held from here on: the person may leave before the answer comes.
         saves.set(saveUrl, one);
         setSignedOut(false);
+        setClosed(false);
         setWork({ doing: 'saving' });
         router.post(
             saveUrl,
@@ -381,6 +385,12 @@ export default function VaultAdd({
                     }
 
                     turnedAway();
+
+                    if (status === 404 || status === 403) {
+                        setClosed(true);
+
+                        return false;
+                    }
                 },
                 // A refused field comes back to this page: the pictures must still be here.
                 preserveState: true,
@@ -470,12 +480,20 @@ export default function VaultAdd({
                 offline,
                 signedOut: isSignedOut,
                 pressAgain,
+                gone,
             } = error instanceof UploadBroke
                 ? error
                 : new UploadBroke(null, null, false, false);
 
             if (isSignedOut) {
                 setSignedOut(true);
+                setWork(null);
+
+                return;
+            }
+
+            if (gone && page === null) {
+                setClosed(true);
                 setWork(null);
 
                 return;
@@ -552,6 +570,22 @@ export default function VaultAdd({
                 {problem ? (
                     <Alert tone="danger" announce title={problem.title}>
                         {problem.hint}
+                    </Alert>
+                ) : null}
+                {closed ? (
+                    <Alert
+                        tone="danger"
+                        announce
+                        title={t('vault_pages.add.closed')}
+                    >
+                        {t('vault_pages.add.closed_hint', { name: personName })}{' '}
+                        {/* A new page, not a visit: nothing of this person may stay in the memory for the next one. */}
+                        <a
+                            href="/app"
+                            className="text-body-strong text-text-link underline"
+                        >
+                            {t('feedback.error_page.home')}
+                        </a>
                     </Alert>
                 ) : null}
             </div>
@@ -711,7 +745,9 @@ export default function VaultAdd({
                                         {why === null
                                             ? null
                                             : `${t(`feedback.failed.${why}`)} `}
-                                        {t('vault_pages.add.unsure_hint')}
+                                        {closed
+                                            ? null
+                                            : t('vault_pages.add.unsure_hint')}
                                     </Alert>
                                 ) : null}
                                 {originalLost ? (
