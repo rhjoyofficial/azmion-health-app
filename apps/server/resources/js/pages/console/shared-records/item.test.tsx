@@ -286,6 +286,18 @@ describe('a clock that is not right', () => {
         expect(reload).toHaveBeenCalledTimes(1);
     });
 
+    it('set back, and the device slept later: the paper goes soon after it wakes', () => {
+        vi.useFakeTimers();
+        renderKit(<SharedItem {...props} secondsLeft={2 * 3600} />);
+        showTab(false);
+        moveClock(-5 * HOUR);
+        later(MINUTE);
+        moveClock(3 * HOUR);
+        later(15_000);
+
+        expect(reload).toHaveBeenCalledTimes(1);
+    });
+
     // The timers and performance.now() can stand still while a device sleeps: only the clock has moved.
     it('a device that slept over the end: the paper goes soon after it wakes', () => {
         vi.useFakeTimers();
