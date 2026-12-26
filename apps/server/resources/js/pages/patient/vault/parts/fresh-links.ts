@@ -5,6 +5,7 @@
 import { router } from '@inertiajs/react';
 import type { Page } from '@inertiajs/core';
 import { useEffect, useRef, useState } from 'react';
+import { countFromNow } from '@/lib/time-gone';
 import type { VaultItemPageProps } from '@/types/vault-pages';
 
 /**
@@ -23,12 +24,12 @@ export function useFreshLinks(
     /** The server says no to a reader who had the page open: hidden, deleted, or the right has ended. */
     onGone: () => void,
 ) {
-    const arrivedAt = useRef(0);
+    const age = useRef<() => number>(() => 0);
     const [busy, setBusy] = useState(false);
     const [failed, setFailed] = useState(false);
 
     useEffect(() => {
-        arrivedAt.current = Date.now();
+        age.current = countFromNow();
     }, [links]);
 
     const refresh = (
@@ -65,8 +66,7 @@ export function useFreshLinks(
 
     return {
         /** One minute before their end the links are not used any more. */
-        old: () =>
-            Date.now() - arrivedAt.current >= (linkMinutes - 1) * 60 * 1000,
+        old: () => age.current() >= (linkMinutes - 1) * 60 * 1000,
         refresh,
         busy,
         failed,

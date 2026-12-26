@@ -6,6 +6,7 @@
 // paper left open never keeps somebody signed in (IdleTimeout).
 import { router } from '@inertiajs/react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { countFromNow } from '@/lib/time-gone';
 
 const POLL = 'X-Dorodi-Poll';
 
@@ -101,7 +102,7 @@ export function useListCheck(
 ) {
     const { ask, refusal } = useShareCheck();
     const [lost, setLost] = useState(false);
-    const leftAt = useRef<number | null>(null);
+    const away = useRef<(() => number) | null>(null);
 
     useDeadLink(() => {
         setLost(true);
@@ -118,12 +119,9 @@ export function useListCheck(
     useEffect(() => {
         const looked = () => {
             if (document.hidden) {
-                leftAt.current = Date.now();
-            } else if (
-                leftAt.current !== null &&
-                Date.now() - leftAt.current >= AWAY_MS
-            ) {
-                leftAt.current = null;
+                away.current = countFromNow();
+            } else if (away.current !== null && away.current() >= AWAY_MS) {
+                away.current = null;
                 again();
             }
         };
@@ -164,9 +162,6 @@ export function useListCheck(
     return { refusal, lost };
 }
 
-/** The longest time a timer of the browser can count. */
-const LONGEST_MS = 2 ** 31 - 1;
-
 /**
  * The check of an open paper: it asks for `pages` one minute before their links end, counted from
  * their arrival, and only while somebody can see the tab. At the known end of the share it asks once
@@ -178,20 +173,21 @@ export function useFreshPages(
     secondsLeft: number,
 ) {
     const check = useShareCheck();
-    const arrivedAt = useRef(0);
+    const age = useRef<() => number>(() => 0);
     const [over, setOver] = useState(false);
 
     const atTheEnd = useEffectEvent(() =>
         check.ask('pages', () => setOver(true)),
     );
     useEffect(() => {
-        const endsAt = Date.now() + secondsLeft * 1000;
+        const gone = countFromNow();
         let timer: ReturnType<typeof setTimeout>;
         const wait = () => {
-            const left = endsAt - Date.now();
+            const left = secondsLeft * 1000 - gone();
 
             if (left > 0) {
-                timer = setTimeout(wait, Math.min(left, LONGEST_MS));
+                // A timer can stand still while the device sleeps: it looks at the clocks again soon after the end of that.
+                timer = setTimeout(wait, Math.min(left, LOOK_MS));
             } else if (!atTheEnd()) {
                 timer = setTimeout(wait, 1_000);
             }
@@ -203,7 +199,7 @@ export function useFreshPages(
     }, [secondsLeft, pages]);
 
     useEffect(() => {
-        arrivedAt.current = Date.now();
+        age.current = countFromNow();
     }, [pages]);
 
     const look = useEffectEvent(() => {
@@ -212,7 +208,7 @@ export function useFreshPages(
         if (
             !document.hidden &&
             check.refusal === null &&
-            Date.now() - arrivedAt.current >= life
+            age.current() >= life
         ) {
             check.ask('pages');
         }
