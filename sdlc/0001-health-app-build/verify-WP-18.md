@@ -81,11 +81,42 @@ Somebody who had not built it walked the package with two browsers: nothing HIGH
 | Unit tests of the pages | all | 3,999 green, 1 red |
 | Browser tests | all, some twice | 1,416 and 1,144 green |
 
-The 3 red were `VaultRoutesTest`, whose table did not name the new way back on the three routes of one paper (8a1c13d8). The 1 red was `kit/test/vault-pages.test.ts`, whose list of addresses did not know the way back to the Family page (fd7f7b41). Both are green since. The 3 skipped are in `DeletionChecksTest`: they guard the state before the person sections were built. The first page of a patient is 583,816 bytes, the ceiling is 680,000. Types, lint, format, Larastan, Pint and the build are clean.
+The 3 red were `VaultRoutesTest`, whose table did not name the new way back on the three routes of one paper (8a1c13d8). The 1 red was `kit/test/vault-pages.test.ts`, whose list of addresses did not know the way back to the Family page (fd7f7b41). Both are green since. The 3 skipped are in `DeletionChecksTest`: they guard the state before the person sections were built. The first page of a patient is 583,816 bytes, the ceiling is 680,000. Types, format, Larastan, Pint and the build are clean. Lint had 5 old warnings, and warnings count as errors here (`denyWarnings`), so it was not clean; it is since 6be0fd7d.
 
 **For the join with the website (L3).** `SetLocale` stands before `throttle` on every route now, and it may ask for the own language of the signed-in person. On the public website nothing may wake the session. So at that join run the tests of session, cookies and language of the website (`tests/Feature/Web`), and look once at the order of the website's own middleware, with `route:list -v` or a test.
 
 **Known.** When the idle time ends on the add page, the dialog offers "Sign in again" on the same page only, so the chosen pictures are lost there; "sign in in a new tab, this page stays" comes with the package "session end and touch".
+
+### The second walk (26 Dec 2026)
+
+The same walker looked again, on the build of 8a1c13d8. Everything of the first walk is gone. New were two MEDIUM and four LOW. All six are repaired, each with a test that was red before, and so is one raw key the lead saw on the Family page.
+
+| Finding | What stands now | Test |
+|---|---|---|
+| N1, the doctor's page stayed open after the end when the clock of the device was set back | the time that has gone is read from two clocks (`lib/time-gone.ts`): the date, and the one that nobody can set but that may stand still in sleep. At every look the larger step of the two is added, so a clock set back does not hide a sleep in the same share. It is used for the end, for the question before the links end, for coming back to the tab, and for the picture links of the patient's own page. A clock set forward only asks too early | `time-gone.test.ts`, `item.test.tsx` and `share-check.test.tsx` of the console |
+| N2, signed out and then Hide, Save, Delete or "Yes, share": the sign-in page opened far down | another page opens at its top with the focus on its heading, the same page keeps its place (`lib/next-page.ts`, taken over from `wp/12a-booking`). It holds for hide, show, change, delete, share, later end, stop, and add. A page that only asks for its own props again opens another page at the top too (`lib/open-at-top.ts`) | `signed-out.browser.test.tsx` with the real client, 7 ways at 360 and 1,280 px |
+| N3, the error list led under the page head | a field and its label stand below the head, for every page of the vault from one place (`vault-frame.tsx`) | `forms-answer.browser.test.tsx` at 360 and 1,280 px |
+| N4, "press again" after a 404 while adding | "This paper cannot be added here now": the right has ended, or somebody else is signed in. The server gives one answer for both, so the page says both. What was typed stays. A 404 in the middle of the sending opens the upload anew once, because it can also mean that only the upload is over | `add.test.tsx` |
+| N5, a link on Family that led to a 404 | the list asks for the same permission as the page (`PersonGuard::mayActForOthers`). The sample account PAT has the family role now, as real heads of a family do | `WayToSharedRecordsTest`, `SampleDataTest` |
+| N6, a refused setting named the wrong one | "Longest share window" cannot be 48 hours: "Share window choices" would offer a longer one | `SettingRefusalNamesTest` |
+| Found while N1 was repaired: "24 hours" counted from the clock of the device | both share pages get the time of the server (`now`) and count from it with the clock nobody can set (`lib/server-clock.ts`), so when in doubt a share ends too early; they ask for a new time when the page is seen again: the lengths, the first and the last own day, and the end the question names | `server-clock.test.tsx`, `share-new.test.tsx`, `shares.test.tsx`, `SharesPageTest` |
+| `accounts.relationship.child` on Family | no word was missing: the sample data wrote relationships the app does not know. They are son, daughter and sibling now. A database that was seeded before keeps the old rows | `SampleDataTest` |
+
+**The checks after the second walk (26 Dec 2026, code of 2017a037).**
+
+| Part | Files | Result |
+|---|---|---|
+| Vault, Accounts, Architecture, Admin, Ui, Health, Sample, Core, and a part of Doctors and Foundation | 325 | 5,449 green, 3 skipped (the same three) |
+| Of these once more, because the first two lists ran before the share pages got the time of the server: every file that opens a share page or reads the contract | 10 | 321 green |
+| Unit tests of the pages | all | 4,054 green |
+| Browser tests | all, some twice | 1,414 and 299 green, 2 red |
+
+The 2 red are in `pdf-pages.browser.test.tsx`, which nothing here touches: one ran over its 60 seconds while the PC was full, the next one failed after it. The file alone is green, 22 of 22. The first page of a patient is 583,982 bytes, the ceiling is 680,000. Types, lint (no warning), format, Larastan, Pint and the build of the head are clean. The PHP files that were not run again (Schema, Unit, Payments, Prescriptions, most of Doctors and Foundation) were green on 8a1c13d8; nothing they read has changed but the sample data, whose own tests ran.
+
+**Known after the second walk.**
+- Whoever is signed out and presses "Yes, share" finds the sign-in page at its top, but what was chosen is lost. Adding a paper keeps everything; sharing gets the same in a later package.
+- The pages under "Account" use the same shared sends and still open the sign-in page at the old place; the same one argument cures them.
+- A phone that slept while the share form was open, without the network when it wakes: the time of the server is old then, and the share ends earlier than the words of the choice say, never later. The question names the end before anything is sent.
 
 ## Step 0: baselines
 
