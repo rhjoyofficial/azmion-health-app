@@ -252,6 +252,49 @@ describe('the server knows the key already', () => {
     });
 });
 
+describe('the server has a problem', () => {
+    it.each([500, 502, 503])(
+        '%i: nobody knows whether it went through, and what was typed is still here',
+        async (status) => {
+            renderKit(<Page />);
+            await press();
+
+            // The page stays: an error page would throw the typing away.
+            expect(end(() => answer.problem(status, ''))).toBe(false);
+            expect(screen.getByRole('status')).toHaveTextContent(
+                w('en', 'videos_common.form.server_failed'),
+            );
+            expect(toast.success).not.toHaveBeenCalled();
+            expectFree();
+        },
+    );
+
+    it('also while the page with the result opens', async () => {
+        renderKit(<Page />);
+        await press();
+        const first = key();
+        end(answer.replayed);
+        const then = visit.mock.calls[0]![1] as Required<VisitOptions>;
+        act(() => {
+            expect(
+                then.onHttpException({
+                    status: 503,
+                    headers: {},
+                    data: '',
+                } as never),
+            ).toBe(false);
+            then.onFinish({} as never);
+        });
+
+        expect(screen.getByRole('status')).toHaveTextContent(
+            w('en', 'videos_common.form.server_failed'),
+        );
+        expect(toast.success).not.toHaveBeenCalled();
+        await press();
+        expect(key()).toBe(first);
+    });
+});
+
 it('a page that was open too long says it itself: no words here', async () => {
     renderKit(<Page />);
     await press();
