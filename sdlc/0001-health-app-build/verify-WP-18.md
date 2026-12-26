@@ -170,6 +170,16 @@ Three unit test files run past the limit of 5 seconds for one test when other wo
 - `resources/js/pages/admin/brand/index-stale.test.tsx`
 - `resources/js/pages/admin/data-rights/open-request.test.tsx`
 
+In the whole run of 26 Dec 2026 five more files ran past a limit, some with followers in the same file. When a check is cut off, axe is still running, so the next ones in the file fail with "Axe is already running". Each file was run again with less beside it and the usual limits, and is green; no limit was changed:
+
+| File | In the whole run | Run again |
+|---|---|---|
+| `resources/js/kit/schedule/extra-hours.test.tsx` | 1 red, over 5 s | 7 of 7 green |
+| `resources/js/pages/patient/account/family-member.test.tsx` | 8 red: one over 5 s, seven followers | green, the three files of these rows together 38 of 38 |
+| `resources/js/pages/patient/home.picker.test.tsx` | 4 red: one over 5 s, three followers | green, see above |
+| `resources/js/pages/dev/ui-kit/sections/forms.test.tsx` | 2 red: one over 5 s, one follower | green, see above |
+| `resources/js/lib/pdf-pages.browser.test.tsx` | 2 red: the memory test over 60 s, and "cancel" after it | 22 of 22 green |
+
 ## 18a join: the consent gate in the route table
 
 No fault for any user. The rule of `ConsentGateRoutesTest` is that every signed-in route names the gate `consent-current` or stands on its open list with a reason. The three routes under `api/v1/doctor/shared-with-me` did neither, so the test was red in the whole run. They name the gate now (377ef540), and `VaultRoutesTest` says the same (0dbd3ef2).
