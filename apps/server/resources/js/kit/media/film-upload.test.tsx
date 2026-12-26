@@ -187,7 +187,7 @@ describe('FilmUpload', () => {
             await waitFor(() => expect(server.calls).toContain('PUT 2'));
             await press('forms.file.cancel');
             expect(screen.getByRole('alertdialog')).toHaveTextContent(
-                /1000 B|1\.0 KB|0\.0 MB/,
+                /1 KB of this film is here already/,
             );
             expect(sent('DELETE film')).toBe(0);
             await expectNoAxeViolations(document.body);
