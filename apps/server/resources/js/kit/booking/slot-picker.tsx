@@ -5,7 +5,7 @@
 import { Check } from 'lucide-react';
 import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { FieldError } from '@/kit/forms/form-field';
+import { Alert } from '@/kit/feedback/alert';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
@@ -80,6 +80,8 @@ export function SlotPicker<T extends FreeTime>({
     const timeId = useId();
     const errorId = useId();
     const strip = useRef<HTMLDivElement>(null);
+    const refusal = useRef<HTMLDivElement>(null);
+    const askedForDay = useRef(false);
     const anyFree = days.some((one) => one.free > 0);
 
     // The chosen day may stand far to the right of a small screen.
@@ -92,6 +94,28 @@ export function SlotPicker<T extends FreeTime>({
                 chosen.offsetLeft - (row.clientWidth - chosen.clientWidth) / 2;
         }
     }, [day]);
+
+    // A browser takes the focus off a button that is shut while the page asks the server. When the answer is there and the focus
+    // stands nowhere, it goes to what the answer is about: the day that was asked for, or the refusal.
+    useEffect(() => {
+        if (disabled) {
+            return;
+        }
+
+        const wasDay = askedForDay.current;
+        askedForDay.current = false;
+
+        if (document.activeElement !== document.body) {
+            return;
+        }
+        if (wasDay) {
+            strip.current
+                ?.querySelector<HTMLElement>('[aria-pressed="true"]')
+                ?.focus();
+        } else if (error) {
+            refusal.current?.focus();
+        }
+    }, [disabled, error]);
 
     return (
         <div className={cn('flex min-w-0 flex-col gap-4', className)}>
@@ -118,7 +142,10 @@ export function SlotPicker<T extends FreeTime>({
                                 key={one.day}
                                 chosen={one.day === day}
                                 disabled={disabled || one.free === 0}
-                                onClick={() => onDay(one.day)}
+                                onClick={() => {
+                                    askedForDay.current = true;
+                                    onDay(one.day);
+                                }}
                                 className="flex shrink-0 flex-col items-center justify-center gap-0.5 py-2 whitespace-nowrap"
                             >
                                 <span className="flex items-center gap-1">
@@ -143,7 +170,17 @@ export function SlotPicker<T extends FreeTime>({
                 <h3 id={timeId} className="text-label text-text-primary">
                     {t('booking_find.times.time')}
                 </h3>
-                {error ? <FieldError id={errorId}>{error}</FieldError> : null}
+                {error ? (
+                    <div
+                        ref={refusal}
+                        id={errorId}
+                        role="alert"
+                        tabIndex={-1}
+                        className="scroll-mt-24 outline-none"
+                    >
+                        <Alert tone="danger" title={error} />
+                    </div>
+                ) : null}
                 {times.length === 0 ? (
                     <p role="status" className="text-body text-text-primary">
                         {t(
