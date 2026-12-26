@@ -4,7 +4,7 @@
 - Branch `wp/12a-booking`. PHP runs only in one-off containers on a copy of the branch, on test databases whose names begin with `dorodi_test_wp12a`.
 - Output files are named without their folder: `H:/WORK/AZMION/wp08-scratch/out/<name>.txt`.
 
-- Brought up to date on 26 Dec 2026. In this order: what is still open, the first tries, notes for the join, the one whole run, the threat model with its tests, the findings of the reviews.
+- Brought up to date on 26 Dec 2026. In this order: what is still open, the first tries, notes for the join, the one whole run, the load test, the threat model with its tests, the findings of the reviews.
 - "The lead" is the lead of the project, who reads and joins the packages. "WP-18a" is the vault and the data rights, "WP-23a" the videos; both are built beside this package.
 - Decisions with a number stand in `plan-WP-12.md`.
 
@@ -26,7 +26,7 @@
 | The danger signs, the helplines and the questions of the form | Sample lists; they need the signature of the medical lead (plan, "Nothing clinical is live before these are signed"). | The medical lead |
 
 | The database's own log on the real website | The same three settings on another machine. Without them `/health` answers 503 | Whoever sets up the real website |
-| 50 bookings at the same moment | `BookingLoadTest` has never run: it needs a quiet PC | The lead names the minute; the numbers come into this file |
+| 50 bookings at the same moment take longer than the limit | 95 % within 432 ms, the limit is 300 ("The load test" below). The rule itself holds: ten booked, forty refused | The lead decides what is done about it |
 | A walk through the pages by hand, 360 px wide | The browser tests open every page alone; nobody has walked the whole way yet | Somebody who built nothing here |
 | Recording on Firefox, on an iPhone and on Android | Never tried (see the next part). A kind of sound the server does not know is refused with "write it instead" | A person with the phones, before the first patient |
 | Headers of the pages | When the website gets strict headers they must allow `microphone=(self)` and `media-src 'self' blob:`, or recording and listening stop | WP-25 |
@@ -78,6 +78,24 @@ Files that ran a second time, and why:
 | The 8 browser files of part `b03` | cut off by the ten minutes, 280 of 302 passed, no red | 307 passed |
 
 The three red tests had been wrong since the first days of this package. They were not in the smaller runs before, because those runs named the files of booking and not every file that uses `CalendarFixtures` or `BookingFactory`. A throw-away copy then wrote down every `CalendarFixtures::hold()` that takes nothing: only the four race tests that expect it (`W12A-hold-1` to `-3`).
+
+## The load test, 26 Dec 2026, 14:25
+
+50 patients want 10 times in the same moment, each a process of its own (`BookingLoadTest`, run by hand, `W12A-load`). No other test ran; two people walked in browsers beside it, and the PC was 11 to 43 % busy just before.
+
+- **The rule holds:** 10 booked, 40 heard "somebody took it", 10 rows in the table.
+- **The time is over the limit:** half within 406 ms, 95 % within 432 ms, the slowest 434 ms. The limit is 300 ms.
+
+Where the time goes, measured in throw-away copies while others worked on the PC, so these numbers are for comparing with each other (`W12A-loadprobe`, `-2`, `-3`, `W12A-access`):
+
+| Question | Measured |
+|---|---|
+| One booking alone, warm | 54 to 81 ms, 62 statements. 34 of them read settings, because inside a transaction settings are read past the cache on purpose (plan-WP-09 decision 5b) |
+| The first booking of a fresh process | 112 and 195 ms alone. 50 at once: half within 772 to 829 ms, against 364 to 544 ms when each process had booked once before. The test measures the first one, and a running server has its classes loaded |
+| Processor or lock | The processor. Everybody with a time of their own: 1 patient 64 ms, 12 patients 107, 25 patients 241, 50 patients 696, on 12 processors. 50 patients on one single time: 309 ms |
+| How long the losers wait for the winner | about 40 ms of their time |
+| The same 50 with the settings from the cache | half within 248 to 323 ms, against 364 to 544 ms |
+| The dearest single statement | who may act for this person (`PersonAccess`): 6 to 7 ms, of which 3.4 ms is planning and 0.3 ms the work. Older than this package, and every page asks it |
 
 ## The threat model, and what proves each line of 12a
 
