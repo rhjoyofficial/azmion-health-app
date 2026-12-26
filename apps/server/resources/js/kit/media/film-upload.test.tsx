@@ -382,6 +382,33 @@ describe('FilmUpload', () => {
         ).toBeEnabled();
     });
 
+    it('leaves nobody without a focus when its buttons change', async () => {
+        server.next('PUT 2', 'silent');
+        server.next('POST open', 'upload_ended');
+        const { choose } = show();
+        const button = (key: string) =>
+            screen.findByRole('button', { name: new RegExp(w('en', key)) });
+        (await button('videos_common.upload.choose')).focus();
+        choose(filmFile('a', 2500));
+        const again = await button('forms.file.retry');
+        await waitFor(() => expect(again).toHaveFocus());
+
+        await userEvent.click(again);
+        const cancel = await button('forms.file.cancel');
+        await waitFor(() => expect(cancel).toHaveFocus());
+
+        await userEvent.click(cancel);
+        const choice = await button('videos_common.upload.choose_same');
+        await waitFor(() => expect(choice).toHaveFocus());
+    });
+
+    it('takes the focus from nobody who is somewhere else', async () => {
+        const { choose } = show();
+        choose(filmFile('a', 100, 'list.m3u8'));
+        await screen.findByRole('alert');
+        expect(document.body).toHaveFocus();
+    });
+
     it('asks before the page is closed only while a film is on its way', async () => {
         const isAsked = () => {
             const event = new Event('beforeunload', { cancelable: true });

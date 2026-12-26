@@ -87,6 +87,56 @@ beforeEach(() => {
     setPageProps({}, '/console/videos');
 });
 
+describe('the focus', () => {
+    /** A browser takes the focus from a button that is switched off while it waits; the stand-in browser does not. */
+    const loseFocus = () => (document.activeElement as HTMLElement).blur();
+
+    it.each([
+        ['no answer came', answer.lost],
+        ['the server refused it', answer.refused],
+    ])('goes back to the button when %s', async (_name, given) => {
+        renderKit(<Page />);
+        await press();
+        loseFocus();
+        end(given);
+
+        expect(screen.getByRole('button')).toHaveFocus();
+    });
+
+    it('stays where somebody has put it meanwhile', async () => {
+        renderKit(
+            <>
+                <Page />
+                <input aria-label="other" />
+            </>,
+        );
+        await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+        screen.getByLabelText('other').focus();
+        end(answer.lost);
+
+        expect(screen.getByLabelText('other')).toHaveFocus();
+    });
+
+    it('goes to the heading of another page, which opens at its top', async () => {
+        renderKit(
+            <>
+                <h1>The next page</h1>
+                <Page />
+            </>,
+        );
+        await press();
+        loseFocus();
+        const { preserveScroll } = heard();
+        const stays = preserveScroll as unknown as (page: object) => boolean;
+        act(() => {
+            expect(stays({ component: 'another/page' })).toBe(false);
+            heard().onFinish({} as never);
+        });
+
+        expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+    });
+});
+
 describe('the key', () => {
     it.each([
         ['no answer came', answer.lost],

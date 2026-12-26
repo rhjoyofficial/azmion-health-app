@@ -139,6 +139,17 @@ it('names before the decision the other videos in which the same film can be wat
     ).toHaveAttribute('href', '/admin/videos/c');
 });
 
+it('leads to the heading of the video that was opened', () => {
+    const { rerender } = renderKit(
+        <ReviewVideos {...videoReview({ open: null })} />,
+    );
+    rerender(<ReviewVideos {...videoReview()} />);
+
+    expect(
+        screen.getByRole('heading', { level: 2, name: videoToReview().title }),
+    ).toHaveFocus();
+});
+
 it('says that a film is closed, and offers only to send it back', () => {
     renderKit(
         <ReviewVideos
@@ -177,6 +188,10 @@ describe('approving', () => {
             screen.getByText(word('videos_common.problem.checks_missing')),
         ).toBeInTheDocument();
         expect(checks()[1]).toHaveFocus();
+        expect(checks()[1]).toBeInvalid();
+        expect(checks()[1]).toHaveAccessibleDescription(
+            like('en', 'videos_common.problem.checks_missing'),
+        );
     });
 
     it('sends the ticks and the version once, with a key', async () => {

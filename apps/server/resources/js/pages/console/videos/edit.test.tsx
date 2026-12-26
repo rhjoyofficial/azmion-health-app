@@ -383,9 +383,13 @@ describe('sending', () => {
         expect(
             screen.getByText(word('videos_common.problem.promises_missing')),
         ).toBeInTheDocument();
-        expect(
-            screen.getByRole('checkbox', { name: second!.text }),
-        ).toHaveFocus();
+        const box = screen.getByRole('checkbox', { name: second!.text });
+        expect(box).toHaveFocus();
+        // A screen reader reads it with the box it goes to.
+        expect(box).toBeInvalid();
+        expect(box).toHaveAccessibleDescription(
+            like('en', 'videos_common.problem.promises_missing'),
+        );
     });
 
     it('sends the ticks, the wording and the version, once, and nothing about the website', async () => {
