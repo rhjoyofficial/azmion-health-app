@@ -193,13 +193,21 @@ describe('a write', () => {
         nothingHappened();
     });
 
-    it('is not done when somebody else saved first and the page does not open again', async () => {
-        await typed({ status: 500, how: { staleOn: '/app/a-form/anew' } });
-        failsAfterStale = true;
-        await press('Send');
-        await expect.poll(text).toContain(say('unknown'));
-        nothingHappened();
-    });
+    // It was refused for certain, so also a page that is gone or not allowed any more must not look like "it worked".
+    it.each([
+        [500, 'unknown'],
+        [404, 'refused'],
+        [403, 'refused'],
+    ] as const)(
+        'is not done when somebody else saved first and the page does not open again (%s)',
+        async (status, words) => {
+            await typed({ status, how: { staleOn: '/app/a-form/anew' } });
+            failsAfterStale = true;
+            await press('Send');
+            await expect.poll(text).toContain(say(words));
+            nothingHappened();
+        },
+    );
 
     it('that gets something else than a page is not done', async () => {
         await typed({ status: 200, how: { body: '<h1>Welcome</h1>' } });
