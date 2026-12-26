@@ -25,6 +25,7 @@ import { SignedOutNote, stayAtSignIn } from '@/kit/vault/signed-out';
 import { VaultFrame } from '@/kit/vault/vault-frame';
 import { useNextPage } from '@/lib/next-page';
 import { PdfPagesRefused } from '@/lib/pdf-pages';
+import { isBehindWrite } from '@/lib/who-asked';
 import {
     OriginalNotArrived,
     UploadBroke,
@@ -371,7 +372,7 @@ export default function VaultAdd({
             // The new paper opens at its top; a refused field comes back to where the person is.
             nextPage({
                 ...stay.options,
-                // Any other page says nothing about the paper.
+                // Any other page, such as the start page, says nothing about the paper.
                 onSuccess: ({ component }) => {
                     if (component === 'patient/vault/item') {
                         answered();
@@ -379,8 +380,11 @@ export default function VaultAdd({
                     }
                 },
                 onNetworkError: () => unanswered('offline'),
-                onHttpException: ({ status }) => {
-                    if (status >= 500) {
+                onHttpException: (response) => {
+                    const { status } = response;
+
+                    // Also when only the page of the new paper was refused: the paper may be there.
+                    if (status >= 500 || isBehindWrite(response)) {
                         return unanswered('server');
                     }
 
