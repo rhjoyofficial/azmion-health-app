@@ -933,6 +933,22 @@ describe('the way there and back, with rows in the tables', function (): void {
         expect(DB::table('health_videos')->where('id', $video->id)->value('review_note'))->toBe('A patient is seen');
     });
 
+    it('refuses the way back while a film that is marked still has its files, and says what to do', function (): void {
+        $video = wp23At('unpublished');
+        wp23Set($video, ['person_shown_at' => wp23Time()]);
+        foreach ([2, 1] as $number) {
+            wp23Migration($number)->down();
+        }
+
+        expect(wp23Refusal(fn () => wp23Migration(0)->down()))->toContain('1 health video(s) that show a person')->toContain($video->id)
+            ->toContain('RemoveShownFilmsJob')->toContain('legal hold');
+        expect(DB::table('health_videos')->where('id', $video->id)->value('person_shown_at'))->not->toBeNull();
+
+        // Without its files nobody can watch it, so the mark may go.
+        wp23Set($video, ['files_removed_at' => wp23Time()]);
+        expect(wp23Refusal(fn () => wp23Migration(0)->down()))->toBeNull();
+    });
+
     it('refuses the way back while a video has no film, and changes nothing', function (): void {
         $video = HealthVideo::factory()->create(['source_file_id' => null]);
         wp23Migration(2)->down();
