@@ -10,11 +10,16 @@ import { like, w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import {
+    libraryVideoMarked,
     queueRow,
     videoReview,
     videoToReview,
 } from '@/kit/test/video-fixtures';
+import type { OtherVideo } from '@/types/admin-videos';
 import ReviewVideos from './review';
+
+const toast = vi.hoisted(() => ({ success: vi.fn() }));
+vi.mock('@/kit/feedback/toast', () => ({ toast }));
 
 // oxlint-disable-next-line typescript/unbound-method
 const post = vi.mocked(router.post);
@@ -26,6 +31,8 @@ const dialog = () => within(screen.getAllByRole('alertdialog').at(-1)!);
 const pressIn = (key: string) =>
     userEvent.click(dialog().getByRole('button', { name: word(key) }));
 const heard = () => post.mock.calls.at(-1)![2] as Required<VisitOptions>;
+/** The last question lets a double press of the one before go by. */
+const pause = () => new Promise((done) => setTimeout(done, 450));
 const checks = () => screen.getAllByRole('checkbox');
 const allChecked = Object.fromEntries(
     videoToReview().checks.map(({ key }) => [key, true]),
@@ -105,6 +112,31 @@ it('shows before the decision what speaks against it', () => {
             }),
         ),
     ).toBeInTheDocument();
+});
+
+it('names before the decision the other videos in which the same film can be watched', () => {
+    const { rerender } = renderKit(<ReviewVideos {...videoReview()} />);
+    expect(screen.queryByText(word('admin_videos.still_live'))).toBeNull();
+
+    rerender(
+        <ReviewVideos
+            {...videoReview({
+                open: videoToReview({
+                    stillLive: [
+                        {
+                            title: 'Sample: the same again',
+                            href: '/admin/videos/c',
+                        },
+                    ],
+                }),
+            })}
+        />,
+    );
+
+    expect(screen.getByText(word('admin_videos.still_live'))).toBeVisible();
+    expect(
+        screen.getByRole('link', { name: 'Sample: the same again' }),
+    ).toHaveAttribute('href', '/admin/videos/c');
 });
 
 it('says that a film is closed, and offers only to send it back', () => {
@@ -243,6 +275,68 @@ describe('sending back', () => {
         await pressIn('admin_videos.sure_confirm');
 
         expect(post.mock.calls[0]![1]).toMatchObject({ person_shown: true });
+    });
+
+    describe('after the mark', () => {
+        const marked = async () => {
+            renderKit(<ReviewVideos {...videoReview()} />);
+            await userEvent.click(button('admin_videos.review.send_back'));
+            await userEvent.type(dialog().getByRole('textbox'), 'Not this one');
+            await userEvent.click(
+                dialog().getByRole('checkbox', {
+                    name: word('videos_common.person_shown'),
+                }),
+            );
+            await pressIn('admin_videos.review.send_back');
+            await pause();
+            await pressIn('admin_videos.sure_confirm');
+        };
+        const pageOf = (stillLive: OtherVideo[]) =>
+            ({
+                component: 'admin/videos/show',
+                props: {
+                    ...libraryVideoMarked(),
+                    personShown: {
+                        ...libraryVideoMarked().personShown,
+                        stillLive,
+                    },
+                },
+            }) as never;
+
+        it('does not say that nobody can play the film while another video still has it', async () => {
+            await marked();
+            act(() =>
+                heard().onSuccess(
+                    pageOf([{ title: 'Twin', href: '/admin/videos/c' }]),
+                ),
+            );
+
+            expect(toast.success.mock.calls).toEqual([
+                [word('admin_videos.person_shown_twin')],
+            ]);
+        });
+
+        it('says it when no other video has it', async () => {
+            await marked();
+            act(() => heard().onSuccess(pageOf([])));
+
+            expect(toast.success.mock.calls).toEqual([
+                [word('videos_common.person_shown_done')],
+            ]);
+        });
+
+        it('an answer that got lost and is known already leads to the page of the video', async () => {
+            await marked();
+            act(() => {
+                heard().onHttpException({
+                    headers: { 'Idempotent-Replayed': 'true' },
+                    data: '',
+                } as never);
+                heard().onFinish({} as never);
+            });
+
+            expect(visit.mock.calls.at(-1)![0]).toBe(videoToReview().page);
+        });
     });
 
     it('says what the server refused where the reader is', async () => {

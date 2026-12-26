@@ -44,6 +44,9 @@ vi.mock('@/kit/media/film-upload', async () => {
     };
 });
 
+const toast = vi.hoisted(() => ({ success: vi.fn() }));
+vi.mock('@/kit/feedback/toast', () => ({ toast }));
+
 // oxlint-disable-next-line typescript/unbound-method
 const post = vi.mocked(router.post);
 // oxlint-disable-next-line typescript/unbound-method
@@ -535,6 +538,33 @@ describe('taking a doctor’s video off', () => {
             doctors.actions.unpublish,
             { reason: 'A face is seen', person_shown: true },
         ]);
+    });
+
+    it.each([
+        ['another video still has the film', 'admin_videos.person_shown_twin'],
+        ['nobody can play it', 'videos_common.person_shown_done'],
+    ])('says after the mark what is true: %s', async (_name, said) => {
+        await open();
+        await userEvent.type(dialog().getByRole('textbox'), 'A face is seen');
+        await userEvent.click(dialog().getByRole('checkbox'));
+        await pressIn('admin_videos.unpublish');
+        await pause();
+        await pressIn('admin_videos.sure_confirm');
+        const { personShown, ...marked } = libraryVideoMarked();
+        const stillLive = said.startsWith('admin_videos')
+            ? [{ title: 'Twin', href: '/admin/videos/c' }]
+            : [];
+        act(() =>
+            heard().onSuccess({
+                component: 'admin/videos/show',
+                props: {
+                    ...marked,
+                    personShown: { ...personShown, stillLive },
+                },
+            } as never),
+        );
+
+        expect(toast.success.mock.calls).toEqual([[word(said)]]);
     });
 
     it('a double press on the first question does not answer the last one', async () => {

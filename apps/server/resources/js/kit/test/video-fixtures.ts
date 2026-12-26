@@ -553,6 +553,7 @@ export function videoToReview(
         },
         isKnownFilm: false,
         isClosedFilm: false,
+        stillLive: [],
         rounds: [
             {
                 decision: 'approved',
@@ -576,6 +577,7 @@ export function videoToReview(
             },
         ],
         answer: `/admin/videos/${VIDEO}/review`,
+        page: `/admin/videos/${VIDEO}`,
         ...over,
     };
 }

@@ -275,3 +275,39 @@ it('lists after the mark the other videos with the same film that can still be s
     knownFilmStep("/admin/videos/{$live->id}/unpublish", ['reason' => 'A patient is seen', 'person_shown' => true]);
     expect(knownFilmPage($marked)['personShown']['stillLive'])->toBe([]);
 });
+
+/** A doctor's video that waits for approval, with this film. */
+function knownFilmWaiting(string $film = KNOWN_FILM): HealthVideo
+{
+    $video = VideoFixtures::withoutFilm(test()->doctor);
+    expect(knownFilmSent($video, $film))->toBe('in_review');
+    VideoFixtures::onAdmin('ML');
+
+    return $video;
+}
+
+it('names the live twins of a film before the decision, and leads to them after the mark', function (bool $hasTwin): void {
+    $live = knownFilmOfCompany($hasTwin ? KNOWN_FILM : 'a film nobody has seen');
+    $video = knownFilmWaiting();
+    $open = VideoVisits::open("/admin/videos/review?video={$video->id}", 'admin/videos/review')['open'];
+    expect(array_column($open['stillLive'], 'title'))->toBe($hasTwin ? [$live->title] : [])
+        ->and($open['page'])->toEndWith("/admin/videos/{$video->id}");
+    if ($hasTwin) {
+        expect($open['stillLive'][0]['href'])->toEndWith("/admin/videos/{$live->id}");
+    }
+
+    $answer = VideoFixtures::send('POST', "/admin/videos/{$video->id}/review", VideoVisits::approval($video, ['decision' => 'sent_back', 'note' => 'Please send another film', 'person_shown' => true]));
+    $answer->assertStatus(303);
+    expect((string) $answer->headers->get('Location'))->toEndWith($hasTwin ? "/admin/videos/{$video->id}" : '/admin/videos/review')
+        ->and(array_column(knownFilmPage($video)['personShown']['stillLive'], 'title'))->toBe($hasTwin ? [$live->title] : [])
+        ->and($live->refresh()->status)->toBe('published');
+})->with(['with a twin' => true, 'without one' => false]);
+
+it('goes on with what waits after every other answer, also when the film is live elsewhere', function (string $decision): void {
+    knownFilmOfCompany();
+    $video = knownFilmWaiting();
+    $answer = VideoFixtures::send('POST', "/admin/videos/{$video->id}/review", VideoVisits::approval($video, ['decision' => $decision, 'note' => 'A word']));
+
+    $answer->assertStatus(303);
+    expect((string) $answer->headers->get('Location'))->toEndWith('/admin/videos/review');
+})->with(['approved', 'sent_back']);
