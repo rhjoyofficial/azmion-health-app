@@ -267,7 +267,8 @@ it('says of a film that failed on our side that staff have to start it, and that
     }
     VideoFixtures::onAdmin('ML');
     $rows = array_column(VideoVisits::open('/admin/videos', 'admin/videos/index')['videos']['data'], 'waitsForStaff', 'href');
-    expect($rows)->toBe([PublicUrl::to("/admin/videos/{$theirs->id}") => false, PublicUrl::to("/admin/videos/{$ours->id}") => true])
+    // Both of one moment: their order says nothing.
+    expect($rows)->toEqual([PublicUrl::to("/admin/videos/{$theirs->id}") => false, PublicUrl::to("/admin/videos/{$ours->id}") => true])
         ->and(libraryPage($ours)['failedBecauseForStaff'])->toContain('Try again')
         ->and(libraryPage($ours)['actions']['tryAgain'])->not->toBeNull();
 
