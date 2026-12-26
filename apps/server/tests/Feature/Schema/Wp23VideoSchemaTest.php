@@ -721,6 +721,17 @@ describe('promises and reviews', function (): void {
         schemaRefuses(fn () => DB::table('health_videos')->where('id', $video->id)->delete(), "{$table}_video_id_foreign");
     })->with(['health_video_statements', 'health_video_reviews']);
 
+    it('notes once that staff took the film off, and changes nothing else', function (): void {
+        $id = wp23Paper('health_video_statements', wp23At('published'));
+        $set = fn (array $values): Closure => fn () => DB::table('health_video_statements')->where('id', $id)->update($values);
+
+        schemaRefuses($set(['taken_off_at' => null]), 'UPDATE refused');
+        schemaRefuses($set(['taken_off_at' => wp23Time(), 'wording_version' => '2027-01']), 'UPDATE refused');
+        $set(['taken_off_at' => wp23Time()])();
+        schemaRefuses($set(['taken_off_at' => null]), 'UPDATE refused');
+        schemaRefuses($set(['taken_off_at' => wp23Time(60)]), 'UPDATE refused');
+    });
+
     it('opens for samples only, and only while the sample reset holds the door', function (string $table): void {
         $sample = wp23Paper($table, wp23At('in_review'));
         $real = wp23Paper($table, HealthVideo::factory()->at('in_review')->create(['is_sample' => false])->refresh());
