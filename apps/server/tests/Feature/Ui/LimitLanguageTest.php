@@ -28,9 +28,12 @@ function lilRefused(string $method, string $url, string $limit, ?string $cookie)
         app()->forgetScopedInstances();
         // The language of a process that has just started: the one of the config, never the one of the request before.
         app()->setLocale(config('app.locale'));
-        $test = $cookie === null ? test() : test()->withUnencryptedCookie('locale', $cookie);
+        if ($cookie !== null) {
+            test()->withUnencryptedCookie('locale', $cookie);
+        }
 
-        return $test->json($method, $url);
+        // Without this the JSON calls of a test send no cookie.
+        return test()->withCredentials()->json($method, $url);
     };
     $call();
 
@@ -40,7 +43,7 @@ function lilRefused(string $method, string $url, string $limit, ?string $cookie)
 it('says that a limit is reached in the language of the page', function (string $method, string $path, string $limit, string $locale): void {
     config(['app.locale' => $locale === 'en' ? 'bn' : 'en']);
 
-    expect(lilRefused($method, $path === '/locale' ? $path : $this->vault.$path, $limit, $locale)->json('title'))
+    expect(lilRefused($method, $this->vault.$path, $limit, $locale)->json('title'))
         ->toBe(str_replace('{m}', '60', __('auth_errors.too_many_attempts', [], $locale)));
 })->with([
     'an upload that is opened' => ['POST', '/uploads', 'upload'],
@@ -51,7 +54,7 @@ it('says that a limit is reached in the language of the page', function (string 
 
 it('takes the language the person has chosen when the browser names none', function (): void {
     config(['app.locale' => 'bn']);
-    User::query()->whereKey($this->user->id)->update(['locale' => 'en', 'ui_chosen' => json_encode(['locale'])]);
+    User::query()->whereKey($this->user->id)->update(['locale' => 'en', 'ui_chosen' => '{locale}']);
     $this->user->refresh();
 
     expect(lilRefused('POST', "{$this->vault}/uploads", 'upload', null)->json('title'))->toBe(str_replace('{m}', '60', __('auth_errors.too_many_attempts', [], 'en')));

@@ -8,6 +8,7 @@ use App\Modules\Vault\Models\VaultItem;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\PeopleFixtures;
+use Tests\Support\SettingsFixtures;
 use Tests\Support\VaultFixtures;
 
 /*
@@ -40,8 +41,8 @@ it('leads to the list with one sentence when a button is pressed on a paper that
         'hide' => PeopleFixtures::form('post', $hidden, $hide, $this->page),
         'change' => PeopleFixtures::form('patch', $this->page, ['title' => 'New', 'kind' => 'report', 'occurred_on' => '2027-01-10', 'version' => 'v'], $this->page),
         'delete' => PeopleFixtures::form('delete', $this->page, ['version' => 'v'], $this->page),
-        'open' => $this->get($this->page, ['X-Inertia' => 'true', 'X-Requested-With' => 'XMLHttpRequest']),
-        'share' => $this->get("{$this->vault}/shares/new?item={$this->item->id}", ['X-Inertia' => 'true', 'X-Requested-With' => 'XMLHttpRequest']),
+        'open' => $this->get($this->page, SettingsFixtures::inertia()),
+        'share' => $this->get("{$this->vault}/shares/new?item={$this->item->id}", SettingsFixtures::inertia()),
     });
     expect(PrivacyRule::query()->count())->toBe(0);
 })->with(['hide', 'change', 'delete', 'open', 'share']);
@@ -55,7 +56,7 @@ it('says the same of a paper that is hidden from the reader, of a stranger and o
 
     foreach ([$hidden->id, $this->item->id, (string) Str::uuid7()] as $id) {
         app()->forgetScopedInstances();
-        $answer = $this->get("{$list}/items/{$id}", ['X-Inertia' => 'true', 'X-Requested-With' => 'XMLHttpRequest']);
+        $answer = $this->get("{$list}/items/{$id}", SettingsFixtures::inertia());
         $answer->assertStatus(303)->assertRedirect($list);
         expect(PeopleFixtures::errors($answer))->toBe(['form' => Words::get('vault_errors.paper_gone')]);
     }
@@ -63,7 +64,7 @@ it('says the same of a paper that is hidden from the reader, of a stranger and o
 
 it('keeps the 404 for the page that asks for fresh links, for an address that is typed and for somebody else\'s records', function (): void {
     ($this->gone)();
-    $inertia = ['X-Inertia' => 'true', 'X-Requested-With' => 'XMLHttpRequest'];
+    $inertia = SettingsFixtures::inertia();
 
     // The page itself says then that the paper is no longer open.
     $this->get($this->page, $inertia + ['X-Inertia-Partial-Component' => 'patient/vault/item', 'X-Inertia-Partial-Data' => 'pages'])->assertNotFound();
