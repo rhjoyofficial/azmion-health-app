@@ -15,17 +15,16 @@ import { playServer } from '@/kit/test/played-server';
 import { siteProps } from '@/kit/test/site-props';
 import { vaultPageStates } from '@/kit/test/vault-pages';
 import { KitRoot, preloadMessages } from '@/kit/theme/kit-root';
-import type { AuthProblem } from '@/types/auth-pages';
 import VaultItem from './item';
 
 vi.unmock('@inertiajs/react');
 
-type Problem = AuthProblem | null;
+type Problem = { code: string; minutes: null; triesLeft: null } | null;
 
 const item = vaultPageStates['patient/vault/item'].full.props;
 const stepUpUrl = item.own!.stepUp.url;
-const wrong: Problem = { code: 'pin_invalid', minutes: null, triesLeft: null };
-const asks: Problem = { ...wrong, code: 'step_up_required' };
+const wrong = { code: 'pin_invalid', minutes: null, triesLeft: null };
+const asks = { ...wrong, code: 'step_up_required' };
 
 /** An Account page with a sensitive button, and a form of its own that asks for a PIN too. */
 function Account({ problem }: { problem: Problem }) {
