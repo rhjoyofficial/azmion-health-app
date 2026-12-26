@@ -24,7 +24,7 @@
     "vault_pages.list.from": "শুরু",
     "vault_pages.list.to": "শেষ",
     "vault_pages.list.wrong_days": "শুরুর তারিখটি শেষ তারিখের পরে",
-    "vault_pages.list.wrong_days_hint": "“থেকে”-তে আগের কোনো তারিখ দিন, অথবা “পর্যন্ত”-এ পরের কোনো তারিখ দিন।",
+    "vault_pages.list.wrong_days_hint": "“শুরু” ঘরে আগের কোনো তারিখ দিন, অথবা “শেষ” ঘরে পরের কোনো তারিখ দিন।",
     "vault_pages.list.empty": "এখনো কোনো কাগজ নেই",
     "vault_pages.list.empty_add": "রিপোর্ট বা প্রেসক্রিপশনের ছবি তুলে এখানে রাখুন।",
     "vault_pages.list.empty_read": "কাগজ যোগ করা হলে এখানে দেখা যাবে।",
