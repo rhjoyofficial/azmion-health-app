@@ -780,6 +780,8 @@ export type ConsoleBookingsPage = {
     day: string;
     /** Why: false for a doctor who is suspended or has left: a sentence stands where the days would be, and there are no rows. Who: doctor. Basis: D6. */
     isApproved: boolean;
+    /** Why: "call our office", with its number, for a doctor who is not approved; null for everybody else. Who: doctor. Basis: D6. */
+    officePhone: string | null;
     /** Why: the patients of that day. Who: doctor. Basis: route table. */
     bookings: BookingListPage<ConsoleBookingRow>;
 };

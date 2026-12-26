@@ -43,7 +43,9 @@ export default function ConsoleBookings(props: ConsoleBookingsPage) {
                     kind="empty"
                     icon={Lock}
                     title={t('booking_office.own.closed.title')}
-                    message={t('booking_office.own.closed.message')}
+                    message={t('booking_office.own.closed.message', {
+                        phone: props.officePhone ?? '',
+                    })}
                 />
             )}
         </AuthWorkArea>

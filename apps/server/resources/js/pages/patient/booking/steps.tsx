@@ -44,6 +44,8 @@ export default function BookingSteps(props: BookingStepsPage) {
     const form = useRef<IntakeHandle>(null);
     const voice = useRef<VoiceHandle>(null);
     const consent = useRef<HTMLDivElement>(null);
+    /** "Pay" was pressed before the yes was given. */
+    const [asksYes, setAsksYes] = useState(false);
     const isOver = useHeldSeconds(props.payBy, props.serverNow) === 0;
 
     /** Leaves the page only when the typed words are safe, or when the person says so. */
@@ -106,16 +108,20 @@ export default function BookingSteps(props: BookingStepsPage) {
                             <ConsentSection
                                 ref={consent}
                                 step={props.consent}
+                                isAskedFirst={asksYes}
                             />
                             <PayCard
                                 {...props}
                                 saveFirst={saveFirst}
                                 voice={voice}
                                 toConsent={() => {
+                                    setAsksYes(true);
                                     consent.current?.scrollIntoView?.({
-                                        block: 'center',
+                                        block: 'start',
                                     });
-                                    consent.current?.focus();
+                                    consent.current?.focus({
+                                        preventScroll: true,
+                                    });
                                 }}
                             />
                             <LetGo cancel={props.cancel} />
@@ -317,7 +323,6 @@ function PayCard({
     const { t } = useI18n();
     const { busy, lost, errors, send } = useSend();
     const [formFailed, setFormFailed] = useState(false);
-    const [asksYes, setAsksYes] = useState(false);
     const { leaveNow } = useLeaveGuard();
     /** The payment that waits for the answer about a recording that is not sent. */
     const [waiting, setWaiting] = useState<(() => void) | null>(null);
@@ -335,13 +340,11 @@ function PayCard({
 
     const go = (leave: () => void) => {
         if (consent.state === 'due') {
-            setAsksYes(true);
             toConsent();
 
             return;
         }
 
-        setAsksYes(false);
         setVoiceFailed(false);
 
         if (voice.current?.hasUnsent()) {
@@ -382,13 +385,6 @@ function PayCard({
             </p>
             <Rules rules={rules} />
             <OtherErrors errors={errors} fields={[]} />
-            {asksYes && consent.state === 'due' ? (
-                <Alert
-                    tone="warning"
-                    announce
-                    title={t('booking_steps.pay.consent_first')}
-                />
-            ) : null}
             {formFailed ? (
                 <Alert
                     tone="warning"

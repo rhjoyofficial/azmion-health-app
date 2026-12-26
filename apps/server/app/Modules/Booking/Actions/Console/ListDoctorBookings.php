@@ -28,7 +28,7 @@ final class ListDoctorBookings
     ) {}
 
     /**
-     * @return array{day: string, isApproved: bool, bookings: Paginated<array<string, mixed>>} ConsoleBookingsPage
+     * @return array{day: string, isApproved: bool, officePhone: string|null, bookings: Paginated<array<string, mixed>>} ConsoleBookingsPage
      *
      * @throws InvalidListQuery 422
      */
@@ -39,7 +39,15 @@ final class ListDoctorBookings
             ->where('scheduled_start', '>=', DhakaTime::dayStart($day))->where('scheduled_start', '<', DhakaTime::dayEnd($day));
         $page = ListQuery::from($request)->defaultSort('scheduled_start')->cursor($this->readable($bookings));
 
-        return ['day' => $day, 'isApproved' => ApprovedDoctor::idOf($doctor) !== null, 'bookings' => new Paginated($this->rows->of($page->data), $page->meta, $page->links)];
+        $isApproved = ApprovedDoctor::idOf($doctor) !== null;
+
+        return [
+            'day' => $day,
+            'isApproved' => $isApproved,
+            // The page tells a doctor who sees nobody to call the office.
+            'officePhone' => $isApproved ? null : (string) $this->settings->get('brand.support_phone'),
+            'bookings' => new Paginated($this->rows->of($page->data), $page->meta, $page->links),
+        ];
     }
 
     /**

@@ -1,7 +1,7 @@
 // The yes to the consult (plan-WP-12 decision 25): the published text in the language the server read it in, a tick and a button.
 // A tick belongs to the version it was put on: a newer text takes it off, so nobody agrees to words they did not see.
 import { CircleCheck } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { Ref } from 'react';
 import { AccountCard } from '@/kit/accounts/account-page';
 import { LimitLine } from '@/kit/accounts/limit-line';
@@ -17,17 +17,46 @@ import { useSend } from './use-send';
 
 export function ConsentSection({
     step,
+    isAskedFirst = false,
     ref,
 }: {
     step: ConsentStep;
+    /** "Pay" was pressed without the yes: the reason stands here, where the page brings the reader. */
+    isAskedFirst?: boolean;
     /** Where a page brings the reader who has not said yes yet. */
     ref?: Ref<HTMLDivElement>;
 }) {
     const { t } = useI18n();
+    const card = useRef<HTMLDivElement>(null);
+    const before = useRef(step.state);
+
+    useImperativeHandle(ref, () => card.current!);
+
+    // The long text and its button are gone at once: the reader is brought to "Consent given", not left wherever the page ends up.
+    useEffect(() => {
+        const isNew = before.current === 'due' && step.state === 'given';
+        before.current = step.state;
+
+        if (isNew) {
+            card.current?.scrollIntoView?.({ block: 'start' });
+            card.current?.focus({ preventScroll: true });
+        }
+    }, [step.state]);
 
     return (
-        <div ref={ref} tabIndex={-1} className="min-w-0 outline-none">
+        <div
+            ref={card}
+            tabIndex={-1}
+            className="min-w-0 scroll-mt-24 outline-none"
+        >
             <AccountCard title={t('booking_steps.consent.title')}>
+                {isAskedFirst && step.state === 'due' ? (
+                    <Alert
+                        tone="warning"
+                        announce
+                        title={t('booking_steps.pay.consent_first')}
+                    />
+                ) : null}
                 {step.state === 'later' ? (
                     <p className="text-body text-text-primary">
                         {t('booking_steps.consent.later')}

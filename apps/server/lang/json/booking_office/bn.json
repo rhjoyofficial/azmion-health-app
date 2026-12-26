@@ -98,7 +98,7 @@
     "booking_office.own.empty.title": "এই দিনে কোনো রোগী নেই",
     "booking_office.own.empty.message": "কেউ বুক করে টাকা দিলে এখানে দেখা যাবে।",
     "booking_office.own.closed.title": "এখন আপনার রোগীদের দেখানো হচ্ছে না",
-    "booking_office.own.closed.message": "আপনার ডাক্তার অ্যাকাউন্ট এখন অনুমোদিত নয়। তাই এখানে কোনো বুকিং, ফর্ম বা রেকর্ডিং খোলা যাবে না। ভুল মনে হলে আমাদের অফিসে ফোন করুন।",
+    "booking_office.own.closed.message": "আপনার ডাক্তার অ্যাকাউন্ট এখন অনুমোদিত নয়। তাই এখানে কোনো বুকিং, ফর্ম বা রেকর্ডিং খোলা যাবে না। ভুল মনে হলে আমাদের অফিসে ফোন করুন: {phone}।",
     "booking_office.own.one": "একজন রোগী",
     "booking_office.own.back": "দিনের তালিকায় ফিরুন",
     "booking_office.own.from_to": "{from} থেকে {to}",
