@@ -158,3 +158,11 @@ Asked by plan-WP-08 line 730 and point 9 of plan-WP-18: under 3.5 seconds on ave
 ### Open before launch
 
 - Measure again on the server, with its own storage.
+
+## 18a join: page tests that are slow under load
+
+Three unit test files run past the limit of 5 seconds for one test when other work fills the PC. Alone, with a limit of 60 seconds, all 16 tests pass (26 Dec 2026), so it is no fault of the pages, and their limit is not changed in this package:
+
+- `resources/js/pages/admin/accounts/phone-move-words.test.tsx`
+- `resources/js/pages/admin/brand/index-stale.test.tsx`
+- `resources/js/pages/admin/data-rights/open-request.test.tsx`
