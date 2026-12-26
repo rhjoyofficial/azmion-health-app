@@ -57,14 +57,20 @@ describe('the day of a doctor', () => {
     });
 
     it('says why a doctor who is not approved now sees nobody, and offers no day', () => {
-        renderKit(<ConsoleBookings {...doctorDay([])} isApproved={false} />);
+        renderKit(
+            <ConsoleBookings
+                {...doctorDay([])}
+                isApproved={false}
+                officePhone="09610-000000"
+            />,
+        );
 
         expect(
             screen.getByText(w('en', 'booking_office.own.closed.title')),
         ).toBeInTheDocument();
         expect(
-            screen.getByText(w('en', 'booking_office.own.closed.message')),
-        ).toBeInTheDocument();
+            screen.getByText(/If you think this is a mistake, call our office/),
+        ).toHaveTextContent('09610-000000');
         expect(screen.queryByText('No patients on this day')).toBeNull();
         expect(screen.queryByRole('button', { name: 'Day before' })).toBeNull();
     });

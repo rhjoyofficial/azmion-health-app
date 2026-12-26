@@ -40,6 +40,7 @@ export function doctorDay(
     return {
         day: '2027-01-17',
         isApproved: true,
+        officePhone: null,
         bookings: {
             data: rows,
             meta: {

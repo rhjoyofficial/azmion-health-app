@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\Files\FileStore;
 use App\Core\Files\Models\StoredFile;
 use App\Core\Files\ObjectPath;
+use App\Core\Settings\SettingsService;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\IntakeForm;
 use App\Modules\Booking\Models\VoiceNote;
@@ -138,12 +139,13 @@ it('closes a consult nobody ever closed after the days of the rule, except while
 
 it('says in one sentence why a doctor who is not approved now sees nobody, and shows them again after the return', function (string $status): void {
     $booking = OfficeFixtures::confirmed($this->user, $this->person->id, $this->doctor->id, '2027-01-15 15:00');
-    expect(($this->list)()['isApproved'])->toBeTrue()->and(($this->ids)())->toBe([$booking->id]);
+    expect(($this->list)()['isApproved'])->toBeTrue()->and(($this->list)()['officePhone'])->toBeNull()->and(($this->ids)())->toBe([$booking->id]);
 
     DB::table('doctors')->where('id', $this->doctor->id)->update(['status' => $status, 'is_bookable' => false]);
     $props = ($this->list)();
     expect(BookingPagesContract::mismatchesFor('console/bookings/index', $props))->toBe([])
         ->and($props['isApproved'])->toBeFalse()
+        ->and($props['officePhone'])->toBe(app(SettingsService::class)->get('brand.support_phone'))
         ->and($props['bookings']['data'])->toBe([])
         ->and($props['bookings']['links']['next'])->toBeNull();
 
