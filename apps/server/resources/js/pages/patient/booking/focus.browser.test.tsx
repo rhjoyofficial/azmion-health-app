@@ -12,7 +12,7 @@ import {
 } from '@/kit/booking/test-fixtures';
 import { w } from '@/kit/test/lang-words';
 import { playServer } from '@/kit/test/played-server';
-import { openPage, serverPage, startApp } from '@/kit/test/real-app';
+import { drawn, openPage, serverPage, startApp } from '@/kit/test/real-app';
 import type { BookingTimesPage } from '@/types/booking-pages';
 import BookingSteps from './steps';
 import BookingTimes from './times';
@@ -40,15 +40,14 @@ const times: BookingTimesPage = {
     },
     day: '2027-01-16',
     days: [{ day: '2027-01-16', free: 1 }],
-    times: [
-        {
-            id: 't2',
-            startsAt: '2027-01-16T10:30:00Z',
-            endsAt: '2027-01-16T10:45:00Z',
-            modes: ['audio'],
-            prices: { video: null, audio: 700 },
-        },
-    ],
+    // Enough of them that the button stands a screen below the refusal.
+    times: Array.from({ length: 24 }, (_all, index) => ({
+        id: `t${index}`,
+        startsAt: `2027-01-16T${String(6 + Math.floor(index / 4)).padStart(2, '0')}:${String((index % 4) * 15).padStart(2, '0')}:00Z`,
+        endsAt: `2027-01-16T${String(6 + Math.floor(index / 4)).padStart(2, '0')}:${String((index % 4) * 15 + 10).padStart(2, '0')}:00Z`,
+        modes: ['audio' as const],
+        prices: { video: null, audio: 700 },
+    })),
     holdMinutes: 10,
     bookUrl: '/app/people/p1/bookings',
     dangerCheckId: 'c1',
@@ -106,10 +105,19 @@ it('stands on the refusal, on the next button of the recorder, and the safe answ
     // Pressed twice: the same words are said again, and are found again.
     await openPage(TIMES);
     await press('4:30 pm');
-    for (let time = 0; time < 2; time++) {
+    for (let time = 0; time < 3; time++) {
+        // The person has scrolled down to the button.
+        window.scrollTo(0, document.documentElement.scrollHeight);
+        await drawn();
         await press(w('en', 'booking_find.times.book'));
         await expect.poll(focused).toContain('Too many unpaid bookings.');
         expect(document.activeElement).toHaveAttribute('role', 'alert');
+        // Under the fixed title bar nothing can be read (WALK-W12A-3, 7).
+        await drawn();
+        const bar = document.querySelector('header')!.getBoundingClientRect();
+        const box = document.activeElement!.getBoundingClientRect();
+        expect(box.top).toBeGreaterThanOrEqual(bar.bottom - 1);
+        expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
         await userEvent.tab();
         expect(document.activeElement).toHaveAttribute(
             'href',
