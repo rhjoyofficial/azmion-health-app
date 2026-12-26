@@ -1,5 +1,11 @@
 // The field for the film of a video (plan-WP-23 decisions 1 to 4). How the pieces travel is send-film.test.ts.
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import {
+    act,
+    fireEvent,
+    screen,
+    waitFor,
+    within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
     afterEach,
@@ -140,6 +146,127 @@ describe('FilmUpload', () => {
         await act(async () => undefined);
         expect(server.calls).not.toContain('PUT 3');
         expect(onWhole).not.toHaveBeenCalled();
+    });
+
+    describe('the wrong film', () => {
+        const button = (key: string) =>
+            screen.findByRole('button', { name: new RegExp(w('en', key)) });
+        const press = async (key: string) => userEvent.click(await button(key));
+        const inDialog = (key: string) =>
+            userEvent.click(
+                within(screen.getByRole('alertdialog')).getByRole('button', {
+                    name: w('en', key),
+                }),
+            );
+        const sent = (name: string) =>
+            server.calls.filter((call) => call === name).length;
+
+        it('stopped in the first seconds: another one is chosen at once, and the server has heard of the stop before', async () => {
+            server.next('POST open', 'slow');
+            const onStopped = vi.fn();
+            const { choose, onWhole } = show({ onStopped });
+            choose(filmFile('a', 2500));
+            await waitFor(() => expect(sent('POST open')).toBe(1));
+            await press('forms.file.cancel');
+            expect(screen.queryByRole('alertdialog')).toBeNull();
+            await button('videos_common.upload.choose');
+            choose(filmFile('b', 1500));
+            expect(sent('DELETE film')).toBe(0);
+            // Only now the server opens the first one. Heard before that, the stop would have found nothing.
+            server.release();
+
+            await waitFor(() => expect(onWhole).toHaveBeenCalledTimes(1));
+            expect(server.size).toBe(1500);
+            expect(server.calls.slice(0, 3)).toEqual([
+                'POST open',
+                'DELETE film',
+                'POST open',
+            ]);
+            expect(onStopped).toHaveBeenCalledTimes(1);
+        });
+
+        it('asks before it throws away what has arrived, and then takes another one', async () => {
+            server.next('PUT 2', 'silent');
+            const { choose, container, onWhole } = show();
+            choose(filmFile('a', 2500));
+            await waitFor(() => expect(server.calls).toContain('PUT 2'));
+            await press('forms.file.cancel');
+            expect(screen.getByRole('alertdialog')).toHaveTextContent(
+                /1000 B|1\.0 KB|0\.0 MB/,
+            );
+            expect(sent('DELETE film')).toBe(0);
+            await expectNoAxeViolations(document.body);
+            await inDialog('videos_common.upload.stop_confirm');
+
+            await waitFor(() => expect(sent('DELETE film')).toBe(1));
+            await waitFor(async () =>
+                expect(
+                    await button('videos_common.upload.choose'),
+                ).toHaveFocus(),
+            );
+            expect(container).not.toHaveTextContent(/is here already/);
+            choose(filmFile('b', 1500));
+            await waitFor(() => expect(onWhole).toHaveBeenCalledTimes(1));
+            expect(server.size).toBe(1500);
+        });
+
+        it('goes on while the question stands, and when it is kept', async () => {
+            server.next('PUT 2', 'slow');
+            const { choose, onWhole } = show();
+            choose(filmFile('a', 2500));
+            await waitFor(() => expect(server.calls).toContain('PUT 2'));
+            await press('forms.file.cancel');
+            await inDialog('common.actions.cancel');
+            await press('forms.file.cancel');
+            server.release();
+
+            await waitFor(() => expect(onWhole).toHaveBeenCalledTimes(1));
+            // The question is over with the film.
+            expect(screen.queryByRole('alertdialog')).toBeNull();
+            expect(sent('DELETE film')).toBe(0);
+        });
+
+        it.each(['dead', 503] as const)(
+            'a stop the server did not hear of is said again before the next film: %s',
+            async (trouble) => {
+                server.next('PUT 1', 'silent');
+                server.next('DELETE film', trouble);
+                const { choose, onWhole } = show();
+                choose(filmFile('a', 2500));
+                await waitFor(() => expect(server.calls).toContain('PUT 1'));
+                await press('forms.file.cancel');
+                await waitFor(() => expect(sent('DELETE film')).toBe(1));
+                choose(filmFile('b', 1500));
+
+                await waitFor(() => expect(onWhole).toHaveBeenCalledTimes(1));
+                expect(sent('DELETE film')).toBe(2);
+                expect(server.size).toBe(1500);
+            },
+        );
+
+        it('was whole already: the page comes fresh and shows it', async () => {
+            server.next('PUT 2', 'silent');
+            server.next('DELETE film', 'video_state_changed');
+            const { choose, onWhole } = show();
+            choose(filmFile('a', 2500));
+            await waitFor(() => expect(server.calls).toContain('PUT 2'));
+            await press('forms.file.cancel');
+            await inDialog('videos_common.upload.stop_confirm');
+
+            await waitFor(() => expect(onWhole).toHaveBeenCalledTimes(1));
+        });
+
+        it('another film than the one that has begun: the page is asked for its way out', async () => {
+            await server.has(filmFile('a', 2500), 1);
+            const onOtherFilm = vi.fn();
+            const { choose } = show({ onOtherFilm });
+            choose(filmFile('b', 2500));
+
+            expect(await screen.findByRole('alert')).toHaveTextContent(
+                w('en', 'videos_common.problem.other_film'),
+            );
+            expect(onOtherFilm).toHaveBeenCalledTimes(1);
+        });
     });
 
     it.each([

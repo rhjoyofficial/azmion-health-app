@@ -86,9 +86,11 @@ export class FakeFilmServer {
                 const name =
                     init.method === 'GET'
                         ? 'GET state'
-                        : url.endsWith('/complete')
-                          ? 'POST complete'
-                          : 'POST open';
+                        : init.method === 'DELETE'
+                          ? 'DELETE film'
+                          : url.endsWith('/complete')
+                            ? 'POST complete'
+                            : 'POST open';
                 this.said.push(url, init.headers, init.body);
                 this.poll(name, init.headers as Record<string, string>);
                 const reply = await this.reply(name, () =>
@@ -264,6 +266,16 @@ export class FakeFilmServer {
             return this.isOfAnotherVideo || this.size === null
                 ? { status: 404, body: { code: 'not_found' } }
                 : { status: 200, body: this.state() };
+        }
+
+        if (name === 'DELETE film') {
+            if (this.isWhole) {
+                return problem('video_state_changed');
+            }
+            this.size = null;
+            this.pieces.clear();
+
+            return { status: 204 };
         }
 
         if (name === 'POST open') {

@@ -27,16 +27,24 @@ import type { MyVideoPageProps } from '@/types/console-videos';
 import EditVideo from './edit';
 
 const field = vi.hoisted(() => ({
+    mounts: 0,
     props: undefined as FilmUploadProps | undefined,
 }));
 
-vi.mock('@/kit/media/film-upload', () => ({
-    FilmUpload: (props: FilmUploadProps) => {
-        field.props = props;
+vi.mock('@/kit/media/film-upload', async () => {
+    const { useEffect } = await import('react');
 
-        return <p>upload field</p>;
-    },
-}));
+    return {
+        FilmUpload: (props: FilmUploadProps) => {
+            field.props = props;
+            useEffect(() => {
+                field.mounts += 1;
+            }, []);
+
+            return <p>upload field</p>;
+        },
+    };
+});
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('@/kit/feedback/toast', () => ({ toast }));
@@ -418,6 +426,37 @@ describe('the video has moved on when the turn comes', () => {
         expect(writes()).toHaveLength(1);
         expect(toast.error).toHaveBeenCalledTimes(1);
         expect(screen.queryByText(/new words/)).toBeNull();
+    });
+});
+
+describe('a film that is not the right one', () => {
+    const begun = {
+        state: 'draft',
+        film: film('uploading'),
+        preview: null,
+        submit: null,
+        actions: { ...own, upload: uploadUrls(), anotherFilm: null },
+    } as const;
+
+    it('the page comes fresh, with "Take another film", and the field keeps its words', () => {
+        open(begun);
+        const before = field.mounts;
+        act(() => field.props!.onOtherFilm!());
+        expect(reload).toHaveBeenCalledTimes(1);
+        fresh({ actions: { ...begun.actions, anotherFilm: own.anotherFilm } });
+
+        expect(button('videos_common.form.another')).toBeEnabled();
+        expect(field.mounts).toBe(before);
+    });
+
+    it('stopped: the page forgets it, and the field may take the next one meanwhile', () => {
+        open(begun);
+        const before = field.mounts;
+        act(() => field.props!.onStopped!());
+        expect(reload).toHaveBeenCalledTimes(1);
+        fresh({ film: film('none') });
+
+        expect(field.mounts).toBe(before);
     });
 });
 
