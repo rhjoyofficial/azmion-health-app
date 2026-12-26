@@ -1,4 +1,5 @@
 @php($ui = \App\Core\Ui\SharedUiProps::forView(request()))
+@php($isWebsite = str_starts_with($page['component'], 'website/'))
 <!DOCTYPE html>
 <html lang="{{ $ui['locale'] }}" @class(['dark' => $ui['theme'] === 'dark', 'large-text' => $ui['large_text']]){{ $ui['low_data'] ? ' data-low-data' : '' }}>
     <head>
@@ -38,7 +39,11 @@
         <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
         @viteReactRefresh
-        @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
+        {{-- The website has a stylesheet of its own; it names the whole one for a visit into another area (js/lib/area-styles.ts). --}}
+        @if ($isWebsite)
+            <meta name="app-styles" content="{{ Vite::asset('resources/css/app.css') }}">
+        @endif
+        @vite([$isWebsite ? 'resources/css/site.css' : 'resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
         @isset($page['props']['seo'])
             {{-- The words and fonts of a website page come with its scripts, not after them (NFR-03). --}}
             @foreach (\App\Core\Ui\EarlyFiles::words($ui['locale']) as $words)

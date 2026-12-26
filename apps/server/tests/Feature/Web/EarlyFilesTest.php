@@ -143,7 +143,7 @@ it('takes every address from the same place as the stylesheet, so that no file i
         Vite::createAssetPathsUsing(fn (string $path): string => "https://files.example.test/{$path}");
     }
     $html = (string) $this->get('/bn')->assertOk()->getContent();
-    preg_match('#<link rel="stylesheet"[^>]*href="([^"]*)app-early-files\.css"#', $html, $sheet);
+    preg_match('#<link rel="stylesheet"[^>]*href="([^"]*)site-early-files\.css"#', $html, $sheet);
     preg_match_all('#<link rel="preload" as="font"[^>]*href="([^"]*)hind-#', $html, $fonts);
     preg_match_all('#<link rel="modulepreload"[^>]*href="([^"]*/)[a-z_]+-bn\.js"#', $html, $words);
 

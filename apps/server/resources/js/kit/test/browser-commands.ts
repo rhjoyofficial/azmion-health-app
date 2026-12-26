@@ -183,7 +183,9 @@ const pageWeight: BrowserCommand<
 
         visit(key);
     });
-    css.add(manifest['resources/css/app.css']!.file);
+    // The website has a stylesheet of its own (views/app.blade.php); a gallery page is weighed as the page it stands for.
+    const styles = wordsOf.startsWith('website/') ? 'site' : 'app';
+    css.add(manifest[`resources/css/${styles}.css`]!.file);
 
     const assets = readdirSync(join(pageWeightBuildDir, 'assets'));
     const fontFiles = fonts.map((font) => {

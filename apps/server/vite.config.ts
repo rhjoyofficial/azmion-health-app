@@ -91,7 +91,12 @@ export default defineConfig({
             ? [react({ compiler: true })]
             : [
                   laravel({
-                      input: ['resources/css/app.css', 'resources/js/app.tsx'],
+                      input: [
+                          'resources/css/app.css',
+                          // The website alone; app.blade.php gives each page its one.
+                          'resources/css/site.css',
+                          'resources/js/app.tsx',
+                      ],
                       refresh: true,
                   }),
                   inertia(),

@@ -5,6 +5,7 @@ import { currentBrandName } from '@/kit/theme/brand-theme';
 import { wordSurfaceOf } from '@/kit/i18n/surfaces';
 import { KitRoot, preloadMessages } from '@/kit/theme/kit-root';
 import { keepSwitchesOnBack } from '@/kit/theme/switch-cookies';
+import { loadStylesOf } from '@/lib/area-styles';
 import { escapeHtml, siteHead } from '@/site/server-head';
 import type { Locale } from '@/types/ui-kit';
 
@@ -38,13 +39,14 @@ void createInertiaApp({
             throw new Error(`Page not found: ${name}`);
         }
 
-        // The page and the words of its surface come together, so that no page shows without words.
+        // The page, the words and the styles of its area come together, so that no page shows without them.
         const locale: Locale =
             page?.props.prefs.locale ??
             (document.documentElement.lang === 'en' ? 'en' : 'bn');
         const [module] = await Promise.all([
             load(),
             preloadMessages(locale, wordSurfaceOf(name)),
+            loadStylesOf(name),
         ]);
 
         return module.default;

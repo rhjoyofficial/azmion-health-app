@@ -79,7 +79,10 @@ final class SiteFixtures
 
         $pages = array_map(fn (string $name): string => "resources/js/pages/website/{$name}.tsx", self::PAGE_FILES);
         $files = ['resources/js/app.tsx', 'resources/js/pages/error.tsx', 'resources/js/pages/auth/sign-in.tsx', ...$pages];
-        $manifest = ['resources/css/app.css' => ['file' => "assets/app-{$mark}.css", 'src' => 'resources/css/app.css', 'isEntry' => true]];
+        $manifest = [];
+        foreach (['app', 'site'] as $styles) {
+            $manifest["resources/css/{$styles}.css"] = ['file' => "assets/{$styles}-{$mark}.css", 'src' => "resources/css/{$styles}.css", 'isEntry' => true];
+        }
         foreach ($files as $file) {
             $manifest[$file] = ['file' => 'assets/'.basename($file, '.tsx')."-{$mark}.js", 'src' => $file, 'isEntry' => true];
         }
