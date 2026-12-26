@@ -12,8 +12,8 @@ const plus = (moment: Date, hours: number) =>
 
 describe('the end of a share', () => {
     it('is nothing until something is chosen', () => {
-        expect(endOf({ choice: null, day: null })).toBeNull();
-        expect(endOf({ choice: 'day', day: null })).toBeNull();
+        expect(endOf({ choice: null, day: null }, noon)).toBeNull();
+        expect(endOf({ choice: 'day', day: null }, noon)).toBeNull();
     });
 
     it('sends the hours of a length, and says the moment they mean', () => {

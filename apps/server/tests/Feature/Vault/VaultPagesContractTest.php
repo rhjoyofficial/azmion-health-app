@@ -79,15 +79,15 @@ const VPC_FIELDS = [
         'startedAt' => 'string', 'endedAt' => 'string',
     ],
     'VaultSharesPageProps' => [
-        'personName' => 'string', 'barName' => 'string | null', 'live' => 'LiveShareRow[]', 'ended' => 'EndedShareRow[]', 'shareWindow' => 'ShareWindow', 'newUrl' => 'string',
-        'backUrl' => 'string',
+        'personName' => 'string', 'barName' => 'string | null', 'live' => 'LiveShareRow[]', 'ended' => 'EndedShareRow[]', 'shareWindow' => 'ShareWindow', 'now' => 'string',
+        'newUrl' => 'string', 'backUrl' => 'string',
     ],
     'ShareableItemRow' => ['id' => 'string', 'kind' => 'VaultItemKind', 'title' => 'string', 'occurredOn' => 'string'],
     'ShareableDoctorRow' => ['id' => 'string', 'name' => 'string', 'bmdcNumber' => 'string'],
     'ShareableDoctors' => ['data' => 'ShareableDoctorRow[]'],
     'VaultShareNewPageProps' => [
         'personName' => 'string', 'barName' => 'string | null', 'chosen' => 'ShareableItemRow | null', 'items' => 'VaultList<ShareableItemRow>', 'maxItems' => 'number',
-        'shareWindow' => 'ShareWindow', 'searchUrl' => 'string', 'shareUrl' => 'string', 'backUrl' => 'string',
+        'shareWindow' => 'ShareWindow', 'now' => 'string', 'searchUrl' => 'string', 'shareUrl' => 'string', 'backUrl' => 'string',
     ],
     'SharedPersonRow' => ['name' => 'string', 'itemCount' => 'number', 'endsAt' => 'string', 'url' => 'string'],
     'SharedRecordsIndexPageProps' => ['people' => 'VaultList<SharedPersonRow>', 'mayRead' => 'boolean'],
@@ -450,7 +450,7 @@ it('gives the group `own` to the own side, and not even its key to another reade
 
 it('has no own side on the console, and no other reader on "My shares" and the share form', function (): void {
     $people = ['people' => vpcList(), 'mayRead' => true];
-    $shares = ['personName' => 'Rahima Begum', 'barName' => null, 'live' => [], 'ended' => [], 'shareWindow' => ['presetHours' => [24], 'maxHours' => 720], 'newUrl' => '/n', 'backUrl' => '/b'];
+    $shares = ['personName' => 'Rahima Begum', 'barName' => null, 'live' => [], 'ended' => [], 'shareWindow' => ['presetHours' => [24], 'maxHours' => 720], 'now' => '2027-01-15T06:00:00+00:00', 'newUrl' => '/n', 'backUrl' => '/b'];
 
     expect(VaultPagesContract::mismatchesFor('console/shared-records/index', $people, false))->toBe([])
         ->and(VaultPagesContract::mismatchesFor('console/shared-records/index', $people, true))->toBe(['SharedRecordsIndexPageProps: a page of the console has no own side'])
