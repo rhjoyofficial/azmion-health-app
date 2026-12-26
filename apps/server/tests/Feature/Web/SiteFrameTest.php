@@ -159,14 +159,13 @@ it('links the buttons of other work packages once their routes exist', function 
     expect(SiteLinks::seeDoctorNow())->toBeNull()
         // The sign-up of doctors is there since WP-11.
         ->and(SiteLinks::doctorSignUp())->toBe('/console/sign-up')
-        ->and(SiteLinks::book(SiteFixtures::DOCTOR))->toBe('/app');
+        // The booking of a doctor is there since WP-12.
+        ->and(SiteLinks::book(SiteFixtures::DOCTOR))->toBe('/app/book/'.SiteFixtures::DOCTOR);
 
     Route::get('/app/instant', fn (): string => '')->name(SiteLinks::INSTANT_ROUTE);
-    Route::get('/app/book/{doctor}', fn (): string => '')->name(SiteLinks::BOOK_ROUTE);
     Route::getRoutes()->refreshNameLookups();
 
-    expect(SiteLinks::seeDoctorNow())->toBe('/app/instant')
-        ->and(SiteLinks::book(SiteFixtures::DOCTOR))->toBe('/app/book/'.SiteFixtures::DOCTOR);
+    expect(SiteLinks::seeDoctorNow())->toBe('/app/instant');
 });
 
 it('points each enabled language at this page, at the address the page names, or at the home of that language', function (Seo $seo, array $given, array $hrefs): void {

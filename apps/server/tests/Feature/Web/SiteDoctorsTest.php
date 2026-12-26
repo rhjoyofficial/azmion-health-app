@@ -171,16 +171,14 @@ it('shows the whole public profile and where to book', function (): void {
             ['speciality' => 'Heart Care', 'kind' => 'follow_up', 'mode' => 'audio', 'taka' => 400],
         ],
     ])
-        ->and($props['bookHref'])->toBe('/app')
+        ->and($props['bookHref'])->toBe("/app/book/{$id}")
         ->and($this->doctors->calls)->toBe([['find', $id, 'bn']])
         // Exactly the keys of the page type: no rating, no review, no slot, no count (lead decision G8).
         ->and(siteDoctorsContract()->mismatches('SiteDoctorPageProps', $props))->toBe([]);
 });
 
-it('leads to the booking of this doctor once that page exists', function (): void {
+it('leads to the booking of this doctor, however the address was typed', function (): void {
     $id = $this->doctors->has('Rahima Khatun');
-    Route::get('app/book/{doctor}', fn (): string => '')->name('app.book.doctor');
-    Route::getRoutes()->refreshNameLookups();
 
     expect(SiteFixturesDoctors::props($this->get('/bn/doctors/'.strtoupper($id)))['bookHref'])->toBe("/app/book/{$id}");
 });
