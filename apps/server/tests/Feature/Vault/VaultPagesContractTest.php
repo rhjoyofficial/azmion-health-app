@@ -46,7 +46,7 @@ const VPC_FIELDS = [
     'VaultIndexOwnSide' => ['shareLine' => 'VaultShareLine | null', 'sharesUrl' => 'string'],
     'VaultIndexPageProps' => [
         'personName' => 'string', 'barName' => 'string | null', 'items' => 'VaultList<VaultItemRow>', 'addUrl' => 'string | null', 'timelineUrl' => 'string',
-        'own?' => 'VaultIndexOwnSide',
+        'familyUrl' => 'string | null', 'own?' => 'VaultIndexOwnSide',
     ],
     'ItemOriginal' => ['url' => 'string | null'],
     'ItemDuplicate' => ['title' => 'string', 'url' => 'string'],
@@ -314,7 +314,7 @@ function vpcItemOwn(): array
 /** @return array<string, mixed> the props of a list page that every reader gets */
 function vpcIndexProps(): array
 {
-    return ['personName' => 'Rahima Begum', 'barName' => null, 'addUrl' => null, 'timelineUrl' => '/t', 'items' => vpcList(
+    return ['personName' => 'Rahima Begum', 'barName' => null, 'addUrl' => null, 'timelineUrl' => '/t', 'familyUrl' => null, 'items' => vpcList(
         ['kind' => 'report', 'title' => 'Blood test', 'occurredOn' => '2026-12-01', 'pageCount' => 3, 'url' => '/i'],
     )];
 }

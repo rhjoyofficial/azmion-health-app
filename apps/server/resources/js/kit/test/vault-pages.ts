@@ -102,6 +102,7 @@ const readerIndex: VaultPageComponents['patient/vault/index'] = {
     ),
     addUrl: null,
     timelineUrl: `${vault}/timeline`,
+    familyUrl: null,
 };
 
 const index: VaultPageComponents['patient/vault/index'] = {
@@ -344,7 +345,7 @@ export const vaultPageStates = {
             },
         }),
         caregiver: done({ ...readerIndex, addUrl: `${vault}/add` }),
-        familyAdult: done(readerIndex),
+        familyAdult: done({ ...readerIndex, familyUrl: '/app/family' }),
         // One letter in the search: the word itself is not in the answer.
         badSearch: {
             ...failed(index),
