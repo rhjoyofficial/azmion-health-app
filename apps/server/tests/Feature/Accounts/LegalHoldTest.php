@@ -81,7 +81,7 @@ it('lets no caller destroy anything of a person under a live hold, and lets it a
     [$run, $gone] = $caller;
     $hold = $on === 'person'
         ? LegalHold::factory()->create(['person_id' => $person->id])
-        : LegalHold::factory()->onConsult(Consult::factory()->create(['booking_id' => Booking::factory()->create(['person_id' => $person->id])->id])->id)->create();
+        : LegalHold::factory()->onConsult(Consult::factory()->create(['booking_id' => Booking::factory()->create(['person_id' => $person->id, 'status' => 'completed'])->id])->id)->create();
 
     $run();
     expect($gone())->toBeFalse()->and(DB::table('deletion_logs')->count())->toBe(0);
@@ -126,6 +126,6 @@ it('is asked by the callers the plan names and by no destruction that is not on 
     // OwnAccountRefusals: before the profile of the sign-up becomes a tombstone (AcceptOwnAccountMove).
     // The others count or show holds and destroy nothing.
     expect($askers)->toBe([
-        'DeletionChecks', 'ErasedRecord', 'ErasureHold', 'LegalHoldController', 'OwnAccountRefusals', 'PruneExportsJob', 'PurgePhoneMoveEvidenceJob', 'ReleaseLegalHold',
+        'DeletionChecks', 'ErasedRecord', 'ErasureHold', 'LegalHoldController', 'OwnAccountRefusals', 'PruneExportsJob', 'PurgeIntakeAfterYearsJob', 'PurgePhoneMoveEvidenceJob', 'ReleaseLegalHold',
     ]);
 });
