@@ -9,6 +9,7 @@ use App\Core\Http\StaleWrite;
 use App\Core\Ui\RequestLocale;
 use App\Core\Ui\SharedUiProps;
 use Closure;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -23,7 +24,7 @@ use Throwable;
  *
  * - JSON (api/*, expectsJson) keeps Laravel's JSON; a local machine with debug on keeps the
  *   developer page.
- * - 429 (a used-up limit): problem+json with our words, as RateLimits says every limit; the browser shows it as a toast.
+ * - A limit without a name of ours: problem+json with our words, as RateLimits says every limit; the browser shows it as a toast.
  * - 419 (page expired): back to the page with a toast, never the Inertia error modal.
  * - A partial reload (a list asking only for its rows) keeps the plain status: the list shows the
  *   "no permission" block or its own error in place (kit/data/use-list.ts).
@@ -45,9 +46,9 @@ final class ErrorPages
         if ($request->is('api/*')) {
             return null;
         }
-        // A limit without a name of ours (`throttle:30,1`) says it like all the others.
-        if ($error->statusCode() === 429) {
-            return RateLimits::tooMany($request, array_filter(['Retry-After' => $error->response->headers->get('Retry-After')]));
+        // A limit without a name of ours (`throttle:30,1`) says it like all the others. Any other 429 brought its own answer.
+        if ($error->exception instanceof ThrottleRequestsException) {
+            return RateLimits::tooMany($request, $error->exception->getHeaders());
         }
         if ($request->expectsJson()) {
             return null;
