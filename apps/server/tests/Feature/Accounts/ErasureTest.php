@@ -545,7 +545,7 @@ it('says for every table it kept why, with the line of the plan that keeps it', 
     $kept = array_filter(array_merge(...array_values($outcome)), fn (string $line): bool => str_contains($line, ' kept'));
     expect(count($kept))->toBeGreaterThan(12);
     foreach ($kept as $line) {
-        expect($line)->toMatch('/plan-WP-08 decisions? \d+/');
+        expect($line)->toMatch('/plan-WP-(08|12) decisions? \d+/');
     }
 });
 
@@ -566,7 +566,7 @@ it('counts what it keeps by every column that leads to the person, and says so a
     // They opened the record of somebody else, passed a limit once, and a hold lay on a consult of theirs.
     DB::table('access_logs')->insert(['occurred_at' => now(), 'user_id' => $user->id, 'role' => 'PAT', 'person_id' => $child->id, 'subject_type' => 'persons', 'subject_id' => $child->id, 'basis' => 'acting_for']);
     app(RaiseFraudSignal::class)->handle('other', 'users', $user->id, 50, ['kind' => 'nid_tries']);
-    $consult = Consult::factory()->create(['booking_id' => Booking::factory()->create(['person_id' => $person->id])->id]);
+    $consult = Consult::factory()->create(['booking_id' => Booking::factory()->create(['person_id' => $person->id, 'status' => 'completed'])->id]);
     $hold = LegalHold::factory()->onConsult($consult->id)->create();
     $hold->forceFill(['released_by' => $hold->placed_by, 'released_at' => now(), 'release_reason' => 'The court order was lifted'])->save();
     $outcome = ErasureFixtures::outcome(ErasureFixtures::run(ErasureFixtures::due($this->clock, $person)));
@@ -578,10 +578,12 @@ it('counts what it keeps by every column that leads to the person, and says so a
 
 /**
  * Text somebody typed, in the tables of WP-08: each column is emptied, goes with its row, or stays for a reason the outcome
- * gives (the sealed texts of message_logs carry no name; the reasons of staff stay as typed).
+ * gives (the sealed texts of message_logs carry no name; the reasons of staff stay as typed). Of the bookings, the words the
+ * office typed are emptied and the form stays with the health record; the other two reasons are words of the program.
  */
 const ERASE_TYPED = [
-    'audit_logs' => ['reason'], 'data_rights_requests' => ['details_enc', 'outcome_enc'], 'family_groups' => ['name'], 'legal_holds' => ['reason', 'release_reason'],
+    'audit_logs' => ['reason'], 'booking_status_history' => ['reason'], 'bookings' => ['cancel_reason', 'refund_reason'], 'intake_forms' => ['answers_enc'],
+    'data_rights_requests' => ['details_enc', 'outcome_enc'], 'family_groups' => ['name'], 'legal_holds' => ['reason', 'release_reason'],
     'message_logs' => ['body_enc'], 'notifications' => ['body_enc'], 'person_allergies' => ['reaction_enc', 'substance', 'substance_generic'], 'person_conditions' => ['text_enc'],
     'person_identities' => ['address_enc', 'nid_number_enc'], 'persons' => ['display_name'], 'phone_change_requests' => ['check_note', 'new_phone_enc'],
     'users' => ['email', 'phone_enc'],

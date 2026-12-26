@@ -19,6 +19,7 @@ use App\Modules\Foundation\Support\PinHasher;
 use App\Providers\SampleDataServiceProvider;
 use Carbon\CarbonImmutable;
 use Database\Sample\AdminSample;
+use Database\Sample\BookingSample;
 use Database\Sample\CatalogueSample;
 use Database\Sample\DoctorsSample;
 use Database\Sample\LoginsSample;
@@ -40,7 +41,7 @@ use Tests\Support\SettingsFixtures;
 /*
  * The sample data set of WP-05 (plan-WP-05 decisions 21 to 27, R7, R8, R15, R16, R23): reference data from db:seed,
  * then `php artisan sample:seed` in tag order Catalogue > Partner > Logins > People > Doctors > Medicine > RuleData > Admin
- * (plan-WP-09 decision 51: the staff profiles and the website entries).
+ * (plan-WP-09 decision 51: the staff profiles and the website entries) > Booking (plan-WP-12).
  * The login secrets come from phpunit.xml (throwaway test values), never from git.
  */
 
@@ -56,6 +57,7 @@ const SAMPLE_DATA_TABLES = [
     'medicine_interactions', 'rule_sets', 'medicine_rules', 'danger_signs', 'helplines', 'hospitals',
     'critical_value_rules', 'areas', 'setting_definitions', 'ai_vendors', 'ledger_accounts',
     'staff_profiles', 'cms_entries', 'cms_entry_versions',
+    'access_grants', 'bookings', 'booking_status_history', 'booking_moves', 'consults', 'intake_forms', 'danger_sign_checks', 'schedule_exceptions', 'slots',
 ];
 
 /**
@@ -118,6 +120,8 @@ function sampleDataUserOf(string $code): object
 
 function sampleDataSeed(): void
 {
+    // BookingSample books as the logins do, so what counts is what their roles really allow (beforeEach fakes the lookup).
+    app()->forgetInstance(PermissionLookup::class);
     test()->artisan('sample:seed')->assertExitCode(0);
 }
 
@@ -150,7 +154,7 @@ describe('reference data (db:seed)', function (): void {
 });
 
 describe('sample:seed', function (): void {
-    it('gives each of the 14 roles exactly one sample login of the right kind, with phone, PIN and two-step', function (): void {
+    it('gives each of the 14 roles its sample login of the right kind, with phone, PIN and two-step', function (): void {
         sampleDataSeed();
 
         foreach (SAMPLE_DATA_ROLES as $index => $code) {
@@ -161,8 +165,12 @@ describe('sample:seed', function (): void {
                 ->where('user_roles.role_id', $role->id)->whereNull('user_roles.revoked_at')
                 ->where('users.is_sample', true)->whereNotNull('users.pin_hash')
                 ->orderBy('users.email')->pluck('users.email')->all();
-            // One row per role; ADM also holds ML (CR-02, R18).
-            $expected = $code === 'ML' ? ['adm@sample.dorodi.invalid', 'ml@sample.dorodi.invalid'] : [$user->email];
+            // One row per role; ADM also holds ML (CR-02, R18), and PAT, the parent of the family, also FAD (plan-WP-08 decision 4).
+            $expected = match ($code) {
+                'ML' => ['adm@sample.dorodi.invalid', 'ml@sample.dorodi.invalid'],
+                'FAD' => ['fad@sample.dorodi.invalid', 'pat@sample.dorodi.invalid'],
+                default => [$user->email],
+            };
 
             expect($holders)->toBe($expected, "role {$code}")
                 ->and($user->account_kind)->toBe($role->account_kind)
@@ -269,7 +277,8 @@ describe('sample:seed', function (): void {
             ->and(DB::table('doctor_specialities')->distinct()->count('speciality_id'))->toBe(8)
             ->and($expiringSoon)->toBe(2)
             ->and(DB::table('persons')->where('is_sample', true)->whereNotNull('user_id')->count())->toBe(53)
-            ->and(DB::table('caregiver_links')->where('status', 'active')->count())->toBe(2)
+            // CG looks after PAT and FAD; nobody else could open such a link.
+            ->and(DB::table('caregiver_links')->where('status', 'active')->pluck('caregiver_user_id')->all())->toBe(array_fill(0, 2, sampleDataUserOf('CG')->id))
             ->and(DB::table('fee_schedules')->count())->toBe(8 * 4 * 2 + 1) // and the own price of one doctor
             ->and(DB::table('loyalty_tiers')->where('key', 'like', 'sample_%')->count())->toBe(3)
             ->and(DB::table('token_earn_rules')->where('name', 'like', 'Sample%')->count())->toBe(1)
@@ -366,7 +375,9 @@ describe('sample:reset', function (): void {
         $adm = sampleDataUserOf('ADM');
         $patients = array_map(fn (string $code): string => sampleDataUserOf($code)->id, ['PAT', 'FAD', 'CG']);
         $pinned = DB::table('medicine_rules')->whereNotNull('medicine_id')->pluck('medicine_id')->all();
-        $consents = DB::table('consent_records')->count();
+        // The consent to a sample consult goes with its consult, through the door of the reset (plan-WP-12, "Sample data").
+        $consents = DB::table('consent_records')->whereNull('consult_id')->count();
+        expect(DB::table('consent_records')->whereNotNull('consult_id')->count())->toBe(2);
         expect($consents)->toBeGreaterThan(0);
 
         sampleDataReset();
@@ -377,7 +388,7 @@ describe('sample:reset', function (): void {
         expect(DB::table('users')->where('is_sample', true)->orderBy('id')->pluck('id')->all())->toBe($keptIds)
             ->and(DB::table('users')->whereIn('id', $keptIds)->where('status', '<>', 'locked')->count())->toBe(0)
             ->and(DB::table('user_roles')->whereIn('user_id', $keptIds)->whereNull('revoked_at')->count())->toBe(0)
-            // consent_records is append-only evidence: kept, and so are the profiles it names.
+            // Every other consent is append-only evidence: kept, and so are the profiles it names.
             ->and(DB::table('consent_records')->count())->toBe($consents)
             ->and(DB::table('persons')->whereIn('user_id', $patients)->count())->toBe(3)
             ->and(DB::table('rule_sets')->where('status', 'active')->count())->toBe(5)
@@ -392,7 +403,8 @@ describe('sample:reset', function (): void {
             expect($kept[$table])->toBe($reference[$table], "table {$table}");
         }
         expect($kept['users'])->toBe($reference['users'] + 4)
-            ->and($kept['persons'])->toBe($reference['persons'] + 3);
+            // PAT, FAD, CG, and the child the parent answered for.
+            ->and($kept['persons'])->toBe($reference['persons'] + 4);
     });
 
     it('seeds again after a reset with no new rule set version, and the author signs in again', function (): void {
@@ -488,7 +500,7 @@ describe('production guards (decision 26, RT-07)', function (): void {
         app(SettingsService::class)->set('system.sample_mode', false, SettingScope::global(), 'Going live in the test');
 
         expect(fn () => app($class)->seed(new SampleTally))->toThrow(SampleModeRefusal::class);
-    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class]);
+    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, BookingSample::class]);
 
     it('refuses when a login secret is missing or malformed, and rolls every part back', function (string $key, ?string $value): void {
         config(["core.sample.{$key}" => $value]);
@@ -504,8 +516,8 @@ describe('production guards (decision 26, RT-07)', function (): void {
         'PIN all one digit' => ['login_pin', '777777'],
     ]);
 
-    it('registers the eight parts in tag order in local and testing, and nothing in production', function (): void {
-        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class];
+    it('registers the nine parts in tag order in local and testing, and nothing in production', function (): void {
+        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, BookingSample::class];
 
         expect(SampleDataServiceProvider::partsFor('production'))->toBe([])
             ->and(SampleDataServiceProvider::partsFor('staging'))->toBe([])

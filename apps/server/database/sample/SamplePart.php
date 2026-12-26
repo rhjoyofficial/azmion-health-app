@@ -86,6 +86,18 @@ abstract class SamplePart implements SampleData
         }
     }
 
+    /**
+     * Has one of these doctors a time in these hours that somebody booked or is about to pay for? Such a time comes before a
+     * duty shift, and the database refuses the shift: a seed on a later day leaves that shift out.
+     *
+     * @param  list<string>  $doctorIds
+     */
+    protected function hasTakenTime(array $doctorIds, CarbonImmutable $from, CarbonImmutable $to): bool
+    {
+        return DB::table('slots')->whereIn('doctor_id', $doctorIds)->whereIn('status', ['held', 'booked'])
+            ->where('starts_at', '<', $to)->where('ends_at', '>', $from)->exists();
+    }
+
     /** @param  Closure(Builder): Builder  $where */
     protected function delete(SampleTally $tally, string $table, Closure $where): void
     {
