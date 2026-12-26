@@ -579,12 +579,32 @@ function LetGo({ cancel }: { cancel: CancelOffer }) {
     const { t } = useI18n();
     const [asking, setAsking] = useState(false);
     const { busy, lost, errors, clear, send } = useSend();
+    const { look, looking } = useLook();
+    /** It may be gone. The page of the booking shows it then. */
+    const lookNow = () =>
+        look(() => {
+            clear();
+            setAsking(false);
+        });
+    const lostLine = (
+        <LostLine lost={lost} what="let_go">
+            <Button
+                variant="secondary"
+                loading={looking}
+                className={wrapButton}
+                onClick={lookNow}
+            >
+                {t('booking_steps.failed.look_let_go')}
+            </Button>
+        </LostLine>
+    );
 
     return (
-        <div>
+        <div className="flex flex-col gap-3">
+            {asking ? null : lostLine}
             <Button
                 variant="ghost"
-                className={wrapButton}
+                className={`${wrapButton} self-start`}
                 onClick={() => {
                     clear();
                     setAsking(true);
@@ -594,7 +614,14 @@ function LetGo({ cancel }: { cancel: CancelOffer }) {
             </Button>
             <ConfirmDialog
                 open={asking}
-                onOpenChange={setAsking}
+                onOpenChange={(open) => {
+                    setAsking(open);
+
+                    // "Keep it" after a lost answer: the page may not go on saying that the time is kept.
+                    if (!open && lost !== null) {
+                        lookNow();
+                    }
+                }}
                 tone="danger"
                 title={t('booking_steps.let_go.title')}
                 description={t('booking_steps.let_go.body')}
@@ -614,7 +641,7 @@ function LetGo({ cancel }: { cancel: CancelOffer }) {
                 }
             >
                 <OtherErrors errors={errors} fields={[]} />
-                <LostLine lost={lost} what="try_again" />
+                {lostLine}
                 <LimitLine sending={busy} />
             </ConfirmDialog>
         </div>
