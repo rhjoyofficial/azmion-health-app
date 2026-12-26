@@ -29,6 +29,19 @@
 
 **What does not come here:** ringing when the browser is closed (that needs the phone app), the computer that listens and writes (WP-20), the prescription (WP-17).
 
+## What can be changed without a rebuild (plain words)
+
+Joy's condition of 26 Dec 2026 is that this must scale and stay changeable. So this is how hard each change is:
+
+- **By a setting, at once, by an admin:** stop and start calls (`calls.enabled`), how early somebody may join, how many people fit in a call, how good the picture is, how long the time is held after a break, how many minutes are "enough", how long a recording is kept and may be watched, how many of 100 calls are judged and with which questions
+- **By a row of data, on a page of the office:** "sound only" or "no recording" for a speciality or a kind of consult
+- **By a line in the configuration, no code:** more workers for the recordings, a bigger or another call server of the same make, the place where the recordings lie. Our own disk today, a storage company tomorrow, without moving the prescriptions (27)
+- **A part of it anew, some weeks:** another call technology in the place of LiveKit. The address is a setting, but the tokens, the look at the rooms, the recorder and the call page speak its language. Consents, ends, money, recordings already made and who may watch would stay
+- **Hard on purpose:** that nobody hears or records before consent, that every view leaves a line, that nobody can enter unseen, that recordings are sealed. These protect people
+- **Said honestly:** a second country is a rewrite, not a setting (law on recording talks, the medical council's number on the page, the time of Dhaka); we would set up a separate installation for it. The same holds for a second company: one office, one list of who may watch
+
+What has to be done when we grow stands in the table "When we grow" at the end.
+
 ## Requirements and layers
 
 | Requirement | Where in this plan |
@@ -113,7 +126,7 @@
 | `call_participants` | `connected boolean NOT NULL DEFAULT false`, `token_at`, `tried_at`, `tried_reason`, `seen_at`, `removed_at`, `removed_reason`, `video_seconds integer NOT NULL DEFAULT 0`, `device_session_id` | who is there now; who wanted to come in and was never seen (11); who was taken out; seconds of picture (12); which device |
 | NEW `call_rings` | `id`, `call_session_id` FK, `rung_by` FK users, `rung_at`, `sms_at`, `answered_at`, `declined_at`, `ended_at`; at most one of the last three "answers"; partial UNIQUE (`call_session_id`) `WHERE ended_at IS NULL` | the proof that the doctor called; one ring at a time; one SMS per ring |
 | NEW `call_look_gaps` | `call_session_id` FK or NULL (NULL = no room was open), `reason` (`silent`, `door_shut`), `started_at`, `ended_at` (empty only while the door is shut) | more than 60 seconds between two good looks, whether the call server or our own job stood still; or nobody could come in, because the switch or the lock of 16a was shut: "unknown" instead of a no-show (11) |
-| NEW `call_look_state` | one row: `last_good_at`, `livekit_started_at` | the look before this one, also when no room is open; a new start of LiveKit (10) |
+| NEW `call_look_state` | one row per call server: `node` text, primary key (its name from `config/services.php`; one today, `main`), `last_good_at`, `livekit_started_at` | the look before this one, also when no room is open; a new start of LiveKit (10). With a second server the new start of one says nothing about the people on the other |
 | `call_drops` | partial UNIQUE (`call_session_id`, `party`) `WHERE reconnected_at IS NULL AND outcome IS NULL` | one open break per side; its `outcome` follows from `call_sessions.decision` |
 | `call_invites` | `wrong_tries smallint NOT NULL DEFAULT 0`, `terms_version`, CHECK `accepted_at IS NULL OR terms_version IS NOT NULL` | six digits need a limit; the terms were ticked |
 | `consults` | `RowVersion` is not used here: the call moves too often. `service_outcome` needs `service_outcome_note` when it is `not_enough` (CHECK) | "no" needs a sentence (DA-21); when the system decides, it writes a fixed one |
@@ -169,7 +182,7 @@ Each one gets a line in `IndexUseTest`, with 100,000 rows.
 | Recorder | 32 recordings, **and all 32 start in the same minute, at the full and the half hour** (25): 3 processors, 1 to 3 GB | 300 recordings, about 22 processors: **three machines of their own** | about 30 machines |
 | Files | 21 GB a day | ten times | a storage of its own |
 | Database | 20 rows a minute of numbers | 150 | 1,500; month tables carry it |
-| The look every 15 seconds | one job per room | the same job for 20 rooms at once | on a worker of its own |
+| The look every 15 seconds | one job per room, on the queue `calls` with workers of its own from the first day (10) | the same job for 20 rooms at once | more workers for `calls` |
 
 Counted from "Measured", where three calls with twelve recordings took about 1.2 processors together.
 
@@ -214,7 +227,8 @@ Counted from "Measured", where three calls with twelve recordings took about 1.2
 
 9. **A notice from LiveKit is a doorbell, not a fact.** The route `POST /webhooks/livekit` checks the signature (JWT of our key, and the SHA-256 of the body as it came), refuses a token older than 5 minutes **and every token without the `sha256` claim** (a patient's own token is signed with the same key), writes nothing, starts one job for this room, and answers 200. The job **asks LiveKit** who is there and which recordings run, and writes that under a lock on the `call_sessions` row. It also compares everybody's rights with the gate and sets them again where they differ (5). So a notice that comes twice, late, in the wrong order or never changes nothing. LiveKit's own page promises no delivery. Measured: a notice answered with 500 comes again with the same id after 1, 2, 4 and 8 seconds, and all later ones wait behind it. After the fifth try a notice is given up for good (measured with an outage of 150 seconds), and the ones behind it come late.
 10. **It also asks by itself:** `LookAtRoomsJob` every 15 seconds for each open room. The exact time of joining and leaving is taken from the notice when it fits what the look saw. The look is the truth, the notice is the speed. The job also asks when no room is open. Each good look compares itself with the good look before; more than 60 seconds between them is written to `call_look_gaps`.
-    - **After a new start of LiveKit its list of people is not true.** Measured: a patient whose browser had died with the server still stood there as `ACTIVE` after two minutes. So the look also reads when LiveKit was started (`process_start_time_seconds` on its metrics port, inside our network only). Whoever joined before that counts as gone until LiveKit names a new joining.
+    - **It has a queue of its own, NEW `calls`,** with its own supervisor (`supervisor-calls`, 4 workers in production, 1 on a PC, the number stands in the config; 30 seconds a job at most). There run `LookAtRoomJob`, `LookAtRoomsJob`, `RingJob` and `DecideOverdueJob`, nothing else. The reason stands in 11: a look that comes more than 60 seconds late turns every no-show of that time into `unknown`, and the office has to decide each one by hand. On `default` one long line of mails or a big import would be enough for that.
+    - **After a new start of LiveKit its list of people is not true.** Measured: a patient whose browser had died with the server still stood there as `ACTIVE` after two minutes. So the look also reads when LiveKit was started (`process_start_time_seconds` on its metrics port, inside our network only) and keeps it in the row of that server (`call_look_state.node`). Whoever joined before the start of the server on which the room lies counts as gone until LiveKit names a new joining.
 11. **`CallPresence` for WP-12** is asked with the moment it counts from: the start of a booked consult, `assigned_at` for "a doctor now". It answers doctor, patient's side, both or nobody, with the first and the last time. "There" means in the room, **seen by at least one look at or after that moment.** Who came early and left before was not there; who left during the grace time was. **The patient's side** is the patient, or the family manager or caregiver who has the right to consult for them. An invited guest alone never counts.
     - **The answer is `unknown`** when one of these is true. Then no money moves, nobody gets a mark, and the office decides:
       - a hole of more than 60 seconds between two good looks lies inside the judged time, whoever stood still, LiveKit or we;
@@ -278,11 +292,13 @@ Counted from "Measured", where three calls with twelve recordings took about 1.2
 
 27. **The storage does not lock our recordings. We do it ourselves.** Garage answers "Unimplemented action" (501) to both `GetBucketEncryption` and `PutBucketEncryption`; it even takes a file **with** the request to lock it (`x-amz-server-side-encryption: AES256`), says 200 and locks nothing ("Measured"). Egress cannot send a key of its own with a file. So today's comment in `Bucket.php` (lines 26 to 29) describes a protection that does not exist.
     - The recorder gets its own key that can **only write**, into a new bucket `intake`. Measured: that is enough for it. A stolen recorder key reads nothing.
-    - `SealTrackJob` (queue `media`) takes each finished track, counts its SHA-256, checks the kind and the length against what Egress said, seals it (28), stores it in `recordings`, reads it back once, then deletes the clear file. Then the row says `complete`.
-    - A clear file older than 15 minutes is red on the health page. When the store does not answer, Egress writes to its own folder (`backup`, measured: after 8 seconds, and it says so in the notice); that folder lies on a volume, and a job brings the files in.
+    - **The work on recordings has a queue of its own, NEW `recordings`,** with a connection (`redis-recordings`, which waits 660 seconds) and a supervisor (`supervisor-recordings`, 600 seconds a job at most). `SealTrackJob`, `BringBackupInJob` and `ComposeReplayJob` run there, not on `media`: that queue has one worker, and one health film may hold it for 900 seconds (plan-WP-23). In that time every recording would lie in clear, and a patient who wants to watch would wait. How many workers it has is a number in the configuration of each server (`RECORDINGS_WORKERS`, 2 at the start), so one more machine only needs its number. With about 75 calls at the same moment one piece comes every second (75 calls, 4 tracks, 5 minutes a piece; counted, not measured).
+    - `SealTrackJob` (queue `recordings`) takes each finished track, counts its SHA-256, checks the kind and the length against what Egress said, seals it (28), stores it in `recordings`, reads it back once, then deletes the clear file. Then the row says `complete`.
+    - A clear file older than 15 minutes is red on the health page. When the store does not answer, Egress writes to its own folder (`backup`, measured: after 8 seconds, and it says so in the notice); that folder lies on a volume of the recorder's machine. **A small sender stands beside each recorder** (`infra/recorder/send-backup.sh`, a container of its own in the network `calls`): every minute it puts what lies there into `intake`, under the same name, and deletes the file only after the store has said yes. It has the recorder's key, which can only write, and nothing else. A job of ours could not do this, because the recorder stands on another machine than the app in the real operation, and there it cannot see the folder. `BringBackupInJob` then looks into `intake` every minute, finds the track by the name of the file and starts `SealTrackJob`. A track whose file has not come after 15 minutes is red on the health page.
     - **Deleted is not gone at once:** Garage keeps the blocks of a deleted file for at least 10 minutes and then frees them without writing over them. "Deleted" in this plan means: no name and no key leads to it. What is left is the reason for the next line.
     - The disk of the server is encrypted as a whole as well: a clear file lies there for minutes. That belongs to the deploy (WP-25) and is a hard condition before real patients.
     - **Not only recordings:** `ClinicalDocs`, `Staging`, `ReplayCache`, `Backups` and `HealthVideos` stand in the same line 35. WP-16 changes `Recordings` and `ReplayCache`, and 16a already corrects the false comment. The others: CR-16-02.
+    - **Each bucket names its own store.** Today one line, `core.files.disk`, holds for all nine. NEW `core.files.disks`: one line for each bucket (also `intake`), all `s3` today, so nothing changes; `FileStore` asks for the store of this bucket. So the recordings, which fill the disk, can move to a storage company alone, and the prescriptions stay. How to move, without a pause: copy everything; copy what came since; change the line; copy the rest once more; look for each file by its hash; only then delete the old ones. That works because a stored file never changes. What is deleted during the move is deleted in both places. The files are sealed by us before they leave (28). Before anything goes to a company outside the country, the lawyer is asked.
 28. **Sealed in pieces.** NEW `Core\Files\PieceCipher`, `Encryption::Pieces`: every MB is sealed for itself (XChaCha20-Poly1305, random nonce) and bound to the file's id, its number and the count of all, so no piece can be exchanged, moved or left out. The key of the file is wrapped by the app key, as with an envelope. Playing opens only the pieces it needs, through the same `playLink` and `play` as health videos; `isStreamOnly()` takes in `ReplayCache`. HLS is not used (plan-WP-10 decision 24a).
 29. **How long.** `retention_until` = end of the call plus `retention.recordings.years` (5); `video_retention_until` plus `retention.recordings_video.years`: Question 1. `DeleteOldRecordingsJob`, every night: asks `LegalHolds`, an open complaint, incident or request first; deletes the files, keeps the rows (that there was a recording, who watched). The picture can go earlier than the sound.
 
@@ -315,7 +331,7 @@ Counted from "Measured", where three calls with twelve recordings took about 1.2
 38. **The sample.** Every night, from the consults that ended the day before with a recording: `quality.sample_bp` (500 = 5 of 100), at least one when there was any, drawn by the server's random numbers, evenly over the doctors. Handed out in turn to active medical leads, never to the doctor of the consult. If there is no medical lead, the sample waits and the page says so.
     - The page: the film, the list `quality.review_criteria` with "no, partly, yes" each, a remark (sealed). Points = share of what could be reached, 0 to 100. The list is stored with the review.
     - The doctor sees the own points and remarks, without the name of the reviewer. Nothing happens to a doctor by itself.
-39. **Sizes are watched.** The health page shows: free room **and in how many days the disk is full** at the pace of the last week, clear files in `intake` and in the cutter's folders, what waits for the office and since when (11), tracks that did not end, recorder full, gaps per 100 calls.
+39. **Sizes are watched.** The health page shows: how old the oldest job on `calls` and on `recordings` is, free room **and in how many days the disk is full** at the pace of the last week, clear files in `intake` and in the cutter's folders, what waits for the office and since when (11), tracks that did not end, recorder full, gaps per 100 calls.
 
 ### Network (16a prepares, the deploy opens)
 
@@ -390,7 +406,7 @@ LiveKit and Egress are **never** called inside a transaction: write what we want
 | C4 | gate against a caregiver whose link ends | removed, or never let in |
 | C5 | "Confirmed" against the clock of 120 seconds | one end; never a consent row on a cancelled consult |
 | C6 | no-show job against the gate | `in_call`, or a no-show; never both |
-| C7 | two jobs seal the same track | one file |
+| C7 | two jobs seal the same track, also the one after `BringBackupInJob` and one on another machine | one file |
 | C8 | delete at the end of the time against a request or a legal hold | the hold wins, or the file was gone before the hold |
 | C9 | the clock of the open question against the doctor's "yes, enough", and against both coming back | one answer |
 | C10 | the same person on two devices at once | one place |
@@ -484,7 +500,7 @@ All NEW unless marked. Module path `app/Modules/Calls/`.
 | `Actions/{OpenConsult,MoveConsult}.php`, `Support/RecordingModeFor.php`, `Contracts/ServesConsult.php` (from WP-12) MODIFIED | lead |
 | `CallsServiceProvider.php`, `routes/*.php` with names and empty controllers, `Policies/*`, `Broadcasting/ConsultChannel.php`, `README.md` MODIFIED | lead |
 | `Core/Files/{PieceCipher,Encryption,Bucket,FileStore,ObjectPath}.php`, migration line for `files.encryption` | lead (16b) |
-| `infra/local/compose.yaml` (network `calls`, `livekit-valkey`, Egress, bucket, volume), `infra/local/livekit/*.yaml`, `scripts/setup-local.ps1`, `config/{services,core,horizon,queue}.php`, `Core/Health/Checks/{CallServerCheck,RecorderCheck}.php` | lead |
+| `infra/local/compose.yaml` (network `calls`, `livekit-valkey`, Egress, bucket, volume), `infra/local/livekit/*.yaml`, `infra/recorder/send-backup.sh` (27), `scripts/setup-local.ps1`, `config/{services,core,filesystems,horizon,queue}.php`, `.env.example` MODIFIED, `Core/Health/Checks/{CallServerCheck,RecorderCheck}.php` | lead |
 | `Accounts/Actions/Consent/RecordConsent.php` (`heard_by_doctor_id`), `Foundation/Http/Middleware/IdleTimeout.php` (one exception, 18), `Core/Settings/Checks/RecordingFloorBelowVideoFloor.php`, `Support/PracticeLock.php` | lead |
 | `settings-catalogue.php`, `permission-matrix.php` (no new key), `person-data-map.php`, `RateLimits.php`, `QueueName.php`, `routes/{console,channels}.php`, `NotificationTemplateSeeder`, `ConsentDocumentSeeder` (`invitee_call`, draft), words `lang/json/{call,call_errors,recording,quality}` file names, `calls-pages.d.ts` | lead, step 1 of each half |
 | **A `room`** `Actions/Room/{AskToken,OpenGate,EndCall,Leave,TakeOver}.php`, `Jobs/{LookAtRoomJob,LookAtRoomsJob}.php`, `Http/Controllers/{TokenController,LiveKitHookController}.php`, `Support/CallTablePresence.php` (binds `CallPresence`) | A |
@@ -520,6 +536,10 @@ Failing test first. `PHP` = `php artisan test` in the image on the builder's own
 |---|---|
 | Every rule of the three migrations refuses a bad row and lets a good one through; the way back with rows inside | `PHP tests/Feature/Schema/Wp16SchemaTest.php` |
 | Races C1 to C11 | `PHP tests/Feature/Schema/Concurrency/Wp16RaceTest.php` |
+| Queues: the four jobs of a running call go to `calls`, the three of recordings to `recordings`, none to `default` or `media`; each has a worker in every environment; no job may last longer than its connection waits | `PHP tests/Architecture/QueuesTest.php` |
+| One full `default` and one health film of 900 seconds on `media`: the look still comes every 15 seconds, and a finished track is sealed within a minute | `PHP tests/Feature/Calls/OwnQueuesTest.php` |
+| Two call servers in `call_look_state`: the new start of one makes nobody on the other "gone" | `PHP tests/Feature/Calls/PresenceTest.php` |
+| Each bucket uses the store of its own line; `recordings` on a second store: written, read, played, deleted there, and all other buckets untouched; a bucket without a line stops the start with its name | `PHP tests/Unit/Core/Files/BucketStoreTest.php` |
 | Each query uses its index | `PHP tests/Feature/Schema/IndexUseTest.php --filter=Wp16` |
 | The token: exact rights for each role; nothing left out; none for supervisor, stranger, ended link, child alone, locked doctor | `PHP tests/Feature/Calls/TokenTest.php` |
 | Notices: wrong signature, changed body, **a patient's own token as signature,** old, twice, backwards, none at all: the tables end the same | `PHP tests/Feature/Calls/HookTest.php` |
@@ -534,7 +554,7 @@ Failing test first. `PHP` = `php artisan test` in the image on the builder's own
 | Weak network, 200 kbps down only: from the fifth second on 95 of 100 sound packets arrive for one minute | `npx playwright test calls/weak` |
 | **In the call in under 5 seconds:** from "Join" to the first sound, ten times, the slowest counts | `npx playwright test calls/time` |
 | The real recorder, film with a clock and a beep: a call with one change of pieces; sound within 0.2 seconds of the picture along the whole film, also when a newly started recorder has just said "ready", no second missing or twice at the seam | `PHP tests/Feature/Calls/RecorderTest.php` (group `recorder`) |
-| Recorder dies, **call server killed,** store away, store full, answer lost: no silent gap, no track twice, nothing in clear after 15 minutes, in `intake` and in the cutter's folders | `PHP tests/Feature/Calls/RecorderTroubleTest.php` (group `recorder`) |
+| Recorder dies, **call server killed,** store away, store full, answer lost: no silent gap, no track twice, nothing in clear after 15 minutes, in `intake`, in the cutter's folders and in the recorder's `backup` folder; **store away for two minutes: the sender brings the files, the tracks become `complete`; the sender dies between sending and deleting: the file is sent again and sealed once; its key can read nothing** | `PHP tests/Feature/Calls/RecorderTroubleTest.php` (group `recorder`) |
 | A phone connects anew in the middle: `gap_ms` below 3,000, "Recording starts again" on both pages | `npx playwright test calls/reconnect` (group `recorder`) |
 | 32 starts within 5 seconds in 20 rooms: every sound track runs after 2 seconds | `PHP tests/Feature/Calls/RecorderLoadTest.php` (group `load`) |
 | **From inside the recorder** the app, its Valkey and PostgreSQL cannot be reached | `scripts/check-recorder-reach.ps1` |
@@ -603,6 +623,7 @@ The same in Barguna, on the networks people have there: WP-26.
 - **CR-16-01, yes:** LiveKit 1.14.1 as step 0 of this package, an own small commit. The local server listens on 127.0.0.1 only; 1.13.11 must not reach a server.
 - **CR-16-02, yes: the same false belief for the other buckets** (`Bucket.php` line 35). `ClinicalDocs` goes to `Envelope` with **WP-13**, because receipts are the first papers there; `Backups` are sealed by their own tool (WP-25); the originals of `HealthVideos` get `Pieces` once 16b is there; `Staging` gets `Envelope`. The disk of the real server is encrypted as a whole. The false sentence in `Bucket.php` is corrected in 16a.
 - **CR-16-03 to 05, yes:** a room per try, no names, no rights before the gate (spec/03, spec/05); `recording_replays` without purpose and HLS, `quality_reviews` with empty points while handed out; PHP steers the rooms (build-readiness line 35).
+- **CR-16-07 (26 Dec 2026):** the queues `calls` and `recordings` (spec/01 l. 272 names six queues), a store for each bucket (spec/01 9.1), a row per call server in `call_look_state`.
 - **CR-16-06, decided:** TURN on 443, sorted by name on one address, is the normal case on the real server (WP-25 list).
 
 ## Interfaces: what the next packages may rely on
@@ -614,9 +635,9 @@ The same in Barguna, on the networks people have there: WP-26.
 - **WP-17:** `consults.status = 'ended'` is the start of its work, with or without a `service_outcome`: only the money waits for that; `consults.video_seconds` (12); `ChecklistState::open(consult)`; it closes the consult. Notes may be written while the call runs.
 - **WP-19:** the call as a component `kit/call/room` with no page around it; `DoctorCallState`; the event `ConsultCallEnded`.
 - **WP-20:** `ListenerToken::for(consult)`: hidden, may hear, may not send, only after the gate, only when `AiListeningStatus` said yes at the start and `DoctorConsentStatus` holds; the map from track to person and role; the events `ConsultCallStarted`, `ConsultCallEnded`, `AiListeningChanged`, at which the listener is removed. Its text lines use the clock of the recording (`offset_ms`), so a line can open the recording at its place. If the listener fails, the call goes on.
-- **WP-23:** builds the locked container (32); `FreeRoom` is asked here too, with the floor of recordings.
+- **WP-23:** keeps the queue `media` for itself; nothing of ours runs there (27). It builds the locked container (32); `FreeRoom` is asked here too, with the floor of recordings.
 - **WP-24:** the health worker's way in; the incident as `RecordingBasis`; the monthly list of staff views.
-- **WP-25:** TURN on 443 sorted by name, ports and names (40, 41); a password on the app's Valkey; encrypted disk; how to change the secret of the call server in minutes; `intake` in no backup; monthly update of LiveKit and Egress, their logs 7 days.
+- **WP-25:** TURN on 443 sorted by name, ports and names (40, 41); a password on the app's Valkey; encrypted disk; how to change the secret of the call server in minutes; `intake` in no backup; the sender beside each recorder (27); `RECORDINGS_WORKERS` for each server; monthly update of LiveKit and Egress, their logs 7 days.
 - **WP-30:** the same routes under `/api/v1`; the ring with a closed app; the token call stays as it is.
 
 ## For the medical lead
@@ -697,7 +718,7 @@ ffmpeg warns about single pictures with the same time when it reads the film; th
 
 **The recorder runs without any extra right** (`--cap-drop ALL`, `no-new-privileges`), because it never starts its built-in Chrome for single tracks. Its image has 3.81 GB.
 
-**What was not measured:** real phones, mobile networks, TURN, a line of 200 kbps with `allow_pause`, 32 starts at once and a cost of 0.07, more than 6 people at once, one hour without a break, how long a VP8 film takes, the reach from inside the recorder. Each has its place in "Proof" or in the list for two phones.
+**What was not measured:** how long one piece takes to seal and how many workers that needs, the sender beside the recorder, a second store, a second call server (also how LiveKit tells on which server a room lies), real phones, mobile networks, TURN, a line of 200 kbps with `allow_pause`, 32 starts at once and a cost of 0.07, more than 6 people at once, one hour without a break, how long a VP8 film takes, the reach from inside the recorder. Each has its place in "Proof" or in the list for two phones.
 
 **How many at once.** Counted from these numbers, not tried: this PC carries about 10 calls beside its other work (4 to 5 processors). A server with 8 processors for the calls alone carries about 14 calls with all their recordings at 70 percent; two thirds of that is the recorder. The load is tried in 16b with 20 rooms (own group, not in the daily run).
 
@@ -819,3 +840,19 @@ By the same reader, 24 Dec 2026: NOT READY, 0 BLOCKER, 2 HIGH, 7 MEDIUM, 6 LOW. 
 | L6 The cold recorder | measured again with a sound that cannot drift. The reader was right about the picture (first seconds only); the sound IS wrong, by half a second, to the end of the piece. The join now corrects it | 23, "Measured" |
 
 After R2, from the review of plan-WP-15: WP-15 sends "join soon"; the SMS of the ring goes out only when the ring is still open (Notices, Interfaces, `RingTest`).
+
+**Also folded in, 26 Dec 2026, from the reading for "scaleable and changeable":** the queue `recordings` (27), the queue `calls` (10), the sender beside the recorder (27), a store for each bucket (27), a row per call server (016000, 10). No answer of Joy changed.
+
+## When we grow
+
+The numbers are estimates from "Measured", not a load test. "A day" means consults a day; we start at about 100.
+
+| What | Sign that it is time | About when | What to do |
+|---|---|---|---|
+| **The disk** | the health page says "full in less than 30 days" | from the first day: 1,000 GB are full after about 47 days at 100 a day | a bigger disk, or the recordings alone to a storage company (27); keep the picture for a shorter time |
+| Workers for the recordings | the oldest job on `recordings` is older than two minutes | 500 to 1,000 a day (one piece a second at about 75 calls at once) | a higher `RECORDINGS_WORKERS`, then a second machine with its own number |
+| The recorder | "recorder full" on the health page, a doctor waits after "Start" at the full hour | 300 to 1,000 a day | machines of their own: about three at 1,000 a day, each with its sender |
+| The quality review: 5 of 100 are 15 films a day | reviews wait longer than a week | 300 a day | a lower `quality.sample_bp`, or a largest number a day (a small setting more); more medical leads |
+| The look every 15 seconds, one job per room | the oldest job on `calls` is older than 15 seconds | 75 calls at once, about 1,000 a day | one job for 20 rooms, then more workers |
+| The office's list of cases to decide | a case waits longer than 24 hours | 1,000 a day (some cases in 100 calls) | more people; look at which reason comes most and repair that |
+| One call server | its processor stands above 70 percent | 5,000 to 10,000 a day | a second LiveKit with the same Valkey and its row in `call_look_state`. First find out how it tells on which server a room lies |
