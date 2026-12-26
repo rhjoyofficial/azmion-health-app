@@ -192,8 +192,9 @@ it('keeps the page and its pictures at a page and at the save, and makes one who
     expect(calls).toEqual(['open', 'page 1', 'page 2']);
 
     isSignedIn = true;
-    await confirm();
+    screen.getByLabelText(/Date on the paper/).scrollIntoView();
     expect(window.scrollY).toBeGreaterThan(300);
+    await confirm();
     await screen.findByRole('heading', { level: 1, name: /Vaccine card/ });
     expect(calls).toEqual(['open', 'page 1', 'page 2']);
     expect(saves).toHaveLength(2);
