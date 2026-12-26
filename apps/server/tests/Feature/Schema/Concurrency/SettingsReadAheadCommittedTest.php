@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
+use App\Core\Settings\TransactionSettings;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Tests\Support\CommittedChild;
@@ -37,12 +38,13 @@ it('remembers for one transaction of one connection, past the shared cache', fun
             $settings = app()->build(SettingsService::class);
             $values = ['outside_asked' => $asked(fn () => $settings->readAhead([$key])), 'outside_files' => $files()];
 
-            // The office, on a connection of its own.
+            // The office, on a connection of its own and with a memory of its own: in life it is another process.
             config(['database.connections.office' => config('database.connections.'.CommittedChild::CONNECTION)]);
-            $office = function (Closure $work): mixed {
+            $elsewhere = app()->build(TransactionSettings::class);
+            $office = function (Closure $work) use ($elsewhere): mixed {
                 DB::setDefaultConnection('office');
                 try {
-                    return $work(app()->build(SettingsService::class));
+                    return $work(app()->makeWith(SettingsService::class, ['ahead' => $elsewhere]));
                 } finally {
                     DB::setDefaultConnection(CommittedChild::CONNECTION);
                 }
@@ -51,8 +53,10 @@ it('remembers for one transaction of one connection, past the shared cache', fun
             DB::transaction(function () use ($settings, $key, $office, $files, $asked, &$values): void {
                 $settings->readAhead([$key]);
                 $values['named'] = $settings->int($key);
-                // Two connections in a transaction at one moment: each has its own memory.
-                $values['office_asked'] = $office(fn (SettingsService $theirs): int => DB::transaction(fn (): int => $asked(fn () => $theirs->int($key))));
+                // Two connections in a transaction at one moment, even with one memory: what one named the other does not see.
+                DB::setDefaultConnection('office');
+                $values['office_asked'] = DB::transaction(fn (): int => $asked(fn () => $settings->int($key)));
+                DB::setDefaultConnection(CommittedChild::CONNECTION);
                 $office(fn (SettingsService $theirs) => $theirs->asSystem()->set($key, 7, SettingScope::global(), 'Saved by the office'));
                 $values += ['still_named' => $settings->int($key), 'fresh' => $settings->fresh($key), 'inside_files' => $files()];
             });
@@ -61,7 +65,6 @@ it('remembers for one transaction of one connection, past the shared cache', fun
             });
             $values['after'] = $settings->int($key);
             $values['cached'] = $files() > 0;
-            DB::table('setting_changes')->where('key', $key)->count();
 
             return $values;
         });

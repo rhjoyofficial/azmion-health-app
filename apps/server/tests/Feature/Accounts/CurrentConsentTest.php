@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Accounts\Actions\Consent\AiListeningStatus;
+use App\Modules\Accounts\Actions\Consent\SetAiListening;
 use App\Modules\Accounts\Actions\ConsentStatus;
 use App\Modules\Calls\Actions\OpenConsult;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -10,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
+use Tests\Support\ConsentFixtures;
 use Tests\Support\FlowsFixtures;
 
 uses(RefreshDatabase::class);
@@ -22,7 +24,7 @@ uses(RefreshDatabase::class);
 beforeEach(function (): void {
     FlowsFixtures::boot();
     BookingFixtures::shop();
-    [, $this->person] = BookingFixtures::signedUp();
+    [$this->user, $this->person] = BookingFixtures::signedUp();
     [, $this->other] = BookingFixtures::signedUp();
 });
 
@@ -59,8 +61,8 @@ it('gives the AI the same answer with it and without it, and asks for the texts 
 
 it('never turns a choice of the person into a yes: AI listening that was turned off stays off', function (): void {
     $consent = app(ConsentStatus::class)->currentConsentOf($this->person->id);
-    $row = (array) DB::table('consent_records')->where('person_id', $this->person->id)->where('key', 'signup_required')->whereNull('purpose')->orderByDesc('recorded_at')->first();
-    DB::table('consent_records')->insert(['id' => (string) Str::uuid7(), 'purpose' => AiListeningStatus::PURPOSE, 'action' => 'withdrawn'] + $row);
+    ConsentFixtures::actor($this->user);
+    app(SetAiListening::class)->handle($this->user, $this->person->id, false);
 
     expect(app(AiListeningStatus::class)->allowed($this->person->id, $consent))->toBeFalse();
 });

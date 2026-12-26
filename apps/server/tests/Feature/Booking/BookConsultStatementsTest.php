@@ -19,7 +19,7 @@ uses(RefreshDatabase::class);
  * question, and say in the message what is asked. It must not grow because a setting is read that nobody named (see
  * SettingsService::readAhead) or because an answer is asked a second time.
  */
-const BOOKING_STATEMENTS = 29;
+const BOOKING_STATEMENTS = 30;
 
 it('asks exactly as many statements as it needs, and none twice', function (): void {
     FlowsFixtures::boot();
@@ -39,7 +39,8 @@ it('asks exactly as many statements as it needs, and none twice', function (): v
     $settings = array_filter($asked, fn (string $one): bool => str_contains($one, 'setting_'));
 
     expect($twice)->toBe([])
-        // Sample mode before the transaction (from the cache on a server), then the two times the booking names what it needs.
-        ->and($settings)->toHaveCount(3)
+        // Sample mode before the transaction (from the cache on a server), the two times the booking names what it needs, and the share
+        // of the platform, which FeeLookup reads for itself with fresh() because it is money.
+        ->and($settings)->toHaveCount(4)
         ->and($asked)->toHaveCount(BOOKING_STATEMENTS);
 });
