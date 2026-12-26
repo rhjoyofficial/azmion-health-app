@@ -61,7 +61,8 @@ const uploads = (async (input: RequestInfo | URL, init?: RequestInit) => {
         return realFetch(LOGIN_IS_OVER);
     }
 
-    const page = (init?.body as FormData).get?.('page_no');
+    const body = init?.body;
+    const page = body instanceof FormData ? body.get('page_no') : null;
     calls.push(page ? `page ${page as string}` : 'open');
 
     if (calls.length === 2) {
