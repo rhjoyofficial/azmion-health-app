@@ -34,7 +34,7 @@ const VPC_PAGES = [
 ];
 
 /** The JSON answers the pages read. */
-const VPC_ANSWERS = ['UploadOpened', 'UploadPageKept', 'UploadOriginalKept', 'ShareableDoctors'];
+const VPC_ANSWERS = ['UploadOpened', 'UploadPageKept', 'UploadOriginalKept', 'ShareableDoctors', 'DoctorReads'];
 
 /** Every type of the file: field (`?` = absent for a reader who may not have it) => type. */
 const VPC_FIELDS = [
@@ -80,10 +80,14 @@ const VPC_FIELDS = [
     ],
     'VaultSharesPageProps' => [
         'personName' => 'string', 'barName' => 'string | null', 'live' => 'LiveShareRow[]', 'ended' => 'EndedShareRow[]', 'shareWindow' => 'ShareWindow', 'now' => 'string',
-        'newUrl' => 'string', 'backUrl' => 'string',
+        'newUrl' => 'string', 'backUrl' => 'string', 'justShared?' => 'JustShared',
     ],
+    'JustShared' => ['given' => 'number', 'kept' => 'KeptEnd[]'],
+    'KeptEnd' => ['count' => 'number', 'endsAt' => 'string'],
     'ShareableItemRow' => ['id' => 'string', 'kind' => 'VaultItemKind', 'title' => 'string', 'occurredOn' => 'string'],
-    'ShareableDoctorRow' => ['id' => 'string', 'name' => 'string', 'bmdcNumber' => 'string'],
+    'ShareableDoctorRow' => ['id' => 'string', 'name' => 'string', 'bmdcNumber' => 'string', 'readsUrl' => 'string'],
+    'DoctorReadsRow' => ['itemId' => 'string', 'endsAt' => 'string'],
+    'DoctorReads' => ['data' => 'DoctorReadsRow[]'],
     'ShareableDoctors' => ['data' => 'ShareableDoctorRow[]'],
     'VaultShareNewPageProps' => [
         'personName' => 'string', 'barName' => 'string | null', 'chosen' => 'ShareableItemRow | null', 'items' => 'VaultList<ShareableItemRow>', 'maxItems' => 'number',

@@ -84,7 +84,7 @@ it('finds doctors by a part of the name, whatever the case, with the title in fr
 
     $answer = sftSearch('haQ')->assertOk();
 
-    expect($answer->json())->toBe(['data' => [['id' => $this->doctorId, 'name' => 'Dr. Farhana Haque', 'bmdcNumber' => 'SAMPLE-1001']]])
+    expect($answer->json())->toBe(['data' => [['id' => $this->doctorId, 'name' => 'Dr. Farhana Haque', 'bmdcNumber' => 'SAMPLE-1001', 'readsUrl' => ShareFixtures::url($this->person, "/doctors/{$this->doctorId}")]]])
         ->and(VaultPagesContract::typeMismatches('ShareableDoctors', $answer->json()))->toBe([])
         ->and($answer->headers->get('Cache-Control'))->toContain('no-store')
         ->and(sftNames('ফারহানা'))->toBe(['ফারহানা হক'])

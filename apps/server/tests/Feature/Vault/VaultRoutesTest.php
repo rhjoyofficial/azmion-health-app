@@ -32,6 +32,7 @@ const VAULT_ROUTES = [
     'GET app/people/{person}/vault/shares' => ['read', 'throttle:api', 'person:vault_all'],
     'GET app/people/{person}/vault/shares/new' => ['share', 'throttle:api', 'person:vault_all'],
     'GET app/people/{person}/vault/shares/doctors' => ['share', 'throttle:api', 'person:vault_all'],
+    'GET app/people/{person}/vault/shares/doctors/{doctor}' => ['share', 'throttle:api', 'person:vault_all'],
     'POST app/people/{person}/vault/shares' => ['share', 'throttle:api', 'person:vault_all'],
     'POST app/people/{person}/vault/shares/{grant}/extend' => ['share', 'throttle:api', 'person:vault_all'],
     'DELETE app/people/{person}/vault/shares/{grant}' => ['stop', 'throttle:api', 'person:vault_all'],
