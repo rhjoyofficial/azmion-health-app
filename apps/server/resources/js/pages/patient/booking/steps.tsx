@@ -28,7 +28,7 @@ import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { EmergencyButton } from '@/kit/feedback/emergency';
 import { OtherErrors } from '@/kit/forms/other-errors';
-import { formatPercent } from '@/kit/i18n/format';
+import { formatShare } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import { useNextPage } from '@/lib/next-page';
@@ -278,7 +278,7 @@ function Rules({ rules }: { rules: CancelRules }) {
                     <li>
                         {t('booking_steps.rules.late', {
                             ...hours,
-                            share: formatPercent(rules.lateRefundBp, {
+                            share: formatShare(rules.lateRefundBp, {
                                 digits,
                                 grouping,
                             }),

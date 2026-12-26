@@ -264,7 +264,7 @@ function Refund({ refund }: { refund: RefundLine }) {
                 <p className="text-body-strong">
                     {t('booking_office.one.refund_line', {
                         taka: format.money(refund.taka),
-                        share: format.percent(refund.shareBp),
+                        share: format.share(refund.shareBp),
                     })}
                 </p>
                 <p>{t(`booking.refund.reason.${refund.reason}`)}</p>

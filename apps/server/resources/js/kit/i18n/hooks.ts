@@ -8,6 +8,7 @@ import {
     formatMoney,
     formatNumber,
     formatPercent,
+    formatShare,
     formatTime,
 } from './format';
 
@@ -48,6 +49,8 @@ export function useFormat() {
                 formatMoney(taka, options),
             /** Basis points as a percent, two decimals, in the same digits as money. */
             percent: (bp: number) => formatPercent(bp, options),
+            /** A share of a price inside a sentence: decimals only when there are some. */
+            share: (bp: number) => formatShare(bp, options),
             date: (moment: string | Date) => formatDate(moment, options),
             time: (moment: string | Date) => formatTime(moment, options),
             dateTime: (moment: string | Date) =>

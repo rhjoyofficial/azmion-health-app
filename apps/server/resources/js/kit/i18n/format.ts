@@ -112,6 +112,16 @@ export function formatPercent(bp: number, options: FormatOptions = {}): string {
     return applyDigits((bp / 100).toFixed(2), options.digits ?? 'latin');
 }
 
+/**
+ * A share of a price inside a sentence, without the sign: 5000 -> "50", 3350 -> "33.50". The decimals of a setting mean nothing to
+ * somebody who reads what they get back.
+ */
+export function formatShare(bp: number, options: FormatOptions = {}): string {
+    return bp % 100 === 0
+        ? formatNumber(bp / 100, options)
+        : formatPercent(bp, options);
+}
+
 const dhakaParts = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Dhaka',
     year: 'numeric',

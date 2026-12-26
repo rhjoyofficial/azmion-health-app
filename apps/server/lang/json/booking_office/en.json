@@ -74,7 +74,7 @@
     "booking_office.one.earlier_line": "{from}, moved on {at}",
     "booking_office.one.earlier_doctor": "The doctor could not come.",
     "booking_office.one.refund": "Money to give back",
-    "booking_office.one.refund_line": "{taka} ({share} of the price)",
+    "booking_office.one.refund_line": "{taka} ({share}% of the price)",
     "booking_office.one.refund_decided": "Decided on {at}",
     "booking_office.one.refund_to.original_method": "To the way it was paid",
     "booking_office.one.refund_to.wallet": "Into the wallet",

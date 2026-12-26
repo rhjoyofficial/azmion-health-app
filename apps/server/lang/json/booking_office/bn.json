@@ -74,7 +74,7 @@
     "booking_office.one.earlier_line": "{from}, বদলানো হয়েছে {at}",
     "booking_office.one.earlier_doctor": "ডাক্তার আসতে পারেননি।",
     "booking_office.one.refund": "ফেরত দেওয়ার টাকা",
-    "booking_office.one.refund_line": "{taka} (ফির {share})",
+    "booking_office.one.refund_line": "{taka} (ফির {share}%)",
     "booking_office.one.refund_decided": "ঠিক হয়েছে {at}",
     "booking_office.one.refund_to.original_method": "যেভাবে দেওয়া হয়েছিল, সেভাবেই",
     "booking_office.one.refund_to.wallet": "ওয়ালেটে",
