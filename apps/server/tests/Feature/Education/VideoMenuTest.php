@@ -104,3 +104,24 @@ it('says how many videos wait, to who may approve and to nobody else', function 
     VideoFixtures::onConsole($doctor);
     expect(videoMenuCounts('/console'))->toBeNull();
 });
+
+it('costs one small count on a page of the admin panel, only for who may approve, and nothing anywhere else', function (): void {
+    $doctor = VideoFixtures::doctor();
+    VideoFixtures::video($doctor, 'in_review');
+    /** @return list<string> the questions to the table of the videos while this page is made */
+    $asked = function (string $url): array {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        VideoVisits::visit($url)->assertOk();
+        DB::disableQueryLog();
+
+        return array_values(array_filter(array_column(DB::getQueryLog(), 'query'), fn (string $sql): bool => str_contains($sql, 'health_videos')));
+    };
+
+    VideoFixtures::onAdmin('ML');
+    expect($asked('/admin'))->toBe(['select count(*) as "aggregate" from "health_videos" where "status" = ?']);
+    VideoFixtures::onAdmin('CE');
+    expect($asked('/admin'))->toBe([]);
+    VideoFixtures::onConsole($doctor);
+    expect($asked('/console'))->toBe([]);
+});
