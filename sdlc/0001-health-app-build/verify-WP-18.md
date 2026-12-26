@@ -131,7 +131,20 @@ The same walker, on the build of 8c69ed2b: N1 to N6 are gone. One MEDIUM and one
 
 **Looked at in Chrome, the page beside the database (1,280 px English, 360 px Bangla).** The database held the end of the page to the second in every case: a new share after the form lay open for 150 seconds and the question for 70; a later end by a length, sent at once, after 150 seconds, and with an answer that came 180 seconds late; and an own last day. A wrong PIN at "Delete this upload": the words stood in the dialog, the page did not move and said nothing, also after "Cancel"; after the right PIN the paper was deleted.
 
-**Known after the third walk.** A paper that this doctor can open already, until a later day, is shared again with an earlier end: the question names the earlier end, and the later one stays (decision 39: "one that ends later is left"). Nobody is told. It was so before; whether the page should say it is a question for the lead.
+**Closed after the third walk: a paper that the doctor can read until later already (code of 3c1fa055).** Such a paper keeps the later end when it is shared again with an earlier one (decision 39, unchanged), but the question named the earlier end. Now:
+
+- The question names the real end of every chosen paper. New papers stand under the chosen end; papers with a later end stand under their own, with "That stays. To end it earlier, stop that share" and the way to My shares. When it is so for all of them the title is "Already shared for longer", nothing can be sent, and the button opens My shares.
+- When "Look over and share" is pressed, the page asks `GET /app/people/{person}/vault/shares/doctors/{doctor}`: behind the same right, middleware and `ShareGuard` as the form, only this doctor, only papers of this person, ids and ends, `no-store`. Without an answer the question does not open and the page says why. The end that the form shows stands still from the press on.
+- After the send My shares says what the server did (`justShared`, from `SharedPapers`), also when another window changed the share meanwhile: how many papers keep which later end, or "Nothing new was shared". Counts and ends only, no title and no name, because it waits in the session for the next page. If another window of the same login opens a page in just that moment, that window takes it, and the page says only "The papers are shared", without an end.
+- Compared to the minute that is shown: later by seconds is not later.
+- API: `POST .../shares` answered with the real ends already; a test holds it now and the README of the module says it.
+- Found on the way: with the text at 200 percent "Choose another doctor" pushed the form to 411 px on a phone of 360 px. Its words wrap now.
+
+Tests: `ShareFormTest` (the new address; caregivers, a family share, a doctor, a stranger), `SharesPageTest` (none, some, all later, one minute, given in another window, the API), `share-new.test.tsx`, `share-answers.test.tsx`, `share-again.browser.test.tsx` (360 px, both languages, large text, the focus comes back), and the security page in `wrong-pin.browser.test.tsx`.
+
+The checks: PHP 1,750 green (Vault, Architecture, Health, and a part of Accounts, Admin, Ui and Doctors), 782 more in the files that read the list of routes, 292 in the files that read the language files. Unit tests of the pages 4,079 green. Browser tests of the vault, the shared records, the Account pages, the sign-in parts and the PDF pages 452 green; in the first run the browser closed in the middle of the PDF pages, and the batch is green in the second. The first page of a patient is 584,782 bytes, the ceiling is 680,000. Larastan, Pint, types, lint, format and the build of the head are clean. After these runs only one Bangla sentence changed; the share pages, the language files and the build ran again after it.
+
+Looked at in Chrome, the page beside the database (1,280 px English, 360 px Bangla): none, some and all later, and the race of two windows in both directions. The words and the stored ends were the same every time, and nothing was written when nothing was new. A wrong PIN on the security page is told in the dialog only; the page keeps its place and the number that was typed.
 
 ## Step 0: baselines
 
