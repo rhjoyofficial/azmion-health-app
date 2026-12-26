@@ -146,6 +146,8 @@ final class VaultController
         $personId = BindPerson::person($request)->id;
         $delete->handle(VaultPages::user($request), $personId, self::itemId($request), ETag::sent($request));
         Inertia::flash('toast', ['type' => 'success', 'message' => Words::get('vault.toast.deleted')]);
+        // Back must not show the deleted paper again with its buttons: the browser asks the server for that page anew.
+        Inertia::clearHistory();
 
         return redirect(VaultAddress::of($personId), 303);
     }

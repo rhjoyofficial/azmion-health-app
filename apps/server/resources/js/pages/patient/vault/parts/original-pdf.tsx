@@ -11,12 +11,14 @@ import { download, useFreshLinks } from './fresh-links';
 export function OriginalPdf({
     own,
     linkMinutes,
+    onGone,
 }: {
     own: VaultItemOwnSide;
     linkMinutes: number;
+    onGone: () => void;
 }) {
     const { t } = useI18n();
-    const links = useFreshLinks(own, linkMinutes);
+    const links = useFreshLinks(own, linkMinutes, onGone);
     const { original } = own;
 
     if (original === null) {
@@ -59,7 +61,7 @@ export function OriginalPdf({
             >
                 {t('vault_pages.original.unchecked_hint')}
             </Alert>
-            {links.failed || links.gone ? (
+            {links.failed ? (
                 <Alert
                     tone="danger"
                     announce

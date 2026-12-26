@@ -67,6 +67,7 @@
     "vault_pages.viewer.broken_hint": "Check your connection and try again.",
     "vault_pages.viewer.gone": "This paper is no longer open to you",
     "vault_pages.viewer.gone_hint": "It was hidden or deleted, or your access has ended.",
+    "vault_pages.viewer.gone_open": "Open the health records",
     "vault_pages.viewer.download": "Download this page",
     "vault_pages.original.title": "Original PDF",
     "vault_pages.original.unchecked": "This file was not checked for viruses",

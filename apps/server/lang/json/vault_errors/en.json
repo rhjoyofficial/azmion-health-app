@@ -22,6 +22,7 @@
     "vault_errors.clinical_document": "This paper was made by a doctor or the system, so it cannot be changed or deleted.",
     "vault_errors.hidden_item": "This paper is hidden. Show it again first, then share it.",
     "vault_errors.item_gone": "One of these papers is no longer there. Choose again.",
+    "vault_errors.paper_gone": "This paper is no longer here. Below are the papers that you can open now.",
     "vault_errors.too_many_items": "Share at most {max} papers at once.",
     "vault_errors.doctor_not_found": "This doctor cannot be chosen now. Search again.",
     "vault_errors.doctor_is_you": "You cannot share your papers with yourself.",

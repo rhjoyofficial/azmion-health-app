@@ -25,6 +25,9 @@ final class BackToList
     /** Back to the record, for one row of it. Stands behind `person:manage`: a record the viewer may not change keeps its 404. */
     public const string RECORD = self::class.':/app/people/{person}';
 
+    /** Back to Privacy and sharing, for one line of it. Behind `person:manage`, as RECORD. */
+    public const string SHARING = self::class.':/app/people/{person}/sharing';
+
     /** @param  Closure(Request): Response  $next */
     public function handle(Request $request, Closure $next, string $list): Response
     {

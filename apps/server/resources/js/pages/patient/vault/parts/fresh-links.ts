@@ -20,12 +20,12 @@ export function useFreshLinks(
     /** The props with the links: a new object means new links. */
     links: unknown,
     linkMinutes: number,
+    /** The server says no to a reader who had the page open: hidden, deleted, or the right has ended. */
+    onGone: () => void,
 ) {
     const arrivedAt = useRef(0);
     const [busy, setBusy] = useState(false);
     const [failed, setFailed] = useState(false);
-    // The server says no to a reader who had the page open: hidden, deleted, or the right has ended.
-    const [gone, setGone] = useState(false);
 
     useEffect(() => {
         arrivedAt.current = Date.now();
@@ -48,7 +48,7 @@ export function useFreshLinks(
             onSuccess: (page) => then?.(page),
             onHttpException: ({ status }) => {
                 if (status === 403 || status === 404) {
-                    setGone(true);
+                    onGone();
                 } else {
                     setFailed(true);
                 }
@@ -72,7 +72,6 @@ export function useFreshLinks(
         failed,
         /** The person went on: the failure of the last request is not about what they see now. */
         forget: () => setFailed(false),
-        gone,
     };
 }
 

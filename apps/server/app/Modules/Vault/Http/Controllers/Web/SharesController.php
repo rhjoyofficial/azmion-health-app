@@ -6,6 +6,7 @@ namespace App\Modules\Vault\Http\Controllers\Web;
 
 use App\Core\Http\ListQuery;
 use App\Core\Settings\SettingsService;
+use App\Core\Ui\Words;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Vault\Actions\Shares\ExtendShare;
 use App\Modules\Vault\Actions\Shares\ListShares;
@@ -20,6 +21,8 @@ use App\Modules\Vault\Http\Requests\DoctorSearchWord;
 use App\Modules\Vault\Http\Requests\ExtendShareRequest;
 use App\Modules\Vault\Http\Requests\ShareItemsRequest;
 use App\Modules\Vault\Http\Resources\ShareResource;
+use App\Modules\Vault\Models\VaultItem;
+use App\Modules\Vault\Support\VaultAddress;
 use App\Modules\Vault\Support\VaultPages;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -55,12 +58,15 @@ final class SharesController
         ]);
     }
 
-    public function create(Request $request, SettingsService $settings): Response
+    public function create(Request $request, SettingsService $settings): Response|RedirectResponse
     {
         $person = BindPerson::person($request);
         $this->guard->authorize(VaultPages::user($request), $person->id);
         $wanted = $request->query('item');
         $chosen = is_string($wanted) && Str::isUuid($wanted) ? PaperToShare::of($person->id)->whereKey(strtolower($wanted))->first() : null;
+        if ($chosen === null && is_string($wanted) && Str::isUuid($wanted) && $this->isDeleted($person->id, strtolower($wanted))) {
+            return redirect(VaultAddress::of($person->id), 303)->withErrors(['form' => Words::get('vault_errors.paper_gone')]);
+        }
         $papers = ListQuery::from($request)->defaultSort('-occurred_on')->cursor(PaperToShare::of($person->id));
         VaultPages::logRead($request);
 
@@ -115,6 +121,12 @@ final class SharesController
         $stop->handle(VaultPages::user($request), $personId, (string) $request->route('doctor'));
 
         return redirect(self::url($personId), 303);
+    }
+
+    /** Pressed on an old page of a paper that is deleted meanwhile: an empty form would say nothing about it. */
+    private function isDeleted(string $personId, string $itemId): bool
+    {
+        return VaultItem::query()->where('person_id', $personId)->whereKey($itemId)->where('status', 'deleted')->exists();
     }
 
     private static function url(string $personId): string

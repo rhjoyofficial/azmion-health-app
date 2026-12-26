@@ -19,11 +19,14 @@ export function Viewer({
     pages,
     linkMinutes,
     mayDownload,
+    onGone,
 }: Pick<VaultItemPageProps, 'title' | 'pages' | 'linkMinutes'> & {
     mayDownload: boolean;
+    /** The server says no to a paper that was open: the page has nothing left to show or to press. */
+    onGone: () => void;
 }) {
     const { t } = useI18n();
-    const links = useFreshLinks(pages, linkMinutes);
+    const links = useFreshLinks(pages, linkMinutes, onGone);
     const [open, setOpen] = useState(1);
     /** The address each page was loaded from: fresh links do not load an open page again. */
     const [loaded, setLoaded] = useState<Record<number, string>>({});
@@ -74,16 +77,6 @@ export function Viewer({
             }
         });
     };
-
-    if (links.gone) {
-        return (
-            <StateBlock
-                kind="error"
-                title={t('vault_pages.viewer.gone')}
-                message={t('vault_pages.viewer.gone_hint')}
-            />
-        );
-    }
 
     const addressOf = ({ page, url }: SignedPage) => loaded[page] ?? url;
     const isLoaded = current.page in loaded;

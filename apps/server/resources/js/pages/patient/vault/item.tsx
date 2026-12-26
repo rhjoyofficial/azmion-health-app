@@ -5,7 +5,8 @@ import { Link } from '@inertiajs/react';
 import { EyeOff, ImageOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { AccountCard } from '@/kit/accounts/account-page';
+import { AccountCard, wrapButton } from '@/kit/accounts/account-page';
+import { Button } from '@/kit/actions/button';
 import { Badge } from '@/kit/display/badge';
 import { DateText } from '@/kit/display/text';
 import { Alert } from '@/kit/feedback/alert';
@@ -58,6 +59,30 @@ function AddedNote() {
 export default function VaultItem(props: VaultItemPageProps) {
     const { t } = useI18n();
     const { own, title, kind, occurredOn, pages } = props;
+    const [gone, setGone] = useState(false);
+    const isGone = () => setGone(true);
+
+    if (gone) {
+        return (
+            <VaultFrame
+                title={t('vault_pages.item.title')}
+                documentTitle={t('vault_pages.item.title')}
+                barName={props.barName}
+                backUrl={props.backUrl}
+            >
+                <StateBlock
+                    kind="error"
+                    title={t('vault_pages.viewer.gone')}
+                    message={t('vault_pages.viewer.gone_hint')}
+                />
+                <Button asChild className={`self-center ${wrapButton}`}>
+                    <Link href={props.backUrl}>
+                        {t('vault_pages.viewer.gone_open')}
+                    </Link>
+                </Button>
+            </VaultFrame>
+        );
+    }
 
     return (
         <VaultFrame
@@ -90,6 +115,7 @@ export default function VaultItem(props: VaultItemPageProps) {
                     pages={pages}
                     linkMinutes={props.linkMinutes}
                     mayDownload={props.mayDownload}
+                    onGone={isGone}
                 />
             ) : (
                 <StateBlock
@@ -129,7 +155,11 @@ export default function VaultItem(props: VaultItemPageProps) {
             </AccountCard>
             {own?.original ? (
                 <AccountCard title={t('vault_pages.original.title')}>
-                    <OriginalPdf own={own} linkMinutes={props.linkMinutes} />
+                    <OriginalPdf
+                        own={own}
+                        linkMinutes={props.linkMinutes}
+                        onGone={isGone}
+                    />
                 </AccountCard>
             ) : null}
         </VaultFrame>

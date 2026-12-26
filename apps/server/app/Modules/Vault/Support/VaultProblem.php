@@ -23,6 +23,7 @@ final class VaultProblem extends RuntimeException implements ShouldntReport
      * @param  array<string, int|string>  $values  the placeholder values of the words, also sent beside the code
      * @param  string|null  $reason  a finer word of the same refusal (`pdf_not_kept` and why), with its own text
      * @param  int|null  $retryAfter  seconds until the same request may work
+     * @param  string|null  $backTo  where a form goes when the page it was on is gone too
      */
     public function __construct(
         public readonly string $problem,
@@ -31,6 +32,7 @@ final class VaultProblem extends RuntimeException implements ShouldntReport
         public readonly array $values = [],
         public readonly ?string $reason = null,
         public readonly ?int $retryAfter = null,
+        public readonly ?string $backTo = null,
     ) {
         parent::__construct($problem);
     }
@@ -51,7 +53,7 @@ final class VaultProblem extends RuntimeException implements ShouldntReport
     public function render(Request $request): Response
     {
         if ($request->header('X-Inertia') !== null && ! $request->is('api/*')) {
-            return redirect()->back(303)->withErrors([$this->field => $this->words()]);
+            return ($this->backTo === null ? redirect()->back(303) : redirect($this->backTo, 303))->withErrors([$this->field => $this->words()]);
         }
 
         $answer = ProblemDetails::response($request, $this->status, $this->problem, $this->words(), extensions: [
