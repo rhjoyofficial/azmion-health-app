@@ -38,7 +38,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-11 group B: the review page reads doctors.approval_checklist: 171 to 170.
 // plan-WP-11 decision 50: RecoveryPairRule reads doctors.account_recovery.second_admin_hours: 170 to 169.
 // plan-WP-12 step 1: booking, its rules and the reading time of a doctor are read now (12 keys), two new rows wait: 169 to 159.
-const SETTINGS_NOT_READ_YET_MAX = 158;
+// plan-WP-12 group E: PurgeIntakeAfterYearsJob reads the years of the health record (HealthRecordYears): 158 to 157.
+const SETTINGS_NOT_READ_YET_MAX = 157;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -80,7 +81,7 @@ const SETTINGS_NOT_READ_YET = [
     'retention.complaints.years', 'retention.consent_records.years_after_close', 'retention.data_rights.years',
     'retention.deletion_logs.years', 'retention.device_sessions.days_after_revoke',
     'retention.doctors.years_after_leave', 'retention.finance.years',
-    'retention.fraud_signals.years', 'retention.health_records.years_after_last_activity',
+    'retention.fraud_signals.years',
     'retention.incidents.years', 'retention.message_logs.days', 'retention.notifications.days',
     'retention.operations.years', 'retention.perks.years', 'retention.quality.years', 'retention.recordings.years',
     'retention.recordings_video.years', 'retention.reviews.years', 'retention.stats.years',
