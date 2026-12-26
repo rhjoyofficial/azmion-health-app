@@ -110,12 +110,13 @@ A payment was looked at by itself: when the server fails, or the page behind the
 
 ## New or changed Bangla, for the native reader
 
+`feedback.failed_answer.unknown` began with "This did not work" ("কাজটি হয়নি") and then said that nobody knows; since the join with the vault it begins with "Something went wrong". `forms.file.unknown` is gone: a file of the doctor's own page has the words of the vault, `feedback.failed.file`.
+
 | Key | Bangla | English |
 |---|---|---|
 | `feedback.failed_answer.refused` | কাজটি হয়নি। এটি হয়তো আর এখানে নেই, অথবা আপনার অ্যাকাউন্ট দিয়ে এটি করা যায় না। যা লিখেছেন তা পাতায় আছে। | This could not be done. It may no longer be here, or your account may not do it. What you typed is still on the page. |
-| `feedback.failed_answer.unknown` | কাজটি হয়নি। সংরক্ষণ হয়েছে কি না, আমরা জানি না। যা লিখেছেন তা পাতায় আছে। আবার চাপার আগে দেখে নিন, সংরক্ষণ হয়েছে কি না। | This did not work. We do not know whether it was saved. What you typed is still on the page. Look whether it was saved before you press again. |
+| `feedback.failed_answer.unknown` | কোনো একটা সমস্যা হয়েছে। সংরক্ষণ হয়েছে কি না, আমরা জানি না। যা লিখেছেন তা পাতায় আছে। আবার চাপার আগে দেখে নিন, সংরক্ষণ হয়েছে কি না। | Something went wrong. We do not know whether it was saved. What you typed is still on the page. Look whether it was saved before you press again. |
 | `feedback.failed_answer.not_opened` | এটি খোলা যায়নি। একটু পরে আবার চেষ্টা করুন। যা লিখেছেন তা পাতায় আছে। | This could not be opened. Please try again in a moment. What you typed is still on the page. |
-| `forms.file.unknown` | কাজটি হয়নি। ফাইলটি পৌঁছেছে কি না, আমরা জানি না। আবার পাঠানোর আগে দেখে নিন, সেটি আছে কি না। | This did not work. We do not know whether the file arrived. Look whether it is there before you send it again. |
 | `booking_find.start.failed_server` | কাজটি হয়নি। আবার চেষ্টা করুন। | This did not work. Please try again. |
 | `booking_find.emergency.safe_failed` | কাজটি হয়নি, তবে আপনি এই পাতা ছেড়ে যেতে পারেন। | This did not work, but you may leave the page. |
 | the plain page (`PlainErrorPage`) | এই পাতাটি এখন দেখানো যাচ্ছে না। একটু পরে আবার চেষ্টা করুন। বিপদের লক্ষণ থাকলে এখনই 999 নম্বরে কল করুন বা কাছের হাসপাতালে যান। | This page cannot be shown right now. Please try again in a moment. Danger signs? Call 999 or go to the nearest hospital now. |
