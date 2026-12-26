@@ -442,3 +442,4 @@ Notes of the review that need no code in 12a:
 - **For WP-12b:** "a doctor is never the doctor of themselves, of the payer or of their own side" is built there, in one place, and for booked times as well.
 - **For WP-13:** a payment that is still at work needs a state of its own, see "The fourth walk and its repairs".
 - **For WP-13:** the database does not freeze the fee, the rules and the refund columns of a booking; only the code leaves them alone. Look at it when real money comes.
+- **For WP-13 and later:** a recording that a patient makes for a booking is a file of that person, and so it counts in the storage of their health records (`vault.max_stored_mb`, 2,048 MB as shipped). Somebody near the limit has less room for papers, and a full vault opens no new upload of a paper. Left as it is at the join (27 Dec 2026); decide again when recordings get longer or many.
