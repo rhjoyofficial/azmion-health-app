@@ -5,7 +5,11 @@ import { act } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vite-plus/test';
 import { page as browser, userEvent } from 'vite-plus/test/browser/context';
 import { playMicrophone } from '@/kit/booking/played-microphone';
-import { PAGE as STEPS, stepsPage } from '@/kit/booking/test-fixtures';
+import {
+    PAGE as STEPS,
+    consentStep,
+    stepsPage,
+} from '@/kit/booking/test-fixtures';
 import { w } from '@/kit/test/lang-words';
 import { playServer } from '@/kit/test/played-server';
 import { openPage, serverPage, startApp } from '@/kit/test/real-app';
@@ -67,24 +71,28 @@ afterEach(() => {
 it('stands on the refusal, on the next button of the recorder, and the safe answer comes first', async () => {
     await browser.viewport(360, 780);
     playMicrophone();
+    let isBroken = false;
+    let steps: object = stepsPage;
     playServer(({ method, path }) => ({
-        page:
-            path === HOME
-                ? serverPage('patient/home', HOME)
-                : path === STEPS
-                  ? serverPage('patient/booking/steps', STEPS, stepsPage)
-                  : path.startsWith(STEPS)
-                    ? serverPage('patient/booking/steps', STEPS, {
-                          ...stepsPage,
-                          errors: { recording: 'It could not be read.' },
-                      })
-                    : serverPage('patient/booking/times', TIMES, {
-                          ...times,
-                          errors:
-                              method === 'GET'
-                                  ? {}
-                                  : { unpaid: 'Too many unpaid bookings.' },
-                      }),
+        ...(isBroken ? { status: 500, body: '<h1>Server Error</h1>' } : {}),
+        page: isBroken
+            ? undefined
+            : path === HOME
+              ? serverPage('patient/home', HOME)
+              : path === STEPS
+                ? serverPage('patient/booking/steps', STEPS, steps)
+                : path.startsWith(STEPS)
+                  ? serverPage('patient/booking/steps', STEPS, {
+                        ...stepsPage,
+                        errors: { recording: 'It could not be read.' },
+                    })
+                  : serverPage('patient/booking/times', TIMES, {
+                        ...times,
+                        errors:
+                            method === 'GET'
+                                ? {}
+                                : { unpaid: 'Too many unpaid bookings.' },
+                    }),
     }));
     await startApp(
         {
@@ -131,4 +139,39 @@ it('stands on the refusal, on the next button of the recorder, and the safe answ
     expect(top(word('leave.stay'))).toBeLessThan(top(word('leave.go')));
     await press(word('leave.go'));
     await expect.poll(() => window.location.pathname).toBe(HOME);
+
+    // A save that failed (WALK-W12A-3, 8): the words of the page have it, not nothing.
+    await openPage(STEPS);
+    isBroken = true;
+    await userEvent.fill(document.querySelector('textarea')!, 'Fever');
+    await press(word('form.save'));
+    await expect.poll(focused).toContain(word('failed.typed_words'));
+    await userEvent.click(browser.getByRole('checkbox'));
+    await press(word('consent.give'));
+    await expect.poll(focused).toContain(word('failed.try_again'));
+    // Whoever goes on writing meanwhile is not taken away from it.
+    await userEvent.fill(document.querySelectorAll('textarea')[1], 'None');
+    await press(word('form.save'));
+    await userEvent.click(document.querySelectorAll('textarea')[1]);
+    await expect
+        .poll(() => document.body.textContent)
+        .toContain(word('failed.typed_words'));
+    isBroken = false;
+    act(() => router.visit(HOME));
+    await press(word('leave.go'));
+    await expect.poll(() => window.location.pathname).toBe(HOME);
+
+    steps = {
+        ...stepsPage,
+        consent: { ...consentStep, state: 'given', giveUrl: null },
+    };
+    await openPage(STEPS);
+    isBroken = true;
+    await press(word('pay.practice_paid'));
+    await expect.poll(focused).toContain(word('failed.payment'));
+    isBroken = false;
+    await press(word('failed.look'));
+    await expect
+        .poll(() => document.body.textContent)
+        .toContain(word('failed.not_paid'));
 });
