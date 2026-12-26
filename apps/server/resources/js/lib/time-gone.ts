@@ -2,6 +2,9 @@
 // sets the clock of the device, and performance.now() stands still on some devices while they sleep. So both are read, and at every
 // look the larger step of the two counts: a page that looks often sees one fault at a time. Too much only means that the server is
 // asked too early.
+//
+// lib/server-clock.ts errs the other way and counts with performance.now() alone: there too much would let a share end too late.
+// Do not make one of the two.
 
 /** Starts to count now. Gives a function that says how many milliseconds have gone since. Call it often: each call is a look. */
 export function countFromNow(): () => number {
