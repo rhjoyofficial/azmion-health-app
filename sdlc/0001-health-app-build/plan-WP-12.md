@@ -209,7 +209,7 @@ Assumption for the numbers: 200 bookings a day at the start.
 | moved to another time, same doctor | yes, it is the same booking |
 | cancelled, no-show, back in line, given to another doctor | no, from that moment |
 
-So a patient who cancels because this doctor should not know is obeyed at once. The rule is asked at every read, also behind a signed link. Operations and finance never read form or note. The matrix lets a shift supervisor and the medical lead read a form with a written reason (`permission-matrix.php` l.357 to 360); this package builds no page for that, WP-19 does. `ConsultAccessResolver` stays unbound here: it answers for the whole record of a person and belongs to WP-16.
+So a patient who cancels because this doctor should not know is obeyed at once. The rule is asked at every read, also behind a signed link. **Corrected 26 Dec (security review):** the doctor must also be `approved` at that moment, the same rule as for shared papers (plan-WP-18 decision 42): suspended, left or erased reads nothing on the next request, and "My patients" opens with one sentence and no rows. A registration that has ended closes nothing here: that doctor sells no time any more, but reads what was theirs inside the days above. One place: `Doctors\Support\ApprovedDoctor`. Operations and finance never read form or note. The matrix lets a shift supervisor and the medical lead read a form with a written reason (`permission-matrix.php` l.357 to 360); this package builds no page for that, WP-19 does. `ConsultAccessResolver` stays unbound here: it answers for the whole record of a person and belongs to WP-16.
 
 ### Danger check
 
@@ -692,7 +692,7 @@ CR-12-01 one runner for the queue, 5 seconds. CR-12-02 a move keeps the booking;
   - **When you know who was there**, the second half of decision 41 comes alive. An assigned instant patient counts from `assigned_at`: the doctor is not there after `noshow.doctor_grace_minutes` = seat `away`, patient back to the first place, one offer round more to wait; the patient is not there after `noshow.patient_grace_minutes` while the doctor was = `no_show_patient`, the seat is free. The doctor is always judged first. Until you bind it, people decide.
   - Close the consult: the doctor's reading window counts from there (decision 6). Answer `ServesConsult` for 12c.
 - **WP-17.** Owns the question who may buy a `follow_up` or `report_followup` and at what price (decision 19). It calls `BookConsult` with that kind and the parent consult as proof; one free report follow-up per consult is yours to check.
-- **WP-18.** Add `voice_notes.file_id` to `FilesPointedAt`. We call `ShareItemsWithDoctor`.
+- **WP-18.** `Doctors\Support\ApprovedDoctor` is the one rule "approved now": `Vault\Support\ApprovedDoctor` gives way to it at the join. Add `voice_notes.file_id` to `FilesPointedAt`. We call `ShareItemsWithDoctor`.
 - **WP-19.** The two console pages are plain on purpose. 12c is built beside your form DC-28. `CannotCome` is the one rule for "the doctor cannot come"; ask it, never `release_to`. A pass takes its slot through `SlotDesk` and moves the booking in the order of decision 28.
 - **WP-21, WP-24, WP-26, WP-29, WP-33.** Danger readers; the `Assist` door; the journey of step 4; the API of spec/05.
 

@@ -14,7 +14,7 @@ use App\Models\User;
 use App\Modules\Booking\Enums\BookingStatus;
 use App\Modules\Booking\Http\Support\DoctorBookingRows;
 use App\Modules\Booking\Models\Booking;
-use App\Modules\Doctors\Support\DoctorRows;
+use App\Modules\Doctors\Support\ApprovedDoctor;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
@@ -28,18 +28,18 @@ final class ListDoctorBookings
     ) {}
 
     /**
-     * @return array{day: string, bookings: Paginated<array<string, mixed>>} ConsoleBookingsPage
+     * @return array{day: string, isApproved: bool, bookings: Paginated<array<string, mixed>>} ConsoleBookingsPage
      *
      * @throws InvalidListQuery 422
      */
     public function handle(User $doctor, Request $request): array
     {
         $day = $this->day($request->query('day'));
-        $bookings = Booking::query()->whereIn('doctor_id', DoctorRows::ownIds($doctor))
+        $bookings = Booking::query()->whereIn('doctor_id', ApprovedDoctor::ids($doctor))
             ->where('scheduled_start', '>=', DhakaTime::dayStart($day))->where('scheduled_start', '<', DhakaTime::dayEnd($day));
         $page = ListQuery::from($request)->defaultSort('scheduled_start')->cursor($this->readable($bookings));
 
-        return ['day' => $day, 'bookings' => new Paginated($this->rows->of($page->data), $page->meta, $page->links)];
+        return ['day' => $day, 'isApproved' => ApprovedDoctor::idOf($doctor) !== null, 'bookings' => new Paginated($this->rows->of($page->data), $page->meta, $page->links)];
     }
 
     /**

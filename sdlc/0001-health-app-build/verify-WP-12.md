@@ -29,6 +29,8 @@
 - A package that adds a row to `person-data-map.php` runs `OwnAccountMoveTest` and `tests/Architecture` too. A column of words is passed over only beside a `person_id` of the same table that is asked; before that repair `bookings.cancel_reason` stopped every young person from taking over their own record.
 - `sample:reset`: a consent to a consult (`consent_records` with a `consult_id`) of a sample PERSON may be deleted while `dorodi.sample_reset` is on (migration 2026_12_24_012030, function `consent_records_guard`, used by this one trigger only). No UPDATE, no TRUNCATE, no consent without a consult, no consent of a real person, also not to a sample doctor. `ConsentSampleDoorTest`.
 
+- Two classes say "an approved doctor": `Vault/Support/ApprovedDoctor` (`wp/18a-join`) and `Doctors/Support/ApprovedDoctor` (here, with `ids()` for lists, and an erased row is nobody). At the join the vault uses the one of Doctors and its own goes.
+
 ## The threat model, and what proves each line of 12a
 
 | # | Proven by |
@@ -64,3 +66,4 @@
 | PHP keeps the first 15 characters of every argument in an exception (`zend.exception_ignore_args` was Off) | A whole PIN, a phone number, the beginning of a reason in `failed_jobs` and in Horizon | Two walls, each tested alone: the stored text has no arguments whatever PHP kept, and `bootstrap/app.php` tells PHP to keep none (request, artisan, worker; `infra/local/php/php.ini` says it too) |
 | PostgreSQL writes a log of its own, past the app: "DETAIL: Failing row contains (...)" | The same row in plain words in the log of the database server | `log_error_verbosity=terse` and no bound values, in the command of `infra/local/compose.yaml`. Proven by the coordinator on 25 Dec, 11:22, with a probe word: by default the row stands in the server's log, with terse only the rule and the statement with $1. The health page asks the server for the three settings (`DatabaseLogCheck`), because the database of the real website is another machine. `DatabaseLogCheckTest` "the server of this machine" stays red until the container is made anew |
 | Security review 26 Dec, MEDIUM: hold, cancel after nine minutes, hold again. Only what ran out was counted | One login keeps a time off sale for a whole day | What the patient's side gave up unpaid counts too, for the login that held it. `GivenUpTimesTest`, `Wp12BookingRaceTest` |
+| Security review 26 Dec, MEDIUM: a suspended doctor still read the form and the recording | Health words of patients open to somebody we have just stopped | `doctors.status` is asked at every read: list, booking, form, recording, web and app, also behind a link made before. `ApprovedDoctorTest`, `DoctorBookingsTest`, `IntakeApiTest` |

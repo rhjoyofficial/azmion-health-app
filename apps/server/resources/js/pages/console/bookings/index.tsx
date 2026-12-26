@@ -1,8 +1,9 @@
 // The doctor's own bookings of one day, soonest first (plan-WP-12 decision 6). No frame of it is drawn,
 // so it is built from the kit. A card says whom the doctor will see, when, and whether something was
-// written or said; what it was stands only on the page of that patient.
+// written or said; what it was stands only on the page of that patient. A doctor who is not approved now
+// reads why the page is empty.
 import { Head, Link, router } from '@inertiajs/react';
-import { CalendarDays, FileText, Mic } from 'lucide-react';
+import { CalendarDays, FileText, Lock, Mic } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
@@ -24,10 +25,31 @@ import { useVisitWords } from './parts';
 const LIST = '/console/bookings';
 const ALLOWED = { filters: [], sorts: [] } as const;
 
-export default function ConsoleBookings({
-    day,
-    bookings,
-}: ConsoleBookingsPage) {
+export default function ConsoleBookings(props: ConsoleBookingsPage) {
+    const { t } = useI18n();
+
+    return (
+        <AuthWorkArea
+            surface="console"
+            title={t('booking_office.own.title')}
+            activeKey="bookings"
+        >
+            <Head title={t('booking_office.own.title')} />
+            {props.isApproved ? (
+                <DayOfPatients {...props} />
+            ) : (
+                <StateBlock
+                    kind="empty"
+                    icon={Lock}
+                    title={t('booking_office.own.closed.title')}
+                    message={t('booking_office.own.closed.message')}
+                />
+            )}
+        </AuthWorkArea>
+    );
+}
+
+function DayOfPatients({ day, bookings }: ConsoleBookingsPage) {
     const { t } = useI18n();
     const format = useFormat();
     const [today] = useState(() => dhakaDay(new Date().toISOString()));
@@ -40,82 +62,72 @@ export default function ConsoleBookings({
         );
 
     return (
-        <AuthWorkArea
-            surface="console"
-            title={t('booking_office.own.title')}
-            activeKey="bookings"
-        >
-            <Head title={t('booking_office.own.title')} />
-            <div className="mx-auto flex w-full max-w-[900px] flex-col gap-6">
-                <div className="flex flex-wrap items-end gap-3">
-                    <FormField
-                        label={t('booking_office.filter.day')}
-                        className="min-w-0 basis-48 max-sm:w-full max-sm:basis-full"
-                    >
-                        {(control) => (
-                            <DateInput
-                                {...control}
-                                key={day}
-                                defaultValue={day}
-                                today={today}
-                                onValueChange={({ value }) => {
-                                    if (value !== null && value !== day) {
-                                        go(value);
-                                    }
-                                }}
-                            />
-                        )}
-                    </FormField>
-                    <div className="flex flex-wrap gap-2">
-                        <Button
-                            variant="secondary"
-                            onClick={() => go(addDays(day, -1))}
-                        >
-                            {t('booking_office.filter.previous')}
-                        </Button>
-                        <Button
-                            variant="secondary"
-                            onClick={() => go(addDays(day, 1))}
-                        >
-                            {t('booking_office.filter.next')}
-                        </Button>
-                    </div>
-                </div>
-                <section className="flex flex-col gap-3">
-                    <h2
-                        aria-live="polite"
-                        className="text-h2 text-text-primary"
-                    >
-                        {t('booking_office.own.day', {
-                            day: format.date(`${day}T00:00:00+06:00`),
-                        })}
-                    </h2>
-                    {list.rows.length === 0 ? (
-                        <StateBlock
-                            kind="empty"
-                            icon={CalendarDays}
-                            title={t('booking_office.own.empty.title')}
-                            message={t('booking_office.own.empty.message')}
+        <div className="mx-auto flex w-full max-w-[900px] flex-col gap-6">
+            <div className="flex flex-wrap items-end gap-3">
+                <FormField
+                    label={t('booking_office.filter.day')}
+                    className="min-w-0 basis-48 max-sm:w-full max-sm:basis-full"
+                >
+                    {(control) => (
+                        <DateInput
+                            {...control}
+                            key={day}
+                            defaultValue={day}
+                            today={today}
+                            onValueChange={({ value }) => {
+                                if (value !== null && value !== day) {
+                                    go(value);
+                                }
+                            }}
                         />
-                    ) : (
-                        <ul className="flex flex-col gap-3">
-                            {list.rows.map((row) => (
-                                <li key={row.url}>
-                                    <VisitCard row={row} />
-                                </li>
-                            ))}
-                        </ul>
                     )}
-                    {list.hasMore ? (
-                        <LoadMore
-                            onClick={list.loadMore}
-                            loading={list.loadingMore}
-                            failed={list.moreFailed}
-                        />
-                    ) : null}
-                </section>
+                </FormField>
+                <div className="flex flex-wrap gap-2">
+                    <Button
+                        variant="secondary"
+                        onClick={() => go(addDays(day, -1))}
+                    >
+                        {t('booking_office.filter.previous')}
+                    </Button>
+                    <Button
+                        variant="secondary"
+                        onClick={() => go(addDays(day, 1))}
+                    >
+                        {t('booking_office.filter.next')}
+                    </Button>
+                </div>
             </div>
-        </AuthWorkArea>
+            <section className="flex flex-col gap-3">
+                <h2 aria-live="polite" className="text-h2 text-text-primary">
+                    {t('booking_office.own.day', {
+                        day: format.date(`${day}T00:00:00+06:00`),
+                    })}
+                </h2>
+                {list.rows.length === 0 ? (
+                    <StateBlock
+                        kind="empty"
+                        icon={CalendarDays}
+                        title={t('booking_office.own.empty.title')}
+                        message={t('booking_office.own.empty.message')}
+                    />
+                ) : (
+                    <ul className="flex flex-col gap-3">
+                        {list.rows.map((row) => (
+                            <li key={row.url}>
+                                <VisitCard row={row} />
+                            </li>
+                        ))}
+                    </ul>
+                )}
+                {list.hasMore ? (
+                    <LoadMore
+                        onClick={list.loadMore}
+                        loading={list.loadingMore}
+                        failed={list.moreFailed}
+                    />
+                ) : null}
+            </section>
+        </div>
     );
 }
 

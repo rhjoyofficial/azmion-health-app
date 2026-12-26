@@ -10,7 +10,7 @@ use App\Modules\Accounts\Support\Scope;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Support\BookingAccess;
 use App\Modules\Booking\Support\BookingPermissions;
-use App\Modules\Doctors\Support\DoctorRows;
+use App\Modules\Doctors\Support\ApprovedDoctor;
 use App\Modules\Foundation\Support\PermissionSet;
 use Illuminate\Auth\Access\Response;
 
@@ -40,12 +40,12 @@ final class BookingPolicy extends BasePolicy
         return $user->can(BookingPermissions::CHANGE) && $this->side($user, $booking) ? Response::allow() : $this->notFound();
     }
 
-    /** The doctor of the booking, in the states of decision 6, asked again at every read. */
+    /** The doctor of the booking while approved, in the states of decision 6. Both are asked again at every read. */
     public function readAsDoctor(User $user, Booking $booking): Response
     {
-        $doctorId = DoctorRows::ownIds($user)->value('id');
+        $doctorId = ApprovedDoctor::idOf($user);
 
-        return $user->can(BookingPermissions::INTAKE_READ) && is_string($doctorId) && $this->access->doctorMayRead($doctorId, $booking) ? Response::allow() : $this->notFound();
+        return $user->can(BookingPermissions::INTAKE_READ) && $doctorId !== null && $this->access->doctorMayRead($doctorId, $booking) ? Response::allow() : $this->notFound();
     }
 
     /** The office list and one booking of it. */

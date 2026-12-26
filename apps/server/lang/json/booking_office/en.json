@@ -97,6 +97,8 @@
     "booking_office.own.day": "Bookings on {day}",
     "booking_office.own.empty.title": "No patients on this day",
     "booking_office.own.empty.message": "When somebody books and pays, they appear here.",
+    "booking_office.own.closed.title": "Your patients are not shown now",
+    "booking_office.own.closed.message": "Your doctor account is not approved at the moment, so no booking, form or recording opens here. If you think this is a mistake, call our office.",
     "booking_office.own.one": "One patient",
     "booking_office.own.back": "Back to the day",
     "booking_office.own.from_to": "{from} to {to}",

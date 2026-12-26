@@ -34,7 +34,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * - a consult the person hid from a viewer (plan-WP-08 decision 18) does not exist for them: not in a list, and its page, form,
  *   recording and every write are the 404 of an unknown id, also for the caregiver who booked it;
  * - a reader sees only what was confirmed at least once, never a time that was held and not paid;
- * - the doctor of the booking, only in the states of doctorMayRead(), asked again at every read, also behind a signed link.
+ * - the doctor of the booking, only while approved (Doctors\Support\ApprovedDoctor, asked by BookingPolicy::readAsDoctor() and the
+ *   list) and only in the states of doctorMayRead(), asked again at every read, also behind a signed link.
  */
 final class BookingAccess
 {
