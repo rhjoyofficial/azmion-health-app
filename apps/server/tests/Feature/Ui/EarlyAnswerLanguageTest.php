@@ -7,6 +7,7 @@ use App\Core\Settings\SettingsService;
 use App\Http\Middleware\SetLocale;
 use App\Models\User;
 use App\Modules\Accounts\Support\InviteLimit;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
@@ -16,8 +17,10 @@ use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /*
  * Every answer has the language of its request, also one that is written before the page is reached: a used-up limit, a sign-in that
@@ -219,8 +222,11 @@ it('says a used-up limit in the language of the cookie when the database is away
     if ($cookie !== null) {
         $this->withCredentials()->withUnencryptedCookie('locale', $cookie);
     }
-    earlyLimitsOnce();
-    $this->post('/app/_early/doctor_registration')->assertOk();
+    // A limit whose number is known already: ours read it from the settings, which stay in the cache for five minutes.
+    RateLimiter::for('early_known', fn (Request $request): Limit => Limit::perMinute(1)->by((string) $request->ip())
+        ->response(fn (Request $asked, array $headers): Response => RateLimits::tooMany($asked, $headers)));
+    Route::middleware(['web', 'throttle:early_known'])->post('/app/_early-known', fn () => 'ok')->defaults('surface', 'patient');
+    $this->post('/app/_early-known')->assertOk();
     config([
         'database.connections.gone' => [...config('database.connections.pgsql'), 'url' => null, 'host' => '127.0.0.1', 'port' => 1],
         'database.default' => 'gone',
@@ -229,7 +235,7 @@ it('says a used-up limit in the language of the cookie when the database is away
 
     // Signed in as a browser is: only the database knows who that is.
     $this->withSession([Auth::guard('web')->getName() => '0198c0de-0000-7000-8000-000000000001'])
-        ->post('/app/_early/doctor_registration')->assertStatus(429)->assertJsonPath('title', earlyWords($locale));
+        ->post('/app/_early-known')->assertStatus(429)->assertJsonPath('title', earlyWords($locale));
 })->with(['cookie en' => ['en', 'en'], 'nothing chosen' => [null, 'bn']]);
 
 it('knows the language on every web route before anything there can refuse', function (): void {
