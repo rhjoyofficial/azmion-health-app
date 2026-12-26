@@ -45,8 +45,8 @@ export function PageFrame({
                 >
                     {t('vault_pages.viewer.page', { page, total })}
                 </p>
-                {/* One group: on a narrow phone the four go to the next line together. */}
-                <div className="flex shrink-0 gap-1">
+                {/* One group: on a narrow phone the four go to the next line together; with very large text they take two. */}
+                <div className="flex min-w-0 flex-wrap gap-1">
                     <IconButton
                         icon={ZoomOut}
                         label={t('vault_pages.viewer.smaller')}
