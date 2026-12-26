@@ -1,11 +1,11 @@
-// One write of a video page (plan-WP-23, 23a), for doctors and staff. A second press while one is on its way does nothing. The
-// page stays as it is (`preserveState`), so a film that is being sent goes on, and typed text stays also when somebody else
+// One write of a video page (plan-WP-23, 23a), for doctors and staff. A second press of the same button while it waits or is on its way
+// does nothing; the press of another form waits for its turn (write-line.tsx). The page stays as it is (`preserveState`), so a film that is being sent goes on, and typed text stays also when somebody else
 // changed the video meanwhile: the fields stand on `useVersionedForm`, everything else starts again in `onStale`.
 //
 // A write with an Idempotency-Key happens once, also when its answer got lost: the same content goes with the same key until the
 // answer is known.
 import type { HttpExceptionResponse, Page } from '@inertiajs/core';
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import { problemOf, problemText } from '@/kit/auth/code-step';
 import { sendAction } from '@/kit/auth/step-up-dialog';
@@ -14,14 +14,20 @@ import { toast } from '@/kit/feedback/toast';
 import { errorWords } from '@/kit/forms/other-errors';
 import { useI18n } from '@/kit/i18n/i18n';
 import { useNextPage } from '@/lib/next-page';
+import { useLine } from './write-line';
 
 /** `withKey`: the route asks for an Idempotency-Key. `doneAt`: the page that shows the result when an earlier press did it. */
 type Keyed =
     | { withKey: true; doneAt: string }
     | { withKey?: undefined; doneAt?: undefined };
 
-export type VideoWrite = PendingAction &
+/** `held`: the form holds it back and says why. `gone`: what was pressed is not there any more. */
+type NoData = 'held' | 'gone';
+
+export type VideoWrite = Omit<PendingAction, 'data'> &
     Keyed & {
+        /** A function is asked when the turn of this write has come: the version, and what was typed, are those of that moment. */
+        data?: PendingAction['data'] | (() => PendingAction['data'] | NoData);
         /** Which button it is, for its spinner. */
         name?: string;
         /** Said when the server took it; a function reads it from the page that came. */
@@ -35,13 +41,17 @@ type Heard = {
     onRefused?: (errors: Record<string, string>) => void;
     /** The video was changed meanwhile, and the page has the fresh one now. */
     onStale?: () => void;
-    /** After every answer, and after none. */
+    /** After every answer, and after none. Not when it was never sent. */
     onEnd?: () => void;
 };
 
 export function useVideoSend() {
     const { t } = useI18n();
+    const line = useLine();
+    const { url } = usePage();
+    /** It waits for its turn, or it is on its way. */
     const isRunning = useRef(false);
+    const isGone = useRef(false);
     /** The key of a write whose answer nobody knows yet. */
     const open = useRef<{ content: string; key: string } | null>(null);
     const [busy, setBusy] = useState<string | null>(null);
@@ -64,6 +74,14 @@ export function useVideoSend() {
         }
     }, [busy]);
 
+    useEffect(() => {
+        isGone.current = false;
+
+        return () => {
+            isGone.current = true;
+        };
+    }, []);
+
     const keyOf = ({ method, url, data }: PendingAction): string => {
         const content = JSON.stringify([method, url, data]);
 
@@ -74,26 +92,79 @@ export function useVideoSend() {
         return open.current.key;
     };
 
-    const send = (
-        {
-            withKey,
-            doneAt,
-            name = 'send',
-            said,
-            lost = t('videos_common.form.no_answer'),
-            ...action
-        }: VideoWrite,
-        { onDone, onRefused, onStale, onEnd }: Heard = {},
-    ) => {
+    const free = () => {
+        isRunning.current = false;
+        setBusy(null);
+    };
+    /** There is no form any more that could say it. */
+    const sayGone = () => toast.error(t('videos_common.form.not_sent_gone'));
+
+    const send = (write: VideoWrite, heard: Heard = {}) => {
         if (isRunning.current) {
             return;
         }
 
-        let known: 'done' | 'other' | null = null;
         isRunning.current = true;
         pressed.current = document.activeElement;
-        setBusy(name);
+        setBusy(write.name ?? 'send');
         setErrors({});
+        line.add({
+            isKnown: () => open.current !== null,
+            start: (end) => {
+                const { data } = write;
+                const now = isGone.current
+                    ? 'gone'
+                    : typeof data === 'function'
+                      ? data()
+                      : data;
+
+                if (now === 'gone' || now === 'held') {
+                    free();
+
+                    if (now === 'gone') {
+                        sayGone();
+                    }
+                    end(false);
+
+                    return;
+                }
+
+                sendNow({ ...write, data: now }, heard, end);
+            },
+            drop: (why) => {
+                free();
+
+                if (why === 'gone' || isGone.current) {
+                    sayGone();
+
+                    return;
+                }
+
+                setErrors({
+                    form: {
+                        before: t('videos_common.form.not_sent_after'),
+                        lost: t('videos_common.form.no_answer'),
+                        server: t('videos_common.form.server_failed'),
+                    }[why],
+                });
+            },
+        });
+    };
+
+    const sendNow = (
+        {
+            withKey,
+            doneAt,
+            name: _name,
+            said,
+            lost = t('videos_common.form.no_answer'),
+            ...action
+        }: Omit<VideoWrite, 'data'> & Pick<PendingAction, 'data'>,
+        { onDone, onRefused, onStale, onEnd }: Heard,
+        end: (isDone: boolean) => void,
+    ) => {
+        let known: 'done' | 'other' | null = null;
+        let isDone = false;
 
         const say = (page: Page) => {
             if (said !== undefined) {
@@ -110,19 +181,24 @@ export function useVideoSend() {
             setErrors(found);
             onRefused?.(found);
         };
+        const loseIt = () => {
+            line.beUnsure(url);
+            refuse({ form: lost });
+        };
         /** Nobody knows whether it went through. The error page of the server would take the place of what was typed. */
         const failed = ({ status }: HttpExceptionResponse) => {
             if (status < 500) {
                 return undefined;
             }
+            line.beUnsure(url);
             refuse({ form: t('videos_common.form.server_failed') });
 
             return false;
         };
         const finish = () => {
-            isRunning.current = false;
-            setBusy(null);
+            free();
             onEnd?.();
+            end(isDone);
         };
 
         sendAction(
@@ -134,6 +210,7 @@ export function useVideoSend() {
                     : {}),
                 onSuccess: (page) => {
                     open.current = null;
+                    line.beSure();
                     const problem = problemOf(page);
 
                     if (problem !== null) {
@@ -142,6 +219,7 @@ export function useVideoSend() {
                         return;
                     }
 
+                    isDone = true;
                     say(page);
                     onDone?.(page);
                 },
@@ -152,10 +230,11 @@ export function useVideoSend() {
                     }
 
                     open.current = null;
+                    line.beSure();
                     refuse(errorWords(found));
                 },
                 onNetworkError: () => {
-                    refuse({ form: lost });
+                    loseIt();
 
                     return false;
                 },
@@ -168,11 +247,12 @@ export function useVideoSend() {
                         case 'other':
                             known = 'other';
                             open.current = null;
+                            // The page is loaded again at once, below.
                             refuse({ form: lost });
 
                             return false;
                         case 'running':
-                            refuse({ form: lost });
+                            loseIt();
 
                             return false;
                         case null:
@@ -187,10 +267,12 @@ export function useVideoSend() {
                             toNextPage({
                                 onSuccess: (page) => {
                                     open.current = null;
+                                    isDone = true;
+                                    line.beSure();
                                     say(page);
                                 },
                                 onNetworkError: () => {
-                                    refuse({ form: lost });
+                                    loseIt();
 
                                     return false;
                                 },
@@ -205,7 +287,7 @@ export function useVideoSend() {
                     finish();
 
                     if (known === 'other') {
-                        router.reload();
+                        line.refresh();
                     }
                 },
             }),

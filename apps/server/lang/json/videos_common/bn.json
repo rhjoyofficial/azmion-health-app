@@ -89,6 +89,8 @@
     "videos_common.form.no_answer": "কোনো উত্তর আসেনি। ইন্টারনেট দেখে আবার চাপুন।",
     "videos_common.form.no_answer_new": "কোনো উত্তর আসেনি। ইন্টারনেট দেখে, কিছু না বদলে আবার চাপুন: ভিডিওটি একবারই তৈরি হবে।",
     "videos_common.form.server_failed": "সার্ভারে সমস্যা হয়েছে। কাজটি হয়েছে কি না, জানা যায়নি। যা লিখেছেন, এখানেই আছে। একটু পরে আবার চাপুন।",
+    "videos_common.form.not_sent_after": "এটি পাঠানো হয়নি। এর আগে যা চেপেছিলেন তার কী হলো, আগে দেখুন। তারপর আবার চাপুন।",
+    "videos_common.form.not_sent_gone": "শেষে যা চেপেছিলেন তা পাঠানো হয়নি, কারণ ততক্ষণে ভিডিওটির অবস্থা বদলে গেছে।",
     "videos_common.form.text": "শিরোনাম ও লেখা",
     "videos_common.form.title": "শিরোনাম",
     "videos_common.form.title_hint": "{min} থেকে {max} অক্ষর। ভিডিওটি কী নিয়ে, তা লিখুন।",

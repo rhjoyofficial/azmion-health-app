@@ -23,6 +23,7 @@ import type {
 } from '@/types/console-videos';
 import { VideoCard } from './video-parts';
 import { useVideoSend } from './video-send';
+import { useNow } from './write-line';
 
 const TITLE = { min: 3, max: 120 };
 const DESCRIPTION_MAX = 2000;
@@ -296,11 +297,14 @@ export function NewVideoSheet({
 /** The words of a video that is there: a form, or only to read. */
 export function VideoTextCard({
     form,
+    stored,
     topics,
     saveUrl,
     reopens = false,
 }: {
     form: VersionedForm<VideoText>;
+    /** As the server has it: what is only read shows no typing that was never saved. */
+    stored: VideoText;
     topics: VideoTopicChoice[];
     /** Null: only to read. */
     saveUrl: string | null;
@@ -310,10 +314,11 @@ export function VideoTextCard({
     const { t } = useI18n();
     const { send, busy, errors, setErrors } = useVideoSend();
     const problems = useProblems();
+    const now = useNow({ form, saveUrl });
     const text = form.typed;
 
     if (saveUrl === null) {
-        return <VideoTextShown text={text} topics={topics} />;
+        return <VideoTextShown text={stored} topics={topics} />;
     }
 
     return (
@@ -336,27 +341,45 @@ export function VideoTextCard({
                         return;
                     }
 
+                    let sent = text;
                     send(
                         {
                             method: 'patch',
                             url: saveUrl,
-                            data: { ...payload(text), version: form.version },
+                            data: () => {
+                                const { form: fresh, saveUrl: mayStill } =
+                                    now();
+
+                                if (mayStill === null) {
+                                    return 'gone';
+                                }
+
+                                if (fresh.outdated) {
+                                    return 'held';
+                                }
+                                sent = fresh.typed;
+
+                                return {
+                                    ...payload(sent),
+                                    version: fresh.version,
+                                };
+                            },
                             said: t('videos_common.form.saved'),
                         },
                         {
                             onDone: ({ props }) => {
-                                const stored = props as {
+                                const page = props as {
                                     version?: string;
                                     text?: VideoText | null;
                                 };
 
-                                if (stored.version && stored.text) {
+                                if (page.version && page.text) {
                                     form.saved(
                                         {
-                                            version: stored.version,
-                                            values: stored.text,
+                                            version: page.version,
+                                            values: page.text,
                                         },
-                                        text,
+                                        sent,
                                     );
                                 }
                             },

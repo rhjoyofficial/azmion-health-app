@@ -22,6 +22,7 @@ import {
 import { usePromiseTicks } from '@/kit/media/video-promises';
 import { useVideoSend } from '@/kit/media/video-send';
 import { VideoTextCard, useVideoText } from '@/kit/media/video-text-form';
+import { WriteLine, useNow } from '@/kit/media/write-line';
 import type { LibraryVideoPageProps } from '@/types/admin-videos';
 import type { VideoText } from '@/types/console-videos';
 import {
@@ -57,51 +58,55 @@ export default function ShowVideo(page: LibraryVideoPageProps) {
                 )
             }
         >
-            <StaleVideo />
-            <Standing page={page} />
-            <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
-                <div className="flex min-w-0 flex-col gap-6">
-                    <Film page={page} />
-                    {text === null ? null : <Text page={page} text={text} />}
-                    <VideoFilesCard
-                        coverUrl={actions.cover}
-                        captionsUrl={actions.captions}
-                        version={version}
-                        hasCaptions={
-                            preview === null
-                                ? null
-                                : preview.captionsUrl !== null
-                        }
-                    />
+            <WriteLine>
+                <StaleVideo />
+                <Standing page={page} />
+                <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+                    <div className="flex min-w-0 flex-col gap-6">
+                        <Film page={page} />
+                        {text === null ? null : (
+                            <Text page={page} text={text} />
+                        )}
+                        <VideoFilesCard
+                            coverUrl={actions.cover}
+                            captionsUrl={actions.captions}
+                            version={version}
+                            hasCaptions={
+                                preview === null
+                                    ? null
+                                    : preview.captionsUrl !== null
+                            }
+                        />
+                    </div>
+                    <div className="flex min-w-0 flex-col gap-6">
+                        {preview === null || text === null ? (
+                            text === null ||
+                            isGone ||
+                            film.state !== 'there' ? null : (
+                                <VideoCard
+                                    title={t('videos_common.form.preview')}
+                                    description={t('admin_videos.no_preview')}
+                                />
+                            )
+                        ) : (
+                            <VideoCard title={t('videos_common.form.preview')}>
+                                <VideoPreviewPlayer
+                                    preview={preview}
+                                    title={text.title}
+                                    seconds={film.seconds ?? 0}
+                                    language={text.language}
+                                    backHref={actions.back}
+                                />
+                            </VideoCard>
+                        )}
+                        {page.rounds === null || text === null ? null : (
+                            <VideoCard title={t('admin_videos.rounds')}>
+                                <Rounds rounds={page.rounds} />
+                            </VideoCard>
+                        )}
+                    </div>
                 </div>
-                <div className="flex min-w-0 flex-col gap-6">
-                    {preview === null || text === null ? (
-                        text === null ||
-                        isGone ||
-                        film.state !== 'there' ? null : (
-                            <VideoCard
-                                title={t('videos_common.form.preview')}
-                                description={t('admin_videos.no_preview')}
-                            />
-                        )
-                    ) : (
-                        <VideoCard title={t('videos_common.form.preview')}>
-                            <VideoPreviewPlayer
-                                preview={preview}
-                                title={text.title}
-                                seconds={film.seconds ?? 0}
-                                language={text.language}
-                                backHref={actions.back}
-                            />
-                        </VideoCard>
-                    )}
-                    {page.rounds === null || text === null ? null : (
-                        <VideoCard title={t('admin_videos.rounds')}>
-                            <Rounds rounds={page.rounds} />
-                        </VideoCard>
-                    )}
-                </div>
-            </div>
+            </WriteLine>
         </AdminPage>
     );
 }
@@ -116,6 +121,7 @@ function Text({
     return (
         <VideoTextCard
             form={useVideoText(page.version, text)}
+            stored={text}
             topics={page.topics}
             saveUrl={page.actions.save}
         />
@@ -350,6 +356,15 @@ function Deeds({ page }: { page: LibraryVideoPageProps }) {
     const saidAfterMark = useSaidAfterMark();
     const isDoctors = page.publisher.kind === 'doctor';
     const { send, busy, errors, setErrors } = useVideoSend();
+    const now = useNow(page);
+    /** The data of a press whose turn has come, unless its button is gone by then. */
+    const still =
+        (
+            deed: 'tryAgain' | 'publishAgain' | 'unpublish' | 'markPersonShown',
+            data: (version: string) => Record<string, unknown> = () => ({}),
+        ) =>
+        () =>
+            now().actions[deed] === null ? 'gone' : data(now().version);
     const [asking, setAsking] = useState<'unpublish' | 'mark' | null>(null);
     const close = () => {
         setAsking(null);
@@ -392,6 +407,7 @@ function Deeds({ page }: { page: LibraryVideoPageProps }) {
                                 name: 'try_again',
                                 method: 'post',
                                 url: actions.tryAgain!,
+                                data: still('tryAgain'),
                                 said: t('videos_common.tried_again_done'),
                             })
                         }
@@ -421,6 +437,7 @@ function Deeds({ page }: { page: LibraryVideoPageProps }) {
                                 name: 'publish_again',
                                 method: 'post',
                                 url: actions.publishAgain!,
+                                data: still('publishAgain'),
                                 said: t('admin_videos.published_again'),
                             })
                         }
@@ -475,7 +492,10 @@ function Deeds({ page }: { page: LibraryVideoPageProps }) {
                             {
                                 method: 'post',
                                 url: actions.unpublish!,
-                                data: { reason, person_shown: isPersonShown },
+                                data: still('unpublish', () => ({
+                                    reason,
+                                    person_shown: isPersonShown,
+                                })),
                                 said: isPersonShown
                                     ? saidAfterMark
                                     : t('admin_videos.unpublished'),
@@ -500,7 +520,10 @@ function Deeds({ page }: { page: LibraryVideoPageProps }) {
                             {
                                 method: 'post',
                                 url: actions.markPersonShown!,
-                                data: { reason, version },
+                                data: still('markPersonShown', (version) => ({
+                                    reason,
+                                    version,
+                                })),
                                 said: saidAfterMark,
                             },
                             { onDone: close, onStale: close },

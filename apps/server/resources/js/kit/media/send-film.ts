@@ -53,6 +53,8 @@ export type SendFilmOptions = {
     signal: AbortSignal;
     onStep: (step: FilmStep) => void;
     onThere: (there: FilmThere) => void;
+    /** "It is whole" goes between two writes of the page. Each try takes a turn: a line that is down for hours holds nobody up. */
+    inTurn?: <T>(work: () => Promise<T>) => Promise<T>;
 };
 
 const ANSWER_MS = 60_000;
@@ -318,8 +320,9 @@ async function complete(
     file: File,
     options: SendFilmOptions,
 ): Promise<'whole' | 'missing'> {
+    const { inTurn = (work) => work() } = options;
     const result = await patiently(options, file.size, () =>
-        call<null>(options.urls.complete, 'POST', options.signal),
+        inTurn(() => call<null>(options.urls.complete, 'POST', options.signal)),
     );
 
     if (result.ok) {

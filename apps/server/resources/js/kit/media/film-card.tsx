@@ -2,7 +2,6 @@
 // failed, take another one. The upload itself is film-upload.tsx.
 //
 // The page does not ask by itself how far the work is: "Look again" does. So nobody stays signed in because a page was left open.
-import { router } from '@inertiajs/react';
 import { RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
@@ -20,6 +19,7 @@ import type { FilmUploadProps } from './film-upload';
 import { clockText } from './media-text';
 import { Asking } from './video-asking';
 import { VideoCard } from './video-parts';
+import { useLine } from './write-line';
 
 export function FilmCard({
     film,
@@ -52,6 +52,7 @@ export function FilmCard({
     children?: ReactNode;
 }) {
     const { t } = useI18n();
+    const line = useLine();
     // Another film is another field: it stops what is on its way and forgets how much was there.
     const [round, setRound] = useState(0);
     const [seen, setSeen] = useState(film.state);
@@ -91,14 +92,15 @@ export function FilmCard({
                         film={film}
                         promises={promises}
                         onSending={onSending}
+                        inTurn={(work) => line.inTurn(work)}
                         onPromisesNeeded={() => {
                             setKnown(true);
                             onPromisesNeeded?.();
-                            router.reload();
+                            line.refresh();
                         }}
                         onWhole={() => {
                             onNextFilm?.();
-                            router.reload();
+                            line.refresh();
                         }}
                     />
                 </>
@@ -109,7 +111,7 @@ export function FilmCard({
                         <Button
                             variant="secondary"
                             icon={RefreshCw}
-                            onClick={() => router.reload()}
+                            onClick={() => line.refresh()}
                         >
                             {t('videos_common.form.look_again')}
                         </Button>

@@ -15,7 +15,12 @@ import type {
     FilmUploadUrls,
 } from '@/types/console-videos';
 import { FilmStopped, filmExtension, sendFilm } from './send-film';
-import type { FilmPromises, FilmStep, FilmThere } from './send-film';
+import type {
+    FilmPromises,
+    FilmStep,
+    FilmThere,
+    SendFilmOptions,
+} from './send-film';
 import { SignedOutNote } from './signed-out';
 
 /** A promise belongs to one upload: after these answers of the server a company film needs the ticks again. */
@@ -43,6 +48,8 @@ export type FilmUploadProps = {
     onSending?: (isSending: boolean) => void;
     /** The server has the whole film: visit the page again. */
     onWhole: () => void;
+    /** Hands the whole film over between two writes of the page: it makes the page old as well. */
+    inTurn?: SendFilmOptions['inTurn'];
 };
 
 type Shown =
@@ -65,6 +72,7 @@ export function FilmUpload({
     onPromisesNeeded,
     onSending,
     onWhole,
+    inTurn,
 }: FilmUploadProps) {
     const { t, digits } = useI18n();
     const { dateTime, number } = useFormat();
@@ -140,6 +148,7 @@ export function FilmUpload({
                 signal: controller.signal,
                 onStep: (step) => setShown({ kind: 'running', file, step }),
                 onThere: setThere,
+                inTurn,
             });
             setAsksAgain(false);
             setShown({ kind: 'whole', file });

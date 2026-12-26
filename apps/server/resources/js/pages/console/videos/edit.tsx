@@ -1,7 +1,8 @@
 // DC-34, one own video (plan-WP-23, 23a): where it stands and what comes next, the film, the words, cover and subtitles, what patients
 // will see, the yes for the website, and sending it. What a state does not allow is not there: its address is null.
 //
-// Every write keeps the page as it is, so a film that is on its way goes on while the words are saved.
+// Every write keeps the page as it is, so a film that is on its way goes on while the words are saved. The writes go one after the
+// other (kit/media/write-line.tsx); only the switch for the website stands beside them.
 import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
@@ -26,6 +27,7 @@ import {
 import { usePromiseTicks } from '@/kit/media/video-promises';
 import { useVideoSend } from '@/kit/media/video-send';
 import { VideoTextCard, useVideoText } from '@/kit/media/video-text-form';
+import { WriteLine, useLine, useNow } from '@/kit/media/write-line';
 import type { MyVideoPageProps, SubmitForm } from '@/types/console-videos';
 import { WebsiteCard } from './website-card';
 
@@ -45,75 +47,81 @@ export default function EditVideo(page: MyVideoPageProps) {
             activeKey="videos"
         >
             <Head title={t('console_videos.one')} />
-            <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5">
-                <Link
-                    href={actions.back}
-                    className="inline-flex min-h-touch items-center gap-2 self-start text-label text-text-link underline-offset-4 hover:underline"
-                >
-                    <Icon icon={ArrowLeft} size="sm" />
-                    {t('console_videos.back')}
-                </Link>
-                <StaleVideo />
-                <Standing page={page} isSending={isSending} />
-                <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_24rem]">
-                    <div className="flex min-w-0 flex-col gap-5">
-                        <FilmCard
-                            film={film}
-                            limits={page.limits}
-                            version={version}
-                            upload={actions.upload}
-                            onSending={setSending}
-                            anotherUrl={actions.anotherFilm}
-                        />
-                        <VideoTextCard
-                            form={form}
-                            topics={page.topics}
-                            saveUrl={actions.save}
-                            reopens={
-                                state === 'rejected' || state === 'unpublished'
-                            }
-                        />
-                        <VideoFilesCard
-                            coverUrl={actions.cover}
-                            captionsUrl={actions.captions}
-                            version={version}
-                            hasCaptions={
-                                page.preview === null
-                                    ? null
-                                    : page.preview.captionsUrl !== null
-                            }
-                        />
-                    </div>
-                    <div className="flex min-w-0 flex-col gap-5">
-                        {page.preview === null ? null : (
-                            <VideoCard title={t('videos_common.form.preview')}>
-                                <VideoPreviewPlayer
-                                    preview={page.preview}
-                                    title={page.text.title}
-                                    seconds={film.seconds ?? 0}
-                                    language={page.text.language}
-                                    backHref={actions.back}
-                                />
-                            </VideoCard>
-                        )}
-                        {actions.website === null ? null : (
-                            <WebsiteCard
-                                website={page.website}
-                                url={actions.website}
-                            />
-                        )}
-                        {page.submit === null ? null : (
-                            <SendCard
-                                submit={page.submit}
-                                film={filmMark(page)}
+            <WriteLine>
+                <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5">
+                    <Link
+                        href={actions.back}
+                        className="inline-flex min-h-touch items-center gap-2 self-start text-label text-text-link underline-offset-4 hover:underline"
+                    >
+                        <Icon icon={ArrowLeft} size="sm" />
+                        {t('console_videos.back')}
+                    </Link>
+                    <StaleVideo />
+                    <Standing page={page} isSending={isSending} />
+                    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_24rem]">
+                        <div className="flex min-w-0 flex-col gap-5">
+                            <FilmCard
+                                film={film}
+                                limits={page.limits}
                                 version={version}
-                                hasTyping={form.touched}
+                                upload={actions.upload}
+                                onSending={setSending}
+                                anotherUrl={actions.anotherFilm}
                             />
-                        )}
-                        <MoreActions page={page} />
+                            <VideoTextCard
+                                form={form}
+                                stored={page.text}
+                                topics={page.topics}
+                                saveUrl={actions.save}
+                                reopens={
+                                    state === 'rejected' ||
+                                    state === 'unpublished'
+                                }
+                            />
+                            <VideoFilesCard
+                                coverUrl={actions.cover}
+                                captionsUrl={actions.captions}
+                                version={version}
+                                hasCaptions={
+                                    page.preview === null
+                                        ? null
+                                        : page.preview.captionsUrl !== null
+                                }
+                            />
+                        </div>
+                        <div className="flex min-w-0 flex-col gap-5">
+                            {page.preview === null ? null : (
+                                <VideoCard
+                                    title={t('videos_common.form.preview')}
+                                >
+                                    <VideoPreviewPlayer
+                                        preview={page.preview}
+                                        title={page.text.title}
+                                        seconds={film.seconds ?? 0}
+                                        language={page.text.language}
+                                        backHref={actions.back}
+                                    />
+                                </VideoCard>
+                            )}
+                            {actions.website === null ? null : (
+                                <WebsiteCard
+                                    website={page.website}
+                                    url={actions.website}
+                                />
+                            )}
+                            {page.submit === null ? null : (
+                                <SendCard
+                                    submit={page.submit}
+                                    film={filmMark(page)}
+                                    version={version}
+                                    hasTyping={form.touched}
+                                />
+                            )}
+                            <MoreActions page={page} />
+                        </div>
                     </div>
                 </div>
-            </div>
+            </WriteLine>
         </AuthWorkArea>
     );
 }
@@ -240,6 +248,11 @@ function SendCard({
         `${submit.wordingVersion} ${film}`,
     );
     const missing = submit.promises.find(({ key }) => given[key] !== true);
+    const line = useLine();
+    const now = useNow({ given, missing, hasTyping, submit, version });
+    const promisesMissing = {
+        promises: t('videos_common.problem.promises_missing'),
+    };
 
     return (
         <VideoCard title={t('console_videos.send')}>
@@ -251,13 +264,7 @@ function SendCard({
 
                     if (missing !== undefined) {
                         // Drawn before the focus comes: a screen reader reads the words with the box.
-                        flushSync(() =>
-                            setErrors({
-                                promises: t(
-                                    'videos_common.problem.promises_missing',
-                                ),
-                            }),
-                        );
+                        flushSync(() => setErrors(promisesMissing));
                         document
                             .getElementById(`promise-${missing.key}`)
                             ?.focus();
@@ -265,7 +272,8 @@ function SendCard({
                         return;
                     }
 
-                    if (hasTyping) {
+                    // The words may be on their way: then this waits for them.
+                    if (hasTyping && !line.isBusy) {
                         return;
                     }
 
@@ -273,11 +281,23 @@ function SendCard({
                         {
                             method: 'post',
                             url: submit.url,
-                            data: {
-                                // Every one of them is ticked here.
-                                promises: given,
-                                wording_version: submit.wordingVersion,
-                                version,
+                            data: () => {
+                                const page = now();
+
+                                if (page.missing !== undefined) {
+                                    setErrors(promisesMissing);
+                                }
+
+                                return page.hasTyping ||
+                                    page.missing !== undefined
+                                    ? 'held'
+                                    : {
+                                          // Every one of them is ticked here.
+                                          promises: page.given,
+                                          wording_version:
+                                              page.submit.wordingVersion,
+                                          version: page.version,
+                                      };
                             },
                             withKey: true,
                             doneAt: url.split('?')[0]!,
@@ -310,7 +330,7 @@ function SendCard({
                         />
                     ))}
                 </fieldset>
-                {hasTyping ? (
+                {hasTyping && busy === null ? (
                     <Alert
                         tone="warning"
                         title={t('console_videos.send_typed')}

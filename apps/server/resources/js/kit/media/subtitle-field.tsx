@@ -9,6 +9,7 @@ import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { VideoCard } from './video-parts';
 import { useVideoSend } from './video-send';
+import { useNow } from './write-line';
 
 const CAPTIONS_KB = 512;
 
@@ -37,6 +38,7 @@ function FileField({
 }) {
     const id = `file-${useId()}`;
     const { send, busy, errors, setErrors } = useVideoSend();
+    const now = useNow(version);
     const [file, setFile] = useState<File | null>(null);
     // A saved file leaves an empty field.
     const [round, setRound] = useState(0);
@@ -68,7 +70,7 @@ function FileField({
                     {
                         method: 'post',
                         url,
-                        data: { [name]: file, version },
+                        data: () => ({ [name]: file, version: now() }),
                         said: words.saved,
                     },
                     {
