@@ -117,6 +117,22 @@ describe('the list of papers', () => {
         ).toHaveAttribute('href', `${vault}/shares`);
     });
 
+    it('shows a reader of the family the way back to it, and nobody else', () => {
+        const back = () =>
+            screen.queryByRole('link', { name: 'Back to the family' });
+        const { unmount } = renderKit(
+            <VaultIndex {...states.familyAdult.props} />,
+        );
+        expect(back()).toHaveAttribute('href', '/app/family');
+        expect(
+            screen.getByRole('heading', { level: 1, name: /Rahima Begum/ }),
+        ).toBeInTheDocument();
+        unmount();
+
+        renderKit(<VaultIndex {...states.full.props} />);
+        expect(back()).toBeNull();
+    });
+
     it('keeps the trace of a share after its end, without "now"', () => {
         renderKit(<VaultIndex {...states.expired.props} />);
 
