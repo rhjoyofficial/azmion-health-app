@@ -12,6 +12,7 @@ import {
     stepsPage,
 } from '@/kit/booking/test-fixtures';
 import { areaOfThisTest } from '@/kit/test/area-words';
+import { w } from '@/kit/test/lang-words';
 import { playServer } from '@/kit/test/played-server';
 import { KitRoot, preloadMessages } from '@/kit/theme/kit-root';
 import BookingSteps from './steps';
@@ -158,6 +159,16 @@ it('keeps the typed words and shows nothing of the patient on a step back after 
     drawn.length = 0;
     asked.length = 0;
     window.history.back();
+
+    // The words are still not saved, so the step back asks first, and until it is answered nothing is asked of the server.
+    const leave = await screen.findByRole('button', {
+        name: w('en', 'booking_steps.leave.go'),
+        hidden: true,
+    });
+    expect(document.body.textContent).not.toContain(SECRET);
+    expect(asked).toEqual([]);
+    // Not with the mouse: the plain 419 of this test lies in a window of its own over the page.
+    leave.click();
 
     expect(await screen.findByText('The sign-in page')).toBeInTheDocument();
     // Every drawing of a page is noted: not even for a moment.
