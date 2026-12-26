@@ -219,6 +219,31 @@ describe('my shares', () => {
         ).not.toBeNull();
     });
 
+    it.each([
+        ['one day ahead', '2026-12-25T06:00:00Z'],
+        ['one day behind', '2026-12-23T06:00:00Z'],
+    ])(
+        'offers and says the same later ends on a device that is %s',
+        async (_what, device) => {
+            vi.setSystemTime(new Date(device));
+            renderKit(<VaultShares {...full} />);
+            await userEvent.click(
+                within(live()).getAllByRole('button', { name: 'Extend' })[0],
+            );
+            const sheet = within(screen.getByRole('dialog'));
+
+            expect(
+                sheet
+                    .getAllByRole('radio')
+                    .map((radio) => radio.id.split('-').at(-1)),
+            ).toEqual(['72', '168', '720', 'day']);
+            await userEvent.click(sheet.getByRole('radio', { name: '7 days' }));
+            expect(
+                sheet.getByText('Ends on 31/12/2026 12:00 pm'),
+            ).toBeInTheDocument();
+        },
+    );
+
     it('keeps the form open with the words about a refused end', async () => {
         renderKit(<VaultShares {...full} />);
         await userEvent.click(

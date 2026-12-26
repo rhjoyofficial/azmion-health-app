@@ -51,6 +51,12 @@ it('shows one row for a doctor and an end, with every paper, who shared it and t
         ->and($props['backUrl'])->toBe("/app/people/{$this->person->id}/vault");
 });
 
+it('gives the time of the server, from which both pages count the end of a share', function (string $path): void {
+    [, $props] = ShareFixtures::page($this->user, ShareFixtures::url($this->person, $path));
+
+    expect($props['now'])->toBe('2027-01-15T06:00:00+00:00');
+})->with(['my shares' => [''], 'the share form' => ['/new']]);
+
 it('makes one card of the ends of one doctor that look the same, with the last of them, and two on both sides of a full minute', function (string $first, string $second, array $cards): void {
     [$blood, $xray] = [sptPaper('Blood test'), sptPaper('X-ray')];
     VaultFixtures::shareWithDoctor($blood, $this->doctorId, CarbonImmutable::parse($first));

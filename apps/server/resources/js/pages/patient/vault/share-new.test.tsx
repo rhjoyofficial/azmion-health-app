@@ -316,6 +316,66 @@ describe('the share form', () => {
         });
     });
 
+    // The clock of the phone says who reads health records for how long, unless the server's time is taken.
+    describe.each([
+        ['one day ahead', '2026-12-25T06:00:00Z'],
+        ['one day behind', '2026-12-23T06:00:00Z'],
+    ])('on a device that is %s', (_what, device) => {
+        beforeEach(() => vi.setSystemTime(new Date(device)));
+
+        it('24 hours are 24 hours', async () => {
+            renderKit(<VaultShareNew {...full} />);
+            await chooseDoctor();
+            await userEvent.click(
+                screen.getByRole('radio', { name: '24 hours' }),
+            );
+            expect(
+                screen.getByText('Ends on 25/12/2026 12:00 pm'),
+            ).toBeInTheDocument();
+            await next();
+            expect(screen.getByRole('alertdialog')).toHaveTextContent(
+                'until 25/12/2026 12:00 pm',
+            );
+            await userEvent.click(
+                screen.getByRole('button', { name: 'Yes, share' }),
+            );
+            expect(post.mock.lastCall?.[1]).toMatchObject({
+                ends_at: '2026-12-25T06:00:00.000Z',
+            });
+        });
+
+        // Today is the first day that fits, and 30 days from noon is noon of the 23rd: that evening is too late.
+        it.each([
+            ['23/12/2026', null],
+            ['24/12/2026', '2026-12-24T17:59:00.000Z'],
+            ['22/01/2027', '2027-01-22T17:59:00.000Z'],
+            ['23/01/2027', null],
+        ])('their own last day %s', async (day, sentEnd) => {
+            renderKit(<VaultShareNew {...full} />);
+            await chooseDoctor();
+            await userEvent.click(
+                screen.getByRole('radio', { name: 'Choose the last day' }),
+            );
+            await userEvent.type(screen.getByLabelText(/Last day/), day);
+            await next();
+
+            if (sentEnd === null) {
+                expect(
+                    screen.queryByRole('alertdialog'),
+                ).not.toBeInTheDocument();
+
+                return;
+            }
+
+            await userEvent.click(
+                screen.getByRole('button', { name: 'Yes, share' }),
+            );
+            expect(post.mock.lastCall?.[1]).toMatchObject({
+                ends_at: sentEnd,
+            });
+        });
+    });
+
     it('closes the question on a refusal and keeps everything that was chosen', async () => {
         const { rerender } = renderKit(<VaultShareNew {...full} />);
         await chooseDoctor();
