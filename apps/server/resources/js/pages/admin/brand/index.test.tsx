@@ -162,6 +162,121 @@ describe('brand page', () => {
         expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     });
 
+    describe('a preview that cannot be made', () => {
+        const FAILED =
+            'The new preview could not be made. You see the last one.';
+        const colour = '#4FC3B8';
+        const good = () =>
+            Response.json({
+                cssVars: { '--color-surface-primary': colour },
+                contrast: props.contrast,
+            });
+        const shows = (container: HTMLElement) =>
+            new XMLSerializer()
+                .serializeToString(container)
+                .includes(`--color-surface-primary: ${colour}`);
+        const type = async (
+            user: ReturnType<typeof userEvent.setup>,
+            label: RegExp,
+            text: string,
+        ) => {
+            const field = screen.getByLabelText(label);
+            await user.clear(field);
+            await user.type(field, text);
+        };
+
+        it('says so in one line, keeps the old one, and tries again', async () => {
+            const fetchMock = vi
+                .fn<typeof fetch>()
+                .mockImplementationOnce(async () => good())
+                .mockImplementationOnce(
+                    async () => new Response('', { status: 503 }),
+                )
+                .mockImplementation(async () => good());
+            vi.stubGlobal('fetch', fetchMock);
+            const user = userEvent.setup();
+            const { container } = renderKit(<BrandIndex {...props} />);
+
+            await type(user, /^primary/, colour);
+            await waitFor(() => expect(shows(container)).toBe(true));
+            expect(screen.queryByText(FAILED)).toBeNull();
+
+            await type(user, /^ai/, '#5B47D7');
+            const line = await screen.findByText(FAILED);
+            expect(line.closest('[role="status"]')).not.toBeNull();
+            expect(shows(container)).toBe(true);
+            await expectNoAxeViolations(container);
+
+            const asked = fetchMock.mock.calls.length;
+            await user.dblClick(
+                screen.getByRole('button', { name: 'Try again' }),
+            );
+            await waitFor(() => expect(screen.queryByText(FAILED)).toBeNull());
+            expect(fetchMock).toHaveBeenCalledTimes(asked + 1);
+            expect(fetchMock.mock.lastCall?.[1]?.body).toBe(
+                fetchMock.mock.calls[asked - 1]?.[1]?.body,
+            );
+        });
+
+        it('says it in Bangla', async () => {
+            vi.stubGlobal('fetch', answer(503, {}));
+            const user = userEvent.setup();
+            renderKit(<BrandIndex {...props} />, { locale: 'bn' });
+
+            await type(user, /^primary/, colour);
+
+            expect(
+                await screen.findByText(
+                    'নতুন প্রিভিউ তৈরি করা যায়নি। আগেরটিই দেখানো হচ্ছে।',
+                ),
+            ).toBeVisible();
+            expect(
+                screen.getByRole('button', { name: 'আবার চেষ্টা করুন' }),
+            ).toBeEnabled();
+        });
+
+        it('says nothing about a request that only made room for a newer one', async () => {
+            const fetchMock = vi
+                .fn<typeof fetch>()
+                .mockImplementationOnce(
+                    (_url, init) =>
+                        new Promise((_resolve, reject) => {
+                            init?.signal?.addEventListener('abort', () =>
+                                reject(new DOMException('', 'AbortError')),
+                            );
+                        }),
+                )
+                .mockImplementation(async () => good());
+            vi.stubGlobal('fetch', fetchMock);
+            const user = userEvent.setup();
+            const { container } = renderKit(<BrandIndex {...props} />);
+
+            await type(user, /^primary/, colour);
+            await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+            await type(user, /^ai/, '#5B47D7');
+            await waitFor(() => expect(shows(container)).toBe(true));
+
+            expect(screen.queryByText(FAILED)).toBeNull();
+        });
+
+        it('leaves it to the field when the name is the reason', async () => {
+            const fetchMock = answer(422, {
+                message: 'x',
+                errors: { nameEn: ['Too short'] },
+            });
+            vi.stubGlobal('fetch', fetchMock);
+            const user = userEvent.setup();
+            renderKit(<BrandIndex {...props} />);
+
+            await type(user, /^Product name/, 'D');
+            await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+            await fetchMock.mock.results[0]?.value;
+            await new Promise((resolve) => setTimeout(resolve, 50));
+
+            expect(screen.queryByText(FAILED)).toBeNull();
+        });
+    });
+
     it('refuses a colour that is not #RRGGBB before asking the server', async () => {
         const user = userEvent.setup();
         renderKit(<BrandIndex {...props} />);
