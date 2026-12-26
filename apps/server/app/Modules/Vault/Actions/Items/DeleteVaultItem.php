@@ -7,7 +7,9 @@ namespace App\Modules\Vault\Actions\Items;
 use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Accounts\Actions\Access\ForgetHiddenItem;
 use App\Modules\Accounts\Support\DoctorShares;
+use App\Modules\Accounts\Support\HiddenItemType;
 use App\Modules\Accounts\Support\SensitiveAction;
 use App\Modules\Vault\Actions\Timeline\RemoveTimelineEntry;
 use App\Modules\Vault\Support\TimelineRef;
@@ -24,6 +26,7 @@ final class DeleteVaultItem
         private readonly LockVaultItem $lock,
         private readonly DoctorShares $shares,
         private readonly RemoveTimelineEntry $timeline,
+        private readonly ForgetHiddenItem $hidden,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
     ) {}
@@ -37,6 +40,7 @@ final class DeleteVaultItem
             $item->forceFill(['status' => 'deleted', 'deleted_at' => $this->clock->now()])->save();
             $this->shares->endOfItem($personId, $item->id, 'vault item deleted');
             $this->timeline->handle(TimelineRef::VaultItem, $item->id);
+            $this->hidden->handle($personId, HiddenItemType::VaultItem, $item->id);
             $this->audit->audit('vault.item.deleted', $item);
         }, 2);
     }
