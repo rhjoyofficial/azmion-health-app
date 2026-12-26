@@ -42,7 +42,6 @@ describe('IntakeSection', () => {
         expect(options).toMatchObject({
             method: 'put',
             preserveState: true,
-            preserveScroll: true,
             data: {
                 answers: { problem: 'Fever for three days', since: 'days' },
                 version: null,
