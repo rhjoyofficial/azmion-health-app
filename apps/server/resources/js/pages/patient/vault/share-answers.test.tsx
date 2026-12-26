@@ -60,6 +60,17 @@ async function share() {
     return { ...view, words };
 }
 
+/** My shares as it opens after a share, with what the server told. */
+async function sharedPage(
+    justShared: (typeof shares)['justShared'],
+    locale: 'en' | 'bn' = 'en',
+) {
+    const { unmount } = await share();
+    yes(post.mock.lastCall?.[2]);
+    unmount();
+    renderKit(<VaultShares {...shares} justShared={justShared} />, { locale });
+}
+
 beforeEach(() => {
     vi.clearAllMocks();
     vi.stubGlobal('fetch', () =>
@@ -191,4 +202,52 @@ it('writes the numbers of a sentence in the digits the person chose', () => {
 
     renderKit(<VaultShareNew {...shareNew} />, chosen);
     expect(screen.getByText(/অন্তত ২টি/)).toBeInTheDocument();
+});
+
+// Another window may have changed it while the question lay open: the words follow the server, not the form.
+describe('after a share the page says what the server did', () => {
+    const kept = [
+        { count: 2, endsAt: '2026-12-27T04:00:00+00:00' },
+        { count: 1, endsAt: '2026-12-29T04:00:00+00:00' },
+    ];
+    const told = (words: string) =>
+        screen.getByText(words).closest('[role=status]');
+
+    it('all of it is new', async () => {
+        await sharedPage({ given: 2, kept: [] });
+
+        expect(told(SHARED)).not.toBeNull();
+        expect(screen.queryByText(/still read/)).toBeNull();
+    });
+
+    it('some papers keep their later end', async () => {
+        await sharedPage({ given: 1, kept });
+
+        expect(told(SHARED)).toHaveTextContent(
+            'The doctor can still read 2 papers until 27/12/2026 10:00 am.',
+        );
+        expect(told(SHARED)).toHaveTextContent(
+            'The doctor can still read 1 paper until 29/12/2026 10:00 am.',
+        );
+        expect(told(SHARED)).toHaveTextContent(
+            'That end was given before and stays. To end it earlier, stop that share below.',
+        );
+    });
+
+    it('nothing is new', async () => {
+        await sharedPage({ given: 0, kept });
+
+        expect(screen.queryByText(SHARED)).toBeNull();
+        expect(told('Nothing new was shared.')).toHaveTextContent(
+            'until 27/12/2026 10:00 am',
+        );
+    });
+
+    it('in Bangla', async () => {
+        await sharedPage({ given: 0, kept }, 'bn');
+
+        expect(told('নতুন কিছু শেয়ার হয়নি।')).toHaveTextContent(
+            'ডাক্তার 2টি কাগজ 27/12/2026 10:00 am পর্যন্ত পড়তে পারবেন।',
+        );
+    });
 });

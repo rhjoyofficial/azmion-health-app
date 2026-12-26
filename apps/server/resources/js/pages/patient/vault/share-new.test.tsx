@@ -27,6 +27,7 @@ import VaultShareNew from './share-new';
 /* oxlint-disable typescript/unbound-method */
 const get = vi.mocked(router.get);
 const post = vi.mocked(router.post);
+const visit = vi.mocked(router.visit);
 // oxlint-disable-next-line typescript/unbound-method
 const reload = vi.mocked(router.reload);
 /* oxlint-enable typescript/unbound-method */
@@ -40,6 +41,8 @@ const answer = (body: object, status = 200) =>
         status,
         headers: { 'Content-Type': 'application/json' },
     });
+const requestUrl = (input: RequestInfo | URL) =>
+    input instanceof Request ? input.url : String(input);
 const paper = (name: string) => screen.getByRole('checkbox', { name });
 const next = () =>
     userEvent.click(
@@ -440,6 +443,198 @@ describe('the share form', () => {
             screen.getByText('Ends on 25/12/2026 12:09 pm'),
         ).toBeInTheDocument();
         counted.mockRestore();
+    });
+
+    // Third walk, own find: a later end stays (decision 39), so "until 27/12" was false for that paper.
+    describe('when this doctor can read some of the papers for longer already', () => {
+        type Reads = { itemId: string; endsAt: string }[];
+        const NOTHING = 'Nothing new is shared.';
+        const look = async (reads: Reads, locale: 'en' | 'bn' = 'en') => {
+            fetchMock.mockImplementation((url) =>
+                Promise.resolve(
+                    answer(
+                        requestUrl(url).endsWith('/shares/doctors')
+                            ? doctorsFound
+                            : { data: reads },
+                    ),
+                ),
+            );
+            renderKit(<VaultShareNew {...full} />, { locale });
+            await userEvent.click(paper('Hospital paper'));
+            await userEvent.type(
+                screen.getByLabelText(
+                    locale === 'en' ? /Name of the doctor/ : /ডাক্তারের নাম/,
+                ),
+                'আনোয়ার',
+            );
+            await userEvent.click(
+                await screen.findByRole('button', { name: /SAMPLE-1002/ }),
+            );
+            await userEvent.click(screen.getAllByRole('radio')[0]);
+            await userEvent.click(
+                screen.getByRole('button', {
+                    name:
+                        locale === 'en'
+                            ? 'Look over and share'
+                            : 'দেখে নিয়ে শেয়ার করুন',
+                }),
+            );
+
+            return screen.findByRole('alertdialog');
+        };
+        const later = '2026-12-27T04:00:20Z';
+
+        it('asks for the chosen doctor only, when the button is pressed', async () => {
+            await look([]);
+
+            expect(fetchMock.mock.lastCall?.[0]).toBe(
+                `${vault}/shares/doctors/d2`,
+            );
+            expect(fetchMock.mock.lastCall?.[1]).toMatchObject({
+                method: 'GET',
+            });
+        });
+
+        it.each([
+            ['nothing at all', []],
+            ['a paper that is not chosen', [{ itemId: 'i2', endsAt: later }]],
+            [
+                'an earlier end',
+                [{ itemId: 'i1', endsAt: '2026-12-25T05:59:59Z' }],
+            ],
+            [
+                'an end that is later by seconds only',
+                [{ itemId: 'i1', endsAt: '2026-12-25T06:00:59Z' }],
+            ],
+        ] satisfies [string, Reads][])(
+            'names one end for all papers when there is %s',
+            async (_what, reads) => {
+                const question = await look(reads);
+
+                expect(question).toHaveTextContent(
+                    'can open these papers until 25/12/2026 12:00 pm',
+                );
+                expect(within(question).getAllByRole('listitem')).toHaveLength(
+                    2,
+                );
+                expect(question).not.toHaveTextContent(/already/);
+                expect(within(question).queryByRole('link')).toBeNull();
+            },
+        );
+
+        it('names the real end of each paper, says that it stays, and leads to where it is stopped', async () => {
+            const question = await look([{ itemId: 'i1', endsAt: later }]);
+            const [given, stays] = within(question).getAllByRole('list');
+
+            expect(given).toHaveTextContent(/^Hospital paper/);
+            expect(within(given).getAllByRole('listitem')).toHaveLength(1);
+            expect(stays).toHaveTextContent(/^Blood test/);
+            expect(question).toHaveTextContent(
+                'Dr. Anwar Hossain can already read 1 of these papers until 27/12/2026 10:00 am',
+            );
+            expect(question).toHaveTextContent(
+                'That stays. To end it earlier, stop that share.',
+            );
+            expect(
+                within(question).getByRole('link', { name: 'Open my shares' }),
+            ).toHaveAttribute('href', `${vault}/shares`);
+            await expectNoAxeViolations(document.body);
+
+            await userEvent.click(
+                within(question).getByRole('button', { name: 'Yes, share' }),
+            );
+            // The server decides for each paper: it may have changed in another window.
+            expect(post.mock.lastCall?.[1]).toMatchObject({
+                item_ids: ['i1', 'i3'],
+                ends_at: '2026-12-25T06:00:00.000Z',
+            });
+        });
+
+        it('says it in Bangla', async () => {
+            const question = await look(
+                [{ itemId: 'i1', endsAt: later }],
+                'bn',
+            );
+
+            expect(question).toHaveTextContent(
+                'Dr. Anwar Hossain এর মধ্যে 1টি কাগজ আগে থেকেই 27/12/2026 10:00 am পর্যন্ত পড়তে পারেন',
+            );
+            expect(
+                within(question).getByRole('link', {
+                    name: 'আমার শেয়ার খুলুন',
+                }),
+            ).toBeInTheDocument();
+        });
+
+        it('offers nothing new when it is so for every paper, under each real end', async () => {
+            const question = await look([
+                { itemId: 'i1', endsAt: later },
+                { itemId: 'i3', endsAt: '2026-12-29T04:00:00Z' },
+            ]);
+
+            expect(question).toHaveTextContent(NOTHING);
+            expect(question).toHaveTextContent('until 27/12/2026 10:00 am');
+            expect(question).toHaveTextContent('until 29/12/2026 10:00 am');
+            expect(question).not.toHaveTextContent('25/12/2026');
+            expect(
+                within(question).queryByRole('button', { name: 'Yes, share' }),
+            ).toBeNull();
+            await expectNoAxeViolations(document.body);
+
+            await userEvent.click(
+                within(question).getByRole('button', {
+                    name: 'Open my shares',
+                }),
+            );
+            expect(visit.mock.lastCall?.[0]).toBe(`${vault}/shares`);
+            expect(post).not.toHaveBeenCalled();
+        });
+
+        it.each([500, 404, 0])(
+            'asks no question it cannot answer truly: %s',
+            async (status) => {
+                await look([]);
+                await userEvent.click(
+                    screen.getByRole('button', { name: 'Go back' }),
+                );
+                fetchMock.mockImplementation(() =>
+                    status === 0
+                        ? Promise.reject(new Error('offline'))
+                        : Promise.resolve(answer({}, status)),
+                );
+                await next();
+
+                expect(await screen.findByRole('alert')).toHaveTextContent(
+                    'We could not check what this doctor can read already. Nothing was shared. Press again.',
+                );
+                expect(screen.queryByRole('alertdialog')).toBeNull();
+            },
+        );
+
+        it('opens no question about a doctor or papers that were changed while it asked', async () => {
+            await look([]);
+            await userEvent.click(
+                screen.getByRole('button', { name: 'Go back' }),
+            );
+            let come: (response: Response) => void = () => {};
+            fetchMock.mockImplementation(
+                () =>
+                    new Promise((resolve) => {
+                        come = resolve;
+                    }),
+            );
+            await next();
+            await userEvent.click(paper('Hospital paper'));
+            await act(async () => {
+                come(answer({ data: [] }));
+                await Promise.resolve();
+            });
+
+            expect(screen.queryByRole('alertdialog')).toBeNull();
+            expect(
+                screen.getByRole('button', { name: 'Look over and share' }),
+            ).toBeEnabled();
+        });
     });
 
     // The day fitted when the form was opened, and does not when it is sent.

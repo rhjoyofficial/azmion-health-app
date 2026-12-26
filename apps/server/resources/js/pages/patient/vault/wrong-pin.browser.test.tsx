@@ -15,6 +15,7 @@ import { playServer } from '@/kit/test/played-server';
 import { siteProps } from '@/kit/test/site-props';
 import { vaultPageStates } from '@/kit/test/vault-pages';
 import { KitRoot, preloadMessages } from '@/kit/theme/kit-root';
+import PatientSecurity from '../settings/security';
 import VaultItem from './item';
 
 vi.unmock('@inertiajs/react');
@@ -25,6 +26,36 @@ const item = vaultPageStates['patient/vault/item'].full.props;
 const stepUpUrl = item.own!.stepUp.url;
 const wrong = { code: 'pin_invalid', minutes: null, triesLeft: null };
 const asks = { ...wrong, code: 'step_up_required' };
+
+const security = {
+    surface: 'patient_web',
+    phoneMasked: '*******678',
+    twoStep: {
+        enabled: true,
+        method: 'pin',
+        mayDisable: true,
+        totpAvailable: false,
+        totpRecommended: false,
+        recoveryCodesLeft: null,
+    },
+    devices: [],
+    stepUpMinutes: 10,
+    recoveryCodes: null,
+    totpEnrolment: null,
+    actions: {
+        disableTwoStep: '/s/two-step/disable',
+        enableTwoStep: '/s/two-step/enable',
+        enableTwoStepCode: '/s/two-step/enable/code',
+        changePin: '/s/pin',
+        revokeDevice: {},
+        signOutOthers: '/s/devices/sign-out-others',
+        startPhoneChange: '/s/phone',
+        totpStart: null,
+        totpConfirm: null,
+        recoveryCodes: null,
+        stepUp: stepUpUrl,
+    },
+};
 
 /** An Account page with a sensitive button, and a form of its own that asks for a PIN too. */
 function Account({ problem }: { problem: Problem }) {
@@ -84,8 +115,30 @@ const places = [
         press: () =>
             userEvent.click(screen.getByRole('button', { name: 'Sensitive' })),
     },
+    {
+        name: 'the security page',
+        component: 'patient/settings/security',
+        url: '/app/settings/security',
+        props: (problem: Problem) => ({ ...security, problem }),
+        press: async () => {
+            const field = () => screen.queryByLabelText(/New phone number/);
+
+            // The form stays open with what was typed while the dialog asks.
+            if (field() === null) {
+                await userEvent.click(
+                    screen.getByRole('button', { name: 'Change phone number' }),
+                );
+                await userEvent.type(field()!, '01712345679');
+            }
+
+            await userEvent.click(
+                screen.getByRole('button', { name: 'Send code' }),
+            );
+        },
+    },
 ];
 const pages: Record<string, unknown> = {
+    'patient/settings/security': PatientSecurity,
     'patient/vault/item': VaultItem,
     account: Account,
     start: () => <main>Start</main>,

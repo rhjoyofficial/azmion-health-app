@@ -2,8 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Models\User;
+use App\Modules\Accounts\Models\Person;
 use App\Modules\Vault\Contracts\ShareableDoctor;
 use App\Modules\Vault\Contracts\ShareableDoctors;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -155,6 +158,51 @@ it('reads the word from the header alone, never from the address', function (): 
     PeopleFixtures::web($this->user);
 
     test()->getJson(ShareFixtures::url($this->person, '/doctors?search=Farhana&q=Farhana&filter[q]=Farhana'))->assertStatus(422);
+});
+
+/** What the page asks when somebody presses "Look over and share". */
+function sftReads(User $viewer, Person $person, string $doctorId): TestResponse
+{
+    PeopleFixtures::web($viewer);
+    app()->forgetScopedInstances();
+
+    return test()->getJson(ShareFixtures::url($person, "/doctors/{$doctorId}"));
+}
+
+it('tells until when the chosen doctor can read which papers now, of this person and of no other doctor', function (): void {
+    [$blood, $xray, $third] = [VaultFixtures::item($this->person), VaultFixtures::item($this->person), VaultFixtures::item($this->person)];
+    [, $otherDoctor] = VaultFixtures::doctor();
+    $child = PeopleFixtures::dependant(PeopleFixtures::group($this->person));
+    VaultFixtures::shareWithDoctor($blood, $this->doctorId, CarbonImmutable::parse('2027-01-20T06:00:30Z'));
+    VaultFixtures::shareWithDoctor($xray, $otherDoctor, CarbonImmutable::parse('2027-01-21T06:00:00Z'));
+    VaultFixtures::shareWithDoctor(VaultFixtures::item($child, ['uploaded_by' => $this->user->id]), $this->doctorId, CarbonImmutable::parse('2027-01-22T06:00:00Z'));
+    $ended = VaultFixtures::shareWithDoctor($third, $this->doctorId, CarbonImmutable::parse('2027-01-23T06:00:00Z'));
+    ShareFixtures::send($this->user, 'delete', ShareFixtures::url($this->person, "/{$ended}"))->assertStatus(303);
+
+    $answer = sftReads($this->user, $this->person, $this->doctorId)->assertOk();
+
+    expect($answer->json())->toBe(['data' => [['itemId' => $blood->id, 'endsAt' => '2027-01-20T06:00:30+00:00']]])
+        ->and(VaultPagesContract::typeMismatches('DoctorReads', $answer->json()))->toBe([])
+        ->and($answer->headers->get('Cache-Control'))->toContain('no-store')
+        ->and(sftReads($this->user, $this->person, strtoupper($this->doctorId))->json('data'))->toHaveCount(1)
+        ->and(sftReads($this->user, $child, $this->doctorId)->assertOk()->json('data.*.endsAt'))->toBe(['2027-01-22T06:00:00+00:00'])
+        ->and(sftReads($this->user, $this->person, (string) Str::uuid7())->assertOk()->json('data'))->toBe([]);
+});
+
+it('tells it to nobody without the right to share', function (string $kind): void {
+    [$viewer, $person] = VaultFixtures::visitor($kind);
+    VaultFixtures::shareWithDoctor(VaultFixtures::item($person), $this->doctorId);
+
+    $answer = sftReads($viewer, $person, $this->doctorId);
+
+    expect([403, 404])->toContain($answer->getStatusCode())
+        ->and($answer->json('data'))->toBeNull();
+})->with(['caregiver with vault_all', 'caregiver with other scopes', 'adult with a family share', 'adult without a share', 'doctor', 'stranger']);
+
+it('does not tell it to the doctor who has the share either', function (): void {
+    VaultFixtures::shareWithDoctor(VaultFixtures::item($this->person), $this->doctorId);
+
+    expect([403, 404])->toContain(sftReads($this->doctor, $this->person, $this->doctorId)->getStatusCode());
 });
 
 it('lets only the own side search', function (string $kind): void {

@@ -51,6 +51,46 @@ it('shows one row for a doctor and an end, with every paper, who shared it and t
         ->and($props['backUrl'])->toBe("/app/people/{$this->person->id}/vault");
 });
 
+/* The words after a share follow what stands in the database, not what the form had chosen (decision 39: a later end is left). */
+it('tells after a share what is new and which papers keep a later end', function (array $before, string $end, array $told): void {
+    $papers = [sptPaper('Blood test'), sptPaper('X-ray'), sptPaper('Discharge paper')];
+    // Given in another window, while the form was open.
+    foreach ($before as $index => $until) {
+        VaultFixtures::shareWithDoctor($papers[$index], $this->doctorId, CarbonImmutable::parse($until));
+    }
+
+    $sent = ShareFixtures::share($this->user, $this->person, array_map(fn (VaultItem $item): string => $item->id, $papers), $this->doctorId, ['ends_at' => $end]);
+    $sent->assertStatus(303)->assertSessionHasNoErrors();
+
+    PeopleFixtures::web($this->user);
+    test()->withSession(['vault.just_shared' => $sent->getSession()->get('vault.just_shared')]);
+    [$component, $props] = PeopleFixtures::page(ShareFixtures::url($this->person));
+    expect($props['justShared'])->toBe($told)
+        ->and(VaultPagesContract::mismatchesFor($component, $props, ownSide: true))->toBe([]);
+})->with([
+    'none later' => [[], '2027-01-16T06:00:00Z', ['given' => 3, 'kept' => []]],
+    'one shorter' => [['2027-01-15T12:00:00Z'], '2027-01-16T06:00:00Z', ['given' => 3, 'kept' => []]],
+    'some later, under two ends' => [['2027-01-20T06:00:10Z', '2027-01-18T06:00:00Z'], '2027-01-16T06:00:00Z', ['given' => 1, 'kept' => [['count' => 1, 'endsAt' => '2027-01-18T06:00:00+00:00'], ['count' => 1, 'endsAt' => '2027-01-20T06:00:10+00:00']]]],
+    'all later, two of them in one minute' => [['2027-01-20T06:00:10Z', '2027-01-20T06:00:50Z', '2027-01-20T06:01:00Z'], '2027-01-16T06:00:00Z', ['given' => 0, 'kept' => [['count' => 2, 'endsAt' => '2027-01-20T06:00:50+00:00'], ['count' => 1, 'endsAt' => '2027-01-20T06:01:00+00:00']]]],
+    'later by seconds only' => [['2027-01-16T06:00:59Z', '2027-01-16T06:00:00Z'], '2027-01-16T06:00:00Z', ['given' => 3, 'kept' => []]],
+]);
+
+it('tells nothing about a share when the page is just opened', function (): void {
+    [, $props] = ShareFixtures::page($this->user, ShareFixtures::url($this->person));
+
+    expect($props)->not->toHaveKey('justShared');
+});
+
+it('answers the app with the real end of every paper, also when a later one was left', function (): void {
+    [$blood, $xray] = [sptPaper('Blood test'), sptPaper('X-ray')];
+    VaultFixtures::shareWithDoctor($blood, $this->doctorId, CarbonImmutable::parse('2027-01-20T06:00:00Z'));
+
+    $answer = ShareFixtures::app($this->user, 'POST', '/me/shares', ['item_ids' => [$blood->id, $xray->id], 'doctor_id' => $this->doctorId, 'ends_at' => '2027-01-16T06:00:00Z'])->assertStatus(201);
+
+    expect(collect($answer->json('data'))->pluck('ends_at', 'item_title')->sortKeys()->all())
+        ->toBe(['Blood test' => '2027-01-20T06:00:00+00:00', 'X-ray' => '2027-01-16T06:00:00+00:00']);
+});
+
 it('gives the time of the server, from which both pages count the end of a share', function (string $path): void {
     [, $props] = ShareFixtures::page($this->user, ShareFixtures::url($this->person, $path));
 
