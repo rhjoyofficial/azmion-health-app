@@ -223,7 +223,8 @@ test('a job carries no row of the database and names itself by its class, and on
         foreach ($job->getConstructor()?->getParameters() ?? [] as $field) {
             $type = (string) $field->getType();
             expect(is_a(ltrim($type, '?'), Model::class, true))->toBeFalse("{$class} \${$field->getName()}");
-            if (! $job->implementsInterface(ShouldBeEncrypted::class)) {
+            // A yes or no says nothing about anybody.
+            if ($type !== 'bool' && ! $job->implementsInterface(ShouldBeEncrypted::class)) {
                 expect(preg_match($plain, $field->getName()))->toBe(1, "{$class} \${$field->getName()} travels in clear text");
             }
         }
