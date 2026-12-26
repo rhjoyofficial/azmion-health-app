@@ -57,11 +57,13 @@ export const KEPT: KeptConsult[] = [
         startsAt: '2027-01-17T03:00:00Z',
         endsAt: '2027-01-17T03:15:00Z',
         status: 'booked',
+        cannotCome: false,
     },
     {
         startsAt: '2027-01-17T03:15:00Z',
         endsAt: '2027-01-17T03:30:00Z',
         status: 'held',
+        cannotCome: false,
     },
 ];
 
