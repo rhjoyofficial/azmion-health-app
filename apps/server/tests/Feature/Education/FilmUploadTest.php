@@ -652,6 +652,46 @@ it('keeps nothing when one part of the handing over fails', function (): void {
     filmUploadComplete($this->video)->assertNoContent();
 });
 
+// ---- the wrong film
+
+it('throws a film away that is stopped by hand, so that another one is taken at once, here or for another video', function (string $where, int ...$there): void {
+    $upload = filmUploadWith($this->video, ...$there);
+    $second = VideoFixtures::withoutFilm($this->doctor);
+    filmUploadExpect(filmUploadOpen($second), 409, 'upload_running');
+
+    VideoFixtures::send('DELETE', filmUploadUrl($this->video))->assertNoContent();
+    // The answer got lost, and the page asks again.
+    VideoFixtures::send('DELETE', filmUploadUrl($this->video))->assertNoContent();
+    expect($upload->refresh()->status)->toBe('ended')->and($this->video->refresh()->status)->toBe('draft');
+    VideoFixtures::send('GET', filmUploadUrl($this->video))->assertNotFound();
+    filmUploadExpect(filmUploadPut($this->video, 3, filmUploadPart(filmUploadBytes(), 3)), 409, 'upload_ended');
+
+    filmUploadOpen($where === 'here' ? $this->video : $second, 999)->assertCreated()->assertJsonPath('arrived', []);
+    // The number of a month counts it as before.
+    expect(HealthVideoUpload::query()->where('user_id', $this->login->id)->count())->toBe(2);
+})->with([['here'], ['here', 1, 2], ['another video', 1]]);
+
+it('stops no film that is whole', function (): void {
+    $upload = filmUploadWith($this->video, 1, 2, 3);
+    filmUploadComplete($this->video)->assertNoContent();
+
+    filmUploadExpect(VideoFixtures::send('DELETE', filmUploadUrl($this->video)), 409, 'video_state_changed');
+    expect($upload->refresh()->status)->toBe('complete')->and($this->video->refresh()->status)->toBe('processing');
+});
+
+it('lets a company film be stopped only by the person whose upload it is', function (): void {
+    $upload = filmUploadCompany(VideoPromises::VERSION, 1);
+    $video = HealthVideo::query()->findOrFail($upload->video_id);
+    $owner = $upload->user_id;
+    VideoFixtures::onAdmin('CE');
+    filmUploadExpect(VideoFixtures::send('DELETE', filmUploadUrl($video)), 409, 'upload_of_somebody_else');
+    expect($upload->refresh()->only(['status', 'user_id']))->toBe(['status' => 'open', 'user_id' => $owner]);
+
+    filmUploadOpen($video, more: ['promises' => array_fill_keys(VideoPromises::KEYS, true), 'wording_version' => VideoPromises::VERSION])->assertOk();
+    VideoFixtures::send('DELETE', filmUploadUrl($video))->assertNoContent();
+    expect($upload->refresh()->status)->toBe('ended');
+});
+
 // ---- who, and what is told
 
 it('gives another doctor and staff without the key a 404 at every step', function (?string $role): void {
@@ -662,6 +702,7 @@ it('gives another doctor and staff without the key a 404 at every step', functio
     VideoFixtures::send('POST', $base, ['size_bytes' => UPLOAD_SIZE, 'extension' => 'mp4'])->assertNotFound();
     VideoFixtures::send('POST', $base)->assertNotFound();
     VideoFixtures::send('GET', $base)->assertNotFound();
+    VideoFixtures::send('DELETE', $base)->assertNotFound();
     VideoFixtures::send('PUT', "{$base}/99")->assertNotFound();
     VideoFixtures::send('POST', "{$base}/complete")->assertNotFound();
 })->with([null, 'CE']);

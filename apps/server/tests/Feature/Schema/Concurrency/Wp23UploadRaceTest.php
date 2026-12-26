@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Modules\Education\Actions\Upload\CompleteUpload;
 use App\Modules\Education\Actions\Upload\EndUpload;
 use App\Modules\Education\Actions\Upload\OpenUpload;
+use App\Modules\Education\Actions\Upload\StopUpload;
 use App\Modules\Education\Actions\Upload\TakePiece;
 use App\Modules\Education\Jobs\EndOldUploadsJob;
 use App\Modules\Education\Models\HealthVideo;
@@ -196,6 +197,19 @@ it('keeps no file of a piece whose upload ended meanwhile', function (string $is
     expect(VideoFixtures::refusal(fn () => ($this->during)(StoredFile::class, 'created', $second, fn () => ($this->piece)(2))))->toBe('upload_ended')
         ->and(($this->live)())->toBe($how === 'another film' ? 1 : 0);
 })->with('isolation levels')->with(['another film', 'the clean-up']);
+
+it('hands a film over or stops it, never both, when both come at one moment', function (string $isolation, string $first): void {
+    ($this->connect)($isolation);
+    $upload = ($this->begun)(1, 2, 3);
+    $stop = fn (): mixed => app(StopUpload::class)->handle(User::query()->findOrFail($this->ids['staff']), $this->ids['video'], 'changeCompany');
+    // Whoever comes in between is done first; the other one finds it so.
+    $refusal = VideoFixtures::refusal(fn () => ($this->during)(HealthVideo::class, 'retrieved',
+        $first === 'stopped' ? $stop : $this->complete, $first === 'stopped' ? $this->complete : $stop));
+
+    expect($refusal)->toBe($first === 'stopped' ? 'upload_ended' : 'video_state_changed')
+        ->and(DB::connection('wp23_second')->table('health_video_uploads')->where('id', $upload)->value('status'))->toBe($first === 'stopped' ? 'ended' : 'complete')
+        ->and(($this->rows)('health_video_runs'))->toBe($first === 'stopped' ? 0 : 1);
+})->with('isolation levels')->with(['stopped', 'whole']);
 
 it('keeps no file of a piece when a colleague took the upload over meanwhile', function (string $isolation): void {
     ($this->connect)($isolation);
