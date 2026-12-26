@@ -422,6 +422,8 @@ describe('the share form', () => {
         // The minute changes between the look and the press.
         ahead += 90_000;
         press('button', 'Look over and share');
+        // The server is asked first what this doctor can read already.
+        await screen.findByRole('alertdialog');
         expect(question()).toHaveTextContent('until 25/12/2026 12:03 pm');
         wait(5);
         expect(question()).toHaveTextContent('until 25/12/2026 12:03 pm');
