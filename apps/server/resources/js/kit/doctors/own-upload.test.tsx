@@ -77,20 +77,50 @@ describe('a photo', () => {
         expect(again()).toBeEnabled();
     });
 
-    it('blames the network only when there was no answer because of it', async () => {
-        await photo();
-        answer((options) => options.onNetworkError?.(new Error('offline')));
+    // The line can break after the file was kept, and a server can answer 504 for work that it finished.
+    it.each([
+        [
+            'a dead line',
+            (options: Options) =>
+                options.onNetworkError?.(new Error('offline')),
+        ],
+        [
+            'a server that failed',
+            (options: Options) => options.onHttpException?.({ status: 500 }),
+        ],
+        [
+            'a server that was too slow',
+            (options: Options) => options.onHttpException?.({ status: 504 }),
+        ],
+    ])(
+        'nobody knows about after %s, and it can go again',
+        async (_name, how) => {
+            const container = await photo();
+            answer(how);
 
-        expect(await screen.findByRole('alert')).toHaveTextContent(NETWORK);
-        expect(again()).toBeEnabled();
-    });
+            expect(await screen.findByRole('alert')).toHaveTextContent(
+                'We do not know yet whether the file arrived.',
+            );
+            expect(container).not.toHaveTextContent(
+                w('en', 'forms.file.not_sent'),
+            );
+            expect(container).not.toHaveTextContent(NETWORK);
+            expect(again()).toBeEnabled();
+        },
+    );
 
     it.each([
-        ['a server that failed', { status: 500 }],
-        ['too many tries', { status: 429 }],
-    ])('does not blame the network for %s', async (_name, response) => {
+        [
+            'too many tries',
+            (options: Options) => options.onHttpException?.({ status: 429 }),
+        ],
+        [
+            'a page that was open too long',
+            (options: Options) => options.onError?.({ expired: '' }),
+        ],
+    ])('was not sent after %s', async (_name, how) => {
         const container = await photo();
-        answer((options) => options.onHttpException?.(response));
+        answer(how);
 
         expect(await screen.findByRole('alert')).toHaveTextContent(
             w('en', 'forms.file.not_sent'),
@@ -126,5 +156,16 @@ describe('a document', () => {
         expect(await screen.findByRole('alert')).toHaveTextContent(words);
         expect(container).not.toHaveTextContent(NETWORK);
         expect(again()).toBeEnabled();
+    });
+});
+
+describe('a file without an answer', () => {
+    it('is told on the card alone, not at the top of the page too', async () => {
+        await photo();
+        const options = post.mock.lastCall?.[2] as Options;
+
+        expect(options.onNetworkError?.(new Error('offline'))).toBe(false);
+        expect(options.onHttpException?.({ status: 500 })).toBe(false);
+        expect(options.onHttpException?.({ status: 429 })).not.toBe(false);
     });
 });

@@ -13,7 +13,7 @@ import type {
 import { router } from '@inertiajs/react';
 import { ShieldCheck } from 'lucide-react';
 import { useCallback, useState } from 'react';
-import { keepUnlessStale } from '@/kit/data/stale-write';
+import { keepUnlessStale, unlessExpired } from '@/kit/data/stale-write';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { AuthProblem, SecondStepMethod } from '@/types/auth-pages';
@@ -21,6 +21,7 @@ import {
     PIN_LENGTH,
     SecondStepField,
     firstError,
+    keepInDialog,
     problemOf,
     problemText,
 } from './code-step';
@@ -50,6 +51,9 @@ export type RunOptions = {
     preserveState?: VisitOptions['preserveState'];
 };
 
+/** Adds the place of the answer to a send (lib/next-page.ts); left out = the page keeps its scroll place whatever comes. */
+export type PlaceOfAnswer = (options: VisitOptions) => VisitOptions;
+
 /** Sends an action now (or again after a step-up). */
 export type RunAction = (action: PendingAction, options?: RunOptions) => void;
 
@@ -60,6 +64,8 @@ export function sendAction(action: PendingAction, options: VisitOptions = {}) {
         // A stale save comes back as the fresh page: start again from its props (kit/data/stale-write.ts).
         preserveState: keepUnlessStale,
         ...options,
+        // Nothing was refused when the page was only open too long: the caller hears just the end of it.
+        onError: unlessExpired(options.onError),
     };
     const data = (action.data ?? {}) as RequestPayload;
 
@@ -90,6 +96,7 @@ export function StepUpDialog({
     stepUpUrl,
     stepUpMinutes,
     onConfirmed,
+    place = (options) => options,
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
@@ -98,6 +105,7 @@ export function StepUpDialog({
     stepUpMinutes: number;
     /** Called after the server accepted the second step. */
     onConfirmed: () => void;
+    place?: PlaceOfAnswer;
 }) {
     const { t } = useI18n();
     const [value, setValue] = useState('');
@@ -131,12 +139,22 @@ export function StepUpDialog({
             return;
         }
 
+        // No answer, so the action was not sent either: the dialog stays and says so. A used-up limit
+        // (429) goes on to the toast of the app.
+        const noAnswer = () => {
+            setValue('');
+            setError(t('auth.problem.generic'));
+
+            return false as const;
+        };
+
         setError(undefined);
-        router.post(stepUpUrl, { [field]: typed } as RequestPayload, {
+        const visit: VisitOptions = {
             preserveScroll: true,
             preserveState: true,
             onStart: () => setBusy(true),
             onFinish: () => setBusy(false),
+            onBeforeUpdate: keepInDialog,
             onSuccess: (page: Page) => {
                 const problem: AuthProblem | null = problemOf(page);
 
@@ -149,6 +167,9 @@ export function StepUpDialog({
 
                 onConfirmed();
             },
+            onNetworkError: noAnswer,
+            onHttpException: ({ status }) =>
+                status >= 500 ? noAnswer() : undefined,
             onError: (errors: Errors) => {
                 setValue('');
                 setError(
@@ -156,7 +177,12 @@ export function StepUpDialog({
                         t('auth.problem.generic'),
                 );
             },
-        });
+        };
+        router.post(
+            stepUpUrl,
+            { [field]: typed } as RequestPayload,
+            place(visit),
+        );
     };
 
     return (
@@ -199,33 +225,39 @@ export function useStepUp({
     stepUpUrl,
     method,
     stepUpMinutes,
+    place,
 }: {
     stepUpUrl: string;
     method: SecondStepMethod;
     stepUpMinutes: number;
+    place?: PlaceOfAnswer;
 }) {
     const [pending, setPending] = useState<{
         action: PendingAction;
         options: RunOptions;
     } | null>(null);
 
-    const run: RunAction = useCallback((action, options = {}) => {
-        sendAction(action, {
-            onSuccess: (page: Page) => {
-                if (needsStepUp(page)) {
-                    setPending({ action, options });
-                    options.onDeferred?.();
+    const run: RunAction = useCallback(
+        (action, options = {}) => {
+            const visit: VisitOptions = {
+                onSuccess: (page: Page) => {
+                    if (needsStepUp(page)) {
+                        setPending({ action, options });
+                        options.onDeferred?.();
 
-                    return;
-                }
+                        return;
+                    }
 
-                options.onSuccess?.(page);
-            },
-            onError: (errors: Errors) => options.onError?.(errors),
-            onFinish: () => options.onFinish?.(),
-            ...keepingState(options),
-        });
-    }, []);
+                    options.onSuccess?.(page);
+                },
+                onError: (errors: Errors) => options.onError?.(errors),
+                onFinish: () => options.onFinish?.(),
+                ...keepingState(options),
+            };
+            sendAction(action, place ? place(visit) : visit);
+        },
+        [place],
+    );
 
     const dialog = (
         <StepUpDialog
@@ -238,6 +270,7 @@ export function useStepUp({
             method={method}
             stepUpUrl={stepUpUrl}
             stepUpMinutes={stepUpMinutes}
+            place={place}
             onConfirmed={() => {
                 const waiting = pending;
                 setPending(null);

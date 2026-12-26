@@ -20,6 +20,8 @@ use App\Modules\Doctors\Policies\DutyShiftPolicy;
 use App\Modules\Doctors\Policies\SchedulePolicy;
 use App\Modules\Foundation\Support\PermissionSet;
 use App\Modules\Payments\Policies\DoctorFeeOfferPolicy;
+use App\Modules\Vault\Models\VaultItem;
+use App\Modules\Vault\Policies\VaultItemPolicy;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -59,6 +61,7 @@ function policyScopeRows(): array
     $request = static fn (User $user): array => [$user, DataRightsRequest::factory()->create(['assigned_to' => $user->id])];
     $hold = static fn (User $user): array => [$user, LegalHold::factory()->create()];
     $move = static fn (User $user): array => [$user, PhoneChangeRequest::factory()->support()->create()];
+    $item = static fn (User $user): array => [$user, VaultItem::factory()->create()];
     $user = static fn (User $user): array => [$user];
 
     return [
@@ -66,6 +69,8 @@ function policyScopeRows(): array
         LegalHoldPolicy::class => [LegalHoldPolicy::KEY, ['ADM'], ['viewAny' => $user, 'create' => $user, 'release' => $hold]],
         // `object` asks for no key: it is the owner's own, and none of these roles owns the account that would be moved.
         PhoneChangeRequestPolicy::class => [MoveDeciders::KEY, ['OPS', 'ADM'], ['object' => $move, 'decide' => $move]],
+        // The patient side has the key too, and asks VaultAccess: this Policy is the doctor's door only.
+        VaultItemPolicy::class => [VaultItemPolicy::KEY, ['DOC'], ['viewAsDoctor' => $item]],
     ];
 }
 

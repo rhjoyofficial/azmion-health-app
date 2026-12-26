@@ -214,7 +214,7 @@ describe('my data rights: asking', () => {
         });
 
         expect(dialog).toHaveTextContent(
-            'We put the profile, family, consents and requests in one file.',
+            'We put the profile, family, health records, consents and requests in one file.',
         );
         expect(dialog).toHaveTextContent(
             'When it is ready you download it on this page. The link works for 24 hours and 3 downloads.',

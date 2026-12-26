@@ -60,9 +60,24 @@ it('keeps the accepted document while its renewal waits', function (): void {
     $rows = array_column(ApplyFixtures::props('/console/credentials', 'console/credentials/index')['credentials'], 'canRenew', 'id');
     expect($rows)->toBe([$new->id => false, $old->id => false]);
 
+    // The same file once more is the renewal that waits: its answer can have been lost. Another file is refused.
     ($this->send)(['replaces_id' => $old->id])->assertStatus(303);
+    expect(ApplyFixtures::errors())->toBe([])
+        ->and(DoctorCredential::query()->count())->toBe(2)
+        ->and(AccessFixtures::notices($lead, 'staff.doctor_application_waiting'))->toBe(1);
+    ($this->send)(['replaces_id' => $old->id, 'files' => [ApplyFixtures::upload(ApplyFixtures::picture())]])->assertStatus(303);
     expect(ApplyFixtures::errors())->toBe(['files' => ApplyFixtures::words('renewal_waiting')])
         ->and(StoredFile::query()->whereNull('deleted_at')->whereNotNull('uploaded_by')->count())->toBe(1);
+});
+
+it('takes the same file as a document of its own beside a renewal that waits', function (): void {
+    $old = ApplyFixtures::paper($this->doctor, 'other', 'verified');
+    ($this->send)(['type' => 'other', 'replaces_id' => $old->id])->assertStatus(303);
+    ($this->send)(['type' => 'other'])->assertStatus(303);
+
+    expect(ApplyFixtures::errors())->toBe([])
+        ->and(DoctorCredential::query()->where('status', 'pending')->where('replaces_id', $old->id)->count())->toBe(1)
+        ->and(DoctorCredential::query()->where('status', 'pending')->whereNull('replaces_id')->count())->toBe(1);
 });
 
 it('renews only an own accepted document of the same type', function (): void {

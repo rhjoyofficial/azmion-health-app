@@ -116,6 +116,7 @@ export default function InviteAdult(props: InviteAdultPageProps) {
     return (
         <AccountPage
             title={t('accounts.invite.title')}
+            failedWrite="create"
             back={{
                 href: props.actions.back,
                 label: t('accounts.invite.back'),

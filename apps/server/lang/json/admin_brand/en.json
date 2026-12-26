@@ -19,6 +19,7 @@
     "admin_brand.support_phone": "Support phone",
     "admin_brand.support_phone_hint": "Shown in the apps, on the website and on receipts.",
     "admin_brand.preview.title": "Preview",
+    "admin_brand.preview.failed": "The new preview could not be made. You see the last one.",
     "admin_brand.preview.patient_app": "Patient app",
     "admin_brand.preview.doctor_app": "Doctor app",
     "admin_brand.preview.website": "Website",

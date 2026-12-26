@@ -362,6 +362,8 @@ export type FamilyMemberPageProps = {
         /** POST; family_manager only. */
         addAllergy: string | null;
         addCondition: string | null;
+        /** GET the health records, where the viewer may read them (`vault_all`); null otherwise. Always sent. */
+        vault?: string | null;
         /** GET PA-91 for this person (manage scope). */
         sharing: string | null;
         /** GET PA-96 for this person (manage scope). */
@@ -418,6 +420,11 @@ export type FamilyMemberRow = {
     ownAccountOffered: boolean;
     /** GET the member page; null for another adult who gives the viewer no `profile` scope (that page answers 404). */
     url: string | null;
+    /**
+     * GET the health records of this person, where the viewer may read them (`vault_all`): also when that is all they were
+     * given and `url` is null. Always sent.
+     */
+    vaultUrl?: string | null;
     /** GET the consent page of a dependant whose consent is due; null otherwise, and for a viewer who does not manage them. */
     consentUrl: string | null;
     /**

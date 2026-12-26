@@ -25,6 +25,7 @@ use App\Modules\Doctors\Support\DoctorProblem;
 use App\Modules\Doctors\Support\OwnDoctor;
 use App\Modules\Doctors\Support\ReviewerNotices;
 use App\Modules\Doctors\Support\UploadRefusal;
+use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -37,6 +38,9 @@ use Throwable;
  * once its size, its pages and its content are checked, or refused: never cleaned. The files are written before the
  * transaction and removed when it fails; the type is read again under a share lock in the transaction that writes the
  * document, so an upload and a switched-off type happen one after the other.
+ *
+ * The answer can be lost after the document was kept, and the page then offers to send the file again: a file that a
+ * waiting document of the same type holds already is that document, never a second one.
  */
 final class UploadCredential
 {
@@ -85,12 +89,13 @@ final class UploadCredential
 
         $kept = [];
         $isSaved = false;
+        $isRepeated = false;
         try {
             foreach ($upload->files as $index => $file) {
                 $kept[] = $mimes[$index] === self::PDF ? $this->keepPdf($file, $doctorId, $user) : $this->keepPicture($file, $doctorId, $user);
             }
 
-            return DB::transaction(function () use ($upload, $lock, $mimes, $kept, $isApplication, &$isSaved): DoctorCredential {
+            $credential = DB::transaction(function () use ($upload, $lock, $mimes, $kept, $isApplication, &$isSaved, &$isRepeated): DoctorCredential {
                 // A notice that fails after the commit must not take the files of a saved change.
                 DB::afterCommit(function () use (&$isSaved): void {
                     $isSaved = true;
@@ -99,6 +104,11 @@ final class UploadCredential
                 $this->assertTypeTakes(
                     DoctorDocumentType::query()->where('code', $upload->type)->sharedLock()->first(), $upload, $mimes,
                 );
+                $same = $this->sameDocument($doctor, $upload, array_map(fn (array $page): string => $page['file']->sha256, $kept));
+                $isRepeated = $same !== null;
+                if ($same !== null) {
+                    return $this->withLatestEntries($doctor, $same, $upload);
+                }
                 $credential = $upload->addTo === null
                     ? $this->newCredential($doctor, $upload, $kept[0]['file'])
                     : $this->waitingCredential($doctor, $upload, count($kept));
@@ -113,17 +123,18 @@ final class UploadCredential
                     ETag::touch('doctor_credentials', $credential->id);
                 }
                 ETag::touch('doctors', $doctor->id);
-                $this->audit->audit('doctor_credential.uploaded', $credential, [], [
-                    'type' => $credential->type, 'status' => $credential->status, 'number_masked' => $credential->maskedNumber(),
-                    'issued_on' => $upload->issuedOn, 'replaces_id' => $credential->replaces_id,
-                    'file_ids' => array_map(fn (array $page): string => $page['file']->id, $kept),
-                ]);
+                $this->record($credential, $upload, array_map(fn (array $page): string => $page['file']->id, $kept));
                 if (! $isApplication && $upload->addTo === null) {
                     ReviewerNotices::credential();
                 }
 
                 return $credential;
             }, 3);
+            foreach ($isRepeated ? $kept : [] as $page) {
+                $this->files->delete($page['file'], 'the document is there already');
+            }
+
+            return $credential;
         } catch (Throwable $e) {
             foreach ($isSaved ? [] : $kept as $page) {
                 $this->files->delete($page['file'], 'document not kept');
@@ -131,6 +142,51 @@ final class UploadCredential
 
             throw $e;
         }
+    }
+
+    /**
+     * The document that holds these files already, read under the doctor's lock: it waits, is of this type, and is the
+     * one the picture was meant for, or renews the same document.
+     *
+     * @param  list<string>  $hashes
+     */
+    private function sameDocument(Doctor $doctor, CredentialUpload $upload, array $hashes): ?DoctorCredential
+    {
+        return $doctor->credentials()
+            ->where('type', $upload->type)->where('status', CredentialStatus::Pending->value)
+            ->when($upload->addTo !== null,
+                fn (Builder $query) => $query->whereKey($upload->addTo),
+                fn (Builder $query) => $query->where('replaces_id', $upload->replacesId))
+            ->with('pages.file')->orderBy('created_at')->orderBy('id')->get()
+            ->first(fn (DoctorCredential $credential): bool => array_diff(
+                $hashes, $credential->pages->map(fn (DoctorCredentialFile $page): string => $page->file->sha256)->all(),
+            ) === []);
+    }
+
+    /** The number and the day can have been put right between the two tries: what was typed last counts. */
+    private function withLatestEntries(Doctor $doctor, DoctorCredential $credential, CredentialUpload $upload): DoctorCredential
+    {
+        $credential->fill(array_filter(
+            ['number' => $upload->number, 'issued_on' => $upload->issuedOn], fn (?string $value): bool => $value !== null,
+        ));
+        if ($upload->addTo !== null || ! $credential->isDirty()) {
+            return $credential;
+        }
+        $credential->save();
+        ETag::touch('doctor_credentials', $credential->id);
+        ETag::touch('doctors', $doctor->id);
+        $this->record($credential, $upload, $credential->pages->pluck('file_id')->all());
+
+        return $credential;
+    }
+
+    /** @param  array<int, string>  $fileIds */
+    private function record(DoctorCredential $credential, CredentialUpload $upload, array $fileIds): void
+    {
+        $this->audit->audit('doctor_credential.uploaded', $credential, [], [
+            'type' => $credential->type, 'status' => $credential->status, 'number_masked' => $credential->maskedNumber(),
+            'issued_on' => $upload->issuedOn, 'replaces_id' => $credential->replaces_id, 'file_ids' => $fileIds,
+        ]);
     }
 
     /**
@@ -182,7 +238,7 @@ final class UploadCredential
     {
         $bytes = (string) file_get_contents($file->getRealPath());
         try {
-            $picture = $this->reencoder->reencode($bytes, new ImageLimits(minSide: self::MIN_PICTURE_SIDE, downscale: true));
+            $picture = $this->reencoder->reencode($bytes, new ImageLimits(minSide: self::MIN_PICTURE_SIDE, downscale: true, onWhite: true));
         } catch (FileRefused $refused) {
             throw UploadRefusal::of($refused, $bytes);
         }

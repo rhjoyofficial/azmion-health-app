@@ -93,6 +93,9 @@ export default function FamilyMember(props: FamilyMemberPageProps) {
     };
     const showsIdentity = person.nidMasked !== undefined;
     const links = [
+        actions.vault
+            ? { href: actions.vault, label: t('vault_pages.title') }
+            : null,
         actions.sharing
             ? { href: actions.sharing, label: t('accounts.member.sharing') }
             : null,

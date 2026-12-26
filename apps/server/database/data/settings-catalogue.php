@@ -88,6 +88,14 @@ declare(strict_types=1);
  * - NEW by plan-WP-08 decision 38 (229 become 230; lead, 23 Dec 2026): accounts.own_account_wait_days (3, 0 to 14, class
  *   role): how long the other managers of a dependant may stop the hand-over of the record to an own account.
  *
+ * Named departures of plan-WP-18 (decision 48, by CR; 230 become 236), all class none:
+ * - NEW, spec_row null, not sensitive: vault.item_max_pages (20, 1 to 50), vault.pdf_original_max_mb (10, 1 to 50; CR-30),
+ *   vault.share_max_items (20, 1 to 50), vault.share_custom_max_hours (720, 1 to 8760; never below the largest preset).
+ * - NEW limiters, sensitive like their siblings: rate_limits.upload_pages ([300, 60] per user) and rate_limits.vault_files
+ *   ([600, 1] per user), so the pictures of a long report never spend the bucket `api`.
+ * - NEW by the review of the uploads, finding 2 (lead, 25 Dec 2026; 252 become 254): vault.max_open_uploads (10, 1 to 100) and
+ *   vault.max_stored_mb (2048, 100 to 51200), spec_row null, not sensitive, class none: open uploads of one login in
+ *   one vault, and what one vault may hold.
  *
  * Named departures of plan-WP-11 (decision 53; the last block of this file):
  * - NEW rate_limits.doctor_registration [10, 1440] per IP: the limiter of the public doctor sign-up (decision 5, R7);
@@ -616,6 +624,54 @@ return [
         'description' => 'Share window choices offered, in hours.',
     ],
     [
+        'key' => 'vault.item_max_pages', 'spec_row' => null, 'type' => 'int',
+        'default' => 20,
+        'min' => 1, 'max' => 50, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Most pages one paper of the vault may have.',
+    ],
+    [
+        'key' => 'vault.pdf_original_max_mb', 'spec_row' => null, 'type' => 'int',
+        'default' => 10,
+        'min' => 1, 'max' => 50, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Largest original PDF the vault keeps beside its pages, in MB.',
+    ],
+    [
+        'key' => 'vault.share_max_items', 'spec_row' => null, 'type' => 'int',
+        'default' => 20,
+        'min' => 1, 'max' => 50, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Most papers one share with a doctor may hold.',
+    ],
+    [
+        'key' => 'vault.share_custom_max_hours', 'spec_row' => null, 'type' => 'int',
+        'default' => 720,
+        'min' => 1, 'max' => 8760, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Longest time a person may share a paper with a doctor, in hours. Never below the largest share window choice.',
+    ],
+    [
+        'key' => 'vault.max_open_uploads', 'spec_row' => null, 'type' => 'int',
+        'default' => 10,
+        'min' => 1, 'max' => 100, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Most uploads one login may have open at the same time in the vault of one person.',
+    ],
+    [
+        'key' => 'vault.max_stored_mb', 'spec_row' => null, 'type' => 'int',
+        'default' => 2048,
+        'min' => 100, 'max' => 51200, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Most storage the vault of one person may use, in MB. When it is full, no new upload is opened; saved papers stay.',
+    ],
+    [
         'key' => 'text.max_chars', 'spec_row' => 'text.max_chars', 'type' => 'json',
         'default' => ['chat' => 1000, 'default' => 2000, 'symptoms' => 1000],
         'min' => 100, 'max' => 10000, 'allowed' => ['required_keys' => ['default', 'symptoms', 'chat']],
@@ -1064,6 +1120,22 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => true, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Rate limit on patient account look-ups by one staff user: [count, minutes].',
+    ],
+    [
+        'key' => 'rate_limits.upload_pages', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
+        'default' => [300, 60], // plan-WP-18 decision 48
+        'min' => 1, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Rate limit on uploaded pages, per user: [count, minutes].',
+    ],
+    [
+        'key' => 'rate_limits.vault_files', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
+        'default' => [600, 1], // plan-WP-18 decision 48
+        'min' => 1, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Rate limit on opening pictures and PDFs of the vault, per user: [count, minutes].',
     ],
     [
         'key' => 'api.idempotency_hours', 'spec_row' => 'api.idempotency_hours', 'type' => 'int',

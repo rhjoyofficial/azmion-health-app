@@ -4,6 +4,7 @@
     "content.pdf.fit": "Fit to width",
     "content.pdf.keys": "Page Up and Page Down change the page, Home and End go to the first and the last. Plus and minus change the size. The arrow keys scroll.",
     "content.pdf.larger": "Larger",
+    "content.pdf.letters_uncertain": "Some letters may look wrong: a font is missing in this file.",
     "content.pdf.next": "Next page",
     "content.pdf.open_again": "Open it again",
     "content.pdf.opening": "Opening the document",

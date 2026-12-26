@@ -190,7 +190,7 @@ it('previews a value: checked, effect, problems and warnings, and saves nothing'
     ])
         ->and($later->json('effect'))->toBe('new_records')
         ->and($later->json('effectiveFrom'))->toBe('2027-02-01T09:00:00+06:00')
-        ->and($bad->json('problems'))->toBe(['pin.max_attempts must be a whole number'])
+        ->and($bad->json('problems'))->toBe(['“PIN tries” must be a whole number'])
         ->and(SettingChange::query()->count())->toBe(0);
 });
 

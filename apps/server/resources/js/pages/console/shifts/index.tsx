@@ -7,7 +7,7 @@ import { CalendarClock, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
-import { keepUnlessStale } from '@/kit/data/stale-write';
+import { keepUnlessStale, unlessExpired } from '@/kit/data/stale-write';
 import { DutyStatusSwitch } from '@/kit/doctors/duty-status-switch';
 import {
     MissingSeats,
@@ -39,7 +39,7 @@ import SwapRequest from './swap-request';
 export default function ConsoleShifts(props: ShiftsPageProps) {
     const { t } = useI18n();
     const errors = usePage().props.errors ?? {};
-    const problem = Object.values(errors)[0];
+    const problem = Object.values(errors).find((words) => words !== '');
 
     return (
         <AuthWorkArea
@@ -170,7 +170,7 @@ function Supervised({
         preserveScroll: true,
         preserveState: keepUnlessStale,
         onSuccess: close,
-        onError: close,
+        onError: unlessExpired(close),
         onFinish: () => setBusy(false),
     };
 

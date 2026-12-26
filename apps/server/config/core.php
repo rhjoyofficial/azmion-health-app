@@ -62,8 +62,10 @@ return [
     // Bump it whenever the seed content changes (WP-05 set the first real one). wp09-1: the AdminSample part
     // (plan-WP-09 decision 51). wp10-1: the WebsiteSample part (plan-WP-10 decision 25); wp11-1: the sample doctors
     // under the rules of WP-11 (pictures in the vault, the publish mark of the shift). wp11-2: the two joined, one value for both.
+    // wp11-wp18-1 and 2: the papers of the sample patient and the sample child (plan-WP-18 decision 55), PAT with the family role.
+    // wp11-wp18-3: the website, the videos and the papers joined, one value for all of them.
     'sample' => [
-        'seed_version' => 'wp11-2',
+        'seed_version' => 'wp11-wp18-3',
         // The sample login PIN (plan-WP-05 decision 24, plan-WP-07 decision 41 and R27: no password any more): only from
         // the environment, never in git. scripts/setup-local.ps1 draws one the PIN rules accept into apps/server/.env;
         // phpunit.xml carries a throwaway test value. The seed refuses a missing or too-easy PIN and stores it only as
@@ -92,6 +94,9 @@ return [
             'backups' => env('FILES_BUCKET_BACKUPS', 'dorodi-backups'),
             'health-videos' => env('FILES_BUCKET_HEALTH_VIDEOS', 'dorodi-health-videos'),
         ],
+        // Uploads worked on at the same time, all servers together: pictures redrawn (about 36 MiB each) and original PDFs
+        // checked (about 19 MiB for a scan of 10 MB, more for a hostile file). Each one holds a PHP worker.
+        'reencode_parallel' => (int) env('FILES_REENCODE_PARALLEL', 2),
     ],
 
 ];

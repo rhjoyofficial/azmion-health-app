@@ -10,14 +10,24 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SetApiLocale;
 use App\Http\Middleware\SetLocale;
 use App\Modules\Foundation\Http\Middleware\SetActiveRole;
+use App\Modules\Foundation\Support\LostStep;
+use App\Modules\Vault\Support\UploadTooLarge;
 use App\Modules\Web\Http\Middleware\HandleSiteRequests;
 use App\Modules\Web\Http\Middleware\SiteLocale;
 use App\Modules\Web\Http\Middleware\SiteSecurityHeaders;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\PostTooLargeException;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\ThrottleRequests;
+
+// No exception keeps the arguments of its calls: a PIN or a phone number would stand in every error text (plan-WP-12, T11). Said here,
+// where a request, artisan and every worker begin, so that a server with another php.ini is safe as well.
+ini_set('zend.exception_ignore_args', '1');
+ini_set('zend.exception_string_param_max_len', '0');
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -33,11 +43,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->encryptCookies(except: ['appearance', 'locale', 'dorodi_sidebar', 'dorodi_large_text', 'dorodi_low_data']);
 
         // A guest is sent to the sign-in page of the surface asked for (plan-WP-07 decision 6, R5).
-        $middleware->redirectGuestsTo(fn (Request $request): string => match (true) {
-            $request->is('console', 'console/*') => '/console/sign-in',
-            $request->is('admin', 'admin/*') => '/admin/sign-in',
-            default => '/app/sign-in',
-        });
+        $middleware->redirectGuestsTo(LostStep::guestsTo(...));
 
         // R18: forwarded headers only from the proxies in config('trustedproxy.proxies') (TRUSTED_PROXIES; empty = none,
         // fail closed), read by the framework's TrustProxies at each request. Only For, Proto and Host are believed.
@@ -80,6 +86,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'throttle:site',
         ]);
         $middleware->group(SiteRequest::FEEDS, [SiteRobotsHeader::class, 'throttle:site']);
+
+        // Laravel moves `auth` and `throttle` ahead of everything that is not in its list of priorities. The language comes before
+        // both, or the words of a limit are in the default language on every page (walk of WP-18a, L3).
+        $middleware->prependToPriorityList(before: [AuthenticatesRequests::class, ThrottleRequests::class], prepend: SetLocale::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // A refused web form flashes what was typed into the session. Never a second copy there of a NID, an address, a
@@ -91,11 +101,17 @@ return Application::configure(basePath: dirname(__DIR__))
             'totp_code', 'recovery_code', 'ticket', 'trust_token',
             'substance', 'generic_name', 'reaction', 'severity', 'condition', 'onset_date', 'status', 'blood_group',
             'old_phone', 'details', 'note', 'outcome', 'reason', 'name', 'birth_date',
+            // The fields of a paper in the vault, and a search word, which can name an illness (props reviews 18a: L5, N2).
+            'title', 'occurred_on', 'kind', 'search',
         ]);
 
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // plan-WP-18 decision 13 (e): a page or a PDF above PHP's own limit has the words of the upload. Before the line below,
+        // which answers every other address.
+        $exceptions->render(fn (PostTooLargeException $e, Request $request) => UploadTooLarge::render($e, $request));
 
         // spec/05 1.4 (N7): every framework error under /api/v1 answers problem+json; web pages keep their own answers.
         $exceptions->render(fn (Throwable $e, Request $request) => ApiProblems::render($e, $request));

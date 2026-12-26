@@ -181,7 +181,7 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
             Route::get('people/{person}/sharing', [SharingController::class, 'show'])->name('people.sharing');
             Route::put('people/{person}/sharing', [SharingController::class, 'update'])->name('people.sharing.update');
             Route::post('people/{person}/hidden-items', [HiddenItemController::class, 'store'])->name('people.hidden-items.store');
-            Route::delete('people/{person}/hidden-items/{rule}', [HiddenItemController::class, 'destroy'])->whereUuid('rule')->middleware('step_up')->name('people.hidden-items.destroy');
+            Route::delete('people/{person}/hidden-items/{rule}', [HiddenItemController::class, 'destroy'])->whereUuid('rule')->middleware([BackToList::SHARING, 'step_up'])->name('people.hidden-items.destroy');
         });
         Route::get('account/access-log', AccessLogController::class)->middleware(['can:'.AccountPermissions::ACCESS_LOG, 'throttle:api', 'person:manage'])->name('account.access-log');
     });

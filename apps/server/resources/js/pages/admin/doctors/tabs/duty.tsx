@@ -147,7 +147,7 @@ function RoleForm({ data, url }: { data: DoctorDutyTab; url: string }) {
                     }
                 />
             ))}
-            {problem === null ? null : (
+            {!problem ? null : (
                 <p role="alert" className="text-body text-text-danger">
                     {problem}
                 </p>

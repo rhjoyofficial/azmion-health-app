@@ -117,6 +117,18 @@ it('sends nothing without the newest text agreed to', function (Closure $send): 
     'a version that does not exist' => [fn () => ApplyFixtures::submit(version: 9)],
 ]);
 
+// The line broke after the refusal, so the page never read it and sends the same key again (review of wp/18a-failed, H1).
+it('is sent when the parts that were missing are there now, also with the key of the refused press', function (): void {
+    $key = (string) Str::uuid();
+    ApplyFixtures::submit(key: $key)->assertStatus(303);
+    expect(ApplyFixtures::errors())->not->toBe([]);
+
+    ApplyFixtures::complete($this->doctor);
+    ApplyFixtures::submit(key: $key)->assertStatus(303)->assertHeaderMissing('Idempotent-Replayed');
+
+    expect($this->doctor->refresh()->status)->toBe('applied')->and(DoctorConsentRecord::query()->count())->toBe(1);
+});
+
 it('is sent once: a second press changes nothing', function (): void {
     ApplyFixtures::complete($this->doctor);
     $key = (string) Str::uuid();

@@ -15,11 +15,18 @@ import {
     useState,
 } from 'react';
 import type { ReactNode, RefObject } from 'react';
-import { ProblemAlert, problemOf, usePageErrors } from '@/kit/auth/code-step';
+import {
+    ProblemAlert,
+    problemOf,
+    problemOfPage,
+    usePageErrors,
+} from '@/kit/auth/code-step';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { sendAction, useStepUp } from '@/kit/auth/step-up-dialog';
-import type { RunAction } from '@/kit/auth/step-up-dialog';
+import type { PlaceOfAnswer, RunAction } from '@/kit/auth/step-up-dialog';
 import { Alert } from '@/kit/feedback/alert';
+import { FailedNote } from '@/kit/feedback/failed';
+import type { FailedWrite } from '@/kit/feedback/failed';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import { cn } from '@/lib/utils';
@@ -86,27 +93,32 @@ function honest(run: RunAction): RunAction {
  * and, when the server asks for a fresh second step, opens the dialog and sends the same write
  * again. Render `dialog` once, through AccountPage's `dialog`.
  */
-export function useAccountRun(stepUp: AccountStepUp) {
+export function useAccountRun(stepUp: AccountStepUp, place?: PlaceOfAnswer) {
     const { run, dialog, open } = useStepUp({
         stepUpUrl: stepUp.url,
         method: stepUp.method,
         stepUpMinutes: stepUp.minutes,
+        place,
     });
 
     return { run: useMemo(() => honest(run), [run]), dialog, open };
 }
 
-const plainRun: RunAction = honest((action, options = {}) =>
-    sendAction(action, {
-        onSuccess: (page: Page) => options.onSuccess?.(page),
-        onError: (errors: Errors) => options.onError?.(errors),
-        onFinish: () => options.onFinish?.(),
-    }),
-);
+const plainRun = (place: PlaceOfAnswer = (options) => options): RunAction =>
+    honest((action, options = {}) =>
+        sendAction(
+            action,
+            place({
+                onSuccess: (page: Page) => options.onSuccess?.(page),
+                onError: (errors: Errors) => options.onError?.(errors),
+                onFinish: () => options.onFinish?.(),
+            }),
+        ),
+    );
 
 /** `run(action)` for a page with no step-up action: the write goes out as it is. */
-export function usePlainRun(): RunAction {
-    return plainRun;
+export function usePlainRun(place?: PlaceOfAnswer): RunAction {
+    return useMemo(() => plainRun(place), [place]);
 }
 
 /**
@@ -209,6 +221,7 @@ export function AccountPage({
     back,
     personName,
     problem,
+    failedWrite,
     dialog,
     children,
 }: {
@@ -232,14 +245,16 @@ export function AccountPage({
      * Account page does not follow that pick.
      */
     personName?: string | null;
-    /** The page problem (auth_errors); the step-up request is the dialog's and is not shown. */
+    /** The page problem (auth_errors); what belongs to the step-up dialog is not shown. */
     problem?: AuthProblem | null;
+    /** `create` for a page that is only a form: after no answer the words lead to `back` first. */
+    failedWrite?: FailedWrite;
     /** The step-up dialog of `useAccountRun()`. */
     dialog?: ReactNode;
     children: ReactNode;
 }) {
     const errors = usePageErrors();
-    const shown = problem?.code === 'step_up_required' ? null : problem;
+    const shown = problemOfPage(problem);
     const refusal = useRef<HTMLDivElement>(null);
     const errorWords = errors.form ?? errors.stale_write;
     const limit = useUnclaimedLimit();
@@ -290,11 +305,9 @@ export function AccountPage({
                 {intro ? (
                     <p className="text-body text-text-secondary">{intro}</p>
                 ) : null}
+                <FailedNote what={failedWrite} look={back} />
                 <div ref={refusal} className="flex flex-col gap-4 empty:hidden">
-                    <ProblemAlert
-                        problem={shown ?? null}
-                        surface="patient_web"
-                    />
+                    <ProblemAlert problem={shown} surface="patient_web" />
                     {errors.form ? (
                         <Alert tone="danger" announce title={errors.form} />
                     ) : null}

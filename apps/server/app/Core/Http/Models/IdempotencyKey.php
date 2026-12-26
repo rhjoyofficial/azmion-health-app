@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $key
  * @property string $route
  * @property int|null $response_status
- * @property array<array-key, mixed>|null $response_body
+ * @property string|array<array-key, mixed>|null $response_body the encrypted answer; an array only in rows from before the encryption
  * @property CarbonImmutable|null $locked_until
  * @property string|null $lock_token
  * @property CarbonImmutable $expires_at

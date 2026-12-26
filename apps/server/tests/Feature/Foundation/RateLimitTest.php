@@ -84,6 +84,9 @@ it('registers all 23 limiters (spec/03 8.3, media, the three of the website, the
     'invites (per inviter; plan-WP-08)' => ['invites', [[10, 86400]]],
     'nid_save (per account; plan-WP-08)' => ['nid_save', [[3, 86400]]],
     'patient_lookup (per staff user; plan-WP-08)' => ['patient_lookup', [[30, 3600]]],
+    // plan-WP-18 decision 47: pages sent and pictures opened, per user.
+    'upload_pages (per user; plan-WP-18)' => ['upload_pages', [[300, 3600]]],
+    'vault_files (per user; plan-WP-18)' => ['vault_files', [[600, 60]]],
     // invite_sms is an object counted only by hitPhone in the Action; a route that named it would fail closed.
     'invite_sms (no route carries it: one try a minute; plan-WP-08)' => ['invite_sms', [[1, 60]]],
     'doctor_registration (new doctor applications, per IP; plan-WP-11 decision 5, R7)' => ['doctor_registration', [[10, 86400]]],
@@ -120,9 +123,10 @@ it('reads the per-IP count of the sign-in limiters from their own per_ip member,
     'two_factor' => ['two_factor', 'per_account', [5, 5]],
 ]);
 
-it('names exactly the 23 limiters of the settings catalogue', function (): void {
-    // The 15 of main, three of plan-WP-10 (site, site_search, site_video) four of plan-WP-08 decision 41 and doctor_registration of plan-WP-11 decision 5.
-    expect(RateLimits::LIMITERS)->toHaveCount(23)
+it('names exactly the 25 limiters of the settings catalogue', function (): void {
+    // The 15 of main, three of plan-WP-10 (site, site_search, site_video), four of plan-WP-08 decision 41, doctor_registration of
+    // plan-WP-11 decision 5, and upload_pages and vault_files of plan-WP-18 decision 47.
+    expect(RateLimits::LIMITERS)->toHaveCount(25)
         ->and(RateLimits::LIMITERS)->toBe(RateLimitShape::LIMITERS);
 });
 

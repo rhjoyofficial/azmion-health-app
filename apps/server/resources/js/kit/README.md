@@ -44,3 +44,32 @@ Shared base of WP-08 and WP-09 (plan-WP-09 decision 53, plan-WP-08 decision 8). 
 - Inertia sends the redirect visit with the options of the refused write, so a write that sends a version sets `preserveState: keepUnlessStale` (`kit/data/stale-write.ts`), never a plain `true`: the page keeps its state after a save or a refused field, and starts again from the fresh props after a stale save. `sendAction` (every `useAdminRun` write) does it. Only a page whose fields ALL live in `useVersionedForm` keeps them after a stale save too (`preserveState: true`): long typing is not lost, the form is `outdated` and its Save stays off until the fresh values are loaded.
 - The values of the form and the version it sends are ONE snapshot in state (22 Dec, lost update found in review). A write that keeps the page brings fresh props under a form that still holds the old values; a version read from the props at that moment would send old values as if they were current, and the server could not refuse them. Use `useVersionedForm(fresh, equal)` (`kit/data/versioned-form.tsx`) for every form whose fields live in state: send `form.version`, never `props.version`. An untouched form goes on from the fresh record; one with typing is `outdated`, keeps its own version, and shows `ChangedElsewhere` with the way to the fresh values. Call `form.saved(stored, sent)` in the `onSuccess` of its own save. Its test: rerender with a newer version, save untouched, and the new version must not go out with the old values.
 - The base added no kit component for this. WP-09 step 5 ran it in a real browser with the real Inertia client (`pages/admin-stale-save.browser.test.tsx`, the role page; the server is played by a fake HTTP client, its side is proven by `RolePermissionsTest` and `StaleWriteTest`).
+
+## A write without an answer (`feedback/failed.tsx`)
+
+The line can break after the server did the work. So a write ends in one of three ways, and no page mixes them up:
+
+- **Saved:** `onSuccess`.
+- **Not saved:** a refusal, a used-up limit (429), a page that was open too long (419: a toast, and `onError` with the key `expired`, which has no words). Each says so itself. When the session is over too, the sign-in page says that the last step was not done (`LostStep`).
+- **We do not know yet:** no answer, a fault of the server (500 and up), or the person went on before the answer came. The frame of every signed-in page (`WorkArea`) listens and says it once: in the open Dialog, ConfirmDialog or Sheet, or else at the top of the page, with a button that opens the page as it is stored now. Never write "not saved" for this case.
+
+A page does nothing for it. Only these need a line of their own:
+
+- A page that is only a form, and what it makes stands on another page: give `AccountPage` its `back` and `failedWrite="create"` (`VaultFrame`: `backUrl`); the words lead there first. On any other page the button opens the page itself anew, and the words say that unsaved typing goes with it; a `back` stands beside it as a link.
+- A page that closes a window or empties a field in `onError`: nothing was refused when the page was only open too long, so the window stays. `sendAction`, and every `run` above it, does not call `onError` then, only `onFinish`; around a bare `router.visit` or `router.post` write `onError: unlessExpired(close)` (`kit/data/stale-write.ts`). Never close in `onFinish`: it also comes when nobody knows.
+- A write with an `Idempotency-Key`: keep the key until an answer comes, send the SAME key again, and put `<FailedNote what="repeat" />` on the page while no answer is there (example: `pages/console/application/form.tsx`). The server keeps the answer of a success only: a refusal, also a 303 with errors, frees the key (`Idempotency`). When a kept answer comes back, open the page anew and tell what stands there now (`useOwnForm`).
+- A write that says it in its own place (a file card): return `false` in `onNetworkError` and `onHttpException`, and the page stays silent.
+
+What the listener keeps apart (`feedback/failed-writes.ts`): a write that another request cut off is `left`, unless the same write (method and address) was sent again; a try that was turned away at the door brings back what was not known before it; a window tells only what happened while it was open; a part of a page that did not come has words of its own. In a dev build (`import.meta.env.MODE`) the debug page of a 5xx still opens over the words.
+
+## A list with a private search word (`X-Dorodi-Search`)
+
+Plan-WP-18 decision 21: a search word can name an illness, so it is never in the address, the history state, the browser storage or an error. `useListVisit` and `useCursorList` (`kit/data/use-list.ts`) send it as the one header they know, `X-Dorodi-Search`; there is no option for any other header, and a list that does not ask for it behaves as before. What a page does:
+
+- `const list = useListVisit(prop, allowed, data, { search: true })` and, for a cursor list, `useCursorList(prop, data, allowed, { search: list.shownWord })`.
+- The box shows `list.word` (it changes after Back, so a box with its own text follows it, as `SearchFilter` in `filter-bar.tsx` does) and calls `list.search(text)`; `list.search('', { filters: { kind: null } })` empties the box and the filters with one request. An emptied box sends no header. `list.searchError` holds the server's words about it (`errors.search`).
+- Every filter, "Load more", `retry` and Back sends the word again. After Back the list is always asked once more: the history keeps the rows of a search but not its word, so without that an empty box could stand over found rows.
+- A reload, and opening the list by a link, start with an empty box and the whole list.
+- The word belongs to the signed-in person (`auth.user.id`): the first page of somebody else, or of nobody, ends every remembered word, also without a page load. Two adults can share one phone.
+- After another write on the same page, call `list.retry()`: the server's answer to that write knows nothing of the word.
+- A search that is not an Inertia list (a JSON GET) spreads `searchHeaders(word)` from `kit/data` into its request.

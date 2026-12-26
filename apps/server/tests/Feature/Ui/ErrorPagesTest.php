@@ -74,6 +74,20 @@ it('sends an expired page back with a notice instead of an error modal', functio
         ]);
 });
 
+// Inertia calls a 303 without errors a success: the page would say "saved" and close its form for a write
+// that the token check stopped. The key has no words: the notice above is the one place that says it.
+it('tells the page of an expired form that nothing was done', function (): void {
+    $this->from('/settings')
+        ->withHeaders(['X-Inertia' => 'true'])
+        ->post('/_errors/expired')
+        ->assertRedirect('/settings')
+        ->assertSessionHasErrors(['expired' => '']);
+
+    foreach (['bn', 'en'] as $locale) {
+        expect(trans('feedback.error_page.419.message', [], $locale))->toContain($locale === 'bn' ? 'শেষ কাজটি হয়নি' : 'Your last step was not done');
+    }
+});
+
 it('leaves JSON errors as JSON', function (): void {
     $this->getJson('/no-such-page')->assertNotFound()->assertJsonStructure(['message']);
     // Under /api/v1 the JSON is a problem (spec/05 1.4; ApiErrorContractTest), never the error page.

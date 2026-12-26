@@ -42,11 +42,9 @@ afterEach(() => {
 });
 
 function answer(body: unknown, ok = true) {
-    const fetchMock = vi.fn<(url: string) => Promise<unknown>>(async () => ({
-        ok,
-        status: ok ? 200 : 404,
-        json: async () => body,
-    }));
+    const fetchMock = vi.fn<(url: string) => Promise<unknown>>(async () =>
+        Response.json(body, { status: ok ? 200 : 404 }),
+    );
     vi.stubGlobal('fetch', fetchMock);
 
     return fetchMock;

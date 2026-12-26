@@ -22,7 +22,8 @@ use UnitEnum;
  *   Bangladesh mobile number written with spaces or dashes keep their last 3 digits; a Sanctum token `<id>|<secret>`
  *   and a bearer header become `[token]`.
  * - An exception becomes its class, masked message, file and line, the previous exception and the frames WITHOUT
- *   their arguments (an argument can be a PIN). Any other object becomes `[object Class]`.
+ *   their arguments (an argument can be a PIN). Of a database error the values are left out, here and in the message
+ *   of the record (ErrorText, which `failed_jobs` and Horizon use too). Any other object becomes `[object Class]`.
  * Running it twice gives the same record (a stack channel runs each channel's processors).
  */
 final class AllowlistProcessor implements ProcessorInterface
@@ -38,17 +39,22 @@ final class AllowlistProcessor implements ProcessorInterface
     /** Counts and timings by name. */
     public const array ALLOWED_SUFFIXES = ['_count', '_ms'];
 
-    private const int MAX_FRAMES = 30;
-
     private const int MAX_DEPTH = 5;
 
     public function __invoke(LogRecord $record): LogRecord
     {
         return $record->with(
-            message: self::mask($record->message),
+            message: self::message($record),
             context: $this->filter($record->context, 'context_dropped'),
             extra: $this->filter($record->extra, 'extra_dropped'),
         );
+    }
+
+    private static function message(LogRecord $record): string
+    {
+        $thrown = $record->context['exception'] ?? null;
+
+        return self::mask($thrown instanceof Throwable ? ErrorText::within($record->message, $thrown) : $record->message);
     }
 
     /** Mask digit runs, phone numbers and tokens in a text. */
@@ -138,7 +144,7 @@ final class AllowlistProcessor implements ProcessorInterface
     }
 
     /** @return array<string, mixed>|string|null */
-    private static function exception(mixed $value, int $depth = 0): array|string|null
+    private static function exception(mixed $value): array|string|null
     {
         if (! $value instanceof Throwable) {
             // Already turned into an array by an earlier run, or a plain value under the key: clean it as a value.
@@ -146,23 +152,7 @@ final class AllowlistProcessor implements ProcessorInterface
             return self::clean($value, 0);
         }
 
-        $frames = [];
-        foreach (array_slice($value->getTrace(), 0, self::MAX_FRAMES) as $frame) {
-            $where = isset($frame['file']) ? $frame['file'].':'.($frame['line'] ?? 0) : '[internal]';
-            $call = ($frame['class'] ?? '').($frame['type'] ?? '').$frame['function'].'()';
-            $frames[] = "{$where} {$call}";
-        }
-
-        $previous = $value->getPrevious();
-
-        return [
-            'class' => $value::class,
-            'message' => self::mask($value->getMessage()),
-            'code' => is_int($value->getCode()) ? $value->getCode() : 0,
-            'file' => $value->getFile().':'.$value->getLine(),
-            'trace' => $frames,
-            'previous' => $previous !== null && $depth < 3 ? self::exception($previous, $depth + 1) : null,
-        ];
+        return ErrorText::toArray($value);
     }
 
     private static function keepLastThree(string $match): string

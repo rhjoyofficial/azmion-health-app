@@ -1,5 +1,7 @@
-// The drawing part of the PDF viewer (plan-WP-11 R13): the only file that knows pdf.js. It is loaded
-// when a document is opened, never with a page (pdf-viewer.tsx imports it on demand).
+// The drawing part of the PDF viewer (plan-WP-11 R13) and of the upload of a patient (plan-WP-18 decision 7,
+// lib/pdf-pages.ts): the only way to open somebody's PDF. Only this file and, beside it, pdf-letters.ts and
+// pdf-reader.ts (the worker) know pdf.js. It is loaded when a document is opened, never with a page: both callers
+// import it on demand.
 //
 // The bytes come from strangers. What keeps them harmless:
 // - pdf.js reads them in a worker of our own build, one worker per document, ended with it. There is no
@@ -19,9 +21,18 @@ import {
     getDocument,
 } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { DocumentInitParameters } from 'pdfjs-dist/types/src/display/api';
-import PdfReader from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker';
+import {
+    VISIBLE,
+    isOrders,
+    newPens,
+    textsOf,
+    watchLetters,
+} from './pdf-letters';
+import type { Orders, Pen } from './pdf-letters';
+import PdfReader from './pdf-reader?worker';
 
-export type PdfProblem = 'locked' | 'too_many_pages' | 'broken';
+/** `letters` comes only from a caller that asked for `onlyCertainLetters`. */
+export type PdfProblem = 'locked' | 'too_many_pages' | 'broken' | 'letters';
 
 export class PdfRefused extends Error {
     constructor(readonly reason: PdfProblem) {
@@ -30,19 +41,38 @@ export class PdfRefused extends Error {
     }
 }
 
-export type DrawOptions = {
+type OnScreen = {
     /** The place the page may fill at zoom 1, in CSS pixels. */
     width: number;
     zoom: number;
     /** Device pixels per CSS pixel. */
     ratio: number;
+};
+
+type AsPicture = {
+    /** The longer side of the page, in pixels. */
+    longSide: number;
+};
+
+export type DrawOptions = (OnScreen | AsPicture) & { signal: AbortSignal };
+
+export type OpenOptions = {
+    maxPages: number;
     signal: AbortSignal;
+    timeLimitMs?: number;
+    /**
+     * Refuses a page (`letters`) instead of drawing it with `lettersUncertain`. For a caller where nobody compares the
+     * picture with the paper any more.
+     */
+    onlyCertainLetters?: boolean;
 };
 
 export type DrawnPage = {
     canvas: HTMLCanvasElement;
     /** How much of the width the page takes at zoom 1: 1, less for a page much taller than wide. */
     share: number;
+    /** A letter may be another one than was written, or missing: its font is not in the file (pdf-letters.ts). */
+    lettersUncertain: boolean;
 };
 
 export type OpenedPdf = {
@@ -141,80 +171,28 @@ class OwnHelperFiles {
 /** The kind of a message of pdf.js that ends a stream with an error. */
 const STREAM_ERROR = 5;
 
-type Orders = { fnArray: number[]; argsArray: unknown[][] };
-type Glyph = { operatorListId: unknown; unicode: string };
-
-const isOrders = (value: unknown): value is Orders =>
-    typeof value === 'object' && value !== null && 'fnArray' in value;
-
-/** Orders that lay the pen aside with the font it holds, and orders that take it up again. */
-const LAYS_PEN_ASIDE = new Set<number>([
-    OPS.save,
-    OPS.paintFormXObjectBegin,
-    OPS.beginGroup,
-    OPS.beginAnnotation,
-]);
-const TAKES_PEN_UP = new Set<number>([
-    OPS.restore,
-    OPS.paintFormXObjectEnd,
-    OPS.endGroup,
-    OPS.endAnnotation,
-]);
-/** A letter that a person would miss: not a space and not a control sign. */
-const VISIBLE = /[^\s\p{Cc}\p{Cf}]/u;
-
 /**
  * The letters of a font that are drawings of their own (Type3), as far as pdf.js has no drawing for them: font => names.
  * That alone is no loss: a space that draws nothing arrives in exactly the same way as a letter that broke off.
  */
 type EmptyLetters = Map<unknown, Set<unknown>>;
 
-/**
- * Whether these orders, or a pattern among them, write a letter that a person would miss. `fonts` is the font the pen
- * holds and, before it, those it was laid aside with; it goes on from one part of a page's orders to the next.
- */
+/** Whether these orders write a letter that a person would miss. */
 function missesLetter(
-    { fnArray, argsArray }: Orders,
+    orders: Orders,
     empty: EmptyLetters,
-    fonts: unknown[] = [null],
+    pens?: Pen[],
 ): boolean {
     let isMissing = false;
 
-    fnArray.forEach((order, index) => {
-        const args = argsArray[index] ?? [];
-
-        if (LAYS_PEN_ASIDE.has(order)) {
-            fonts.push(fonts.at(-1));
-        } else if (TAKES_PEN_UP.has(order)) {
-            if (fonts.length > 1) {
-                fonts.pop();
-            }
-        } else if (order === OPS.setFont) {
-            fonts[fonts.length - 1] = args[0];
-        } else if (order === OPS.setGState) {
-            for (const [name, value] of args[0] as [string, unknown][]) {
-                if (name === 'Font') {
-                    fonts[fonts.length - 1] = (value as [string, number])[0];
-                }
-            }
-        } else if (order === OPS.showText) {
-            const names = empty.get(fonts.at(-1));
-
-            isMissing ||= (args[0] as (Glyph | number)[]).some(
-                (glyph) =>
-                    typeof glyph === 'object' &&
-                    names?.has(glyph.operatorListId) === true &&
-                    VISIBLE.test(glyph.unicode),
-            );
-        } else if (
-            order === OPS.setFillColorN ||
-            order === OPS.setStrokeColorN
-        ) {
-            isMissing ||= args.some(
-                (arg) => isOrders(arg) && missesLetter(arg, empty),
-            );
-        }
-    });
+    // To the end, also after a find: the pen must be right for the next part of the page.
+    for (const { pen, glyphs } of textsOf(orders, pens)) {
+        const names = empty.get(pen.font);
+        isMissing ||= glyphs.some(
+            ({ operatorListId, unicode }) =>
+                names?.has(operatorListId) && VISIBLE.test(unicode),
+        );
+    }
 
     return isMissing;
 }
@@ -273,7 +251,7 @@ function watchForHoles(port: Worker) {
     // A font is sent once, so every page that names it later is held against this list.
     const brokenFonts = new Set<unknown>();
     const emptyLetters: EmptyLetters = new Map();
-    const fontsOfStream = new Map<unknown, unknown[]>();
+    const pensOfStream = new Map<unknown, Pen[]>();
     const stampsOfPage = new Map<number, Set<unknown>>();
     // Also for a picture that several pages share: it is sent once, so after that no page is trusted.
     let isDocumentLost = false;
@@ -329,8 +307,8 @@ function watchForHoles(port: Worker) {
 
     const follow = (streamId: unknown, orders: Orders) => {
         const page = pageOfStream.get(streamId);
-        const fonts = fontsOfStream.get(streamId) ?? [null];
-        fontsOfStream.set(streamId, fonts);
+        const pens = pensOfStream.get(streamId) ?? newPens();
+        pensOfStream.set(streamId, pens);
 
         // pdf.js names here everything a page needs, also the fonts inside its patterns and inside drawn letters.
         const needsBrokenFont = orders.fnArray.some(
@@ -339,7 +317,7 @@ function watchForHoles(port: Worker) {
                 brokenFonts.has(orders.argsArray[index]![0]),
         );
 
-        if (missesLetter(orders, emptyLetters, fonts) || needsBrokenFont) {
+        if (missesLetter(orders, emptyLetters, pens) || needsBrokenFont) {
             lose(page);
         }
 
@@ -357,7 +335,10 @@ function watchForHoles(port: Worker) {
     port.addEventListener('message', ({ data }: MessageEvent) => {
         const { action, stream, streamId, data: sent, chunk } = data ?? {};
 
-        if (stream === STREAM_ERROR) {
+        if (data?.isLoss === true) {
+            // From pdf-reader.ts, which hears it as a warning without a page.
+            isDocumentLost = true;
+        } else if (stream === STREAM_ERROR) {
             lose(pageOfStream.get(streamId));
         } else if (action === 'obj' && sent?.[2] === 'Image' && !sent[3]) {
             lose(pageOfProxy.get(sent[1]));
@@ -375,6 +356,7 @@ function watchForHoles(port: Worker) {
     });
 
     return {
+        pageOf: (streamId: unknown) => pageOfStream.get(streamId),
         isWhole: (page: number, stamps: Stamp[]) =>
             !isDocumentLost &&
             !lostPages.has(page) &&
@@ -382,6 +364,39 @@ function watchForHoles(port: Worker) {
                 .filter(mustBeDrawn)
                 .every(({ id }) => stampsOfPage.get(page)?.has(id)),
     };
+}
+
+const OWN_LETTERS = 'Dorodi PDF letters';
+let ownLetters: Promise<unknown> | undefined;
+
+/**
+ * Lets pdf.js write a missing Latin font with the letters of our own build, so that a page looks the same on every phone.
+ * The file has no part in this font. It is fetched for the first page that needs it, once.
+ */
+async function lendLetters(fonts: object[]): Promise<void> {
+    ownLetters ??= (async () => {
+        const url = helpers
+            .get('standardFontDataUrl')!
+            .get('LiberationSans-Regular.ttf')!;
+        const letters = new FontFace(OWN_LETTERS, `url("${url}")`);
+        document.fonts.add(await letters.load());
+    })();
+
+    try {
+        await ownLetters;
+    } catch (error) {
+        ownLetters = undefined;
+
+        throw error;
+    }
+
+    for (const font of fonts) {
+        // Where pdf.js looks for the name of a font of the computer.
+        Object.defineProperty(font, 'systemFontInfo', {
+            value: { css: `"${OWN_LETTERS}", sans-serif` },
+            configurable: true,
+        });
+    }
 }
 
 const isLocked = (error: unknown) =>
@@ -422,15 +437,18 @@ export async function openPdf(
         maxPages,
         signal,
         timeLimitMs = TIME_LIMIT_MS,
-    }: { maxPages: number; signal: AbortSignal; timeLimitMs?: number },
+        onlyCertainLetters = false,
+    }: OpenOptions,
 ): Promise<OpenedPdf> {
     // Our own worker as a port: pdf.js then has no way to fall back to reading on the page itself.
     const port = new PdfReader();
     const holes = watchForHoles(port);
+    const letters = watchLetters(port, holes.pageOf);
     // The package's own types say that a port is always empty; its code and its documents take a Worker.
     const worker = new PDFWorker({
         port,
-        verbosity: VerbosityLevel.ERRORS,
+        // How loud the worker is: pdf-reader.ts needs its warnings. The page itself stays quiet, see below.
+        verbosity: VerbosityLevel.WARNINGS,
     } as unknown as ConstructorParameters<typeof PDFWorker>[0]);
     const options: DocumentInitParameters = {
         data: bytes,
@@ -440,6 +458,8 @@ export async function openPdf(
         useWorkerFetch: false,
         useSystemFonts: false,
         disableFontFace: true,
+        // The name and the letter table of a font, for pdf-letters.ts.
+        fontExtraProperties: true,
         disableWorkerRendering: true,
         enableXfa: false,
         stopAtErrors: true,
@@ -482,7 +502,7 @@ export async function openPdf(
         return {
             pages: pdf.numPages,
             close,
-            draw: async (number, { width, zoom, ratio, signal: stop }) => {
+            draw: async (number, { signal: stop, ...fit }) => {
                 const page = await within(
                     pdf.getPage(number),
                     timeLimitMs,
@@ -498,7 +518,11 @@ export async function openPdf(
                     1,
                     (MAX_TALL * size.width) / size.height,
                 );
-                const wanted = (width * share * zoom * ratio) / size.width;
+                const wanted =
+                    'longSide' in fit
+                        ? fit.longSide / Math.max(size.width, size.height)
+                        : (fit.width * share * fit.zoom * fit.ratio) /
+                          size.width;
                 const scale = Math.min(
                     wanted,
                     MAX_CANVAS_SIDE / Math.max(size.width, size.height),
@@ -509,16 +533,29 @@ export async function openPdf(
                 canvas.width = Math.max(1, Math.floor(viewport.width));
                 canvas.height = Math.max(1, Math.floor(viewport.height));
 
-                const task = page.render({
-                    canvas,
-                    viewport,
-                    // Drawn as part of the picture, as a printed page shows them: a filled field or a stamp
-                    // that the reviewer does not see would be a lie by leaving out.
-                    annotationMode: AnnotationMode.ENABLE,
-                });
+                const paint = async () => {
+                    const task = page.render({
+                        canvas,
+                        viewport,
+                        // Drawn as part of the picture, as a printed page shows them: a filled field or a stamp
+                        // that the reviewer does not see would be a lie by leaving out.
+                        annotationMode: AnnotationMode.ENABLE,
+                    });
+
+                    try {
+                        await within(task.promise, timeLimitMs, stop);
+                    } catch (error) {
+                        task.cancel();
+
+                        throw error;
+                    }
+                };
+                const fontOf = (name: string) =>
+                    page.commonObjs.get(name) as { missingFile?: boolean };
 
                 try {
-                    await within(task.promise, timeLimitMs, stop);
+                    await paint();
+
                     const stamps = await within(
                         page.getAnnotations(),
                         timeLimitMs,
@@ -528,8 +565,27 @@ export async function openPdf(
                     if (!holes.isWhole(number, stamps)) {
                         throw new PdfRefused('broken');
                     }
+
+                    const { areCertain, toLend } = letters.judge(
+                        number,
+                        (name) => fontOf(name).missingFile === true,
+                    );
+
+                    if (!areCertain && onlyCertainLetters) {
+                        throw new PdfRefused('letters');
+                    }
+                    // Its first words were written with the font of this computer, so once more over them.
+                    if (toLend.length > 0) {
+                        await within(
+                            lendLetters(toLend.map(fontOf)),
+                            timeLimitMs,
+                            stop,
+                        );
+                        await paint();
+                    }
+
+                    return { canvas, share, lettersUncertain: !areCertain };
                 } catch (error) {
-                    task.cancel();
                     canvas.width = 0;
                     canvas.height = 0;
 
@@ -537,8 +593,6 @@ export async function openPdf(
                 } finally {
                     page.cleanup();
                 }
-
-                return { canvas, share };
             },
         };
     } catch (error) {

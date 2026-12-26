@@ -4,6 +4,7 @@ export * from './confirm-dialog';
 export * from './dialog';
 export * from './emergency';
 export * from './error-page';
+export * from './failed';
 export * from './sheet';
 export * from './skeleton';
 export * from './spinner';

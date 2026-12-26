@@ -27,7 +27,8 @@ use RuntimeException;
  *
  * - Every login: is_sample, a phone in the fixed block +88013000000NN (NN = 01 to 14) through the blind index, an
  *   RFC 2606 e-mail <code>@sample.dorodi.invalid, the PIN from the environment (decision 24) hashed by the real
- *   PinHasher (plan-WP-07 decision 41), two-step method `pin` on, one active role row (ADM also holds ML, CR-02).
+ *   PinHasher (plan-WP-07 decision 41), two-step method `pin` on, one active role row (ADM also holds ML, CR-02; PAT
+ *   also FAD, the head of a family).
  *   No password: nobody signs in with one (plan-WP-07 decision 3).
  *   Nothing is ever sent to these phones (sample mode shows codes on the log screen only, K6; R15 carries the rule
  *   "no SMS, push or e-mail to an is_sample user" to WP-07 and WP-15).
@@ -93,6 +94,8 @@ final class LoginsSample extends SamplePart
             $users[$code] = $this->login($tally, $code, $kind, $pin);
         }
         $this->grant($tally, $users['ADM'], 'ML');
+        // The head of a family with other members in it: SyncPatientSideRoles gives this role to a real one.
+        $this->grant($tally, $users['PAT'], 'FAD');
 
         // Patients: PAT, FAD, CG and the dependant in PAT's family.
         $upazila = self::upazilas()['Barguna Sadar'];
@@ -121,7 +124,7 @@ final class LoginsSample extends SamplePart
         $family = $this->ensure($tally, 'family_groups', ['name' => self::FAMILY, 'holder_user_id' => $users['PAT']], [
             'max_members_snapshot' => app(SettingsService::class)->int('family.max_members'), 'holder_member_id' => $holderRow,
         ]);
-        foreach ([[$persons['PAT'], 'holder', null, true], [$persons['FAD'], 'adult', 'spouse', true], [$dependant, 'dependant', 'child', false]] as [$personId, $role, $relationship, $manage]) {
+        foreach ([[$persons['PAT'], 'holder', null, true], [$persons['FAD'], 'adult', 'spouse', true], [$dependant, 'dependant', 'son', false]] as [$personId, $role, $relationship, $manage]) {
             $this->ensure($tally, 'family_members', ['family_group_id' => $family, 'person_id' => $personId, 'left_at' => null], [
                 ...($role === 'holder' ? ['id' => $holderRow] : []),
                 'member_role' => $role, 'relationship' => $relationship, 'can_manage_dependants' => $manage, 'joined_at' => $now,

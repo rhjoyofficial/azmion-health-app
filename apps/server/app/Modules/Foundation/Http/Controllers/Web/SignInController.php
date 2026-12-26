@@ -17,6 +17,7 @@ use App\Modules\Foundation\SignIn\SignInStep;
 use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Foundation\SignIn\WebSignIn;
 use App\Modules\Foundation\Support\CodeProblem;
+use App\Modules\Foundation\Support\LostStep;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -57,7 +58,7 @@ final class SignInController
                 'kind' => (string) $kind,
                 'label' => (string) __('auth.account_kind.'.$kind),
             ], $accounts) : null,
-            'notice' => in_array($notice, ['signed_out', 'signed_out_idle', 'signed_out_other_surface', 'freeze_done'], true) ? $notice : null,
+            'notice' => in_array($notice, ['signed_out', 'signed_out_idle', LostStep::NOTICE, 'signed_out_other_surface', 'freeze_done'], true) ? $notice : null,
             'actions' => [
                 'sendCode' => "{$base}/sign-in/code",
                 'verifyCode' => "{$base}/sign-in/verify",

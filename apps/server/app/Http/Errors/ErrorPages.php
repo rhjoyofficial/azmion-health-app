@@ -7,6 +7,7 @@ namespace App\Http\Errors;
 use App\Core\Http\Middleware\SiteRobotsHeader;
 use App\Core\Http\SiteRequest;
 use App\Core\Ui\UiPreferences;
+use App\Modules\Foundation\Support\LostStep;
 use App\Modules\Web\Support\SiteProps;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Http\Exceptions\MalformedUrlException;
@@ -29,7 +30,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  *
  * - JSON (api/*, expectsJson) keeps Laravel's JSON; a local machine with debug on keeps the
  *   developer page.
- * - 419 (page expired): back to the page with a toast, never the Inertia error modal.
+ * - 419 (page expired): back to the page with a toast, never the Inertia error modal, and with an
+ *   error, so that the page knows that its write was not done.
  * - A partial reload (a list asking only for its rows) keeps the plain status: the list shows the
  *   "no permission" block or its own error in place (kit/data/use-list.ts).
  * - A page of the public website (plan-WP-10 decisions 15 and 41) shows its own error page, website/error, with the
@@ -85,9 +87,15 @@ final class ErrorPages
         app()->setLocale(UiPreferences::for($request)->locale());
 
         if ($status === 419) {
+            // Signed out already, and "Sign out" pressed on an old page: nothing is lost, so there is nothing to tell.
+            if ($request->user() === null && ! LostStep::in($request)) {
+                return back(303);
+            }
             Inertia::flash('toast', ['type' => 'error', 'message' => __('feedback.error_page.419.message')]);
 
-            return back(303);
+            // Without an error Inertia calls the 303 a success, and the page would say "saved". The key has no
+            // words (kit/data/stale-write.ts): the notice says it, once.
+            return back(303)->withErrors(['expired' => '']);
         }
         if (! in_array($status, $sitePage ? self::SITE_STATUSES : self::STATUSES, true) || $request->hasHeader('X-Inertia-Partial-Data')) {
             return null;

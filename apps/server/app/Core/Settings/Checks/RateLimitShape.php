@@ -26,6 +26,7 @@ final class RateLimitShape implements CrossSettingCheck
         'site_video', // plan-WP-10 decision 24a: pieces of public health videos, per IP only
         // plan-WP-08 decision 41: per inviter, per invitee phone (counted in the Action), per account, per staff user.
         'invites', 'invite_sms', 'nid_save', 'patient_lookup',
+        'upload_pages', 'vault_files', // plan-WP-18 decision 47: pages sent, pictures and PDFs opened, per user
         'doctor_registration', // plan-WP-11 decision 5: new doctor applications, per IP only
     ];
 

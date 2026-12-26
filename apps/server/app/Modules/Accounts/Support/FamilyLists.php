@@ -54,7 +54,9 @@ final class FamilyLists
             ->limit(self::GROUPS_ON_PAGE)->get();
         $ids = array_values($groups->map(fn (FamilyGroup $group): string => $group->id)->all());
         $members = $this->members($viewer, $ids);
-        $openable = array_flip($this->people->openable($viewer, array_values($members->flatten(1)->pluck('person_id')->unique()->all())));
+        $everybody = array_values($members->flatten(1)->pluck('person_id')->unique()->all());
+        $openable = array_flip($this->people->openable($viewer, $everybody));
+        $readable = array_flip($this->people->openable($viewer, $everybody, Scope::VaultAll));
         $pending = $this->pending($ids);
         $removed = $this->removed($viewer, $ids);
         // Only a dependant can be kept from here: a switched-off adult keeps the own account at the sign-in gate.
@@ -67,7 +69,7 @@ final class FamilyLists
             ->map(fn (object $row): string => (string) data_get($row, 'person_id'))->unique()->all())));
 
         return array_values($groups->map(fn (FamilyGroup $group): array => $this->view(
-            $group, $members->get($group->id, collect()), $openable, $waits, $due, $pending->get($group->id, collect()), $removed->get($group->id, collect()),
+            $group, $members->get($group->id, collect()), $openable, $readable, $waits, $due, $pending->get($group->id, collect()), $removed->get($group->id, collect()),
         ))->all());
     }
 
@@ -172,13 +174,14 @@ final class FamilyLists
     /**
      * @param  Collection<int, \stdClass>  $members
      * @param  array<string, int>  $openable
+     * @param  array<string, int>  $readable  whose health records the viewer may read
      * @param  array<string, DataRightsRequest>  $waits
      * @param  array<string, int>  $due
      * @param  Collection<int, AccountInvitation>  $pending
      * @param  Collection<int, \stdClass>  $removed
      * @return array<string, mixed>
      */
-    private function view(FamilyGroup $group, Collection $members, array $openable, array $waits, array $due, Collection $pending, Collection $removed): array
+    private function view(FamilyGroup $group, Collection $members, array $openable, array $readable, array $waits, array $due, Collection $pending, Collection $removed): array
     {
         $holds = $group->getAttribute('my_role') === 'holder';
         $manages = (bool) $group->getAttribute('my_manages');
@@ -197,7 +200,7 @@ final class FamilyLists
             'canManageDependants' => $manages,
             'maxMembers' => $group->max_members_snapshot,
             'memberCount' => $count,
-            'members' => array_values($members->map(fn (object $row): array => $this->member($row, $base, $myId, $holds, $manages, $openable, $waits, $due))->all()),
+            'members' => array_values($members->map(fn (object $row): array => $this->member($row, $base, $myId, $holds, $manages, $openable, $readable, $waits, $due))->all()),
             'pendingInvitations' => $holds ? array_values($pending->map(fn (AccountInvitation $row): array => self::sentInvitation($row))->all()) : [],
             'removed' => $manages ? array_values($removed->map(fn (object $row): array => $this->removedRow($row, $base))->all()) : [],
             'lastAdultWithDependants' => $lastAdult,
@@ -211,11 +214,12 @@ final class FamilyLists
 
     /**
      * @param  array<string, int>  $openable
+     * @param  array<string, int>  $readable
      * @param  array<string, DataRightsRequest>  $waits
      * @param  array<string, int>  $due
      * @return array<string, mixed>
      */
-    private function member(object $row, string $base, string $myId, bool $holds, bool $manages, array $openable, array $waits, array $due): array
+    private function member(object $row, string $base, string $myId, bool $holds, bool $manages, array $openable, array $readable, array $waits, array $due): array
     {
         $id = (string) data_get($row, 'id');
         $personId = (string) data_get($row, 'person_id');
@@ -240,6 +244,7 @@ final class FamilyLists
             'consentNeeded' => $waiting['consentNeeded'],
             'ownAccountOffered' => $waiting['ownAccountOffered'],
             'url' => ! $off && ($isMe || isset($openable[$personId])) ? "/app/people/{$personId}" : null,
+            'vaultUrl' => isset($readable[$personId]) ? "/app/people/{$personId}/vault" : null,
             'consentUrl' => $waiting['consentUrl'],
             'removeUrl' => match (true) {
                 $role === 'dependant' => $manages && ! $off ? "{$base}/dependants/{$personId}" : null,

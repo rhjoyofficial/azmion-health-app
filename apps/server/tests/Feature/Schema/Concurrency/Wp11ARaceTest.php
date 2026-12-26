@@ -262,20 +262,26 @@ it('lets a type be switched off only after the upload that already uses it', fun
         ->and(wp11a_onFirst(fn (): int => DB::table('doctor_credentials')->where('doctor_id', $this->doctorId)->count()))->toBe(1);
 });
 
-it('keeps one renewal of two that come at the same moment', function (): void {
+it('keeps one renewal of two that come at the same moment: the same file is that renewal, another file is refused', function (string $second, string $value): void {
     $oldId = wp11a_committed(function (): string {
         DB::table('doctors')->where('id', $this->doctorId)->update(['status' => 'approved']);
 
         return wp11a_row($this->doctorId, 'degree_certificate', ['status' => 'verified', 'expires_on' => null]);
     });
-    $renew = fn () => app(UploadCredential::class)->toProfile($this->login, new CredentialUpload('degree_certificate', [wp11a_file()], replacesId: $oldId));
+    $renew = fn (string $bytes) => fn () => app(UploadCredential::class)->toProfile($this->login, new CredentialUpload(
+        'degree_certificate', [UploadedFile::fake()->createWithContent('a.pdf', $bytes)], replacesId: $oldId,
+    ));
+    $paper = HostilePdf::onePage()->end();
 
-    $answer = wp11a_race($renew, $renew);
+    $answer = wp11a_race($renew($paper), $renew($paper.$second));
 
-    expect($answer)->toBe(['waited' => true, 'value' => 'renewal_waiting'])
+    expect($answer)->toBe(['waited' => true, 'value' => $value])
         ->and(wp11a_onFirst(fn (): int => DB::table('doctor_credentials')->where('replaces_id', $oldId)->count()))->toBe(1)
         ->and(wp11a_onFirst(fn (): int => DB::table('files')->where('uploaded_by', $this->login->id)->whereNull('deleted_at')->count()))->toBe(1);
-});
+})->with([
+    'the same file' => ['', 'done'],
+    'another file' => ["\n", 'renewal_waiting'],
+]);
 
 it('keeps the photo of a change that came a moment before, and removes the one a new photo replaces', function (): void {
     wp11a_committed(fn () => DB::table('doctors')->where('id', $this->doctorId)->update(['status' => 'approved', 'bio_en' => 'Old.']));

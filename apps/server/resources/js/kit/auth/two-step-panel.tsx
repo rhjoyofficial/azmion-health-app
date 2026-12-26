@@ -38,6 +38,7 @@ import {
     SecondStepField,
     checkPinPair,
     firstError,
+    problemOfPage,
 } from './code-step';
 import type { FieldErrors } from './code-step';
 import { DeviceList } from './device-list';
@@ -790,8 +791,7 @@ export function SecuritySettings(props: SecuritySettingsProps) {
         method: props.twoStep.method,
         stepUpMinutes: props.stepUpMinutes,
     });
-    const problem =
-        props.problem?.code === 'step_up_required' ? null : props.problem;
+    const problem = problemOfPage(props.problem);
 
     return (
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">

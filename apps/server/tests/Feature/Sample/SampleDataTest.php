@@ -15,6 +15,8 @@ use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\TestClock;
 use App\Models\User;
+use App\Modules\Accounts\Actions\Support\SyncPatientSideRoles;
+use App\Modules\Accounts\Support\Relationship;
 use App\Modules\Foundation\Support\PinHasher;
 use App\Providers\SampleDataServiceProvider;
 use Carbon\CarbonImmutable;
@@ -26,6 +28,7 @@ use Database\Sample\MedicineSample;
 use Database\Sample\PartnerSample;
 use Database\Sample\PeopleSample;
 use Database\Sample\RuleDataSample;
+use Database\Sample\VaultSample;
 use Database\Sample\VideoSample;
 use Database\Sample\WebsiteSample;
 use Database\Seeders\DatabaseSeeder;
@@ -44,7 +47,7 @@ use Tests\Support\SettingsFixtures;
  * The sample data set of WP-05 (plan-WP-05 decisions 21 to 27, R7, R8, R15, R16, R23): reference data from db:seed,
  * then `php artisan sample:seed` in tag order Catalogue > Partner > Logins > People > Doctors > Medicine > RuleData > Admin
  * (plan-WP-09 decision 51: the staff profiles and the website entries) > Website (plan-WP-10 decision 25; what it adds is
- * proven in WebsiteSampleTest).
+ * proven in WebsiteSampleTest) > Video > Vault (plan-WP-18 decision 55: VaultSampleTest).
  * The login secrets come from phpunit.xml (throwaway test values), never from git.
  */
 
@@ -61,6 +64,7 @@ const SAMPLE_DATA_TABLES = [
     'critical_value_rules', 'areas', 'setting_definitions', 'ai_vendors', 'ledger_accounts',
     'staff_profiles', 'cms_entries', 'cms_entry_versions', 'cms_topics', 'cms_entry_topics',
     'health_videos', 'health_video_renditions',
+    'vault_items', 'vault_item_pages', 'timeline_entries', 'access_grants',
 ];
 
 /**
@@ -170,8 +174,12 @@ describe('sample:seed', function (): void {
                 ->where('user_roles.role_id', $role->id)->whereNull('user_roles.revoked_at')
                 ->where('users.is_sample', true)->whereNotNull('users.pin_hash')
                 ->orderBy('users.email')->pluck('users.email')->all();
-            // One row per role; ADM also holds ML (CR-02, R18).
-            $expected = $code === 'ML' ? ['adm@sample.dorodi.invalid', 'ml@sample.dorodi.invalid'] : [$user->email];
+            // One row per role; ADM also holds ML (CR-02, R18), and PAT FAD, as every head of a family does (SyncPatientSideRoles).
+            $expected = match ($code) {
+                'ML' => ['adm@sample.dorodi.invalid', 'ml@sample.dorodi.invalid'],
+                'FAD' => ['fad@sample.dorodi.invalid', 'pat@sample.dorodi.invalid'],
+                default => [$user->email],
+            };
 
             expect($holders)->toBe($expected, "role {$code}")
                 ->and($user->account_kind)->toBe($role->account_kind)
@@ -212,6 +220,15 @@ describe('sample:seed', function (): void {
             ->and(CarbonImmutable::parse($dep->birth_date)->age)->toBe(6)
             ->and(DB::table('caregiver_links')->where('person_id', $pat->id)->where('caregiver_user_id', sampleDataUserOf('CG')->id)
                 ->where('status', 'active')->exists())->toBeTrue();
+    });
+
+    it('gives the patient logins the roles real ones would have, and says only how people really are related', function (): void {
+        sampleDataSeed();
+
+        $logins = array_map(fn (string $code): string => sampleDataUserOf($code)->id, ['PAT', 'FAD', 'CG']);
+        expect(array_intersect($logins, app(SyncPatientSideRoles::class)->mismatchedUserIds()))->toBe([])
+            ->and(DB::table('family_members')->whereNotNull('relationship')->distinct()->pluck('relationship')
+                ->reject(fn (string $relationship): bool => Relationship::tryFrom($relationship) !== null)->all())->toBe([]);
     });
 
     it('makes DOC, DUT and SUP approved bookable doctors, DUT and SUP on an instant GP shift covering the seed time', function (): void {
@@ -351,10 +368,10 @@ describe('sample:seed', function (): void {
             ->and(DB::table('settings')->count())->toBe($settings);
     });
 
-    it('writes the seed version of WP-10 and WP-11 on the run', function (): void {
+    it('writes the seed version of WP-10, WP-11 and WP-18 on the run', function (): void {
         sampleDataSeed();
 
-        expect(SampleDataRun::query()->where('action', 'seed')->sole()->seed_version)->toBe('wp11-2');
+        expect(SampleDataRun::query()->where('action', 'seed')->sole()->seed_version)->toBe('wp11-wp18-3');
     });
 
     it('adds no row on a second seed (idempotent, R8: no new rule set version)', function (): void {
@@ -497,7 +514,7 @@ describe('production guards (decision 26, RT-07)', function (): void {
         app(SettingsService::class)->set('system.sample_mode', false, SettingScope::global(), 'Going live in the test');
 
         expect(fn () => app($class)->seed(new SampleTally))->toThrow(SampleModeRefusal::class);
-    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class]);
+    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, VaultSample::class]);
 
     it('refuses when a login secret is missing or malformed, and rolls every part back', function (string $key, ?string $value): void {
         config(["core.sample.{$key}" => $value]);
@@ -513,8 +530,8 @@ describe('production guards (decision 26, RT-07)', function (): void {
         'PIN all one digit' => ['login_pin', '777777'],
     ]);
 
-    it('registers the ten parts in tag order in local and testing, and nothing in production', function (): void {
-        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class];
+    it('registers the eleven parts in tag order in local and testing, and nothing in production', function (): void {
+        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, VaultSample::class];
 
         expect(SampleDataServiceProvider::partsFor('production'))->toBe([])
             ->and(SampleDataServiceProvider::partsFor('staging'))->toBe([])

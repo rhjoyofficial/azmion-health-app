@@ -16,6 +16,7 @@ import { FormField } from '@/kit/forms/form-field';
 import { Textarea } from '@/kit/forms/textarea';
 import { useI18n } from '@/kit/i18n/i18n';
 import { cn } from '@/lib/utils';
+import { FailedNote } from './failed';
 import {
     IconBadge,
     OverlayBody,
@@ -195,6 +196,7 @@ export function ConfirmDialog({
                                   })}
                         </p>
                     ) : null}
+                    <FailedNote place="window" />
                     <div className="flex flex-col-reverse gap-3 sm:flex-row">
                         <AlertDialogPrimitive.Cancel asChild>
                             <Button

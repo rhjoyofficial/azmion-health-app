@@ -46,11 +46,9 @@ function Card({
 }
 
 function answer(body: unknown, ok = true, status = ok ? 200 : 403) {
-    const fetchMock = vi.fn<(url: string) => Promise<unknown>>(async () => ({
-        ok,
-        status,
-        json: async () => body,
-    }));
+    const fetchMock = vi.fn<(url: string) => Promise<unknown>>(async () =>
+        Response.json(body, { status }),
+    );
     vi.stubGlobal('fetch', fetchMock);
 
     return fetchMock;

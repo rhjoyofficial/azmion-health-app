@@ -20,6 +20,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'feedback',
         'forms',
         'nav',
+        'vault_pages',
     ],
     // Doctors.
     console: [
@@ -29,6 +30,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'auth',
         'auth_errors',
         'common',
+        'console_vault',
         'data',
         'doctors',
         'feedback',

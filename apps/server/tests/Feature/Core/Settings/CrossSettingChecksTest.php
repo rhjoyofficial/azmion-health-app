@@ -36,6 +36,8 @@ use App\Modules\Doctors\Settings\FeeRangeInOrder;
 use App\Modules\Doctors\Settings\ReapplyWithinRetention;
 use App\Modules\Doctors\Settings\SlotsCoverBookingDays;
 use App\Modules\Education\Settings\LowDataBelowStandard;
+use App\Modules\Vault\Settings\ShareCustomMaxCoversPresets;
+use App\Modules\Vault\Settings\UploadTargetReadable;
 use App\Modules\Web\Settings\StoreAddress;
 use Carbon\CarbonImmutable;
 use Database\Seeders\Core\SettingDefinitionSeeder;
@@ -96,6 +98,8 @@ it('registers the spec/08 section 4 checks and the format checks in the Core pro
         // DoctorsServiceProvider: the fee range, the days free times are made ahead (plan-WP-11 decision 53) and the wait
         // after a rejection (R7 (5)).
         FeeRangeInOrder::class, SlotsCoverBookingDays::class, ReapplyWithinRetention::class,
+        // VaultServiceProvider (plan-WP-18 decision 48).
+        ShareCustomMaxCoversPresets::class, UploadTargetReadable::class,
         // WebServiceProvider: the store addresses of the app are links to the two stores (plan-WP-10 decision 36).
         StoreAddress::class,
     ]);

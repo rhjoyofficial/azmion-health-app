@@ -96,6 +96,7 @@ export default function AddDependant(props: AddDependantPageProps) {
     return (
         <AccountPage
             title={t('accounts.add_dependant.title')}
+            failedWrite="create"
             back={{
                 href: props.actions.back,
                 label: t('accounts.member.back'),

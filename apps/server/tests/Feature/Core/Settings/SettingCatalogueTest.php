@@ -72,6 +72,13 @@ const CATALOGUE_DEPARTURES = [
     'site.video_more_count' => 'plan-WP-10 decision 36, group V: more videos beside a video, 0 hides them',
     // CR-33 (owner decision, 22 Dec 2026).
     'accounts.phone_move_wait_hours' => 'plan-WP-08 decision 37 and CR-33: hours a lost-number request waits before support may approve it',
+    // plan-WP-18 decision 48 (by CR): the four vault settings that are not limiters.
+    'vault.item_max_pages' => 'plan-WP-18 decisions 9 and 48: pages of one paper',
+    'vault.pdf_original_max_mb' => 'plan-WP-18 decisions 7 and 48 and CR-30: the largest original PDF that is kept',
+    'vault.share_max_items' => 'plan-WP-18 decisions 39 and 48: papers in one share with a doctor',
+    'vault.share_custom_max_hours' => 'plan-WP-18 decisions 39 and 48: the longest share a person may choose',
+    'vault.max_open_uploads' => 'review of the uploads, finding 2 (lead, 25 Dec 2026): uploads one login may have open in the vault of one person',
+    'vault.max_stored_mb' => 'review of the uploads, finding 2 (lead, 25 Dec 2026): what the vault of one person may hold',
     // CR-28 (owner decision, 22 Dec 2026).
     'data_rights.deletion_wait_days' => 'plan-WP-08 decisions 33 and 47 and CR-28: days between the accept of a deletion and the erasure',
     'doctors.registration_open' => 'plan-WP-11 decision 53: the switch of the public doctor sign-up (decision 5)',
@@ -101,6 +108,8 @@ const CATALOGUE_NEW_LIMITERS = [
     'invite_sms' => 'plan-WP-08 decisions 14 and 41 (review R5): invitation SMS per invitee phone, never the sign-in code budget',
     'nid_save' => 'plan-WP-08 decisions 7 and 41 (review R14): NID save tries per account',
     'patient_lookup' => 'plan-WP-08 decisions 36 and 41 (review R15): patient look-ups per staff user',
+    'upload_pages' => 'plan-WP-18 decision 47: pages sent per user, apart from the uploads that are opened',
+    'vault_files' => 'plan-WP-18 decision 47 (R16): pictures and PDFs opened per user, so they never spend the bucket api',
     'doctor_registration' => 'plan-WP-11 decision 5: new doctor applications per IP',
 ];
 
@@ -141,6 +150,9 @@ const CATALOGUE_DEFAULT_CHANGES = [
     'rate_limits.invite_sms' => ['per_phone' => [1, 1440]],
     'rate_limits.nid_save' => [3, 1440],
     'rate_limits.patient_lookup' => [30, 60],
+    // plan-WP-18 decision 48.
+    'rate_limits.upload_pages' => [300, 60],
+    'rate_limits.vault_files' => [600, 1],
     // plan-WP-11 decision 5 and R7 point 6: a new limiter, ten applications a day from one address (one hospital or one
     // mobile carrier is one address).
     'rate_limits.doctor_registration' => [10, 1440],
@@ -360,7 +372,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 263 definitions with unique keys and every field', function (): void {
+it('holds 271 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -379,8 +391,8 @@ it('holds 263 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(263)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(263)
+    expect($rows)->toHaveCount(271)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(271)
         ->and($problems)->toBe([]);
 });
 
@@ -507,7 +519,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(263)
+        ->and(count(catalogueRows()))->toBe(271)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
@@ -517,7 +529,8 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
         ->and(collect(catalogueRows())->countBy('step_up_class')->sortKeys()->all())
         // plan-WP-10: 17 new rows, two of them role; plan-WP-08: 13 new rows, seven of them role (its decisions 38 and 47, CR-28, CR-33).
         // plan-WP-11 decision 53: 16 new rows, two of class money, two of class role, twelve of class none.
-        ->toBe(['brand' => 5, 'money' => 44, 'none' => 172, 'role' => 41, 'spec' => 1]);
+        // plan-WP-18 decision 48 and the review of the uploads, finding 2: eight new rows of class none (172 to 180).
+        ->toBe(['brand' => 5, 'money' => 44, 'none' => 180, 'role' => 41, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -699,7 +712,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 263 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 271 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -748,7 +761,7 @@ it('seeds exactly the 263 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(263)
+    expect($stored)->toHaveCount(271)
         ->and($problems)->toBe([]);
 });
 
@@ -826,7 +839,8 @@ it('passes every registered save check (cross-setting and format) on the full se
     // 26: DeletionWaitWithinSecurityLog joins (AccountsServiceProvider, plan-WP-08 decision 51); 60 days within 90.
     // 29: the fee range, the days free times are made ahead and the wait after a rejection (DoctorsServiceProvider,
     // plan-WP-11 decision 53 and R7 (5)).
-    expect($checks)->toBe(29)
+    // 31: ShareCustomMaxCoversPresets and UploadTargetReadable join (VaultServiceProvider, plan-WP-18 decision 48).
+    expect($checks)->toBe(31)
         ->and($problems)->toBe([]);
 });
 

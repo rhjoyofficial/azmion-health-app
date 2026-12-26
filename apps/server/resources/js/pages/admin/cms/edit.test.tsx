@@ -7,6 +7,7 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { LOOKS, applyTheme, lookName, setAdminPage } from '@/kit/test/admin';
+import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import type { CmsEditPageProps } from '@/types/admin-pages';
@@ -313,4 +314,13 @@ describe('cms editor', () => {
             '/admin/cms/e5/history',
         );
     });
+});
+
+it('makes no empty line of a page that was open too long', () => {
+    setAdminPage('/admin/cms/e5', { errors: { expired: '' } });
+    renderKit(<CmsEdit {...props} />);
+
+    expect(
+        screen.queryByText(w('en', 'admin_cms.edit.errors')),
+    ).not.toBeInTheDocument();
 });

@@ -32,6 +32,10 @@ use RuntimeException;
  */
 abstract class SamplePart implements SampleData
 {
+    protected const int PICTURE_WIDTH = 640;
+
+    protected const int PICTURE_HEIGHT = 420;
+
     public function __construct(
         protected readonly SampleMode $mode,
         protected readonly Clock $clock,
@@ -152,14 +156,14 @@ abstract class SamplePart implements SampleData
     }
 
     /** A small placeholder that says SAMPLE across it, so that nobody takes it for somebody's document. */
-    private static function picture(string $type, string $number): string
+    protected static function picture(string $type, string $number): string
     {
-        $image = imagecreatetruecolor(640, 420);
+        $image = imagecreatetruecolor(self::PICTURE_WIDTH, self::PICTURE_HEIGHT);
         $paper = (int) imagecolorallocate($image, 250, 248, 240);
         $ink = (int) imagecolorallocate($image, 60, 70, 90);
         $mark = (int) imagecolorallocate($image, 200, 60, 60);
-        imagefilledrectangle($image, 0, 0, 639, 419, $paper);
-        imagerectangle($image, 12, 12, 627, 407, $ink);
+        imagefilledrectangle($image, 0, 0, self::PICTURE_WIDTH - 1, self::PICTURE_HEIGHT - 1, $paper);
+        imagerectangle($image, 12, 12, self::PICTURE_WIDTH - 13, self::PICTURE_HEIGHT - 13, $ink);
         imagestring($image, 5, 40, 40, strtoupper(str_replace('_', ' ', $type)), $ink);
         imagestring($image, 4, 40, 70, $number === '' ? 'No number' : $number, $ink);
         foreach ([130, 200, 270, 340] as $line => $top) {

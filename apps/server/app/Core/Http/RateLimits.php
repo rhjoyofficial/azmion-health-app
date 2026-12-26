@@ -62,7 +62,7 @@ final class RateLimits
     public const array DEFAULT_PER_IP = [60, 60];
 
     /** The flash key of a refused sign-in step on Inertia pages (the same as Foundation's CodeProblem::FLASH). */
-    private const string FLASH = 'auth_problem';
+    public const string FLASH = 'auth_problem';
 
     public static function register(): void
     {

@@ -123,7 +123,12 @@ it('holds the hand-written lists to the counts of decision 7 and to the catalogu
             'data_rights.export_link_hours', 'data_rights.export_max_downloads', 'rate_limits.invites',
             'rate_limits.invite_sms', 'rate_limits.nid_save', 'rate_limits.patient_lookup',
             'accounts.patient_lookup_daily_alert', 'accounts.dependant_restore_days', 'data_rights.deletion_wait_days',
-            'accounts.own_account_wait_days');
+            'accounts.own_account_wait_days')
+        // plan-WP-18 decision 48: the six settings of the vault.
+        ->and($catalogue)->toContain('vault.item_max_pages', 'vault.pdf_original_max_mb', 'vault.share_max_items',
+            'vault.share_custom_max_hours', 'rate_limits.upload_pages', 'rate_limits.vault_files')
+        // Review of the uploads, finding 2: the two ceilings of a vault.
+        ->and($catalogue)->toContain('vault.max_open_uploads', 'vault.max_stored_mb');
 });
 
 it('answers every definition for every sample login exactly as the hand-written table says', function (string $login): void {

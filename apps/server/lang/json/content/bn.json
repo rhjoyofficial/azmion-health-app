@@ -4,6 +4,7 @@
     "content.pdf.fit": "চওড়ায় মেলান",
     "content.pdf.keys": "Page Up ও Page Down চাপলে পাতা বদলায়, Home ও End চাপলে প্রথম ও শেষ পাতা আসে। যোগ ও বিয়োগ চিহ্ন চাপলে আকার বদলায়। তীর চিহ্ন দিয়ে সরানো যায়।",
     "content.pdf.larger": "বড় করুন",
+    "content.pdf.letters_uncertain": "কিছু অক্ষর ভুল দেখাতে পারে: এই ফাইলে একটি ফন্ট নেই।",
     "content.pdf.next": "পরের পাতা",
     "content.pdf.open_again": "আবার খুলুন",
     "content.pdf.opening": "ডকুমেন্ট খোলা হচ্ছে",

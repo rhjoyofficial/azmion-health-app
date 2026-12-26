@@ -83,6 +83,9 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'console/profile/edit',
         'console/schedule/index',
         'console/settings/security',
+        'console/shared-records/index',
+        'console/shared-records/item',
+        'console/shared-records/person',
         'console/shifts/index',
         'patient/account/access-log',
         'patient/account/add-dependant',
@@ -102,6 +105,12 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'patient/account/sharing',
         'patient/home',
         'patient/settings/security',
+        'patient/vault/add',
+        'patient/vault/index',
+        'patient/vault/item',
+        'patient/vault/share-new',
+        'patient/vault/shares',
+        'patient/vault/timeline',
     ];
 
     /**

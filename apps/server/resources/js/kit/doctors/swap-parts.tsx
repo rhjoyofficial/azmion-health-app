@@ -5,7 +5,7 @@ import { router, usePage } from '@inertiajs/react';
 import { Check, X } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
-import { keepUnlessStale } from '@/kit/data/stale-write';
+import { keepUnlessStale, staysInForm } from '@/kit/data/stale-write';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { Sheet } from '@/kit/feedback/sheet';
 import { FormField } from '@/kit/forms/form-field';
@@ -66,9 +66,7 @@ export function SwapDecisions({
                 onSuccess: close,
                 // The form stays open for the fields it shows; everything else is told on the page.
                 onError: (found) => {
-                    if (
-                        !Object.keys(found).every((key) => shown.includes(key))
-                    ) {
+                    if (!staysInForm(found, shown)) {
                         close();
                     }
                 },

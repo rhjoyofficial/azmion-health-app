@@ -10,7 +10,7 @@ use App\Modules\Vault\Models\UploadSession;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * Default: a 4 MB photo just received from the patient's own login, to be reduced to 1 MB, expiring in 24 hours.
+ * Default: one 4 MB photo just received from the patient's own login, to be reduced to 1 MB, expiring in 24 hours.
  *
  * @extends Factory<UploadSession>
  */
@@ -28,6 +28,9 @@ final class UploadSessionFactory extends Factory
             'original_size_bytes' => 4_000_000,
             'reduced_file_id' => null,
             'target_bytes' => 1_000_000,
+            'page_count' => 1,
+            'from_pdf' => false,
+            'original_file_id' => null,
             'status' => 'received',
             'refuse_reason' => null,
             'expires_at' => now()->addDay(),

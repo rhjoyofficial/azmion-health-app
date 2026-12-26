@@ -18,7 +18,7 @@ import type { ReactNode } from 'react';
 import { router } from '@inertiajs/react';
 import type { Page } from '@inertiajs/core';
 import { Button } from '@/kit/actions/button';
-import { keepUnlessStale } from '@/kit/data/stale-write';
+import { keepUnlessStale, unlessExpired } from '@/kit/data/stale-write';
 import { ChangedElsewhere, useVersionedForm } from '@/kit/data/versioned-form';
 import { Badge } from '@/kit/display/badge';
 import { Alert } from '@/kit/feedback/alert';
@@ -105,7 +105,7 @@ export default function StaffShow({
     const callbacks = {
         onSuccess: close,
         onDeferred: close,
-        onError: close,
+        onError: unlessExpired(close),
         onFinish: () => setBusy(false),
     };
 

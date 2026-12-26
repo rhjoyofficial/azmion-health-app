@@ -3,6 +3,9 @@
 // Same session and CSRF rules as every web route: the XSRF-TOKEN cookie Laravel sets goes back
 // as the X-XSRF-TOKEN header. Nothing is cached, nothing is retried, no URL is built here (each
 // URL arrives as a page prop).
+import { searchHeaders } from '@/kit/data/list-search';
+
+import { noteAnswer } from '@/lib/forget-history';
 
 export type JsonFailure = {
     ok: false;
@@ -43,22 +46,35 @@ function firstMessages(errors: unknown): Record<string, string> {
     );
 }
 
+/** A failure without a word of the server: the caller shows its own. */
+const refusal = (status: number): JsonFailure => ({
+    ok: false,
+    status,
+    errors: {},
+    code: null,
+    message: null,
+});
+
 /** One JSON call. A body that is FormData goes as multipart (uploads), anything else as JSON. */
 export async function requestJson<T>(
     url: string,
     {
         method = 'POST',
         body,
+        search,
         signal,
     }: {
         method?: Method;
         body?: Record<string, unknown> | FormData;
+        /** A private search word: it goes as the header of kit/data/list-search.ts, never in `url`. */
+        search?: string;
         signal?: AbortSignal;
     } = {},
 ): Promise<JsonResult<T>> {
     const headers: Record<string, string> = {
         Accept: 'application/json',
         'X-Requested-With': 'XMLHttpRequest',
+        ...searchHeaders(search).headers,
     };
     const token = xsrfToken();
 
@@ -87,15 +103,32 @@ export async function requestJson<T>(
             signal,
         });
     } catch {
-        return { ok: false, status: 0, errors: {}, code: null, message: null };
+        return refusal(0);
+    }
+
+    // fetch() went on to the sign-in page: a 200, but no answer to what was asked.
+    if (noteAnswer(response) && response.ok) {
+        return refusal(401);
+    }
+
+    let text: string;
+
+    try {
+        text = await response.text();
+    } catch {
+        // The line died in the middle of the answer.
+        return refusal(response.ok ? 0 : response.status);
     }
 
     let json: unknown = null;
 
     try {
-        json = await response.json();
+        json = text === '' ? null : JSON.parse(text);
     } catch {
-        json = null;
+        // A page instead of data is no success, whatever its status says.
+        if (response.ok) {
+            return refusal(response.status);
+        }
     }
 
     if (response.ok) {
@@ -111,14 +144,18 @@ export async function requestJson<T>(
         detail?: unknown;
     };
     const message = [problem.detail, problem.message, problem.title].find(
-        (value): value is string => typeof value === 'string',
+        (value): value is string => typeof value === 'string' && value !== '',
     );
+    const code = typeof problem.code === 'string' ? problem.code : null;
+    // Laravel's own words for the end of a session are for programmers ("CSRF token mismatch."). Ours come with a code.
+    const isForPeople =
+        code !== null || (response.status !== 401 && response.status !== 419);
 
     return {
         ok: false,
         status: response.status,
         errors: firstMessages(problem.errors),
-        code: typeof problem.code === 'string' ? problem.code : null,
-        message: message ?? null,
+        code,
+        message: isForPeople ? (message ?? null) : null,
     };
 }

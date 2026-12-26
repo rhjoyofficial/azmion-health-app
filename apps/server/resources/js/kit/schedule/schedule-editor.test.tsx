@@ -1,6 +1,6 @@
 // The editor of a weekly plan, for the doctor and for staff. The rule that matters most: the values, what they are compared
 // with and the version are one snapshot, so a save can never carry a newer version than the values it was made from.
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
     afterEach,
@@ -256,6 +256,52 @@ describe('the save', () => {
         expect(day('Tuesday')).toHaveTextContent('No hours');
         expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     });
+
+    // `run` tells nothing but the end when nobody knows, and when the page was open too long.
+    it('keeps the window with the reason when nothing was decided', async () => {
+        const user = userEvent.setup();
+        renderKit(
+            <ScheduleEditor
+                plan={weeklyPlan({ exceptions: [planException()] })}
+                actions={{ ...SCHEDULE_ACTIONS, preview: undefined }}
+                run={run}
+                isStaff
+            />,
+        );
+        const answerIn = async (title: string, confirm: string) => {
+            const dialog = await screen.findByRole('alertdialog');
+            await user.type(within(dialog).getByRole('textbox'), title);
+            await user.click(
+                within(dialog).getByRole('button', { name: confirm }),
+            );
+            act(() => sent.at(-1)!.options.onFinish?.());
+            expect(screen.getByDisplayValue(title)).toBeVisible();
+            expect(
+                within(dialog).getByRole('button', { name: confirm }),
+            ).toBeEnabled();
+            act(() => sent.at(-1)!.options.onError?.({ form: 'No.' }));
+            expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+        };
+
+        await dropTuesday(user);
+        await user.click(saveButton());
+        await answerIn('Asked by phone', 'Save schedule');
+        await user.click(screen.getByRole('button', { name: /^Remove .*: / }));
+        await answerIn('Wrong day', w('en', 'schedule.exceptions.remove'));
+    });
+
+    it('makes no empty box of a refusal without words', async () => {
+        const user = userEvent.setup();
+        renderKit(doctorEditor());
+        await dropTuesday(user);
+        await confirmSave(user);
+        act(() => {
+            sent[0]!.options.onError?.({ expired: '' });
+            sent[0]!.options.onFinish?.();
+        });
+
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
 });
 
 describe('the day the plan starts on', () => {
@@ -397,6 +443,7 @@ describe('a newer plan from the server', () => {
         await confirmSave(user);
         expect(sent[0]!.action.data).toMatchObject({ version: 4 });
 
+        sent[0]!.options.onError?.({ stale_write: 'Somebody was faster.' });
         sent[0]!.options.onFinish?.();
         await waitFor(() =>
             expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),

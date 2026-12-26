@@ -19,6 +19,7 @@
     "admin_brand.support_phone": "সহায়তার ফোন নম্বর",
     "admin_brand.support_phone_hint": "অ্যাপে, ওয়েবসাইটে ও রসিদে দেখা যায়।",
     "admin_brand.preview.title": "প্রিভিউ",
+    "admin_brand.preview.failed": "নতুন প্রিভিউ তৈরি করা যায়নি। আগেরটিই দেখানো হচ্ছে।",
     "admin_brand.preview.patient_app": "রোগীর অ্যাপ",
     "admin_brand.preview.doctor_app": "ডাক্তারের অ্যাপ",
     "admin_brand.preview.website": "ওয়েবসাইট",

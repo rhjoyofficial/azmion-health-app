@@ -44,7 +44,7 @@ final class DoctorPhotoFiles
     public function store(string $doctorId, string $bytes, string $userId): StoredFile
     {
         try {
-            $picture = $this->reencoder->reencode($bytes, new ImageLimits(minSide: self::MIN_SIDE, maxSide: self::MAX_SIDE, downscale: true));
+            $picture = $this->reencoder->reencode($bytes, new ImageLimits(minSide: self::MIN_SIDE, maxSide: self::MAX_SIDE, downscale: true, onWhite: true));
         } catch (FileRefused $refused) {
             throw UploadRefusal::of($refused, $bytes, 'photo');
         }

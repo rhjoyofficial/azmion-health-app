@@ -48,6 +48,7 @@ export type SignInPageProps = {
     notice:
         | 'signed_out'
         | 'signed_out_idle'
+        | 'signed_out_unsaved'
         | 'signed_out_other_surface'
         | 'freeze_done'
         | null;

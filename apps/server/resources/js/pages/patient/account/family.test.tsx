@@ -262,6 +262,43 @@ describe('family page', () => {
         ).toBeNull();
     });
 
+    it('leads to the health records of a member only where the server says that they open', () => {
+        const [group] = props.groups;
+        const [first, second] = group.members;
+        renderKit(
+            <Family
+                {...props}
+                groups={[
+                    {
+                        ...group,
+                        members: [
+                            {
+                                ...first,
+                                name: 'Salma Khatun',
+                                // Only the records were shared: there is no page of the person.
+                                url: null,
+                                vaultUrl: '/app/people/p7/vault',
+                            },
+                            { ...second, vaultUrl: null },
+                        ],
+                    },
+                ]}
+            />,
+        );
+
+        expect(
+            screen
+                .getAllByRole('link', { name: /Health records/ })
+                .filter((link) => link.closest('main'))
+                .map((link) => [link.textContent, link.getAttribute('href')]),
+        ).toEqual([
+            [
+                expect.stringMatching(/Health records.*Salma Khatun/),
+                '/app/people/p7/vault',
+            ],
+        ]);
+    });
+
     it('shows "Consent needed" for a dependant as a link to the consent page', () => {
         renderKit(<Family {...props} />);
 
