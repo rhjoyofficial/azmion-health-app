@@ -29,6 +29,7 @@
     "booking_find.start.again": "Something has changed, answer again",
     "booking_find.start.no_list_title": "The danger questions cannot be shown now",
     "booking_find.start.no_list_body": "Chest pain, hard breathing, fainting, a fit, heavy bleeding, or one side suddenly weak: call 999. If there is none of this, go on.",
+    "booking_find.start.no_list_wait_body": "Chest pain, hard breathing, fainting, a fit, heavy bleeding, or one side suddenly weak: call 999. Booking is not possible at this moment. Please try again later.",
     "booking_find.start.not_open_title": "Booking opens soon",
     "booking_find.start.not_open_body": "You can already look at the doctors. Nothing can be booked yet.",
     "booking_find.start.outside_title": "We do not serve this area yet",

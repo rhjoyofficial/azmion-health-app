@@ -19,7 +19,8 @@ use Illuminate\Support\Str;
  * The answer is the ordinary danger_check_due: nothing says that a sign was ticked, or by whom. A new clear check opens the way.
  *
  * When no list is published at this moment nobody can be asked: then the booking goes on without a check, and only the server
- * may say so. The caller writes the answer into the audit row of the booking.
+ * may say so. The caller writes the answer into the audit row of the booking. Not for a person who had a sign in the last
+ * `booking.danger_check_minutes`, whichever login ticked it: a list that is withdrawn after the tick is no way back.
  */
 final class DangerGate
 {
@@ -43,11 +44,17 @@ final class DangerGate
         if ($checkId !== null && Str::isUuid($checkId) && $this->counting($personId, $userId)->whereKey($checkId)->exists()) {
             return self::CLEAR;
         }
-        if ($this->signs->version() === null) {
+        if ($this->signs->version() === null && ! $this->hadSign($personId)) {
             return self::NO_LIST;
         }
 
         throw new BookingProblem('danger_check_due', 422, 'dangerCheck');
+    }
+
+    /** Does this login have to answer before it books for the person? What a page asks before it offers the way on. */
+    public function isDue(string $personId, string $userId): bool
+    {
+        return $this->clearCheck($personId, $userId) === null && ($this->signs->version() !== null || $this->hadSign($personId));
     }
 
     /** The newest clear check of this login that counts now, for `clearUntil` and `dangerCheckId` of the pages. */
@@ -62,11 +69,21 @@ final class DangerGate
         return CarbonImmutable::parse($check->created_at)->addMinutes($this->settings->int('booking.danger_check_minutes'));
     }
 
+    private function hadSign(string $personId): bool
+    {
+        return DangerSignCheck::query()->where('person_id', $personId)->where('outcome', '<>', 'clear')->where('created_at', '>', $this->since())->exists();
+    }
+
+    private function since(): CarbonImmutable
+    {
+        return $this->clock->now()->subMinutes($this->settings->int('booking.danger_check_minutes'));
+    }
+
     /** @return Builder<DangerSignCheck> */
     private function counting(string $personId, string $userId): Builder
     {
         return DangerSignCheck::query()->where('person_id', $personId)->where('checked_by_user_id', $userId)->where('outcome', 'clear')
-            ->where('created_at', '>', $this->clock->now()->subMinutes($this->settings->int('booking.danger_check_minutes')))
+            ->where('created_at', '>', $this->since())
             // In the same instant the sign wins.
             ->whereNotExists(fn (QueryBuilder $later) => $later->selectRaw('1')->from('danger_sign_checks as later')
                 ->whereColumn('later.person_id', 'danger_sign_checks.person_id')->whereColumn('later.created_at', '>=', 'danger_sign_checks.created_at')

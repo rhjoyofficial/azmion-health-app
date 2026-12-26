@@ -278,11 +278,12 @@ export default function BookingStart(page: BookingStartPage) {
     const { t } = useI18n();
     const format = useFormat();
     const [again, setAgain] = useState(false);
-    const goOn = (
-        <Button asChild block className={wrapButton}>
-            <Link href={page.nextUrl}>{t('booking_find.start.go_on')}</Link>
-        </Button>
-    );
+    const goOn =
+        page.nextUrl === null ? null : (
+            <Button asChild block className={wrapButton}>
+                <Link href={page.nextUrl}>{t('booking_find.start.go_on')}</Link>
+            </Button>
+        );
 
     return (
         <AuthWorkArea
@@ -309,7 +310,11 @@ export default function BookingStart(page: BookingStartPage) {
                             title={t('booking_find.start.no_list_title')}
                         >
                             <p className="flex items-start gap-2 text-body text-text-primary">
-                                {t('booking_find.start.no_list_body')}
+                                {t(
+                                    page.nextUrl === null
+                                        ? 'booking_find.start.no_list_wait_body'
+                                        : 'booking_find.start.no_list_body',
+                                )}
                             </p>
                             <EmergencyButton block className={wrapButton} />
                             {goOn}

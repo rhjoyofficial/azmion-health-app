@@ -36,7 +36,7 @@ The rows of 1 to 3 are WRITTEN without a change, not only locked: at REPEATABLE 
 - `Doctors/Support/ApprovedDoctor`: the doctor behind a login, while approved. `BookingPolicy::readAsDoctor()` and the list of the console ask it at every read, before the states of `BookingAccess::doctorMayRead()`.
 - `Support/BookingAccess::formSide()`: who may read and fill in the form, hear and make the recording. The side, but a caregiver only when the text of their own link named them (`Accounts/Support/CaregiverAgreement`, purpose `consult_form`). An older link hears `form_not_agreed` with the way out: end the link and invite again. Pages show `BookingParts::formClosed()` in place of the two parts.
 - `Http/Support/ChosenPerson`: whom an address without a person means (the two menu entries, the button of the website).
-- `Support/DangerGate`: does a clear danger check count now. A sign ticked later for the person, by any login, ends it.
+- `Support/DangerGate`: does a clear danger check count now. A sign ticked later for the person, by any login, ends it, and also closes the way that is open while no list is published. A page asks `isDue()`.
 - `Support/RefundRule` with `Support/RuleSnapshot`: what a cancel gives back, from the rules the booking was sold with, never from today's settings.
 - `Doctors/Support/CannotCome`: "the doctor cannot come" is decided by its cause, never by the mark of the reconcile.
 - `Support/YesBeforePaying`: who may say yes to the consult has said it before a payment starts. Every checkout asks it; `ConfirmBooking` never does.

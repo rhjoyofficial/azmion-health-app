@@ -26,7 +26,6 @@ use App\Modules\Booking\Support\BookingAccess;
 use App\Modules\Booking\Support\DangerGate;
 use App\Modules\Doctors\Support\FreeSlots;
 use App\Modules\Foundation\Http\AuthPages;
-use App\Modules\Support\Actions\DangerSignsNow;
 use App\Modules\Support\Actions\EmergencyHelp;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -59,6 +58,7 @@ final class BookController
         $area = $way->area($personId);
         $doctorId = $way->doctorId($request->query('doctor'));
         $clear = $gate->clearCheck($personId, $user->id);
+        $list = $questions->forPerson($personId);
         $termsWait = ! $consents->isCurrentFor($personId);
         // Only the person and the family manager agree to the terms: a caregiver hears who can, and gets no link that would refuse them.
         $mayAgree = in_array($basis, [PersonBasis::Own, PersonBasis::FamilyManager], true);
@@ -71,17 +71,18 @@ final class BookController
             'profileUrl' => $way->profileUrl($user, $personId, $basis),
             'consentUrl' => $termsWait && $mayAgree ? "/app/people/{$personId}/consents/renew" : null,
             'consentWaits' => $termsWait && ! $mayAgree ? Words::get('booking.consent_waits') : null,
-            'dangerList' => $questions->forPerson($personId),
+            'dangerList' => $list,
             'clearUntil' => $clear === null ? null : $gate->countsUntil($clear)->toIso8601ZuluString(),
             'checkUrl' => "/app/people/{$personId}/danger-checks",
-            'nextUrl' => $way->next($personId, $doctorId),
+            // Nobody can be asked now, and a sign was ticked for this person a moment ago: there is no way on.
+            'nextUrl' => $list === null && $gate->isDue($personId, $user->id) ? null : $way->next($personId, $doctorId),
             'doctorId' => $doctorId,
             'emergencyUrl' => $parts->emergencyUrl($personId),
             'help' => $help->handle($access->homeArea($user, $personId)),
         ]);
     }
 
-    public function doctors(Request $request, BookingAccess $access, BookingParts $parts, PaymentDoor $payments, DangerGate $gate, PublicDoctorDirectory $directory, DangerSignsNow $signs): Response
+    public function doctors(Request $request, BookingAccess $access, BookingParts $parts, PaymentDoor $payments, DangerGate $gate, PublicDoctorDirectory $directory): Response
     {
         $user = AccountPages::user($request);
         $personId = BindPerson::person($request)->id;
@@ -93,7 +94,6 @@ final class BookController
             $page = $directory->list($asked->filters, App::getLocale(), null, self::DOCTORS_A_PAGE);
         }
         $next = $page->nextCursor === null ? null : FindDoctors::seal($page->nextCursor);
-        $isDue = $gate->clearCheck($personId, $user->id) === null && $signs->version() !== null;
 
         return AuthPages::render('patient/booking/doctors', [
             'barName' => $parts->nameInBar($basis, $personId),
@@ -104,13 +104,13 @@ final class BookController
             ],
             'specialities' => $directory->options(App::getLocale())->specialities,
             'bookingOpen' => $payments->isOpen(),
-            'checkUrl' => $isDue ? BookingWay::start($personId) : null,
+            'checkUrl' => $gate->isDue($personId, $user->id) ? BookingWay::start($personId) : null,
             'emergencyUrl' => $parts->emergencyUrl($personId),
         ]);
     }
 
     public function times(
-        Request $request, BookingAccess $access, BookingParts $parts, PaymentDoor $payments, DangerGate $gate, BookingWay $way, PublicDoctorDirectory $directory, TimesOnOffer $offer, FreeSlots $slots, DangerSignsNow $signs, ConsentStatus $consents,
+        Request $request, BookingAccess $access, BookingParts $parts, PaymentDoor $payments, DangerGate $gate, BookingWay $way, PublicDoctorDirectory $directory, TimesOnOffer $offer, FreeSlots $slots, ConsentStatus $consents,
         SettingsService $settings, Clock $clock, string $person, string $doctor,
     ): Response {
         $user = AccountPages::user($request);
@@ -125,7 +125,7 @@ final class BookController
         $day = is_string($asked) && in_array($asked, $days, true) ? $asked : (array_key_first($byDay) ?? $days[0]);
         $check = $gate->clearCheck($personId, $user->id);
         $mayBook = $payments->isOpen() && $way->area($personId) === 'covered' && $consents->isCurrentFor($personId)
-            && ($check !== null || $signs->version() === null);
+            && ! $gate->isDue($personId, $user->id);
 
         return AuthPages::render('patient/booking/times', [
             'barName' => $parts->nameInBar($basis, $personId),

@@ -43,7 +43,7 @@
 | T6 a doctor who left the list | `BookConsultTest`, `MoveBookingTest` |
 | T7 a lower price or kind | `BookConsultTest`, `BookingDoorsTest`, race R14 |
 | T11 words about health in a log, a notice, a table | `BookingLogTest`, `BookingNoticesTest`, `BookingPrivacyTest` |
-| T12 the danger list is down | `BookConsultTest`, `EmergencyPageTest` |
+| T12 the danger list is down | `BookConsultTest`, `EmergencyPageTest`, `NoListAfterEmergencyTest` |
 | T13 a hostile sound file | `VoiceNoteTest` |
 | T14 a consent nobody gave | `BookingDoorsTest`, `BookingPartsTest`, `YesBeforePayingTest` |
 | T15 practice payment on the real website | `BookConsultTest` |
@@ -68,3 +68,4 @@
 | Security review 26 Dec, MEDIUM: hold, cancel after nine minutes, hold again. Only what ran out was counted | One login keeps a time off sale for a whole day | What the patient's side gave up unpaid counts too, for the login that held it. `GivenUpTimesTest`, `Wp12BookingRaceTest` |
 | Security review 26 Dec, MEDIUM: a suspended doctor still read the form and the recording | Health words of patients open to somebody we have just stopped | `doctors.status` is asked at every read: list, booking, form, recording, web and app, also behind a link made before. `ApprovedDoctorTest`, `DoctorBookingsTest`, `IntakeApiTest` |
 | Security review 26 Dec, LOW: the practice payment went through without the tick for the consult; only the page asked | A paid consult without the yes of somebody who could have given it | The server asks before a payment starts, web and app; `ConfirmBooking` never. `YesBeforePayingTest`; written into `PaymentDoor` for WP-13 |
+| Security review 26 Dec, LOW: a sign was ticked, then the list was withdrawn, and the booking went through as "no list" | A person with a danger sign slides into a booking | A fresh emergency of the person closes this way, whoever ticked it. `NoListAfterEmergencyTest` |

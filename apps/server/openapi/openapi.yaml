@@ -503,7 +503,7 @@ paths:
         post:
             operationId: bookConsult
             summary: 'Hold a free time for a person until it is paid.'
-            description: 'Problems: payments_not_open, consent_due, too_many_unpaid (with reason and limit; reason lapsed also brings again_at, the moment from which this login may hold a time again), time_clash, slot_taken (with free_slots) and price_changed (with fee_taka) (409); outside_coverage and danger_check_due (422). Only a scheduled consult is sold here. A price of 0 is confirmed at once.'
+            description: 'Problems: payments_not_open, consent_due, too_many_unpaid (with reason and limit; reason lapsed also brings again_at, the moment from which this login may hold a time again), time_clash, slot_taken (with free_slots) and price_changed (with fee_taka) (409); outside_coverage and danger_check_due (422; help brings 999 and the helplines). Only a scheduled consult is sold here. A price of 0 is confirmed at once.'
             tags: [Bookings]
             security:
                 - bearer: []

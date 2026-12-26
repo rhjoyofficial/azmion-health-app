@@ -490,8 +490,8 @@ export type BookingStartPage = {
     clearUntil: string | null;
     /** Why: judges the answer. Who: side. Basis: D7. */
     checkUrl: string;
-    /** Why: where a clear check leads: the doctors, or the times of the doctor picked on the website. Who: side. Basis: route table. */
-    nextUrl: string;
+    /** Why: where a clear check leads: the doctors, or the times of the doctor picked on the website; null when no list can be read and the person has to wait: 999 stands there, and never why. Who: side. Basis: route table, D8, D10. */
+    nextUrl: string | null;
     /** Why: the doctor picked on the website goes with the answer; null without one. Who: side. Basis: route table. */
     doctorId: string | null;
     /** Why: the emergency page, always one tap away. Who: side. Basis: BR-10. */
@@ -901,7 +901,7 @@ export type OfficeBookingPage = {
 // names here are the names there, without `Api`. Errors: problem+json with `code` = the word of booking_errors; a 422 names the
 // field in `errors`; `slot_taken` brings `free_slots: ApiFreeSlot[]`, `price_changed` brings `fee_taka`, `too_many_unpaid`
 // brings `reason` ('unpaid' | 'lapsed') and `limit`, with 'lapsed' also `again_at`, `danger_list_changed` brings the new `danger_list`, and the 429 of
-// POST /danger-checks brings `help` (D11).
+// POST /danger-checks and the `danger_check_due` of POST /bookings bring `help` (D11).
 //
 // GET /bookings/{id} has two shapes: ApiBooking for the side and a reader, ApiDoctorBooking for the doctor of the booking. The list
 // holds ApiBooking alone: the doctor's list is the console.
