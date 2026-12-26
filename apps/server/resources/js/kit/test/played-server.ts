@@ -13,6 +13,8 @@ export type PlayedAnswer = {
     staleOn?: string;
     /** The write itself went through or was refused, and the page the browser was sent on to failed: that one comes as a page. */
     isAfterRedirect?: boolean;
+    /** A slow line: the answer comes when this is done. "dies" = then the line is dead. */
+    after?: Promise<'dies' | void>;
 };
 
 export type Asked = { method: string; path: string };
@@ -28,6 +30,9 @@ export function playServer(
         responseText = '';
         upload = {};
         onload: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        onabort: (() => void) | null = null;
+        private isOver = false;
         private asked: Asked = { method: 'GET', path: '/' };
         private headers: Record<string, string> = {};
         private headerLine = '';
@@ -43,7 +48,12 @@ export function playServer(
             this.headers[name.toLowerCase()] = value;
         }
 
-        abort() {}
+        abort() {
+            if (!this.isOver) {
+                this.isOver = true;
+                this.onabort?.();
+            }
+        }
 
         getAllResponseHeaders() {
             return this.headerLine;
@@ -58,6 +68,7 @@ export function playServer(
                 body = '',
                 type = 'text/html',
                 isAfterRedirect = false,
+                after = Promise.resolve(),
             } = answer(this.asked, this.headers);
 
             // A test that plays it proves nothing: "it worked" was said about failed writes for weeks, and every test was green.
@@ -81,7 +92,14 @@ export function playServer(
             this.status = status;
             this.responseText =
                 page === undefined ? body : JSON.stringify(page);
-            queueMicrotask(() => this.onload?.());
+            void after.then((how) => {
+                if (this.isOver) {
+                    return;
+                }
+
+                this.isOver = true;
+                (how === 'dies' ? this.onerror : this.onload)?.();
+            });
         }
     }
 

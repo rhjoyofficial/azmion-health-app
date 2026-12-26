@@ -35,6 +35,7 @@ import { Icon } from '@/kit/icons/icon';
 import type { Lost } from '@/kit/booking/use-send';
 import { keepPage } from '@/lib/keeps-page';
 import { useNextPage } from '@/lib/next-page';
+import { useOtherPageAtTop } from '@/lib/open-at-top';
 import type {
     ActedBy,
     BookingOwnPart,
@@ -56,6 +57,7 @@ type Send = (what: Done, url: string, data: Data, close: () => void) => void;
 /** One write at a time, and what became of it. When the line dies or the server fails nobody knows whether the write arrived: `lost` says so, and the page can be asked again. */
 function useWrite() {
     const nextPage = useNextPage();
+    const otherAtTop = useOtherPageAtTop();
     const [busy, setBusy] = useState(false);
     const [lost, setLost] = useState<Lost | null>(null);
     const [done, setDone] = useState<Done | null>(null);
@@ -115,7 +117,10 @@ function useWrite() {
         look: () =>
             router.reload({
                 only: ['booking', 'doctorCannotCome', 'earlier', 'own'],
-                onSuccess: () => setLost(null),
+                onSuccess: (page) => {
+                    setLost(null);
+                    otherAtTop(page);
+                },
                 onHttpException: ({ status }) => status < 500,
                 onNetworkError: () => false,
             }),

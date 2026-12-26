@@ -17,6 +17,8 @@ import { Button } from '@/kit/actions/button';
 import { keepUnlessStale } from '@/kit/data/stale-write';
 import { Badge } from '@/kit/display/badge';
 import type { BadgeTone } from '@/kit/display/badge';
+import { useFocusOnNews } from '@/kit/booking/news-focus';
+import { Alert } from '@/kit/feedback/alert';
 import { toast } from '@/kit/feedback/toast';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
@@ -137,13 +139,22 @@ export function useDeadLineToast(): void {
     );
 }
 
-/** The server failed: the page stays with what was typed (lib/keeps-page.ts), and this says why nothing happened. */
-export function useServerFailedToast(): () => void {
-    const { t } = useI18n();
+export type OfficeFailure = 'server_failed' | 'line_dead';
 
-    return () => {
-        toast.error(t('booking_office.server_failed'));
-    };
+/** Why nothing happened, where the person pressed, until the next press (a message beside the page goes away by itself). */
+export function FailureLine({ failure }: { failure: OfficeFailure | null }) {
+    const { t } = useI18n();
+    const box = useFocusOnNews(failure);
+
+    return failure === null ? null : (
+        <div ref={box} tabIndex={-1} className="outline-none">
+            <Alert
+                tone="danger"
+                announce
+                title={t(`booking_office.${failure}`)}
+            />
+        </div>
+    );
 }
 
 /** One fact with its name: a row of a definition list. */
@@ -236,7 +247,7 @@ export function CallNote({
     const format = useFormat();
     const nextPage = useNextPage();
     const [busy, setBusy] = useState(false);
-    const sayServerFailed = useServerFailedToast();
+    const [failure, setFailure] = useState<OfficeFailure | null>(null);
 
     if (row.calledAt !== null) {
         const at = format.dateTime(row.calledAt);
@@ -260,32 +271,43 @@ export function CallNote({
     }
 
     return (
-        <Button
-            className="self-start max-sm:self-stretch"
-            loading={busy}
-            aria-label={t('booking_office.called.press_for', {
-                number: row.number,
-            })}
-            onClick={() =>
-                router.post(
-                    calledUrl,
-                    {},
-                    nextPage(
-                        keepPage(
-                            {
-                                headers,
-                                preserveState: keepUnlessStale,
-                                onStart: () => setBusy(true),
-                                onFinish: () => setBusy(false),
-                                onSuccess: () => onCalled?.(),
-                            },
-                            sayServerFailed,
+        <>
+            <FailureLine failure={failure} />
+            <Button
+                className="self-start max-sm:self-stretch"
+                loading={busy}
+                aria-label={t('booking_office.called.press_for', {
+                    number: row.number,
+                })}
+                onClick={() =>
+                    router.post(
+                        calledUrl,
+                        {},
+                        nextPage(
+                            keepPage(
+                                {
+                                    headers,
+                                    preserveState: keepUnlessStale,
+                                    onStart: () => {
+                                        setBusy(true);
+                                        setFailure(null);
+                                    },
+                                    onFinish: () => setBusy(false),
+                                    onSuccess: () => onCalled?.(),
+                                    onNetworkError: () => {
+                                        setFailure('line_dead');
+
+                                        return false;
+                                    },
+                                },
+                                () => setFailure('server_failed'),
+                            ),
                         ),
-                    ),
-                )
-            }
-        >
-            {t('booking_office.called.press')}
-        </Button>
+                    )
+                }
+            >
+                {t('booking_office.called.press')}
+            </Button>
+        </>
     );
 }

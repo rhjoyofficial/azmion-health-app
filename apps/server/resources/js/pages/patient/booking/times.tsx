@@ -2,7 +2,7 @@
 // server says which times can be sold now and what each costs; this page only sends back what it showed,
 // so a time that went to somebody else or a price that changed is told in words and nothing is booked.
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { ActingForPersonBar } from '@/kit/accounts/acting-for-bar';
 import {
     AccountCard,
@@ -12,6 +12,7 @@ import {
 import { Button } from '@/kit/actions/button';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { DangerLine, HelpInWindow } from '@/kit/booking/help-now';
+import { useAnswerAtTop } from '@/kit/booking/news-focus';
 import { SlotPicker } from '@/kit/booking/slot-picker';
 import { useBookingVisit } from '@/kit/booking/use-booking-visit';
 import { DoctorCard } from '@/kit/display/doctor-card';
@@ -64,30 +65,9 @@ export default function BookingTimes({
         .find((words) => words !== undefined);
     const news = refusal ?? errors.unpaid ?? errors.fee ?? booking.failure;
     const top = useIntoView(news);
-    const bookButton = useRef<HTMLButtonElement>(null);
-    const isAsked = useRef(false);
 
-    // The browser takes the focus off the button while it is shut. The answer has it then, also when it says the same words again.
     // A time that is gone is told by the list of times (SlotPicker).
-    useEffect(() => {
-        if (booking.busy) {
-            isAsked.current = true;
-
-            return;
-        }
-
-        const wasAsked = isAsked.current;
-        isAsked.current = false;
-
-        if (
-            wasAsked &&
-            news &&
-            (document.activeElement === document.body ||
-                document.activeElement === bookButton.current)
-        ) {
-            top.current?.focus({ preventScroll: true });
-        }
-    }, [booking.busy, news, top]);
+    useAnswerAtTop(top, booking.busy, Boolean(news));
 
     const showDay = (next: string) => {
         if (booking.busy) {
@@ -163,7 +143,7 @@ export default function BookingTimes({
                     ref={top}
                     role="alert"
                     tabIndex={-1}
-                    className="flex flex-col gap-4 empty:hidden"
+                    className="flex scroll-mt-28 flex-col gap-4 outline-none empty:hidden"
                 >
                     {refusal ? (
                         <Alert tone="danger" title={refusal}>
@@ -271,7 +251,6 @@ export default function BookingTimes({
                                       : `${t('booking_find.times.your_choice')}: ${format.dateTime(slot.startsAt)}, ${t(`booking.mode.${chosenMode}`)}, ${format.money(price)}`}
                             </p>
                             <Button
-                                ref={bookButton}
                                 block
                                 className={wrapButton}
                                 disabled={price === null || dayVisit.busy}

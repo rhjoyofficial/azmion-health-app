@@ -169,23 +169,32 @@ afterEach(() => {
 it('opens another page at its top with the focus on its heading, and keeps the place on the same page', async () => {
     let look = looks[0];
     let paid = true;
+    /** The answer to the payment is a failure, although it was paid. */
+    let isLost = false;
     const at = (component: string, url: string, props: object) => ({
         page: serverPage(component, url, props, look),
     });
     playServer(({ method, path }) => {
         if (path === `${BOOKING}/pay`) {
-            return paid
-                ? at('patient/booking/show', PAID, { ...show, barName })
-                : at('patient/booking/steps', BOOKING, {
-                      ...steps,
-                      errors: { form: 'The payment failed.' },
-                  });
+            return isLost
+                ? { status: 500, body: '<h1>Server Error</h1>' }
+                : paid
+                  ? at('patient/booking/show', PAID, { ...show, barName })
+                  : at('patient/booking/steps', BOOKING, {
+                        ...steps,
+                        errors: { form: 'The payment failed.' },
+                    });
         }
         if (path === START) {
             return at('patient/booking/start', START, start);
         }
         if (path === TIMES) {
             return at('patient/booking/times', TIMES, times);
+        }
+
+        // The address of the booking shows the consult once it is paid.
+        if (path === BOOKING && isLost) {
+            return at('patient/booking/show', BOOKING, { ...show, barName });
         }
 
         return method === 'POST' && path === start.checkUrl
@@ -274,6 +283,28 @@ it('opens another page at its top with the focus on its heading, and keeps the p
                     /2027|২০২৭/.test(one.textContent ?? ''),
                 ),
             ),
+            where,
+        ).toBe(true);
+
+        // The answer got lost, and "Look" finds it paid (WALK-W12A-3, 3): the same page, at its top as well.
+        await openPage(BOOKING);
+        isLost = true;
+        await press(w(locale, 'booking_steps.pay.practice_paid'));
+        await expect
+            .poll(() => seen(w(locale, 'booking_steps.failed.payment')))
+            .toBeDefined();
+        await press(w(locale, 'booking_steps.failed.look'));
+        await expect
+            .poll(() => seen(w(locale, 'booking.status.confirmed')), {
+                message: where,
+            })
+            .toBeDefined();
+        await drawn();
+        isLost = false;
+        expect(window.scrollY, where).toBe(0);
+        expect(document.activeElement?.tagName, where).toBe('H1');
+        expect(
+            onScreen(seen(w(locale, 'booking.status.confirmed'))),
             where,
         ).toBe(true);
     }

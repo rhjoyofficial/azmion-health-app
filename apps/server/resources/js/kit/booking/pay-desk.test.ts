@@ -1,0 +1,96 @@
+// Nothing but a living wish reaches the payment (WALK-W12A-3, finding 1). Read from the source, so that a button or a step that is
+// written later cannot pay past it: this list has to be changed first, and whoever changes it reads why.
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+import { describe, expect, it } from 'vite-plus/test';
+
+const root = resolve('resources/js');
+// Written by the server's own tool from the routes; what matters is who uses them.
+const GENERATED = /^(actions|routes|wayfinder)\//;
+const files = (readdirSync(root, { recursive: true }) as string[])
+    .map((name) => relative(root, join(root, name)).replaceAll('\\', '/'))
+    .filter(
+        (name) =>
+            /\.tsx?$/.test(name) &&
+            !/\.(test|d)\.tsx?$/.test(name) &&
+            !GENERATED.test(name) &&
+            // The address the server would give.
+            name !== 'kit/booking/test-fixtures.ts',
+    )
+    .map((name) => ({
+        name,
+        text: readFileSync(join(root, name), 'utf8').replace(
+            /\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm,
+            '',
+        ),
+    }));
+
+const DESK = 'kit/booking/pay-desk.ts';
+const STEPS = 'pages/patient/booking/steps.tsx';
+
+/** Every place of these words: the file, once for each. */
+const found = (words: RegExp) =>
+    files.flatMap(({ name, text }) =>
+        [...text.matchAll(new RegExp(words, 'g'))].map(() => name),
+    );
+const textOf = (name: string) =>
+    files.find((file) => file.name === name)?.text ?? '';
+
+describe('the way to the payment', () => {
+    it('reads the real source', () => {
+        expect(files.length).toBeGreaterThan(300);
+        expect(textOf(STEPS)).toContain('usePayDesk(');
+    });
+
+    it('is one function, called in one place, with the wish', () => {
+        expect(found(/\bsendPayment\b/)).toEqual([DESK, DESK]);
+        expect(textOf(DESK)).toMatch(
+            /const sendPayment = \(wish: PayWish\) => \{\s+if \(!isAlive\(wish\)/,
+        );
+        expect(textOf(DESK)).toContain('sendPayment(wish);');
+        // What it sends is written nowhere else, and it is the only send of its file.
+        expect(found(/\bpractice['"]?\s*:/)).toEqual([DESK]);
+        expect(textOf(DESK).match(/\bsend\(/g)).toHaveLength(1);
+        expect(textOf(DESK).match(/location\.assign\(/g)).toHaveLength(1);
+    });
+
+    it('begins with a press: only there a wish is made', () => {
+        expect(found(/new PayWish\b/)).toEqual([DESK]);
+        expect(textOf(DESK)).not.toMatch(/export\s+(class|\{[^}]*)\s*PayWish/);
+        expect(textOf(DESK)).toMatch(
+            /press: \(how, steps\) => \{[\s\S]*new PayWish\(how\)/,
+        );
+        // One desk on one page. "Pay", and the answer to the question about the recording: those two press.
+        expect(found(/\busePayDesk\(/)).toEqual([DESK, STEPS]);
+        expect(found(/\bdesk\.press\(/)).toEqual([STEPS, STEPS]);
+        expect(found(/PayDesk\b/).filter((name) => name !== DESK)).toEqual(
+            found(/PayDesk\b/).filter((name) => name === STEPS),
+        );
+    });
+
+    it('is asked again before every step', () => {
+        const go = textOf(DESK).slice(textOf(DESK).indexOf('const go = '));
+
+        expect(go).toMatch(
+            /^const go = \(wish: PayWish, steps: PayStep\[\]\) => \{\s+if \(!isAlive\(wish\)\) \{\s+return;/,
+        );
+        // Once in itself, once in the press.
+        expect(textOf(DESK).match(/\bgo\(wish, /g)).toHaveLength(2);
+    });
+
+    it('has an address that nobody else sends to', () => {
+        // The page asks only whether there is one.
+        const uses = [...textOf(STEPS).matchAll(/\bpay\.url\b(.{0,9})/g)];
+        expect(uses.map(([, after]) => after)).toEqual([' === null']);
+        expect(found(/\bpay\.url\b/)).toEqual([STEPS]);
+        expect(found(/BookingStepsPage\['pay'\]/)).toEqual([DESK]);
+        expect(found(/bookings[^'"`\n]*\/pay\b|\/pay['"`]/)).toEqual([]);
+        expect(
+            files
+                .filter(({ text }) =>
+                    /from ['"]@\/(actions|routes)\/[^'"]*[Bb]ooking/.test(text),
+                )
+                .map(({ name }) => name),
+        ).toEqual([]);
+    });
+});

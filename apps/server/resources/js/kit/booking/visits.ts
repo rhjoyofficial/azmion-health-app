@@ -14,11 +14,15 @@ export function lastVisit(): [string, VisitOptions] {
     return [url as string, options ?? {}];
 }
 
-export function serverAnswers(props: Record<string, unknown> = {}): void {
+/** `component`: the page that comes. The one of the tests is called "test" (kit/test/setup.ts). */
+export function serverAnswers(
+    props: Record<string, unknown> = {},
+    component = 'test',
+): void {
     const [, options] = lastVisit();
 
     act(() => {
-        options.onSuccess?.({ props } as never);
+        options.onSuccess?.({ component, props } as never);
         options.onFinish?.({} as never);
     });
 }

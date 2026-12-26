@@ -1,0 +1,428 @@
+// A payment is a WISH of one press on "Pay" (WALK-W12A-3, finding 1). Before it goes out the words are saved and the recording is
+// sent, and until then everything else the person does ends it for good. Every way it can end, at every step it can wait at.
+import { router } from '@inertiajs/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { UserEvent } from '@testing-library/user-event';
+import {
+    afterEach,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vite-plus/test';
+import { playMicrophone } from '@/kit/booking/played-microphone';
+import { PAGE, consentStep, stepsPage } from '@/kit/booking/test-fixtures';
+import {
+    lastVisit,
+    lineDies,
+    serverAnswers,
+    serverFails,
+    serverRefuses,
+    visit,
+    visitEnds,
+} from '@/kit/booking/visits';
+import { signedIn } from '@/kit/test/accounts';
+import { w } from '@/kit/test/lang-words';
+import { renderKit } from '@/kit/test/render';
+import { expectNoAxeViolations } from '@/kit/test/setup';
+import type { BookingStepsPage } from '@/types/booking-pages';
+import BookingSteps from './steps';
+
+const given: BookingStepsPage = {
+    ...stepsPage,
+    consent: { ...consentStep, state: 'given', giveUrl: null },
+};
+const word = (key: string) => w('en', `booking_steps.${key}`);
+const button = (key: string) => screen.getByRole('button', { name: word(key) });
+const problem = () => screen.getByRole('textbox', { name: /What is wrong/ });
+const paid = () =>
+    visit.mock.calls.filter(([url]) => (url as string).endsWith('/pay')).length;
+const sentTo = () => visit.mock.calls.map(([url]) => url);
+const saved = {
+    intake: {
+        ...stepsPage.intake!,
+        version: 'v1',
+        answers: [{ question: 'problem', answer: 'Fever' }],
+    },
+};
+type View = ReturnType<typeof renderKit>;
+
+beforeEach(() => {
+    visit.mockReset();
+    // oxlint-disable-next-line typescript/unbound-method
+    vi.mocked(router.on).mockClear();
+    signedIn({}, PAGE);
+    playMicrophone();
+});
+afterEach(() => {
+    vi.unstubAllGlobals();
+    document.querySelectorAll('[data-played]').forEach((one) => one.remove());
+});
+
+async function opened(records: boolean) {
+    const user = userEvent.setup();
+    const view = renderKit(<BookingSteps {...given} />);
+
+    if (records) {
+        await user.click(button('voice.start'));
+        await user.click(button('voice.stop'));
+    }
+    await user.type(problem(), 'Fever');
+
+    return { user, view };
+}
+
+/** Where the wish waits, and what goes out next when nobody stops it. */
+const places = {
+    'before the recording': async () => {
+        const all = await opened(true);
+
+        await all.user.click(button('pay.practice_paid'));
+        await all.user.click(button('pay.unsent_send'));
+        expect(sentTo()).toEqual([`${PAGE}/intake`]);
+
+        return all;
+    },
+    'before the payment, the words on their way': async () => {
+        const all = await opened(false);
+
+        await all.user.click(button('pay.practice_paid'));
+        expect(sentTo()).toEqual([`${PAGE}/intake`]);
+
+        return all;
+    },
+    'before the payment, the recording on its way': async () => {
+        const all = await opened(true);
+
+        await all.user.click(button('pay.practice_paid'));
+        await all.user.click(button('pay.unsent_send'));
+        serverAnswers(saved);
+        expect(sentTo()).toEqual([`${PAGE}/intake`, `${PAGE}/voice-note`]);
+
+        return all;
+    },
+};
+
+/** What the page listens for before another visit starts. */
+function anotherVisit(method: 'get' | 'post', path: string) {
+    const event = {
+        detail: {
+            visit: {
+                method,
+                url: new URL(path, window.location.origin),
+                async: false,
+                prefetch: false,
+            },
+        },
+    };
+
+    act(() => {
+        // oxlint-disable-next-line typescript/unbound-method
+        vi.mocked(router.on).mock.calls.forEach(([name, hears]) => {
+            if (name === 'before') {
+                (hears as (one: object) => unknown)(event);
+            }
+        });
+    });
+}
+
+/** "Start recording", or "Record again" where one is made. */
+const recorder = () =>
+    screen
+        .getAllByRole('button')
+        .find((one) =>
+            [word('voice.start'), word('voice.again')].includes(
+                one.textContent ?? '',
+            ),
+        )!;
+
+const windowOpens = (role: string) => {
+    const box = document.createElement('div');
+
+    box.setAttribute('role', role);
+    box.dataset.state = 'open';
+    box.dataset.played = 'yes';
+    box.tabIndex = -1;
+    document.body.append(box);
+
+    return box;
+};
+
+/** Each of them ends it. The page stays, except for the last ones. */
+const ways: Record<string, (user: UserEvent, view: View) => unknown> = {
+    '"Stop"': (user) => user.click(button('pay.stop')),
+    '"Let this time go"': (user) => user.click(button('let_go.button')),
+    '"Start recording"': (user) => user.click(recorder()),
+    'typing again': (user) => user.type(problem(), ' since Friday'),
+    'a choice in the form': (user) =>
+        user.click(screen.getByRole('radio', { name: 'A few days' })),
+    // One of the browser: the menu of the app is followed in pay-slow-line.browser.test.tsx.
+    'a link': () =>
+        fireEvent.click(
+            screen.getByRole('link', { name: 'Emergency: call 999' }),
+        ),
+    '"Back" of the browser': () =>
+        act(() => {
+            window.dispatchEvent(new PopStateEvent('popstate'));
+        }),
+    'a visit to another page': () => anotherVisit('get', '/app'),
+    'another write': () => anotherVisit('post', '/sign-out'),
+    'the closing of the window, which the browser asks about': () =>
+        act(() => {
+            window.dispatchEvent(
+                new Event('beforeunload', { cancelable: true }),
+            );
+        }),
+    'the session that ends soon': () => windowOpens('dialog'),
+    'a question that opens': () => windowOpens('alertdialog'),
+    'a window that is shut again before the next step': () => {
+        const box = windowOpens('dialog');
+
+        act(() => box.focus());
+        box.remove();
+    },
+    'the time that runs out': (_user, view) =>
+        view.rerender(
+            <BookingSteps {...given} serverNow="2027-01-15T06:10:00.000Z" />,
+        ),
+    'the page that goes': (_user, view) => view.unmount(),
+};
+
+describe.each(Object.entries(places))('a wish that waits %s', (_name, wait) => {
+    it('says what happens, with one button', async () => {
+        await wait();
+
+        expect(screen.getByText(word('pay.saving'))).toBeVisible();
+        expect(button('pay.stop')).toBeEnabled();
+        expect(
+            screen.getByRole('button', {
+                name: new RegExp(word('pay.practice_paid')),
+            }),
+        ).toBeDisabled();
+        await expectNoAxeViolations();
+    });
+
+    it('is paid once when nobody stops it', async () => {
+        await wait();
+
+        for (let step = sentTo().length; step < 4; step++) {
+            serverAnswers(saved);
+        }
+
+        expect(paid()).toBe(1);
+    });
+
+    it.each(Object.entries(ways))('is over with %s', async (_way, end) => {
+        const { user, view } = await wait();
+        const before = sentTo().length;
+
+        // While a recording is on its way the recorder is shut: there is nothing to press.
+        if (
+            end === ways['"Start recording"'] &&
+            recorder().matches(':disabled')
+        ) {
+            return;
+        }
+
+        await end(user, view);
+
+        // The line is slow, and what was on its way arrives now. Nothing else of that press goes out.
+        serverAnswers(saved);
+        serverAnswers(saved);
+
+        expect(paid()).toBe(0);
+        expect(sentTo()).toHaveLength(before);
+    });
+
+    it.each([
+        ['a refusal', () => serverRefuses({ form: 'No.' })],
+        ['a dead line', () => lineDies()],
+        ['a server that fails', () => serverFails()],
+        ['too many tries', () => serverFails(429)],
+        ['another visit in its place', () => visitEnds()],
+    ])('is over with %s', async (_way, answer) => {
+        await wait();
+        // The quiet save before a recording is no reason to stop: the words are asked for once more, before the payment.
+        if (
+            _name === 'before the recording' &&
+            _way !== 'another visit in its place'
+        ) {
+            answer();
+            expect(lastVisit()[0]).toBe(`${PAGE}/voice-note`);
+            serverAnswers();
+            expect(lastVisit()[0]).toBe(`${PAGE}/intake`);
+        }
+        answer();
+        // It says so, and the button is ready for a new press.
+        expect(
+            [
+                word('pay.stopped'),
+                word('pay.form_not_saved'),
+                word('pay.unsent_failed'),
+            ].some((line) => screen.queryByText(line) !== null),
+        ).toBe(true);
+        expect(button('pay.practice_paid')).toBeEnabled();
+
+        const before = sentTo().length;
+
+        serverAnswers();
+        serverAnswers();
+        expect(paid()).toBe(0);
+        expect(sentTo()).toHaveLength(before);
+    });
+
+    it('is over when the answer is another page', async () => {
+        await wait();
+        serverAnswers(saved, 'patient/booking/show');
+        serverAnswers(saved);
+
+        expect(paid()).toBe(0);
+        // It may have been paid by somebody of the family.
+        expect(screen.queryByText(word('pay.stopped'))).toBeNull();
+    });
+
+    it('says that nothing was paid, and pays with a new press', async () => {
+        const { user } = await wait();
+
+        await user.click(button('pay.stop'));
+        expect(screen.getByText(word('pay.stopped'))).toBeVisible();
+        expect(screen.queryByText(word('pay.saving'))).toBeNull();
+        await expectNoAxeViolations();
+        serverAnswers(saved);
+        serverAnswers(saved);
+        expect(paid()).toBe(0);
+
+        await user.click(button('pay.practice_paid'));
+        if (screen.queryByRole('alertdialog') !== null) {
+            await user.click(button('pay.unsent_without'));
+        }
+        expect(screen.queryByText(word('pay.stopped'))).toBeNull();
+        expect(paid()).toBe(1);
+    });
+});
+
+describe('the question "let this time go"', () => {
+    it('opens after the wish has ended, so its words are true', async () => {
+        const { user } =
+            await places['before the payment, the words on their way']();
+
+        await user.click(button('let_go.button'));
+        expect(
+            screen.getByRole('alertdialog', { name: word('let_go.title') }),
+        ).toBeVisible();
+        expect(screen.queryByText(word('pay.saving'))).toBeNull();
+        serverAnswers(saved);
+        expect(paid()).toBe(0);
+    });
+});
+
+describe('a payment that is out', () => {
+    async function out() {
+        const user = userEvent.setup();
+        const view = renderKit(<BookingSteps {...given} />);
+
+        await user.click(button('pay.practice_paid'));
+        expect(paid()).toBe(1);
+
+        return { user, view };
+    }
+
+    it('cannot be stopped, and nothing on the page says otherwise', async () => {
+        await out();
+
+        expect(screen.getByText(word('pay.paying'))).toBeVisible();
+        expect(
+            screen.queryByRole('button', { name: word('pay.stop') }),
+        ).toBeNull();
+        expect(
+            screen.queryByRole('button', { name: word('let_go.button') }),
+        ).toBeNull();
+        expect(problem()).toBeDisabled();
+        expect(button('voice.start')).toBeDisabled();
+        expect(document.body).not.toHaveTextContent(/nothing was paid/i);
+        // Help is never shut.
+        expect(
+            screen.getByRole('link', { name: 'Emergency: call 999' }),
+        ).toBeVisible();
+        await expectNoAxeViolations();
+    });
+
+    it('is told to whoever wants to leave', async () => {
+        await out();
+        anotherVisit('get', '/app');
+
+        const question = screen.getByRole('alertdialog', {
+            name: word('leave.title'),
+        });
+        expect(question).toHaveTextContent(word('leave.payment'));
+        expect(document.body).not.toHaveTextContent(/nothing was paid/i);
+    });
+
+    it('does not run out: the answer comes to this page', async () => {
+        const { view } = await out();
+        const late = (
+            <BookingSteps {...given} serverNow="2027-01-15T06:10:00.000Z" />
+        );
+
+        view.rerender(late);
+        expect(screen.getByText(word('pay.paying'))).toBeVisible();
+        expect(document.body).not.toHaveTextContent(/nothing was paid/i);
+
+        // Nobody knows: the page goes on not claiming it.
+        lineDies();
+        view.rerender(late);
+        // The time is over: nothing can be paid any more, only looked at.
+        expect(button('pay.practice_paid')).toBeDisabled();
+        expect(button('failed.look')).toBeEnabled();
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            word('lost.payment'),
+        );
+        expect(document.body).not.toHaveTextContent(/nothing was paid/i);
+        expect(
+            screen.queryByRole('button', { name: word('let_go.button') }),
+        ).toBeNull();
+    });
+
+    it.each([
+        ['the line dies', () => lineDies()],
+        ['the server fails', () => serverFails()],
+        ['another visit takes its place', () => visitEnds()],
+    ])('leaves a doubt when %s, and offers to look', async (_how, ends) => {
+        const { user } = await out();
+
+        ends();
+        const alert = screen.getByRole('alert');
+        expect(document.body).not.toHaveTextContent(/nothing was paid/i);
+        expect(
+            screen.queryByRole('button', { name: word('let_go.button') }),
+        ).toBeNull();
+
+        await user.click(
+            within(alert).getByRole('button', { name: word('failed.look') }),
+        );
+        expect(lastVisit()).toMatchObject([
+            window.location.pathname,
+            { method: 'get', only: expect.arrayContaining(['booking', 'pay']) },
+        ]);
+        serverAnswers();
+        expect(screen.getByText(word('failed.not_paid'))).toBeVisible();
+        expect(button('let_go.button')).toBeEnabled();
+        expect(paid()).toBe(1);
+    });
+
+    it('keeps the doubt when a later wish ends', async () => {
+        const { user } = await out();
+
+        serverFails();
+        await user.type(problem(), 'Fever');
+        await user.click(button('pay.practice_paid'));
+        await user.click(button('pay.stop'));
+
+        expect(document.body).not.toHaveTextContent(/nothing was paid/i);
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            word('failed.payment'),
+        );
+    });
+});

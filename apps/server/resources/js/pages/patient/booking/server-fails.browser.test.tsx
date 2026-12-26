@@ -39,6 +39,8 @@ const heading = () => document.querySelector('h1')?.textContent;
 const words = () => document.querySelector('textarea');
 const press = (name: string) =>
     userEvent.click(browser.getByRole('button', { name, exact: true }));
+const question = () =>
+    document.querySelector<HTMLElement>('[role="alertdialog"]');
 const recording = () =>
     document.querySelector(`audio[aria-label="${word('voice.listen_taken')}"]`);
 
@@ -142,7 +144,16 @@ it('keeps the page, the words and the recording, whatever was sent', async () =>
     await press(word('pay.unsent_without'));
     await expect.poll(text).toContain(word('failed.payment'));
     paid = true;
+    // It is paid now, and the words and the recording are still nowhere else: the page asks before it goes (WALK-W12A-3, 5).
     await press(word('failed.look'));
+    await expect.poll(question).not.toBeNull();
+    expect(question()).toHaveTextContent(word('leave.both'));
+    await press(word('leave.stay'));
+    await expect.poll(question).toBeNull();
+    keptAll();
+    await press(word('failed.look'));
+    await expect.poll(question).not.toBeNull();
+    await press(word('leave.go'));
     await expect.poll(heading).toBe(w('en', 'booking_mine.show.title'));
 
     // A cancel of a paid consult, with words that are not saved.

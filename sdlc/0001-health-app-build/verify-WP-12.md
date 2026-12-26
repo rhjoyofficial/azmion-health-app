@@ -27,11 +27,11 @@
 
 | The database's own log on the real website | The same three settings on another machine. Without them `/health` answers 503 | Whoever sets up the real website |
 | 50 bookings at the same moment take longer than the plan allows | Missed: 95 % within 348 ms, the plan says 300. The rule itself holds: ten booked, forty refused | The speed package after WP-12a ("Speed, next package" below). Closed when `BookingLoadTest` is green in a quiet window |
-| A walk through the pages by hand | Walked twice on 26 Dec 2026 by somebody who built nothing here, 360 and 1,280 px, both languages. The first walk (`w12a-walk/WALK-W12A.md`) found eleven points, the second (`w12a-walk/WALK-W12A-2.md`) found all eleven gone, and two new medium and four low ones. These are repaired too, see "The second walk and its repairs" | The same walker, who walks A to F once more |
+| A walk through the pages by hand | Walked three times on 26 Dec 2026 by somebody who built nothing here, 360 and 1,280 px, both languages (`w12a-walk/WALK-W12A.md`, `-2.md`, `-3.md`). The points of the first and the second walk are gone. The third found one high point about money, two medium and five low ones. Seven of these are repaired, see "The third walk and its repairs"; the empty page with the database down goes into wp/core-failed-writes | The same walker, who walks the repairs of the third walk |
 | Recording on Firefox, on an iPhone and on Android | Never tried (see the next part). A kind of sound the server does not know is refused with "write it instead" | A person with the phones, before the first patient |
 | Headers of the pages | When the website gets strict headers they must allow `microphone=(self)` and `media-src 'self' blob:`, or recording and listening stop | WP-25 |
 | The text of the consent for a consult | Seeded with "draft" in the text | A lawyer (plan, "Gate") |
-| The new Bangla | Written here, not read by a native reader. The sentences of the repairs are listed under "The walk and its repairs" and "The second walk and its repairs" | A person |
+| The new Bangla | Written here, not read by a native reader. The sentences of the repairs are listed under "The walk and its repairs" and in the parts about the second and the third walk | A person |
 
 ## The walk and its repairs, 26 Dec 2026
 
@@ -152,6 +152,58 @@ Left as it is, for the lead:
 | `admin_settings.list.not_added` | এই সংখ্যা এখনো তালিকায় নেই। “যোগ করুন” চাপুন, অথবা ঘরটি খালি করুন। | This number is not in the list yet. Press "Add", or empty the box. |
 | `schedule.toast.kept.one` | বুক করা বা এখন বুক হচ্ছে, এমন {count}টি সময় নতুন সময়ের বাইরে রয়ে গেছে। এই পাতার একেবারে উপরের তালিকা দেখুন। | {count} time stays outside the new hours, because it is booked or being booked. See the list at the top of this page. |
 | `schedule.toast.kept.other` | বুক করা বা এখন বুক হচ্ছে, এমন {count}টি সময় নতুন সময়ের বাইরে রয়ে গেছে। এই পাতার একেবারে উপরের তালিকা দেখুন। | {count} times stay outside the new hours, because they are booked or being booked. See the list at the top of this page. |
+
+## The third walk and its repairs, 26 Dec 2026
+
+Report: `H:/WORK/AZMION/wp08-scratch/w12a-walk/WALK-W12A-3.md`. A to F of the second walk hold. Again every repair has a test that was red first, in a commit of its own.
+
+| # | What the walker saw | Now | Commit, proof |
+|---|---|---|---|
+| 1 HIGH | After "Pay", while words or a recording were on their way, the payment went on under "Leave this page?" and under "Nothing was paid", and paid | A payment is a wish of one press, held by one object of the page (`kit/booking/pay-desk.ts`). See below | 52e22020, c2d2bae3. `pay-desk.test.ts`, `pay-wish.test.tsx`, `pay-slow-line.browser.test.tsx` |
+| 2 MEDIUM | A sign ticked, no answer: "Call 999 now" stood above the screen at 360 px | The warning comes to the top of the screen with the focus on it, each time: 500, 502, 503, 429, a dead line, and when the list of signs has changed | `danger-fails.browser.test.tsx` |
+| 3 MEDIUM | "Look whether it is paid", and it was: the consult opened in its middle | It opens at its top with the focus on its heading, as after a payment. On a consult "Look" uses `lib/open-at-top.ts`, the same file as in wp/18a-join | `next-page.browser.test.tsx`, `show.test.tsx` |
+| 5 LOW | "Look" threw away words and a recording | It asks "Leave this page?" first | `server-fails.browser.test.tsx` |
+| 6 LOW | "Let this time go", answer lost: "This did not work", although the time was let go | It says that nobody knows and offers to look; "Keep it" looks by itself | 6e9c81db. `steps.test.tsx` |
+| 7 LOW | "Too many unpaid bookings" the second time: under the title bar | Brought under the bar each time | `focus.browser.test.tsx` |
+| 8 LOW | Small rests | The office says a failure in the window and beside the button until the next press; "the recording could not be sent" goes when it has arrived; after a failed save the focus is on the message, except when the person is typing somewhere else by then | d1c1cb20, 52e22020, b3364375. `show.test.tsx` and `index.test.tsx` of the office, `focus.browser.test.tsx` |
+
+Not here: 4 (an empty white box when the database is down) goes into wp/core-failed-writes; plain links without a focus are on the list of the lead.
+
+### Why no way to an unwanted payment is left
+
+- **One door.** `sendPayment(wish)` is the only code that knows the address and sends. It is private to its file, takes a wish, and only a press can make one. `pay-desk.test.ts` reads the whole source and lists every caller: one send, two presses ("Pay", and the answer to the question about the recording). A third one makes it red.
+- **Asked every time.** The wish is asked right before every step and again before the payment, and it is used up by it.
+- **The rule is turned round.** Nobody has to remember to end a wish. Every press on any link or button, every typed letter, "Back", every other visit, every window that opens (also the browser's own "Leave site?"), a recording that begins, the time that runs out and the page that goes end it. A button or a question that is written later ends it without knowing of it.
+- **What a step answers counts for its own wish only.** A late answer to an ended one does nothing.
+- **Tried.** Each of 15 ways to end it and 6 kinds of bad answers, at each of the three places where a wish can wait (before the recording, before the payment with the words or with the recording on their way). In a real browser on a slow line at 360 and 1,280 px: "Back", Home, "Let this time go", "Stop" pressed twice and "Start recording", and the requests to `/pay` were counted: none. A double press on "Pay" pays once.
+- **Once it is out** nobody can take it back, and no sentence says so: form, recorder and "Let this time go" are shut, whoever leaves is told that the payment is on its way, and after a lost answer the page only offers to look.
+
+What this cannot do: stop a payment whose request is already with the server, or one that is made in a second window or by somebody of the family. For those the server's own rule stands: a booking is paid once.
+
+Checked after these repairs. No PHP was changed. Not the whole suite again:
+
+| Part | Result | Log |
+|---|---|---|
+| PHP: Booking 833, `tests/Architecture` 87, shared words and pages 112 | 1,032 passed | `k1` to `k6` |
+| Unit tests of the pages, all of them, on c2d2bae3 | 3,955 passed | `ku1` to `ku8` |
+| Browser on c2d2bae3: booking pages 122, booking parts, office, windows, sign-in parts 93, page weight 1 | 216 passed | `kb1`, `kb2`, `kpw` |
+| Again on b3364375 (the focus of a lost payment came after it): unit tests of booking, office, words and sign-in parts; browser tests of booking and the office | 788 and 179 passed | `kl`, `kb3` |
+| Types, lint, format, build, on b3364375 | no error | `klint`, `kfmt`, `kbuild2` |
+
+Found while it was built, and repaired with it: a double press on "Stop" fell on "Let this time go", because the page moved up under it; the browser's own question "Leave site?" did not end the wish; after the time had run out a payment could still be tried while an earlier one was unknown; and a test of mine took the whole page for the thing that has the focus, so it could not go red.
+
+**New Bangla of these repairs, for the native reader:**
+
+| Key | Bangla | English |
+|---|---|---|
+| `booking_steps.pay.saving` | আগে সংরক্ষণ হচ্ছে, তারপর টাকা দেওয়া হবে। | Saving first, then paying. |
+| `booking_steps.pay.paying` | আপনার পেমেন্ট পাঠানো হচ্ছে। একটু অপেক্ষা করুন। | Your payment is on its way. Please wait. |
+| `booking_steps.pay.stop` | থামান | Stop |
+| `booking_steps.pay.stopped` | আপনি থামিয়েছেন। কোনো টাকা দেওয়া হয়নি। | You stopped. Nothing was paid. |
+| `booking_steps.leave.payment` | আপনার পেমেন্ট পাঠানো হচ্ছে। এখন চলে গেলে “আমার পরামর্শ” পাতায় দেখে নিন, টাকা পৌঁছেছে কি না। | Your payment is on its way. If you leave now, look under "My consults" whether it is paid. |
+| `booking_steps.lost.let_go` | সময়টি ছাড়া হয়েছে কি না এখনো জানা যায়নি। সংযোগ ফিরলে দেখে নিন। | We do not know yet whether the time was let go. Look when the connection is back. |
+| `booking_steps.failed.let_go` | সময়টি ছাড়া হয়েছে কি না আমরা জানি না। বুকিংটি দেখে নিন। | We do not know whether the time was let go. Look at the booking. |
+| `booking_steps.failed.look_let_go` | বুকিং দেখুন | Look at the booking |
 
 ## The first tries (step 0 of the plan)
 

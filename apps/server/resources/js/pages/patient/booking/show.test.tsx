@@ -197,6 +197,37 @@ describe('cancelling', () => {
         expect(reload).toHaveBeenCalledTimes(1);
     });
 
+    // WALK-W12A-3, 3: Inertia keeps the place of a reload, also when another page comes (the sign-in page).
+    it.each([
+        ['patient/auth/sign-in', 1],
+        ['test', 0],
+    ])('opens %s after "look" at its own place', async (component, times) => {
+        const user = userEvent.setup();
+        const scrollTo = vi
+            .spyOn(window, 'scrollTo')
+            .mockImplementation(() => {});
+        renderKit(<BookingShow {...show} />);
+        await user.click(cancelButton());
+        await user.click(
+            screen.getByRole('button', { name: 'Yes, cancel it' }),
+        );
+        answer((callbacks) => {
+            callbacks.onStart?.();
+            callbacks.onNetworkError?.();
+            callbacks.onFinish?.();
+        });
+        await user.click(
+            screen.getByRole('button', { name: 'Look at the booking again' }),
+        );
+        scrollTo.mockClear();
+        act(() =>
+            reload.mock.lastCall?.[0]?.onSuccess?.({ component } as never),
+        );
+
+        expect(scrollTo).toHaveBeenCalledTimes(times);
+        scrollTo.mockRestore();
+    });
+
     it('a server that failed keeps the page, says that nobody knows, and asks again', async () => {
         const user = userEvent.setup();
         renderKit(<BookingShow {...show} />);

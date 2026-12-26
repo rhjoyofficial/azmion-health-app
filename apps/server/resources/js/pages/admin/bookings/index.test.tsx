@@ -28,6 +28,7 @@ type Options = {
     onStart?: () => void;
     onFinish?: () => void;
     onNetworkError?: () => boolean;
+    onHttpException?: (response: { status: number }) => unknown;
 };
 const lastGet = () => {
     const [url, data, options] = get.mock.lastCall ?? [];
@@ -130,22 +131,43 @@ describe('AD-15, the rows', () => {
         expect(post.mock.calls[0]?.[0]).toBe(toCall.calledUrl);
     });
 
-    it('keeps the list when the server fails, and says so', async () => {
-        const error = vi.spyOn(toast, 'error').mockReturnValue('id');
-        setAdminPage(CALLS);
-        renderKit(<OfficeBookings {...officeList([toCall])} />);
-        await userEvent.click(
-            screen.getByRole('button', { name: /I have called/ }),
-        );
-        const options = post.mock.calls[0]?.[2];
+    // WALK-W12A-3, 8: beside the button and for as long as it is so, not in a message that goes away by itself.
+    it.each([
+        ['the server fails', 'server_failed'],
+        ['the line dies', 'line_dead'],
+    ])(
+        'keeps the list when %s, and says so beside the button',
+        async (_how, words) => {
+            const error = vi.spyOn(toast, 'error').mockReturnValue('id');
+            const says = w('en', `booking_office.${words}`);
+            const press = () =>
+                userEvent.click(
+                    screen.getByRole('button', { name: /I have called/ }),
+                );
+            setAdminPage(CALLS);
+            renderKit(<OfficeBookings {...officeList([toCall])} />);
+            await press();
+            const options = post.mock.calls[0]?.[2] as unknown as Options;
+            expect(options.headers).toMatchObject({ [KEEPS_PAGE]: '1' });
 
-        expect(options?.onHttpException?.({ status: 500 } as never)).toBe(
-            false,
-        );
-        expect(error).toHaveBeenCalledWith(
-            w('en', 'booking_office.server_failed'),
-        );
-    });
+            act(() => {
+                expect(
+                    words === 'line_dead'
+                        ? options.onNetworkError?.()
+                        : options.onHttpException?.({ status: 500 }),
+                ).toBe(false);
+                options.onFinish?.();
+            });
+            expect(screen.getByRole('alert')).toHaveTextContent(says);
+            expect(error).not.toHaveBeenCalled();
+
+            await press();
+            act(() =>
+                (post.mock.lastCall![2] as unknown as Options).onStart?.(),
+            );
+            expect(screen.queryByText(says)).toBeNull();
+        },
+    );
 });
 
 describe('AD-15, the search', () => {

@@ -51,6 +51,8 @@ export type RunOptions = {
     preserveState?: VisitOptions['preserveState'];
     /** Only for a page that says itself that the server failed: it stays then, with what was typed (lib/keeps-page.ts). */
     onServerFailed?: () => void;
+    /** Only for a page that says itself that no answer came: without it the message for the whole page says it. */
+    onLineDead?: () => void;
 };
 
 /** Sends an action now (or again after a step-up). */
@@ -79,9 +81,18 @@ export function sendAction(action: PendingAction, options: VisitOptions = {}) {
 export function keepingState({
     preserveState,
     onServerFailed,
+    onLineDead,
 }: RunOptions): VisitOptions {
     const own: VisitOptions =
         preserveState === undefined ? {} : { preserveState };
+
+    if (onLineDead !== undefined) {
+        own.onNetworkError = () => {
+            onLineDead();
+
+            return false;
+        };
+    }
 
     return onServerFailed === undefined ? own : keepPage(own, onServerFailed);
 }

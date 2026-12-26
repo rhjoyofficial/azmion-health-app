@@ -5,10 +5,14 @@ import { act } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vite-plus/test';
 import { page as browser, userEvent } from 'vite-plus/test/browser/context';
 import { playMicrophone } from '@/kit/booking/played-microphone';
-import { PAGE as STEPS, stepsPage } from '@/kit/booking/test-fixtures';
+import {
+    PAGE as STEPS,
+    consentStep,
+    stepsPage,
+} from '@/kit/booking/test-fixtures';
 import { w } from '@/kit/test/lang-words';
 import { playServer } from '@/kit/test/played-server';
-import { openPage, serverPage, startApp } from '@/kit/test/real-app';
+import { drawn, openPage, serverPage, startApp } from '@/kit/test/real-app';
 import type { BookingTimesPage } from '@/types/booking-pages';
 import BookingSteps from './steps';
 import BookingTimes from './times';
@@ -36,15 +40,14 @@ const times: BookingTimesPage = {
     },
     day: '2027-01-16',
     days: [{ day: '2027-01-16', free: 1 }],
-    times: [
-        {
-            id: 't2',
-            startsAt: '2027-01-16T10:30:00Z',
-            endsAt: '2027-01-16T10:45:00Z',
-            modes: ['audio'],
-            prices: { video: null, audio: 700 },
-        },
-    ],
+    // Enough of them that the button stands a screen below the refusal.
+    times: Array.from({ length: 24 }, (_all, index) => ({
+        id: `t${index}`,
+        startsAt: `2027-01-16T${String(6 + Math.floor(index / 4)).padStart(2, '0')}:${String((index % 4) * 15).padStart(2, '0')}:00Z`,
+        endsAt: `2027-01-16T${String(6 + Math.floor(index / 4)).padStart(2, '0')}:${String((index % 4) * 15 + 10).padStart(2, '0')}:00Z`,
+        modes: ['audio' as const],
+        prices: { video: null, audio: 700 },
+    })),
     holdMinutes: 10,
     bookUrl: '/app/people/p1/bookings',
     dangerCheckId: 'c1',
@@ -56,7 +59,11 @@ const times: BookingTimesPage = {
 const word = (key: string) => w('en', `booking_steps.${key}`);
 const press = (name: string) =>
     userEvent.click(browser.getByRole('button', { name, exact: true }));
-const focused = () => document.activeElement?.textContent;
+/** What has the focus. Not the whole page: that is where it stands when nothing has it. */
+const focused = () =>
+    document.activeElement === document.body
+        ? ''
+        : document.activeElement?.textContent;
 
 afterEach(() => {
     vi.unstubAllGlobals();
@@ -67,24 +74,28 @@ afterEach(() => {
 it('stands on the refusal, on the next button of the recorder, and the safe answer comes first', async () => {
     await browser.viewport(360, 780);
     playMicrophone();
+    let isBroken = false;
+    let steps: object = stepsPage;
     playServer(({ method, path }) => ({
-        page:
-            path === HOME
-                ? serverPage('patient/home', HOME)
-                : path === STEPS
-                  ? serverPage('patient/booking/steps', STEPS, stepsPage)
-                  : path.startsWith(STEPS)
-                    ? serverPage('patient/booking/steps', STEPS, {
-                          ...stepsPage,
-                          errors: { recording: 'It could not be read.' },
-                      })
-                    : serverPage('patient/booking/times', TIMES, {
-                          ...times,
-                          errors:
-                              method === 'GET'
-                                  ? {}
-                                  : { unpaid: 'Too many unpaid bookings.' },
-                      }),
+        ...(isBroken ? { status: 500, body: '<h1>Server Error</h1>' } : {}),
+        page: isBroken
+            ? undefined
+            : path === HOME
+              ? serverPage('patient/home', HOME)
+              : path === STEPS
+                ? serverPage('patient/booking/steps', STEPS, steps)
+                : path.startsWith(STEPS)
+                  ? serverPage('patient/booking/steps', STEPS, {
+                        ...stepsPage,
+                        errors: { recording: 'It could not be read.' },
+                    })
+                  : serverPage('patient/booking/times', TIMES, {
+                        ...times,
+                        errors:
+                            method === 'GET'
+                                ? {}
+                                : { unpaid: 'Too many unpaid bookings.' },
+                    }),
     }));
     await startApp(
         {
@@ -98,10 +109,19 @@ it('stands on the refusal, on the next button of the recorder, and the safe answ
     // Pressed twice: the same words are said again, and are found again.
     await openPage(TIMES);
     await press('4:30 pm');
-    for (let time = 0; time < 2; time++) {
+    for (let time = 0; time < 3; time++) {
+        // The person has scrolled down to the button.
+        window.scrollTo(0, document.documentElement.scrollHeight);
+        await drawn();
         await press(w('en', 'booking_find.times.book'));
         await expect.poll(focused).toContain('Too many unpaid bookings.');
         expect(document.activeElement).toHaveAttribute('role', 'alert');
+        // Under the fixed title bar nothing can be read (WALK-W12A-3, 7).
+        await drawn();
+        const bar = document.querySelector('header')!.getBoundingClientRect();
+        const box = document.activeElement!.getBoundingClientRect();
+        expect(box.top).toBeGreaterThanOrEqual(bar.bottom - 1);
+        expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
         await userEvent.tab();
         expect(document.activeElement).toHaveAttribute(
             'href',
@@ -131,4 +151,39 @@ it('stands on the refusal, on the next button of the recorder, and the safe answ
     expect(top(word('leave.stay'))).toBeLessThan(top(word('leave.go')));
     await press(word('leave.go'));
     await expect.poll(() => window.location.pathname).toBe(HOME);
+
+    // A save that failed (WALK-W12A-3, 8): the words of the page have it, not nothing.
+    await openPage(STEPS);
+    isBroken = true;
+    await userEvent.fill(document.querySelector('textarea')!, 'Fever');
+    await press(word('form.save'));
+    await expect.poll(focused).toContain(word('failed.typed_words'));
+    await userEvent.click(browser.getByRole('checkbox'));
+    await press(word('consent.give'));
+    await expect.poll(focused).toContain(word('failed.try_again'));
+    // Whoever goes on writing meanwhile is not taken away from it.
+    await userEvent.fill(document.querySelectorAll('textarea')[1], 'None');
+    await press(word('form.save'));
+    await userEvent.click(document.querySelectorAll('textarea')[1]);
+    await expect
+        .poll(() => document.body.textContent)
+        .toContain(word('failed.typed_words'));
+    isBroken = false;
+    act(() => router.visit(HOME));
+    await press(word('leave.go'));
+    await expect.poll(() => window.location.pathname).toBe(HOME);
+
+    steps = {
+        ...stepsPage,
+        consent: { ...consentStep, state: 'given', giveUrl: null },
+    };
+    await openPage(STEPS);
+    isBroken = true;
+    await press(word('pay.practice_paid'));
+    await expect.poll(focused).toContain(word('failed.payment'));
+    isBroken = false;
+    await press(word('failed.look'));
+    await expect
+        .poll(() => document.body.textContent)
+        .toContain(word('failed.not_paid'));
 });

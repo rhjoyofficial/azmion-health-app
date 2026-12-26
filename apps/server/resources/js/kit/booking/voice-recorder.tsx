@@ -26,6 +26,7 @@ import { VoicePlayer } from '@/kit/media/voice-player';
 import { formatClock } from '@/kit/booking/clock';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { VoiceNote, VoiceStep } from '@/types/booking-pages';
+import type { Waiting } from './intake-section';
 import { useUnsaved } from './leave-guard';
 import { LostLine } from './lost-line';
 import { partOf, useSend } from './use-send';
@@ -61,8 +62,8 @@ type Taken = { blob: Blob; url: string; seconds: number };
 export type VoiceHandle = {
     /** True when a recording was made and not sent. One that is still running stops with the question. */
     hasUnsent: () => boolean;
-    /** Sends it, then goes on; `failed` when it could not be sent. */
-    sendFirst: (next: () => void, failed: () => void) => void;
+    /** Sends it, and only it: whoever asks has seen to the words. */
+    sendFirst: (waiting: Waiting) => void;
 };
 
 export function VoiceRecorder({
@@ -71,8 +72,8 @@ export function VoiceRecorder({
     ref,
 }: {
     step: VoiceStep;
-    /** Saves the typed words of the page, when they can be saved, and goes on either way; `dropped` when another press goes first. */
-    saveWords?: (then: () => void, dropped: () => void) => void;
+    /** Saves the typed words of the page, when they can be saved. The recording goes either way. */
+    saveWords?: (waiting: Waiting) => void;
     /** For a page with a button that leaves it ("Pay"). */
     ref?: Ref<VoiceHandle>;
 }) {
@@ -105,12 +106,12 @@ export function VoiceRecorder({
 function Recorder({
     step,
     uploadUrl,
-    saveWords = (then) => then(),
+    saveWords = ({ next }) => void next(false),
     handle,
 }: {
     step: VoiceStep;
     uploadUrl: string;
-    saveWords?: (then: () => void, dropped: () => void) => void;
+    saveWords?: (waiting: Waiting) => void;
     handle?: Ref<VoiceHandle>;
 }) {
     const { t, digits } = useI18n();
@@ -147,10 +148,17 @@ function Recorder({
         [takenUrl],
     );
 
+    /** The last recording of this page is with the server. */
+    const hasArrived = useRef(false);
     /** What "Pay" waits for. */
-    const afterwards = useRef<{ next: () => void; failed: () => void } | null>(
-        null,
-    );
+    const afterwards = useRef<Waiting | null>(null);
+    const took = () => {
+        const then = afterwards.current;
+
+        afterwards.current = null;
+
+        return then;
+    };
     // The pressed button goes away, or is shut while something is on its way, and the browser drops the focus. It goes to the button
     // that stands there now, but only after a press here: a recording that ends by itself takes nobody away from what they type.
     const button = useRef<HTMLButtonElement>(null);
@@ -205,6 +213,7 @@ function Recorder({
         }
 
         clear();
+        hasArrived.current = false;
         setTrouble(null);
         setPhase('asking');
 
@@ -281,34 +290,40 @@ function Recorder({
         setPhase('recording');
     };
 
-    const upload = () => {
-        if (taken === null) {
-            afterwards.current?.failed();
-
-            return;
-        }
-
+    /** The recording, when it can be sent. */
+    const sendable = (): Taken | null => {
         setTrouble(null);
 
-        if (taken.blob.size > step.maxMb * MB) {
+        if (taken !== null && taken.blob.size > step.maxMb * MB) {
             setTrouble('too_big');
-            afterwards.current?.failed();
 
+            return null;
+        }
+
+        return taken;
+    };
+
+    const upload = () => {
+        const sound = sendable();
+
+        if (sound === null || busy) {
             return;
         }
 
         // The answer may be another page, when the held time is over: then the words are safe already.
         setIsWaiting(true);
-        saveWords(
-            () => {
-                setIsWaiting(false);
-                transmit(taken);
-            },
-            () => {
-                setIsWaiting(false);
-                afterwards.current?.failed();
-            },
-        );
+        const goOn = () => {
+            setIsWaiting(false);
+            transmit(sound);
+
+            return true;
+        };
+
+        saveWords({
+            next: goOn,
+            failed: goOn,
+            dropped: () => setIsWaiting(false),
+        });
     };
 
     const transmit = ({ blob }: Taken) =>
@@ -320,13 +335,14 @@ function Recorder({
             },
             {
                 saves: 'recording',
-                onDone: () => {
+                onDone: (_page, isElsewhere) => {
                     setTaken(null);
-                    afterwards.current?.next();
+                    hasArrived.current = true;
+
+                    return took()?.next(isElsewhere);
                 },
-                onRefused: () => afterwards.current?.failed(),
-                // Else a recording that is sent later would pay by itself.
-                onInterrupted: () => afterwards.current?.failed(),
+                onRefused: () => took()?.failed(),
+                onInterrupted: () => took()?.dropped(),
             },
         );
 
@@ -337,14 +353,30 @@ function Recorder({
             return unsent;
         },
         // Is it on its way already? Then nothing is sent twice, and that one goes on from here.
-        sendFirst: (next, failed) => {
-            const once = (then: () => void) => () => {
-                afterwards.current = null;
-                then();
-            };
+        sendFirst: (waiting) => {
+            took()?.dropped();
 
-            afterwards.current = { next: once(next), failed: once(failed) };
-            upload();
+            if (isSending) {
+                afterwards.current = waiting;
+
+                return;
+            }
+
+            const sound = sendable();
+
+            if (sound === null) {
+                // It arrived while the question was open.
+                if (hasArrived.current) {
+                    waiting.next(false);
+                } else {
+                    waiting.failed();
+                }
+
+                return;
+            }
+
+            afterwards.current = waiting;
+            transmit(sound);
         },
     }));
 

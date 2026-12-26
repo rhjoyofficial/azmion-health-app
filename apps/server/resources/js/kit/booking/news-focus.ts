@@ -1,0 +1,59 @@
+// A browser takes the focus off a button that is shut while the page waits, and off one that is gone. The reading goes on at what the
+// page says then. Whoever has gone on to something else meanwhile stays there.
+import { useEffect, useRef } from 'react';
+import type { RefObject } from 'react';
+
+/** For the box of the words (`tabIndex={-1}`): it takes the focus when `news` comes or changes and the focus stands nowhere. */
+export function useFocusOnNews(
+    news: string | null,
+): RefObject<HTMLDivElement | null> {
+    const box = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        const active = document.activeElement;
+
+        if (
+            news !== null &&
+            (active === null ||
+                active === document.body ||
+                active.matches(':disabled') ||
+                // The line that said "on its way" is empty and hidden now, and the browser notices it later.
+                (active.checkVisibility as undefined | (() => boolean))?.call(
+                    active,
+                ) === false)
+        ) {
+            box.current?.scrollIntoView?.({ block: 'nearest' });
+            box.current?.focus({ preventScroll: true });
+        }
+    }, [news]);
+
+    return box;
+}
+
+/**
+ * For the box at the top of a page that says what became of a press far below it: every answer brings it to the top of the screen, with
+ * the focus on it, also when the same words come a second time. The box stands clear of the title bar with `scroll-mt-28`.
+ */
+export function useAnswerAtTop(
+    box: RefObject<HTMLDivElement | null>,
+    isBusy: boolean,
+    hasNews: boolean,
+): void {
+    const isAsked = useRef(false);
+
+    useEffect(() => {
+        if (isBusy) {
+            isAsked.current = true;
+
+            return;
+        }
+
+        const wasAsked = isAsked.current;
+        isAsked.current = false;
+
+        if (wasAsked && hasNews) {
+            box.current?.scrollIntoView?.({ block: 'start' });
+            box.current?.focus({ preventScroll: true });
+        }
+    }, [box, isBusy, hasNews]);
+}

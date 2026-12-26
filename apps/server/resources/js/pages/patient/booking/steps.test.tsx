@@ -1,6 +1,5 @@
 // The page after a time was picked: one page, in the order of a consult, and paying never throws words away (plan-WP-12, decisions 16, 23,
 // 25 and 27).
-import { router } from '@inertiajs/react';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
@@ -152,12 +151,8 @@ describe('BookingSteps', () => {
         );
 
         // The same page came back: the booking still waits for its payment.
-        const { onSuccess, onFinish } =
-            vi.mocked(router).reload.mock.lastCall?.[0] ?? {};
-        act(() => {
-            onSuccess?.({ props: given } as never);
-            onFinish?.({} as never);
-        });
+        expect(lastVisit()[1]).toMatchObject({ method: 'get' });
+        serverAnswers({ ...given });
         view.rerender(<BookingSteps {...given} />);
         const answer = w('en', 'booking_steps.failed.not_paid');
         expect(screen.getByText(answer)).toBeVisible();
@@ -209,6 +204,59 @@ describe('BookingSteps', () => {
             `${PAGE}/cancel`,
             { method: 'post', data: { share_bp: null, version: null } },
         ]);
+    });
+
+    // WALK-W12A-3, 6: the time was let go, and only the answer got lost.
+    it.each([
+        ['the line dies', () => lineDies(), 'lost.let_go'],
+        ['the server fails', () => serverFails(), 'failed.let_go'],
+    ])(
+        'claims nothing about the time when %s, and offers to look',
+        async (_how, ends, words) => {
+            const user = userEvent.setup();
+            const name = w('en', 'booking_steps.let_go.button');
+            const says = w('en', `booking_steps.${words}`);
+
+            renderKit(<BookingSteps {...stepsPage} />);
+            await user.click(screen.getByRole('button', { name }));
+            await user.click(screen.getByRole('button', { name }));
+            ends();
+
+            const question = screen.getByRole('alertdialog');
+            expect(question).toHaveTextContent(says);
+            await user.click(
+                within(question).getByRole('button', {
+                    name: w('en', 'booking_steps.failed.look_let_go'),
+                }),
+            );
+            expect(lastVisit()[1]).toMatchObject({ method: 'get' });
+            // It is still held: the question goes, and nothing is left of the fault.
+            serverAnswers();
+            expect(screen.queryByRole('alertdialog')).toBeNull();
+            expect(document.body).not.toHaveTextContent(says);
+        },
+    );
+
+    it('looks by itself when the time is kept after an answer that got lost', async () => {
+        const user = userEvent.setup();
+        const name = w('en', 'booking_steps.let_go.button');
+
+        renderKit(<BookingSteps {...stepsPage} />);
+        await user.click(screen.getByRole('button', { name }));
+        await user.click(screen.getByRole('button', { name }));
+        serverFails();
+        await user.click(
+            screen.getByRole('button', {
+                name: w('en', 'booking_steps.let_go.keep'),
+            }),
+        );
+
+        expect(lastVisit()[1]).toMatchObject({ method: 'get' });
+        // The server still fails: the page goes on saying that nobody knows.
+        serverFails();
+        expect(document.body).toHaveTextContent(
+            w('en', 'booking_steps.failed.let_go'),
+        );
     });
 
     it('stops selling when the time is over, and saves the words before it goes on', async () => {
