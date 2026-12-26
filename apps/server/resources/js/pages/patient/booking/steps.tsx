@@ -228,7 +228,7 @@ function TimeIsOver({
                     title={t('booking_steps.over.not_saved')}
                 />
             ) : null}
-            <LostLine shown={lost} words={t('booking_steps.lost.try_again')} />
+            <LostLine lost={lost ? 'line' : null} what="try_again" />
             <Button
                 loading={busy}
                 className={wrapButton}
@@ -321,7 +321,10 @@ function PayCard({
     toConsent: () => void;
 }) {
     const { t } = useI18n();
-    const { busy, lost, errors, send } = useSend();
+    const { busy, lost, errors, clear, send } = useSend();
+    const [looking, setLooking] = useState(false);
+    /** The person looked after a failure, and this page came again: it still waits for the payment. */
+    const [notPaid, setNotPaid] = useState(false);
     const [formFailed, setFormFailed] = useState(false);
     const { leaveNow } = useLeaveGuard();
     /** The payment that waits for the answer about a recording that is not sent. */
@@ -329,6 +332,23 @@ function PayCard({
     const [sending, setSending] = useState(false);
     const [voiceFailed, setVoiceFailed] = useState(false);
     const { url } = pay;
+
+    /**
+     * The address of a booking shows the steps until it is paid, and then the consult. Only a part is asked for: when the server
+     * fails again it answers with no other page, and nothing on this one is lost.
+     */
+    const look = () =>
+        router.reload({
+            only: ['booking', 'payBy', 'serverNow', 'consent', 'pay'],
+            onStart: () => setLooking(true),
+            onSuccess: () => {
+                clear();
+                setNotPaid(true);
+            },
+            onHttpException: ({ status }) => status < 500,
+            onNetworkError: () => false,
+            onFinish: () => setLooking(false),
+        });
 
     const goWithTheWords = (leave: () => void) => {
         if (formFailed) {
@@ -339,6 +359,8 @@ function PayCard({
     };
 
     const go = (leave: () => void) => {
+        setNotPaid(false);
+
         if (consent.state === 'due') {
             toConsent();
 
@@ -401,7 +423,25 @@ function PayCard({
                     title={t('booking_steps.pay.unsent_failed')}
                 />
             ) : null}
-            <LostLine shown={lost} words={t('booking_steps.lost.payment')} />
+            <LostLine lost={lost} what="payment">
+                {lost === 'server' ? (
+                    <Button
+                        variant="secondary"
+                        loading={looking}
+                        className={wrapButton}
+                        onClick={look}
+                    >
+                        {t('booking_steps.failed.look')}
+                    </Button>
+                ) : null}
+            </LostLine>
+            {notPaid ? (
+                <Alert
+                    tone="info"
+                    announce
+                    title={t('booking_steps.failed.not_paid')}
+                />
+            ) : null}
             <LimitLine sending={busy} />
             {url === null ? (
                 <p className="text-body text-text-primary">
@@ -508,10 +548,7 @@ function LetGo({ cancel }: { cancel: CancelOffer }) {
                 }
             >
                 <OtherErrors errors={errors} fields={[]} />
-                <LostLine
-                    shown={lost}
-                    words={t('booking_steps.lost.try_again')}
-                />
+                <LostLine lost={lost} what="try_again" />
                 <LimitLine sending={busy} />
             </ConfirmDialog>
         </div>

@@ -374,10 +374,7 @@ function Recorder({
                         aria-label={t('booking_steps.voice.listen_taken')}
                         className="w-full min-w-0"
                     />
-                    <LostLine
-                        shown={lost}
-                        words={t('booking_steps.lost.recording')}
-                    />
+                    <LostLine lost={lost} what="recording" />
                     <LimitLine sending={busy} />
                     <div className="flex flex-wrap gap-3">
                         <Button icon={Send} loading={busy} onClick={upload}>
@@ -465,10 +462,7 @@ function StoredNote({
                     }
                 >
                     <OtherErrors errors={errors} fields={[]} />
-                    <LostLine
-                        shown={lost}
-                        words={t('booking_steps.lost.try_again')}
-                    />
+                    <LostLine lost={lost} what="try_again" />
                     <LimitLine sending={busy} />
                 </ConfirmDialog>
             )}

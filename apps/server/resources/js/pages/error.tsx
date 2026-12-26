@@ -1,13 +1,32 @@
 // The error page of every web error (R15): rendered by App\Http\Errors\ErrorPages for 403, 404,
 // 500 and 503, and by App\Core\Http\InvalidListQuery for 422, inside KitRoot only (no work-area
 // menu: the user may not be signed in).
-import { Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
+import { useEffect } from 'react';
 import { ErrorPage } from '@/kit/feedback/error-page';
 import type { ErrorStatus } from '@/kit/feedback/error-page';
 import { useI18n } from '@/kit/i18n/i18n';
 
-export default function ErrorScreen({ status }: { status: ErrorStatus }) {
+export default function ErrorScreen({
+    status,
+    lastPage = null,
+}: {
+    status: ErrorStatus;
+    /** After a write: the page it was sent from. The address of a write answers no GET, so it is not asked for again. */
+    lastPage?: string | null;
+}) {
     const { t } = useI18n();
+
+    // The reload of the browser itself, and a bookmark.
+    useEffect(() => {
+        if (lastPage !== null) {
+            router.replace({
+                url: lastPage,
+                preserveScroll: true,
+                preserveState: true,
+            });
+        }
+    }, [lastPage]);
 
     return (
         <>
@@ -16,7 +35,14 @@ export default function ErrorScreen({ status }: { status: ErrorStatus }) {
                 id="main"
                 className="min-h-svh bg-surface-page px-4 pb-10 text-text-primary"
             >
-                <ErrorPage status={status} />
+                <ErrorPage
+                    status={status}
+                    onReload={
+                        lastPage === null
+                            ? undefined
+                            : () => router.visit(lastPage, { replace: true })
+                    }
+                />
             </main>
         </>
     );

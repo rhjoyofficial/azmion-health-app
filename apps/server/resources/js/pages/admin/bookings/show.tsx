@@ -24,6 +24,7 @@ import {
     WhoToCall,
     useActedByWords,
     useDeadLineToast,
+    useServerFailedToast,
 } from './parts';
 
 /** Everything, in basis points. */
@@ -43,6 +44,7 @@ export default function OfficeBooking({
     const format = useFormat();
     const actedBy = useActedByWords();
     useDeadLineToast();
+    const sayServerFailed = useServerFailedToast();
     const { run, dialog } = useAdminRun();
     const [cancelling, setCancelling] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -154,7 +156,8 @@ export default function OfficeBooking({
                                     },
                                 },
                                 {
-                                    // A refusal leaves the dialog open with the words typed so far.
+                                    // A refusal or a failure leaves the dialog open with the words typed so far.
+                                    onServerFailed: sayServerFailed,
                                     onSuccess: () => setCancelling(false),
                                     onFinish: () => setBusy(false),
                                 },

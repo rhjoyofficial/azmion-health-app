@@ -1,9 +1,10 @@
 // One write of a part of a booking page. Nothing a person typed or said is ever lost by it: the page keeps its state whatever
-// comes back, and a line that died is said in words beside the button, with everything still there. The errors stay with the
+// comes back, and a line that died or a server that failed is said in words beside the button. The errors stay with the
 // part that sent: two parts of one page may both be refused under `form`.
 import type { Errors, Method, Page, RequestPayload } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { useRef, useState } from 'react';
+import { keepPage } from '@/lib/keeps-page';
 import { useNextPage } from '@/lib/next-page';
 
 export type SendOptions = {
@@ -11,10 +12,13 @@ export type SendOptions = {
     onRefused?: () => void;
 };
 
+/** No answer came, or the server failed. */
+export type Lost = 'line' | 'server';
+
 export type Send = {
     busy: boolean;
-    /** No answer came: nobody knows whether it was saved. Every write of these pages may be sent twice. */
-    lost: boolean;
+    /** Nobody knows whether it was saved. Every write of these pages may be sent twice. */
+    lost: Lost | null;
     errors: Record<string, string>;
     clear: () => void;
     send: (
@@ -28,13 +32,13 @@ export type Send = {
 export function useSend(): Send {
     const nextPage = useNextPage();
     const [busy, setBusy] = useState(false);
-    const [lost, setLost] = useState(false);
+    const [lost, setLost] = useState<Lost | null>(null);
     const [errors, setErrors] = useState<Record<string, string>>({});
     // The state comes a render later than a second press.
     const underWay = useRef(false);
 
     const clear = () => {
-        setLost(false);
+        setLost(null);
         setErrors({});
     };
 
@@ -59,37 +63,47 @@ export function useSend(): Send {
 
             router.visit(
                 url,
-                nextPage({
-                    method,
-                    data,
-                    preserveState: true,
-                    onSuccess: (page: Page) => {
-                        // Before the next write of the same press.
-                        done();
-                        onDone?.(page);
-                    },
-                    onError: (found: Errors) => {
-                        setErrors(
-                            Object.fromEntries(
-                                Object.entries(found).map(([field, words]) => [
-                                    field,
-                                    String(words),
-                                ]),
-                            ),
-                        );
-                        onRefused?.();
-                    },
-                    onHttpException: () => {
-                        onRefused?.();
-                    },
-                    onNetworkError: () => {
-                        setLost(true);
-                        onRefused?.();
+                nextPage(
+                    keepPage(
+                        {
+                            method,
+                            data,
+                            preserveState: true,
+                            onSuccess: (page: Page) => {
+                                // Before the next write of the same press.
+                                done();
+                                onDone?.(page);
+                            },
+                            onError: (found: Errors) => {
+                                setErrors(
+                                    Object.fromEntries(
+                                        Object.entries(found).map(
+                                            ([field, words]) => [
+                                                field,
+                                                String(words),
+                                            ],
+                                        ),
+                                    ),
+                                );
+                                onRefused?.();
+                            },
+                            onHttpException: () => {
+                                onRefused?.();
+                            },
+                            onNetworkError: () => {
+                                setLost('line');
+                                onRefused?.();
 
-                        return false;
-                    },
-                    onFinish: done,
-                }),
+                                return false;
+                            },
+                            onFinish: done,
+                        },
+                        () => {
+                            setLost('server');
+                            onRefused?.();
+                        },
+                    ),
+                ),
             );
         },
     };

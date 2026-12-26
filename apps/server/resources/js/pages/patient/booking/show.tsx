@@ -32,6 +32,8 @@ import {
 } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
+import type { Lost } from '@/kit/booking/use-send';
+import { keepPage } from '@/lib/keeps-page';
 import { useNextPage } from '@/lib/next-page';
 import type {
     ActedBy,
@@ -51,11 +53,11 @@ type Data = Record<string, string | number | null>;
 type Done = 'moved' | 'cancelled';
 type Send = (what: Done, url: string, data: Data, close: () => void) => void;
 
-/** One write at a time, and what became of it. When the line dies nobody knows whether the write arrived: `lost` says so, and the page can be asked again. */
+/** One write at a time, and what became of it. When the line dies or the server fails nobody knows whether the write arrived: `lost` says so, and the page can be asked again. */
 function useWrite() {
     const nextPage = useNextPage();
     const [busy, setBusy] = useState(false);
-    const [lost, setLost] = useState(false);
+    const [lost, setLost] = useState<Lost | null>(null);
     const [done, setDone] = useState<Done | null>(null);
     // The same refusal can come twice: the count makes the second one news too.
     const [answers, setAnswers] = useState(0);
@@ -67,32 +69,38 @@ function useWrite() {
             return;
         }
         let worked = false;
-        setLost(false);
+        setLost(null);
         setRefused(undefined);
         setDone(null);
         router.post(
             url,
             data,
-            nextPage({
-                preserveState: keepUnlessStale,
-                onStart: () => setBusy(true),
-                onSuccess: () => {
-                    worked = true;
-                },
-                onError: (errors) => setRefused(Object.values(errors)[0]),
-                // Together with the closing of the dialog: while it is open it holds the focus.
-                onFinish: () => {
-                    setBusy(false);
-                    setDone(worked ? what : null);
-                    setAnswers((count) => count + 1);
-                    close();
-                },
-                onNetworkError: () => {
-                    setLost(true);
+            nextPage(
+                keepPage(
+                    {
+                        preserveState: keepUnlessStale,
+                        onStart: () => setBusy(true),
+                        onSuccess: () => {
+                            worked = true;
+                        },
+                        onError: (errors) =>
+                            setRefused(Object.values(errors)[0]),
+                        // Together with the closing of the dialog: while it is open it holds the focus.
+                        onFinish: () => {
+                            setBusy(false);
+                            setDone(worked ? what : null);
+                            setAnswers((count) => count + 1);
+                            close();
+                        },
+                        onNetworkError: () => {
+                            setLost('line');
 
-                    return false;
-                },
-            }),
+                            return false;
+                        },
+                    },
+                    () => setLost('server'),
+                ),
+            ),
         );
     };
 
@@ -103,7 +111,14 @@ function useWrite() {
         refused,
         answers,
         send,
-        forget: () => setLost(false),
+        /** Only a part is asked for: when that fails too, no other page comes, and nothing typed on this one is lost. */
+        look: () =>
+            router.reload({
+                only: ['booking', 'doctorCannotCome', 'earlier', 'own'],
+                onSuccess: () => setLost(null),
+                onHttpException: ({ status }) => status < 500,
+                onNetworkError: () => false,
+            }),
     };
 }
 
@@ -112,7 +127,7 @@ export default function BookingShow(props: BookingShowPage) {
     const { booking, own } = props;
     const stale = (usePageErrors() as Record<string, string | undefined>)
         .stale_write;
-    const { busy, lost, done, refused, answers, send, forget } = useWrite();
+    const { busy, lost, done, refused, answers, send, look } = useWrite();
     const [cancelling, setCancelling] = useState(false);
     const news = useRef<HTMLDivElement>(null);
     const title = t('booking_mine.show.title');
@@ -120,7 +135,7 @@ export default function BookingShow(props: BookingShowPage) {
     const refusal = refused ?? stale;
 
     useEffect(() => {
-        if (refusal !== undefined || lost || done !== null) {
+        if (refusal !== undefined || lost !== null || done !== null) {
             news.current?.scrollIntoView?.({ block: 'center' });
             // The button that was pressed is gone or closed by now: the reading goes on at the answer.
             news.current?.focus({ preventScroll: true });
@@ -163,24 +178,25 @@ export default function BookingShow(props: BookingShowPage) {
                         {refusal === undefined ? null : (
                             <Alert tone="danger" announce title={refusal} />
                         )}
-                        {lost ? (
+                        {lost === null ? null : (
                             <Alert
                                 tone="danger"
                                 announce
-                                title={t('booking_mine.lost.title')}
+                                title={t(
+                                    lost === 'line'
+                                        ? 'booking_mine.lost.title'
+                                        : 'booking_mine.lost.failed',
+                                )}
                             >
                                 <Button
                                     variant="secondary"
                                     className={wrapButton}
-                                    onClick={() => {
-                                        forget();
-                                        router.reload();
-                                    }}
+                                    onClick={look}
                                 >
                                     {t('booking_mine.lost.look')}
                                 </Button>
                             </Alert>
-                        ) : null}
+                        )}
                         <LimitLine sending={busy} />
                     </div>
                     {props.doctorCannotCome ? (

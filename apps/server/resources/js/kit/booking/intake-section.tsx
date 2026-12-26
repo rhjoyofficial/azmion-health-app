@@ -347,10 +347,7 @@ function IntakeFields({
                     }
                 />
             ))}
-            <LostLine
-                shown={lost}
-                words={t('booking_steps.lost.typed_words')}
-            />
+            <LostLine lost={lost} what="typed_words" />
             <LimitLine sending={busy} />
             {form.outdated ? (
                 <div className="flex flex-wrap gap-3">

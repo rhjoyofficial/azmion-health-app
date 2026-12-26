@@ -16,6 +16,7 @@ import { useCallback, useState } from 'react';
 import { keepUnlessStale } from '@/kit/data/stale-write';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { useI18n } from '@/kit/i18n/i18n';
+import { keepPage } from '@/lib/keeps-page';
 import type { AuthProblem, SecondStepMethod } from '@/types/auth-pages';
 import {
     PIN_LENGTH,
@@ -48,6 +49,8 @@ export type RunOptions = {
      * save back. Every other page starts again from its fresh props (the default).
      */
     preserveState?: VisitOptions['preserveState'];
+    /** Only for a page that says itself that the server failed: it stays then, with what was typed (lib/keeps-page.ts). */
+    onServerFailed?: () => void;
 };
 
 /** Sends an action now (or again after a step-up). */
@@ -72,9 +75,15 @@ export function sendAction(action: PendingAction, options: VisitOptions = {}) {
     router.visit(action.url, { ...visit, method: action.method, data });
 }
 
-/** The caller's own `preserveState`, when it has one (an `undefined` would switch the default off). */
-export function keepingState({ preserveState }: RunOptions): VisitOptions {
-    return preserveState === undefined ? {} : { preserveState };
+/** What the caller wants to keep: its own `preserveState` (an `undefined` would switch the default off), the page when the server fails. */
+export function keepingState({
+    preserveState,
+    onServerFailed,
+}: RunOptions): VisitOptions {
+    const own: VisitOptions =
+        preserveState === undefined ? {} : { preserveState };
+
+    return onServerFailed === undefined ? own : keepPage(own, onServerFailed);
 }
 
 /** True when the page that came back asks for a fresh second step. */

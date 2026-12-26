@@ -20,6 +20,7 @@ import type { BadgeTone } from '@/kit/display/badge';
 import { toast } from '@/kit/feedback/toast';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
+import { keepPage } from '@/lib/keeps-page';
 import { useNextPage } from '@/lib/next-page';
 import type {
     ActedBy,
@@ -136,6 +137,15 @@ export function useDeadLineToast(): void {
     );
 }
 
+/** The server failed: the page stays with what was typed (lib/keeps-page.ts), and this says why nothing happened. */
+export function useServerFailedToast(): () => void {
+    const { t } = useI18n();
+
+    return () => {
+        toast.error(t('booking_office.server_failed'));
+    };
+}
+
 /** One fact with its name: a row of a definition list. */
 export function Fact({
     label,
@@ -226,6 +236,7 @@ export function CallNote({
     const format = useFormat();
     const nextPage = useNextPage();
     const [busy, setBusy] = useState(false);
+    const sayServerFailed = useServerFailedToast();
 
     if (row.calledAt !== null) {
         const at = format.dateTime(row.calledAt);
@@ -259,13 +270,18 @@ export function CallNote({
                 router.post(
                     calledUrl,
                     {},
-                    nextPage({
-                        headers,
-                        preserveState: keepUnlessStale,
-                        onStart: () => setBusy(true),
-                        onFinish: () => setBusy(false),
-                        onSuccess: () => onCalled?.(),
-                    }),
+                    nextPage(
+                        keepPage(
+                            {
+                                headers,
+                                preserveState: keepUnlessStale,
+                                onStart: () => setBusy(true),
+                                onFinish: () => setBusy(false),
+                                onSuccess: () => onCalled?.(),
+                            },
+                            sayServerFailed,
+                        ),
+                    ),
                 )
             }
         >

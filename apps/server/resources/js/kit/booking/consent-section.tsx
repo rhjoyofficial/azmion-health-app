@@ -155,10 +155,7 @@ function GiveConsent({
                                 : undefined
                         }
                     />
-                    <LostLine
-                        shown={lost}
-                        words={t('booking_steps.lost.try_again')}
-                    />
+                    <LostLine lost={lost} what="try_again" />
                     <LimitLine sending={busy} />
                     <Button
                         type="submit"

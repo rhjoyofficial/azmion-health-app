@@ -90,5 +90,6 @@
     "booking_mine.done.moved": "The time is changed. The new time stands below.",
     "booking_mine.done.cancelled": "The consult is cancelled.",
     "booking_mine.lost.title": "The connection broke. We do not know whether your change arrived.",
+    "booking_mine.lost.failed": "This did not work. We do not know whether your change arrived.",
     "booking_mine.lost.look": "Look at the booking again"
 }
