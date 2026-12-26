@@ -35,6 +35,7 @@ import { PageFrame } from './parts/page-frame';
 import { PaperFields, paperBody, paperProblems } from './parts/paper-fields';
 import type { PaperErrors, PaperValues } from './parts/paper-fields';
 import { PhotoRefused, isPdf, preparePdf, preparePhoto } from './parts/prepare';
+import { leaveAddedWord } from './parts/shared-word';
 
 const MB = 1024 * 1024;
 
@@ -355,11 +356,13 @@ export default function VaultAdd({
             { upload_id: one.uploadId, ...paperBody(one.values) },
             {
                 ...stay.options,
-                preserveScroll: true,
+                // The new paper opens at its top; a refused field comes back to where the person is.
+                preserveScroll: 'errors',
                 // Any other page says nothing about the paper.
                 onSuccess: ({ component }) => {
                     if (component === 'patient/vault/item') {
                         answered();
+                        leaveAddedWord();
                     }
                 },
                 onNetworkError: () => unanswered('offline'),

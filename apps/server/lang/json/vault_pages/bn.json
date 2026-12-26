@@ -53,6 +53,7 @@
     "vault_pages.item.updated": "কাগজটি বদলানো হয়েছে।",
     "vault_pages.item.duplicate": "এটি দেখতে {title}-এর মতোই",
     "vault_pages.item.duplicate_open": "সেই কাগজটি খুলুন",
+    "vault_pages.item.added": "কাগজটি যোগ হয়েছে।",
     "vault_pages.viewer.label": "কাগজের পাতা",
     "vault_pages.viewer.page": "পাতা {page} / {total}",
     "vault_pages.viewer.alt": "{title}, পাতা {page}",

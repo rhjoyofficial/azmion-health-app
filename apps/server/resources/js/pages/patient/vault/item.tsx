@@ -3,6 +3,7 @@
 // absent, and the page says nothing about it.
 import { Link } from '@inertiajs/react';
 import { EyeOff, ImageOff } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { AccountCard } from '@/kit/accounts/account-page';
 import { Badge } from '@/kit/display/badge';
@@ -15,6 +16,7 @@ import type { VaultItemPageProps } from '@/types/vault-pages';
 import { OriginalPdf } from './parts/original-pdf';
 import { OwnSideActions } from './parts/own-side';
 import { PaperIcon } from './parts/paper';
+import { takeAddedWord } from './parts/shared-word';
 import { Viewer } from './parts/viewer';
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -26,6 +28,31 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
             </dd>
         </div>
     );
+}
+
+/** Said once, after the paper was added, and read out through the focus: the button that was pressed is gone. */
+function AddedNote() {
+    const { t } = useI18n();
+    const [added, setAdded] = useState(false);
+    const place = useRef<HTMLDivElement>(null);
+    useEffect(() => takeAddedWord(() => setAdded(true)), []);
+    useEffect(() => {
+        if (added) {
+            place.current?.focus({ preventScroll: true });
+        }
+    }, [added]);
+
+    return added ? (
+        <div
+            ref={place}
+            tabIndex={-1}
+            role="group"
+            aria-label={t('vault_pages.item.added')}
+            className="rounded-md outline-none focus-visible:outline-solid"
+        >
+            <Alert tone="success" title={t('vault_pages.item.added')} />
+        </div>
+    ) : null;
 }
 
 export default function VaultItem(props: VaultItemPageProps) {
@@ -41,6 +68,7 @@ export default function VaultItem(props: VaultItemPageProps) {
             backUrl={props.backUrl}
             problem={own?.problem}
         >
+            <AddedNote />
             {own?.duplicateOf ? (
                 <Alert
                     tone="info"

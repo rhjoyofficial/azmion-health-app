@@ -53,6 +53,7 @@
     "vault_pages.item.updated": "The paper was changed.",
     "vault_pages.item.duplicate": "This looks the same as {title}",
     "vault_pages.item.duplicate_open": "Open that paper",
+    "vault_pages.item.added": "The paper was added.",
     "vault_pages.viewer.label": "Pages of the paper",
     "vault_pages.viewer.page": "Page {page} of {total}",
     "vault_pages.viewer.alt": "Page {page} of {title}",
