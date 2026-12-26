@@ -45,7 +45,7 @@ const VPC_FIELDS = [
     'VaultShareLine' => ['doctorsNow' => 'number', 'lastSharedAt' => 'string | null'],
     'VaultIndexOwnSide' => ['shareLine' => 'VaultShareLine | null', 'sharesUrl' => 'string'],
     'VaultIndexPageProps' => [
-        'personName' => 'string', 'items' => 'VaultList<VaultItemRow>', 'addUrl' => 'string | null', 'timelineUrl' => 'string',
+        'personName' => 'string', 'barName' => 'string | null', 'items' => 'VaultList<VaultItemRow>', 'addUrl' => 'string | null', 'timelineUrl' => 'string',
         'own?' => 'VaultIndexOwnSide',
     ],
     'ItemOriginal' => ['url' => 'string | null'],
@@ -58,19 +58,19 @@ const VPC_FIELDS = [
         'problem' => 'AuthProblem | null',
     ],
     'VaultItemPageProps' => [
-        'personName' => 'string', 'kind' => 'VaultItemKind', 'title' => 'string', 'occurredOn' => 'string', 'pages' => 'SignedPage[]',
+        'personName' => 'string', 'barName' => 'string | null', 'kind' => 'VaultItemKind', 'title' => 'string', 'occurredOn' => 'string', 'pages' => 'SignedPage[]',
         'linkMinutes' => 'number', 'mayDownload' => 'boolean', 'backUrl' => 'string', 'own?' => 'VaultItemOwnSide',
     ],
     'UploadRules' => [
         'accept' => "('application/pdf' | 'image/jpeg' | 'image/png')[]", 'originalMb' => 'number', 'targetBytes' => 'number',
         'minEdgePx' => 'number', 'maxPages' => 'number', 'pdfOriginalMb' => 'number',
     ],
-    'VaultAddPageProps' => ['personName' => 'string', 'rules' => 'UploadRules', 'openUrl' => 'string', 'saveUrl' => 'string', 'backUrl' => 'string'],
+    'VaultAddPageProps' => ['personName' => 'string', 'barName' => 'string | null', 'rules' => 'UploadRules', 'openUrl' => 'string', 'saveUrl' => 'string', 'backUrl' => 'string'],
     'UploadOpened' => ['uploadId' => 'string', 'pagesUrl' => 'string', 'originalUrl' => 'string | null', 'abandonUrl' => 'string'],
     'UploadPageKept' => ['page' => 'number'],
     'UploadOriginalKept' => ['kept' => 'true'],
     'TimelineRow' => ['kind' => 'TimelineKind', 'title' => 'string', 'occurredOn' => 'string', 'url' => 'string | null'],
-    'VaultTimelinePageProps' => ['personName' => 'string', 'entries' => 'VaultList<TimelineRow>', 'backUrl' => 'string'],
+    'VaultTimelinePageProps' => ['personName' => 'string', 'barName' => 'string | null', 'entries' => 'VaultList<TimelineRow>', 'backUrl' => 'string'],
     'ShareWindow' => ['presetHours' => 'number[]', 'maxHours' => 'number'],
     'LiveSharePaper' => ['title' => 'string | null', 'sharedByName' => 'string | null', 'startedAt' => 'string', 'stopUrl' => 'string', 'extendUrl' => 'string'],
     'LiveShareRow' => ['doctorName' => 'string | null', 'doctorNumber' => 'string | null', 'endsAt' => 'string', 'papers' => 'LiveSharePaper[]', 'stopAllUrl' => 'string'],
@@ -79,14 +79,14 @@ const VPC_FIELDS = [
         'startedAt' => 'string', 'endedAt' => 'string',
     ],
     'VaultSharesPageProps' => [
-        'personName' => 'string', 'live' => 'LiveShareRow[]', 'ended' => 'EndedShareRow[]', 'shareWindow' => 'ShareWindow', 'newUrl' => 'string',
+        'personName' => 'string', 'barName' => 'string | null', 'live' => 'LiveShareRow[]', 'ended' => 'EndedShareRow[]', 'shareWindow' => 'ShareWindow', 'newUrl' => 'string',
         'backUrl' => 'string',
     ],
     'ShareableItemRow' => ['id' => 'string', 'kind' => 'VaultItemKind', 'title' => 'string', 'occurredOn' => 'string'],
     'ShareableDoctorRow' => ['id' => 'string', 'name' => 'string', 'bmdcNumber' => 'string'],
     'ShareableDoctors' => ['data' => 'ShareableDoctorRow[]'],
     'VaultShareNewPageProps' => [
-        'personName' => 'string', 'chosen' => 'ShareableItemRow | null', 'items' => 'VaultList<ShareableItemRow>', 'maxItems' => 'number',
+        'personName' => 'string', 'barName' => 'string | null', 'chosen' => 'ShareableItemRow | null', 'items' => 'VaultList<ShareableItemRow>', 'maxItems' => 'number',
         'shareWindow' => 'ShareWindow', 'searchUrl' => 'string', 'shareUrl' => 'string', 'backUrl' => 'string',
     ],
     'SharedPersonRow' => ['name' => 'string', 'itemCount' => 'number', 'endsAt' => 'string', 'url' => 'string'],
@@ -297,7 +297,7 @@ function vpcList(array ...$rows): array
 /** @return array<string, mixed> the props of an item page that every reader gets */
 function vpcItemProps(): array
 {
-    return ['personName' => 'Rahima Begum', 'kind' => 'report', 'title' => 'Blood test', 'occurredOn' => '2026-12-01',
+    return ['personName' => 'Rahima Begum', 'barName' => null, 'kind' => 'report', 'title' => 'Blood test', 'occurredOn' => '2026-12-01',
         'pages' => [['page' => 1, 'width' => 1400, 'height' => 2000, 'url' => '/app/vault/files/f1?expires=1&signature=s']],
         'linkMinutes' => 5, 'mayDownload' => true, 'backUrl' => '/app/people/p1/vault'];
 }
@@ -314,7 +314,7 @@ function vpcItemOwn(): array
 /** @return array<string, mixed> the props of a list page that every reader gets */
 function vpcIndexProps(): array
 {
-    return ['personName' => 'Rahima Begum', 'addUrl' => null, 'timelineUrl' => '/t', 'items' => vpcList(
+    return ['personName' => 'Rahima Begum', 'barName' => null, 'addUrl' => null, 'timelineUrl' => '/t', 'items' => vpcList(
         ['kind' => 'report', 'title' => 'Blood test', 'occurredOn' => '2026-12-01', 'pageCount' => 3, 'url' => '/i'],
     )];
 }
@@ -450,7 +450,7 @@ it('gives the group `own` to the own side, and not even its key to another reade
 
 it('has no own side on the console, and no other reader on "My shares" and the share form', function (): void {
     $people = ['people' => vpcList(), 'mayRead' => true];
-    $shares = ['personName' => 'Rahima Begum', 'live' => [], 'ended' => [], 'shareWindow' => ['presetHours' => [24], 'maxHours' => 720], 'newUrl' => '/n', 'backUrl' => '/b'];
+    $shares = ['personName' => 'Rahima Begum', 'barName' => null, 'live' => [], 'ended' => [], 'shareWindow' => ['presetHours' => [24], 'maxHours' => 720], 'newUrl' => '/n', 'backUrl' => '/b'];
 
     expect(VaultPagesContract::mismatchesFor('console/shared-records/index', $people, false))->toBe([])
         ->and(VaultPagesContract::mismatchesFor('console/shared-records/index', $people, true))->toBe(['SharedRecordsIndexPageProps: a page of the console has no own side'])
@@ -463,7 +463,7 @@ it('sees what hides in a list, in its meta and links, and in a plain value', fun
     $index['items']['meta'] += ['hidden_count' => 3, 'total' => 9];
     $index['items']['links'] += ['hidden' => '/x'];
     $page = vpcItemProps()['pages'][0];
-    $doctor = [...array_diff_key(vpcItemProps(), ['mayDownload' => 1]), 'pages' => [[...$page, 'url' => ['fileId' => 'f1', 'sha256' => 'x']]]];
+    $doctor = [...array_diff_key(vpcItemProps(), ['mayDownload' => 1, 'barName' => 1]), 'pages' => [[...$page, 'url' => ['fileId' => 'f1', 'sha256' => 'x']]]];
 
     expect(VaultPagesContract::mismatchesFor('patient/vault/index', $index, false))->toBe([
         'VaultIndexPageProps.items.meta: extra hidden_count', 'VaultIndexPageProps.items.meta: extra total', 'VaultIndexPageProps.items.links: extra hidden',
