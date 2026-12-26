@@ -1,8 +1,15 @@
 // The upload field in a real browser (plan-WP-23 decision 1): the card and its words fit a small phone in both languages and
 // both themes, at rest, on the way without a line, and refused. The server is a stand-in.
-import { fireEvent, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, it, vi } from 'vite-plus/test';
-import { page } from 'vite-plus/test/browser/context';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+    afterEach,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vite-plus/test';
+import { page, userEvent } from 'vite-plus/test/browser/context';
 import { combinations, renderKitPage } from '@/kit/test/browser-pages';
 import { expectNoAxeViolationsAll } from '@/kit/test/browser-setup';
 import { expectFits } from '@/kit/test/browser-shots';
@@ -68,10 +75,28 @@ describe.each(combinations)(
             expectFits(320);
             await expectNoAxeViolationsAll();
 
-            fireEvent.click(
+            // Part of the film is there: a question comes before it is thrown away.
+            await userEvent.click(
                 screen.getByRole('button', {
                     name: w(locale, 'forms.file.cancel'),
                 }),
+            );
+            const question = await screen.findByRole('alertdialog');
+            expectFits(320);
+            await expectNoAxeViolationsAll();
+            await userEvent.click(
+                within(question).getByRole('button', {
+                    name: w(locale, 'videos_common.upload.stop_confirm'),
+                }),
+            );
+            await waitFor(() =>
+                expect(
+                    screen.getByRole('button', {
+                        name: new RegExp(
+                            w(locale, 'videos_common.upload.choose'),
+                        ),
+                    }),
+                ).toHaveFocus(),
             );
             choose('sign-in');
             await screen.findByText(
