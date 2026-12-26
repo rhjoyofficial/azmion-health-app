@@ -18,10 +18,15 @@ uses(RefreshDatabase::class);
  * The number is exact. It may change when a booking has to ask something NEW: then change it here in the commit that adds the
  * question, and say in the message what is asked. It must not grow because a setting is read that nobody named (see
  * SettingsService::readAhead) or because an answer is asked a second time.
+ *
+ * Two answers ARE asked twice, and must be: is the sign-up consent of the person current (the texts, and what the person said to
+ * them). Between the first asking and the writing of the consult stands the wait for the slot, as long as somebody else holds it. A
+ * text published in that time makes the consent due, and the AI may not listen. Handing the first answer on saved these two
+ * statements once and turned that no into a yes (Wp12BookingWaitTest). Do not save them.
  */
-const BOOKING_STATEMENTS = 30;
+const BOOKING_STATEMENTS = 32;
 
-it('asks exactly as many statements as it needs, and none twice', function (): void {
+it('asks exactly as many statements as it needs, and only the consent twice, before and after the wait for the slot', function (): void {
     FlowsFixtures::boot();
     BookingFixtures::shop();
     [$user, $person] = BookingFixtures::signedUp();
@@ -35,10 +40,15 @@ it('asks exactly as many statements as it needs, and none twice', function (): v
     $asked = array_map(fn (array $one): string => $one['query'].' '.json_encode($one['bindings']), DB::getQueryLog());
     DB::disableQueryLog();
 
-    $twice = array_keys(array_filter(array_count_values($asked), fn (int $times): bool => $times > 1));
+    $again = array_filter(array_count_values($asked), fn (int $times): bool => $times > 1);
+    $twice = [];
+    foreach ($again as $one => $times) {
+        $twice[preg_match('/ from "(\w+)"/', $one, $table) === 1 ? $table[1] : $one] = $times;
+    }
+    ksort($twice);
     $settings = array_filter($asked, fn (string $one): bool => str_contains($one, 'setting_'));
 
-    expect($twice)->toBe([])
+    expect($twice)->toBe(['consent_current' => 2, 'consent_documents' => 2])
         // Sample mode before the transaction (from the cache on a server), the two times the booking names what it needs, and the share
         // of the platform, which FeeLookup reads for itself with fresh() because it is money.
         ->and($settings)->toHaveCount(4)
