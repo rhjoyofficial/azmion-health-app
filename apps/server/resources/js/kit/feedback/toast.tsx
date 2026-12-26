@@ -8,6 +8,7 @@ import type { LucideIcon } from 'lucide-react';
 import { toast as sonner } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
 import { useFlashToast } from '@/hooks/use-flash-toast';
+import { useFailedAnswerToast } from '@/hooks/use-failed-answer-toast';
 import { useLimitToast } from '@/hooks/use-limit-toast';
 import { Icon } from '@/kit/icons/icon';
 import { useI18n } from '@/kit/i18n/i18n';
@@ -109,6 +110,7 @@ export function KitToaster() {
 
     useFlashToast();
     useLimitToast();
+    useFailedAnswerToast();
 
     return <Toaster containerAriaLabel={t('feedback.toast.region')} />;
 }

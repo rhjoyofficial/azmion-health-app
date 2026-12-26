@@ -227,10 +227,10 @@ export function OwnCredentials<T extends OwnCredential>({
                             preserveScroll: true,
                             preserveState: true,
                             onStart: () => setBusy(true),
-                            onFinish: () => {
-                                setBusy(false);
-                                setRemoving(null);
-                            },
+                            // Not when it finishes: without an answer nobody knows whether it is gone.
+                            onSuccess: () => setRemoving(null),
+                            onError: () => setRemoving(null),
+                            onFinish: () => setBusy(false),
                         });
                     }
                 }}

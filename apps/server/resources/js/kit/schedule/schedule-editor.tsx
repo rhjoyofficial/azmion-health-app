@@ -216,12 +216,14 @@ export function ScheduleEditor({
                 },
             },
             {
-                onError: (errors) => setPlanErrors(errors),
-                onDeferred: () => setBusy(null),
-                onFinish: () => {
-                    setBusy(null);
+                // Not when it finishes: without an answer the typed reason stays.
+                onSuccess: () => setPending(null),
+                onError: (errors) => {
+                    setPlanErrors(errors);
                     setPending(null);
                 },
+                onDeferred: () => setPending(null),
+                onFinish: () => setBusy(null),
             },
         );
     };
@@ -254,12 +256,13 @@ export function ScheduleEditor({
                 data: isStaff ? { reason } : {},
             },
             {
-                onError: (errors) => setRemoveErrors(errors),
-                onDeferred: () => setBusy(null),
-                onFinish: () => {
-                    setBusy(null);
+                onSuccess: () => setRemoving(null),
+                onError: (errors) => {
+                    setRemoveErrors(errors);
                     setRemoving(null);
                 },
+                onDeferred: () => setRemoving(null),
+                onFinish: () => setBusy(null),
             },
         );
     };

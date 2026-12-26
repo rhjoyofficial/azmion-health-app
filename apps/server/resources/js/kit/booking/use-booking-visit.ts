@@ -5,7 +5,6 @@ import { http } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 import type { VisitOptions } from '@inertiajs/core';
 import { isSignInPage } from '@/lib/forget-history';
-import { KEEPS_PAGE } from '@/lib/keeps-page';
 
 /** `session`: the session has ended, and the sign-in page was not put over this one (`staysAtSignIn`). */
 export type VisitFailure = 'limit' | 'server' | 'line' | 'session';
@@ -50,7 +49,6 @@ export function useBookingVisit() {
 
         return {
             ...own,
-            headers: { ...own.headers, [KEEPS_PAGE]: '1' },
             onCancelToken: (token) => {
                 stop.current = () => token.cancel();
             },

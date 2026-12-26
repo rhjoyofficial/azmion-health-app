@@ -41,5 +41,8 @@
     "feedback.error_page.code": "Error {code}",
     "feedback.error_page.home": "Go to the home page",
     "feedback.error_page.reload": "Reload the page",
+    "feedback.failed_answer.not_opened": "This could not be opened. Please try again in a moment. What you typed is still on the page.",
+    "feedback.failed_answer.refused": "This could not be done. It may no longer be here, or your account may not do it. What you typed is still on the page.",
+    "feedback.failed_answer.unknown": "This did not work. We do not know whether it was saved. What you typed is still on the page. Look whether it was saved before you press again.",
     "feedback.toast.region": "Notifications"
 }

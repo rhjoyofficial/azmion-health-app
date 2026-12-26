@@ -224,11 +224,13 @@ function PendingChange({
                             },
                             preserveScroll: true,
                             preserveState: keepUnlessStale,
-                            onError: setErrors,
-                            onFinish: () => {
+                            // Not when it finishes: without an answer the typed reason stays.
+                            onSuccess: () => setAsking(null),
+                            onError: (errors) => {
+                                setErrors(errors);
                                 setAsking(null);
-                                setIsBusy(false);
                             },
+                            onFinish: () => setIsBusy(false),
                         });
                     }}
                 />

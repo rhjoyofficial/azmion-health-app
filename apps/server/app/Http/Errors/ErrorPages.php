@@ -20,16 +20,14 @@ use Inertia\Inertia;
  * - 419 (page expired): back to the page with a toast, never the Inertia error modal.
  * - A partial reload (a list asking only for its rows) keeps the plain status: the list shows the
  *   "no permission" block or its own error in place (kit/data/use-list.ts).
- * - A write with the header KEEPS_PAGE keeps the plain status of a failure: its page holds words that
- *   are typed and not saved, and tells the failure itself (resources/js/lib/keeps-page.ts).
+ * - A failed write of Inertia keeps the plain status, always: a page is a success for Inertia, so the
+ *   page said "Saved" about nothing and what was typed was gone. The browser says it in words
+ *   (resources/js/hooks/use-failed-answer-toast.ts). FailedWritesTest walks every write route.
  */
 final class ErrorPages
 {
     /** Statuses with their own words on the page (lang/json/feedback, feedback.error_page.*). */
     public const STATUSES = [403, 404, 500, 503];
-
-    /** The same name as in resources/js/lib/keeps-page.ts. */
-    public const KEEPS_PAGE = 'X-Dorodi-Keeps-Page';
 
     public static function handle(ExceptionResponse $error): ExceptionResponse|RedirectResponse|null
     {
@@ -59,7 +57,7 @@ final class ErrorPages
         }
 
         $isWrite = ! $request->isMethodSafe();
-        if ($isWrite && $status >= 500 && $request->hasHeader(self::KEEPS_PAGE)) {
+        if ($isWrite && $request->hasHeader('X-Inertia')) {
             return null;
         }
 
