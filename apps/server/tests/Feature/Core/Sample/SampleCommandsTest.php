@@ -82,7 +82,7 @@ it('runs in testing with sample mode on and records the run, even when no part i
     $run = SampleDataRun::query()->sole();
     expect($run->action)->toBe(SampleAction::Seed)
         ->and($run->status)->toBe(SampleRunStatus::Ok)
-        ->and($run->seed_version)->toBe('wp11-wp18-1')
+        ->and($run->seed_version)->toBe('wp11-wp18-2')
         ->and($run->started_at->toIso8601ZuluString())->toBe('2027-01-15T06:00:00Z')
         ->and($run->finished_at?->toIso8601ZuluString())->toBe('2027-01-15T06:00:00Z')
         ->and($run->counts)->toBe([])

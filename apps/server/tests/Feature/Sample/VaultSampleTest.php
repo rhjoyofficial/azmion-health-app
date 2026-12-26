@@ -117,7 +117,7 @@ it('adds nothing on a second seed, and names the vault in the version of the set
     $this->artisan('sample:seed')->assertExitCode(0);
 
     expect(vsaCounts())->toBe($before)
-        ->and(SampleDataRun::query()->latest('id')->firstOrFail()->seed_version)->toContain('wp18-1');
+        ->and(SampleDataRun::query()->latest('id')->firstOrFail()->seed_version)->toContain('wp18-2');
 });
 
 it('leaves a paper alone that a tester deleted: the next seed does not bring it back', function (): void {

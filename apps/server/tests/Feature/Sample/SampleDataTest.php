@@ -15,6 +15,8 @@ use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\TestClock;
 use App\Models\User;
+use App\Modules\Accounts\Actions\Support\SyncPatientSideRoles;
+use App\Modules\Accounts\Support\Relationship;
 use App\Modules\Foundation\Support\PinHasher;
 use App\Providers\SampleDataServiceProvider;
 use Carbon\CarbonImmutable;
@@ -163,8 +165,12 @@ describe('sample:seed', function (): void {
                 ->where('user_roles.role_id', $role->id)->whereNull('user_roles.revoked_at')
                 ->where('users.is_sample', true)->whereNotNull('users.pin_hash')
                 ->orderBy('users.email')->pluck('users.email')->all();
-            // One row per role; ADM also holds ML (CR-02, R18).
-            $expected = $code === 'ML' ? ['adm@sample.dorodi.invalid', 'ml@sample.dorodi.invalid'] : [$user->email];
+            // One row per role; ADM also holds ML (CR-02, R18), and PAT FAD, as every head of a family does (SyncPatientSideRoles).
+            $expected = match ($code) {
+                'ML' => ['adm@sample.dorodi.invalid', 'ml@sample.dorodi.invalid'],
+                'FAD' => ['fad@sample.dorodi.invalid', 'pat@sample.dorodi.invalid'],
+                default => [$user->email],
+            };
 
             expect($holders)->toBe($expected, "role {$code}")
                 ->and($user->account_kind)->toBe($role->account_kind)
@@ -205,6 +211,15 @@ describe('sample:seed', function (): void {
             ->and(CarbonImmutable::parse($dep->birth_date)->age)->toBe(6)
             ->and(DB::table('caregiver_links')->where('person_id', $pat->id)->where('caregiver_user_id', sampleDataUserOf('CG')->id)
                 ->where('status', 'active')->exists())->toBeTrue();
+    });
+
+    it('gives the patient logins the roles real ones would have, and says only how people really are related', function (): void {
+        sampleDataSeed();
+
+        $logins = array_map(fn (string $code): string => sampleDataUserOf($code)->id, ['PAT', 'FAD', 'CG']);
+        expect(array_intersect($logins, app(SyncPatientSideRoles::class)->mismatchedUserIds()))->toBe([])
+            ->and(DB::table('family_members')->whereNotNull('relationship')->distinct()->pluck('relationship')
+                ->reject(fn (string $relationship): bool => Relationship::tryFrom($relationship) !== null)->all())->toBe([]);
     });
 
     it('makes DOC, DUT and SUP approved bookable doctors, DUT and SUP on an instant GP shift covering the seed time', function (): void {
@@ -347,7 +362,7 @@ describe('sample:seed', function (): void {
     it('writes the WP-09 seed version on the run', function (): void {
         sampleDataSeed();
 
-        expect(SampleDataRun::query()->where('action', 'seed')->sole()->seed_version)->toBe('wp11-wp18-1');
+        expect(SampleDataRun::query()->where('action', 'seed')->sole()->seed_version)->toBe('wp11-wp18-2');
     });
 
     it('adds no row on a second seed (idempotent, R8: no new rule set version)', function (): void {
