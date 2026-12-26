@@ -104,6 +104,48 @@ describe('the steps after a time was picked', () => {
         },
     );
 
+    // WALK-W12A, finding 5: whoever says yes has seen the whole text, so it never stands in a box of its own that scrolls.
+    it.each([
+        [360, true],
+        [360, false],
+        [768, false],
+        [1280, true],
+        [1280, false],
+    ] as const)(
+        'shows the whole text of the consent at %i px, large text: %s',
+        async (width, largeText) => {
+            const paragraph =
+                'ডাক্তার আপনাকে দূর থেকে দেখবেন বা শুনবেন। হাতে ধরে পরীক্ষা করতে পারবেন না।';
+            const body = [
+                ...Array.from({ length: 12 }, () => paragraph),
+                'শেষ কথা',
+            ].join('\n\n');
+
+            await page.viewport(width, 740);
+            await renderKitPage(
+                <BookingSteps
+                    {...stepsPage}
+                    consent={{
+                        ...consentStep,
+                        text: { ...consentStep.text!, locale: 'bn', body },
+                    }}
+                />,
+                { locale: 'bn', largeText, props: signedInProps },
+            );
+
+            const text = [
+                ...document.querySelectorAll<HTMLElement>('main form *'),
+            ].find((one) => one.textContent === body)!;
+
+            expect(text.scrollHeight).toBeLessThanOrEqual(
+                text.clientHeight + 1,
+            );
+            expect(text.clientHeight).toBeGreaterThan(400);
+            expect(text.tabIndex).toBe(-1);
+            expectFits(width);
+        },
+    );
+
     it('gives a finger 44 px everywhere', async () => {
         await page.viewport(360, 800);
         await renderKitPage(<BookingSteps {...full} />, {
