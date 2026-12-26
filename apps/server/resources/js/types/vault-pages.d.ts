@@ -567,6 +567,11 @@ export type SharedItemPageProps = {
     pages: SignedPage[];
     /** Why: `files.url_minutes`: the page asks for fresh links in time, and gets a 404 once the share is over. Who: the doctor. Basis: D14. */
     linkMinutes: number;
+    /**
+     * Why: the known end of the share, counted from the answer so that a wrong clock of the phone does no harm; the page closes
+     * then. Sent with every answer, also with fresh links alone. Who: the doctor. Basis: D42.
+     */
+    secondsLeft: number;
     /** Why: back to the papers of this patient. Who: the doctor. Basis: D42. */
     backUrl: string;
 };

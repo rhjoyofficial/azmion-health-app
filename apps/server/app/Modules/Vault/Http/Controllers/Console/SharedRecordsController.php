@@ -7,6 +7,7 @@ namespace App\Modules\Vault\Http\Controllers\Console;
 use App\Core\Http\ListQuery;
 use App\Core\Http\Paginated;
 use App\Core\Settings\SettingsService;
+use App\Core\Time\Clock;
 use App\Modules\Vault\Actions\Shares\ListSharedWithDoctor;
 use App\Modules\Vault\Http\Resources\SharedRecordResource;
 use App\Modules\Vault\Support\ItemPages;
@@ -57,10 +58,10 @@ final class SharedRecordsController
         ]);
     }
 
-    public function item(Request $request, ItemPages $pages, SettingsService $settings): Response
+    public function item(Request $request, ItemPages $pages, SettingsService $settings, Clock $clock): Response
     {
         $personId = strtolower((string) $request->route('person'));
-        ['name' => $name, 'item' => $item] = $this->shared->paper(VaultPages::user($request), $personId, strtolower((string) $request->route('item')));
+        ['name' => $name, 'item' => $item, 'endsAt' => $endsAt] = $this->shared->paper(VaultPages::user($request), $personId, strtolower((string) $request->route('item')));
         $paper = SharedRecordResource::paper($item);
 
         return VaultPages::console('shared-records/item', [
@@ -70,6 +71,8 @@ final class SharedRecordsController
             'occurredOn' => $paper['occurred_on'],
             'pages' => $pages->links($item, 'console.vault.files.show'),
             'linkMinutes' => $settings->int('files.url_minutes'),
+            // With the fresh links too: the patient may have moved the end. Rounded up, or the page would ask just before it.
+            'secondsLeft' => Inertia::always((int) ceil($clock->now()->diffInMilliseconds($endsAt) / 1000)),
             'backUrl' => self::BASE."/{$personId}",
         ]);
     }

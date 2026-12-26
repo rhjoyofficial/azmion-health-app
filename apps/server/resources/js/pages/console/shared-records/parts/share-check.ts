@@ -24,9 +24,13 @@ export function useShareCheck() {
     const [failed, setFailed] = useState(false);
     const [refusal, setRefusal] = useState<Refusal | null>(null);
 
-    const ask = (prop: string) => {
+    /**
+     * `unsure` = no yes and no no: the server gave no answer, or one that says nothing. Gives false when another
+     * question is still on its way and this one was not asked.
+     */
+    const ask = (prop: string, unsure?: () => void): boolean => {
         if (asking.current) {
-            return;
+            return false;
         }
 
         asking.current = true;
@@ -40,12 +44,14 @@ export function useShareCheck() {
                     setRefusal(status === 404 ? 'ended' : 'forbidden');
                 } else {
                     setFailed(true);
+                    unsure?.();
                 }
 
                 return false;
             },
             onNetworkError: () => {
                 setFailed(true);
+                unsure?.();
 
                 return false;
             },
@@ -54,6 +60,8 @@ export function useShareCheck() {
                 setBusy(false);
             },
         });
+
+        return true;
     };
 
     return { ask, busy, failed, refusal };
@@ -156,13 +164,43 @@ export function useListCheck(
     return { refusal, lost };
 }
 
+/** The longest time a timer of the browser can count. */
+const LONGEST_MS = 2 ** 31 - 1;
+
 /**
  * The check of an open paper: it asks for `pages` one minute before their links end, counted from
- * their arrival, and only while somebody can see the tab.
+ * their arrival, and only while somebody can see the tab. At the known end of the share it asks once
+ * more, in every tab: a later end keeps the paper, a no or no answer takes it away.
  */
-export function useFreshPages(pages: unknown, linkMinutes: number) {
+export function useFreshPages(
+    pages: unknown,
+    linkMinutes: number,
+    secondsLeft: number,
+) {
     const check = useShareCheck();
     const arrivedAt = useRef(0);
+    const [over, setOver] = useState(false);
+
+    const atTheEnd = useEffectEvent(() =>
+        check.ask('pages', () => setOver(true)),
+    );
+    useEffect(() => {
+        const endsAt = Date.now() + secondsLeft * 1000;
+        let timer: ReturnType<typeof setTimeout>;
+        const wait = () => {
+            const left = endsAt - Date.now();
+
+            if (left > 0) {
+                timer = setTimeout(wait, Math.min(left, LONGEST_MS));
+            } else if (!atTheEnd()) {
+                timer = setTimeout(wait, 1_000);
+            }
+        };
+        wait();
+
+        return () => clearTimeout(timer);
+        // New pages are a new answer, and its seconds count from there.
+    }, [secondsLeft, pages]);
 
     useEffect(() => {
         arrivedAt.current = Date.now();
@@ -200,5 +238,5 @@ export function useFreshPages(pages: unknown, linkMinutes: number) {
         };
     }, []);
 
-    return check;
+    return { ...check, refusal: over ? 'ended' : check.refusal } as const;
 }

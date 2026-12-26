@@ -37,10 +37,11 @@ export default function SharedItem({
     occurredOn,
     pages,
     linkMinutes,
+    secondsLeft,
     backUrl,
 }: SharedItemPageProps) {
     const { t } = useI18n();
-    const check = useFreshPages(pages, linkMinutes);
+    const check = useFreshPages(pages, linkMinutes, secondsLeft);
     const [size, setSize] = useState<ZoomStep>(100);
     const frames = useRef(new Map<number, HTMLElement>());
     // The way back is a 404 too: this patient shares nothing with the doctor any more.

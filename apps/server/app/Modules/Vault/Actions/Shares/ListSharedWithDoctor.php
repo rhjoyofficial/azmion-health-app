@@ -13,6 +13,7 @@ use App\Modules\Accounts\Support\DoctorShares;
 use App\Modules\Accounts\Support\SwitchedOff;
 use App\Modules\Vault\Models\VaultItem;
 use App\Modules\Vault\Support\ApprovedDoctor;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
@@ -81,20 +82,23 @@ final class ListSharedWithDoctor
     }
 
     /**
-     * One paper, or 404. The policy also says yes for a consult or an emergency (WP-16, WP-19); this door is the share alone.
+     * One paper with the end of its share, or 404. The policy also says yes for a consult or an emergency (WP-16, WP-19); this
+     * door is the share alone.
      *
-     * @return array{name: string, item: VaultItem}
+     * @return array{name: string, item: VaultItem, endsAt: CarbonImmutable}
      */
     public function paper(User $doctor, string $personId, string $itemId): array
     {
+        $values = $this->shares->liveValues($doctor);
         $item = VaultItem::query()->whereKey($itemId)->where('vault_items.person_id', $personId)
-            ->whereRaw(DoctorShares::liveSql('vault_items.person_id', 'vault_items.id'), $this->shares->liveValues($doctor))
+            ->select('vault_items.*')->selectRaw(DoctorShares::liveUntilSql('vault_items.person_id', 'vault_items.id').' AS share_ends_at', $values)
+            ->whereRaw(DoctorShares::liveSql('vault_items.person_id', 'vault_items.id'), $values)
             ->first() ?? throw new NotFoundHttpException;
         Gate::forUser($doctor)->authorize('viewAsDoctor', $item);
         $name = self::nameOf($personId);
         $this->log->log($personId, $item, AccessBasis::Share);
 
-        return ['name' => $name, 'item' => $item];
+        return ['name' => $name, 'item' => $item, 'endsAt' => CarbonImmutable::parse((string) $item->getAttribute('share_ends_at'))];
     }
 
     private function approved(User $doctor): void
