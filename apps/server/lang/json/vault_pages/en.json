@@ -23,6 +23,8 @@
     "vault_pages.list.all": "All",
     "vault_pages.list.from": "From",
     "vault_pages.list.to": "To",
+    "vault_pages.list.wrong_days": "The first day is after the last day",
+    "vault_pages.list.wrong_days_hint": "Choose an earlier day at “From”, or a later one at “To”.",
     "vault_pages.list.empty": "No papers yet",
     "vault_pages.list.empty_add": "Take a photo of a report or prescription and keep it here.",
     "vault_pages.list.empty_read": "Papers appear here when they are added.",

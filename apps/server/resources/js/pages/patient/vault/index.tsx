@@ -131,6 +131,19 @@ export default function VaultIndex(props: VaultIndexPageProps) {
             );
         }
 
+        // `YYYY-MM-DD`: the order of the letters is the order of the days.
+        if (filters.from && filters.to && filters.from > filters.to) {
+            return (
+                <StateBlock
+                    kind="empty"
+                    icon={SearchX}
+                    title={t('vault_pages.list.wrong_days')}
+                    message={t('vault_pages.list.wrong_days_hint')}
+                    action={clearButton}
+                />
+            );
+        }
+
         if (papers.rows.length === 0) {
             return narrowed ? (
                 <StateBlock
