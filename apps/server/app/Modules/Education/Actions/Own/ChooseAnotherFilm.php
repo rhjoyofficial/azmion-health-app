@@ -54,7 +54,7 @@ final class ChooseAnotherFilm
             }
             if (! in_array($video->status, VideoStates::UNFINISHED, true)) {
                 // Before the film is thrown away, not after it: with no place left the doctor could not send another one.
-                $this->unfinished->assertRoom($video->uploaded_by);
+                $this->unfinished->assertRoom($video->uploaded_by, $side);
             }
 
             $files = $this->files->ofFilm($video);

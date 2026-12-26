@@ -8,6 +8,7 @@ import { DataTable } from '@/kit/data/data-table';
 import type { Column } from '@/kit/data/data-table';
 import { Badge } from '@/kit/display/badge';
 import { useName } from '@/kit/doctors/own-parts';
+import { Alert } from '@/kit/feedback/alert';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard, AdminPage } from '@/kit/layouts/admin-page';
@@ -25,6 +26,7 @@ export default function VideoLibrary({
     videos,
     topics,
     create,
+    unfinished,
     review,
     topicsHref,
 }: VideoLibraryPageProps) {
@@ -162,6 +164,14 @@ export default function VideoLibrary({
                 )
             }
         >
+            {unfinished !== null && unfinished.now >= unfinished.max ? (
+                <Alert
+                    tone="info"
+                    title={t('admin_videos.unfinished_full', {
+                        max: format.number(unfinished.max),
+                    })}
+                />
+            ) : null}
             {review === null ? null : (
                 <AdminCard
                     title={t('admin_videos.waiting')}

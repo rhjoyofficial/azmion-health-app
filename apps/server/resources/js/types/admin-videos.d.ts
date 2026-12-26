@@ -81,8 +81,10 @@ export type VideoLibraryPageProps = {
         topic: string | null;
     };
     topics: VideoTopicChoice[];
-    /** Null: the reader may not upload company videos. */
+    /** Null: the reader may not upload company videos, or has too many that are not finished (then `unfinished` says so). */
     create: NewVideoForm | null;
+    /** The company videos of the reader without a finished film, and how many there may be. Null: the reader may not upload any. */
+    unfinished: { now: number; max: number } | null;
     /** Null: the reader may not decide. `waiting`: how many; `oldestAt`: since when the oldest one waits. */
     review: { href: string; waiting: number; oldestAt: IsoTime | null } | null;
     /** Null: the reader may not change topics. */

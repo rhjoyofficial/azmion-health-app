@@ -93,6 +93,13 @@ final class VideoProblem extends RuntimeException implements ShouldntReport
         return new self('storage_low', self::CODES['storage_low'], 'form', [], 'storage_low_waits');
     }
 
+    /** The same code for the company: its videos are never "sent", they are finished when their film is ready. */
+    public static function tooManyUnfinished(VideoSide $side): self
+    {
+        return new self('too_many_unfinished', self::CODES['too_many_unfinished'], 'form', [],
+            $side === VideoSide::Company ? 'too_many_unfinished_company' : 'too_many_unfinished');
+    }
+
     public function words(): string
     {
         return Words::get("videos_common.problem.{$this->wordKey}");

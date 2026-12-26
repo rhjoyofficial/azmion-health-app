@@ -29,11 +29,11 @@ final class UnfinishedVideos
      *
      * @throws VideoProblem 409 `too_many_unfinished`
      */
-    public function assertRoom(string $userId): void
+    public function assertRoom(string $userId, VideoSide $side): void
     {
         DB::update('UPDATE users SET updated_at = updated_at WHERE id = ?::uuid', [$userId]);
         if ($this->of($userId) >= $this->max()) {
-            throw VideoProblem::of('too_many_unfinished');
+            throw VideoProblem::tooManyUnfinished($side);
         }
     }
 }

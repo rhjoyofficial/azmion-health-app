@@ -37,6 +37,7 @@
     "videos_common.problem.kind_not_taken": "পুরোনো ফোনের এই ধরনের ভিডিও (3GP) আমরা নিতে পারি না। MP4 হিসেবে সেভ করে আবার বেছে নিন।",
     "videos_common.problem.upload_running": "আপনার আরেকটি ভিডিও এখনো আসছে। সেটি শেষ হলে এটি পাঠান।",
     "videos_common.problem.too_many_unfinished": "আপনার কয়েকটি ভিডিও এখনো পাঠানো হয়নি। আগে সেগুলো পাঠান বা মুছে ফেলুন।",
+    "videos_common.problem.too_many_unfinished_company": "প্রতিষ্ঠানের কয়েকটি ভিডিও এখনো শেষ হয়নি। একটি তৈরি হওয়া পর্যন্ত অপেক্ষা করুন, বা একটি মুছে ফেলুন।",
     "videos_common.problem.monthly_limit": "এই মাসে আপনি সব কটি ভিডিও পাঠিয়ে ফেলেছেন। আগামী মাসে আবার পাঠাতে পারবেন।",
     "videos_common.problem.storage_low": "এই মুহূর্তে আমরা নতুন ভিডিও নিতে পারছি না। একটু পরে আবার চেষ্টা করুন। আপনার লেখা সেভ করা আছে।",
     "videos_common.problem.storage_low_waits": "আপনার ভিডিও অপেক্ষা করছে। একটু পরে নিজে থেকেই আবার চলবে।",

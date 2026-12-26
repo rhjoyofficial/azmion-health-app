@@ -12,6 +12,7 @@ use App\Modules\Education\Models\HealthVideoUpload;
 use App\Modules\Education\Support\FilmRoom;
 use App\Modules\Education\Support\VideoProblem;
 use App\Modules\Education\Support\VideoPromises;
+use App\Modules\Education\Support\VideoSide;
 use App\Modules\Education\Support\VideoStates;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
@@ -152,7 +153,7 @@ final class OpenUpload
 
         $others = HealthVideo::query()->where('uploaded_by', $user->id)->whereKeyNot($video->id)->whereIn('status', VideoStates::UNFINISHED)->count();
         if ($others >= $this->settings->int('videos.unfinished_per_person')) {
-            throw VideoProblem::of('too_many_unfinished');
+            throw VideoProblem::tooManyUnfinished($video->doctor_id === null ? VideoSide::Company : VideoSide::Doctor);
         }
 
         if ($ability === UploadDoor::DOCTOR) {

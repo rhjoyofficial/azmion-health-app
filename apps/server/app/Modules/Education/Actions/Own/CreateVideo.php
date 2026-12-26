@@ -37,7 +37,7 @@ final class CreateVideo
     {
         return DB::transaction(function () use ($user, $side, $text): HealthVideo {
             $doctorId = $side === VideoSide::Doctor ? $this->rows->assertMayPublish($user) : null;
-            $this->unfinished->assertRoom($user->id);
+            $this->unfinished->assertRoom($user->id, $side);
             VideoTopics::assertActive($text['topic_id']);
 
             $video = HealthVideo::query()->create([

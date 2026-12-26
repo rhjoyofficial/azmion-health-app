@@ -32,6 +32,7 @@ final class LibraryPages
         private readonly StaffNames $names,
         private readonly DoctorIdentityCheck $identity,
         private readonly MyVideoPages $forms,
+        private readonly UnfinishedVideos $unfinished,
     ) {}
 
     /** @return array<string, mixed> */
@@ -43,6 +44,7 @@ final class LibraryPages
         $doctors = $this->publishers->doctors($page->data);
         $covers = VideoCovers::addresses(VideoSide::Company, array_values(array_filter($page->data, fn (HealthVideo $video): bool => $staff->can('seeCover', $video))));
         $stuck = $this->film->stuck($page->data);
+        $unfinished = $staff->can(VideoKeys::UPLOAD_COMPANY) ? ['now' => $this->unfinished->of($staff->id), 'max' => $this->unfinished->max()] : null;
         /** @var array<string, string> $asked */
         $asked = $request->query('filter') ?? [];
 
@@ -70,7 +72,8 @@ final class LibraryPages
             })->toArray(),
             'filters' => ['state' => $asked['state'] ?? null, 'publisher' => $asked['publisher'] ?? null, 'topic' => $asked['topic'] ?? null],
             'topics' => VideoTopics::choices($asked['topic'] ?? null),
-            'create' => $staff->can(VideoKeys::UPLOAD_COMPANY) ? $this->forms->newVideo(VideoSide::Company) : null,
+            'create' => $unfinished !== null && $unfinished['now'] < $unfinished['max'] ? $this->forms->newVideo(VideoSide::Company) : null,
+            'unfinished' => $unfinished,
             'review' => $staff->can(VideoKeys::DECIDE) ? self::review() : null,
             'topicsHref' => $staff->can(VideoKeys::TOPICS) ? PublicUrl::to('/admin/videos/topics') : null,
         ];

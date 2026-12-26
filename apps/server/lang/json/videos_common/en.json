@@ -37,6 +37,7 @@
     "videos_common.problem.kind_not_taken": "We cannot take this kind of film from an older phone (3GP). Save it as MP4 and choose it again.",
     "videos_common.problem.upload_running": "Another film of yours is still on its way. Send this one when it is done.",
     "videos_common.problem.too_many_unfinished": "Some of your videos are not sent yet. Send or delete them first.",
+    "videos_common.problem.too_many_unfinished_company": "Some of your company videos are not finished yet. Wait until a film is ready, or delete one of them.",
     "videos_common.problem.monthly_limit": "You have used all your films for this month. You can send more next month.",
     "videos_common.problem.storage_low": "We cannot take new films at the moment. Please try again later. Your text is saved.",
     "videos_common.problem.storage_low_waits": "Your film waits. It goes on by itself in a while.",

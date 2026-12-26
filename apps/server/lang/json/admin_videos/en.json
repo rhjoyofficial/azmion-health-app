@@ -3,6 +3,7 @@
     "admin_videos.intro": "Every video of doctors and of the company. Of a video a doctor has not sent, only its state is shown.",
     "admin_videos.new": "New company video",
     "admin_videos.new_text": "First the words, then the film. A company video can be seen as soon as its film is ready.",
+    "admin_videos.unfinished_full": "{max} of your company videos are not finished yet. You can begin a new one when a film is ready, or when you have deleted one.",
     "admin_videos.topics": "Topics",
     "admin_videos.waiting": "Waiting for approval",
     "admin_videos.waiting_none": "No video waits.",
