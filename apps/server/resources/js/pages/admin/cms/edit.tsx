@@ -351,14 +351,9 @@ export default function CmsEdit({
         );
     };
 
-    // The stale answer has its own alert, and an error without words (an expired page) is told by the notice; everything
-    // else stands in the summary, without links: the fields make their own ids, and most reasons are about the version or a block.
-    const staleWords = pageErrors.stale_write;
-    const refusals = Object.fromEntries(
-        Object.entries(pageErrors).filter(
-            ([field, words]) => field !== 'stale_write' && words !== '',
-        ),
-    );
+    // The stale answer has its own alert; everything else stands in the summary, without links: the
+    // fields make their own ids, and most reasons are about the version or a block.
+    const { stale_write: staleWords, ...refusals } = pageErrors;
 
     const deleteUrlOf = (fileId: string): string | null =>
         takenBack.has(fileId)
