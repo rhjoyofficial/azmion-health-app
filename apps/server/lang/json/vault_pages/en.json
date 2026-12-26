@@ -150,6 +150,8 @@
     "vault_pages.doctor.none": "No doctor with this name.",
     "vault_pages.doctor.failed": "Could not search. Check your connection and try again.",
     "vault_pages.doctor.found": "Doctors found",
+    "vault_pages.doctor.count.one": "{count} doctor found.",
+    "vault_pages.doctor.count.other": "{count} doctors found.",
     "vault_pages.doctor.other": "Choose another doctor",
     "vault_pages.show.body": "Everyone who may see this kind of record of {name} will be able to see it again.",
     "vault_pages.pdf.broken": "This PDF cannot be opened. It is damaged or not a usual PDF. Take photos of the pages instead.",

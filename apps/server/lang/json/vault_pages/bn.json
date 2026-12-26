@@ -150,6 +150,8 @@
     "vault_pages.doctor.none": "এই নামে কোনো ডাক্তার নেই।",
     "vault_pages.doctor.failed": "খোঁজা যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।",
     "vault_pages.doctor.found": "যাদের পাওয়া গেছে",
+    "vault_pages.doctor.count.one": "{count} জন ডাক্তার পাওয়া গেছে।",
+    "vault_pages.doctor.count.other": "{count} জন ডাক্তার পাওয়া গেছে।",
     "vault_pages.doctor.other": "অন্য ডাক্তার বেছে নিন",
     "vault_pages.show.body": "{name}-এর এ ধরনের রেকর্ড যাঁরা দেখতে পারেন, তাঁরা সবাই এটি আবার দেখতে পারবেন।",
     "vault_pages.pdf.broken": "এই PDF খোলা যাচ্ছে না। ফাইলটি নষ্ট, অথবা সাধারণ PDF নয়। বদলে পাতাগুলোর ছবি তুলুন।",

@@ -1,7 +1,7 @@
 // Choosing one doctor by name (plan-WP-18 decision 40). The word goes out as a header, never in an
 // address: beside the person's id the name of a cancer doctor says something about that person. Two
 // doctors of one name are told apart by the register number.
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { requestJson } from '@/kit/admin/request-json';
 import { SEARCH_DELAY_MS } from '@/kit/data/filter-bar';
@@ -37,6 +37,16 @@ export function DoctorSearch({
     const [answer, setAnswer] = useState<Answer>({ state: 'none' });
     const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const asking = useRef<AbortController | null>(null);
+    /** The button that was pressed is gone after a choice: the focus goes to what stands in its place. */
+    const [moved, setMoved] = useState(false);
+    const landOn = useCallback(
+        (place: HTMLElement | null) => {
+            if (moved) {
+                place?.focus();
+            }
+        },
+        [moved],
+    );
 
     const stop = () => {
         clearTimeout(timer.current);
@@ -95,7 +105,11 @@ export function DoctorSearch({
     if (value) {
         return (
             <div className="flex flex-wrap items-center gap-3">
-                <p className="min-w-0 flex-1 basis-52">
+                <p
+                    ref={landOn}
+                    tabIndex={-1}
+                    className="min-w-0 flex-1 basis-52 rounded-md outline-none focus-visible:outline-solid"
+                >
                     <span className="block text-body-strong break-words text-text-primary">
                         {value.name}
                     </span>
@@ -103,7 +117,13 @@ export function DoctorSearch({
                         {`${t('data.doctor.bmdc')} ${value.bmdcNumber}`}
                     </span>
                 </p>
-                <Button variant="secondary" onClick={() => onChange(null)}>
+                <Button
+                    variant="secondary"
+                    onClick={() => {
+                        setMoved(true);
+                        onChange(null);
+                    }}
+                >
                     {t('vault_pages.doctor.other')}
                 </Button>
             </div>
@@ -122,6 +142,7 @@ export function DoctorSearch({
                 {(control) => (
                     <TextInput
                         {...control}
+                        ref={landOn}
                         type="search"
                         autoComplete="off"
                         value={word}
@@ -138,9 +159,13 @@ export function DoctorSearch({
             <p role="status" className="text-body text-text-secondary">
                 {answer.state === 'asking'
                     ? t('common.loading')
-                    : answer.state === 'found' && answer.doctors.length === 0
-                      ? t('vault_pages.doctor.none')
-                      : ''}
+                    : answer.state !== 'found'
+                      ? ''
+                      : answer.doctors.length === 0
+                        ? t('vault_pages.doctor.none')
+                        : t('vault_pages.doctor.count', {
+                              count: answer.doctors.length,
+                          })}
             </p>
             {answer.state === 'failed' || answer.state === 'signed out' ? (
                 <div className="flex flex-col items-start gap-2">
@@ -171,6 +196,7 @@ export function DoctorSearch({
                                 onClick={() => {
                                     setWord('');
                                     setAnswer({ state: 'none' });
+                                    setMoved(true);
                                     onChange(doctor);
                                 }}
                                 className="flex min-h-touch w-full flex-col items-start rounded-md border border-border-control bg-surface-card px-4 py-2 text-left hover:bg-surface-sunken"
