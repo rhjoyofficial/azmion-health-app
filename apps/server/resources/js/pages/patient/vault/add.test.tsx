@@ -19,6 +19,7 @@ import { uploadOpened, vaultPageStates } from '@/kit/test/vault-pages';
 import { PdfPagesRefused } from '@/lib/pdf-pages';
 import VaultAdd from './add';
 import { PhotoRefused, preparePdf, preparePhoto } from './parts/prepare';
+import { takeAddedWord } from './parts/shared-word';
 
 vi.mock('./parts/prepare', async (importOriginal) => ({
     ...(await importOriginal<typeof import('./parts/prepare')>()),
@@ -709,6 +710,23 @@ describe('after Confirm', () => {
                         }),
                     ).toBeInTheDocument();
                 }
+            },
+        );
+
+        it.each([
+            ['the new paper', 'patient/vault/item', 1],
+            ['another page', 'patient/auth/sign-in', 0],
+        ])(
+            'the word "added" goes to the page of the paper only: %s',
+            async (_name, component, times) => {
+                await save();
+                // Only a refused save keeps the place: the new paper opens at its top.
+                expect(post.mock.lastCall![2]!.preserveScroll).toBe('errors');
+                end(landsOn(component));
+                const say = vi.fn();
+                takeAddedWord(say)();
+
+                expect(say).toHaveBeenCalledTimes(times);
             },
         );
 

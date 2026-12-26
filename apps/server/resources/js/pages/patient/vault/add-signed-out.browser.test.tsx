@@ -3,7 +3,7 @@
 import { createInertiaApp } from '@inertiajs/react';
 import { configure, screen, within } from '@testing-library/react';
 import { afterAll, beforeAll, expect, it, vi } from 'vite-plus/test';
-import { userEvent } from 'vite-plus/test/browser/context';
+import { page as browser, userEvent } from 'vite-plus/test/browser/context';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { LOGIN_IS_OVER } from '@/kit/test/browser-server';
 import { w } from '@/kit/test/lang-words';
@@ -112,6 +112,7 @@ async function expectSignedOutHere() {
 configure({ asyncUtilTimeout: 20_000 });
 
 beforeAll(async () => {
+    await browser.viewport(360, 780);
     await preloadMessages('en', 'patient');
     window.history.replaceState(null, '', ADD);
     window.fetch = uploads;
@@ -122,7 +123,8 @@ beforeAll(async () => {
                       'patient/vault/item',
                       '/app/people/p1/vault/items/new',
                       {
-                          ...vaultPageStates['patient/vault/item'].full.props,
+                          ...vaultPageStates['patient/vault/item'].looksTheSame
+                              .props,
                           title: 'Vaccine card',
                           pages: [],
                       },
@@ -191,7 +193,21 @@ it('keeps the page and its pictures at a page and at the save, and makes one who
 
     isSignedIn = true;
     await confirm();
+    expect(window.scrollY).toBeGreaterThan(300);
     await screen.findByRole('heading', { level: 1, name: /Vaccine card/ });
     expect(calls).toEqual(['open', 'page 1', 'page 2']);
     expect(saves).toHaveLength(2);
+
+    // M2: at its top, with the word on it and the hint about the other paper in sight.
+    const word = screen.getByRole('group', {
+        name: w('en', 'vault_pages.item.added'),
+    });
+    expect(word).toHaveFocus();
+    expect(window.scrollY).toBe(0);
+
+    for (const news of [word, screen.getByText(/This looks the same as/)]) {
+        const { top, bottom } = news.getBoundingClientRect();
+        expect(top).toBeGreaterThan(0);
+        expect(bottom).toBeLessThan(window.innerHeight);
+    }
 });

@@ -23,6 +23,7 @@ import { expectNoAxeViolations } from '@/kit/test/setup';
 import { vaultPageStates } from '@/kit/test/vault-pages';
 import type { VaultItemPageProps } from '@/types/vault-pages';
 import VaultItem from './item';
+import { leaveAddedWord } from './parts/shared-word';
 
 /* oxlint-disable typescript/unbound-method */
 const reload = vi.mocked(router.reload);
@@ -109,6 +110,34 @@ describe.each(looks)('a paper, %s, %s', (locale, theme) => {
         });
 
         await expectNoAxeViolations(container);
+    });
+});
+
+describe('a paper that was just added', () => {
+    const word = () =>
+        screen.queryByRole('group', { name: 'The paper was added.' });
+
+    it('says so once, at the top and with the focus on it', () => {
+        leaveAddedWord();
+        const { unmount } = renderKit(<VaultItem {...full} />);
+
+        expect(word()).toHaveFocus();
+        expect(
+            word()!.compareDocumentPosition(picture()) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+        unmount();
+
+        renderKit(<VaultItem {...full} />);
+        expect(word()).toBeNull();
+    });
+
+    it('says so also when the page stands before the answer is told', () => {
+        renderKit(<VaultItem {...full} />);
+        expect(word()).toBeNull();
+        act(() => leaveAddedWord());
+
+        expect(word()).toHaveFocus();
     });
 });
 
