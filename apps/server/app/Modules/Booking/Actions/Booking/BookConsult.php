@@ -6,11 +6,13 @@ namespace App\Modules\Booking\Actions\Booking;
 
 use App\Core\Audit\AuditLogger;
 use App\Core\Auth\Contracts\StillSignedIn;
+use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Actions\ConsentStatus;
 use App\Modules\Accounts\Support\BookablePerson;
+use App\Modules\Accounts\Support\CurrentConsent;
 use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Admin\Actions\CheckCoverage;
@@ -51,6 +53,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final class BookConsult
 {
+    /** Read in one statement once both locks are held; what the slot decides is read after the hold. */
+    private const array SETTINGS = [...DangerGate::SETTINGS, ...SlotDesk::SETTINGS, 'booking.max_unpaid', 'booking.max_lapsed_per_day', 'booking.hold_minutes'];
+
     public function __construct(
         private readonly PersonGuard $guard,
         private readonly BookingAccess $access,
@@ -87,12 +92,12 @@ final class BookConsult
             $person = $this->guard->hold($personId);
             $basis = $this->access->side($booker, $personId);
             $this->signedIn->assert($booker->id);
+            // Both locks are ours: nothing is waited for between here and the hold.
+            $this->settings->readAhead(self::SETTINGS);
             if (! $this->bookable->is($personId)) {
                 throw new NotFoundHttpException;
             }
-            if (! $this->consent->isCurrentFor($personId)) {
-                throw new BookingProblem('consent_due');
-            }
+            $consent = $this->consent->currentConsentOf($personId) ?? throw new BookingProblem('consent_due');
             $upazilaId = $person->upazila_id;
             if ($upazilaId === null || ! $this->coverage->covers($upazilaId)) {
                 throw new BookingProblem('outside_coverage', 422, 'area');
@@ -107,12 +112,14 @@ final class BookConsult
             $now = $this->clock->now();
             $payBy = $now->addMinutes($this->settings->int('booking.hold_minutes'));
             $slot = $this->slots->hold($order->slotId, $order->mode, $payBy, $payBy) ?? throw new BookingProblem('slot_taken', field: 'slot');
+            // After the hold, which may have waited for somebody else.
+            $this->settings->readAhead([...RuleSnapshot::SETTINGS, ...OpenConsult::SETTINGS], SettingScope::lookup(speciality: $slot->specialityId));
             $quote = $this->fees->for($slot->doctorId, $slot->specialityId, BookingKindRule::feeKind($order->kind), $order->mode, $now);
             if ($quote === null || $quote->feeTaka !== $order->feeShownTaka) {
                 throw new BookingProblem('price_changed', field: 'fee', facts: ['fee_taka' => $quote?->feeTaka]);
             }
 
-            $booking = $this->write($booker, $basis, $personId, $upazilaId, $order, $slot, $quote, $danger, $payBy);
+            $booking = $this->write($booker, $basis, $personId, $upazilaId, $order, $slot, $quote, $danger, $payBy, $consent);
             if ($booking->fee_taka === 0) {
                 $this->confirm->handle($booking->id, PaidBy::free(), $booker);
             }
@@ -137,7 +144,7 @@ final class BookConsult
         }
     }
 
-    private function write(User $booker, PersonBasis $basis, string $personId, string $upazilaId, TimeOrder $order, SlotOffer $slot, FeeQuote $quote, string $danger, CarbonImmutable $payBy): Booking
+    private function write(User $booker, PersonBasis $basis, string $personId, string $upazilaId, TimeOrder $order, SlotOffer $slot, FeeQuote $quote, string $danger, CarbonImmutable $payBy, CurrentConsent $consent): Booking
     {
         $now = $this->clock->now();
         $booking = Booking::query()->create([
@@ -168,7 +175,7 @@ final class BookConsult
             'booking_id' => $booking->id, 'from_status' => null, 'to_status' => $booking->status, 'changed_by' => $booker->id, 'reason' => null, 'changed_at' => $now,
         ]);
         $this->openConsult->handle($booking->id, $personId, $slot->doctorId, $slot->specialityId, $order->kind->value, $order->mode, $booking->label,
-            $order->assist?->healthWorkerUserId);
+            $order->assist?->healthWorkerUserId, $consent);
         $this->audit->audit('booking.created', $booking, after: [
             'number' => $booking->number, 'kind' => $booking->kind, 'mode' => $booking->mode, 'doctor_id' => $booking->doctor_id, 'slot_id' => $booking->slot_id,
             'scheduled_start' => $booking->scheduled_start, 'fee_taka' => $booking->fee_taka, 'acting_for' => $booking->acting_for, 'danger_check' => $danger,

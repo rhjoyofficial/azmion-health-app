@@ -7,6 +7,7 @@ namespace App\Modules\Accounts\Actions\Consent;
 use App\Core\Time\Clock;
 use App\Modules\Accounts\Actions\ConsentStatus;
 use App\Modules\Accounts\Events\AiListeningChanged;
+use App\Modules\Accounts\Support\CurrentConsent;
 use Closure;
 use Illuminate\Support\Facades\DB;
 
@@ -28,9 +29,12 @@ final class AiListeningStatus
 
     public function __construct(private readonly ConsentStatus $status, private readonly Clock $clock) {}
 
-    public function allowed(string $personId): bool
+    /** @param  CurrentConsent|null  $consent  what the caller has just found in this transaction; null asks */
+    public function allowed(string $personId, ?CurrentConsent $consent = null): bool
     {
-        return $this->chosen($personId) && $this->status->isCurrentFor($personId);
+        $consent?->assertOf($personId);
+
+        return $this->chosen($personId) && ($consent !== null || $this->status->isCurrentFor($personId));
     }
 
     /**

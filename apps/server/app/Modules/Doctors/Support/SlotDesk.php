@@ -25,6 +25,9 @@ use LogicException;
  */
 final class SlotDesk
 {
+    /** What hold() reads, for SettingsService::readAhead(). */
+    public const array SETTINGS = ['booking.max_days_ahead'];
+
     public function __construct(private readonly Clock $clock, private readonly ListedDoctors $listed, private readonly FreeSlots $free) {}
 
     /**
