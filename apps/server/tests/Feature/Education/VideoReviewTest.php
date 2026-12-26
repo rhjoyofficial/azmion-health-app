@@ -246,3 +246,52 @@ it('asks who somebody is once for the page', function (): void {
     VideoVisits::open("/admin/videos/review?video={$this->video->id}", 'admin/videos/review');
     expect($counter->asked)->toBe(1)->and(FactorsFixtures::user(['ML'], kind: 'staff')->account_kind)->toBe('staff');
 });
+
+it('keeps the note for the doctor until the video is sent again', function (): void {
+    $note = 'Please name a source.';
+    reviewVideo($this->video, ['decision' => 'sent_back', 'note' => $note])->assertStatus(303);
+    $url = "/console/videos/{$this->video->id}";
+    $shown = fn (): ?string => VideoVisits::open($url, 'console/videos/edit')['sentBack']['note'] ?? null;
+    VideoFixtures::onConsole($this->doctor);
+    expect($shown())->toBe($note);
+
+    $this->clock->advance('1 minute');
+    $this->video->refresh();
+    VideoFixtures::send('PATCH', $url, [...$this->video->only(['title', 'description', 'topic_id', 'language', 'has_speech']), 'version' => VideoFixtures::version($this->video)])->assertStatus(303);
+    expect($this->video->refresh()->status)->toBe('ready')->and($shown())->toBe($note);
+
+    VideoFixtures::send('POST', "{$url}/submit", VideoVisits::promises($this->video))->assertStatus(303);
+    expect($shown())->toBeNull();
+    VideoFixtures::send('POST', "{$url}/take-back")->assertStatus(303);
+    // It was put right and sent; the note was about the round before.
+    expect($this->video->refresh()->status)->toBe('ready')->and($shown())->toBeNull();
+});
+
+it('keeps the note also while another film is on its way', function (): void {
+    reviewVideo($this->video, ['decision' => 'sent_back', 'note' => 'Please name a source.'])->assertStatus(303);
+    VideoFixtures::onConsole($this->doctor);
+    $url = "/console/videos/{$this->video->id}";
+    VideoFixtures::send('POST', "{$url}/another-film", ['version' => VideoFixtures::version($this->video->refresh())])->assertStatus(303);
+    expect($this->video->refresh()->status)->toBe('draft')
+        ->and(VideoVisits::open($url, 'console/videos/edit')['sentBack']['note'])->toBe('Please name a source.');
+});
+
+it('keeps the reason why staff took a video off until it is sent again, and says nothing of what the doctor took off alone', function (bool $byStaff): void {
+    $video = VideoFixtures::video($this->doctor, 'published');
+    $url = "/console/videos/{$video->id}";
+    if ($byStaff) {
+        VideoFixtures::send('POST', "/admin/videos/{$video->id}/unpublish", ['reason' => 'The number is wrong.', 'person_shown' => false])->assertStatus(303);
+    }
+    VideoFixtures::onConsole($this->doctor);
+    if (! $byStaff) {
+        VideoFixtures::send('POST', "{$url}/withdraw", ['reason' => 'My own reason'])->assertStatus(303);
+    }
+    $this->clock->advance('1 minute');
+    $video->refresh();
+    VideoFixtures::send('PATCH', $url, [...$video->only(['title', 'description', 'topic_id', 'language', 'has_speech']), 'version' => VideoFixtures::version($video)])->assertStatus(303);
+
+    $page = VideoVisits::open($url, 'console/videos/edit');
+    expect($page['state'])->toBe('ready')->and($page['takenOff']['reason'] ?? null)->toBe($byStaff ? 'The number is wrong.' : null);
+    VideoFixtures::send('POST', "{$url}/submit", VideoVisits::promises($video->refresh()))->assertStatus(303);
+    expect(VideoVisits::open($url, 'console/videos/edit')['takenOff'])->toBeNull();
+})->with(['staff' => [true], 'the doctor' => [false]]);
