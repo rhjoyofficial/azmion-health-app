@@ -9,6 +9,8 @@ export type PlayedAnswer = {
     body?: string;
     /** The content type of `body`; default HTML. */
     type?: string;
+    /** A stale save (App\Core\Http\StaleWrite): 409, and the client opens this page anew with the options of the write. */
+    staleOn?: string;
     /** The write itself went through or was refused, and the page the browser was sent on to failed: that one comes as a page. */
     isAfterRedirect?: boolean;
 };
@@ -28,8 +30,7 @@ export function playServer(
         onload: (() => void) | null = null;
         private asked: Asked = { method: 'GET', path: '/' };
         private headers: Record<string, string> = {};
-        private type = 'text/html';
-        private isPage = false;
+        private headerLine = '';
 
         open(method: string, url: string) {
             this.asked = {
@@ -45,15 +46,14 @@ export function playServer(
         abort() {}
 
         getAllResponseHeaders() {
-            return this.isPage
-                ? 'x-inertia: true'
-                : `content-type: ${this.type}`;
+            return this.headerLine;
         }
 
         send() {
             all.push(this.asked);
             const {
-                status = 200,
+                staleOn,
+                status = staleOn === undefined ? 200 : 409,
                 page,
                 body = '',
                 type = 'text/html',
@@ -72,9 +72,13 @@ export function playServer(
                 );
             }
 
-            this.type = type;
+            this.headerLine =
+                page !== undefined
+                    ? 'x-inertia: true'
+                    : staleOn !== undefined
+                      ? `x-inertia-redirect: ${staleOn}`
+                      : `content-type: ${type}`;
             this.status = status;
-            this.isPage = page !== undefined;
             this.responseText =
                 page === undefined ? body : JSON.stringify(page);
             queueMicrotask(() => this.onload?.());

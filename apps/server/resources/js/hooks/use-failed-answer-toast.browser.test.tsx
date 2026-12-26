@@ -33,6 +33,8 @@ const press = (name: string) =>
 type Failure = { status: number; how?: PlayedAnswer };
 
 let failure: Failure | null = null;
+/** A stale save, and then the page itself fails: it is asked for with the options of the write. */
+let failsAfterStale = false;
 let locale: Locale = 'en';
 let own: ((status: number) => boolean | void) | undefined;
 
@@ -89,7 +91,9 @@ beforeAll(async () => {
             ? {
                   page: serverPage('patient/home', HERE, {}, { locale }),
               }
-            : (failure.how ??
+            : ((failsAfterStale && asked.method === 'GET'
+                  ? null
+                  : failure.how) ??
                   playedFailure(
                       asked,
                       headers,
@@ -110,6 +114,7 @@ beforeAll(async () => {
 
 afterEach(() => {
     failure = null;
+    failsAfterStale = false;
     locale = 'en';
     own = undefined;
     toast.dismiss();
@@ -183,6 +188,14 @@ describe('a write', () => {
                 isAfterRedirect: true,
             },
         });
+        await press('Send');
+        await expect.poll(text).toContain(say('unknown'));
+        nothingHappened();
+    });
+
+    it('is not done when somebody else saved first and the page does not open again', async () => {
+        await typed({ status: 500, how: { staleOn: '/app/a-form/anew' } });
+        failsAfterStale = true;
         await press('Send');
         await expect.poll(text).toContain(say('unknown'));
         nothingHappened();
