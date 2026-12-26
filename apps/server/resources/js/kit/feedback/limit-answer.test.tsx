@@ -20,6 +20,7 @@ import { useListVisit } from '@/kit/data/use-list';
 import { signedIn } from '@/kit/test/accounts';
 import { dataRightsProps } from '@/kit/test/account-pages';
 import { setAdminPage } from '@/kit/test/admin';
+import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import AreasIndex from '@/pages/admin/areas/index';
 import DataRights from '@/pages/patient/account/data-rights';
@@ -272,7 +273,7 @@ describe('a used-up limit', () => {
     });
 });
 
-describe('any other answer stays as it was', () => {
+describe('any other failure has the words for the whole app', () => {
     it.each([
         ['another status', { status: 500 }],
         ['a limit that is no problem+json', { type: 'application/json' }],
@@ -281,7 +282,7 @@ describe('any other answer stays as it was', () => {
             { body: { status: 429, code: 'too_many_attempts' } },
         ],
         ['a limit page', { type: 'text/html', body: '<h1>Too many</h1>' }],
-    ])('%s: Inertia shows it, no toast', async (_, over) => {
+    ])('%s: said in a toast, never in the box of Inertia', async (_, over) => {
         limit(over);
         renderKit(<KitToaster />);
 
@@ -289,7 +290,9 @@ describe('any other answer stays as it was', () => {
             sendAction({ method: 'post', url: '/app/data-requests' });
         });
 
-        await waitFor(() => expect(inertiaDialog()).not.toBeNull());
-        expect(screen.queryByTestId('kit-toast')).toBeNull();
+        expect(await screen.findByTestId('kit-toast')).toHaveTextContent(
+            w('en', 'feedback.failed_answer.unknown'),
+        );
+        expect(inertiaDialog()).toBeNull();
     });
 });
