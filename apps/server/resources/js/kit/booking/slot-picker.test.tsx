@@ -99,6 +99,9 @@ describe('SlotPicker', () => {
         renderKit(picker({ error: 'This time is gone.', disabled: true }));
 
         expect(timesGroup()).toHaveAccessibleDescription(/This time is gone/);
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            'This time is gone.',
+        );
         for (const button of screen.getAllByRole('button')) {
             expect(button).toBeDisabled();
         }
