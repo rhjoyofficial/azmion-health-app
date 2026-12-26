@@ -5,6 +5,7 @@ use App\Core\Http\Middleware\MarkHttpRequest;
 use App\Core\Http\TrustedHosts;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\SayWhatFailed;
 use App\Http\Middleware\SetApiLocale;
 use App\Http\Middleware\SetLocale;
 use App\Modules\Foundation\Http\Middleware\SetActiveRole;
@@ -55,6 +56,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // middleware, so a 404 outside every route, a 413 or a 503 does too. It stays above the R23 line: a later
         // prepend() runs earlier, so the mark below is still the first thing every request meets.
         $middleware->prepend(SetApiLocale::class);
+
+        // Which request a failure is about: the page of a write that was sent on cannot know it otherwise. Around everything that
+        // can refuse; only the mark below, which refuses nothing, runs earlier.
+        $middleware->prepend(SayWhatFailed::class);
 
         // R23: marks every HTTP request, so SettingsService::asSystem() (console only) is refused inside one.
         $middleware->prepend(MarkHttpRequest::class);
