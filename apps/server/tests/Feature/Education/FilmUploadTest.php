@@ -214,6 +214,25 @@ it('counts the uploads of a doctor in this month of Dhaka, also those that came 
     filmUploadExpect(filmUploadOpen($this->video), 409, 'monthly_limit');
 });
 
+it('still counts an upload of this month when its video is deleted', function (): void {
+    SignUpFixtures::setting('videos.uploads_per_month', 2);
+    $done = VideoFixtures::video($this->doctor, 'ready');
+    VideoFixtures::upload($done, status: 'used');
+    filmUploadOpen($this->video)->assertCreated();
+    foreach ([$done, $this->video] as $video) {
+        VideoFixtures::send('DELETE', "/console/videos/{$video->id}", ['version' => VideoFixtures::version($video)])->assertStatus(303);
+    }
+    $next = VideoFixtures::withoutFilm($this->doctor);
+
+    filmUploadExpect(filmUploadOpen($next), 409, 'monthly_limit');
+    expect(HealthVideoUpload::query()->whereNull('video_id')->orderBy('status')->pluck('status')->all())->toBe(['ended', 'used']);
+
+    // 1 February, 00:00 in Dhaka: a new month begins at nothing.
+    $this->clock->set('2027-01-31T18:00:00Z');
+    VideoFixtures::onConsole($this->doctor);
+    filmUploadOpen($next)->assertCreated();
+});
+
 it('takes no film when there is no room for it, or when nobody knows', function (?int $free): void {
     VideoFixtures::freeRoom($free);
     filmUploadExpect(filmUploadOpen($this->video), 503, 'storage_low');

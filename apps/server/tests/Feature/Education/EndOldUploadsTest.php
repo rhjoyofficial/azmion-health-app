@@ -182,6 +182,21 @@ it('stops when the store is away, and the next run does the rest', function (): 
     expect(endOldLeft())->toBe(0);
 });
 
+it('keeps the upload of a deleted video until its month in Dhaka is over, and never its pieces', function (): void {
+    $kept = VideoFixtures::upload(VideoFixtures::withoutFilm(VideoFixtures::doctor()), status: 'used', over: ['created_at' => '2026-12-20T06:00:00Z']);
+    $upload = VideoFixtures::upload($this->video, status: 'ended');
+    $file = endOldPiece($upload->id);
+    $this->video->delete();
+
+    $this->clock->set('2027-01-31T17:59:59Z');
+    endOldRun();
+    expect(endOldIsGone($file))->toBeTrue()->and($upload->refresh()->video_id)->toBeNull();
+
+    $this->clock->set('2027-01-31T18:00:00Z');
+    endOldRun();
+    expect(HealthVideoUpload::query()->pluck('id')->all())->toBe([$kept->id]);
+});
+
 it('has the end of its life written down', function (): void {
     $job = new EndOldUploadsJob;
     expect([$job->queue, $job->tries, $job->timeout])->toBe([QueueName::Media->value, 1, 600])

@@ -600,6 +600,21 @@ describe('uploads and their pieces', function (): void {
         schemaAccepts(fn () => wp23Upload($video));
     })->with(['open', 'complete']);
 
+    it('outlives its video when it has ended, and holds the video before', function (string $status, bool $mayGo): void {
+        $video = wp23At('draft');
+        $id = wp23Upload($video, ['status' => $status]);
+        $delete = fn () => DB::table('health_videos')->where('id', $video->id)->delete();
+        if (! $mayGo) {
+            schemaRefuses($delete, 'health_video_uploads_without_video_check');
+
+            return;
+        }
+
+        $delete();
+        $left = DB::table('health_video_uploads')->where('id', $id)->sole(['video_id', 'user_id']);
+        expect($left->video_id)->toBeNull()->and($left->user_id)->toBe($video->uploaded_by);
+    })->with([['open', false], ['complete', false], ['used', true], ['ended', true]]);
+
     it('keeps a piece once, however often it is sent', function (): void {
         $upload = wp23Upload(wp23At('draft'));
         $piece = fn (int $number, ?string $file = null, array $over = []): bool => DB::table('health_video_upload_pieces')->insert([

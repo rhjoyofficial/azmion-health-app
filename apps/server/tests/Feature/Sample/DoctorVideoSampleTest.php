@@ -69,12 +69,16 @@ it('takes them away at a reset with what a tester added, and only while the door
     $piece = HealthVideoFactory::sampleFileId();
     DB::insert("INSERT INTO health_video_upload_pieces (upload_id, number, file_id, size_bytes, sha256) VALUES (?, 1, ?, 10, sha256('x'))", [$upload, $piece]);
 
+    // A film the tester sent to a video that is deleted by now.
+    DB::table('health_video_uploads')->insert(['video_id' => null, 'user_id' => $draft->uploaded_by, 'size_bytes' => 10, 'piece_bytes' => 10, 'pieces' => 1, 'status' => 'ended', 'expires_at' => now()]);
+
     expect(fn () => doctorVideoSampleReset(''))->toThrow(Exception::class, 'append-only table health_video_reviews')
         ->and(HealthVideo::query()->where('doctor_id', $this->doctor->id)->count())->toBe(3);
 
     doctorVideoSampleReset();
 
     expect(HealthVideo::query()->count())->toBe(0)
+        ->and(DB::table('health_video_uploads')->count())->toBe(0)
         ->and(DB::table('health_video_statements')->count())->toBe(0)
         ->and(DB::table('health_video_reviews')->count())->toBe(0)
         ->and(StoredFile::query()->whereIn('bucket', ['health-videos', 'public-media'])->whereNull('deleted_at')->count())->toBe(0)
