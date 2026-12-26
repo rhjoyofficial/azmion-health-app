@@ -293,7 +293,7 @@ Baseline (spec/01 section 12): 5,000 patients, 20 doctors, 100 consults a day. A
 | Clear filters | ফিল্টার মুছুন |
 | No doctor matches your search | আপনার খোঁজের সাথে কোনো ডাক্তার মেলেনি |
 | The doctor list is being prepared | ডাক্তারদের তালিকা তৈরি হচ্ছে |
-| Sign in to book | বুক করতে সাইন ইন করুন |
+| Book a consult (until 27 Dec 2026 "Sign in to book": a page of the website never asks who is reading, so a person who was signed in already was told to sign in; whoever is not is asked at the booking itself) | পরামর্শ বুক করুন |
 | Health videos | স্বাস্থ্য ভিডিও |
 | Sign in to watch | দেখতে সাইন ইন করুন |
 | Get the app | অ্যাপ নামান |

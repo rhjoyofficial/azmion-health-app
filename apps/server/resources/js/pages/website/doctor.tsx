@@ -156,7 +156,7 @@ export default function Doctor({
         );
     const book = (className: string) => (
         <Button asChild className={cn('min-h-12', className)}>
-            <Link href={bookHref}>{t('site.doctors.sign_in_to_book')}</Link>
+            <Link href={bookHref}>{t('site.doctors.book')}</Link>
         </Button>
     );
 

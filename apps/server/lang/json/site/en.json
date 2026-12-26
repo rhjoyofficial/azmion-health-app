@@ -32,7 +32,7 @@
     "site.doctors.clear_filters": "Clear filters",
     "site.doctors.no_match": "No doctor matches your search",
     "site.doctors.being_prepared": "The doctor list is being prepared",
-    "site.doctors.sign_in_to_book": "Sign in to book",
+    "site.doctors.book": "Book a consult",
     "site.seo.not_found_title": "Page not found",
     "site.seo.faq_description": "Questions people ask about our service, with short answers.",
     "site.seo.blog_description": "Health information in plain words.",
