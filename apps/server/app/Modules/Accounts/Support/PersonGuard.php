@@ -60,7 +60,13 @@ final class PersonGuard
 
     private static function holdsKey(User $user, PersonBasis $basis): bool
     {
-        return $basis === PersonBasis::Own || Gate::forUser($user)->allows(AccountPermissions::ACTING_FOR);
+        return $basis === PersonBasis::Own || self::mayActForOthers($user);
+    }
+
+    /** What every basis but the own one needs besides; a list that shows links to people asks it too (PeopleLists::openable). */
+    public static function mayActForOthers(User $user): bool
+    {
+        return Gate::forUser($user)->allows(AccountPermissions::ACTING_FOR);
     }
 
     /**

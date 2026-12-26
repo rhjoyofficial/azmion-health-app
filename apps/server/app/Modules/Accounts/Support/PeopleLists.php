@@ -177,7 +177,8 @@ final class PeopleLists
     /**
      * Which of these people the viewer may open the page of (Scope::Profile, decision 48) or the health records of
      * (Scope::VaultAll), in one query: the own person, a managed dependant, a person cared for whose link gives the scope, an
-     * adult who shares it in a common group. The page asks PersonAccess again; this only decides whether a list shows a link.
+     * adult who shares it in a common group. All but the own one need the permission PersonGuard asks for. The page asks
+     * again; this only decides whether a list shows a link.
      *
      * @param  list<string>  $personIds
      * @return list<string>
@@ -194,7 +195,7 @@ final class PeopleLists
             SELECT p.id FROM persons p
             WHERE p.id IN ({$marks}) AND {$open} AND (
                 p.user_id = ?
-                OR EXISTS (SELECT 1 FROM family_members d
+                OR (?::boolean AND (EXISTS (SELECT 1 FROM family_members d
                     JOIN family_members m ON m.family_group_id = d.family_group_id
                     JOIN persons mp ON mp.id = m.person_id
                     WHERE d.person_id = p.id AND d.member_role = 'dependant' AND d.left_at IS NULL
@@ -208,8 +209,8 @@ final class PeopleLists
                             JOIN persons vp ON vp.id = vm.person_id
                             JOIN family_members pm ON pm.family_group_id = vm.family_group_id
                             WHERE vp.user_id = ? AND vm.member_role IN ('holder', 'adult') AND vm.left_at IS NULL
-                              AND pm.person_id = p.id AND pm.left_at IS NULL)))))
-            SQL, [...$personIds, $viewer->id, $viewer->id, $scope->value, $viewer->id, $now, $now, $now, $viewer->id]);
+                              AND pm.person_id = p.id AND pm.left_at IS NULL)))))))
+            SQL, [...$personIds, $viewer->id, PersonGuard::mayActForOthers($viewer) ? 'true' : 'false', $viewer->id, $scope->value, $viewer->id, $now, $now, $now, $viewer->id]);
 
         return array_values(array_map(fn (object $row): string => (string) data_get($row, 'id'), $rows));
     }
