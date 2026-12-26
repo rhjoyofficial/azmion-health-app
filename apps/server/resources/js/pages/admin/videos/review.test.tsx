@@ -114,6 +114,46 @@ it('shows before the decision what speaks against it', () => {
     ).toBeInTheDocument();
 });
 
+it('says in a line of its own that staff took this very film off this video, and marks its rounds', () => {
+    renderKit(
+        <ReviewVideos
+            {...videoReview({
+                open: videoToReview({
+                    takenOffBefore: null,
+                    sameFilmTakenOffAt: '2027-01-09T09:00:00Z',
+                    rounds: [
+                        {
+                            decision: 'approved',
+                            by: 'Sample Lead',
+                            at: '2027-01-10T09:00:00Z',
+                            isSameFilm: false,
+                            note: null,
+                        },
+                        {
+                            decision: 'sent_back',
+                            by: 'Sample Lead',
+                            at: '2027-01-08T09:00:00Z',
+                            isSameFilm: true,
+                            note: 'No source',
+                        },
+                    ],
+                }),
+            })}
+        />,
+    );
+
+    expect(
+        screen.getByText(
+            word('admin_videos.same_film_here', { date: '09/01/2027' }),
+        ),
+    ).toBeVisible();
+    // That one speaks of other videos.
+    expect(screen.queryByText(word('admin_videos.review.known'))).toBeNull();
+    const marks = screen.getAllByText(word('admin_videos.round_same_film'));
+    expect(marks).toHaveLength(1);
+    expect(marks[0]!.closest('li')).toHaveTextContent('No source');
+});
+
 it('names before the decision the other videos in which the same film can be watched', () => {
     const { rerender } = renderKit(<ReviewVideos {...videoReview()} />);
     expect(screen.queryByText(word('admin_videos.still_live'))).toBeNull();

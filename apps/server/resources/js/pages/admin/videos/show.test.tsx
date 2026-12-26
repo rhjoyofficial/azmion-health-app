@@ -75,12 +75,14 @@ const doctors = libraryVideo({
             decision: 'approved',
             by: 'Sample Lead',
             at: '2027-01-14T09:00:00Z',
+            isSameFilm: false,
             note: null,
         },
         {
             decision: 'sent_back',
             by: 'Sample Lead',
             at: '2027-01-12T09:00:00Z',
+            isSameFilm: false,
             note: 'The sound is too low.',
         },
     ],
@@ -603,6 +605,23 @@ it('marks a video that is off already, with a reason, the version and one more q
 });
 
 describe('the very same film under another title', () => {
+    it('says when staff took it off this video before', () => {
+        const { rerender } = renderKit(<ShowVideo {...libraryVideo()} />);
+        const line = word('admin_videos.same_film_here', {
+            date: '09/01/2027',
+        });
+        expect(screen.queryByText(line)).toBeNull();
+
+        rerender(
+            <ShowVideo
+                {...libraryVideo({
+                    sameFilmTakenOffAt: '2027-01-09T09:00:00Z',
+                })}
+            />,
+        );
+        expect(screen.getByText(line)).toBeVisible();
+    });
+
     it('names what happened to it, and leads there; a title that is the doctor’s own is not said', () => {
         renderKit(
             <ShowVideo

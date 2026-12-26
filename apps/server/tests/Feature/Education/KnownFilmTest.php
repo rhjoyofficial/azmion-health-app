@@ -311,3 +311,170 @@ it('goes on with what waits after every other answer, also when the film is live
     $answer->assertStatus(303);
     expect((string) $answer->headers->get('Location'))->toEndWith('/admin/videos/review');
 })->with(['approved', 'sent_back']);
+
+// ---- the same film in the same video, after another one stood between
+
+const OTHER_FILM = 'another film, without harm';
+
+/** @return array<string, mixed> the approval page of a video that waits */
+function knownFilmOpen(HealthVideo $video): array
+{
+    VideoFixtures::onAdmin('ML');
+
+    return VideoVisits::open("/admin/videos/review?video={$video->id}", 'admin/videos/review')['open'];
+}
+
+/** The doctor takes the video back, puts in another film and sends it. */
+function knownFilmChanged(HealthVideo $video, string $film): string
+{
+    VideoFixtures::onConsole(test()->doctor);
+    if ($video->refresh()->status === 'published') {
+        knownFilmStep("/console/videos/{$video->id}/withdraw", ['reason' => 'Not up to date']);
+    }
+    knownFilmStep("/console/videos/{$video->id}/another-film", ['version' => VideoFixtures::version($video->refresh())]);
+
+    return knownFilmSent($video->refresh(), $film);
+}
+
+/** "Save and open it again": the same film, the same words. */
+function knownFilmSaved(HealthVideo $video): void
+{
+    test()->clock->advance('1 minute');
+    VideoFixtures::send('PATCH', "/console/videos/{$video->id}", [...$video->only(['title', 'description', 'topic_id', 'language', 'has_speech']), 'version' => VideoFixtures::version($video)])->assertStatus(303);
+    expect($video->refresh()->status)->toBe('ready');
+}
+
+/** Staff took the first film off, and a person approved another one for the same video: the video has forgotten the first. */
+function knownFilmTakenOffAndReplaced(): HealthVideo
+{
+    $video = VideoFixtures::withoutFilm(test()->doctor);
+    knownFilmSent($video, KNOWN_FILM);
+    knownFilmApproved($video);
+    knownFilmStep("/admin/videos/{$video->id}/unpublish", ['reason' => 'Dangerous advice', 'person_shown' => false]);
+    test()->takenOffAt = $video->refresh()->unpublished_at->toIso8601ZuluString();
+    test()->firstFilm = $video->source_file_id;
+    expect(knownFilmChanged($video, OTHER_FILM))->toBe('in_review');
+    knownFilmApproved($video);
+    expect($video->refresh()->unpublished_at)->toBeNull();
+
+    return $video;
+}
+
+it('tells the reviewer when the very film that staff took off comes back into the same video', function (string $file): void {
+    $video = knownFilmTakenOffAndReplaced();
+    if ($file === 'the same content again') {
+        expect(knownFilmChanged($video, KNOWN_FILM))->toBe('in_review');
+    } else {
+        // No page can do this today: the first film goes with its file.
+        VideoFixtures::onConsole($this->doctor);
+        knownFilmStep("/console/videos/{$video->id}/withdraw", ['reason' => 'Not up to date']);
+        VideoVisits::unguarded('health_videos', fn () => DB::table('health_videos')->where('id', $video->id)->update(['status' => 'ready', 'source_file_id' => $this->firstFilm]));
+        knownFilmStep("/console/videos/{$video->id}/submit", VideoVisits::promises($video->refresh()));
+    }
+
+    $open = knownFilmOpen($video);
+    expect($open['sameFilmTakenOffAt'])->toBe($this->takenOffAt)
+        ->and($open['takenOffBefore'])->toBeNull()
+        // That line speaks of other videos.
+        ->and($open['isKnownFilm'])->toBeFalse()
+        ->and(knownFilmPage($video)['sameFilmTakenOffAt'])->toBe($this->takenOffAt)
+        ->and(array_column(VideoVisits::open('/admin/videos/review', 'admin/videos/review')['queue']['data'], 'isAgain'))->toBe([true]);
+
+    // Approved all the same: the staff still find it on its page.
+    knownFilmApproved($video);
+    expect(knownFilmPage($video)['sameFilmTakenOffAt'])->toBe($this->takenOffAt);
+})->with(['the same content again', 'the same file']);
+
+it('says nothing of it while another film is in the video', function (): void {
+    $video = knownFilmTakenOffAndReplaced();
+    expect(knownFilmPage($video)['sameFilmTakenOffAt'])->toBeNull()
+        ->and(knownFilmChanged($video, 'a third film'))->toBe('in_review')
+        ->and(knownFilmOpen($video)['sameFilmTakenOffAt'])->toBeNull()
+        ->and(knownFilmPage($video)['sameFilmTakenOffAt'])->toBeNull();
+});
+
+it('says once that a video was taken off and sent again as it was', function (): void {
+    $video = VideoFixtures::withoutFilm($this->doctor);
+    knownFilmSent($video, KNOWN_FILM);
+    knownFilmApproved($video);
+    knownFilmStep("/admin/videos/{$video->id}/unpublish", ['reason' => 'Dangerous advice', 'person_shown' => false]);
+    $at = $video->refresh()->unpublished_at->toIso8601ZuluString();
+    expect([knownFilmPage($video)['takenOff']['at'], knownFilmPage($video)['sameFilmTakenOffAt']])->toBe([$at, null]);
+
+    VideoFixtures::onConsole($this->doctor);
+    knownFilmSaved($video);
+    // What a doctor works on is the doctor's own.
+    VideoFixtures::onAdmin('ML');
+    expect(knownFilmPage($video)['sameFilmTakenOffAt'])->toBeNull();
+    VideoFixtures::onConsole($this->doctor);
+    knownFilmStep("/console/videos/{$video->id}/submit", VideoVisits::promises($video->refresh()));
+
+    $open = knownFilmOpen($video);
+    expect([$open['takenOffBefore']['at'], $open['sameFilmTakenOffAt']])->toBe([$at, null])
+        // This page has no other line for it.
+        ->and([knownFilmPage($video)['takenOff'], knownFilmPage($video)['sameFilmTakenOffAt']])->toBe([null, $at]);
+});
+
+it('says it beside the line about another film that was taken off later', function (): void {
+    $video = knownFilmTakenOffAndReplaced();
+    knownFilmStep("/admin/videos/{$video->id}/unpublish", ['reason' => 'This one too', 'person_shown' => false]);
+    $later = $video->refresh()->unpublished_at->toIso8601ZuluString();
+    expect(knownFilmChanged($video, KNOWN_FILM))->toBe('in_review');
+
+    $open = knownFilmOpen($video);
+    expect($open['takenOffBefore']['at'])->toBe($later)->and($open['sameFilmTakenOffAt'])->toBe($this->takenOffAt)->not->toBe($later);
+});
+
+it('says it also when the doctor took the video off last', function (): void {
+    $video = VideoFixtures::withoutFilm($this->doctor);
+    knownFilmSent($video, KNOWN_FILM);
+    knownFilmApproved($video);
+    knownFilmStep("/admin/videos/{$video->id}/unpublish", ['reason' => 'Dangerous advice', 'person_shown' => false]);
+    $at = $video->refresh()->unpublished_at->toIso8601ZuluString();
+    $again = function () use ($video): void {
+        knownFilmSaved($video->refresh());
+        knownFilmStep("/console/videos/{$video->id}/submit", VideoVisits::promises($video->refresh()));
+    };
+    VideoFixtures::onConsole($this->doctor);
+    $again();
+    knownFilmApproved($video);
+    VideoFixtures::onConsole($this->doctor);
+    knownFilmStep("/console/videos/{$video->id}/withdraw", ['reason' => 'Not up to date']);
+    $again();
+
+    $open = knownFilmOpen($video);
+    expect($open['takenOffBefore'])->toBeNull()->and($open['sameFilmTakenOffAt'])->toBe($at);
+});
+
+it('marks the rounds that were about the film that is in the video now', function (): void {
+    $video = VideoFixtures::withoutFilm($this->doctor);
+    knownFilmSent($video, KNOWN_FILM);
+    VideoFixtures::onAdmin('ML');
+    knownFilmStep("/admin/videos/{$video->id}/review", VideoVisits::approval($video, ['decision' => 'sent_back', 'note' => 'No source']));
+    knownFilmChanged($video, OTHER_FILM);
+    knownFilmApproved($video);
+    $rounds = fn (array $props): array => array_map(fn (array $round): array => [$round['decision'], $round['isSameFilm']], $props['rounds']);
+    expect($rounds(knownFilmPage($video)))->toBe([['approved', true], ['sent_back', false]]);
+
+    expect(knownFilmChanged($video, KNOWN_FILM))->toBe('in_review')
+        ->and($rounds(knownFilmOpen($video)))->toBe([['approved', false], ['sent_back', true]])
+        ->and($rounds(knownFilmPage($video)))->toBe([['approved', false], ['sent_back', true]])
+        ->and(knownFilmOpen($video)['sameFilmTakenOffAt'])->toBeNull();
+});
+
+it('keeps a marked video closed: it takes no film, also not the same one, and its page says why', function (): void {
+    $video = knownFilmMarked();
+    VideoFixtures::onConsole($this->doctor);
+    foreach (['another-film' => ['version' => VideoFixtures::version($video)], 'submit' => VideoVisits::promises($video)] as $step => $body) {
+        VideoFixtures::send('POST', "/console/videos/{$video->id}/{$step}", $body)->assertStatus(409)->assertJsonPath('code', 'film_gone');
+    }
+
+    VideoFixtures::onAdmin('ML');
+    $page = knownFilmPage($video);
+    expect($video->refresh()->status)->toBe('unpublished')
+        ->and($page['personShown'])->not->toBeNull()
+        ->and($page['actions']['publishAgain'])->toBeNull()
+        ->and(VideoVisits::open("/admin/videos/review?video={$video->id}", 'admin/videos/review')['open'])->toBeNull();
+    VideoFixtures::send('POST', "/admin/videos/{$video->id}/review", VideoVisits::approval($video))->assertStatus(409);
+    expect($video->refresh()->status)->toBe('unpublished');
+});
