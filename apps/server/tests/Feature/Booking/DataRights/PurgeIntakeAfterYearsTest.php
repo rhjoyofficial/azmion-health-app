@@ -12,6 +12,7 @@ use App\Modules\Booking\Models\IntakeForm;
 use App\Modules\Booking\Models\VoiceNote;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Vault\Models\Observation;
+use App\Modules\Vault\Models\TimelineEntry;
 use App\Modules\Vault\Models\VaultItem;
 use Database\Seeders\Booking\IntakeTemplateSeeder;
 use Illuminate\Database\Events\QueryExecuted;
@@ -100,6 +101,9 @@ it('starts the years again with every new entry in the health record, not with a
     }, false],
     'a value' => [function (): void {
         Observation::factory()->create(['person_id' => $this->person->id, 'created_at' => now()]);
+    }, false],
+    'an entry of the timeline' => [function (): void {
+        TimelineEntry::factory()->create(['person_id' => $this->person->id, 'created_at' => now()]);
     }, false],
     'a sign-in' => [function (): void {
         DB::table('users')->where('id', $this->user->id)->update(['last_login_at' => now()]);
