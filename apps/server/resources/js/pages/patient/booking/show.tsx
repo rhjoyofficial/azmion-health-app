@@ -15,6 +15,7 @@ import { usePageErrors } from '@/kit/auth/code-step';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { ConsentSection } from '@/kit/booking/consent-section';
 import { IntakeSection } from '@/kit/booking/intake-section';
+import { LeaveGuard } from '@/kit/booking/leave-guard';
 import { RefundLine } from '@/kit/booking/refund-line';
 import { SlotPicker } from '@/kit/booking/slot-picker';
 import { VoiceRecorder } from '@/kit/booking/voice-recorder';
@@ -127,177 +128,184 @@ export default function BookingShow(props: BookingShowPage) {
     }, [refusal, lost, done, answers]);
 
     return (
-        <AuthWorkArea
-            surface="patient_web"
-            title={title}
-            activeKey="bookings"
-            actingFor={
-                props.barName === null ? null : (
-                    <ActingForPersonBar name={props.barName} />
-                )
-            }
-        >
-            <Head title={title} />
-            <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-6">
-                <Link
-                    href={props.listUrl}
-                    className="inline-flex min-h-touch items-center gap-2 self-start text-label text-text-link underline-offset-4 hover:underline"
-                >
-                    <Icon icon={ArrowLeft} size="sm" />
-                    {t('booking_mine.show.back')}
-                </Link>
-                <div
-                    ref={news}
-                    tabIndex={-1}
-                    className="flex flex-col gap-4 outline-none empty:hidden"
-                >
-                    {done === null ? null : (
-                        <Alert
-                            tone="success"
-                            announce
-                            title={t(`booking_mine.done.${done}`)}
-                        />
-                    )}
-                    {refusal === undefined ? null : (
-                        <Alert tone="danger" announce title={refusal} />
-                    )}
-                    {lost ? (
-                        <Alert
-                            tone="danger"
-                            announce
-                            title={t('booking_mine.lost.title')}
-                        >
-                            <Button
-                                variant="secondary"
-                                className={wrapButton}
-                                onClick={() => {
-                                    forget();
-                                    router.reload();
-                                }}
-                            >
-                                {t('booking_mine.lost.look')}
-                            </Button>
-                        </Alert>
-                    ) : null}
-                    <LimitLine sending={busy} />
-                </div>
-                {props.doctorCannotCome ? (
-                    <DoctorOut
-                        own={own}
-                        feeTaka={booking.feeTaka}
-                        onCancel={() => setCancelling(true)}
-                    />
-                ) : null}
-                <AccountCard>
-                    <div className="flex flex-wrap items-center gap-2">
-                        <BookingBadge
-                            status={booking.status}
-                            isOver={(own?.bookAgainUrl ?? null) !== null}
-                        />
-                    </div>
-                    <DoctorLine booking={booking} headingLevel={2} />
-                    <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
-                        {booking.startsAt === null ? null : (
-                            <Fact label={t('booking_mine.show.when')}>
-                                <When
-                                    from={booking.startsAt}
-                                    to={booking.endsAt}
-                                />
-                            </Fact>
+        <LeaveGuard>
+            <AuthWorkArea
+                surface="patient_web"
+                title={title}
+                activeKey="bookings"
+                actingFor={
+                    props.barName === null ? null : (
+                        <ActingForPersonBar name={props.barName} />
+                    )
+                }
+            >
+                <Head title={title} />
+                <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-6">
+                    <Link
+                        href={props.listUrl}
+                        className="inline-flex min-h-touch items-center gap-2 self-start text-label text-text-link underline-offset-4 hover:underline"
+                    >
+                        <Icon icon={ArrowLeft} size="sm" />
+                        {t('booking_mine.show.back')}
+                    </Link>
+                    <div
+                        ref={news}
+                        tabIndex={-1}
+                        className="flex flex-col gap-4 outline-none empty:hidden"
+                    >
+                        {done === null ? null : (
+                            <Alert
+                                tone="success"
+                                announce
+                                title={t(`booking_mine.done.${done}`)}
+                            />
                         )}
-                        <Fact label={t('booking_mine.show.mode')}>
-                            <ModeText mode={booking.mode} />
-                        </Fact>
-                        <Fact label={t('booking_mine.show.label')}>
-                            {t(`booking.label.${booking.label}`)}
-                        </Fact>
-                        <Fact label={t('booking_mine.show.fee')}>
-                            <MoneyText taka={booking.feeTaka} />
-                        </Fact>
-                        <Fact label={t('booking_mine.show.number')}>
-                            {booking.number}
-                        </Fact>
-                    </dl>
-                    {own === undefined ? null : <WhoDid own={own} />}
-                </AccountCard>
-                {own?.refund ? (
-                    <AccountCard title={t('booking_mine.refund.title')}>
-                        <RefundLine
-                            refund={own.refund}
+                        {refusal === undefined ? null : (
+                            <Alert tone="danger" announce title={refusal} />
+                        )}
+                        {lost ? (
+                            <Alert
+                                tone="danger"
+                                announce
+                                title={t('booking_mine.lost.title')}
+                            >
+                                <Button
+                                    variant="secondary"
+                                    className={wrapButton}
+                                    onClick={() => {
+                                        forget();
+                                        router.reload();
+                                    }}
+                                >
+                                    {t('booking_mine.lost.look')}
+                                </Button>
+                            </Alert>
+                        ) : null}
+                        <LimitLine sending={busy} />
+                    </div>
+                    {props.doctorCannotCome ? (
+                        <DoctorOut
+                            own={own}
                             feeTaka={booking.feeTaka}
+                            onCancel={() => setCancelling(true)}
                         />
+                    ) : null}
+                    <AccountCard>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <BookingBadge
+                                status={booking.status}
+                                isOver={(own?.bookAgainUrl ?? null) !== null}
+                            />
+                        </div>
+                        <DoctorLine booking={booking} headingLevel={2} />
+                        <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
+                            {booking.startsAt === null ? null : (
+                                <Fact label={t('booking_mine.show.when')}>
+                                    <When
+                                        from={booking.startsAt}
+                                        to={booking.endsAt}
+                                    />
+                                </Fact>
+                            )}
+                            <Fact label={t('booking_mine.show.mode')}>
+                                <ModeText mode={booking.mode} />
+                            </Fact>
+                            <Fact label={t('booking_mine.show.label')}>
+                                {t(`booking.label.${booking.label}`)}
+                            </Fact>
+                            <Fact label={t('booking_mine.show.fee')}>
+                                <MoneyText taka={booking.feeTaka} />
+                            </Fact>
+                            <Fact label={t('booking_mine.show.number')}>
+                                {booking.number}
+                            </Fact>
+                        </dl>
+                        {own === undefined ? null : <WhoDid own={own} />}
                     </AccountCard>
-                ) : null}
-                {own?.formClosed ? (
-                    <Alert tone="info" title={own.formClosed} />
-                ) : null}
-                {own?.intake ? (
-                    <IntakeSection step={own.intake} readers={own.readers} />
-                ) : null}
-                {own?.voice ? <VoiceRecorder step={own.voice} /> : null}
-                {own?.consent ? <ConsentSection step={own.consent} /> : null}
-                {own?.move ? (
-                    <MoveCard
-                        offer={own.move}
-                        version={own.version}
-                        busy={busy}
-                        send={send}
-                    />
-                ) : null}
-                {own?.cancel ? (
-                    <AccountCard title={t('booking_mine.cancel.title')}>
-                        <p className="text-body text-text-primary">
-                            <CancelWords
-                                offer={own.cancel}
+                    {own?.refund ? (
+                        <AccountCard title={t('booking_mine.refund.title')}>
+                            <RefundLine
+                                refund={own.refund}
                                 feeTaka={booking.feeTaka}
                             />
-                        </p>
-                        <Button
-                            variant="secondary"
-                            className={`${wrapButton} self-start`}
-                            disabled={busy}
-                            onClick={() => setCancelling(true)}
-                        >
-                            {t('booking_mine.cancel.open')}
+                        </AccountCard>
+                    ) : null}
+                    {own?.formClosed ? (
+                        <Alert tone="info" title={own.formClosed} />
+                    ) : null}
+                    {own?.intake ? (
+                        <IntakeSection
+                            step={own.intake}
+                            readers={own.readers}
+                        />
+                    ) : null}
+                    {own?.voice ? <VoiceRecorder step={own.voice} /> : null}
+                    {own?.consent ? (
+                        <ConsentSection step={own.consent} />
+                    ) : null}
+                    {own?.move ? (
+                        <MoveCard
+                            offer={own.move}
+                            version={own.version}
+                            busy={busy}
+                            send={send}
+                        />
+                    ) : null}
+                    {own?.cancel ? (
+                        <AccountCard title={t('booking_mine.cancel.title')}>
+                            <p className="text-body text-text-primary">
+                                <CancelWords
+                                    offer={own.cancel}
+                                    feeTaka={booking.feeTaka}
+                                />
+                            </p>
+                            <Button
+                                variant="secondary"
+                                className={`${wrapButton} self-start`}
+                                disabled={busy}
+                                onClick={() => setCancelling(true)}
+                            >
+                                {t('booking_mine.cancel.open')}
+                            </Button>
+                            <Rules rules={own.rules} />
+                        </AccountCard>
+                    ) : null}
+                    {props.earlier.length > 0 ? (
+                        <Earlier times={props.earlier} />
+                    ) : null}
+                    {own?.bookAgainUrl ? (
+                        <Button asChild className={`${wrapButton} self-start`}>
+                            <Link href={own.bookAgainUrl}>
+                                {t('booking_mine.show.book_again')}
+                            </Link>
                         </Button>
-                        <Rules rules={own.rules} />
-                    </AccountCard>
+                    ) : null}
+                </div>
+                {own?.cancel ? (
+                    <CancelDialog
+                        offer={own.cancel}
+                        feeTaka={booking.feeTaka}
+                        open={cancelling}
+                        onOpenChange={setCancelling}
+                        busy={busy}
+                        onConfirm={(refundTo) => {
+                            if (own.cancel) {
+                                send(
+                                    'cancelled',
+                                    own.cancel.url,
+                                    {
+                                        share_bp: own.cancel.shareBp,
+                                        refund_to: refundTo,
+                                        version: own.version,
+                                    },
+                                    () => setCancelling(false),
+                                );
+                            }
+                        }}
+                    />
                 ) : null}
-                {props.earlier.length > 0 ? (
-                    <Earlier times={props.earlier} />
-                ) : null}
-                {own?.bookAgainUrl ? (
-                    <Button asChild className={`${wrapButton} self-start`}>
-                        <Link href={own.bookAgainUrl}>
-                            {t('booking_mine.show.book_again')}
-                        </Link>
-                    </Button>
-                ) : null}
-            </div>
-            {own?.cancel ? (
-                <CancelDialog
-                    offer={own.cancel}
-                    feeTaka={booking.feeTaka}
-                    open={cancelling}
-                    onOpenChange={setCancelling}
-                    busy={busy}
-                    onConfirm={(refundTo) => {
-                        if (own.cancel) {
-                            send(
-                                'cancelled',
-                                own.cancel.url,
-                                {
-                                    share_bp: own.cancel.shareBp,
-                                    refund_to: refundTo,
-                                    version: own.version,
-                                },
-                                () => setCancelling(false),
-                            );
-                        }
-                    }}
-                />
-            ) : null}
-        </AuthWorkArea>
+            </AuthWorkArea>
+        </LeaveGuard>
     );
 }
 

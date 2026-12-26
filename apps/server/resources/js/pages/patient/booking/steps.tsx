@@ -3,9 +3,10 @@
 // can be finished until the consult begins.
 //
 // The document title is one fixed word (types/booking-pages.d.ts): a family shares the phone and its history.
-import { Head, Link } from '@inertiajs/react';
-import { CalendarClock, Siren } from 'lucide-react';
+import { Head, Link, router } from '@inertiajs/react';
+import { CalendarClock, Mic, Siren } from 'lucide-react';
 import { useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import { ActingForPersonBar } from '@/kit/accounts/acting-for-bar';
 import { AccountCard, wrapButton } from '@/kit/accounts/account-page';
 import { LimitLine } from '@/kit/accounts/limit-line';
@@ -16,9 +17,11 @@ import { HelpInWindow } from '@/kit/booking/help-now';
 import { HoldClock, useHeldSeconds } from '@/kit/booking/hold-clock';
 import { IntakeSection } from '@/kit/booking/intake-section';
 import type { IntakeHandle } from '@/kit/booking/intake-section';
+import { LeaveGuard, useLeaveGuard } from '@/kit/booking/leave-guard';
 import { LostLine } from '@/kit/booking/lost-line';
 import { useSend } from '@/kit/booking/use-send';
 import { VoiceRecorder } from '@/kit/booking/voice-recorder';
+import type { VoiceHandle } from '@/kit/booking/voice-recorder';
 import { Badge } from '@/kit/display/badge';
 import { DateText, MoneyText } from '@/kit/display/text';
 import { Alert } from '@/kit/feedback/alert';
@@ -28,6 +31,7 @@ import { OtherErrors } from '@/kit/forms/other-errors';
 import { formatPercent } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
+import { useNextPage } from '@/lib/next-page';
 import type {
     BookingFacts,
     BookingStepsPage,
@@ -38,6 +42,7 @@ import type {
 export default function BookingSteps(props: BookingStepsPage) {
     const { t } = useI18n();
     const form = useRef<IntakeHandle>(null);
+    const voice = useRef<VoiceHandle>(null);
     const consent = useRef<HTMLDivElement>(null);
     const isOver = useHeldSeconds(props.payBy, props.serverNow) === 0;
 
@@ -51,68 +56,74 @@ export default function BookingSteps(props: BookingStepsPage) {
     };
 
     return (
-        <AuthWorkArea
-            surface="patient_web"
-            title={t('booking_steps.title')}
-            activeKey="bookings"
-            actingFor={
-                props.barName === null ? null : (
-                    <ActingForPersonBar name={props.barName} />
-                )
-            }
-            sessionWindow={<HelpInWindow />}
-        >
-            <Head title={t('booking_steps.document_title')} />
-            <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-6">
-                <Held booking={props.booking} isOver={isOver}>
-                    <HoldClock
-                        payBy={props.payBy}
-                        serverNow={props.serverNow}
-                    />
-                    {isOver ? (
-                        <TimeIsOver
-                            timesUrl={props.timesUrl}
-                            saveFirst={saveFirst}
+        <LeaveGuard>
+            <AuthWorkArea
+                surface="patient_web"
+                title={t('booking_steps.title')}
+                activeKey="bookings"
+                actingFor={
+                    props.barName === null ? null : (
+                        <ActingForPersonBar name={props.barName} />
+                    )
+                }
+                sessionWindow={<HelpInWindow />}
+            >
+                <Head title={t('booking_steps.document_title')} />
+                <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-6">
+                    <Held booking={props.booking} isOver={isOver}>
+                        <HoldClock
+                            payBy={props.payBy}
+                            serverNow={props.serverNow}
                         />
-                    ) : null}
-                </Held>
-                <EmergencyLine url={props.emergencyUrl} />
-                {props.formClosed === null ? null : (
-                    <Alert
-                        tone="info"
-                        title={t('booking_steps.form.closed_title')}
-                    >
-                        {props.formClosed}
-                    </Alert>
-                )}
-                {props.intake === null ? null : (
-                    <IntakeSection
-                        ref={form}
-                        step={props.intake}
-                        readers={props.readers}
-                    />
-                )}
-                {props.voice === null ? null : (
-                    <VoiceRecorder step={props.voice} />
-                )}
-                {isOver ? null : (
-                    <>
-                        <ConsentSection ref={consent} step={props.consent} />
-                        <PayCard
-                            {...props}
-                            saveFirst={saveFirst}
-                            toConsent={() => {
-                                consent.current?.scrollIntoView?.({
-                                    block: 'center',
-                                });
-                                consent.current?.focus();
-                            }}
+                        {isOver ? (
+                            <TimeIsOver
+                                timesUrl={props.timesUrl}
+                                saveFirst={saveFirst}
+                            />
+                        ) : null}
+                    </Held>
+                    <EmergencyLine url={props.emergencyUrl} />
+                    {props.formClosed === null ? null : (
+                        <Alert
+                            tone="info"
+                            title={t('booking_steps.form.closed_title')}
+                        >
+                            {props.formClosed}
+                        </Alert>
+                    )}
+                    {props.intake === null ? null : (
+                        <IntakeSection
+                            ref={form}
+                            step={props.intake}
+                            readers={props.readers}
                         />
-                        <LetGo cancel={props.cancel} />
-                    </>
-                )}
-            </div>
-        </AuthWorkArea>
+                    )}
+                    {props.voice === null ? null : (
+                        <VoiceRecorder ref={voice} step={props.voice} />
+                    )}
+                    {isOver ? null : (
+                        <>
+                            <ConsentSection
+                                ref={consent}
+                                step={props.consent}
+                            />
+                            <PayCard
+                                {...props}
+                                saveFirst={saveFirst}
+                                voice={voice}
+                                toConsent={() => {
+                                    consent.current?.scrollIntoView?.({
+                                        block: 'center',
+                                    });
+                                    consent.current?.focus();
+                                }}
+                            />
+                            <LetGo cancel={props.cancel} />
+                        </>
+                    )}
+                </div>
+            </AuthWorkArea>
+        </LeaveGuard>
     );
 }
 
@@ -174,9 +185,30 @@ function TimeIsOver({
     saveFirst: SaveFirst;
 }) {
     const { t } = useI18n();
+    const nextPage = useNextPage();
+    const { unsaved, leaveNow } = useLeaveGuard();
     const [failed, setFailed] = useState(false);
-    const { busy, send } = useSend();
-    const leave = () => send('get', timesUrl, {});
+    const [busy, setBusy] = useState(false);
+    const [lost, setLost] = useState(false);
+    // A recording that is not sent stops it with a question (LeaveGuard).
+    const leave = () =>
+        router.visit(
+            timesUrl,
+            nextPage({
+                onStart: () => {
+                    setBusy(true);
+                    setLost(false);
+                },
+                onNetworkError: () => {
+                    setLost(true);
+
+                    return false;
+                },
+                onFinish: () => setBusy(false),
+            }),
+        );
+    // "Go on without saving it" is the answer for the words, not for a recording.
+    const leaveTheWords = () => (unsaved.recording ? leave() : leaveNow(leave));
 
     return (
         <div className="flex flex-col items-start gap-3">
@@ -190,11 +222,14 @@ function TimeIsOver({
                     title={t('booking_steps.over.not_saved')}
                 />
             ) : null}
+            <LostLine shown={lost} words={t('booking_steps.lost.try_again')} />
             <Button
                 loading={busy}
                 className={wrapButton}
                 onClick={() =>
-                    failed ? leave() : saveFirst(leave, () => setFailed(true))
+                    failed
+                        ? leaveTheWords()
+                        : saveFirst(leave, () => setFailed(true))
                 }
             >
                 {t(
@@ -272,13 +307,31 @@ function PayCard({
     pay,
     consent,
     saveFirst,
+    voice,
     toConsent,
-}: BookingStepsPage & { saveFirst: SaveFirst; toConsent: () => void }) {
+}: Omit<BookingStepsPage, 'voice'> & {
+    saveFirst: SaveFirst;
+    voice: RefObject<VoiceHandle | null>;
+    toConsent: () => void;
+}) {
     const { t } = useI18n();
     const { busy, lost, errors, send } = useSend();
     const [formFailed, setFormFailed] = useState(false);
     const [asksYes, setAsksYes] = useState(false);
+    const { leaveNow } = useLeaveGuard();
+    /** The payment that waits for the answer about a recording that is not sent. */
+    const [waiting, setWaiting] = useState<(() => void) | null>(null);
+    const [sending, setSending] = useState(false);
+    const [voiceFailed, setVoiceFailed] = useState(false);
     const { url } = pay;
+
+    const goWithTheWords = (leave: () => void) => {
+        if (formFailed) {
+            leave();
+        } else {
+            saveFirst(leave, () => setFormFailed(true));
+        }
+    };
 
     const go = (leave: () => void) => {
         if (consent.state === 'due') {
@@ -289,12 +342,36 @@ function PayCard({
         }
 
         setAsksYes(false);
+        setVoiceFailed(false);
 
-        if (formFailed) {
-            leave();
+        if (voice.current?.hasUnsent()) {
+            setWaiting(() => leave);
         } else {
-            saveFirst(leave, () => setFormFailed(true));
+            goWithTheWords(leave);
         }
+    };
+
+    const sendThenPay = () => {
+        if (waiting === null || sending) {
+            return;
+        }
+
+        const close = () => {
+            setSending(false);
+            setWaiting(null);
+        };
+
+        setSending(true);
+        voice.current?.sendFirst(
+            () => {
+                close();
+                goWithTheWords(waiting);
+            },
+            () => {
+                close();
+                setVoiceFailed(true);
+            },
+        );
     };
 
     return (
@@ -320,6 +397,13 @@ function PayCard({
                 >
                     {t('booking_steps.pay.form_not_saved_body')}
                 </Alert>
+            ) : null}
+            {voiceFailed ? (
+                <Alert
+                    tone="danger"
+                    announce
+                    title={t('booking_steps.pay.unsent_failed')}
+                />
             ) : null}
             <LostLine shown={lost} words={t('booking_steps.lost.payment')} />
             <LimitLine sending={busy} />
@@ -361,11 +445,34 @@ function PayCard({
             ) : (
                 <Button
                     className={`${wrapButton} self-start`}
-                    onClick={() => go(() => window.location.assign(url))}
+                    onClick={() =>
+                        go(() => leaveNow(() => window.location.assign(url)))
+                    }
                 >
                     {t('booking_steps.pay.go')}
                 </Button>
             )}
+            <ConfirmDialog
+                open={waiting !== null}
+                onOpenChange={() => setWaiting(null)}
+                icon={Mic}
+                title={t('booking_steps.pay.unsent_title')}
+                description={t('booking_steps.pay.unsent_body')}
+                confirmLabel={t('booking_steps.pay.unsent_send')}
+                other={{
+                    label: t('booking_steps.pay.unsent_without'),
+                    onPress: () => {
+                        setWaiting(null);
+
+                        if (waiting !== null) {
+                            goWithTheWords(waiting);
+                        }
+                    },
+                }}
+                cancelLabel={t('booking_steps.pay.unsent_back')}
+                busy={sending}
+                onConfirm={sendThenPay}
+            />
         </AccountCard>
     );
 }

@@ -4,7 +4,7 @@
 //
 // Typed words are never lost: not by a refusal, a dead line, a second tab (the saved text is shown beside them), nor by the end
 // of the held time (the server still takes them, and `earlier` offers them to the next booking).
-import { useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { useImperativeHandle, useRef, useState } from 'react';
 import type { ReactNode, Ref } from 'react';
 import { AccountCard } from '@/kit/accounts/account-page';
 import { LimitLine } from '@/kit/accounts/limit-line';
@@ -24,6 +24,7 @@ import type {
     IntakeStep,
     OtherReaders,
 } from '@/types/booking-pages';
+import { useUnsaved } from './leave-guard';
 import { LostLine } from './lost-line';
 import { ReadersLine } from './readers-line';
 import { partOf, useSend } from './use-send';
@@ -166,18 +167,7 @@ function IntakeFields({
     const [taken, setTaken] = useState(false);
     const fields = useRef<HTMLFormElement>(null);
 
-    // The browser asks before it closes the page over words that are nowhere else.
-    useEffect(() => {
-        if (!form.touched) {
-            return;
-        }
-
-        const ask = (event: BeforeUnloadEvent) => event.preventDefault();
-
-        window.addEventListener('beforeunload', ask);
-
-        return () => window.removeEventListener('beforeunload', ask);
-    }, [form.touched]);
+    useUnsaved('words', form.touched);
 
     const change = (id: string, text: string) => {
         setSaved(false);

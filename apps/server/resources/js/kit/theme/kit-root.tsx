@@ -11,6 +11,8 @@ import { wordSurfaceOf } from '@/kit/i18n/surfaces';
 import type { WordSurface } from '@/kit/i18n/surfaces';
 import type { Locale } from '@/types/ui-kit';
 import { KitToaster } from '@/kit/feedback/toast';
+// Listens to "Back" before Inertia does, so it has to be here before the app starts.
+import '@/lib/back-button';
 import { forgetHistoryWhenTheSessionIsOver } from '@/lib/forget-history';
 import { BrandThemeProvider } from './brand-theme';
 

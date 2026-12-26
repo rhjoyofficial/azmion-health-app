@@ -1,5 +1,5 @@
 // Where the answer of a send opens. The same page comes back: it keeps its place, so the answer is seen beside the button that
-// asked for it. Another page comes: it opens at its top with the focus on its heading, as every page does that a link opens.
+// asked for it. Another page comes: it opens at its top, as a page does that a link opens, and the focus goes to its heading.
 // `preserveScroll: true` keeps the place for both, and then an emergency page opens with "Call 999" above the screen.
 import { usePage } from '@inertiajs/react';
 import type { VisitOptions } from '@inertiajs/core';

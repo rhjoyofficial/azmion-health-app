@@ -7,7 +7,14 @@
 import { router } from '@inertiajs/react';
 import type { Page } from '@inertiajs/core';
 import { Mic, RotateCcw, Send, Square, Trash2 } from 'lucide-react';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import {
+    useEffect,
+    useEffectEvent,
+    useImperativeHandle,
+    useRef,
+    useState,
+} from 'react';
+import type { Ref } from 'react';
 import { AccountCard } from '@/kit/accounts/account-page';
 import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
@@ -19,6 +26,7 @@ import { VoicePlayer } from '@/kit/media/voice-player';
 import { formatClock } from '@/kit/booking/clock';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { VoiceNote, VoiceStep } from '@/types/booking-pages';
+import { useUnsaved } from './leave-guard';
 import { LostLine } from './lost-line';
 import { partOf, useSend } from './use-send';
 
@@ -50,7 +58,21 @@ type Trouble = 'denied' | 'no_microphone' | 'nothing' | 'too_big' | 'play';
 
 type Taken = { blob: Blob; url: string; seconds: number };
 
-export function VoiceRecorder({ step }: { step: VoiceStep }) {
+export type VoiceHandle = {
+    /** True when a recording was made and not sent. One that is still running stops with the question. */
+    hasUnsent: () => boolean;
+    /** Sends it, then goes on; `failed` when it could not be sent. */
+    sendFirst: (next: () => void, failed: () => void) => void;
+};
+
+export function VoiceRecorder({
+    step,
+    ref,
+}: {
+    step: VoiceStep;
+    /** For a page with a button that leaves it ("Pay"). */
+    ref?: Ref<VoiceHandle>;
+}) {
     const { t } = useI18n();
 
     return (
@@ -62,13 +84,21 @@ export function VoiceRecorder({ step }: { step: VoiceStep }) {
                 <StoredNote note={step.note} removeUrl={step.removeUrl} />
             )}
             {step.uploadUrl === null ? null : (
-                <Recorder step={step} uploadUrl={step.uploadUrl} />
+                <Recorder step={step} uploadUrl={step.uploadUrl} handle={ref} />
             )}
         </AccountCard>
     );
 }
 
-function Recorder({ step, uploadUrl }: { step: VoiceStep; uploadUrl: string }) {
+function Recorder({
+    step,
+    uploadUrl,
+    handle,
+}: {
+    step: VoiceStep;
+    uploadUrl: string;
+    handle?: Ref<VoiceHandle>;
+}) {
     const { t, digits } = useI18n();
     const [type] = useState(recordingType);
     const [phase, setPhase] = useState<'idle' | 'asking' | 'recording'>('idle');
@@ -100,20 +130,13 @@ function Recorder({ step, uploadUrl }: { step: VoiceStep; uploadUrl: string }) {
         [takenUrl],
     );
 
-    // The browser asks before it closes the page over a recording that is nowhere else.
+    /** What "Pay" waits for. */
+    const afterwards = useRef<{ next: () => void; failed: () => void } | null>(
+        null,
+    );
     const unsent = taken !== null || phase === 'recording';
 
-    useEffect(() => {
-        if (!unsent) {
-            return;
-        }
-
-        const ask = (event: BeforeUnloadEvent) => event.preventDefault();
-
-        window.addEventListener('beforeunload', ask);
-
-        return () => window.removeEventListener('beforeunload', ask);
-    }, [unsent]);
+    useUnsaved('recording', unsent);
 
     const stop = () => {
         if (recorder.current?.state === 'recording') {
@@ -226,6 +249,8 @@ function Recorder({ step, uploadUrl }: { step: VoiceStep; uploadUrl: string }) {
 
     const upload = () => {
         if (taken === null) {
+            afterwards.current?.failed();
+
             return;
         }
 
@@ -233,6 +258,7 @@ function Recorder({ step, uploadUrl }: { step: VoiceStep; uploadUrl: string }) {
 
         if (taken.blob.size > step.maxMb * MB) {
             setTrouble('too_big');
+            afterwards.current?.failed();
 
             return;
         }
@@ -245,9 +271,33 @@ function Recorder({ step, uploadUrl }: { step: VoiceStep; uploadUrl: string }) {
                     type: taken.blob.type,
                 }),
             },
-            { onDone: () => setTaken(null) },
+            {
+                onDone: () => {
+                    setTaken(null);
+                    afterwards.current?.next();
+                },
+                onRefused: () => afterwards.current?.failed(),
+            },
         );
     };
+
+    useImperativeHandle(handle, () => ({
+        hasUnsent: () => {
+            stop();
+
+            return unsent;
+        },
+        // Is it on its way already? Then nothing is sent twice, and that one goes on from here.
+        sendFirst: (next, failed) => {
+            const once = (then: () => void) => () => {
+                afterwards.current = null;
+                then();
+            };
+
+            afterwards.current = { next: once(next), failed: once(failed) };
+            upload();
+        },
+    }));
 
     if (type === null) {
         return (
