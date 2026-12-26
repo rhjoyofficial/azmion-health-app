@@ -453,6 +453,37 @@ describe('after Confirm', () => {
         });
     });
 
+    it.each([
+        [
+            'more pages than the setting allows now',
+            { errors: { page_count: ['1 to 2 pages.'] } },
+            422,
+            '1 to 2 pages.',
+        ],
+        [
+            'a used-up limit',
+            {
+                code: 'too_many_attempts',
+                title: 'Too many tries. Try again in 57 minutes.',
+            },
+            429,
+            'Too many tries. Try again in 57 minutes.',
+        ],
+    ])(
+        'does not ask for one more press when pressing cannot help: %s',
+        async (_what, body, status, words) => {
+            renderKit(<VaultAdd {...props} />);
+            await pick('Choose photos or a PDF', photo('a.jpg'));
+            await fill();
+            fetchMock.mockImplementation(() => json(body, status));
+            await press('Confirm and upload');
+
+            const alert = await screen.findByRole('alert');
+            expect(alert).toHaveTextContent(words);
+            expect(alert).not.toHaveTextContent('again. Pages that');
+        },
+    );
+
     it('shows the page that was refused, and sends only its new picture', async () => {
         const refusal = {
             code: 'image_too_small',
