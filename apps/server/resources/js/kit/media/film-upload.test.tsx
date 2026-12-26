@@ -152,6 +152,39 @@ describe('FilmUpload', () => {
         expect(screen.queryByRole('alert')).toBeNull();
     });
 
+    it.each(['not_a_film', 'kind_not_taken'])(
+        'says of nothing that it is here when the server has looked at the file and refused it: %s',
+        async (code) => {
+            server.next('PUT 1', code);
+            const { choose, container } = show();
+            choose(filmFile('a', 2500));
+            expect(await screen.findByRole('alert')).toHaveTextContent(
+                w('en', `videos_common.problem.${code}`),
+            );
+            expect(container).not.toHaveTextContent(/is here already/);
+
+            // The next film is another one, not "the same again".
+            await userEvent.click(
+                screen.getByRole('button', {
+                    name: w('en', 'forms.file.choose_another'),
+                }),
+            );
+            expect(container).toHaveTextContent(
+                w('en', 'videos_common.upload.choose'),
+            );
+            expect(container).not.toHaveTextContent(
+                w('en', 'videos_common.upload.choose_same'),
+            );
+        },
+    );
+
+    it('says that a part is here only when a piece has arrived', () => {
+        const empty = film('uploading');
+        empty.uploaded = { ...begun.uploaded!, bytes: 0 };
+        const { container } = show({ film: empty });
+        expect(container).not.toHaveTextContent(/is here already/);
+    });
+
     it('refuses a film that is too large before anything is sent', async () => {
         const { choose } = show({ limits: { ...limits, maxMb: 1 } });
         const file = filmFile('a', 100);
