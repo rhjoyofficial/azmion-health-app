@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Modules\Accounts\Support\InviteLimit;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -134,6 +135,7 @@ it('says a used-up limit in the language of the reader, for every limiter of the
         // The one of the hour says 60 minutes.
         expect([$limiter, $answer->getStatusCode(), $answer->json('title')])
             ->toBe([$limiter, 429, earlyWords($locale, $limiter === 'ai_helper' ? 60 : 1)]);
+        $answer->assertHeader('Retry-After')->assertHeader('X-RateLimit-Limit', '1');
     }
 })->with('early readers');
 
@@ -195,6 +197,18 @@ it('says a limit that has no name in the same words and the same shape', functio
             ->assertJsonPath('title', earlyWords($locale));
     }
 })->with(['cookie en' => ['en', 'en'], 'cookie bn' => ['bn', 'bn'], 'nothing chosen' => [null, 'bn']]);
+
+it('leaves a refusal that brings its own answer as it is', function (array $headers): void {
+    $own = fn (): Response => response('<h1>Call 999</h1>', 429, ['X-Own' => 'yes']);
+    Route::middleware('web')->post('/app/_early-own', fn () => throw new HttpResponseException($own()));
+    RateLimiter::for('early_own', fn (Request $request): Limit => Limit::perMinute(1)->by((string) $request->ip())->response($own));
+    Route::middleware(['web', 'throttle:early_own'])->post('/app/_early-own-limit', fn () => 'ok');
+
+    $this->post('/app/_early-own', [], $headers)->assertStatus(429)->assertHeader('X-Own', 'yes')->assertSee('Call 999');
+    $this->post('/app/_early-own-limit', [], $headers)->assertOk();
+    $this->post('/app/_early-own-limit', [], $headers)->assertStatus(429)->assertHeader('X-Own', 'yes')->assertSee('Call 999');
+    $this->post('/app/_early/upload', [], $headers)->assertOk()->assertHeader('X-RateLimit-Limit');
+})->with(['Inertia' => [['X-Inertia' => 'true']], 'JSON' => [['Accept' => 'application/json']], 'a form' => [[]]]);
 
 it('refuses another number than the one of the sign-in in the language of the reader', function (string $surface, ?string $cookie, ?string $chosen, string $locale): void {
     earlyReader($cookie, $chosen);
