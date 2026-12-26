@@ -157,3 +157,29 @@ describe('record history action words', () => {
         error.mockRestore();
     });
 });
+
+// WP-23: the fields of a video have words too; a field without words shows its name.
+describe('record history field words', () => {
+    it.each([
+        ['en', 'Somebody speaks in it'],
+        ['bn', 'কেউ কথা বলেন'],
+    ] as const)('names the field in words, %s', (locale, words) => {
+        const changes = ['has_speech', 'added'].map((field) => ({
+            field,
+            kind: 'clear' as const,
+            before: null,
+            after: true,
+        }));
+        renderKit(
+            <RecordHistory
+                {...props([{ ...entry, action: 'video.created', changes }])}
+                subject={{ type: 'video', label: 'Sample video' }}
+            />,
+            { locale },
+        );
+
+        expect(screen.getByText(words)).toBeInTheDocument();
+        expect(screen.queryByText('has_speech')).toBeNull();
+        expect(screen.getByText('added')).toBeInTheDocument();
+    });
+});

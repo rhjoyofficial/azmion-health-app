@@ -244,7 +244,7 @@ export function myVideoMarked(
             anotherFilm: null,
             cover: null,
             captions: null,
-            website: `/console/videos/${VIDEO}/public-allowed`,
+            website: null,
             takeBack: null,
             withdraw: null,
             remove: null,
@@ -354,6 +354,7 @@ export function libraryVideo(
         views: 88,
         takenOff: null,
         personShown: null,
+        sameFilm: [],
         rounds: null,
         actions: {
             back: '/admin/videos',
@@ -500,6 +501,7 @@ export function libraryVideoMarked(
         personShown: {
             reason: 'A person in the background can be recognised.',
             at: '2027-01-14T10:30:00Z',
+            stillLive: [],
         },
         rounds: [],
         actions: { ...noActions, history: `/admin/videos/${VIDEO}/history` },
@@ -550,6 +552,7 @@ export function videoToReview(
             at: '2027-01-10T09:00:00Z',
         },
         isKnownFilm: false,
+        isClosedFilm: false,
         rounds: [
             {
                 decision: 'approved',

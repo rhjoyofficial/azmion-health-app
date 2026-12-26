@@ -107,6 +107,32 @@ it('shows before the decision what speaks against it', () => {
     ).toBeInTheDocument();
 });
 
+it('says that a film is closed, and offers only to send it back', () => {
+    renderKit(
+        <ReviewVideos
+            {...videoReview({
+                open: videoToReview({ isKnownFilm: true, isClosedFilm: true }),
+            })}
+        />,
+    );
+
+    expect(
+        screen.getByText(word('admin_videos.review.closed')),
+    ).toBeInTheDocument();
+    // One reason, the one that counts.
+    expect(screen.queryByText(word('admin_videos.review.known'))).toBeNull();
+    expect(
+        screen.queryByRole('button', {
+            name: word('admin_videos.review.approve'),
+        }),
+    ).toBeNull();
+    expect(
+        screen.getByRole('button', {
+            name: word('admin_videos.review.send_back'),
+        }),
+    ).toBeEnabled();
+});
+
 describe('approving', () => {
     it('needs every tick, says so and goes to the first that is missing', async () => {
         renderKit(<ReviewVideos {...videoReview()} />);

@@ -564,6 +564,76 @@ it('marks a video that is off already, with a reason, the version and one more q
     ]);
 });
 
+describe('the very same film under another title', () => {
+    it('names what happened to it, and leads there; a title that is the doctor’s own is not said', () => {
+        renderKit(
+            <ShowVideo
+                {...libraryVideo({
+                    sameFilm: [
+                        {
+                            what: 'taken_off',
+                            title: 'Sample: old advice',
+                            href: '/admin/videos/a',
+                        },
+                        {
+                            what: 'sent_back',
+                            title: null,
+                            href: '/admin/videos/b',
+                        },
+                    ],
+                })}
+            />,
+        );
+
+        expect(
+            screen.getByText(word('admin_videos.same_film')),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText(word('admin_videos.same_film.taken_off')),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText(word('admin_videos.same_film.sent_back')),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByRole('link', { name: 'Sample: old advice' }),
+        ).toHaveAttribute('href', '/admin/videos/a');
+        expect(
+            screen.getByRole('link', {
+                name: word('admin_videos.same_film.no_title'),
+            }),
+        ).toHaveAttribute('href', '/admin/videos/b');
+    });
+
+    it('is listed after the mark while it can still be seen', async () => {
+        const marked = libraryVideoMarked();
+        const { container, rerender } = renderKit(<ShowVideo {...marked} />);
+        expect(screen.queryByText(word('admin_videos.still_live'))).toBeNull();
+
+        rerender(
+            <ShowVideo
+                {...marked}
+                personShown={{
+                    ...marked.personShown!,
+                    stillLive: [
+                        {
+                            title: 'Sample: the same again',
+                            href: '/admin/videos/c',
+                        },
+                    ],
+                }}
+            />,
+        );
+
+        expect(
+            screen.getByText(word('admin_videos.still_live')),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByRole('link', { name: 'Sample: the same again' }),
+        ).toHaveAttribute('href', '/admin/videos/c');
+        await expectNoAxeViolations(container);
+    });
+});
+
 describe('who reads what', () => {
     it('whoever does not decide reads that the reason is not for them', () => {
         renderKit(<ShowVideo {...libraryVideoForEditor()} />);

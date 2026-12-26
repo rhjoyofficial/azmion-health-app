@@ -208,7 +208,23 @@ describe('the states', function (): void {
         wp23Move($video, 'failed');
         schemaRefuses(fn () => wp23Set($video, ['status' => 'processing']), 'health_videos_fail_code_check');
         schemaAccepts(fn () => wp23Move($video, 'processing'));
+        schemaAccepts(fn () => wp23Move(wp23At('processing'), 'failed', ['fail_code' => 'film_closed']));
+        schemaAccepts(fn () => wp23Run(wp23At('processing'), 'failed', ['fail_code' => 'film_closed']));
     });
+
+    it('is not published with a film that shows a person who may not be shown, under no title and from no state', function (string $from, string $publisher): void {
+        $marked = wp23At('unpublished');
+        $video = wp23At($from, $publisher);
+        // Two files, one film: the same SHA-256.
+        DB::statement('UPDATE files SET sha256 = (SELECT f.sha256 FROM files f WHERE f.id = ?::uuid) WHERE id = ?::uuid', [$marked->source_file_id, $video->source_file_id]);
+        if ($from === 'processing') {
+            HealthVideoFactory::readyRenditions($video);
+        }
+        expect(wp23Refusal(fn () => wp23Move($video, 'published')))->toBeNull();
+        wp23Set($marked, ['person_shown_at' => wp23Time()]);
+
+        schemaRefuses(fn () => wp23Move($video, 'published'), "health video {$video->id}: its film shows a person who may not be shown, it is never published again");
+    })->with([['ready', 'doctor'], ['in_review', 'doctor'], ['processing', 'company'], ['unpublished', 'company']]);
 });
 
 describe('the film', function (): void {
@@ -882,7 +898,7 @@ describe('the way there and back, with rows in the tables', function (): void {
         }
         expect(wp23World())->toBe($before)
             ->and(implode("\n", $before['columns']))->toContain('health_videos.source_file_id NO')->not->toContain('has_speech')
-            ->and(implode("\n", $before['functions']))->not->toContain('health_video_waits_for_person')->not->toContain('health_video_film_was_sent');
+            ->and(implode("\n", $before['functions']))->not->toContain('health_video_waits_for_person')->not->toContain('health_video_film_was_sent')->not->toContain('health_video_film_is_closed');
     });
 
     it('takes the rows of the old table over: a sample has no speech, every other video has', function (): void {
