@@ -186,6 +186,22 @@ describe('a video a doctor has not sent', () => {
         ).toBeInTheDocument();
     });
 
+    it('says that the film is on its way while the doctor sends it', () => {
+        renderKit(
+            <ShowVideo
+                {...libraryVideoNotSent({
+                    state: 'draft',
+                    film: film('uploading'),
+                    failedBecauseForStaff: null,
+                })}
+            />,
+        );
+
+        expect(
+            screen.getByText(word('videos_common.form.film_uploading')),
+        ).toBeInTheDocument();
+    });
+
     it('never asks the staff to watch and send it', () => {
         renderKit(
             <ShowVideo

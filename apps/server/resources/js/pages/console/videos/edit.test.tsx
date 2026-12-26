@@ -224,6 +224,14 @@ describe('the film', () => {
         ).toBeInTheDocument();
     });
 
+    it('says nothing of a film that is not there beside the field, which may be sending one', () => {
+        renderKit(<EditVideo {...pages.draft} film={film('none')} />);
+
+        expect(
+            screen.queryByText(word('videos_common.form.film_none')),
+        ).toBeNull();
+    });
+
     it('says why it failed', () => {
         renderKit(<EditVideo {...pages.failed} />);
 
