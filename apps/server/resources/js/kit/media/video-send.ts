@@ -110,6 +110,15 @@ export function useVideoSend() {
             setErrors(found);
             onRefused?.(found);
         };
+        /** Nobody knows whether it went through. The error page of the server would take the place of what was typed. */
+        const failed = ({ status }: HttpExceptionResponse) => {
+            if (status < 500) {
+                return undefined;
+            }
+            refuse({ form: t('videos_common.form.server_failed') });
+
+            return false;
+        };
         const finish = () => {
             isRunning.current = false;
             setBusy(null);
@@ -167,7 +176,7 @@ export function useVideoSend() {
 
                             return false;
                         case null:
-                            return undefined;
+                            return failed(response);
                     }
                 },
                 onFinish: () => {
@@ -185,6 +194,7 @@ export function useVideoSend() {
 
                                     return false;
                                 },
+                                onHttpException: failed,
                                 onFinish: finish,
                             }),
                         );
