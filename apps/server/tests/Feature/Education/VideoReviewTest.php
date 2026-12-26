@@ -201,7 +201,7 @@ it('opens nothing for an id of nothing, a company video, a video that was not se
     VideoVisits::visit('/admin/videos/review')->assertForbidden();
 });
 
-it('tells the reviewer who took the video off before and why, and that the film is known', function (): void {
+it('tells the reviewer who took the video off before and why, and warns of no other video when there is none', function (): void {
     $staff = AccessFixtures::staff(['ADM'], 'Sample Admin');
     $video = VideoFixtures::video($this->doctor, 'published');
     VideoFixtures::promise($video);
@@ -215,7 +215,7 @@ it('tells the reviewer who took the video off before and why, and that the film 
     AccessFixtures::signIn($this->lead, stepUp: false);
     $props = VideoVisits::open("/admin/videos/review?video={$video->id}", 'admin/videos/review');
     expect($props['open']['takenOffBefore']['by'])->toBe('Sample Admin')->and($props['open']['takenOffBefore']['reason'])->toBe('The number was wrong.')
-        ->and($props['open']['isKnownFilm'])->toBeTrue()
+        ->and($props['open']['isKnownFilm'])->toBeFalse()
         ->and(array_column($props['queue']['data'], 'isAgain', 'title')[$video->title])->toBeTrue()
         ->and(array_column($props['queue']['data'], 'isAgain', 'title')[$this->video->title])->toBeFalse();
 });
