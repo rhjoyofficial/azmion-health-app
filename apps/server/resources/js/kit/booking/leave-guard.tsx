@@ -1,6 +1,6 @@
 // Words that are typed and not saved, and a recording that is not sent, live in this page only. So the page asks before it is left:
 // for a menu link and a button, for "Back" and "Forward" of the browser, and (the browser's own question) for closing the window.
-// "Stay" is the default.
+// "Stay" is the default. It asks as well when the answer to a write would put another page in place of this one (use-send.ts).
 //
 // Never held up: the emergency page and 999, signing out, and the end of a session.
 import { router } from '@inertiajs/react';
@@ -19,17 +19,23 @@ import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { useI18n } from '@/kit/i18n/i18n';
 import { holdBackButton } from '@/lib/back-button';
 
-type Unsaved = { words: boolean; recording: boolean };
+export type Unsaved = { words: boolean; recording: boolean };
 
 const Guard = createContext<{
     unsaved: Unsaved;
     note: (what: keyof Unsaved, is: boolean) => void;
     /** Leaves without the question: the person has just answered it in other words. */
     leaveNow: (go: () => void) => void;
+    /** What is unsaved at this moment, also inside a callback that was made earlier. */
+    unsavedNow: () => Unsaved;
+    /** Asks before it goes. */
+    askToLeave: (go: () => void) => void;
 }>({
     unsaved: { words: false, recording: false },
     note: () => {},
     leaveNow: (go) => go(),
+    unsavedNow: () => ({ words: false, recording: false }),
+    askToLeave: (go) => go(),
 });
 
 export const useLeaveGuard = () => useContext(Guard);
@@ -101,22 +107,27 @@ export function LeaveGuard({ children }: { children: ReactNode }) {
     /** Where the person wants to go; null = nobody asked. */
     const [wish, setWish] = useState<{ go: () => void } | null>(null);
     const isFree = useRef(false);
+    const latest = useRef(unsaved);
     const isUnsaved = unsaved.words || unsaved.recording;
 
     // The same functions for as long as the page lives: useUnsaved() would start again with every new one.
-    const note = useCallback(
-        (what: keyof Unsaved, is: boolean) =>
-            setUnsaved((now) => ({ ...now, [what]: is })),
-        [],
-    );
+    const note = useCallback((what: keyof Unsaved, is: boolean) => {
+        latest.current = { ...latest.current, [what]: is };
+        setUnsaved(latest.current);
+    }, []);
+    const unsavedNow = useCallback(() => latest.current, []);
     const leaveNow = useCallback((go: () => void) => {
         isFree.current = true;
         go();
         isFree.current = false;
     }, []);
+    const askToLeave = useCallback(
+        (go: () => void) => setWish({ go: () => leaveNow(go) }),
+        [leaveNow],
+    );
     const guard = useMemo(
-        () => ({ unsaved, note, leaveNow }),
-        [unsaved, note, leaveNow],
+        () => ({ unsaved, note, leaveNow, unsavedNow, askToLeave }),
+        [unsaved, note, leaveNow, unsavedNow, askToLeave],
     );
 
     useEffect(() => {

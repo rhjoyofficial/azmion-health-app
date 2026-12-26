@@ -67,9 +67,12 @@ export type VoiceHandle = {
 
 export function VoiceRecorder({
     step,
+    saveWords,
     ref,
 }: {
     step: VoiceStep;
+    /** Saves the typed words of the page, when they can be saved, and goes on either way. */
+    saveWords?: (then: () => void) => void;
     /** For a page with a button that leaves it ("Pay"). */
     ref?: Ref<VoiceHandle>;
 }) {
@@ -88,7 +91,12 @@ export function VoiceRecorder({
                 <StoredNote note={step.note} removeUrl={step.removeUrl} />
             )}
             {step.uploadUrl === null ? null : (
-                <Recorder step={step} uploadUrl={step.uploadUrl} handle={ref} />
+                <Recorder
+                    step={step}
+                    uploadUrl={step.uploadUrl}
+                    saveWords={saveWords}
+                    handle={ref}
+                />
             )}
         </AccountCard>
     );
@@ -97,10 +105,12 @@ export function VoiceRecorder({
 function Recorder({
     step,
     uploadUrl,
+    saveWords = (then) => then(),
     handle,
 }: {
     step: VoiceStep;
     uploadUrl: string;
+    saveWords?: (then: () => void) => void;
     handle?: Ref<VoiceHandle>;
 }) {
     const { t, digits } = useI18n();
@@ -111,7 +121,10 @@ function Recorder({
     const [trouble, setTrouble] = useState<Trouble | null>(null);
     const recorder = useRef<MediaRecorder | null>(null);
     const gone = useRef(false);
-    const { busy, lost, errors, clear, send } = useSend();
+    const { busy: isSending, lost, errors, clear, send } = useSend();
+    /** The words go first. */
+    const [isWaiting, setIsWaiting] = useState(false);
+    const busy = isSending || isWaiting;
 
     // Leaving the page switches the microphone off.
     useEffect(() => {
@@ -267,15 +280,23 @@ function Recorder({
             return;
         }
 
+        // The answer may be another page, when the held time is over: then the words are safe already.
+        setIsWaiting(true);
+        saveWords(() => {
+            setIsWaiting(false);
+            transmit(taken);
+        });
+    };
+
+    const transmit = ({ blob }: Taken) =>
         send(
             'post',
             uploadUrl,
             {
-                recording: new File([taken.blob], 'recording', {
-                    type: taken.blob.type,
-                }),
+                recording: new File([blob], 'recording', { type: blob.type }),
             },
             {
+                saves: 'recording',
                 onDone: () => {
                     setTaken(null);
                     afterwards.current?.next();
@@ -283,7 +304,6 @@ function Recorder({
                 onRefused: () => afterwards.current?.failed(),
             },
         );
-    };
 
     useImperativeHandle(handle, () => ({
         hasUnsent: () => {

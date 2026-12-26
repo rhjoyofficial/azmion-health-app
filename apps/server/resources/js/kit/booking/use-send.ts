@@ -1,13 +1,31 @@
 // One write of a part of a booking page. Nothing a person typed or said is ever lost by it: the page keeps its state whatever
 // comes back, and a line that died or a server that failed is said in words beside the button. The errors stay with the
 // part that sent: two parts of one page may both be refused under `form`.
-import type { Errors, Method, Page, RequestPayload } from '@inertiajs/core';
-import { router } from '@inertiajs/react';
+//
+// The held time may be over on the server before the page knows it. Then the answer is the page of a booking that ran out, and what
+// is typed or said here and is nowhere else would be gone with this one: it waits for the question of the LeaveGuard.
+import type {
+    Errors,
+    HttpResponse,
+    Method,
+    Page,
+    RequestPayload,
+} from '@inertiajs/core';
+import { http, router, usePage } from '@inertiajs/react';
 import { useRef, useState } from 'react';
+import { SIGN_IN_PAGES } from '@/lib/forget-history';
 import { keepPage } from '@/lib/keeps-page';
 import { useNextPage } from '@/lib/next-page';
+import { useLeaveGuard } from './leave-guard';
+import type { Unsaved } from './leave-guard';
 
 export type SendOptions = {
+    /** What is safe once this has arrived. */
+    saves?: keyof Unsaved;
+    /** Another write follows at once: when a page waits for a question, that one brings it. */
+    goesOn?: boolean;
+    /** The person has decided to leave (pay, let the time go): whatever page comes is shown. */
+    leaves?: boolean;
     onDone?: (page: Page) => void;
     onRefused?: () => void;
 };
@@ -29,8 +47,24 @@ export type Send = {
     ) => void;
 };
 
+/** The page of Inertia in an answer, as the server wrote it. */
+function pageIn({ data }: HttpResponse): Page | null {
+    try {
+        const page = JSON.parse(String(data)) as Partial<Page>;
+
+        return page.component === undefined ? null : (page as Page);
+    } catch {
+        return null;
+    }
+}
+
+const isRefusal = ({ props }: Page) =>
+    Object.keys(props.errors ?? {}).length > 0;
+
 export function useSend(): Send {
     const nextPage = useNextPage();
+    const { component } = usePage();
+    const { unsavedNow, askToLeave } = useLeaveGuard();
     const [busy, setBusy] = useState(false);
     const [lost, setLost] = useState<Lost | null>(null);
     const [errors, setErrors] = useState<Record<string, string>>({});
@@ -47,7 +81,12 @@ export function useSend(): Send {
         lost,
         errors,
         clear,
-        send: (method, url, data, { onDone, onRefused } = {}) => {
+        send: (
+            method,
+            url,
+            data,
+            { saves, goesOn = false, leaves = false, onDone, onRefused } = {},
+        ) => {
             if (underWay.current) {
                 return;
             }
@@ -56,10 +95,76 @@ export function useSend(): Send {
             setBusy(true);
             clear();
 
+            let stop = () => {};
             const done = () => {
                 underWay.current = false;
                 setBusy(false);
             };
+            const failed = (how: Lost) => {
+                setLost(how);
+                onRefused?.();
+            };
+            const succeeded = (page: Page) => {
+                // Before the next write of the same press.
+                done();
+                onDone?.(page);
+            };
+            const refused = (found: Errors) => {
+                setErrors(
+                    Object.fromEntries(
+                        Object.entries(found).map(([field, words]) => [
+                            field,
+                            String(words),
+                        ]),
+                    ),
+                );
+                onRefused?.();
+            };
+            /** The page of this answer, when it would take away something that is nowhere else. */
+            const takingAway = (response: HttpResponse): Page | null => {
+                const { words, recording } = unsavedNow();
+                const page =
+                    !leaves && (words || recording) ? pageIn(response) : null;
+
+                // The end of a session is never held up.
+                if (
+                    page === null ||
+                    page.component === component ||
+                    SIGN_IN_PAGES.includes(page.component)
+                ) {
+                    return null;
+                }
+
+                const isSafe = (what: keyof Unsaved) =>
+                    saves === what && !isRefusal(page);
+
+                return (words && !isSafe('words')) ||
+                    (recording && !isSafe('recording'))
+                    ? page
+                    : null;
+            };
+            // Read before Inertia shows it: a visit that is stopped now changes nothing on the page. The server has done its part.
+            const unwatch = http.onResponse((response) => {
+                const page = takingAway(response);
+
+                if (page !== null) {
+                    stop();
+
+                    if (isRefusal(page)) {
+                        refused(page.props.errors as Errors);
+                    } else {
+                        succeeded(page);
+                    }
+
+                    if (!goesOn) {
+                        askToLeave(() =>
+                            router.visit(window.location.pathname),
+                        );
+                    }
+                }
+
+                return response;
+            });
 
             router.visit(
                 url,
@@ -69,39 +174,25 @@ export function useSend(): Send {
                             method,
                             data,
                             preserveState: true,
-                            onSuccess: (page: Page) => {
-                                // Before the next write of the same press.
-                                done();
-                                onDone?.(page);
+                            onCancelToken: (token) => {
+                                stop = () => token.cancel();
                             },
-                            onError: (found: Errors) => {
-                                setErrors(
-                                    Object.fromEntries(
-                                        Object.entries(found).map(
-                                            ([field, words]) => [
-                                                field,
-                                                String(words),
-                                            ],
-                                        ),
-                                    ),
-                                );
-                                onRefused?.();
-                            },
+                            onSuccess: succeeded,
+                            onError: refused,
                             onHttpException: () => {
                                 onRefused?.();
                             },
                             onNetworkError: () => {
-                                setLost('line');
-                                onRefused?.();
+                                failed('line');
 
                                 return false;
                             },
-                            onFinish: done,
+                            onFinish: () => {
+                                unwatch();
+                                done();
+                            },
                         },
-                        () => {
-                            setLost('server');
-                            onRefused?.();
-                        },
+                        () => failed('server'),
                     ),
                 ),
             );

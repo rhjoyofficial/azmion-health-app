@@ -35,9 +35,18 @@ const LONGEST = 2000;
 const LONGEST_LINE = 200;
 
 export type IntakeHandle = {
-    /** Saves what is typed and not saved yet, then goes on; `failed` when it could not. */
-    saveFirst: (next: () => void, failed: () => void) => void;
+    /**
+     * Saves what is typed and not saved yet, then goes on; `failed` when it could not. `isQuiet`: the person pressed something else, so
+     * a form that is not complete is neither marked nor shown.
+     */
+    saveFirst: (
+        next: () => void,
+        failed: () => void,
+        options?: { isQuiet?: boolean },
+    ) => void;
 };
+
+type Waiting = { next: () => void; failed: () => void };
 
 type Answers = Record<string, string>;
 
@@ -171,6 +180,8 @@ function IntakeFields({
     const [saved, setSaved] = useState(false);
     const [taken, setTaken] = useState(false);
     const fields = useRef<HTMLFormElement>(null);
+    /** "Pay" was pressed while the words were on their way. */
+    const waits = useRef<Waiting | null>(null);
 
     useUnsaved('words', form.touched);
 
@@ -224,8 +235,15 @@ function IntakeFields({
         version = form.version,
         next?: () => void,
         failed?: () => void,
+        isQuiet = false,
     ) => {
         const wrong = check();
+
+        if (isQuiet && Object.keys(wrong).length > 0) {
+            failed?.();
+
+            return;
+        }
 
         clear();
         setSaved(false);
@@ -239,12 +257,21 @@ function IntakeFields({
         }
 
         const sent = form.typed;
+        /** For whoever asked for this save, or for whoever came while it was on its way. */
+        const goOn = (how: keyof Waiting) => {
+            const then = { next, failed }[how] ?? waits.current?.[how];
+
+            waits.current = null;
+            then?.();
+        };
 
         send(
             'put',
             saveUrl,
             { answers: kept(sent), version },
             {
+                saves: 'words',
+                goesOn: next !== undefined,
                 onDone: (page) => {
                     const now = partOf<IntakeStep>(page, 'intake');
 
@@ -260,20 +287,25 @@ function IntakeFields({
 
                     setTaken(false);
                     setSaved(true);
-                    next?.();
+                    goOn('next');
                 },
                 onRefused: () => {
-                    toFirstError();
-                    failed?.();
+                    if (!isQuiet) {
+                        toFirstError();
+                    }
+
+                    goOn('failed');
                 },
             },
         );
     };
 
     useImperativeHandle(handle, () => ({
-        saveFirst: (next, failed) => {
-            if (form.touched) {
-                save(form.version, next, failed);
+        saveFirst: (next, failed, { isQuiet } = {}) => {
+            if (busy) {
+                waits.current = { next, failed };
+            } else if (form.touched) {
+                save(form.version, next, failed, isQuiet);
             } else {
                 next();
             }

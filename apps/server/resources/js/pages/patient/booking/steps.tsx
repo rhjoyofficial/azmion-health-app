@@ -57,6 +57,15 @@ export default function BookingSteps(props: BookingStepsPage) {
         }
     };
 
+    /** Before a recording goes. A form that is not complete stays as it is, and the recording goes all the same. */
+    const saveWords = (then: () => void) => {
+        if (form.current === null) {
+            then();
+        } else {
+            form.current.saveFirst(then, then, { isQuiet: true });
+        }
+    };
+
     return (
         <LeaveGuard>
             <AuthWorkArea
@@ -101,7 +110,11 @@ export default function BookingSteps(props: BookingStepsPage) {
                         />
                     )}
                     {props.voice === null ? null : (
-                        <VoiceRecorder ref={voice} step={props.voice} />
+                        <VoiceRecorder
+                            ref={voice}
+                            step={props.voice}
+                            saveWords={saveWords}
+                        />
                     )}
                     {isOver ? null : (
                         <>
@@ -458,7 +471,12 @@ function PayCard({
                             className={wrapButton}
                             onClick={() =>
                                 go(() =>
-                                    send('post', url, { practice: 'paid' }),
+                                    send(
+                                        'post',
+                                        url,
+                                        { practice: 'paid' },
+                                        { leaves: true },
+                                    ),
                                 )
                             }
                         >
@@ -470,7 +488,12 @@ function PayCard({
                             className={wrapButton}
                             onClick={() =>
                                 go(() =>
-                                    send('post', url, { practice: 'failed' }),
+                                    send(
+                                        'post',
+                                        url,
+                                        { practice: 'failed' },
+                                        { leaves: true },
+                                    ),
                                 )
                             }
                         >
@@ -541,10 +564,15 @@ function LetGo({ cancel }: { cancel: CancelOffer }) {
                 cancelLabel={t('booking_steps.let_go.keep')}
                 busy={busy}
                 onConfirm={() =>
-                    send('post', cancel.url, {
-                        share_bp: cancel.shareBp,
-                        version: null,
-                    })
+                    send(
+                        'post',
+                        cancel.url,
+                        {
+                            share_bp: cancel.shareBp,
+                            version: null,
+                        },
+                        { leaves: true },
+                    )
                 }
             >
                 <OtherErrors errors={errors} fields={[]} />
