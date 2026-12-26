@@ -225,7 +225,7 @@ it('shows every part of every page in this world, so nothing is held to the cont
 it('puts an id only where a public address needs it, and none of the marks anywhere', function (): void {
     $pictures = DB::table('files')->where('object_key', 'like', 'cms/images/%')->whereNull('deleted_at')->pluck('id')->all();
     $public = [...$pictures, ...siteContractPublic('doctors'), ...siteContractPublic('health_videos', 'bn'), ...siteContractPublic('health_videos', 'en')];
-    $places = '~(/media/|/doctor-media/|/brand/logo/|/doctors/|/videos/|/media/video-covers/|"id":"|cursor=|"olderCursor":")\z~';
+    $places = '~(/media/|/doctor-media/|/brand/logo/|/doctors/|/app/book/|/videos/|/media/video-covers/|"id":"|cursor=|"olderCursor":")\z~';
     $ids = 0;
 
     foreach (array_keys(siteContractAddresses()) as $address) {
