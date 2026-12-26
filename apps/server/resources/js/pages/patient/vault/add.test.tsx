@@ -310,8 +310,8 @@ describe('before anything is sent', () => {
         expect(name()).toHaveValue('');
         await userEvent.type(day(), '01/12/2026');
         expect(name()).toHaveValue('Report 01/12/2026');
-        await userEvent.selectOptions(kind(), 'Prescription');
-        expect(name()).toHaveValue('Prescription 01/12/2026');
+        await userEvent.selectOptions(kind(), 'Paper prescription');
+        expect(name()).toHaveValue('Paper prescription 01/12/2026');
 
         await userEvent.clear(name());
         await userEvent.type(name(), 'Sugar test');
