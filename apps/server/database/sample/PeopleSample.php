@@ -16,7 +16,8 @@ use Illuminate\Support\Str;
 /**
  * More people (plan-WP-05 decision 27, fourth in tag order): 17 approved doctors (20 with the three logins) over the 8
  * specialities, 2 of them with a credential inside doctors.credential_warn_days; 50 patients in families of 2 and 3
- * adults with dependants, and one more caregiver. None of them can sign in (no PIN, no phone); they fill lists.
+ * adults with dependants. None of them can sign in (no PIN, no phone); they fill lists. The caregiver links are all in
+ * LoginsSample, where somebody can open them.
  * Names come from one seeded faker (20261214), so every run writes the same people (decision 25).
  */
 final class PeopleSample extends SamplePart
@@ -109,11 +110,6 @@ final class PeopleSample extends SamplePart
             $next += $adults;
         }
 
-        // One more caregiver: the first patient outside the families looks after the next one.
-        $this->ensure($tally, 'caregiver_links', ['person_id' => $persons[$next + 1]['person'], 'caregiver_user_id' => $persons[$next]['user'], 'status' => 'active'], [
-            'invited_by' => $persons[$next + 1]['user'], 'accepted_at' => $now,
-        ]);
-
         $this->swapRequests($tally, $today);
     }
 
@@ -152,8 +148,8 @@ final class PeopleSample extends SamplePart
         foreach ([[2, $duty, null], [3, $colleague, $duty]] as [$days, $from, $to]) {
             $start = DhakaTime::dayStart($today)->addDays($days)->addHours(9);
             $key = ['kind' => 'instant_gp', 'speciality_id' => null, 'starts_at' => $start, 'ends_at' => $start->addHours(6), 'created_by' => SystemActor::ID];
-            if (DB::table('duty_shifts')->where($key)->exists()) {
-                continue; // made by an earlier seed, and perhaps swapped since
+            if (DB::table('duty_shifts')->where($key)->exists() || $this->hasTakenTime([$supervisor->id, $from->id], $start, $start->addHours(6))) {
+                continue; // made by an earlier seed, and perhaps swapped since; or somebody has a consult in these hours
             }
             $shift = $this->ensure($tally, 'duty_shifts', $key, ['rate_setting_key' => 'shifts.rate.instant_gp_hour_taka', 'status' => 'planned', 'published_at' => $this->clock->now(), 'published_by' => SystemActor::ID]);
             $this->ensure($tally, 'duty_shift_members', ['duty_shift_id' => $shift, 'doctor_id' => $supervisor->id], ['role' => 'supervisor', 'availability' => 'off']);

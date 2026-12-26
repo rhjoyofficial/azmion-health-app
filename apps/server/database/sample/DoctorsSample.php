@@ -204,7 +204,7 @@ final class DoctorsSample extends SamplePart
         }
     }
 
-    /** Six hours, published. Nothing is made in the past, twice, or over another shift of the two. */
+    /** Six hours, published. Nothing is made in the past, twice, or over another shift or a consult of the two. */
     private function shift(SampleTally $tally, ShiftKind $kind, ?string $specialityId, CarbonImmutable $start, string $duty, string $supervisor): void
     {
         $now = $this->clock->now();
@@ -212,7 +212,7 @@ final class DoctorsSample extends SamplePart
         $key = ['kind' => $kind->value, 'speciality_id' => $specialityId, 'starts_at' => $start, 'ends_at' => $end, 'created_by' => SystemActor::ID];
         $isBusy = DB::table('duty_shift_members as m')->join('duty_shifts as s', 's.id', '=', 'm.duty_shift_id')->whereIn('m.doctor_id', [$duty, $supervisor])
             ->where('s.status', '<>', 'cancelled')->where('s.starts_at', '<', $end)->where('s.ends_at', '>', $start)->exists();
-        if ($start <= $now || $isBusy || DB::table('duty_shifts')->where($key)->exists()) {
+        if ($start <= $now || $isBusy || DB::table('duty_shifts')->where($key)->exists() || $this->hasTakenTime([$duty, $supervisor], $start, $end)) {
             return;
         }
         $shift = $this->ensure($tally, 'duty_shifts', $key, [
