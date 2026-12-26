@@ -92,12 +92,13 @@ final class OpenUpload
         $open = UploadSession::query()->where('person_id', $personId)->where('user_id', $actor->id)
             ->whereIn('status', [UploadStatus::Received->value, UploadStatus::Reduced->value])
             ->where('expires_at', '>', $this->clock->now())
-            ->withMax('pages', 'created_at')->orderBy('id')->get();
+            ->withMax('pages', 'created_at')->get();
         if ($open->count() < $max) {
             return null;
         }
 
-        $quietest = $open->sortBy(self::lastArrival(...))->first();
+        // Sorted here: an ORDER BY id leads the planner to the primary key, past the index of the person (CeilingIndexTest).
+        $quietest = $open->sort(fn (UploadSession $a, UploadSession $b): int => [self::lastArrival($a), $a->id] <=> [self::lastArrival($b), $b->id])->first();
         if ($quietest === null || self::lastArrival($quietest) > $this->clock->now()->subMinutes(self::QUIET_MINUTES)->getTimestampMs()) {
             throw new VaultProblem('too_many_open_uploads', 409, values: ['max' => $max]);
         }
