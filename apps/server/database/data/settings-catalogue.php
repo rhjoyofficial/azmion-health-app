@@ -84,7 +84,8 @@ declare(strict_types=1);
  * - NEW limiters, sensitive like their siblings: rate_limits.upload_pages ([300, 60] per user) and rate_limits.vault_files
  *   ([600, 1] per user), so the pictures of a long report never spend the bucket `api`.
  * - NEW by the review of the uploads, finding 2 (lead, 25 Dec 2026; 252 become 254): vault.max_open_uploads (10, 1 to 100) and
- *   vault.max_stored_mb (2048, 100 to 51200), spec_row null, not sensitive, class none: what one person may hold at once.
+ *   vault.max_stored_mb (2048, 100 to 51200), spec_row null, not sensitive, class none: open uploads of one login in
+ *   one vault, and what one vault may hold.
  *
  * Named departures of plan-WP-11 (decision 53; the last block of this file):
  * - NEW rate_limits.doctor_registration [10, 1440] per IP: the limiter of the public doctor sign-up (decision 5, R7);
@@ -650,7 +651,7 @@ return [
         'min' => 1, 'max' => 100, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
-        'description' => 'Most uploads into the vault of one person that may be open at the same time.',
+        'description' => 'Most uploads one login may have open at the same time in the vault of one person.',
     ],
     [
         'key' => 'vault.max_stored_mb', 'spec_row' => null, 'type' => 'int',

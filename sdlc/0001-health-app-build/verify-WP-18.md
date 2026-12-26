@@ -11,12 +11,15 @@ One line for each finding of the independent review. Findings 1 (a title in the 
 
 | Finding | What stands now | Where | Test |
 |---|---|---|---|
-| 2a, open uploads | one person has at most `vault.max_open_uploads` (10) open; one more is a 409 `too_many_open_uploads` that says finish or discard one. Counted under the person lock, whoever sends; one whose day is over does not count | `Actions/Uploads/OpenUpload.php` | `UploadCeilingsTest`, `UploadCeilingRaceTest` (both isolation levels) |
+| 2a, open uploads | one login has at most `vault.max_open_uploads` (10) open in the vault of one person; one more is a 409 `too_many_open_uploads` that says finish or discard one. Counted under the person lock for each login alone (lead, 26 Dec 2026), so a caregiver never blocks the owner; one whose day is over does not count | `Actions/Uploads/OpenUpload.php` | `UploadCeilingsTest`, `UploadCeilingRaceTest` (both isolation levels) |
 | 2b, stored bytes | a vault of `vault.max_stored_mb` (2048) opens no new upload: 409 `vault_full`. Papers stay readable and deletable, and an open upload may be finished, so a vault can end above the number by what was open | the same; index `files_vault_owner_size_index`, migration `2026_12_23_018001` | the same, `Index/CeilingIndexTest` |
 | 3, read behind a save | the app's save and edit answer with the whole paper, so they write one row in `access_logs` for everybody but the person, like opening it | `Http/Controllers/Api/VaultItemsController.php` | `AppSaveReadLogTest` |
 | 4, repeated answers | every repeated answer of `Idempotency` carries `Cache-Control: no-store` | `app/Core/Http/Middleware/Idempotency.php` | `IdempotencyNoStoreTest`, `AppSaveReadLogTest` |
-| 5, hidden colours | a page of the vault is laid on white before it is stored (`ImageLimits::$onWhite`); pictures of other areas keep their transparency | `app/Core/Files/ImageReencoder.php`, `Actions/Uploads/StoreUploadPage.php` | `PageOnWhiteTest`, `ImageReencoderOnWhiteTest` |
+| 5, hidden colours | a page of the vault is laid on white before it is stored (`ImageLimits::$onWhite`); pictures of other areas keep their transparency. A PNG with a colour key is redrawn at its own size before it is made smaller, for every area: GD forgot the key and showed the hidden colour. A key GD cannot compare whole (16 bit, or above the bit depth) is refused as unreadable | `app/Core/Files/ImageReencoder.php`, `Actions/Uploads/StoreUploadPage.php` | `PageOnWhiteTest`, `ImageReencoderOnWhiteTest`, `ImageReencoderColourKeyTest` |
 | 6, file of another person | a file whose owner is not the person of the item is a 404, with an error line that holds the two ids | `Support/ItemPages.php` | `FileOwnerTest` |
+
+The count of finding 2a needs no new index: for one person with 2,000 uploads among 101,800 the planner joins the indexes that
+exist (person, login, expiry), reads 10 blocks and takes 0.27 ms.
 
 The sum of finding 2b on PostgreSQL 18.7 with 203,000 rows in `files` (200 people, one of them with 4,000 files, vacuumed): the
 planner takes the new index by itself and reads no row of the table. Without the index it reads 87 blocks through the index of

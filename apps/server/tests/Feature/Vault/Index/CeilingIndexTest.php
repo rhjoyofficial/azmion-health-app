@@ -47,13 +47,13 @@ it('adds up the bytes of one person from the index alone', function (): void {
     expect(cixPlan('sum("size_bytes")'))->toContain('Index Only Scan using files_vault_owner_size_index');
 });
 
-it('counts the open uploads of one person through an index of the person', function (): void {
+it('counts the open uploads of one login in one vault through the index of the person or of the login', function (): void {
     // Open uploads of somebody else: with an empty table the index of the expiry would do as well.
     [$user, $other] = PeopleFixtures::patient('Kamal Hossain');
     DB::insert("INSERT INTO upload_sessions (id, user_id, person_id, status, page_count, from_pdf, original_size_bytes, target_bytes, expires_at)
         SELECT uuidv7(), ?, ?, 'received', 1, false, 1, 1048576, '2027-01-15 12:00:00+00' FROM generate_series(1, 500)", [$user->id, $other->id]);
 
-    expect(cixPlan('from "upload_sessions"'))->toMatch('/Index (Only )?Scan (using|on) upload_sessions_person_id_index/');
+    expect(cixPlan('from "upload_sessions"'))->toMatch('/Index (Only )?Scan (using|on) upload_sessions_(person|user)_id_index/');
 });
 
 it('takes the index away and brings it back', function (): void {

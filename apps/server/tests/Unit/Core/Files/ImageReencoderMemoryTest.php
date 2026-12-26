@@ -77,9 +77,10 @@ function memoryNoiseJpeg(int $width, int $height): string
  * `DIED ...` with the fatal error.
  *
  * @param  list<int>  $limits
+ * @param  int|null  $onWhite  lay it on white and bring its long side down to this
  * @return array<string, string>
  */
-function memoryOutcomes(string $bytes, array $limits): array
+function memoryOutcomes(string $bytes, array $limits, ?int $onWhite = null): array
 {
     $file = (string) tempnam(sys_get_temp_dir(), 'reencode');
     file_put_contents($file, $bytes);
@@ -87,7 +88,7 @@ function memoryOutcomes(string $bytes, array $limits): array
     $outcomes = [];
     try {
         foreach ($limits as $limit) {
-            $process = proc_open([PHP_BINARY, '-d', "memory_limit={$limit}M", '-d', 'display_errors=stderr', $script, $file], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+            $process = proc_open([PHP_BINARY, '-d', "memory_limit={$limit}M", '-d', 'display_errors=stderr', $script, $file, ...($onWhite === null ? [] : [(string) $onWhite])], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
             $out = explode("\n", trim((string) stream_get_contents($pipes[1])));
             $error = trim((string) stream_get_contents($pipes[2]));
             $code = is_resource($process) ? proc_close($process) : -1;
@@ -143,8 +144,8 @@ function memoryRefusal(string $bytes): string
     return 'accepted';
 }
 
-it('never dies for lack of memory: under any memory_limit the answer is a picture or a refusal', function (Closure $picture, array $limits): void {
-    $outcomes = memoryOutcomes($picture(), $limits);
+it('never dies for lack of memory: under any memory_limit the answer is a picture or a refusal', function (Closure $picture, array $limits, ?int $onWhite = null): void {
+    $outcomes = memoryOutcomes($picture(), $limits, $onWhite);
 
     $died = array_filter($outcomes, fn (string $outcome): bool => str_starts_with($outcome, 'DIED'));
     $answers = array_unique(array_values(array_diff($outcomes, ['not started'])));
@@ -156,6 +157,8 @@ it('never dies for lack of memory: under any memory_limit the answer is a pictur
 })->with([
     // 1536 x 1536 of noise: a 9.4 MB file, 9.4 MB of pixels to decode, 9.4 MB to write again.
     'a PNG of noise' => [fn () => memoryNoisePng(1536, 1536), range(14, 90, 4)],
+    // Laid on white at its own size first, so for a moment two pictures of 9.4 MB stand beside each other.
+    'a PNG of noise, on white and made smaller' => [fn () => memoryNoisePng(1536, 1536), range(14, 90, 4), 1500],
     'a JPEG of noise, to be turned, with a tail' => [fn () => memoryNoiseJpeg(1280, 1024), range(12, 56, 4)],
 ]);
 
