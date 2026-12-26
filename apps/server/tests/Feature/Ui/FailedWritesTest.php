@@ -7,6 +7,7 @@ use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Routing\Route as AppRoute;
+use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
@@ -117,6 +118,22 @@ it('answers a write whose controller fails with the plain status', function (int
 
     expect(array_filter($wrong))->toBe([]);
 })->with([403, 404, 500, 503]);
+
+it('sends a write on a page that was open too long back with an error, so that nothing takes it for a save', function (): void {
+    Event::listen(RouteMatched::class, fn () => throw new TokenMismatchException);
+    $wrong = [];
+    foreach (fwRoutes() as $name => $route) {
+        $answer = fwSend($name, $route);
+        $wrong[$name] = match (true) {
+            $answer->getStatusCode() !== 303 => "answers {$answer->getStatusCode()}",
+            session('errors')?->keys() !== ['expired'] => 'has no error',
+            default => null,
+        };
+        $this->flushSession();
+    }
+
+    expect(array_filter($wrong))->toBe([]);
+});
 
 it('is played in the browser tests as it is here', function (): void {
     expect((string) file_get_contents(resource_path('js/kit/test/played-server.ts')))

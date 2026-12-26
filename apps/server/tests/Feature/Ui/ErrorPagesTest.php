@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -75,7 +76,9 @@ it('sends an expired page back with a notice instead of an error modal', functio
         ->assertSessionHas(SessionKey::FLASH_DATA.'.toast', [
             'type' => 'error',
             'message' => __('feedback.error_page.419.message'),
-        ]);
+        ])
+        // Without an error a 303 is a success for Inertia, and the page said "saved". It has no words: the notice says it.
+        ->assertSessionHasErrors(['expired' => '']);
 });
 
 it('leaves JSON errors as JSON', function (): void {
@@ -213,6 +216,33 @@ describe('a failed write of Inertia', function (): void {
     it('leaves a partial reload as it is', function (): void {
         $this->withHeaders(['X-Inertia-Partial-Component' => 'admin/items', 'X-Inertia-Partial-Data' => 'items'])
             ->get('/_errors/broken')->assertStatus(500)->assertHeaderMissing('X-Inertia');
+    });
+});
+
+// The framework has only English words for these, and a bare page (review of failed writes, L4).
+describe('a status without a page of its own, opened without Inertia', function (): void {
+    beforeEach(fn () => config(['app.debug' => false]));
+
+    it('is the plain page in both languages', function (int $status): void {
+        Route::middleware('web')->get('/_errors/plain', fn () => abort($status, 'Raw English words', ['X-Kept' => 'yes']));
+
+        $this->get('/_errors/plain')->assertStatus($status)->assertHeader('X-Kept', 'yes')
+            ->assertHeader('Content-Type', 'text/html; charset=utf-8')
+            ->assertSee('This page cannot be shown right now.')->assertSee('এই পাতাটি এখন দেখানো যাচ্ছে না।')
+            ->assertDontSee('Raw English words');
+    })->with([400, 401, 413, 422, 429]);
+
+    it('leads away from an address that only takes a form', function (): void {
+        $this->from('/settings')->get('/_errors/save')->assertStatus(405)->assertHeader('Allow', 'POST')->assertSee('href="/settings"', false);
+        $this->flushHeaders()->get('/_errors/save')->assertStatus(405)->assertSee('href="/"', false);
+    });
+
+    it('leaves the answer of whoever brought one', function (): void {
+        Route::middleware('web')->get('/_errors/own', fn () => throw new HttpResponseException(response('Own words', 422)));
+
+        $this->get('/_errors/own')->assertStatus(422)->assertSee('Own words');
+        $this->getJson('/_errors/save')->assertStatus(405)->assertHeader('Content-Type', 'application/json');
+        $this->withHeaders(['X-Inertia' => 'true'])->get('/_errors/save')->assertStatus(405)->assertDontSee('This page cannot');
     });
 });
 

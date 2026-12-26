@@ -109,6 +109,8 @@ it('comes without the database, for somebody who is signed in', function (string
     $page = alonePage($answer, $isVisit);
     expect($page['component'])->toBe('error')
         ->and($page['props'])->toMatchArray(['status' => 500, 'auth' => ['user' => null, 'permissions' => []], 'stepUp' => null, 'pickedPerson' => null])
+        // Nobody can be asked whether this is the sample: rather a ribbon too many than real words taken for a sample or the other way.
+        ->and($page['props']['sampleMode'])->toBeTrue()
         ->and($page['props']['prefs']['locale'])->toBe($locale)
         ->and($page['props']['brand']['name_en'])->toBe(BrandTheme::DEFAULT_NAME_EN);
 })->with('surfaces')->with('ways');
@@ -234,6 +236,8 @@ describe('when even that page cannot be made', function (): void {
 
         $answer->assertStatus(500)->assertHeaderMissing('X-Inertia')
             ->assertHeader('Content-Type', 'text/html; charset=utf-8')
+            // Shown again only by asking again, never from a store: it may be fine by then.
+            ->assertHeader('Cache-Control', 'no-store, private')
             ->assertSee('This page cannot be shown right now.')
             ->assertSee('এই পাতাটি এখন দেখানো যাচ্ছে না।')
             // The same address again.
