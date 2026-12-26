@@ -237,6 +237,67 @@ describe('the known end of the share', () => {
     });
 });
 
+// Second walk of 26 Dec, N1: the clock of the device was set back and the paper stayed open for good. The timers of the browser
+// here count on whatever the clock shows, as they do in a browser.
+describe('a clock that is not right', () => {
+    const nearly = { ...props, secondsLeft: 90 };
+    const HOUR = 60 * MINUTE;
+    const moveClock = (ms: number) => vi.setSystemTime(Date.now() + ms);
+
+    it('set back: the paper goes at the known end all the same', () => {
+        vi.useFakeTimers();
+        renderKit(<SharedItem {...nearly} />);
+        later(10_000);
+        moveClock(-HOUR);
+        later(79_000);
+        expect(reload).not.toHaveBeenCalled();
+        later(1_000);
+        expect(reload).toHaveBeenCalledTimes(1);
+        answer(404);
+
+        expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    });
+
+    it('set back: the question before the links end is asked all the same, so an early stop is noticed', () => {
+        vi.useFakeTimers();
+        renderKit(<SharedItem {...props} />);
+        moveClock(-HOUR);
+        later(4.5 * MINUTE);
+
+        expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('set forward: it asks too early, and a yes keeps the paper', () => {
+        vi.useFakeTimers();
+        const { rerender } = renderKit(
+            <SharedItem {...props} secondsLeft={1800} />,
+        );
+        moveClock(HOUR);
+        later(15_000);
+        expect(reload).toHaveBeenCalledTimes(1);
+        answer('yes');
+        rerender(
+            <SharedItem {...props} secondsLeft={1785} pages={freshPages()} />,
+        );
+        later(MINUTE);
+
+        expect(pictures()).toHaveLength(3);
+        expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    // The timers and performance.now() can stand still while a device sleeps: only the clock has moved.
+    it('a device that slept over the end: the paper goes soon after it wakes', () => {
+        vi.useFakeTimers();
+        renderKit(<SharedItem {...props} secondsLeft={2 * 3600} />);
+        showTab(false);
+        later(MINUTE);
+        moveClock(3 * HOUR);
+        later(15_000);
+
+        expect(reload).toHaveBeenCalledTimes(1);
+    });
+});
+
 describe('the links of a shared paper', () => {
     it('asks for new ones a minute before they end, and that is no activity', () => {
         vi.useFakeTimers();
