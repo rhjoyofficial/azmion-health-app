@@ -299,6 +299,26 @@ describe('before anything is sent', () => {
         expect(signal?.aborted).toBe(true);
     });
 
+    it('offers the kind and the day as the name until the person writes one', async () => {
+        renderKit(<VaultAdd {...props} />);
+        await pick('Choose photos or a PDF', photo('a.jpg'));
+        const name = () => screen.getByLabelText(/Name of the paper/);
+        const kind = () => screen.getByLabelText(/Kind of paper/);
+        const day = () => screen.getByLabelText(/Date on the paper/);
+
+        await userEvent.selectOptions(kind(), 'Report');
+        expect(name()).toHaveValue('');
+        await userEvent.type(day(), '01/12/2026');
+        expect(name()).toHaveValue('Report 01/12/2026');
+        await userEvent.selectOptions(kind(), 'Prescription');
+        expect(name()).toHaveValue('Prescription 01/12/2026');
+
+        await userEvent.clear(name());
+        await userEvent.type(name(), 'Sugar test');
+        await userEvent.selectOptions(kind(), 'Report');
+        expect(name()).toHaveValue('Sugar test');
+    });
+
     it('sends nothing on Cancel, and nothing while a field is missing', async () => {
         renderKit(<VaultAdd {...props} />);
         await pick('Choose photos or a PDF', photo('a.jpg'));
