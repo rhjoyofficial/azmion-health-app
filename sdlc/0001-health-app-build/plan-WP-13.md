@@ -1,7 +1,7 @@
 # Plan: WP-13 Payments (sandbox): checkout, ledger, refunds, wallet, dues, receipts, payouts, reconciliation
 
 - Change id: 0001-health-app-build, WP-13 (reads build-readiness.md sections 3 to 9; requirements.md M08, BR-08, BR-11, DR-07, DR-12, CR-08, CR-26, CR-28; spec/01 to spec/08; plan-WP-04, 05, 08, 11, 12; the repo CLAUDE.md; the built code on `plan/wp-12` 10e45732)
-- Status: DRAFT, reviewed twice. Review R1 (30 findings) and the second reading R2 (0 blocker, 3 high, 6 medium, 7 low) are folded in: tables at the end. The money rules were played by a model, the guards tried on a database with a real way back (`H:/WORK/AZMION/wp08-scratch/p13/`). WP-12 is accepted with all defaults. Next: the lead checks the R2 edits, then Joy's answers to the three questions, then "accept plan"
+- Status: **ACCEPTED 26 Dec 2026** (Joy, 26 Dec 2026, on "default, accept plan 13, 14, 15, 16 and 17": "default, make sure in future scaleable and changeable"). What follows is the state before that word. DRAFT, reviewed twice. Review R1 (30 findings) and the second reading R2 (0 blocker, 3 high, 6 medium, 7 low) are folded in: tables at the end. The money rules were played by a model, the guards tried on a database with a real way back (`H:/WORK/AZMION/wp08-scratch/p13/`). WP-12 is accepted with all defaults. Next: the lead checks the R2 edits, then Joy's answers to the three questions, then "accept plan"
 - Branches: `wp/13a-pay`, `wp/13b-wallet-dues`, `wp/13c-payouts`, each cut from `main` after the one before is merged. 13a needs WP-12a on `main`; its queue half needs 12b
 - Size: L (build-readiness.md l.103), so **three pull requests**:
   - **13a, money in and money back:** the price step, the bank page, the bank's answer, the ledger, the wallet as a way to pay, refunds, receipts
@@ -786,8 +786,9 @@ Three. Each has an answer we use if you say "default".
 
 - [x] Plan review in a fresh context: R1 and R2 on 24 Dec 2026; the edits after R2 read line by line by the lead, the model run again by the lead with other seeds (40,000 stories, 0 broken)
 - [x] The lead confirms (24 Dec 2026): three pull requests; the repairs G1 to G6 and M4; two entries per refund; the PDF container; three permissions, ten settings
-- [ ] Joy: questions 1 to 3, and a look at "Told to you"
-- [ ] Joy: "accept plan"
+- [x] Joy: questions 1 to 3 as the default (26 Dec 2026); "Told to you" stands
+- [x] Joy: "accept plan" (Joy, 26 Dec 2026, on "default, accept plan 13, 14, 15, 16 and 17": "default, make sure in future scaleable and changeable")
+- [ ] Joy's condition: it must scale and stay changeable. A fresh reader checks the plan for it before the build; what has to change is folded in, and only a change of an answer goes back to Joy
 - [ ] WP-12a on `main`
 - [ ] Step 0, answers in `verify-WP-13.md`
 - [ ] K1 (not needed to begin)
