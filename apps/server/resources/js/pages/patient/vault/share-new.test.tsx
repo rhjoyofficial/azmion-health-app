@@ -150,6 +150,28 @@ describe('the share form', () => {
         ]);
     });
 
+    it('says how many doctors were found, and leaves the focus on the one that is chosen', async () => {
+        renderKit(<VaultShareNew {...full} />);
+        const box = () => screen.getByLabelText(/Name of the doctor/);
+        await userEvent.type(box(), 'আনোয়ার');
+
+        expect(await screen.findByText('2 doctors found.')).toHaveAttribute(
+            'role',
+            'status',
+        );
+        await userEvent.click(
+            screen.getByRole('button', { name: /SAMPLE-1002/ }),
+        );
+        expect(document.activeElement).toHaveTextContent(
+            'Dr. Anwar HossainBMDC registration no. SAMPLE-1002',
+        );
+
+        await userEvent.click(
+            screen.getByRole('button', { name: 'Choose another doctor' }),
+        );
+        expect(box()).toHaveFocus();
+    });
+
     it('asks nothing for one letter, and does not send the form on Enter', async () => {
         renderKit(<VaultShareNew {...full} />);
         await userEvent.type(
