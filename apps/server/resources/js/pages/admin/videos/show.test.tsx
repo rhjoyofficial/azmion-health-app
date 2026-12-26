@@ -345,6 +345,14 @@ describe('a company video', () => {
         );
         await press('admin_videos.publish_again');
         expect(post.mock.calls[1]![0]).toBe('/admin/videos/x/publish-again');
+        act(() => {
+            heard().onSuccess({ props: {} } as never);
+            heard().onFinish({} as never);
+        });
+        // Taking it off took it off the website too, and nothing puts it back there by itself.
+        expect(
+            screen.getByText(/can see the video again.*public website/),
+        ).toBeInTheDocument();
     });
 });
 
