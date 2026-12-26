@@ -281,6 +281,22 @@ describe('cancelling', () => {
         );
     });
 
+    it('makes no empty box when the page was open too long', async () => {
+        const user = userEvent.setup();
+        renderKit(<BookingShow {...show} />);
+        await user.click(cancelButton());
+        await user.click(
+            screen.getByRole('button', { name: 'Yes, cancel it' }),
+        );
+        answer((callbacks) => {
+            callbacks.onStart?.();
+            callbacks.onError?.({ expired: '' });
+            callbacks.onFinish?.();
+        });
+
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
     it('leaves the refusal of the form for the doctor to the form', () => {
         signedIn({ errors: { form: 'The consult has begun.' } });
         renderKit(<BookingShow {...show} />);

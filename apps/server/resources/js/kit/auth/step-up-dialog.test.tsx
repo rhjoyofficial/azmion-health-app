@@ -220,4 +220,18 @@ describe('sendAction', () => {
             expect.objectContaining({ method: 'put', data: { pin: '482913' } }),
         );
     });
+
+    it('does not tell a page that was open too long as a refusal, and no other error as one', () => {
+        const onError = vi.fn();
+        const onSuccess = vi.fn();
+        sendAction({ method: 'post', url: '/a' }, { onError, onSuccess });
+        const sent = post.mock.lastCall![2]!;
+
+        sent.onError?.({ expired: '' });
+        expect(onError).not.toHaveBeenCalled();
+        expect(onSuccess).not.toHaveBeenCalled();
+
+        sent.onError?.({ form: 'No.' });
+        expect(onError).toHaveBeenCalledWith({ form: 'No.' });
+    });
 });

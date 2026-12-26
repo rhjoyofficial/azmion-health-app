@@ -71,6 +71,16 @@ describe('a photo', () => {
         expect(again()).toBeNull();
     });
 
+    it('says that it was not sent when the page was open too long', async () => {
+        await photo();
+        answer((options) => options.onError?.({ expired: '' }));
+
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+            w('en', 'forms.file.not_sent'),
+        );
+        expect(again()).toBeEnabled();
+    });
+
     it('can go again when only the upload before it is still worked on', async () => {
         await photo();
         const words = w('en', 'doctors.problem.upload_running');

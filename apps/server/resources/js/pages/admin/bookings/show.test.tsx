@@ -275,3 +275,12 @@ describe('AD-15, the cancel', () => {
         },
     );
 });
+
+it('makes no empty box when the page was open too long, also in the open window', async () => {
+    setAdminPage('/admin/bookings/b-2', { errors: { expired: '' } });
+    renderKit(<OfficeBooking {...onePage} />);
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    const dialog = await openCancel();
+    expect(dialog.queryByRole('alert')).toBeNull();
+});

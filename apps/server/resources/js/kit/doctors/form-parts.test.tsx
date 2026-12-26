@@ -21,3 +21,8 @@ it('tells a screen reader that the decision was not saved', () => {
     expect(alert).toHaveTextContent('Tick every item.');
     expect(alert).not.toHaveTextContent('Shown at the field.');
 });
+
+it('has no box for an error without words: the toast of the server has said it', () => {
+    renderKit(<RestOfErrors errors={{ expired: '' }} />);
+    expect(screen.queryByRole('alert')).toBeNull();
+});

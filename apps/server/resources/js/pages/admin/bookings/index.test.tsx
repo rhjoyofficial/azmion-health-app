@@ -381,3 +381,10 @@ describe('AD-15, the kinds', () => {
         ]);
     });
 });
+
+it('makes no empty box when the page was open too long', () => {
+    setAdminPage('/admin/bookings', { errors: { expired: '' } });
+    renderKit(<OfficeBookings {...officeList([toCall])} />);
+
+    expect(screen.queryByRole('alert')).toBeNull();
+});

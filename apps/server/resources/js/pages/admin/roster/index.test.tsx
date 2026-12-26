@@ -362,3 +362,23 @@ describe('AD-14', () => {
         expect(screen.queryByText('Draft')).toBeNull();
     });
 });
+
+describe('a page that was open too long', () => {
+    it('keeps the open form as it was typed, and adds no box to the toast', async () => {
+        const { rerender } = renderKit(<Roster {...rosterPage} />);
+        await userEvent.click(
+            card(0).getByRole('button', { name: 'Change times' }),
+        );
+        await reason('Fewer patients');
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+        const errors = { expired: '' };
+        setAdminPage(URL_NOW, { errors });
+        act(() => visit.mock.calls[0][1]?.onError?.(errors));
+        rerender(<Roster {...rosterPage} />);
+
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        expect(screen.getByDisplayValue('Fewer patients')).toBeInTheDocument();
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+});

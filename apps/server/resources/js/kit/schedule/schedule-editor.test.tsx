@@ -259,6 +259,21 @@ describe('the save', () => {
     });
 });
 
+describe('a page that was open too long', () => {
+    it('makes no empty box of a refusal without words', async () => {
+        const user = userEvent.setup();
+        renderKit(doctorEditor());
+        await dropTuesday(user);
+        await confirmSave(user);
+        act(() => {
+            sent[0]!.options.onError?.({ expired: '' });
+            sent[0]!.options.onFinish?.();
+        });
+
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+});
+
 describe('the day the plan starts on', () => {
     const startsOn = () =>
         screen.getByRole('textbox', {
