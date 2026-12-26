@@ -67,6 +67,40 @@ export function problemOf(page: Page): AuthProblem | null {
     return props.problem ?? props.own?.problem ?? null;
 }
 
+/** `inDialog`: the answer to the second step. Set in the browser by `keepInDialog`, never by the server. */
+type AnsweredProblem = AuthProblem & { inDialog?: boolean };
+
+/**
+ * Marks the problem of a page as the answer to the step-up dialog, before Inertia shows the page (`onBeforeUpdate`): the dialog says
+ * it, and the page behind says nothing and keeps its place. The mark stays with the page, also after Cancel and in the history.
+ */
+export function keepInDialog(page: Page): void {
+    const props = page.props as {
+        problem?: AnsweredProblem | null;
+        own?: { problem?: AnsweredProblem | null };
+    };
+
+    if (props.problem) {
+        props.problem = { ...props.problem, inDialog: true };
+    }
+
+    if (props.own?.problem) {
+        props.own = {
+            ...props.own,
+            problem: { ...props.own.problem, inDialog: true },
+        };
+    }
+}
+
+/** The problem that a page shows itself: a request for the second step, and the answer to it, belong to the dialog. */
+export function problemOfPage(
+    problem: AnsweredProblem | null | undefined,
+): AuthProblem | null {
+    return !problem || problem.code === 'step_up_required' || problem.inDialog
+        ? null
+        : problem;
+}
+
 /** The first message of a visit's errors for one of the given fields. */
 export function firstError(
     errors: Errors,

@@ -32,10 +32,9 @@ import { useMoment } from './parts/moment';
 import { usePaperLine } from './parts/paper';
 import {
     ShareEndField,
-    endOf,
-    noEnd,
     shareEndId,
     useEndProblem,
+    useShareEnd,
 } from './parts/share-end';
 import { leaveSharedWord } from './parts/shared-word';
 
@@ -59,14 +58,14 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
         chosen ? [chosen] : [],
     );
     const [doctor, setDoctor] = useState<ShareableDoctorRow | null>(null);
-    const [end, setEnd] = useState(noEnd);
     const [problems, setProblems] = useState<Problems>({});
     /** Every press brings the reader to what is wrong, also when it is the same again. */
     const [presses, setPresses] = useState(0);
-    /** The end the open question names; null = no question. */
-    const [endsAt, setEndsAt] = useState<Date | null>(null);
+    /** The question is open: it names the end the form has shown, and that end is sent. */
+    const [asking, setAsking] = useState(false);
     const [busy, setBusy] = useState(false);
     const clock = useServerClock(props.now);
+    const { end, endsAt, choose } = useShareEnd(clock, asking);
     const [hourFromNow] = useState(() => new Date(clock().getTime() + HOUR));
 
     // The paper the person came from can stand on a later page of the list: it is shown first then.
@@ -78,11 +77,10 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
     const shown: Problems = {
         papers: problems.papers ?? errors.item_ids,
         doctor: problems.doctor ?? errors.doctor_id,
-        end: problems.end ?? errors.ends_at ?? errors.hours,
+        end: problems.end ?? errors.ends_at,
     };
 
     const check = () => {
-        const chosenEnd = endOf(end, clock());
         setPresses((count) => count + 1);
         setProblems({
             papers:
@@ -96,8 +94,8 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
             end: endProblem(end),
         });
 
-        if (papers.length > 0 && doctor !== null && chosenEnd !== null) {
-            setEndsAt(chosenEnd.at);
+        if (papers.length > 0 && doctor !== null && endsAt !== null) {
+            setAsking(true);
         }
     };
     const share = () => {
@@ -113,7 +111,6 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
                 data: {
                     item_ids: papers.map(({ id }) => id),
                     doctor_id: doctor.id,
-                    // The end the person has just read, however long the question lay open.
                     ends_at: endsAt.toISOString(),
                 },
             },
@@ -125,7 +122,7 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
                     }
                 },
                 // The words of a refusal stand in the form or at the top of the page.
-                onError: () => setEndsAt(null),
+                onError: () => setAsking(false),
                 onFinish: () => setBusy(false),
             },
         );
@@ -254,8 +251,9 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
                         clock={clock}
                         after={hourFromNow}
                         value={end}
+                        endsAt={endsAt}
                         onChange={(next) => {
-                            setEnd(next);
+                            choose(next);
                             setProblems((now) => ({ ...now, end: undefined }));
                         }}
                         error={shown.end}
@@ -268,12 +266,8 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
             </form>
 
             <ConfirmDialog
-                open={endsAt !== null}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        setEndsAt(null);
-                    }
-                }}
+                open={asking}
+                onOpenChange={setAsking}
                 title={t('vault_pages.share.confirm_title')}
                 description={
                     doctor && endsAt

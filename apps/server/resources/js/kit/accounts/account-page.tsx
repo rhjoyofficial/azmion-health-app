@@ -15,7 +15,12 @@ import {
     useState,
 } from 'react';
 import type { ReactNode, RefObject } from 'react';
-import { ProblemAlert, problemOf, usePageErrors } from '@/kit/auth/code-step';
+import {
+    ProblemAlert,
+    problemOf,
+    problemOfPage,
+    usePageErrors,
+} from '@/kit/auth/code-step';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { sendAction, useStepUp } from '@/kit/auth/step-up-dialog';
 import type { PlaceOfAnswer, RunAction } from '@/kit/auth/step-up-dialog';
@@ -240,7 +245,7 @@ export function AccountPage({
      * Account page does not follow that pick.
      */
     personName?: string | null;
-    /** The page problem (auth_errors); the step-up request is the dialog's and is not shown. */
+    /** The page problem (auth_errors); what belongs to the step-up dialog is not shown. */
     problem?: AuthProblem | null;
     /** `create` for a page that is only a form: after no answer the words lead to `back` first. */
     failedWrite?: FailedWrite;
@@ -249,7 +254,7 @@ export function AccountPage({
     children: ReactNode;
 }) {
     const errors = usePageErrors();
-    const shown = problem?.code === 'step_up_required' ? null : problem;
+    const shown = problemOfPage(problem);
     const refusal = useRef<HTMLDivElement>(null);
     const errorWords = errors.form ?? errors.stale_write;
     const limit = useUnclaimedLimit();
@@ -302,10 +307,7 @@ export function AccountPage({
                 ) : null}
                 <FailedNote what={failedWrite} look={back} />
                 <div ref={refusal} className="flex flex-col gap-4 empty:hidden">
-                    <ProblemAlert
-                        problem={shown ?? null}
-                        surface="patient_web"
-                    />
+                    <ProblemAlert problem={shown} surface="patient_web" />
                     {errors.form ? (
                         <Alert tone="danger" announce title={errors.form} />
                     ) : null}

@@ -21,6 +21,7 @@ import {
     PIN_LENGTH,
     SecondStepField,
     firstError,
+    keepInDialog,
     problemOf,
     problemText,
 } from './code-step';
@@ -153,6 +154,7 @@ export function StepUpDialog({
             preserveState: true,
             onStart: () => setBusy(true),
             onFinish: () => setBusy(false),
+            onBeforeUpdate: keepInDialog,
             onSuccess: (page: Page) => {
                 const problem: AuthProblem | null = problemOf(page);
 

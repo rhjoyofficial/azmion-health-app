@@ -32,9 +32,8 @@ import { useMoment } from './parts/moment';
 import {
     ShareEndField,
     endChoices,
-    endOf,
-    noEnd,
     useEndProblem,
+    useShareEnd,
 } from './parts/share-end';
 import { takeSharedWord } from './parts/shared-word';
 
@@ -81,9 +80,9 @@ function ExtendForm({
     const moment = useMoment();
     const run = usePlainRun(useNextPage());
     const problemOf = useEndProblem();
-    const [end, setEnd] = useState(noEnd);
     const [error, setError] = useState<string>();
     const [busy, setBusy] = useState(false);
+    const { end, endsAt: newEnd, choose } = useShareEnd(clock, busy);
     const [after] = useState(() => new Date(endsAt));
     const [possible] = useState(() => {
         const { hours, days } = endChoices(shareWindow, after, clock());
@@ -97,22 +96,24 @@ function ExtendForm({
             className="flex flex-col gap-4 px-4 pb-2"
             onSubmit={(event) => {
                 event.preventDefault();
-
-                const chosen = endOf(end, clock());
                 setError(problemOf(end));
 
-                if (busy || chosen === null) {
+                if (busy || newEnd === null) {
                     return;
                 }
 
                 setBusy(true);
                 run(
-                    { method: 'post', url: paper.extendUrl, data: chosen.body },
+                    {
+                        method: 'post',
+                        url: paper.extendUrl,
+                        data: { ends_at: newEnd.toISOString() },
+                    },
                     {
                         onSuccess: onDone,
-                        onError: ({ hours, ends_at }) => {
-                            if (hours || ends_at) {
-                                setError(ends_at ?? hours);
+                        onError: ({ ends_at }) => {
+                            if (ends_at) {
+                                setError(ends_at);
                             } else {
                                 // The words of a refusal stand at the top of the page.
                                 onRefused();
@@ -135,8 +136,9 @@ function ExtendForm({
                         clock={clock}
                         after={after}
                         value={end}
+                        endsAt={newEnd}
                         onChange={(next) => {
-                            setEnd(next);
+                            choose(next);
                             setError(undefined);
                         }}
                         error={error}

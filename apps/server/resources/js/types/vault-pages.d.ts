@@ -381,7 +381,7 @@ export type VaultTimelinePageProps = {
 
 /** How long a share may last. */
 export type ShareWindow = {
-    /** Why: `vault.share_window_presets`, in hours. Sent as { hours }. Who: own side. Basis: D39, D48. */
+    /** Why: `vault.share_window_presets`, in hours. The page counts the end from it and sends { ends_at }. Who: own side. Basis: D39, D48. */
     presetHours: number[];
     /** Why: `vault.share_custom_max_hours`: the last end a person may choose. Sent as { ends_at }. Who: own side. Basis: D39, D48. */
     maxHours: number;
@@ -397,7 +397,7 @@ export type LiveSharePaper = {
     startedAt: string;
     /** Why: DELETE, stops this one; one tap, no PIN. Who: own side. Basis: D41, D46. */
     stopUrl: string;
-    /** Why: POST { hours } or { ends_at }, a later end; no PIN. Who: own side. Basis: D41, CR-29. */
+    /** Why: POST { ends_at }, a later end; no PIN. Who: own side. Basis: D41, CR-29. */
     extendUrl: string;
 };
 
@@ -505,7 +505,7 @@ export type VaultShareNewPageProps = {
     now: string;
     /** Why: GET with 2 to 60 characters of a doctor's name in the header X-Dorodi-Search, never in the address; answers ShareableDoctors. Who: own side. Basis: D40, trap 16. */
     searchUrl: string;
-    /** Why: POST { item_ids, doctor_id, hours } or { ..., ends_at }, after the confirm; no PIN. Who: own side. Basis: D39, CR-29. */
+    /** Why: POST { item_ids, doctor_id, ends_at }, after the confirm; no PIN. Who: own side. Basis: D39, CR-29. */
     shareUrl: string;
     /** Why: Cancel, back to "My shares". Who: own side. Basis: D41. */
     backUrl: string;

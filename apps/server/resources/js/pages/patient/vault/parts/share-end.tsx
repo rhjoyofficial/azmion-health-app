@@ -1,8 +1,10 @@
 // How long a share lasts (plan-WP-18 decisions 39, 41 and 48): one of the lengths of the settings, or
 // a day of the person's own, which ends at 11:59 pm in Dhaka. The same choice stands in the share
-// form and in "Extend". The end is always said as a date and a time before anything is sent. "Now" is
-// always the time of the server (lib/server-clock.ts), never the clock of the device.
-import { useState } from 'react';
+// form and in "Extend". The end is always said as a date and a time before anything is sent, and what
+// is shown is what is sent: the moment itself, never the length, so a slow line gives an earlier end
+// and never a later one. "Now" is always the time of the server (lib/server-clock.ts), never the
+// clock of the device.
+import { useEffect, useEffectEvent, useState } from 'react';
 import { todayInDhaka } from '@/kit/forms/calendar';
 import { DateInput } from '@/kit/forms/date-input';
 import { FormField } from '@/kit/forms/form-field';
@@ -34,33 +36,57 @@ export type ShareEnd = {
 
 export const noEnd: ShareEnd = { choice: null, day: null };
 
-/** The body of the request, and the moment it means; null while no end is chosen. */
-export function endOf(
-    end: ShareEnd,
-    now: Date,
-): { at: Date; body: { hours: number } | { ends_at: string } } | null {
-    if (end.choice === null) {
+/** The moment that is meant, on the whole minute that is shown; null while no end is chosen. */
+export function endOf({ choice, day }: ShareEnd, now: Date): Date | null {
+    if (choice === null) {
         return null;
     }
 
-    if (end.choice !== OWN_DAY) {
-        const hours = Number(end.choice);
-        const moment = now.getTime() + hours * HOUR;
+    if (choice === OWN_DAY) {
+        return day === null ? null : endOfDay(day);
+    }
 
-        return {
-            // The whole minute that is shown.
-            at: new Date(moment - (moment % MINUTE)),
-            body: { hours },
+    const moment = now.getTime() + Number(choice) * HOUR;
+
+    return new Date(moment - (moment % MINUTE));
+}
+
+/**
+ * The end a form has: what was chosen, and the ONE moment (`endsAt`) that the form shows and sends. A length is counted anew once a
+ * minute while somebody can see the page. While `held` (it is asked about, or on its way) the moment stays what was read.
+ */
+export function useShareEnd(clock: () => Date, held: boolean) {
+    const [end, setEnd] = useState(noEnd);
+    const [endsAt, setEndsAt] = useState<Date | null>(null);
+    const count = useEffectEvent(() => {
+        if (!document.hidden) {
+            setEndsAt(endOf(end, clock()));
+        }
+    });
+
+    useEffect(() => {
+        if (held) {
+            return;
+        }
+
+        count();
+        const timer = window.setInterval(count, MINUTE);
+        document.addEventListener('visibilitychange', count);
+
+        return () => {
+            window.clearInterval(timer);
+            document.removeEventListener('visibilitychange', count);
         };
-    }
+    }, [clock, held]);
 
-    if (end.day === null) {
-        return null;
-    }
-
-    const at = endOfDay(end.day);
-
-    return { at, body: { ends_at: at.toISOString() } };
+    return {
+        end,
+        endsAt,
+        choose: (next: ShareEnd) => {
+            setEnd(next);
+            setEndsAt(endOf(next, clock()));
+        },
+    };
 }
 
 /** The choices that end after `after`: the lengths, and the first and last day that fit. */
@@ -94,6 +120,7 @@ export function ShareEndField({
     clock,
     after,
     value,
+    endsAt,
     onChange,
     error,
 }: {
@@ -103,6 +130,8 @@ export function ShareEndField({
     /** The end must be later than this: an hour from now, or the end a share has already. */
     after: Date;
     value: ShareEnd;
+    /** The moment of `useShareEnd`, which is what the form sends. */
+    endsAt: Date | null;
     onChange: (value: ShareEnd) => void;
     error?: string;
 }) {
@@ -112,7 +141,6 @@ export function ShareEndField({
     const [{ hours, days }] = useState(() =>
         endChoices(shareWindow, after, clock()),
     );
-    const chosen = endOf(value, clock());
 
     return (
         <div
@@ -171,10 +199,8 @@ export function ShareEndField({
                 </FormField>
             ) : null}
             <p role="status" className="text-body text-text-primary">
-                {chosen
-                    ? t('vault_pages.end.ends', {
-                          date: moment(chosen.at),
-                      })
+                {endsAt
+                    ? t('vault_pages.end.ends', { date: moment(endsAt) })
                     : ''}
             </p>
         </div>

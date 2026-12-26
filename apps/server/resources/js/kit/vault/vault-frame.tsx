@@ -10,7 +10,11 @@ import type { ReactNode } from 'react';
 import { useIntoView } from '@/kit/accounts/account-page';
 import { ActingForPersonBar } from '@/kit/accounts/acting-for-bar';
 import { useUnclaimedLimit } from '@/kit/accounts/limit-line';
-import { ProblemAlert, usePageErrors } from '@/kit/auth/code-step';
+import {
+    ProblemAlert,
+    problemOfPage,
+    usePageErrors,
+} from '@/kit/auth/code-step';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { Alert } from '@/kit/feedback/alert';
 import { FailedNote } from '@/kit/feedback/failed';
@@ -40,7 +44,7 @@ export function VaultFrame({
     backUrl?: string;
     /** Default: back to the health records. */
     backLabel?: string;
-    /** The page problem; the request for a second step belongs to its dialog and is not shown. */
+    /** The page problem; what belongs to the step-up dialog is not shown. */
     problem?: AuthProblem | null;
     /** What a write outside a dialog does here: it chooses the words when no answer comes. */
     failedWrite?: FailedWrite;
@@ -51,7 +55,7 @@ export function VaultFrame({
     const { t } = useI18n();
     const errors = usePageErrors();
     const limit = useUnclaimedLimit();
-    const shown = problem?.code === 'step_up_required' ? null : problem;
+    const shown = problemOfPage(problem);
     const refusals = [errors.form, errors.stale_write].filter(
         (words): words is string => Boolean(words),
     );
