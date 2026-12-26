@@ -383,6 +383,57 @@ describe('a press on "Pay" that the server refused', () => {
     });
 });
 
+// The keys themselves are pressed in pay-one-press.browser.test.tsx. Here is what that browser does not do (WALK-W12A-5, 1).
+describe('a key that opened the question', () => {
+    /** Some browsers give the click of a key a count and a place, as if a mouse had made it. */
+    const clickOfKey = (key: string) =>
+        fireEvent.click(button(key), { detail: 1, clientX: 90, clientY: 300 });
+    const later = () => new Promise((done) => setTimeout(done, 550));
+
+    async function asked() {
+        await opened(true);
+        await later();
+        const pay = button('pay.practice_paid');
+
+        pay.focus();
+        fireEvent.keyDown(pay, { key: 'Enter' });
+        clickOfKey('pay.practice_paid');
+        expect(screen.getByRole('alertdialog')).toBeVisible();
+    }
+
+    it('does not answer it while it is held, whatever its click looks like', async () => {
+        await asked();
+        await later();
+        fireEvent.keyDown(button('pay.unsent_send'), {
+            key: 'Enter',
+            repeat: true,
+        });
+        clickOfKey('pay.unsent_send');
+
+        expect(screen.getByRole('alertdialog')).toBeVisible();
+        expect(visit).not.toHaveBeenCalled();
+    });
+
+    it('is a new press when the window lost the keyboard and the key was let go elsewhere', async () => {
+        await asked();
+        fireEvent.blur(window);
+        await later();
+        fireEvent.keyDown(button('pay.unsent_send'), { key: 'Enter' });
+        clickOfKey('pay.unsent_send');
+
+        expect(sentTo()).toEqual([`${PAGE}/intake`]);
+    });
+
+    it('leaves the question to a press that comes from no key and no pointer, as a screen reader sends it', async () => {
+        await asked();
+        fireEvent.keyUp(button('pay.unsent_send'), { key: 'Enter' });
+        await later();
+        fireEvent.click(button('pay.unsent_send'));
+
+        expect(sentTo()).toEqual([`${PAGE}/intake`]);
+    });
+});
+
 describe('a page that was left while the payment was out', () => {
     async function leftAndBack() {
         const user = userEvent.setup();
