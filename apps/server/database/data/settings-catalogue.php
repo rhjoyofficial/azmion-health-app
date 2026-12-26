@@ -83,6 +83,8 @@ declare(strict_types=1);
  *   vault.share_max_items (20, 1 to 50), vault.share_custom_max_hours (720, 1 to 8760; never below the largest preset).
  * - NEW limiters, sensitive like their siblings: rate_limits.upload_pages ([300, 60] per user) and rate_limits.vault_files
  *   ([600, 1] per user), so the pictures of a long report never spend the bucket `api`.
+ * - NEW by the review of the uploads, finding 2 (lead, 25 Dec 2026; 252 become 254): vault.max_open_uploads (10, 1 to 100) and
+ *   vault.max_stored_mb (2048, 100 to 51200), spec_row null, not sensitive, class none: what one person may hold at once.
  *
  * Named departures of plan-WP-11 (decision 53; the last block of this file):
  * - NEW rate_limits.doctor_registration [10, 1440] per IP: the limiter of the public doctor sign-up (decision 5, R7);
@@ -641,6 +643,22 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Longest time a person may share a paper with a doctor, in hours. Never below the largest share window choice.',
+    ],
+    [
+        'key' => 'vault.max_open_uploads', 'spec_row' => null, 'type' => 'int',
+        'default' => 10,
+        'min' => 1, 'max' => 100, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Most uploads into the vault of one person that may be open at the same time.',
+    ],
+    [
+        'key' => 'vault.max_stored_mb', 'spec_row' => null, 'type' => 'int',
+        'default' => 2048,
+        'min' => 100, 'max' => 51200, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Most storage the vault of one person may use, in MB. When it is full, no new upload is opened; saved papers stay.',
     ],
     [
         'key' => 'text.max_chars', 'spec_row' => 'text.max_chars', 'type' => 'json',

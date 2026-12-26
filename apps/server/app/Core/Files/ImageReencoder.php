@@ -29,7 +29,8 @@ use Throwable;
  *    new canvas (scaled down to the cap when the caller allows it), turned upright from the EXIF orientation (GD
  *    ignores it, so a portrait phone photo would lie on its side), and written again. The new file is then cut
  *    down to the parts a picture needs: no EXIF, GPS, text chunk, comment, colour profile or byte after the image
- *    end survives. PNG transparency is kept.
+ *    end survives. PNG transparency is kept, unless the caller asks for the picture on white
+ *    (ImageLimits::$onWhite).
  *
  * Refusals are FileRefused with reason `type`, `image_too_small`, `image_too_large` or `image_unreadable`.
  *
@@ -166,7 +167,7 @@ final class ImageReencoder
         if (imagesx($source) !== $width || imagesy($source) !== $height) {
             throw FileRefused::imageUnreadable();
         }
-        $canvas = $this->redraw($source, $newWidth, $newHeight, alpha: $type === 'image/png');
+        $canvas = $this->redraw($source, $newWidth, $newHeight, alpha: $type === 'image/png' && ! $limits->onWhite);
         unset($source);
         $canvas = $this->upright($canvas, $orientation);
 
@@ -284,7 +285,8 @@ final class ImageReencoder
     /**
      * The picture on a canvas of our own, in true colour: copied pixel for pixel, or scaled when the size differs.
      * With $alpha the canvas starts fully clear and alpha is stored as it is (never blended), so the transparency
-     * of a PNG, palette or true colour, comes through unchanged.
+     * of a PNG, palette or true colour, comes through unchanged. Without it the canvas is white and the picture is
+     * laid on it: what a colour under a fully see-through pixel was cannot be told any more.
      *
      * @param  int<1, max>  $width
      * @param  int<1, max>  $height
@@ -299,6 +301,8 @@ final class ImageReencoder
             imagealphablending($canvas, false);
             imagesavealpha($canvas, true);
             imagefilledrectangle($canvas, 0, 0, $width - 1, $height - 1, (int) imagecolorallocatealpha($canvas, 0, 0, 0, 127));
+        } else {
+            imagefilledrectangle($canvas, 0, 0, $width - 1, $height - 1, (int) imagecolorallocate($canvas, 255, 255, 255));
         }
         if ($width === imagesx($source) && $height === imagesy($source)) {
             imagecopy($canvas, $source, 0, 0, 0, 0, $width, $height);
