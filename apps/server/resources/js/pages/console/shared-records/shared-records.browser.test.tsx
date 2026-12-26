@@ -45,6 +45,12 @@ type Options = {
     onFinish?: () => void;
 };
 
+// The row was opened as a page: lib/who-asked.ts says so in the app, and then only the page itself speaks.
+vi.mock('@/lib/who-asked', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/lib/who-asked')>()),
+    whoAsked: () => 'page',
+}));
+
 /** What the server says to every question of the page. */
 function serverSays(how: 'nothing yet' | 'offline' | number) {
     const say = (options?: Options) => {
@@ -73,7 +79,13 @@ function pressedRowIsGone() {
         for (const [event, listener] of on.mock.calls) {
             if (event === 'httpException') {
                 (listener as (event: unknown) => unknown)({
-                    detail: { response: { status: 404, headers: {} } },
+                    detail: {
+                        response: {
+                            status: 404,
+                            headers: { 'x-inertia': 'true' },
+                        },
+                    },
+                    preventDefault: () => undefined,
                 });
             }
         }
