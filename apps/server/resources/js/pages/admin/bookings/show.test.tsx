@@ -24,6 +24,7 @@ type Options = {
     onError?: (errors: Record<string, string>) => void;
     onFinish?: () => void;
     onHttpException?: (response: { status: number }) => unknown;
+    onNetworkError?: () => unknown;
     headers?: Record<string, string>;
 };
 const sent = () => {
@@ -199,28 +200,64 @@ describe('AD-15, the cancel', () => {
         expect(dialog.getByRole('textbox')).toHaveValue(REASON);
     });
 
-    // WALK-W12A-2, finding A: the reason that was typed stays when the server fails.
-    it('stays open with the words when the server fails, and says so', async () => {
-        const error = vi.spyOn(toast, 'error').mockReturnValue('id');
+    // WALK-W12A-2, finding A: the reason that was typed stays. WALK-W12A-3, 8: and the window goes on saying why nothing happened; a
+    // message beside it goes away by itself.
+    it.each([
+        ['the server fails', 'server_failed'],
+        ['the line dies', 'line_dead'],
+    ])(
+        'stays open with the words when %s, and says so in the window',
+        async (_how, words) => {
+            const error = vi.spyOn(toast, 'error').mockReturnValue('id');
+            const says = w('en', `booking_office.${words}`);
+            const press = () =>
+                userEvent.click(
+                    dialog.getByRole('button', { name: /Cancel the booking/ }),
+                );
+            renderKit(<OfficeBooking {...onePage} />);
+            const dialog = await openCancel();
+            await userEvent.type(dialog.getByRole('textbox'), REASON);
+            await press();
+            const { options } = sent();
+            expect(options.headers).toEqual({ [KEEPS_PAGE]: '1' });
+            act(() => {
+                expect(
+                    words === 'line_dead'
+                        ? options.onNetworkError?.()
+                        : options.onHttpException?.({ status: 500 }),
+                ).toBe(false);
+                options.onFinish?.();
+            });
+
+            expect(dialog.getByRole('alert')).toHaveTextContent(says);
+            expect(dialog.getByRole('textbox')).toHaveValue(REASON);
+            expect(error).not.toHaveBeenCalled();
+            await expectNoAxeViolations();
+
+            // A new try is not failed yet.
+            await press();
+            expect(dialog.queryByText(says)).toBeNull();
+            // A used-up limit has its own words for the whole app.
+            expect(
+                sent().options.onHttpException?.({ status: 429 }),
+            ).toBeUndefined();
+        },
+    );
+
+    it('opens again without the failure of an earlier time', async () => {
         renderKit(<OfficeBooking {...onePage} />);
         const dialog = await openCancel();
         await userEvent.type(dialog.getByRole('textbox'), REASON);
         await userEvent.click(
             dialog.getByRole('button', { name: /Cancel the booking/ }),
         );
-        const { options } = sent();
-        expect(options.headers).toEqual({ [KEEPS_PAGE]: '1' });
         act(() => {
-            expect(options.onHttpException?.({ status: 500 })).toBe(false);
-            options.onFinish?.();
+            sent().options.onHttpException?.({ status: 500 });
+            sent().options.onFinish?.();
         });
+        await userEvent.keyboard('{Escape}');
 
-        expect(error).toHaveBeenCalledWith(
-            w('en', 'booking_office.server_failed'),
-        );
-        expect(dialog.getByRole('textbox')).toHaveValue(REASON);
-        // A used-up limit has its own words for the whole app.
-        expect(options.onHttpException?.({ status: 429 })).toBeUndefined();
+        expect((await openCancel()).queryByRole('alert')).toBeNull();
     });
 
     it.each([
