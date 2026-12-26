@@ -88,7 +88,9 @@ describe('one fetch', () => {
         await listen();
         act(() => answer(sound()));
 
-        await waitFor(() => expect(controls()).not.toBeNull());
+        // Until it plays: a test that ends earlier leaves play() to the real element, which has none here.
+        await waitFor(() => expect(play).toHaveBeenCalled());
+        expect(controls()).not.toBeNull();
         expect(fetched).toHaveBeenCalledTimes(1);
     });
 
