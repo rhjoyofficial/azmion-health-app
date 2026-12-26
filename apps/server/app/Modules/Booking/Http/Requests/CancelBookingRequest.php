@@ -27,7 +27,7 @@ final class CancelBookingRequest extends FormRequest
 
     /**
      * The page of the steps holds no version: nothing was paid there, so nothing can be shown that is no longer true. It says so by
-     * sending no share. A payment that came meanwhile is found under the lock and answers `share_changed`,
+     * sending no share. A payment that came meanwhile is found under the lock, before the version is compared, and answers `share_changed`,
      * with the words that it was paid already.
      */
     public function knowsNoVersion(): bool

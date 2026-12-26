@@ -231,6 +231,25 @@ describe('when it is refused', function (): void {
         expect(wp12a_b_cancel_refused(fn () => MyBookingFixtures::cancel($this->user, $this->booking->id, 10000, null, $page)))->toBe('stale_write');
     });
 
+    it('says that it is paid, and not only that the page is old, when "let this time go" crossed the payment', function (): void {
+        $page = MyBookingFixtures::version($this->booking->id);
+        DB::table('bookings')->where('id', $this->booking->id)->update(['updated_at' => '2027-01-15 06:00:09+00']);
+        $cancel = fn (?int $shown, ?string $version = null) => fn () => MyBookingFixtures::cancel($this->user, $this->booking->id, $shown, null, $version ?? $page);
+
+        expect(wp12a_b_cancel_refused($cancel(null)))->toBe('share_changed')
+            // Everybody else hears what they heard: a page that showed a share, a request that names no version, and the office.
+            ->and(wp12a_b_cancel_refused($cancel(10000)))->toBe('stale_write')
+            ->and(wp12a_b_cancel_refused($cancel(null, '')))->toBe('stale_write')
+            ->and(wp12a_b_cancel_refused(fn () => app(CancelBooking::class)->handle($this->booking->id, CancelBy::office(AccessFixtures::staff(), false, null, 'The patient asked by phone', $page))))->toBe('stale_write');
+
+        // From the start on there is nothing to cancel, and what is over is over.
+        $this->clock->set($this->start);
+        expect(wp12a_b_cancel_refused($cancel(null)))->toBe('stale_write')
+            ->and(wp12a_b_cancel_refused($cancel(null, MyBookingFixtures::version($this->booking->id))))->toBe('too_late_to_cancel');
+        DB::table('bookings')->where('id', $this->booking->id)->update(['status' => 'completed']);
+        expect(wp12a_b_cancel_refused($cancel(null)))->toBe('stale_write');
+    });
+
     it('refuses a booking that is over or in the call', function (string $status): void {
         DB::table('bookings')->where('id', $this->booking->id)->update(['status' => $status]);
 

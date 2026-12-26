@@ -6,6 +6,9 @@
 // letter, "Back", Escape, every other visit and every open window ends it, also those of a part that is written later. The one press
 // that does not is the second one of a double press on the button that made the wish (WALK-W12A-4, 2).
 //
+// A press never answers the question that it opened itself: not with its second half, and not with a key that is still held
+// (WALK-W12A-5, 1).
+//
 // This page knows what its press did, and no more: another window, another person of the family or a slow server may have paid
 // meanwhile. So no word here is about the state of the booking, unless the server has just been asked.
 //
@@ -83,13 +86,35 @@ const PRESSABLE =
 const OPEN_WINDOW =
     '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]';
 
+/** Also one that is going away: it can be pressed for as long as it is seen. */
+const ANY_WINDOW = '[role="dialog"], [role="alertdialog"]';
+
 /** A second press on the same spot within this time is the same press: nobody reads and decides that fast. */
 const DOUBLE_PRESS_MS = 500;
 const SAME_SPOT_PX = 24;
 
-type Press = { button: Element | null; at: number; x: number; y: number };
+type Press = {
+    button: Element | null;
+    /** The window it was made in. */
+    box: Element | null;
+    at: number;
+    x: number;
+    y: number;
+};
 
-/** The hand fell twice. A key has no place on the screen. */
+/**
+ * Enter or Space, from the moment it goes down until it is let go. This is how a press of a key is known, and not by its click: what a
+ * browser writes into that click (a place, a count, a kind of pointer) is not the same in all of them, and no click says whether the
+ * key is still down. Enter presses when it goes down and again and again while it is held, Space once, when it is let go.
+ */
+type Stroke = { key: string; at: number; hasPressed: boolean };
+
+const PRESSING_KEYS = ['Enter', ' '];
+
+/** They do nothing alone. Every other key is a decision: what comes after it is a new press. */
+const SILENT_KEYS = ['Shift', 'Control', 'Alt', 'Meta'];
+
+/** The hand fell twice on one spot. */
 const isAgain = (
     press: Press,
     { detail, timeStamp, clientX, clientY }: MouseEvent,
@@ -127,6 +152,7 @@ export function usePayDesk(
     /** True while a step starts: its own visit is no other visit. */
     const isStarting = useRef(false);
     const lastPress = useRef<Press | null>(null);
+    const stroke = useRef<Stroke | null>(null);
     /** The one that made the last wish. */
     const paying = useRef<Press | null>(null);
 
@@ -157,15 +183,68 @@ export function usePayDesk(
 
     useEffect(() => {
         const stop = () => end('stopped');
+        /** It has done nothing yet. */
+        const swallow = (event: Event) => {
+            event.preventDefault();
+            event.stopPropagation();
+        };
         const onPress = (event: MouseEvent) => {
             const { target, timeStamp, clientX, clientY } = event;
-            const pressed =
-                target instanceof Element ? target.closest(PRESSABLE) : null;
+            // A checkbox of ours sends a plain event after the press, for its form. That is no press.
+            const key = event instanceof MouseEvent ? stroke.current : null;
             const last = lastPress.current;
-            const isDouble = last !== null && isAgain(last, event);
-            const press: Press = isDouble
-                ? last
-                : { button: pressed, at: timeStamp, x: clientX, y: clientY };
+
+            if (key?.hasPressed) {
+                // Still held, however long: one stroke presses once.
+                if (last !== null) {
+                    last.at = timeStamp;
+                }
+
+                swallow(event);
+
+                return;
+            }
+
+            const element = target instanceof Element ? target : null;
+            const pressed = element?.closest(PRESSABLE) ?? null;
+            const box = element?.closest(ANY_WINDOW) ?? null;
+            const isDouble =
+                last !== null &&
+                (key === null
+                    ? isAgain(last, event)
+                    : key.at - last.at < DOUBLE_PRESS_MS);
+            // The place of a key is none: a press of the mouse after it is never on the same spot.
+            const now: Press = {
+                button: pressed,
+                box,
+                at: timeStamp,
+                x: key === null ? clientX : NaN,
+                y: key === null ? clientY : NaN,
+            };
+
+            if (key !== null) {
+                key.hasPressed = true;
+            }
+
+            if (
+                isDouble &&
+                key === null &&
+                box !== null &&
+                box === last.box &&
+                pressed !== null &&
+                last.button !== null &&
+                pressed !== last.button
+            ) {
+                // Two buttons of one window, faster than anybody decides. Which one was meant? Nobody knows, so nothing is paid and
+                // the second does nothing either (WALK-W12A-5, 2). A payment that is out stays out.
+                lastPress.current = now;
+                swallow(event);
+                stop();
+
+                return;
+            }
+
+            const press = isDouble ? last : now;
 
             press.at = timeStamp;
             lastPress.current = press;
@@ -178,13 +257,10 @@ export function usePayDesk(
                 (isOut &&
                     (isSameButton || (isDouble && press === paying.current))) ||
                 // The question that the first one opened is not answered by the second.
-                (isDouble &&
-                    pressed !== press.button &&
-                    pressed?.closest(OPEN_WINDOW))
+                (isDouble && box !== press.box && pressed?.closest(OPEN_WINDOW))
             ) {
-                // It has done nothing yet: what it fell on may be another button, one of the window that is going away or one behind it.
-                event.preventDefault();
-                event.stopPropagation();
+                // What it fell on may be another button, one of the window that is going away or one behind it.
+                swallow(event);
 
                 return;
             }
@@ -193,10 +269,41 @@ export function usePayDesk(
                 stop();
             }
         };
-        const onKey = ({ key }: KeyboardEvent) => {
+        const onKey = ({ key, repeat, timeStamp }: KeyboardEvent) => {
+            if (PRESSING_KEYS.includes(key)) {
+                if (!repeat) {
+                    stroke.current = { key, at: timeStamp, hasPressed: false };
+                } else if (stroke.current?.key !== key) {
+                    // Held since before this page or this window had the keyboard.
+                    stroke.current = { key, at: timeStamp, hasPressed: true };
+                }
+
+                return;
+            }
+
+            if (lastPress.current !== null && !SILENT_KEYS.includes(key)) {
+                lastPress.current.at = -Infinity;
+            }
+
             if (key === 'Escape') {
                 stop();
             }
+        };
+        const onKeyUp = ({ key }: KeyboardEvent) => {
+            const ended = stroke.current;
+
+            if (ended?.key === key) {
+                // The click of Space comes right after this, still in the same task.
+                window.setTimeout(() => {
+                    if (stroke.current === ended) {
+                        stroke.current = null;
+                    }
+                });
+            }
+        };
+        /** A pointer presses now, or the window lost the keyboard and nobody will tell that the key was let go. */
+        const forgetKey = () => {
+            stroke.current = null;
         };
         const onTyped = () => {
             stop();
@@ -221,6 +328,9 @@ export function usePayDesk(
         window.addEventListener('beforeunload', stop);
         document.addEventListener('click', onPress, { capture: true });
         document.addEventListener('keydown', onKey, { capture: true });
+        document.addEventListener('keyup', onKeyUp, { capture: true });
+        document.addEventListener('pointerdown', forgetKey, { capture: true });
+        window.addEventListener('blur', forgetKey);
         document.addEventListener('input', onTyped, { capture: true });
         document.addEventListener('focusin', onFocus, { capture: true });
 
@@ -231,6 +341,11 @@ export function usePayDesk(
             window.removeEventListener('beforeunload', stop);
             document.removeEventListener('click', onPress, { capture: true });
             document.removeEventListener('keydown', onKey, { capture: true });
+            document.removeEventListener('keyup', onKeyUp, { capture: true });
+            document.removeEventListener('pointerdown', forgetKey, {
+                capture: true,
+            });
+            window.removeEventListener('blur', forgetKey);
             document.removeEventListener('input', onTyped, { capture: true });
             document.removeEventListener('focusin', onFocus, { capture: true });
         };

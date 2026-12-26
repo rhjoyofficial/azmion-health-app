@@ -497,7 +497,7 @@ Patient web routes carry `auth`, `device-session`, `surface:app`, `idle`, `conse
 | POST P`/bookings/{booking}/consent` | `calls.consult_consent.give` | text version | `api` | consent row |
 | POST P`/bookings/{booking}/pay` | `payments.checkout.pay`; a caregiver needs the scope `payments` too (`person:payments`) | practice: `paid` or `failed` | `booking_write` | `ConfirmBooking` |
 | POST P`/bookings/{booking}/move` | `booking.bookings.change` | slot, version | `booking_write` | decision 28; 409 `too_late_to_move`, `no_moves_left`, `slot_taken`, `time_clash` |
-| POST P`/bookings/{booking}/cancel` | same | the share shown, `refund_to` (one of the two words, only when the dialog asked), version | `api` | decision 29; 409 `share_changed` when the clock passed a limit meanwhile |
+| POST P`/bookings/{booking}/cancel` | same | the share shown, `refund_to` (one of the two words, only when the dialog asked), version | `api` | decision 29; 409 `share_changed` when the clock passed a limit meanwhile, and when no share is sent for a booking that is paid by now: this one comes before the version is compared (412 `stale_write`), so that "let this time go" can say why |
 
 **12a, doctor and office**
 

@@ -106,6 +106,14 @@ describe('on the website', function (): void {
         expect(PeopleFixtures::errors($late))->toBe(['let_go' => Words::get('booking_errors.paid_meanwhile')])
             ->and(MyBookingFixtures::picture())->toEqual($before);
 
+        // The same from a page that did send its version, one of before the payment (WALK-W12A-5, 3).
+        $old = MyBookingFixtures::version($this->booking->id);
+        DB::table('bookings')->where('id', $this->booking->id)->update(['updated_at' => '2027-01-15 06:00:09+00']);
+        $before = MyBookingFixtures::picture();
+        $crossed = wp12a_b_form($this->user, 'cancel', ['share_bp' => null, 'version' => $old]);
+        expect(PeopleFixtures::errors($crossed))->toBe(['let_go' => Words::get('booking_errors.paid_meanwhile')])
+            ->and(MyBookingFixtures::picture())->toEqual($before);
+
         // With a share there is a page that knew the version: without it nothing is cancelled.
         wp12a_b_form($this->user, 'cancel', ['share_bp' => 10_000, 'refund_to' => 'wallet', 'version' => null]);
         expect(MyBookingFixtures::picture())->toEqual($before);
@@ -239,6 +247,21 @@ describe('in the app', function (): void {
         'reschedule' => ['reschedule', []],
         'cancel' => ['cancel', ['share_bp' => 10_000, 'refund_to' => 'wallet']],
     ]);
+
+    it('says that it is paid when no share is sent with an old version, and still asks for a version', function (): void {
+        $path = "/bookings/{$this->booking->id}/cancel";
+        $old = MyBookingFixtures::version($this->booking->id);
+        DB::table('bookings')->where('id', $this->booking->id)->update(['updated_at' => '2027-01-15 06:00:09+00']);
+        wp12a_b_signed_in($this->user);
+        $before = MyBookingFixtures::picture();
+        $paid = wp12a_b_app($this->user, 'POST', $path, ['share_bp' => null], ['If-Match' => $old])->assertStatus(409);
+        $without = wp12a_b_app($this->user, 'POST', $path, ['share_bp' => null])->assertStatus(428);
+
+        OpenApiAnswer::assertMatches('/bookings/{booking}/cancel', 'post', $paid);
+        OpenApiAnswer::assertMatches('/bookings/{booking}/cancel', 'post', $without);
+        expect([$paid->json('code'), $paid->json('title')])->toBe(['share_changed', Words::get('booking_errors.paid_meanwhile')])
+            ->and(MyBookingFixtures::picture())->toEqual($before);
+    });
 
     it('gives the other free times of the day when the new time is taken', function (): void {
         CalendarFixtures::hold($this->free);
