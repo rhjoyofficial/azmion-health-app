@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Errors;
 
+use App\Core\Http\StaleWrite;
 use App\Core\Ui\UiPreferences;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -68,10 +69,9 @@ final class ErrorPages
     /** Where a write came from, as a path of ours. Its own address answers no GET: a reload there would be a bare 405. */
     private static function lastPage(Request $request): string
     {
-        $host = $request->getSchemeAndHttpHost();
-        $before = url()->previous('/');
-        $path = str_starts_with($before, $host.'/') ? substr($before, strlen($host)) : '/';
+        $path = (string) preg_replace('#^https?://[^/]+#i', '', StaleWrite::pageOfTheForm($request) ?? '');
 
-        return $path === $request->getRequestUri() ? '/' : $path;
+        // "//host" would lead to another website.
+        return preg_match('#^/(?!/)#', $path) !== 1 || $path === $request->getRequestUri() ? '/' : $path;
     }
 }

@@ -68,7 +68,7 @@ final class StaleWrite extends RuntimeException implements ShouldntReport
      * anything that could lead elsewhere (another host, userinfo, a backslash, a control character) gives null, and
      * the answer is then the plain 409.
      */
-    private static function pageOfTheForm(Request $request): ?string
+    public static function pageOfTheForm(Request $request): ?string
     {
         $referer = $request->headers->get('referer');
         if (! is_string($referer) || preg_match('/[\\\\\x00-\x1F\x7F]/', $referer) === 1) {
