@@ -62,7 +62,8 @@ final class KeptWish
             return null;
         }
 
-        return route(self::ROUTE, ['doctor' => $wish['doctor']], false);
+        // The path of ROUTE, written out: no code of the app asks the URL generator, which reads the host of the request.
+        return "/app/book/{$wish['doctor']}";
     }
 
     private static function now(): int
