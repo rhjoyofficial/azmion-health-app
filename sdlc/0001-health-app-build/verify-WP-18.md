@@ -72,6 +72,10 @@ Somebody who had not built it walked the package with two browsers: nothing HIGH
 | L13, settings without unit, raw keys in a refusal | MB and KB; a refusal names the setting as the page does. The rest of that sentence is still English on the Bangla page, as for every setting | `value-view.test.tsx`, `SettingRefusalNamesTest` |
 | The end of a share while the paper is open | the page closes at that moment (decision 42) | `item.test.tsx` of the console, `DoctorShareTest` |
 
+**For the join with the website (L3).** `SetLocale` stands before `throttle` on every route now, and it may ask for the own language of the signed-in person. On the public website nothing may wake the session. So at that join run the tests of session, cookies and language of the website (`tests/Feature/Web`), and look once at the order of the website's own middleware, with `route:list -v` or a test.
+
+**Known.** When the idle time ends on the add page, the dialog offers "Sign in again" on the same page only, so the chosen pictures are lost there; "sign in in a new tab, this page stays" comes with the package "session end and touch".
+
 ## Step 0: baselines
 
 Paths are under `apps/server/`. "Pinned" = the test that goes red when the number changes.
