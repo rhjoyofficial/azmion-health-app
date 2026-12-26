@@ -5,20 +5,24 @@ declare(strict_types=1);
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Models\User;
+use App\Modules\Accounts\Actions\Access\RevokeAccess;
+use App\Modules\Accounts\Models\AccessGrant;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Vault\Models\UploadSession;
 use App\Modules\Vault\Models\VaultItem;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\ActingFor;
+use Tests\Support\CmsFixtures;
 use Tests\Support\ContentFixtures;
 use Tests\Support\PeopleFixtures;
+use Tests\Support\UploadPictures;
 use Tests\Support\VaultFixtures;
 use Tests\Support\VaultPapers;
 
 /*
- * Review of the uploads, finding 2: what one person may hold at once. Both ceilings count for the person whose vault it is,
- * whoever sends, because the lock that makes the count true is the lock on the person.
+ * Review of the uploads, finding 2: how many uploads one login may have open in the vault of one person, and how much that vault
+ * may hold. The lock on the person makes both counts true.
  */
 
 beforeEach(function (): void {
@@ -52,8 +56,8 @@ describe('open uploads', function (): void {
         expect(UploadSession::query()->count())->toBe(10)
             ->and(DB::table('audit_logs')->where('action', 'vault.upload.opened')->count())->toBe(10);
     })->with([
-        'English' => ['en', '10 uploads into these health records are still open. Finish one or discard one, then try again. An upload that nobody finishes ends by itself after a day.'],
-        'Bangla' => ['bn', 'এই স্বাস্থ্য রেকর্ডে 10টি আপলোড এখনো খোলা আছে। একটি শেষ করুন অথবা বাদ দিন, তারপর আবার চেষ্টা করুন। শেষ না করা আপলোড এক দিন পরে নিজেই বন্ধ হয়।'],
+        'English' => ['en', 'You still have 10 open uploads in these health records. Finish one or discard one, then try again. An upload you do not finish ends by itself after a day.'],
+        'Bangla' => ['bn', 'এই স্বাস্থ্য রেকর্ডে আপনার 10টি আপলোড এখনো খোলা আছে। একটি শেষ করুন অথবা বাদ দিন, তারপর আবার চেষ্টা করুন। শেষ না করা আপলোড এক দিন পরে নিজেই বন্ধ হয়।'],
     ]);
 
     it('answers the add page the same way', function (): void {
@@ -92,17 +96,44 @@ describe('open uploads', function (): void {
         uclOpen($this->user, $this->person)->assertCreated();
     });
 
-    it('counts for the person, whoever sends, and never for another person', function (): void {
+    it('counts for each login alone: whoever is at the ceiling stops nobody else', function (bool $caregiverFirst): void {
         uclSet('vault.max_open_uploads', 2);
         $caregiver = ActingFor::asCaregiver($this->person, ['vault_all']);
-        uclOpen($caregiver, $this->person)->assertCreated();
-        uclOpen($this->user, $this->person)->assertCreated();
+        [$first, $second] = $caregiverFirst ? [$caregiver, $this->user] : [$this->user, $caregiver];
+        uclOpen($first, $this->person)->assertCreated();
+        uclOpen($first, $this->person)->assertCreated();
+        uclOpen($first, $this->person)->assertStatus(409);
 
-        uclOpen($caregiver, $this->person)->assertStatus(409);
-        uclOpen($this->user, $this->person)->assertStatus(409);
+        uclOpen($second, $this->person)->assertCreated();
+        uclOpen($second, $this->person)->assertCreated();
+        uclOpen($second, $this->person)->assertStatus(409);
+    })->with(['the caregiver is' => [true], 'the owner is' => [false]]);
 
-        [$otherUser, $other] = PeopleFixtures::patient('Kamal Hossain');
-        uclOpen($otherUser, $other)->assertCreated();
+    it('counts for each vault alone: a parent at the ceiling for one child opens one for the other', function (): void {
+        uclSet('vault.max_open_uploads', 1);
+        $group = PeopleFixtures::group($this->person);
+        [$tuni, $rafi] = [PeopleFixtures::dependant($group), PeopleFixtures::dependant($group, 'Rafi', '2018-05-01', 'son')];
+        uclOpen($this->user, $tuni)->assertCreated();
+        uclOpen($this->user, $tuni)->assertStatus(409);
+
+        uclOpen($this->user, $rafi)->assertCreated();
+    });
+
+    it('is closed for a caregiver whose right was taken away: no new upload, no page, no paper of the open one', function (): void {
+        $caregiver = ActingFor::asCaregiver($this->person, ['vault_all']);
+        $id = (string) uclOpen($caregiver, $this->person)->assertCreated()->json('id');
+        $ready = VaultPapers::upload($caregiver, $this->person);
+        AccessGrant::query()->where('person_id', $this->person->id)->where('grantee_id', $caregiver->id)->get()
+            ->each(fn (AccessGrant $grant) => app(RevokeAccess::class)->handle(null, $grant, 'Test'));
+
+        uclOpen($caregiver, $this->person)->assertNotFound();
+        PeopleFixtures::api('POST', "/api/v1/profiles/{$this->person->id}/uploads/{$id}/pages", ['page_no' => 1, 'file' => UploadPictures::upload(CmsFixtures::jpeg())], PeopleFixtures::app($caregiver))->assertNotFound();
+        PeopleFixtures::api('POST', "/api/v1/profiles/{$this->person->id}/vault-items", ['upload_id' => $ready->id, 'kind' => 'report', 'title' => 'Blood test', 'occurred_on' => '2027-01-10'],
+            PeopleFixtures::app($caregiver) + ['Idempotency-Key' => fake()->uuid()])->assertNotFound();
+
+        expect(UploadSession::query()->count())->toBe(2)
+            ->and(VaultItem::query()->count())->toBe(0)
+            ->and(DB::table('vault_item_pages')->where('upload_session_id', $id)->count())->toBe(0);
     });
 
     it('says nothing of a full vault to somebody who may not upload', function (): void {

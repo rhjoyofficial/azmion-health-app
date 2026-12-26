@@ -29,7 +29,7 @@ function ucrOpen(User $user, Person $person): Closure
     return fn () => app(OpenUpload::class)->handle($user, $person->id, 1, false, 1000);
 }
 
-it('gives the last place to one of two', function (string $isolation): void {
+it('gives the last place of one login to one of two', function (string $isolation): void {
     $this->race->committed(function (): void {
         for ($i = 0; $i < 9; $i++) {
             VaultPapers::upload($this->user, $this->person, []);

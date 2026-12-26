@@ -63,7 +63,7 @@ const CATALOGUE_DEPARTURES = [
     'vault.pdf_original_max_mb' => 'plan-WP-18 decisions 7 and 48 and CR-30: the largest original PDF that is kept',
     'vault.share_max_items' => 'plan-WP-18 decisions 39 and 48: papers in one share with a doctor',
     'vault.share_custom_max_hours' => 'plan-WP-18 decisions 39 and 48: the longest share a person may choose',
-    'vault.max_open_uploads' => 'review of the uploads, finding 2 (lead, 25 Dec 2026): uploads of one person that may be open at once',
+    'vault.max_open_uploads' => 'review of the uploads, finding 2 (lead, 25 Dec 2026): uploads one login may have open in the vault of one person',
     'vault.max_stored_mb' => 'review of the uploads, finding 2 (lead, 25 Dec 2026): what the vault of one person may hold',
     // CR-28 (owner decision, 22 Dec 2026).
     'data_rights.deletion_wait_days' => 'plan-WP-08 decisions 33 and 47 and CR-28: days between the accept of a deletion and the erasure',
