@@ -71,5 +71,13 @@
                 <p><a href="{{ $page['props']['site']['signInHref'] }}">{{ __('nav.website.sign_in') }}</a></p>
             </noscript>
         @endisset
+        {{-- For a page whose script files never came: it would stay white. css/app.css shows this after eight seconds, only while
+             the app is empty; without the stylesheet it simply stands here. The empty address is this very page, loaded again.
+             Behind the noscript block, which speaks first where there is one. --}}
+        <div id="not-loaded" role="alert" data-nosnippet class="mx-auto max-w-md p-4">
+            <p>{{ __('common.state.error.message') }}</p>
+            <p><a href="" class="inline-flex min-h-touch items-center text-text-link underline">{{ __('feedback.error_page.reload') }}</a></p>
+            <p><a href="tel:999" class="inline-flex min-h-touch items-center text-text-link underline">{{ __('nav.footer.emergency') }}</a></p>
+        </div>
     </body>
 </html>

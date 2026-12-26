@@ -290,6 +290,28 @@ html[data-low-data] :is(.text-mono, .font-mono) {
     --type-small-weight: 400;
 }
 
+/* The block of views/app.blade.php for a page whose scripts never came: seen after eight seconds, and only while the app
+   is empty. The two rules that take it away stay apart: a browser that does not know :has() drops the whole rule it is in. */
+#app:not(:empty) ~ #not-loaded {
+    display: none;
+}
+
+#not-loaded {
+    visibility: hidden;
+    animation: not-loaded 1ms 8s forwards;
+}
+
+/* Without JavaScript the noscript block of the website speaks; only then does it hold elements. */
+noscript:has(p) ~ #not-loaded {
+    display: none;
+}
+
+@keyframes not-loaded {
+    to {
+        visibility: visible;
+    }
+}
+
 @layer base {
     * {
         @apply border-border;
