@@ -2,10 +2,10 @@
 //   SITE_ORIGIN=http://127.0.0.1:58010 pnpm test:site
 // Two starters serve the app and call this file: scripts/site-journeys.ps1 (this PC, the last step of check.ps1) and
 // scripts/ci-site-journeys.sh (CI). Both run exactly these journeys. A new journey is one more line in `journeys`.
-// It stops at the first broken assertion and exits 1. It writes journeys.json (what ran), hosts.txt (every host a page
-// asked), nfr03.json (the time to a usable page) and, after a failure, failed.png into SITE_EVIDENCE_DIR (default: the git-ignored storage/site-journeys).
+// A broken journey stops there, the others still run, and it exits 1. It writes journeys.json (what ran), hosts.txt (every
+// host a page asked), nfr03.json (the time to a usable page) and a failed-<number>.png of each broken journey into SITE_EVIDENCE_DIR (default: the git-ignored storage/site-journeys).
 import assert from 'node:assert/strict';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -57,10 +57,11 @@ const journeys = [
 ];
 
 // Every host a page asks, sockets included. An address without a host (data:, blob:) leaves the browser for nobody.
-function recordHosts(context) {
+function recordHosts(context, asked) {
     const record = (address) => {
         const { host } = new URL(address);
         if (host) {
+            asked.add(host);
             hosts.add(host);
         }
     };
@@ -72,10 +73,11 @@ function recordHosts(context) {
 }
 
 // Each journey is a new visitor: its own context, so no cookie or cache of the one before.
-async function run(browser, [name, journey]) {
+async function run(browser, [name, journey], number) {
     const context = await browser.newContext();
     context.setDefaultTimeout(30_000);
-    recordHosts(context);
+    const asked = new Set();
+    recordHosts(context, asked);
     const page = await context.newPage();
     const started = performance.now();
     const result = { name, passed: false, seconds: 0 };
@@ -83,7 +85,7 @@ async function run(browser, [name, journey]) {
     try {
         await journey(page);
         assert.deepEqual(
-            [...hosts].filter((host) => host !== site.host),
+            [...asked].filter((host) => host !== site.host),
             [],
             'hosts other than the served one that a page asked',
         );
@@ -91,7 +93,10 @@ async function run(browser, [name, journey]) {
     } catch (error) {
         result.error = error.message;
         await page
-            .screenshot({ path: `${evidenceDir}/failed.png`, timeout: 5_000 })
+            .screenshot({
+                path: `${evidenceDir}/failed-${number}.png`,
+                timeout: 5_000,
+            })
             .catch(() => {});
     } finally {
         result.seconds = Math.round((performance.now() - started) / 100) / 10;
@@ -108,22 +113,23 @@ setTimeout(() => {
 }, 600_000).unref();
 
 await mkdir(evidenceDir, { recursive: true });
-for (const old of ['journeys.json', 'hosts.txt', 'nfr03.json', 'failed.png']) {
-    await rm(`${evidenceDir}/${old}`, { force: true });
+for (const old of await readdir(evidenceDir)) {
+    if (/^(journeys\.json|hosts\.txt|nfr03\.json|failed.*\.png)$/.test(old)) {
+        await rm(`${evidenceDir}/${old}`, { force: true });
+    }
 }
 
 const browser = await chromium.launch();
 const results = [];
 
-for (const journey of journeys) {
-    const result = await run(browser, journey);
+for (const [index, journey] of journeys.entries()) {
+    const result = await run(browser, journey, index + 1);
     results.push(result);
     console.log(
         `${result.passed ? 'ok' : 'FAILED'}  ${result.name} (${result.seconds} s)`,
     );
     if (!result.passed) {
         console.error(result.error);
-        break;
     }
 }
 
