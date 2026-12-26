@@ -49,6 +49,35 @@ it('refuses a word that is no part of an address, and names that are none', func
     [['name_en' => str_repeat('a', 121)], 'name_en'], [['sort' => -1], 'sort'], [['sort' => 40_000], 'sort'], [['sort' => 'x'], 'sort'],
 ]);
 
+it('says why a word cannot be the word in the address, in words of the page', function (string $key, string $words): void {
+    VideoFixtures::send('POST', '/admin/videos/topics', topicBody(['key' => $key]))->assertStatus(422)
+        ->assertJsonPath('errors.key', [__("admin_videos.topic.{$words}")]);
+})->with([['sample_child', 'key_sample'], ['Child Health', 'key_error'], ['1child', 'key_error']]);
+
+it('refuses a name another topic has, without looking at case and spaces, and names every field that has one', function (array $over, array $fields): void {
+    $this->topic->update(['name_bn' => 'শিশুর স্বাস্থ্য', 'name_en' => 'Child health']);
+    $taken = array_fill_keys($fields, [__('admin_videos.topic.name_taken')]);
+    $names = [...['name_bn' => 'অন্য নাম', 'name_en' => 'Another name'], ...$over];
+    expect(VideoFixtures::send('POST', '/admin/videos/topics', topicBody($names))->assertStatus(422)->json('errors'))->toBe($taken);
+
+    $other = HealthVideoTopic::factory()->create();
+    $row = topicRow($other->key);
+    $body = [...$names, 'sort' => 1, 'is_active' => true, 'version' => $row['version']];
+    expect(VideoFixtures::send('PATCH', $row['save'], $body)->assertStatus(422)->json('errors'))->toBe($taken)
+        ->and($other->refresh()->only(['name_bn', 'name_en']))->not->toBe($names)
+        ->and(HealthVideoTopic::query()->count())->toBe(2)->and(VideoVisits::audits($other->id))->toBe([]);
+})->with([
+    'the English one' => [['name_en' => 'child  HEALTH'], ['name_en']], 'without a space' => [['name_en' => 'Childhealth'], ['name_en']],
+    'the Bangla one' => [['name_bn' => 'শিশুর  স্বাস্থ্য'], ['name_bn']], 'both' => [['name_bn' => 'শিশুর স্বাস্থ্য', 'name_en' => 'Child health'], ['name_bn', 'name_en']],
+]);
+
+it('lets a topic keep its own names, also written another way', function (): void {
+    $this->topic->update(['name_bn' => 'শিশুর স্বাস্থ্য', 'name_en' => 'Child health']);
+    $row = topicRow($this->topic->key);
+    VideoFixtures::send('PATCH', $row['save'], ['name_bn' => 'শিশুর স্বাস্থ্য', 'name_en' => 'Child Health', 'sort' => 7, 'is_active' => true, 'version' => $row['version']])->assertStatus(303);
+    expect($this->topic->refresh()->name_en)->toBe('Child Health');
+});
+
 it('changes names, place and switch, never the key, and refuses an old page', function (): void {
     $row = topicRow($this->topic->key);
     $body = ['name_bn' => 'নতুন', 'name_en' => 'New', 'sort' => 9, 'is_active' => false, 'key' => 'another_key', 'version' => $row['version']];

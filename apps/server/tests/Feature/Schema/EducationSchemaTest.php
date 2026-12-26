@@ -115,6 +115,14 @@ describe('health_video_topics', function (): void {
         schemaAccepts(fn () => HealthVideoTopic::factory()->create(['key' => 'sample_heart_health']));
     });
 
+    it('keeps each name once, without looking at case, spaces and the way a letter is stored', function (): void {
+        HealthVideoTopic::factory()->create(['name_bn' => "হৃদরো\u{09DF} ও রক্ত", 'name_en' => 'Heart and blood']);
+
+        schemaRefuses(fn () => HealthVideoTopic::factory()->create(['name_en' => 'HEART and  blood']), 'health_video_topics_name_en_unique');
+        schemaRefuses(fn () => HealthVideoTopic::factory()->create(['name_bn' => "হৃদরো\u{09AF}\u{09BC} ওরক্ত"]), 'health_video_topics_name_bn_unique');
+        schemaAccepts(fn () => HealthVideoTopic::factory()->create(['name_bn' => 'হৃদরোগ', 'name_en' => 'Heart']));
+    });
+
     it('cannot remove a topic a video points at (RESTRICT); an unused topic may go (sample reset)', function (): void {
         $used = HealthVideo::factory()->create()->topic_id;
         $unused = HealthVideoTopic::factory()->create();

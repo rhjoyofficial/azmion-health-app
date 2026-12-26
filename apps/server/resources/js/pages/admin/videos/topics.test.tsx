@@ -1,6 +1,7 @@
 // The topics of the videos (plan-WP-23, 23a; Figma AD-71): both names, the order, on and off. A topic is never deleted.
 import { router } from '@inertiajs/react';
-import { screen, within } from '@testing-library/react';
+import type { VisitOptions } from '@inertiajs/core';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { LOOKS, applyTheme, lookName, setAdminPage } from '@/kit/test/admin';
@@ -98,6 +99,59 @@ it('says what is wrong before it is sent', async () => {
     expect(field('admin_videos.topic.name_bn')).toHaveAccessibleDescription(
         like('en', 'admin_videos.topic.name_error', { max: 120 }),
     );
+});
+
+it('says before it is sent that a word of the samples is not free, and after it which name is taken', async () => {
+    renderKit(<VideoTopics {...videoTopics()} />);
+    await userEvent.click(
+        screen.getByRole('button', { name: word('admin_videos.topic.new') }),
+    );
+    const key = field('admin_videos.topic.column.key');
+    const create = () =>
+        userEvent.click(
+            sheet().getByRole('button', {
+                name: word('admin_videos.topic.create'),
+            }),
+        );
+    await userEvent.type(key, 'sample_child');
+    await userEvent.type(field('admin_videos.topic.name_bn'), 'শিশু');
+    await userEvent.type(field('admin_videos.topic.name_en'), 'Children');
+    await create();
+    expect(post).not.toHaveBeenCalled();
+    expect(key).toHaveAccessibleDescription(
+        like('en', 'admin_videos.topic.key_sample'),
+    );
+
+    await userEvent.clear(key);
+    await userEvent.type(key, 'child');
+    await create();
+    const heard = post.mock.calls[0]![2] as Required<VisitOptions>;
+    act(() => {
+        heard.onError({ name_en: word('admin_videos.topic.name_taken') });
+        heard.onFinish({} as never);
+    });
+    expect(field('admin_videos.topic.name_en')).toHaveFocus();
+    expect(field('admin_videos.topic.name_en')).toHaveAccessibleDescription(
+        like('en', 'admin_videos.topic.name_taken'),
+    );
+});
+
+it('keeps the button and "Cancel" beside each other in the foot of the sheet', async () => {
+    renderKit(<VideoTopics {...videoTopics()} />);
+    await userEvent.click(
+        screen.getByRole('button', { name: word('admin_videos.topic.new') }),
+    );
+    const create = sheet().getByRole('button', {
+        name: word('admin_videos.topic.create'),
+    });
+    const cancel = sheet().getByRole('button', {
+        name: word('common.actions.cancel'),
+    });
+
+    expect(create.parentElement).toBe(cancel.parentElement);
+    expect(create.closest('form')).toBeNull();
+    await userEvent.click(cancel);
+    expect(screen.queryByRole('dialog')).toBeNull();
 });
 
 it('switches a topic off on the version its values came from; its key stays', async () => {
