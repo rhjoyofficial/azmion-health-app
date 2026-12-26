@@ -280,10 +280,12 @@ describe('FilmUpload', () => {
             await question();
             expect(server.pieces.size).toBe(2);
             expect(onStopped).not.toHaveBeenCalled();
+            // The other tab goes on sending while somebody reads. One yes is enough all the same.
+            await server.has(filmFile('a', 2500), 1, 2, 3);
             await inDialog('videos_common.upload.stop_confirm');
 
             await waitFor(() => expect(onStopped).toHaveBeenCalledTimes(1));
-            expect(server.stoppedWith).toEqual([0, 2000]);
+            expect(server.stoppedWith).toEqual([0, 2500]);
             expect(container).not.toHaveTextContent(/is here already/);
         });
 
