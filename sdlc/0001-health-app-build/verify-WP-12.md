@@ -27,11 +27,78 @@
 
 | The database's own log on the real website | The same three settings on another machine. Without them `/health` answers 503 | Whoever sets up the real website |
 | 50 bookings at the same moment take longer than the plan allows | Missed: 95 % within 348 ms, the plan says 300. The rule itself holds: ten booked, forty refused | The speed package after WP-12a ("Speed, next package" below). Closed when `BookingLoadTest` is green in a quiet window |
-| A walk through the pages by hand, 360 px wide | The browser tests open every page alone; nobody has walked the whole way yet | Somebody who built nothing here |
+| A walk through the pages by hand | Walked on 26 Dec 2026 by somebody who built nothing here, 360 and 1,280 px, both languages (`w12a-walk/WALK-W12A.md`): one high, four medium, six low. Repaired since, see "The walk and its repairs" | The same walker, who walks the repaired points again |
 | Recording on Firefox, on an iPhone and on Android | Never tried (see the next part). A kind of sound the server does not know is refused with "write it instead" | A person with the phones, before the first patient |
 | Headers of the pages | When the website gets strict headers they must allow `microphone=(self)` and `media-src 'self' blob:`, or recording and listening stop | WP-25 |
 | The text of the consent for a consult | Seeded with "draft" in the text | A lawyer (plan, "Gate") |
-| The new Bangla | Written here, not read by a native reader | A person |
+| The new Bangla | Written here, not read by a native reader. The sentences of the repairs after the walk are listed under "The walk and its repairs" | A person |
+
+## The walk and its repairs, 26 Dec 2026
+
+Report: `H:/WORK/AZMION/wp08-scratch/w12a-walk/WALK-W12A.md`. Every repair has a test that was red first, in a commit of its own.
+
+| # | What the walker saw | Now | Commit, proof |
+|---|---|---|---|
+| 1 HIGH | The next page opened scrolled down, the emergency page with "Call 999" above the screen | One helper for the app, `lib/next-page.ts`: the place stays only while the same page stays. Another page opens at its top with the focus on its heading | 91f3b667. `next-page.browser.test.tsx`: 360 and 1,280 px, both languages, large text; the red block and 999, the held time, "confirmed" with doctor and time stand in the first screen |
+| 2 | A recording that was not sent and typed words were lost without a question | "Pay" asks "send it, then pay" (first) or "pay without it"; when the sending fails nothing is paid. Leaving asks, for Back, links and the bar alike. Never held up: the end of a session, signing out, the emergency page, 999 | 472ebbfa. `pay-with-recording.test.tsx`, `leaving.browser.test.tsx` |
+| 3 | "Book this doctor" was forgotten by the sign-in | Kept in the session: only the route `app.book.doctor` with a valid id, 30 minutes, once, only for the patient area, gone at sign-out. Never an address from the request | 5b858d37. `WishBeforeSignInTest`, also through all steps of the sign-up |
+| 4 | After leave or a suspension the office read that booked patients stay as they are | The words follow the cause (`CannotCome`): told, on the call list, cancelled by itself at the start with the whole fee back. After a changed plan the old sentence stays | a51ca396. `SchedulePagesTest`, `doctor-out.test.tsx` |
+| 5 | Half of the consent text stood in a small box that scrolls | The whole text, at every size | e82fed15. `steps.browser.test.tsx`, five sizes |
+| 6 | "You can change it until the consult begins" after the end | Said only while it is true; for the doctor the server says it (`patientCanWrite`) | a3d017d8. `DoctorBookingsTest`, `intake-section.test.tsx`, `voice-recorder.test.tsx` |
+| 7 | "100.00 of the price" | "50%", "33.50%", written in one place (`formatShare`) | 9e8241c1 |
+| 8 | A screen reader was not told of a refused time, and the focus was lost | The refusal is an alert and takes the focus; a day that was asked for keeps it | 558ac168. `slot-picker.browser.test.tsx` |
+| 9 | "Too many unpaid bookings" led nowhere | A link to the list where the unpaid booking stands, also when it is a child's | 1616097e. `TimesTest`, `times.test.tsx` |
+| 10 | Nothing said that the earlier recording is not taken over | The new booking says it has to be recorded again. Nothing is taken over | 994bd548. `StepsPageTest` |
+| 11 | Small things | The reason for "consent first" stands where the page brings the reader, "Consent given" is not under the bar, a number for a doctor who is not approved, one word for practice, a unit for "Booking horizon", plain words for a wrong setting, no promise on a day that is over | 0207febd. `consent-place.browser.test.tsx`, `AdminSettingsRoutesTest`, `DoctorBookingsTest` |
+
+Checked after the repairs, on 9f29baf2 (the page after it changes only this file). Not the whole suite again, but every part a repair touches:
+
+| Part | Result | Log |
+|---|---|---|
+| PHP: Booking 833, Doctors 1,938, Foundation 1,129, Accounts (consent, sign-up, sign-out, sessions) 451, settings of the admin 98, words 97, `tests/Architecture` 87 | 4,633 passed at the end | `f1` to `f10`, `g11` to `g15`, `f5b` |
+| Unit tests of the pages, all of them | 3,828 passed | `fu1` to `fu8` |
+| Browser: every booking page, calendar, windows, sign-in, doctors, roster, console | 488 passed at the end | `fb1` to `fb3`, `F-sb` |
+| Weight of the first page of a patient | under the ceiling of 680,000 bytes | `fpw` |
+| Types, lint, format, Larastan, Pint, build | no error | `fstan2`, `pint`, `fbuild` |
+
+Two were red and are repaired: `OutboundLinksTest` (the way back to the wished doctor used the URL generator; now a path of our own, 9f29baf2), and `steps-back.browser.test.tsx` (a step back with words that are not saved asks first now; the test answers the question, 49fcdb52).
+
+Left as it is:
+
+- **The notice to a parent or caregiver does not name the patient.** The rule for the notices of a booking is "a doctor, a date and a time and nothing else", because a notice may be read by whoever holds the phone (`BookingNoticesTest`). Decision 42 of plan-WP-08 allows names in other notices in the app. For the lead.
+- The hours of the helplines stay (ruling of the lead).
+- Somebody who is signed in, opens "book this doctor" and has to renew the consent first goes to the first page afterwards, not to the doctor. During a sign-in the wish is kept through the consent.
+
+**New or changed Bangla of these repairs, for the native reader:**
+
+| Key | Bangla | English |
+|---|---|---|
+| `admin_settings.error.whole_number` | পূর্ণ সংখ্যা লিখুন। | Type a whole number. |
+| `admin_settings.error.at_least` | কমপক্ষে {n} হতে হবে। | Must be at least {n}. |
+| `admin_settings.error.at_most` | সর্বোচ্চ {n} হতে পারবে। | Must be at most {n}. |
+| `booking_errors.practice_failed` | অনুশীলনের পেমেন্ট হয়নি। কিছু বদলায়নি, আবার চেষ্টা করতে পারেন। | The practice payment failed. Nothing changed; you can try again. |
+| `booking_office.one.refund_line` | {taka} (ফির {share}%) | {taka} ({share}% of the price) |
+| `booking_office.own.closed.message` | আপনার ডাক্তার অ্যাকাউন্ট এখন অনুমোদিত নয়। তাই এখানে কোনো বুকিং, ফর্ম বা রেকর্ডিং খোলা যাবে না। ভুল মনে হলে আমাদের অফিসে ফোন করুন: {phone}। | Your doctor account is not approved at the moment, so no booking, form or recording opens here. If you think this is a mistake, call our office: {phone}. |
+| `booking_steps.voice.earlier_gone` | আগের বুকিংয়ের রেকর্ডিং এই বুকিংয়ে আসেনি। ডাক্তারকে শোনাতে চাইলে আবার রেকর্ড করুন। | The recording from your earlier booking is not kept for this one. If the doctor should hear it, please record it again. |
+| `booking_steps.lost.payment` | এটি পৌঁছেছে কি না এখনো জানা যায়নি। সংযোগ ফিরলে আবার চেষ্টা করুন; দুবার টাকা কাটা হবে না। | We do not know yet whether it arrived. Try again when the connection is back; nothing is taken twice. |
+| `booking_steps.pay.unsent_title` | আপনার রেকর্ডিং এখনো পাঠানো হয়নি | Your recording is not sent yet |
+| `booking_steps.pay.unsent_body` | না পাঠালে ডাক্তার এটি শুনতে পাবেন না। টাকা দেওয়ার পরেও আবার রেকর্ড করতে পারবেন। | The doctor hears it only when you send it. You can also record again after paying. |
+| `booking_steps.pay.unsent_send` | পাঠিয়ে তারপর টাকা দিন | Send it, then pay |
+| `booking_steps.pay.unsent_without` | না পাঠিয়েই টাকা দিন | Pay without it |
+| `booking_steps.pay.unsent_back` | ফিরে যান | Go back |
+| `booking_steps.pay.unsent_failed` | রেকর্ডিং পাঠানো যায়নি, তাই টাকাও দেওয়া হয়নি। | The recording could not be sent, so nothing was paid. |
+| `booking_steps.leave.title` | এই পাতা ছেড়ে যাবেন? | Leave this page? |
+| `booking_steps.leave.words` | আপনার লেখা সংরক্ষণ হয়নি। চলে গেলে লেখাটি হারিয়ে যাবে। | What you wrote is not saved. It is lost if you leave. |
+| `booking_steps.leave.recording` | আপনার রেকর্ডিং পাঠানো হয়নি। চলে গেলে সেটি হারিয়ে যাবে। | Your recording is not sent. It is lost if you leave. |
+| `booking_steps.leave.both` | আপনার লেখা সংরক্ষণ হয়নি, রেকর্ডিংও পাঠানো হয়নি। চলে গেলে দুটিই হারিয়ে যাবে। | What you wrote is not saved and your recording is not sent. Both are lost if you leave. |
+| `booking_steps.leave.stay` | এখানেই থাকুন | Stay here |
+| `booking_steps.leave.go` | চলে যান | Leave |
+| `doctors.problem.bmdc_sample_only` | এটি অনুশীলনের সাইট। SAMPLE- দিয়ে শুরু হওয়া একটি নমুনা নম্বর দিন। | This is a trial site. Use a sample number that starts with SAMPLE-. |
+| `doctors_admin.status.suspend.body` | এখন থেকে নতুন বুকিং ও ডিউটি বন্ধ। যাঁদের টাকা দেওয়া পরামর্শ আছে, তাঁদের জানানো হবে যে ডাক্তার আসতে পারবেন না। তাঁরা বুকিংয়ের "ফোন করতে হবে" তালিকায় থাকবেন। কেউ সময় না বদলালে বা বাতিল না করলে শুরুর সময়ে পরামর্শটি নিজে থেকে বাতিল হবে, পুরো ফি ফেরত যাবে। | No new booking and no duty from now on. Patients who have paid for a consult are told that the doctor cannot come. They stand under Bookings, "To call". A consult that nobody moves or cancels ends by itself when it should begin, and the whole fee goes back. |
+| `schedule.kept.out` | এই সময়ে ডাক্তার আসতে পারবেন না। যাঁরা টাকা দিয়েছেন, তাঁদের তা জানানো হয়। তাঁরা বুকিংয়ের "ফোন করতে হবে" তালিকায় আছেন। কেউ সময় না বদলালে বা বাতিল না করলে শুরুর সময়ে পরামর্শটি নিজে থেকে বাতিল হবে, পুরো ফি ফেরত যাবে। | The doctor cannot come at these times. Patients who have paid are told, and stand under Bookings, "To call". A consult that nobody moves or cancels ends by itself when it should begin, and the whole fee goes back. |
+| `schedule.kept.out_own` | এই সময়ে আপনি আসতে পারবেন না। যাঁরা টাকা দিয়েছেন, তাঁদের তা জানানো হয়। তাঁরা অন্য সময় নিতে বা বাতিল করতে পারেন। কেউ সময় না বদলালে বা বাতিল না করলে শুরুর সময়ে পরামর্শটি নিজে থেকে বাতিল হবে, পুরো ফি ফেরত যাবে। | You cannot come at these times. Patients who have paid are told, and can choose another time or cancel. A consult that nobody moves or cancels ends by itself when it should begin, and the whole fee goes back. |
+| `schedule.exceptions.add_out` | এই সময়ে যাঁদের টাকা দেওয়া পরামর্শ আছে, তাঁদের জানানো হবে যে ডাক্তার আসতে পারবেন না। তাঁরা বুকিংয়ের "ফোন করতে হবে" তালিকায় থাকবেন। কেউ সময় না বদলালে বা বাতিল না করলে শুরুর সময়ে পরামর্শটি নিজে থেকে বাতিল হবে, পুরো ফি ফেরত যাবে। | Patients who have paid for a consult in this time are told that the doctor cannot come. They stand under Bookings, "To call". A consult that nobody moves or cancels ends by itself when it should begin, and the whole fee goes back. |
+| `schedule.exceptions.add_out_own` | এই সময়ে যাঁদের টাকা দেওয়া পরামর্শ আছে, তাঁদের জানানো হবে যে আপনি আসতে পারবেন না। তাঁরা অন্য সময় নিতে বা বাতিল করতে পারবেন। কেউ সময় না বদলালে বা বাতিল না করলে শুরুর সময়ে পরামর্শটি নিজে থেকে বাতিল হবে, পুরো ফি ফেরত যাবে। | Patients who have paid for a consult in this time are told that you cannot come. They can choose another time or cancel. A consult that nobody moves or cancels ends by itself when it should begin, and the whole fee goes back. |
 
 ## The first tries (step 0 of the plan)
 
