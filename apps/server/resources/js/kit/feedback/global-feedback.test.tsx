@@ -62,7 +62,7 @@ describe('offline banner slot', () => {
         expect(screen.getByRole('status')).toHaveTextContent('You are offline');
         // Nothing opens without a connection on the website, and no page says that it does (walk of 26 Dec, L8).
         expect(screen.getByRole('status')).toHaveTextContent(
-            'What is on this page stays here. Other pages open, and changes are saved, when you are back online.',
+            'What is on this page stays here. You can open other pages and save changes when you are back online.',
         );
     });
 });
