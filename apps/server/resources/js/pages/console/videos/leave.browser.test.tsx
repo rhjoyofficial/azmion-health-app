@@ -153,12 +153,14 @@ async function saveText() {
 /** The text is on its way, the subtitles wait behind it. */
 async function saveTwo(server: Server) {
     await userEvent.upload(
-        screen.getByLabelText(like('en', 'videos_common.form.captions')),
+        await screen.findByLabelText(
+            like('en', 'videos_common.form.subtitles'),
+        ),
         new File(['WEBVTT'], 'one.vtt', { type: 'text/vtt' }),
     );
     await saveText();
     await expect.poll(() => server.writes).toHaveLength(1);
-    await userEvent.click(await button('form.captions_save'));
+    await userEvent.click(await button('form.subtitles_save'));
 }
 
 const leaveByLink = async () =>
