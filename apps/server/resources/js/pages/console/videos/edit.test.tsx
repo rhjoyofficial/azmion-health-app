@@ -729,8 +729,9 @@ describe('the public website', () => {
         const unsure = () =>
             screen.queryByText(word('console_videos.website_unsure'));
         const online = () =>
-            act(() => {
+            act(async () => {
                 window.dispatchEvent(new Event('online'));
+                await new Promise((done) => setTimeout(done));
             });
 
         it.each([0, 500, 503])(
@@ -754,7 +755,7 @@ describe('the public website', () => {
                 ).toBeNull();
                 expect(reload).not.toHaveBeenCalled();
 
-                online();
+                await online();
                 expect(sent[1]).toEqual(['GET', none.website]);
                 await answer(200, { allowed: false });
                 expect(unsure()).toBeNull();
@@ -770,7 +771,7 @@ describe('the public website', () => {
             renderKit(<EditVideo {...pages.ready} />);
             await userEvent.click(box());
             await answer(0);
-            online();
+            await online();
             await answer(200, { allowed: true });
 
             expect(unsure()).toBeNull();
@@ -826,7 +827,7 @@ describe('the public website', () => {
             await userEvent.click(box());
             await answer(0);
             unmount();
-            online();
+            await online();
 
             expect(sent).toHaveLength(1);
         });
