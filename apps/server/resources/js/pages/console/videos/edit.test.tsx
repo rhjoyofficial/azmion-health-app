@@ -673,7 +673,7 @@ describe('what others did', () => {
         ).toBeInTheDocument();
     });
 
-    it('a film that is gone: why, and nothing to press but the website and the way back', () => {
+    it('a film that is gone: why, and nothing to press but the way back', () => {
         renderKit(<EditVideo {...myVideoMarked()} />);
 
         expect(
@@ -688,7 +688,13 @@ describe('what others did', () => {
         ).toBeNull();
         const main = within(screen.getByRole('main'));
         expect(main.queryAllByRole('button')).toEqual([]);
-        expect(main.getAllByRole('switch')).toHaveLength(1);
+        // The film is never published again: a yes for the public website would promise what cannot happen.
+        expect(main.queryAllByRole('switch')).toEqual([]);
+        expect(
+            screen.queryByRole('heading', {
+                name: word('console_videos.website'),
+            }),
+        ).toBeNull();
         expect(
             screen.getByRole('link', { name: word('console_videos.back') }),
         ).toHaveAttribute('href', '/console/videos');

@@ -58,7 +58,7 @@ it('refuses every change of a video whose film is gone', function (): void {
     $page = VideoVisits::open("/console/videos/{$video->id}", 'console/videos/edit');
     expect($page['film']['state'])->toBe('gone')->and($page['film']['goneBecause'])->toContain('a person is shown')->and($page['preview'])->toBeNull()
         ->and($page['personShown'])->not->toBeNull()
-        ->and(array_keys(array_filter($page['actions'])))->toEqualCanonicalizing(['website', 'back']);
+        ->and(array_keys(array_filter($page['actions'])))->toBe(['back']);
 });
 
 it('works after taking off: changed, sent again and approved it is live with the new words', function (): void {

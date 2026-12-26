@@ -191,7 +191,7 @@ it('offers it for a film the doctor took back, without a word of what is in the 
     $own = VideoVisits::open("/console/videos/{$video->id}", 'console/videos/edit');
     expect($own['state'])->toBe('rejected')->and($own['sentBack'])->toBeNull()->and($own['personShown']['reason'])->toBe('MARKER patient seen')
         ->and($own['film']['state'])->toBe('gone')->and($own['preview'])->toBeNull()->and($own['submit'])->toBeNull()
-        ->and(array_keys(array_filter($own['actions'])))->toEqualCanonicalizing(['website', 'back']);
+        ->and(array_keys(array_filter($own['actions'])))->toBe(['back']);
 });
 
 it('shows every round with its names to who decides, and opens the history', function (): void {
