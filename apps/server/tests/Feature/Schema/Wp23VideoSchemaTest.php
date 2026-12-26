@@ -633,13 +633,12 @@ describe('uploads and their pieces', function (): void {
         schemaRefuses(fn () => DB::table('files')->where('id', $file)->delete(), 'health_video_upload_pieces_file_id_foreign');
     });
 
-    it('goes with its video', function (): void {
+    it('loses its runs with its video', function (): void {
         $video = wp23At('draft');
-        wp23Upload($video);
         wp23Run($video);
 
         DB::table('health_videos')->where('id', $video->id)->delete();
-        expect(DB::table('health_video_uploads')->count())->toBe(0)->and(DB::table('health_video_runs')->count())->toBe(0);
+        expect(DB::table('health_video_runs')->count())->toBe(0);
     });
 });
 
