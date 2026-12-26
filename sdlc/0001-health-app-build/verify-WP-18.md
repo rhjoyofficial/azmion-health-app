@@ -5,6 +5,32 @@
 - Branch read: `wp/18-step0`, cut from `wp/08-accounts` at **bab79119** (WP-08 finished, not merged; main is 5b574b5a and is inside the branch).
 - Date: 24 Dec 2026. Step 0 was done by reading and by `git grep`. No test was run, no container was started, no database was read.
 
+## Review of the uploads (25 Dec 2026): what was repaired on `wp/18a-review`
+
+One line for each finding of the independent review. Findings 1 (a title in the log) and 7 (launch list) are not repaired here.
+
+| Finding | What stands now | Where | Test |
+|---|---|---|---|
+| 2a, open uploads | one person has at most `vault.max_open_uploads` (10) open; one more is a 409 `too_many_open_uploads` that says finish or discard one. Counted under the person lock, whoever sends; one whose day is over does not count | `Actions/Uploads/OpenUpload.php` | `UploadCeilingsTest`, `UploadCeilingRaceTest` (both isolation levels) |
+| 2b, stored bytes | a vault of `vault.max_stored_mb` (2048) opens no new upload: 409 `vault_full`. Papers stay readable and deletable, and an open upload may be finished, so a vault can end above the number by what was open | the same; index `files_vault_owner_size_index`, migration `2026_12_23_018001` | the same, `Index/CeilingIndexTest` |
+| 3, read behind a save | the app's save and edit answer with the whole paper, so they write one row in `access_logs` for everybody but the person, like opening it | `Http/Controllers/Api/VaultItemsController.php` | `AppSaveReadLogTest` |
+| 4, repeated answers | every repeated answer of `Idempotency` carries `Cache-Control: no-store` | `app/Core/Http/Middleware/Idempotency.php` | `IdempotencyNoStoreTest`, `AppSaveReadLogTest` |
+| 5, hidden colours | a page of the vault is laid on white before it is stored (`ImageLimits::$onWhite`); pictures of other areas keep their transparency | `app/Core/Files/ImageReencoder.php`, `Actions/Uploads/StoreUploadPage.php` | `PageOnWhiteTest`, `ImageReencoderOnWhiteTest` |
+| 6, file of another person | a file whose owner is not the person of the item is a 404, with an error line that holds the two ids | `Support/ItemPages.php` | `FileOwnerTest` |
+
+The sum of finding 2b on PostgreSQL 18.7 with 203,000 rows in `files` (200 people, one of them with 4,000 files, vacuumed): the
+planner takes the new index by itself and reads no row of the table. Without the index it reads 87 blocks through the index of
+the owner, and here the rows of one person lie together; spread over months they do not.
+
+```
+Aggregate (actual rows=1.00 loops=1)
+  Buffers: shared hit=6 read=14 written=13
+  ->  Index Only Scan using files_vault_owner_size_index on files (actual rows=3600.00 loops=1)
+        Index Cond: (owner_person_id = '00000000-0000-7000-8000-000000000001'::uuid)
+        Heap Fetches: 0
+Execution Time: 0.648 ms
+```
+
 ## Step 0: baselines
 
 Paths are under `apps/server/`. "Pinned" = the test that goes red when the number changes.
