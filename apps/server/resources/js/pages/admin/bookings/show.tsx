@@ -23,9 +23,10 @@ import {
     Fact,
     WhoToCall,
     useActedByWords,
+    FailureLine,
     useDeadLineToast,
-    useServerFailedToast,
 } from './parts';
+import type { OfficeFailure } from './parts';
 
 /** Everything, in basis points. */
 const ALL = 10000;
@@ -44,7 +45,8 @@ export default function OfficeBooking({
     const format = useFormat();
     const actedBy = useActedByWords();
     useDeadLineToast();
-    const sayServerFailed = useServerFailedToast();
+    /** Of the cancel: it stays in the window until the next try. */
+    const [failure, setFailure] = useState<OfficeFailure | null>(null);
     const { run, dialog } = useAdminRun();
     const [cancelling, setCancelling] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -131,7 +133,10 @@ export default function OfficeBooking({
                     <Button
                         variant="danger"
                         className="self-start max-sm:self-stretch"
-                        onClick={() => setCancelling(true)}
+                        onClick={() => {
+                            setFailure(null);
+                            setCancelling(true);
+                        }}
                     >
                         {t('booking_office.cancel.open')}
                     </Button>
@@ -141,9 +146,11 @@ export default function OfficeBooking({
                         cancel={cancel}
                         feeTaka={booking.feeTaka}
                         problem={problem}
+                        failure={failure}
                         busy={busy}
                         onConfirm={(gives, reason) => {
                             setBusy(true);
+                            setFailure(null);
                             run(
                                 {
                                     method: 'post',
@@ -157,7 +164,9 @@ export default function OfficeBooking({
                                 },
                                 {
                                     // A refusal or a failure leaves the dialog open with the words typed so far.
-                                    onServerFailed: sayServerFailed,
+                                    onServerFailed: () =>
+                                        setFailure('server_failed'),
+                                    onLineDead: () => setFailure('line_dead'),
                                     onSuccess: () => setCancelling(false),
                                     onFinish: () => setBusy(false),
                                 },
@@ -176,6 +185,7 @@ function CancelDialog({
     cancel,
     feeTaka,
     problem,
+    failure,
     busy,
     onConfirm,
 }: {
@@ -184,6 +194,7 @@ function CancelDialog({
     cancel: OfficeCancel;
     feeTaka: number;
     problem: string | undefined;
+    failure: OfficeFailure | null;
     busy: boolean;
     onConfirm: (gives: 'rule' | 'all', reason: string) => void;
 }) {
@@ -217,6 +228,7 @@ function CancelDialog({
             {problem === undefined ? null : (
                 <Alert tone="danger" title={problem} announce />
             )}
+            <FailureLine failure={failure} />
             {hasChoice ? (
                 <RadioGroup
                     label={t('booking_office.cancel.gives')}
