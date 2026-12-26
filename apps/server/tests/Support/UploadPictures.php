@@ -91,6 +91,20 @@ final class UploadPictures
         return 'X5O!P%@AP[4\PZX54(P^)7CC)7}$'.'EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*';
     }
 
+    /** A PNG with a red part on the left that is fully see-through, and a dark part on the right that is solid. */
+    public static function seeThrough(int $width = 1000, int $height = 800): string
+    {
+        $image = imagecreatetruecolor($width, $height);
+        imagealphablending($image, false);
+        imagesavealpha($image, true);
+        imagefilledrectangle($image, 0, 0, intdiv($width, 2), $height - 1, (int) imagecolorallocatealpha($image, 200, 10, 10, 127));
+        imagefilledrectangle($image, intdiv($width, 2), 0, $width - 1, $height - 1, (int) imagecolorallocatealpha($image, 20, 20, 20, 0));
+        ob_start();
+        imagepng($image);
+
+        return (string) ob_get_clean();
+    }
+
     /** What the browser sends: the bytes under a name that says nothing about them. */
     public static function upload(string $bytes, string $name = 'photo.jpg'): UploadedFile
     {
