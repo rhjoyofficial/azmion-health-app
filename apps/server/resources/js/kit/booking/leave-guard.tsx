@@ -210,6 +210,7 @@ export function LeaveGuard({ children }: { children: ReactNode }) {
                           : 'booking_steps.leave.words',
                 )}
                 cancelLabel={t('booking_steps.leave.stay')}
+                cancelFirst
                 confirmLabel={t('booking_steps.leave.go')}
                 onConfirm={() => {
                     setWish(null);

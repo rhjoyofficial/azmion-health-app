@@ -151,6 +151,23 @@ function Recorder({
     const afterwards = useRef<{ next: () => void; failed: () => void } | null>(
         null,
     );
+    // The pressed button goes away, or is shut while something is on its way, and the browser drops the focus. It goes to the button
+    // that stands there now, but only after a press here: a recording that ends by itself takes nobody away from what they type.
+    const button = useRef<HTMLButtonElement>(null);
+    const isPressed = useRef(false);
+
+    useEffect(() => {
+        if (!isPressed.current || phase === 'asking' || busy) {
+            return;
+        }
+
+        isPressed.current = false;
+
+        if (document.activeElement === document.body) {
+            button.current?.focus({ preventScroll: true });
+        }
+    }, [phase, taken, busy]);
+
     const unsent = taken !== null || phase === 'recording';
 
     useUnsaved('recording', unsent);
@@ -349,7 +366,15 @@ function Recorder({
             )}
             {phase === 'recording' ? (
                 <div className="flex flex-wrap items-center gap-4">
-                    <Button variant="danger" icon={Square} onClick={stop}>
+                    <Button
+                        ref={button}
+                        variant="danger"
+                        icon={Square}
+                        onClick={() => {
+                            isPressed.current = true;
+                            stop();
+                        }}
+                    >
                         {t('booking_steps.voice.stop')}
                     </Button>
                     <p className="flex items-center gap-2 text-body-strong text-text-primary">
@@ -368,10 +393,14 @@ function Recorder({
                 </div>
             ) : taken === null ? (
                 <Button
+                    ref={button}
                     variant="secondary"
                     icon={Mic}
                     loading={phase === 'asking'}
-                    onClick={() => void record()}
+                    onClick={() => {
+                        isPressed.current = true;
+                        void record();
+                    }}
                     className="h-auto max-w-full self-start py-2 whitespace-normal"
                 >
                     {t(
@@ -397,7 +426,15 @@ function Recorder({
                     <LostLine lost={lost} what="recording" />
                     <LimitLine sending={busy} />
                     <div className="flex flex-wrap gap-3">
-                        <Button icon={Send} loading={busy} onClick={upload}>
+                        <Button
+                            ref={button}
+                            icon={Send}
+                            loading={busy}
+                            onClick={() => {
+                                isPressed.current = true;
+                                upload();
+                            }}
+                        >
                             {t('booking_steps.voice.send')}
                         </Button>
                         <Button
@@ -405,6 +442,7 @@ function Recorder({
                             icon={RotateCcw}
                             disabled={busy}
                             onClick={() => {
+                                isPressed.current = true;
                                 setTaken(null);
                                 void record();
                             }}
