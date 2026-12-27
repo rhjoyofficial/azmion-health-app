@@ -28,7 +28,7 @@
 @source '../js/kit/navigation/website-links.ts';
 @source '../js/kit/theme/{brand-theme,kit-root}.tsx';
 @source '../js/kit/theme/switch-cookies.ts';
-@source '../js/lib/{area-styles,back-button,forget-history,next-page,utils,who-asked}.ts';
+@source '../js/lib/{area-styles,back-button,forget-history,heading-focus,next-page,utils,who-asked}.ts';
 @source '../js/pages/website/{blog,cms-page,doctor,doctors,error,faq,freeze,home,legal-consent,legal-index,legal-page,number-move-object,post,services,video,videos}.tsx';
 @source '../js/site/{content-page,doctor-filters,doctor-strip,emergency-strip,health-note,legal-sheet,more-link,post-card,print-button,question-list,section,share-button,site-photo,site-shell,store-buttons,topic-links,video-card,video-filters,video-grid,video-more,videos-entry}.tsx';
 @source '../js/site/{language-label,list-focus,server-head}.ts';
