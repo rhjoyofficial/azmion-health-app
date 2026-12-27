@@ -30,6 +30,9 @@ final class PaymentFactory extends Factory
             'late_after_hold' => false,
             'tran_id' => 'TRN-'.fake()->unique()->bothify('##########??'),
             'status' => 'initiated',
+            // Paid money that bought nothing says why (plan-WP-13, 013005).
+            'unused_reason' => fn (array $attributes): ?string => $attributes['late_after_hold']
+                && in_array($attributes['status'], ['paid', 'partially_refunded', 'refunded'], true) ? 'too_late' : null,
         ];
     }
 

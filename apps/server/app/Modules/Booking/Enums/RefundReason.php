@@ -15,4 +15,9 @@ enum RefundReason: string
     case HoldExpiredPaid = 'hold_expired_paid';
     case DoctorNoShow = 'doctor_no_show';
     case PatientNoShow = 'patient_no_show';
+
+    // Written by RefundDoor for WP-16 (plan-WP-13 decision 22).
+    case CallNotEnough = 'call_not_enough';
+    case ConsentRefused = 'consent_refused';
+    case CallNotStarted = 'call_not_started';
 }

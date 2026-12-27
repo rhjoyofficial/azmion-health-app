@@ -33,6 +33,8 @@ final class PatientDue extends Model
     {
         return [
             'amount_taka' => 'integer',
+            'netted_taka' => 'integer',
+            'owed_taka' => 'integer',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];

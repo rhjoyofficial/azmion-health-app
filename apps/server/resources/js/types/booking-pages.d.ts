@@ -72,7 +72,10 @@ export type RefundReason =
     | 'queue_left'
     | 'hold_expired_paid'
     | 'doctor_no_show'
-    | 'patient_no_show';
+    | 'patient_no_show'
+    | 'call_not_enough'
+    | 'consent_refused'
+    | 'call_not_started';
 
 /** Where the money of a cancel goes (`bookings.refund_to`). */
 export type RefundTo = 'original_method' | 'wallet';

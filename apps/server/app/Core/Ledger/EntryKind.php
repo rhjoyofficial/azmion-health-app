@@ -27,6 +27,18 @@ enum EntryKind: string
     case TokenExpire = 'token_expire';
     case InviteReward = 'invite_reward';
 
+    // plan-WP-13 decision 17: money put aside for a payment under way, money the bank has and nobody bought anything with,
+    // a refund on its way, the pay of a duty shift, and wallet money that moves by hand or leaves.
+    case WalletHeld = 'wallet_held';
+    case WalletReleased = 'wallet_released';
+    case PaymentUnused = 'payment_unused';
+    case RefundSent = 'refund_sent';
+    case ShiftPay = 'shift_pay';
+    case WalletAdjusted = 'wallet_adjusted';
+    case WalletPayout = 'wallet_payout';
+    case WalletPayoutSent = 'wallet_payout_sent';
+    case WalletPayoutFailed = 'wallet_payout_failed';
+
     // Only for finance fixing a posting mistake; refunds are never corrections (RT-02).
     case Correction = 'correction';
 }
