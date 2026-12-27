@@ -25,5 +25,6 @@
     "booking_errors.voice_not_sound": "This file is not a sound recording we can play.",
     "booking_errors.voice_too_long": "The recording is too long. Record a shorter one.",
     "booking_errors.voice_too_big": "The recording is too large. Record a shorter one.",
-    "booking_errors.called_not_needed": "The doctor can come to this booking, so there is no call to note."
+    "booking_errors.called_not_needed": "The doctor can come to this booking, so there is no call to note.",
+    "booking_errors.own_money": "You cannot give more than the rule for yourself or your own family. Give back what the rule says, or let a colleague decide."
 }

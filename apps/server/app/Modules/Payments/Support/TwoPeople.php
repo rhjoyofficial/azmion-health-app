@@ -53,16 +53,35 @@ final class TwoPeople
     }
 
     /**
-     * Is a refund by hand of this sum, together with those of the last 24 hours for the same payer, above the threshold? Ten times 1,900 is.
-     * The caller holds the row of the payer, so that two at once do not both read the sum of before.
+     * Is this sum, together with what people of ours gave to the same payer in the last 24 hours, above the threshold? Ten times 1,900 is.
+     * Counted are refunds by hand and what the office gave above the rule when it cancelled, both for both; what a rule gave is not.
+     * Row 2 of the lock order: the caller has called lockPayers(), so that two at once do not both read the sum of before.
      */
-    public function handRefundNeedsSecond(string $payerId, int $taka): bool
+    public function needsSecond(string $payerId, int $taka): bool
     {
         $before = (int) Refund::query()->join('checkouts', 'checkouts.id', '=', 'refunds.checkout_id')->where('checkouts.payer_user_id', $payerId)
-            ->whereIn('refunds.reason_code', ['complaint', 'admin'])->whereIn('refunds.status', RefundStatus::LIVE)
-            ->where('refunds.created_at', '>', $this->clock->now()->subDay())->sum('refunds.amount_taka');
+            ->whereIn('refunds.status', RefundStatus::LIVE)->where('refunds.created_at', '>', $this->clock->now()->subDay())
+            ->where(static fn ($query) => $query->whereIn('refunds.reason_code', ['complaint', 'admin'])
+                // A no leaves a refund by the rule: its share is the one of the rule.
+                ->orWhereRaw("refunds.reason_code = 'office_cancel' AND refunds.fraction_bp > (refunds.rule_snapshot->>'rule_bp')::int"))
+            ->sum('refunds.amount_taka');
 
         return $before + $taka > $this->threshold();
+    }
+
+    /**
+     * Holds the logins that get money, before the booking and the money rows. Written without a change: a row that is only locked does not
+     * stop the later one at REPEATABLE READ.
+     *
+     * @param  array<int, string>  $userIds
+     */
+    public function lockPayers(array $userIds): void
+    {
+        $userIds = array_values(array_unique($userIds));
+        sort($userIds, SORT_STRING);
+        foreach ($userIds as $id) {
+            DB::update('UPDATE users SET status = status WHERE id = ?', [$id]);
+        }
     }
 
     /**
@@ -74,15 +93,21 @@ final class TwoPeople
      */
     public function assertNotOwn(User $actor, string $beneficiaryId, ?string $personId = null): void
     {
+        if ($this->isOwn($actor, $beneficiaryId, $personId)) {
+            throw new PaymentProblem('own_money');
+        }
+    }
+
+    /** The question of assertNotOwn() as yes or no. */
+    public function isOwn(User $actor, string $beneficiaryId, ?string $personId = null): bool
+    {
         $theirs = $this->loginsOf($beneficiaryId)->modelKeys();
         $persons = DB::table('persons')->whereIn('user_id', $theirs)->pluck('id')->merge($this->families->managedInRows($theirs))->push($personId)->filter()->unique();
         // Read now, not what this request has read before: a link may have been made since.
         $this->access->forget();
-        $isOwn = $this->isSamePerson($actor->id, $beneficiaryId)
+
+        return $this->isSamePerson($actor->id, $beneficiaryId)
             || $this->loginsOf($actor->id)->contains(fn (User $login): bool => $persons->contains(fn (string $id): bool => $this->access->standsBy($login, $id)));
-        if ($isOwn) {
-            throw new PaymentProblem('own_money');
-        }
     }
 
     /**
@@ -98,15 +123,30 @@ final class TwoPeople
     }
 
     /**
+     * May this one answer? Only the one who answers is asked about: a no must always be possible, whatever became of the asker, or the
+     * patient waits for ever. For a yes assertAskerIsNotOwn() and assertAskerMayStill() come on top.
+     *
+     * @param  string|null  $askedBy  null: nobody knows
+     *
      * @throws PaymentProblem own_money, second_person_same (409)
      */
-    public function assertThree(string $askedBy, User $decides, string $beneficiaryId, ?string $personId = null): void
+    public function assertMayAnswer(?string $askedBy, User $decides, string $beneficiaryId, ?string $personId = null): void
     {
-        if ($this->isSamePerson($askedBy, $decides->id)) {
+        if ($askedBy !== null && $this->isSamePerson($askedBy, $decides->id)) {
             throw new PaymentProblem('second_person_same');
         }
         $this->assertNotOwn($decides, $beneficiaryId, $personId);
-        $this->assertNotOwn(User::query()->findOrFail($askedBy), $beneficiaryId, $personId);
+    }
+
+    /**
+     * Whoever asked may have come to the side of the money since.
+     *
+     * @throws PaymentProblem own_money, asker_may_not (409): nobody knows who asked, so nobody stands behind it
+     */
+    public function assertAskerIsNotOwn(?string $askedBy, string $beneficiaryId, ?string $personId = null): void
+    {
+        $asker = $askedBy === null ? null : User::query()->find($askedBy);
+        $this->assertNotOwn($asker ?? throw new PaymentProblem('asker_may_not'), $beneficiaryId, $personId);
     }
 
     /**
@@ -156,12 +196,15 @@ final class TwoPeople
             throw new PaymentProblem('nothing_waits');
         }
         if ($row->beneficiary_user_id !== null) {
-            $this->assertThree($row->requested_by, $by, $row->beneficiary_user_id, $personId);
+            $this->assertMayAnswer($row->requested_by, $by, $row->beneficiary_user_id, $personId);
         } elseif ($this->isSamePerson($row->requested_by, $by->id)) {
             throw new PaymentProblem('second_person_same');
         }
         $this->assertHolds($by, $row->kind);
         if ($agrees) {
+            if ($row->beneficiary_user_id !== null) {
+                $this->assertAskerIsNotOwn($row->requested_by, $row->beneficiary_user_id, $personId);
+            }
             $this->assertAskerMayStill($row->requested_by, MoneyRights::OF_KIND[$row->kind]);
         }
         $row->forceFill(['status' => $agrees ? 'approved' : 'refused', 'decided_by' => $by->id, 'decided_at' => $this->clock->now()])->save();

@@ -29,8 +29,11 @@ use LogicException;
  * share read under that lock, then the money rows, the entry, and the stamp `refund_settled_at`. Called again it finds the stamp.
  *
  * It waits, and says so with false, while a due of the booking lies in a basket at the bank, and while a second person has to agree
- * (the office gave back more than the rule, above the threshold). That person says yes or no with decide(); a no gives the share of the
- * rule, never less.
+ * (the office gave back more than the rule, and with what people of ours gave to the same payer in 24 hours that is above the threshold).
+ * That person says yes or no with decide(); a no gives the share of the rule, never less. Whoever cancelled for the own side gives the
+ * share of the rule too, whatever the sum: CancelBooking refuses it, and here it is asked again, because a family can begin in between.
+ *
+ * Rows, in the lock order of the plan: 2 (the payers), 5, 9, 10, 11, 12, 13, 15.
  */
 final class SettleBookingDebts
 {
@@ -47,6 +50,8 @@ final class SettleBookingDebts
     public function handle(string $bookingId): bool
     {
         return DB::transaction(function () use ($bookingId): bool {
+            $held = $this->reader->payersOf($bookingId);
+            $this->people->lockPayers($held);
             $debt = $this->bookings->lock($bookingId);
             if ($debt === null || $debt->refundBp === null || $debt->isSettled) {
                 return false;
@@ -59,10 +64,20 @@ final class SettleBookingDebts
                 return false;
             }
             $order = $this->order($debt, $money, $debt->refundBp);
-            if ($debt->ruleBp !== null && $debt->refundBp > $debt->ruleBp && max(0, $order->backTaka - $money->owedTaka()) > $this->people->threshold()) {
-                $this->refund->ask($this->order($debt, $money, $debt->refundBp, needsSecond: true), $money);
+            if ($debt->ruleBp !== null && $debt->refundBp > $debt->ruleBp) {
+                $payers = array_values(array_unique(array_column($money->baskets, 'payerId')));
+                if (array_diff($payers, $held) !== []) {
+                    // Paid by one more login between our look and the lock: the next round holds that one too.
+                    return false;
+                }
+                if ($this->isOwn($debt, $payers)) {
+                    $this->bookings->cut($bookingId, $debt->ruleBp, 'own_money');
+                    $order = $this->order($debt, $money, $debt->ruleBp);
+                } elseif ($this->needsSecond($payers, max(0, $order->backTaka - $money->owedTaka()))) {
+                    $this->refund->ask($this->order($debt, $money, $debt->refundBp, needsSecond: true), $money);
 
-                return false;
+                    return false;
+                }
             }
             $this->refund->forConsult($order, $money);
             $this->bookings->settled($bookingId);
@@ -86,7 +101,10 @@ final class SettleBookingDebts
             }
             $money = $this->reader->lock($debt, $asked->modelKeys()) ?? throw new PaymentProblem('due_in_basket');
             foreach ($money->baskets as $basket) {
-                $this->people->assertThree((string) $debt->decidedBy, $by, $basket->payerId, $debt->personId);
+                $this->people->assertMayAnswer($debt->decidedBy, $by, $basket->payerId, $debt->personId);
+                if ($agrees) {
+                    $this->people->assertAskerIsNotOwn($debt->decidedBy, $basket->payerId, $debt->personId);
+                }
             }
             if ($agrees) {
                 $this->people->assertAskerMayStill((string) $debt->decidedBy, ...MoneyRights::OFFICE_CANCEL);
@@ -103,10 +121,10 @@ final class SettleBookingDebts
     private function unusedMoney(BookingDebt $debt): bool
     {
         $baskets = $this->baskets->lockFor('booking', $debt->bookingId);
+        $payments = $this->baskets->lockPayments($baskets->modelKeys());
         $refunds = $this->baskets->lockRefunds($baskets->modelKeys());
-        $payments = $this->baskets->lockPayments($baskets->modelKeys())
-            ->filter(static fn (Payment $payment): bool => in_array($payment->unused_reason, [UnusedReason::TooLate->value, UnusedReason::CancelledBefore->value], true)
-                && ! $refunds->contains('payment_id', $payment->id));
+        $payments = $payments->filter(static fn (Payment $payment): bool => in_array($payment->unused_reason, [UnusedReason::TooLate->value, UnusedReason::CancelledBefore->value], true)
+            && ! $refunds->contains('payment_id', $payment->id));
         if ($payments->count() !== 1) {
             throw new LogicException("booking {$debt->bookingId} owes for one payment that came too late, found {$payments->count()}");
         }
@@ -114,6 +132,20 @@ final class SettleBookingDebts
         $this->bookings->settled($debt->bookingId);
 
         return true;
+    }
+
+    /** @param  array<int, string>  $payers */
+    private function isOwn(BookingDebt $debt, array $payers): bool
+    {
+        $by = $debt->decidedBy === null ? null : User::query()->find($debt->decidedBy);
+
+        return $by !== null && collect($payers)->contains(fn (string $payer): bool => $this->people->isOwn($by, $payer, $debt->personId));
+    }
+
+    /** @param  array<int, string>  $payers  one of them may get it all, so each is asked with the whole sum */
+    private function needsSecond(array $payers, int $taka): bool
+    {
+        return collect($payers)->contains(fn (string $payer): bool => $this->people->needsSecond($payer, $taka));
     }
 
     /** @return Collection<int, Refund> the rows of this debt that wait for a second person */

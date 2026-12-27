@@ -12,6 +12,7 @@ use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Core\Ui\Words;
 use App\Modules\Accounts\Support\PersonAccess;
+use App\Modules\Booking\Contracts\OwnMoney;
 use App\Modules\Booking\Enums\BookingStatus;
 use App\Modules\Booking\Enums\RefundReason;
 use App\Modules\Booking\Events\BookingCancelled;
@@ -46,6 +47,7 @@ final class CancelBooking
 {
     public function __construct(
         private readonly BookingAccess $access,
+        private readonly OwnMoney $ownMoney,
         private readonly PersonAccess $people,
         private readonly StillSignedIn $signedIn,
         private readonly SlotDesk $slots,
@@ -60,7 +62,7 @@ final class CancelBooking
     /**
      * @param  string  $bookingId  the caller has asked who may
      * @return Booking as it is now: cancelled. It refuses with a BookingProblem: share_changed, too_late_to_cancel,
-     *                 not_open_any_more (409)
+     *                 not_open_any_more, own_money (409)
      *
      * @throws AuthenticationException the login was locked or signed out
      * @throws StaleWrite the page is older than the booking
@@ -189,6 +191,11 @@ final class CancelBooking
         }
         if ($rule === null || $booking->fee_taka === 0) {
             return null;
+        }
+
+        // More than the rule is a gift of the office, and nobody makes one to their own side (plan-WP-13 decision 44).
+        if ($by->giveAll && $by->user !== null && $rule->bp < RefundShare::ALL && $this->ownMoney->isOwn($by->user, $booking->id)) {
+            throw new BookingProblem('own_money');
         }
 
         return match ($by->reason) {

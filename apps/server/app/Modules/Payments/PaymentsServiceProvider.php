@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Modules\Payments;
 
 use App\Core\Settings\Contracts\SecondPerson;
+use App\Modules\Booking\Contracts\OwnMoney;
 use App\Modules\Booking\Events\BookingCancelled;
 use App\Modules\Payments\Contracts\FeeLookup;
 use App\Modules\Payments\Listeners\SettleDebtOfCancelledBooking;
 use App\Modules\Payments\Models\DoctorFeeOffer;
 use App\Modules\Payments\Policies\DoctorFeeOfferPolicy;
 use App\Modules\Payments\Support\DatabaseFeeLookup;
+use App\Modules\Payments\Support\OwnBookingMoney;
 use App\Modules\Payments\Support\SettingSecondPerson;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -23,6 +25,7 @@ final class PaymentsServiceProvider extends ServiceProvider
 {
     /** @var array<class-string, class-string> */
     public array $bindings = [
+        OwnMoney::class => OwnBookingMoney::class,
         FeeLookup::class => DatabaseFeeLookup::class,
         SecondPerson::class => SettingSecondPerson::class,
     ];

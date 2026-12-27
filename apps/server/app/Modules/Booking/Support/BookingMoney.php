@@ -75,6 +75,12 @@ final class BookingMoney implements BookingDebts, RefundDoor
         );
     }
 
+    public function cut(string $bookingId, int $paidBp, string $why): void
+    {
+        $booking = Booking::query()->findOrFail($bookingId);
+        $this->audit->audit('booking.refund_cut', $booking, ['refund_bp' => $booking->refund_bp], ['refund_bp' => $paidBp], $why);
+    }
+
     public function settled(string $bookingId): void
     {
         $booking = Booking::query()->findOrFail($bookingId);

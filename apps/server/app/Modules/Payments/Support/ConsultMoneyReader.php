@@ -21,6 +21,19 @@ final class ConsultMoneyReader
     public function __construct(private readonly Baskets $baskets) {}
 
     /**
+     * The logins that paid for this booking, or for a due of it: read without a lock, so that they can be held before the booking is.
+     *
+     * @return list<string>
+     */
+    public function payersOf(string $bookingId): array
+    {
+        return array_values(Checkout::query()->whereIn('status', CheckoutStatus::BOUGHT)
+            ->where(static fn ($query) => $query->where(static fn ($own) => $own->where('purpose_type', 'booking')->where('purpose_id', $bookingId))
+                ->orWhereIn('id', PatientDue::query()->select('paid_checkout_id')->where('booking_id', $bookingId)->where('status', 'paid')))
+            ->distinct()->pluck('payer_user_id')->all());
+    }
+
+    /**
      * @param  array<int, string>  $without  refund rows that are being decided now and do not count
      * @return ConsultMoney|null null: not now. A due of this booking lies in a basket at the bank, or was paid a moment ago; the debt waits
      */
