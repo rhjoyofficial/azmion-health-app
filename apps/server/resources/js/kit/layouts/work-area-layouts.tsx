@@ -22,6 +22,7 @@ import {
     TopBarSearch,
     WorkTopBar,
 } from '@/kit/navigation/top-bars';
+import { useFocusOnHeading } from '@/lib/next-page';
 import { LayoutBanners } from './slots';
 
 export type LayoutUser = { name: string; role: string; initials?: string };
@@ -77,6 +78,7 @@ function WorkArea({
 
     // A write without an answer is told on every signed-in page, whoever sent it.
     useFailedWrites();
+    useFocusOnHeading();
 
     return (
         <SidebarProvider defaultOpen={initialOpen} className="bg-surface-page">

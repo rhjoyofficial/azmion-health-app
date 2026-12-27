@@ -266,7 +266,6 @@ export function LeaveGuard({
                 title={words.title}
                 description={words.lost(unsaved)}
                 cancelLabel={words.stay}
-                cancelFirst
                 confirmLabel={words.go}
                 onConfirm={() => {
                     setWish(null);
