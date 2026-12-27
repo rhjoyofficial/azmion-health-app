@@ -351,6 +351,29 @@ it('tells nobody else when a person asks for the own deletion', function (): voi
     expect(Notification::query()->where('template_key', 'accounts.dependant_deletion_requested')->count())->toBe(0);
 });
 
+/*
+ * A manager who left the family between the writing and the sending hears nothing about the child any more; the one who stays does.
+ */
+it('asks again who may hear of the deletion of a child when a text leaves', function (string $key, Closure $write): void {
+    [$father, $aunt, $child] = dnotFamily();
+    $sms = FakeSmsGateway::bind();
+    $request = str_ends_with($key, 'requested') ? DataRightsRequest::factory()->create(['person_id' => $child->id, 'requested_by' => $father->id, 'type' => 'deletion']) : DeletionFixtures::off($child, $father);
+    [$third, $own] = PeopleFixtures::patient('Nasrin Akter');
+    PeopleFixtures::adult(FamilyGroup::query()->sole(), $own);
+    Queue::fakeFor(fn () => $write($request, $father));
+    DB::table('family_members')->where('person_id', Person::query()->where('user_id', $aunt->id)->sole()->id)->update(['left_at' => now()]);
+    app()->forgetScopedInstances();
+    dnotWait();
+
+    $end = fn (User $user): string => trim(implode(' ', (array) DB::table('message_logs')->where('user_id', $user->id)->where('template_key', $key)->sole(['status', 'reason'])));
+    expect($end($aunt))->toBe('skipped not_in_circle')->and($end($third))->toBe('sent')->and($sms->numbers())->not->toContain((string) $aunt->phone_enc)
+        ->and(AccessFixtures::notices(test()->ops, DeletionNotices::UNTEXTED))->toBe(0);
+})->with([
+    'asked for' => ['accounts.dependant_deletion_requested', fn (DataRightsRequest $request, User $by) => app(DeletionNotices::class)->requested($request, $by)],
+    'switched off' => ['accounts.dependant_deletion_accepted', fn (DataRightsRequest $request) => app(DeletionNotices::class)->accepted($request)],
+    'accept undone' => ['accounts.deletion_accept_undone', fn (DataRightsRequest $request) => app(DeletionNotices::class)->acceptUndone($request)],
+]);
+
 it('gives the waiting deletion back when operations ask for the same person again, and closes nothing', function (): void {
     [$father, , $child] = dnotFamily();
     dnotRemoved($father, $child);
