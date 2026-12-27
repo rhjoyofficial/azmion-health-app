@@ -92,6 +92,7 @@ it('keys every app table by a uuid id made by uuidv7(), or by a composite key na
         'staff_profiles', // PK user_id: one profile per staff or partner account (plan-WP-09 decision 35)
         'cms_entry_topics', // PK (entry_id, topic_id): the topics of a post (plan-WP-10 decision 22a)
         'doctor_calendars', // PK doctor_id: one meeting point per doctor (plan-WP-11 decision 31)
+        'health_video_upload_pieces', // PK (upload_id, number): the same piece sent twice is one piece (plan-WP-23, 023010)
     ];
     $problems = [];
 

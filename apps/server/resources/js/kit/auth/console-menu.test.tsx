@@ -34,6 +34,7 @@ function menu(
 const shifts = w('en', 'roster.my.title');
 const security = w('en', 'auth.security.title');
 const consults = w('en', 'nav.console.consults');
+const videos = w('en', 'nav.console.videos');
 
 it('shows an applicant the security page, and no duty shifts', () => {
     const entries = menu([]);
@@ -59,4 +60,12 @@ it('leads a patient to the doctors and to the own consults', () => {
 
     expect(entries).toContain(w('en', 'nav.patient.book'));
     expect(entries).toContain(w('en', 'nav.patient.consults'));
+});
+
+it('shows "My videos" to a doctor who may make videos, and not to an applicant', () => {
+    expect(menu(['education.videos.manage_own'])).toContain(videos);
+});
+
+it('shows an applicant no "My videos"', () => {
+    expect(menu([])).not.toContain(videos);
 });

@@ -36,6 +36,7 @@ use App\Modules\Doctors\Settings\FeeRangeInOrder;
 use App\Modules\Doctors\Settings\ReapplyWithinRetention;
 use App\Modules\Doctors\Settings\SlotsCoverBookingDays;
 use App\Modules\Education\Settings\LowDataBelowStandard;
+use App\Modules\Education\Settings\VersionsFitTheFolder;
 use App\Modules\Vault\Settings\ShareCustomMaxCoversPresets;
 use App\Modules\Vault\Settings\UploadTargetReadable;
 use App\Modules\Web\Settings\StoreAddress;
@@ -93,6 +94,7 @@ it('registers the spec/08 section 4 checks and the format checks in the Core pro
         // AccountsServiceProvider (plan-WP-08 decision 47), then AIServiceProvider and EducationServiceProvider, after
         // the Core provider (bootstrap/providers.php).
         ExportLinkWithinRetention::class, DeletionWaitWithinSecurityLog::class, AdapterIsActiveVendor::class, LowDataBelowStandard::class,
+        VersionsFitTheFolder::class,
         // AdminServiceProvider: brand.logo_file names a live uploaded logo (plan-WP-09 decision 25).
         BrandLogoFile::class,
         // DoctorsServiceProvider: the fee range, the days free times are made ahead (plan-WP-11 decision 53) and the wait
@@ -419,4 +421,22 @@ it('refuses brand colours whose text pairs fail WCAG AA, missing tokens taking d
     crossCheckSave('brand.colour_tokens', ['primary' => '#7FD0C6', 'on_primary' => '#053F3B']);
 
     expect($this->settings->json('brand.colour_tokens'))->toEqual(['primary' => '#7FD0C6', 'on_primary' => '#053F3B']);
+});
+
+// plan-WP-23 decision 6: both versions of the longest film and the cover lie in a folder of 1 GB in memory.
+it('refuses a length, a height or a bitrate whose two versions do not fit into the folder of the film cutter, from every side', function (): void {
+    crossCheckSave('videos.max_minutes', 45);
+    crossCheckRefused('videos.max_minutes', 50, 'the film cutter has 1024 MB');
+    crossCheckRefused('videos.standard_max_height', 1080, 'the film cutter has 1024 MB');
+    crossCheckSave('videos.standard_max_height', 480);
+    crossCheckSave('videos.max_minutes', 80);
+    crossCheckRefused('videos.low_data_kbps', 700, 'the film cutter has 1024 MB');
+    crossCheckRefused('videos.standard_max_height', 720, 'the film cutter has 1024 MB');
+});
+
+it('holds a new length against a height that is only planned', function (): void {
+    crossCheckSave('videos.standard_max_height', 1080, from: '2027-02-01 00:00:00');
+
+    crossCheckRefused('videos.max_minutes', 30, 'from 2027-02-01T00:00:00Z');
+    crossCheckSave('videos.max_minutes', 20);
 });

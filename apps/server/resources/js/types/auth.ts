@@ -73,3 +73,9 @@ export type SharedPickedPerson = {
     /** The menu shows "Health records" of this person only when their vault opens for the viewer. */
     mayReadVault?: boolean;
 } | null;
+
+/**
+ * The shared prop `menuCounts` of the admin pages (App\Core\Ui\MenuCounts): key of a menu item => how much work waits behind it.
+ * The key is there only while something waits.
+ */
+export type SharedMenuCounts = Record<string, number>;

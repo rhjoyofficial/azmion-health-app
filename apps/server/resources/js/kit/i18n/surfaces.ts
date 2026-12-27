@@ -37,6 +37,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'booking_office',
         'common',
         'console_vault',
+        'console_videos',
         'data',
         'doctors',
         'feedback',
@@ -46,6 +47,9 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'roster',
         'roster_swaps',
         'schedule',
+        // The player of a video.
+        'site_videos',
+        'videos_common',
     ],
     // Staff. The names of settings and permissions come from the server as text.
     admin: [
@@ -59,6 +63,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'admin_rules',
         'admin_settings',
         'admin_staff',
+        'admin_videos',
         'auth',
         'auth_errors',
         'booking',
@@ -76,6 +81,8 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'roster',
         'roster_swaps',
         'schedule',
+        'site_videos',
+        'videos_common',
     ],
 };
 

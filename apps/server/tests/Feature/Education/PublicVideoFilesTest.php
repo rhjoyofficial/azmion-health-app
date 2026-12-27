@@ -76,7 +76,10 @@ function videoFilePicture(int $width = 1280, int $height = 720, string $type = '
 
 function videoFileCover(HealthVideo $video): StoredFile
 {
-    return app(StoreVideoCover::class)->handle($video->id, videoFilePicture(), SystemActor::ID);
+    $cover = app(StoreVideoCover::class)->handle($video->id, videoFilePicture(), SystemActor::ID);
+    $video->update(['cover_file_id' => $cover->id]);
+
+    return $cover;
 }
 
 /** @return list<string> */
@@ -124,9 +127,9 @@ it('never gives a guest a file that is no public stream, with the best of signat
     videoFilePiece(videoFileAddress($fileId))->assertNotFound();
 })->with([
     'the source of a public video' => [function (): string {
-        $video = Videos::draft();
-        $source = app(FileStore::class)->storeGenerated(ObjectPath::healthVideoSource($video->id), 'source-bytes', 'video/mp4');
-        DB::table('health_videos')->where('id', $video->id)->update(['source_file_id' => $source->id]);
+        $id = (string) Str::uuid7();
+        $source = app(FileStore::class)->storeGenerated(ObjectPath::healthVideoSource($id), 'source-bytes', 'video/mp4');
+        $video = Videos::draft(['id' => $id, 'source_file_id' => $source->id]);
         Videos::rendition($video, 'standard', Videos::file());
         Videos::rendition($video, 'low_data', Videos::file());
         Videos::publish($video);
@@ -208,13 +211,13 @@ it('counts no request whose address nobody signed, so it spends nothing of the o
 
 // ----- the cover -----
 
-it('stores a cover with its small copies and puts it on the video', function (string $type): void {
+it('stores a cover with its small copies, and leaves it to the caller to put it on the video', function (string $type): void {
     $video = Videos::public();
 
     $cover = app(StoreVideoCover::class)->handle($video->id, videoFilePicture(type: $type), SystemActor::ID);
 
     $copies = DB::table('files')->where('object_key', 'like', "video-cover-variants/{$cover->id}/%")->orderBy('object_key')->get();
-    expect($video->refresh()->cover_file_id)->toBe($cover->id)
+    expect($video->refresh()->cover_file_id)->toBeNull()
         ->and($cover->object_key)->toBe("video-covers/{$video->id}/{$cover->id}")
         ->and($cover->bucket->value)->toBe('public-media')
         ->and($copies->pluck('object_key')->all())->toBe(["video-cover-variants/{$cover->id}/w480", "video-cover-variants/{$cover->id}/w960"])

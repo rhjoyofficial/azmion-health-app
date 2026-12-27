@@ -80,12 +80,16 @@ final class SiteFixturesVideos
         return $video->refresh();
     }
 
-    /** @param  array<string, mixed>  $over */
+    /**
+     * Without speech, or it could not be public without subtitles (health_videos_switch_captions_check).
+     *
+     * @param  array<string, mixed>  $over
+     */
     public static function draft(array $over = []): HealthVideo
     {
         $staff = User::query()->where('account_kind', 'staff')->first() ?? User::factory()->kind('staff')->create();
 
-        return HealthVideo::factory()->company()->create(['uploaded_by' => $staff->id, ...$over]);
+        return HealthVideo::factory()->company()->create(['uploaded_by' => $staff->id, 'has_speech' => false, ...$over]);
     }
 
     public static function publish(HealthVideo $video, string $at = '2027-01-10 05:00:00+00'): void

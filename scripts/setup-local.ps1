@@ -49,7 +49,17 @@ function Read-EnvFile([string]$path) {
 $infraExample = Join-Path $root 'infra/local/.env.example'
 $infraEnv = Join-Path $root 'infra/local/.env'
 if (Test-Path $infraEnv) {
-    Write-Host 'infra/local/.env exists, kept as is.'
+    # Kept as is, except for the token of Garage's page of numbers, which plan-WP-23 added (never printed).
+    if (-not (Read-EnvFile $infraEnv).GARAGE_METRICS_TOKEN) {
+        $lines = [Collections.Generic.List[string]](Get-Content $infraEnv)
+        $at = $lines.FindIndex([Predicate[string]] { param($l) $l -match '^GARAGE_METRICS_TOKEN=' })
+        $line = 'GARAGE_METRICS_TOKEN=' + (New-Hex 24)
+        if ($at -ge 0) { $lines[$at] = $line } else { $lines.Add($line) }
+        [IO.File]::WriteAllText($infraEnv, (($lines -join "`n") + "`n"))
+        Write-Host 'infra/local/.env exists, kept; added: GARAGE_METRICS_TOKEN. Next: docker compose -f infra/local/compose.yaml up -d garage'
+    } else {
+        Write-Host 'infra/local/.env exists, kept as is.'
+    }
 } else {
     $text = Get-Content $infraExample -Raw
     $text = $text -replace '__random_garage_key__', ('GK' + (New-Hex 16))
@@ -68,7 +78,7 @@ if (-not (Test-Path $serverExample)) {
     # Kept as is, except that a secret added by a later work package is appended when missing (never printed).
     $existing = Read-EnvFile $serverEnv
     $added = @()
-    $late = [ordered]@{ SAMPLE_LOGIN_PIN = (New-Pin); PIN_PEPPER_KEY = (New-Hex 32) }
+    $late = [ordered]@{ SAMPLE_LOGIN_PIN = (New-Pin); PIN_PEPPER_KEY = (New-Hex 32); GARAGE_METRICS_TOKEN = (Read-EnvFile $infraEnv).GARAGE_METRICS_TOKEN }
     $lines = [Collections.Generic.List[string]](Get-Content $serverEnv)
     foreach ($name in $late.Keys) {
         if ($existing[$name]) { continue }
@@ -92,6 +102,7 @@ if (-not (Test-Path $serverExample)) {
         AWS_ACCESS_KEY_ID  = $infra.S3_ACCESS_KEY
         AWS_SECRET_ACCESS_KEY = $infra.S3_SECRET_KEY
         AWS_BUCKET         = $infra.S3_BUCKET
+        GARAGE_METRICS_TOKEN = $infra.GARAGE_METRICS_TOKEN
         LIVEKIT_API_KEY    = $infra.LIVEKIT_API_KEY
         LIVEKIT_API_SECRET = $infra.LIVEKIT_API_SECRET
         REVERB_APP_KEY     = (New-Hex 10)

@@ -22,7 +22,8 @@ use Illuminate\Support\Str;
  * plan-WP-05 decisions 13 to 15 and review R21 / R24 amend them:
  * - app_versions: versions are x.y.z, compared as numbers; one row per app and platform;
  * - health_videos: born draft, a status machine, a company video is never reviewed, the reviewer is not the uploader
- *   (R24), a video is published only when both renditions are ready, the publisher never changes;
+ *   (R24), a video is published only when both renditions are ready, the publisher never changes. The state `ready` and
+ *   everything WP-23 put on top stands in Wp23VideoSchemaTest;
  * - health_video_renditions of a published video are never deleted, never leave `ready`, never change file, and a
  *   rendition never changes video or kind (R24);
  * - health_video_reports: one open report per person per video, open -> dismissed | actioned, final after that;
@@ -61,6 +62,9 @@ function educationMoveValues(string $status): array
     $now = CarbonImmutable::now();
 
     return match ($status) {
+        'draft' => ['status' => 'draft', 'source_file_id' => null, 'duration_seconds' => null, 'reviewed_by' => null, 'reviewed_at' => null],
+        'ready' => ['status' => 'ready', 'reviewed_by' => null, 'reviewed_at' => null],
+        'failed' => ['status' => 'failed', 'fail_code' => 'damaged'],
         'in_review' => ['status' => 'in_review', 'submitted_at' => $now->addSecond()],
         'published' => ['status' => 'published', 'published_at' => $now, 'reviewed_by' => educationStaffId(), 'reviewed_at' => $now->addMinutes(2)],
         'rejected' => ['status' => 'rejected', 'reviewed_by' => educationStaffId(), 'reviewed_at' => $now->addMinutes(2), 'review_note' => 'Please cite a source'],
@@ -111,6 +115,14 @@ describe('health_video_topics', function (): void {
         schemaAccepts(fn () => HealthVideoTopic::factory()->create(['key' => 'sample_heart_health']));
     });
 
+    it('keeps each name once, without looking at case, spaces and the way a letter is stored', function (): void {
+        HealthVideoTopic::factory()->create(['name_bn' => "হৃদরো\u{09DF} ও রক্ত", 'name_en' => 'Heart and blood']);
+
+        schemaRefuses(fn () => HealthVideoTopic::factory()->create(['name_en' => 'HEART and  blood']), 'health_video_topics_name_en_unique');
+        schemaRefuses(fn () => HealthVideoTopic::factory()->create(['name_bn' => "হৃদরো\u{09AF}\u{09BC} ওরক্ত"]), 'health_video_topics_name_bn_unique');
+        schemaAccepts(fn () => HealthVideoTopic::factory()->create(['name_bn' => 'হৃদরোগ', 'name_en' => 'Heart']));
+    });
+
     it('cannot remove a topic a video points at (RESTRICT); an unused topic may go (sample reset)', function (): void {
         $used = HealthVideo::factory()->create()->topic_id;
         $unused = HealthVideoTopic::factory()->create();
@@ -146,12 +158,12 @@ describe('health_videos: values', function (): void {
     });
 
     it('never lets the uploader review their own video (R24)', function (): void {
-        $video = HealthVideo::factory()->create();
+        $video = educationVideoAt('in_review');
 
         $staff = educationStaffId();
         schemaRefuses(fn () => HealthVideo::factory()->company()->create(['uploaded_by' => $staff, 'reviewed_by' => $staff]), 'health_videos_reviewer_check');
-        schemaRefuses(fn () => educationMove($video, ['reviewed_by' => $video->uploaded_by]), 'health_videos_reviewer_check');
-        schemaAccepts(fn () => educationMove($video, ['reviewed_by' => educationStaffId()]));
+        schemaRefuses(fn () => educationMove($video, ['reviewed_by' => $video->uploaded_by] + educationMoveValues('published')), 'health_videos_reviewer_check');
+        schemaAccepts(fn () => educationMove($video, educationMoveValues('published')));
     });
 
     it('is created draft and nothing else, so no row skips the status machine', function (string $status): void {
@@ -165,7 +177,7 @@ describe('health_videos: values', function (): void {
 
         schemaRefuses(fn () => educationMove($video, $values()), $constraint);
     })->with([
-        'in review without submitted_at' => ['processing', fn (): array => ['status' => 'in_review'], 'health_videos_in_review_check'],
+        'in review without submitted_at' => ['ready', fn (): array => ['status' => 'in_review'], 'health_videos_in_review_check'],
         'published without published_at' => ['in_review', fn (): array => ['published_at' => null] + educationMoveValues('published'), 'health_videos_published_check'],
         'rejected without a note' => ['in_review', fn (): array => ['review_note' => null] + educationMoveValues('rejected'), 'health_videos_review_note_check'],
         'unpublished without unpublished_at' => ['published', fn (): array => ['unpublished_at' => null] + educationMoveValues('unpublished'), 'health_videos_unpublished_check'],
@@ -179,30 +191,30 @@ describe('health_videos: values', function (): void {
         expect($indexes['health_videos_status_topic_language_published_index'] ?? '')->toContain('(status, topic_id, language, published_at DESC)')
             ->and($indexes['health_videos_doctor_created_index'] ?? '')->toContain('(doctor_id, created_at DESC)')
             ->and($indexes['health_videos_review_queue_index'] ?? '')->toContain("WHERE (status = 'in_review'::text)")
-            ->and($indexes['health_videos_title_trgm_index'] ?? '')->toContain('gin (title gin_trgm_ops)');
+            ->and($indexes['health_videos_title_nfc_trgm_index'] ?? '')->toContain('gin (NORMALIZE(title, NFC) gin_trgm_ops)');
     });
 });
 
 describe('health_videos: status machine', function (): void {
     it('allows each move of the machine', function (string $from, string $to, string $publisher): void {
         $video = educationVideoAt($from, $publisher);
-        if ($to === 'published' && $video->renditions()->where('status', 'ready')->count() < 2) {
+        if (in_array($to, ['ready', 'published'], true) && $video->renditions()->where('status', 'ready')->count() < 2) {
             HealthVideoFactory::readyRenditions($video);
         }
 
-        schemaAccepts(fn () => educationMove($video, educationMoveValues($to)));
+        schemaAccepts(fn () => educationMove($video, educationMoveValues($to) + ($from === 'failed' ? ['fail_code' => null] : [])));
 
         expect($video->fresh()?->status)->toBe($to);
     })->with([
         'draft to processing' => ['draft', 'processing', 'doctor'],
-        'processing to in review (doctor)' => ['processing', 'in_review', 'doctor'],
+        'processing to ready (doctor)' => ['processing', 'ready', 'doctor'],
+        'ready to in review (doctor)' => ['ready', 'in_review', 'doctor'],
         'processing to published (company)' => ['processing', 'published', 'company'],
-        'processing to published (doctor, approval off)' => ['processing', 'published', 'doctor'],
         'processing to failed' => ['processing', 'failed', 'doctor'],
         'in review to published' => ['in_review', 'published', 'doctor'],
         'in review to rejected' => ['in_review', 'rejected', 'doctor'],
         'published to unpublished' => ['published', 'unpublished', 'doctor'],
-        'unpublished to in review (doctor)' => ['unpublished', 'in_review', 'doctor'],
+        'unpublished to ready (doctor)' => ['unpublished', 'ready', 'doctor'],
         'unpublished to published (company, no review)' => ['unpublished', 'published', 'company'],
         'rejected to draft' => ['rejected', 'draft', 'doctor'],
         'failed to processing' => ['failed', 'processing', 'doctor'],
@@ -216,6 +228,8 @@ describe('health_videos: status machine', function (): void {
     })->with([
         'draft to published' => ['draft', 'published', 'company'],
         'draft to in review' => ['draft', 'in_review', 'doctor'],
+        'processing to in review (it goes through ready)' => ['processing', 'in_review', 'doctor'],
+        'processing to published (a doctor sends it)' => ['processing', 'published', 'doctor'],
         'processing to rejected' => ['processing', 'rejected', 'doctor'],
         'processing to unpublished' => ['processing', 'unpublished', 'doctor'],
         'in review to unpublished' => ['in_review', 'unpublished', 'doctor'],
@@ -224,11 +238,10 @@ describe('health_videos: status machine', function (): void {
         'published to in review' => ['published', 'in_review', 'doctor'],
         'published to rejected' => ['published', 'rejected', 'doctor'],
         'unpublished to published (doctor needs review)' => ['unpublished', 'published', 'doctor'],
-        'unpublished to draft' => ['unpublished', 'draft', 'doctor'],
+        'unpublished to in review (it goes through ready)' => ['unpublished', 'in_review', 'doctor'],
         'rejected to published' => ['rejected', 'published', 'doctor'],
         'rejected to in review' => ['rejected', 'in_review', 'doctor'],
         'failed to published' => ['failed', 'published', 'company'],
-        'failed to draft' => ['failed', 'draft', 'doctor'],
         'an unknown status' => ['draft', 'archived', 'doctor'],
     ]);
 
@@ -252,36 +265,28 @@ describe('health_videos: status machine', function (): void {
 
     it('needs a fresh submission time on every new review round, so an old review cannot pass the new upload', function (): void {
         $video = educationVideoAt('rejected');
-        educationMove($video, ['status' => 'draft']);
-        educationMove($video, ['status' => 'processing']);
+        educationMove($video, educationMoveValues('ready'));
         $old = $video->fresh()?->submitted_at;
         expect($old)->toBeInstanceOf(CarbonImmutable::class);
 
         schemaRefuses(fn () => educationMove($video, ['status' => 'in_review']), 'entering review needs a new submitted_at');
         schemaRefuses(fn () => educationMove($video, ['status' => 'in_review', 'submitted_at' => $old?->subMinute()]), 'entering review needs a new submitted_at');
 
-        // The old review (reviewed_at from round one) is older than the new submission: leaving review is refused.
+        // The review of round one is gone from the row: without a new one leaving review is refused.
         educationMove($video, ['status' => 'in_review', 'submitted_at' => CarbonImmutable::now()->addHour()]);
-        HealthVideoFactory::readyRenditions($video);
         schemaRefuses(fn () => educationMove($video, ['status' => 'published', 'published_at' => CarbonImmutable::now()]), 'leaving review needs reviewed_by and a reviewed_at not before submitted_at');
     });
 
-    it('never changes the publisher or the uploader; the source file changes only in draft or failed', function (): void {
+    it('never changes the publisher or the uploader; the film arrives once, in processing', function (): void {
         $video = educationVideoAt('processing');
         $doctor = Doctor::factory()->create();
 
         schemaRefuses(fn () => educationMove($video, ['doctor_id' => $doctor->id]), 'health_videos: publisher_type, doctor_id and uploaded_by never change');
         schemaRefuses(fn () => educationMove($video, ['publisher_type' => 'company', 'doctor_id' => null]), 'health_videos: publisher_type, doctor_id and uploaded_by never change');
         schemaRefuses(fn () => educationMove($video, ['uploaded_by' => educationStaffId()]), 'health_videos: publisher_type, doctor_id and uploaded_by never change');
-        schemaRefuses(fn () => educationMove($video, ['source_file_id' => HealthVideoFactory::sampleFileId()]), 'health_videos: the source file changes only in draft or failed, not in processing');
-
-        foreach (['draft', 'failed'] as $status) {
-            $editable = educationVideoAt($status);
-            schemaAccepts(fn () => educationMove($editable, ['source_file_id' => HealthVideoFactory::sampleFileId(), 'title' => 'A new title']));
-        }
-        foreach (['in_review', 'published'] as $status) {
+        foreach (['draft', 'processing', 'failed', 'ready', 'in_review', 'published'] as $status) {
             $locked = educationVideoAt($status);
-            schemaRefuses(fn () => educationMove($locked, ['source_file_id' => HealthVideoFactory::sampleFileId()]), "health_videos: the source file changes only in draft or failed, not in {$status}");
+            schemaRefuses(fn () => educationMove($locked, ['source_file_id' => HealthVideoFactory::sampleFileId()]), 'health_videos: the film arrives once, in processing, and goes only when another film is chosen');
         }
     });
 });
@@ -299,15 +304,15 @@ describe('health_videos: both renditions ready before publishing', function (): 
             HealthVideoRendition::factory()->ready()->create(['video_id' => $v->id]);
             HealthVideoRendition::factory()->lowData()->create(['video_id' => $v->id]);
         }],
-        'standard failed' => ['doctor', function (HealthVideo $v): void {
+        'standard failed' => ['company', function (HealthVideo $v): void {
             HealthVideoRendition::factory()->create(['video_id' => $v->id, 'status' => 'failed', 'error' => 'encoder crashed']);
             HealthVideoRendition::factory()->lowData()->ready()->create(['video_id' => $v->id]);
         }],
     ]);
 
-    it('checks the renditions again on the way from review to published', function (): void {
-        $video = educationVideoAt('in_review');
-        HealthVideoRendition::factory()->ready()->create(['video_id' => $video->id]);
+    it('checks the renditions again when the company publishes a video again', function (): void {
+        $video = educationVideoAt('unpublished', 'company');
+        $video->renditions()->where('kind', 'low_data')->sole()->delete();
 
         schemaRefuses(fn () => educationMove($video, educationMoveValues('published')), 'both renditions (standard and low_data) must be ready');
         HealthVideoRendition::factory()->lowData()->ready()->create(['video_id' => $video->id]);

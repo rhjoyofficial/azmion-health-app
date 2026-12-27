@@ -330,6 +330,21 @@ final class NotificationTemplateSeeder extends Seeder
     ];
 
     /**
+     * plan-WP-23 decision 28: the health videos, in-app only, general words. No title, no reason and no note.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array VIDEOS = [
+        'doctor.video_ready' => ['আপনার ভিডিও তৈরি', 'ভিডিওটি একবার দেখুন, তারপর অনুমোদনের জন্য পাঠিয়ে দিন।', 'Your video is ready', 'Watch it once, then send it for approval.'],
+        'doctor.video_failed' => ['একটি ভিডিও প্রস্তুত করা যায়নি', 'কারণ ও কী করতে হবে তা "আমার ভিডিও" পাতায় আছে।', 'A film could not be prepared', 'The reason and what to do are on the page My videos.'],
+        'doctor.video_approved' => ['আপনার ভিডিও অনুমোদিত হয়েছে', 'রোগীরা এখন ভিডিওটি দেখতে পারেন।', 'Your video is approved', 'Patients can see it now.'],
+        'doctor.video_sent_back' => ['একটি ভিডিও ফেরত এসেছে', 'কী ঠিক করতে হবে তা "আমার ভিডিও" পাতায় লেখা আছে।', 'A video was sent back', 'What to put right is written on the page My videos.'],
+        'doctor.video_taken_off' => ['আপনার একটি ভিডিও সরানো হয়েছে', 'রোগীরা এটি আর দেখতে পারেন না। কারণ "আমার ভিডিও" পাতায় আছে।', 'A video of yours was taken off', 'Patients no longer see it. The reason is on the page My videos.'],
+        'staff.video_waiting' => ['একটি ভিডিও অনুমোদনের অপেক্ষায়', 'একজন ডাক্তার একটি স্বাস্থ্য ভিডিও পাঠিয়েছেন। দেখে সিদ্ধান্ত দিন।', 'A video waits for approval', 'A doctor has sent a health video. Watch it and decide.'],
+        'staff.video_reported' => ['একটি ভিডিও নিয়ে রিপোর্ট এসেছে', 'একটি স্বাস্থ্য ভিডিও নিয়ে জরুরি রিপোর্ট আছে। আজই দেখুন।', 'A video was reported', 'There is an urgent report about a health video. Look at it today.'],
+    ];
+
+    /**
      * The text messages of the staff pages (plan-WP-09 decisions 36 and 54), key => [bn body, en body]. Sent by
      * StaffTexts through the SmsSender to a staff number: the invite, and after a phone change one to the old number and
      * one to the new. Brand first; no code, PIN or phone number; {{hours}} is the 24 hour sign-in window, {{link}} the
@@ -416,7 +431,7 @@ final class NotificationTemplateSeeder extends Seeder
         // number after a phone move, with the single-use freeze link (R12); it also has an in_app row like every key.
         // SECURITY_SMS adds the sms rows of the notices spec/03 sends by SMS (B-V5).
         $security = [];
-        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::ACCOUNTS, ...self::VAULT] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
                 $security[] = ['key' => $key, 'channel' => 'in_app', 'locale' => $locale, 'title' => $title, 'body' => $body];
                 if ($key === 'security.phone_change_not_me') {

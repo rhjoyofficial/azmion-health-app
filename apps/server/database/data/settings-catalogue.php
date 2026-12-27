@@ -5,9 +5,9 @@ declare(strict_types=1);
 /*
  * The setting definitions: the one source of truth (plan-WP-05 decision 17). SettingDefinitionSeeder reads only this
  * file; SettingCatalogueTest compares every row with spec/08 section 2 through tests/Schema/spec08-settings.json.
- * 196 spec rows = 276 definitions: the row `rate_limits.<limiter>` is its 14 limiters, the limiter media of plan-WP-09,
+ * 196 spec rows = 286 definitions: the row `rate_limits.<limiter>` is its 14 limiters, the limiter media of plan-WP-09,
  * the limiters site, site_search and site_video of plan-WP-10, the four of plan-WP-08, doctor_registration of plan-WP-11,
- * danger_check of plan-WP-12, upload_pages and vault_files of plan-WP-18,
+ * danger_check of plan-WP-12, upload_pages and vault_files of plan-WP-18, the three video_* of plan-WP-23,
  * plus the rows with spec_row null, each named below or beside its row.
  *
  * Per row: key; spec_row (the spec/08 key, null only for a named departure); type; default (a SAMPLE, spec/08
@@ -1845,6 +1845,14 @@ return [
         'description' => 'Days health video view events are kept; daily totals stay.',
     ],
     [
+        'key' => 'retention.video_reports.years', 'spec_row' => null, 'type' => 'int',
+        'default' => 2, // plan-WP-23 decision 25; the 2 years are those of spec/02
+        'min' => 1, 'max' => 10, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Years an answered report of a health video is kept.',
+    ],
+    [
         'key' => 'retention.operations.years', 'spec_row' => 'retention.operations.years', 'type' => 'int',
         'default' => 5,
         'min' => 1, 'max' => 20, 'allowed' => null,
@@ -2017,7 +2025,7 @@ return [
     ],
     [
         'key' => 'videos.max_upload_mb', 'spec_row' => 'videos.max_upload_mb', 'type' => 'int',
-        'default' => 500,
+        'default' => 2000, // plan-WP-23 decisions 4 and 25; spec/08 says 500
         'min' => 10, 'max' => 4000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
@@ -2054,6 +2062,55 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Disclaimer shown with every health video, in Bangla and English.',
+    ],
+    // plan-WP-23 decision 25: the upload, the clean-up and the room that stays free.
+    [
+        'key' => 'videos.upload_hours', 'spec_row' => null, 'type' => 'int',
+        'default' => 48,
+        'min' => 1, 'max' => 168, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Hours an upload of a film may go on after a break.',
+    ],
+    [
+        'key' => 'videos.unfinished_per_person', 'spec_row' => null, 'type' => 'int',
+        'default' => 3,
+        'min' => 1, 'max' => 20, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Videos one person, doctor or staff, may have that are not sent yet.',
+    ],
+    [
+        'key' => 'videos.uploads_per_month', 'spec_row' => null, 'type' => 'int',
+        'default' => 20,
+        'min' => 1, 'max' => 500, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Films one doctor may upload in a month; staff have no monthly number.',
+    ],
+    [
+        'key' => 'videos.source_keep_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 90,
+        'min' => 7, 'max' => 3650, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Days the original film is kept after the video is published.',
+    ],
+    [
+        'key' => 'videos.unused_keep_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 90,
+        'min' => 30, 'max' => 3650, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Days without a change before a video that was never sent is deleted, and before the files of one that was sent back or taken off go.',
+    ],
+    [
+        'key' => 'videos.min_free_gb', 'spec_row' => null, 'type' => 'int',
+        'default' => 50,
+        'min' => 10, 'max' => 5000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Free room of the file store, in GB, below which no film is taken; every other file is still stored.',
     ],
     // Public website (plan-WP-10 decisions 12 and 36; no spec/08 section: named departures)
     [
@@ -2184,6 +2241,30 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Rate limit on new doctor applications sent from the sign-up page, per IP only: [count, minutes].',
+    ],
+    [
+        'key' => 'rate_limits.video_upload', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
+        'default' => [600, 60], // plan-WP-23 decision 25
+        'min' => 1, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Pieces of a film one person may send: [count, minutes]. A piece is 8 MB.',
+    ],
+    [
+        'key' => 'rate_limits.video_play', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
+        'default' => [240, 1], // plan-WP-23 decision 25
+        'min' => 1, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Plays and pieces of health videos one signed-in person may fetch: [count, minutes].',
+    ],
+    [
+        'key' => 'rate_limits.video_reports', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
+        'default' => [10, 60], // plan-WP-23 decision 25
+        'min' => 1, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Reports of health videos one person may send: [count, minutes].',
     ],
     [
         'key' => 'doctors.registration_open', 'spec_row' => null, 'type' => 'bool',

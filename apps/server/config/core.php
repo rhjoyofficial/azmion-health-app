@@ -84,6 +84,11 @@ return [
             'connect_seconds' => 2,
             'total_seconds' => 10,
         ],
+        // How much room is left (FreeRoom): Garage's page of numbers, with a token that opens nothing else (plan-WP-23 decision 4).
+        'free_room' => [
+            'metrics_url' => env('GARAGE_METRICS_URL', 'http://garage:3903/metrics'),
+            'token' => env('GARAGE_METRICS_TOKEN'),
+        ],
         'buckets' => [
             'vault' => env('FILES_BUCKET_VAULT', 'dorodi-vault'),
             'clinical-docs' => env('FILES_BUCKET_CLINICAL_DOCS', 'dorodi-clinical-docs'),
@@ -98,6 +103,11 @@ return [
         // Uploads worked on at the same time, all servers together: pictures redrawn (about 36 MiB each) and original PDFs
         // checked (about 19 MiB for a scan of 10 MB, more for a hostile file). Each one holds a PHP worker.
         'reencode_parallel' => (int) env('FILES_REENCODE_PARALLEL', 2),
+    ],
+
+    // The folder PHP and the film cutter share: `in`, `out` and `signs` (plan-WP-23 decision 6, infra/local/compose.yaml).
+    'films' => [
+        'folder' => env('FILM_FOLDER', '/var/films'),
     ],
 
 ];

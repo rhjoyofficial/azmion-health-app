@@ -29,6 +29,8 @@ const DOCTOR_DOOR_GUARDS = [
     'database/migrations/2026_12_24_012000_extend_bookings.php',
     // consent_records_guard: the consent of a sample PERSON to a consult goes with sample:reset only.
     'database/migrations/2026_12_24_012030_add_sample_door_to_consent_records.php',
+    // health_video_papers_guard: the promises and reviews of a sample video go with sample:reset only (plan-WP-23, 023020).
+    'database/migrations/2026_12_25_023020_create_video_review_tables.php',
 ];
 
 /** @return list<string> the server files that hold this text, relative to apps/server */

@@ -22,7 +22,7 @@ use Inertia\Response;
 final class RecordHistoryPage
 {
     /**
-     * @param  'role'|'staff'|'rule_set'|'area'|'cms_entry'|'data_request'|'account'  $type
+     * @param  'role'|'staff'|'rule_set'|'area'|'cms_entry'|'data_request'|'account'|'video'  $type
      * @param  Paginated<AuditTrailEntry>  $trail
      */
     public static function render(string $type, string $label, Paginated $trail, string $backPath): Response

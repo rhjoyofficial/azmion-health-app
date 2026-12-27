@@ -186,7 +186,7 @@ export function AdminPage({
                         {description || actions ? (
                             <div className="flex flex-wrap items-start justify-between gap-4">
                                 {description ? (
-                                    <p className="max-w-3xl min-w-0 flex-1 text-body text-text-secondary">
+                                    <p className="max-w-3xl min-w-0 flex-1 text-body text-text-secondary max-sm:basis-full">
                                         {description}
                                     </p>
                                 ) : (

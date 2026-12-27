@@ -241,6 +241,20 @@ return [
             'timeout' => 300,
             'nice' => 0,
         ],
+
+        // Films: one worker, because there is one film cutter and one folder for it (plan-WP-23 decisions 6 and 7).
+        'supervisor-media' => [
+            'connection' => 'redis-media',
+            'queue' => [QueueName::Media->value],
+            'balance' => false,
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 256,
+            'tries' => 1,
+            'timeout' => 900,
+            'nice' => 0,
+        ],
     ],
 
     'environments' => [

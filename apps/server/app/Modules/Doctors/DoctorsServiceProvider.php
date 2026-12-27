@@ -7,7 +7,9 @@ namespace App\Modules\Doctors;
 use App\Core\Auth\Contracts\DisplayNamesForKind;
 use App\Core\Auth\Contracts\SurfaceLanding;
 use App\Core\DataRights\PersonDataRegistry;
+use App\Core\Directory\DoctorIdentityCheck;
 use App\Core\Directory\PublicDoctorDirectory;
+use App\Core\Directory\VideoDoctors;
 use App\Core\Settings\Contracts\ScopeTargets;
 use App\Core\Settings\SettingsService;
 use App\Modules\Doctors\Console\SlotsRebuildCommand;
@@ -27,8 +29,10 @@ use App\Modules\Doctors\Support\ApplicantLanding;
 use App\Modules\Doctors\Support\DoctorDataSection;
 use App\Modules\Doctors\Support\DoctorDirectoryAdapter;
 use App\Modules\Doctors\Support\DoctorDisplayName;
+use App\Modules\Doctors\Support\DoctorIdentityAdapter;
 use App\Modules\Doctors\Support\DoctorScopeTargets;
 use App\Modules\Doctors\Support\PractisingDoctors;
+use App\Modules\Doctors\Support\VideoDoctorsAdapter;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -62,6 +66,9 @@ final class DoctorsServiceProvider extends ServiceProvider
 
         $this->app->bind(BookableCheck::class, PractisingDoctors::class);
         $this->app->bind(PublicDoctorDirectory::class, DoctorDirectoryAdapter::class);
+        // WP-23: who is shown with a video, and whether a member of staff is its doctor.
+        $this->app->bind(VideoDoctors::class, VideoDoctorsAdapter::class);
+        $this->app->bind(DoctorIdentityCheck::class, DoctorIdentityAdapter::class);
         $this->app->tag([FeeRangeInOrder::class, SlotsCoverBookingDays::class, ReapplyWithinRetention::class], SettingsService::CROSS_CHECKS);
         $this->app->tag([DoctorDisplayName::class], DisplayNamesForKind::TAG);
         $this->app->tag([ApplicantLanding::class], SurfaceLanding::TAG);

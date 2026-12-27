@@ -58,7 +58,7 @@ function codesLimitSetting(string $key, mixed $value): void
     app(SettingsService::class)->forget([$key]);
 }
 
-it('registers all 26 limiters (spec/03 8.3, media, the three of the website, the four of WP-08, doctor_registration, the two of the vault and danger_check), each read from its rate_limits setting', function (string $name, array $expected): void {
+it('registers all 29 limiters (spec/03 8.3, media, the three of the website, the four of WP-08, doctor_registration, the two of the vault, danger_check and the three of the videos), each read from its rate_limits setting', function (string $name, array $expected): void {
     $limits = codesLimitsFor($name, codesLimitRequest(headers: ['X-Device-Id' => 'install-1'], input: ['phone' => '01712345678']));
 
     expect(array_map(fn (Limit $l): array => [$l->maxAttempts, $l->decaySeconds], $limits))->toBe($expected);
@@ -92,6 +92,9 @@ it('registers all 26 limiters (spec/03 8.3, media, the three of the website, the
     // invite_sms is an object counted only by hitPhone in the Action; a route that named it would fail closed.
     'invite_sms (no route carries it: one try a minute; plan-WP-08)' => ['invite_sms', [[1, 60]]],
     'doctor_registration (new doctor applications, per IP; plan-WP-11 decision 5, R7)' => ['doctor_registration', [[10, 86400]]],
+    'video_upload (pieces of a film, per person; plan-WP-23 decision 25)' => ['video_upload', [[600, 3600]]],
+    'video_play (pieces a signed-in person watches; plan-WP-23 decision 25)' => ['video_play', [[240, 60]]],
+    'video_reports (reports of a video, per person; plan-WP-23 decision 25)' => ['video_reports', [[10, 3600]]],
 ]);
 
 it('counts invitation SMS per invitee phone through hitPhone, apart from the sign-in code budget (plan-WP-08 decision 14)', function (): void {
@@ -125,11 +128,11 @@ it('reads the per-IP count of the sign-in limiters from their own per_ip member,
     'two_factor' => ['two_factor', 'per_account', [5, 5]],
 ]);
 
-it('names exactly the 26 limiters of the settings catalogue', function (): void {
+it('names exactly the 29 limiters of the settings catalogue', function (): void {
     // The 15 of main, three of plan-WP-10 (site, site_search, site_video), four of plan-WP-08 decision 41, doctor_registration of
-    // plan-WP-11 decision 5, upload_pages and vault_files of plan-WP-18 decision 47, and danger_check of
-    // plan-WP-12 decision 11.
-    expect(RateLimits::LIMITERS)->toHaveCount(26)
+    // plan-WP-11 decision 5, upload_pages and vault_files of plan-WP-18 decision 47, danger_check of plan-WP-12 decision 11
+    // and the three of plan-WP-23 decision 25.
+    expect(RateLimits::LIMITERS)->toHaveCount(29)
         ->and(RateLimits::LIMITERS)->toBe(RateLimitShape::LIMITERS);
 });
 

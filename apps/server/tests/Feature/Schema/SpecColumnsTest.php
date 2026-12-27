@@ -78,7 +78,12 @@ const SPEC_COLUMN_DEPARTURES = [
     // plan-WP-09: publish at a time (decision 41) and the order on the website (decision 42a, handed over by plan-WP-10).
     'cms_entries' => ['scheduled_version_id' => 'WP-09 41', 'scheduled_for' => 'WP-09 41', 'sort' => 'WP-09 42a'],
     // plan-WP-10 decision 24 (CR-19): which health videos anybody may see without signing in.
-    'health_videos' => ['is_public' => 'CR-19'],
+    // plan-WP-23: why a film failed, speech and subtitles, the doctor's yes to the website, and when the files went (023000).
+    'health_videos' => [
+        'is_public' => 'CR-19',
+        'fail_code' => 'WP-23 7', 'has_speech' => 'WP-23 24', 'caption_file_id' => 'WP-23 24', 'public_allowed' => 'WP-23 24',
+        'source_removed_at' => 'WP-23 11', 'files_removed_at' => 'WP-23 26', 'person_shown_at' => 'WP-23 31', 'person_shown_reason' => 'WP-23 31',
+    ],
     // plan-WP-11: the application (decisions 7, 8, 11), the registration's end date and the floor under bookability (17, 23,
     // 24), a profile change that waits (47), the two account-recovery marks (50), the tombstone (58).
     'doctors' => [
@@ -119,6 +124,8 @@ const SPEC_COLUMN_CHANGES = [
     'call_invites.code_hash' => ['type' => 'bytea', 'nullable' => false, 'why' => 'D12'],
     // An instant booking has no doctor until one is assigned, and its consult is made with the booking (decision 5).
     'consults.doctor_id' => ['type' => 'uuid', 'nullable' => true, 'why' => 'D5'],
+    // The row of a health video exists before its film has arrived (plan-WP-23 decision 3).
+    'health_videos.source_file_id' => ['type' => 'uuid', 'nullable' => true, 'why' => 'WP-23 D3'],
 ];
 
 /** @return array<string, array{append_only: bool, has_id: bool, columns: array<string, array{type: string, nullable: bool}>}> */

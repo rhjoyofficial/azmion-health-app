@@ -100,6 +100,13 @@ const CATALOGUE_DEPARTURES = [
     'booking.max_lapsed_per_day' => 'plan-WP-12 decisions 17 and 47: bookings one login may let run out in 24 hours',
     'booking.danger_check_minutes' => 'plan-WP-12 decisions 8 and 47: how long a clear danger check counts',
     'intake.voice_note.max_mb' => 'plan-WP-12 decisions 24 and 47: the size cap of a voice note',
+    'videos.upload_hours' => 'plan-WP-23 decision 25: how long an upload may go on after a break (decision 1)',
+    'videos.unfinished_per_person' => 'plan-WP-23 decision 25: videos of one person that are not sent yet (decision 4)',
+    'videos.uploads_per_month' => 'plan-WP-23 decision 25: uploads of one doctor in a month (decision 4)',
+    'videos.source_keep_days' => 'plan-WP-23 decision 25: how long the original stays after the publication (decision 11)',
+    'videos.unused_keep_days' => 'plan-WP-23 decision 25: when an unused video or its files go (decision 26)',
+    'videos.min_free_gb' => 'plan-WP-23 decision 25: the room that stays free for every other file (decision 4)',
+    'retention.video_reports.years' => 'plan-WP-23 decision 25: answered reports; spec/02 names the 2 years',
 ];
 
 /** Limiters that are not in spec/08's list, each a `rate_limits.<limiter>` row of its own, with its decision. */
@@ -116,6 +123,9 @@ const CATALOGUE_NEW_LIMITERS = [
     'vault_files' => 'plan-WP-18 decision 47 (R16): pictures and PDFs opened per user, so they never spend the bucket api',
     'doctor_registration' => 'plan-WP-11 decision 5: new doctor applications per IP',
     'danger_check' => 'plan-WP-12 decision 11: danger checks per user or IP, never the bucket of bookings',
+    'video_upload' => 'plan-WP-23 decision 25: pieces of a film sent, per person',
+    'video_play' => 'plan-WP-23 decision 25: plays and pieces of a video for signed-in people, per person',
+    'video_reports' => 'plan-WP-23 decision 25: reports of a video, per person',
 ];
 
 /** Rows spec/08's section would make sensitive that every app must read before sign-in (plan-WP-09 decision 52 c). */
@@ -163,6 +173,12 @@ const CATALOGUE_DEFAULT_CHANGES = [
     'rate_limits.doctor_registration' => [10, 1440],
     // plan-WP-12 decision 11: a new limiter, one check a second.
     'rate_limits.danger_check' => [60, 1],
+    // plan-WP-23 decision 25: three new limiters, per person. 600 pieces an hour are 4.8 GB.
+    'rate_limits.video_upload' => [600, 60],
+    'rate_limits.video_play' => [240, 1],
+    'rate_limits.video_reports' => [10, 60],
+    // plan-WP-23 decisions 4 and 25: a film of 15 minutes from a phone is larger than the 500 MB of spec/08.
+    'videos.max_upload_mb' => 2000,
     // Browser walk of WP-11, L3: the words "(Sample)" of the design file stood on the page of the reviewer.
     'doctors.approval_checklist' => ['BMDC number checked', 'degree certificate seen', 'NID seen', 'photo matches', 'speciality evidence', 'signed terms'],
 ];
@@ -381,7 +397,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 271 definitions with unique keys and every field', function (): void {
+it('holds 286 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -400,8 +416,8 @@ it('holds 271 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(276)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(276)
+    expect($rows)->toHaveCount(286)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(286)
         ->and($problems)->toBe([]);
 });
 
@@ -528,7 +544,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(276)
+        ->and(count(catalogueRows()))->toBe(286)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
@@ -539,8 +555,9 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
         // plan-WP-10: 17 new rows, two of them role; plan-WP-08: 13 new rows, seven of them role (its decisions 38 and 47, CR-28, CR-33).
         // plan-WP-11 decision 53: 16 new rows, two of class money, two of class role, twelve of class none.
         // plan-WP-18 decision 48 and the review of the uploads, finding 2: eight new rows of class none (172 to 180).
-        // plan-WP-12 decision 47: five rows, all of class none. All joined, counted from the file.
-        ->toBe(['brand' => 5, 'money' => 44, 'none' => 185, 'role' => 41, 'spec' => 1]);
+        // plan-WP-12 decision 47: five rows, all of class none. plan-WP-23 decision 25: ten, all of class none.
+        // All joined, counted from the file.
+        ->toBe(['brand' => 5, 'money' => 44, 'none' => 195, 'role' => 41, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -722,7 +739,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 271 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 286 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -771,7 +788,7 @@ it('seeds exactly the 271 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(276)
+    expect($stored)->toHaveCount(286)
         ->and($problems)->toBe([]);
 });
 
@@ -850,7 +867,8 @@ it('passes every registered save check (cross-setting and format) on the full se
     // 29: the fee range, the days free times are made ahead and the wait after a rejection (DoctorsServiceProvider,
     // plan-WP-11 decision 53 and R7 (5)).
     // 31: ShareCustomMaxCoversPresets and UploadTargetReadable join (VaultServiceProvider, plan-WP-18 decision 48).
-    expect($checks)->toBe(31)
+    // 32: VersionsFitTheFolder joins (EducationServiceProvider, plan-WP-23 decision 6); 15 minutes at 720 fit into 1 GB.
+    expect($checks)->toBe(32)
         ->and($problems)->toBe([]);
 });
 

@@ -232,3 +232,18 @@ test('a job carries no row of the database and names itself by its class, and on
 
     expect($seen)->toBeGreaterThan(10);
 });
+
+// plan-WP-23 decision 7: a film of 2,000 MB is put together and read for minutes.
+test('films have one worker of their own, on a connection that waits longer than a job of 900 seconds', function (): void {
+    foreach (queuesSupervisors() as $environment => $supervisors) {
+        $readers = array_filter($supervisors, fn (SupervisorOptions $options): bool => in_array('media', explode(',', $options->queue), true));
+
+        expect($readers)->toHaveCount(1, $environment);
+        $reader = array_values($readers)[0];
+        expect($reader->queue)->toBe('media', $environment)
+            ->and($reader->connection)->toBe('redis-media', $environment)
+            ->and($reader->maxProcesses)->toBe(1, $environment)
+            ->and($reader->timeout)->toBe(900, $environment)
+            ->and(config('queue.connections.redis-media.retry_after'))->toBe(960);
+    }
+});

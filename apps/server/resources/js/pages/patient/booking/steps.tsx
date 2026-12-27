@@ -24,6 +24,7 @@ import type {
 } from '@/kit/booking/intake-section';
 import { LeaveGuard, useLeaveGuard } from '@/kit/booking/leave-guard';
 import type { Unsaved } from '@/kit/booking/leave-guard';
+import { useLeaveWords } from '@/kit/booking/leave-words';
 import { LostLine } from '@/kit/booking/lost-line';
 import { useFocusOnNews } from '@/kit/booking/news-focus';
 import { usePayDesk } from '@/kit/booking/pay-desk';
@@ -50,8 +51,10 @@ import type {
 } from '@/types/booking-pages';
 
 export default function BookingSteps(props: BookingStepsPage) {
+    const words = useLeaveWords();
+
     return (
-        <LeaveGuard>
+        <LeaveGuard words={words}>
             <Steps {...props} />
         </LeaveGuard>
     );

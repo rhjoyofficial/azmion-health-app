@@ -16,7 +16,6 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
-import { useI18n } from '@/kit/i18n/i18n';
 import { holdBackButton } from '@/lib/back-button';
 
 export type Unsaved = {
@@ -24,13 +23,32 @@ export type Unsaved = {
     recording: boolean;
     /** Not something to save: a payment that is on its way, and nobody can take it back. */
     payment: boolean;
+    /** A press that waits for its turn, or whose answer has not come. It ends by itself. */
+    press: boolean;
 };
 
-const NOTHING: Unsaved = { words: false, recording: false, payment: false };
+/** The words of the question. They come from the page: the guard stands on pages with different ones. */
+export type LeaveWords = {
+    title: string;
+    stay: string;
+    go: string;
+    /** What is lost. */
+    lost: (unsaved: Unsaved) => string;
+};
+
+const NOTHING: Unsaved = {
+    words: false,
+    recording: false,
+    payment: false,
+    press: false,
+};
+
+const isAny = (unsaved: Unsaved) => Object.values(unsaved).some(Boolean);
 
 const Guard = createContext<{
     unsaved: Unsaved;
-    note: (what: keyof Unsaved, is: boolean) => void;
+    /** `isDone`: it is not only over but went through, so it stands in nobody's way any more. */
+    note: (what: keyof Unsaved, is: boolean, isDone?: boolean) => void;
     /** Leaves without the question: the person has just answered it in other words. */
     leaveNow: (go: () => void) => void;
     /** What is unsaved at this moment, also inside a callback that was made earlier. */
@@ -65,8 +83,15 @@ const placeInHistory = () =>
     (window as { navigation?: { currentEntry?: { index: number } } }).navigation
         ?.currentEntry?.index ?? null;
 
-/** Tells the page that something of it is nowhere else. Works for the closing of the window also without a LeaveGuard around it. */
-export function useUnsaved(what: keyof Unsaved, is: boolean): void {
+/**
+ * Tells the page that something of it is nowhere else. Works for the closing of the window also without a LeaveGuard around it.
+ * `isDone` is asked at its end, and is the same function every time: when it is true, whoever was asked meanwhile goes on.
+ */
+export function useUnsaved(
+    what: keyof Unsaved,
+    is: boolean,
+    isDone?: () => boolean,
+): void {
     const { note } = useLeaveGuard();
 
     useEffect(() => {
@@ -98,27 +123,46 @@ export function useUnsaved(what: keyof Unsaved, is: boolean): void {
         window.addEventListener('beforeunload', ask);
 
         return () => {
-            note(what, false);
+            note(what, false, isDone?.());
             window.removeEventListener('click', onPress, { capture: true });
             window.removeEventListener('beforeunload', ask);
         };
-    }, [what, is, note]);
+    }, [what, is, isDone, note]);
 }
 
-export function LeaveGuard({ children }: { children: ReactNode }) {
-    const { t } = useI18n();
+export function LeaveGuard({
+    words,
+    children,
+}: {
+    words: LeaveWords;
+    children: ReactNode;
+}) {
     const [unsaved, setUnsaved] = useState<Unsaved>(NOTHING);
     /** Where the person wants to go; null = nobody asked. */
-    const [wish, setWish] = useState<{ go: () => void } | null>(null);
+    const [wish, showWish] = useState<{ go: () => void } | null>(null);
+    const wished = useRef(wish);
+    const setWish = useCallback((next: { go: () => void } | null) => {
+        wished.current = next;
+        showWish(next);
+    }, []);
     const isFree = useRef(false);
     const latest = useRef(unsaved);
-    const isUnsaved = unsaved.words || unsaved.recording || unsaved.payment;
+    const isUnsaved = isAny(unsaved);
 
     // The same functions for as long as the page lives: useUnsaved() would start again with every new one.
-    const note = useCallback((what: keyof Unsaved, is: boolean) => {
-        latest.current = { ...latest.current, [what]: is };
-        setUnsaved(latest.current);
-    }, []);
+    const note = useCallback(
+        (what: keyof Unsaved, is: boolean, isDone = false) => {
+            latest.current = { ...latest.current, [what]: is };
+            setUnsaved(latest.current);
+            const { current: open } = wished;
+
+            if (isDone && open !== null && !isAny(latest.current)) {
+                setWish(null);
+                open.go();
+            }
+        },
+        [setWish],
+    );
     const unsavedNow = useCallback(() => latest.current, []);
     const leaveNow = useCallback((go: () => void) => {
         isFree.current = true;
@@ -127,11 +171,19 @@ export function LeaveGuard({ children }: { children: ReactNode }) {
     }, []);
     const askToLeave = useCallback(
         (go: () => void) => setWish({ go: () => leaveNow(go) }),
-        [leaveNow],
+        [leaveNow, setWish],
     );
     const guard = useMemo(
         () => ({ unsaved, note, leaveNow, unsavedNow, askToLeave }),
         [unsaved, note, leaveNow, unsavedNow, askToLeave],
+    );
+
+    // The page is gone: nobody is led anywhere by what ends after it. (Before the same of the children, so before note().)
+    useEffect(
+        () => () => {
+            wished.current = null;
+        },
+        [],
     );
 
     useEffect(() => {
@@ -196,7 +248,7 @@ export function LeaveGuard({ children }: { children: ReactNode }) {
             letGo();
             setWish(null);
         };
-    }, [isUnsaved, leaveNow]);
+    }, [isUnsaved, leaveNow, setWish]);
 
     return (
         <Guard value={guard}>
@@ -205,22 +257,11 @@ export function LeaveGuard({ children }: { children: ReactNode }) {
                 tone="danger"
                 open={wish !== null && isUnsaved}
                 onOpenChange={() => setWish(null)}
-                title={t('booking_steps.leave.title')}
-                description={[
-                    unsaved.payment ? t('booking_steps.leave.payment') : null,
-                    unsaved.words && unsaved.recording
-                        ? t('booking_steps.leave.both')
-                        : unsaved.recording
-                          ? t('booking_steps.leave.recording')
-                          : unsaved.words
-                            ? t('booking_steps.leave.words')
-                            : null,
-                ]
-                    .filter((line) => line !== null)
-                    .join(' ')}
-                cancelLabel={t('booking_steps.leave.stay')}
+                title={words.title}
+                description={words.lost(unsaved)}
+                cancelLabel={words.stay}
                 cancelFirst
-                confirmLabel={t('booking_steps.leave.go')}
+                confirmLabel={words.go}
                 onConfirm={() => {
                     setWish(null);
                     wish?.go();

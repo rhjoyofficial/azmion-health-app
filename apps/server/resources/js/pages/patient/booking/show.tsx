@@ -16,6 +16,7 @@ import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { ConsentSection } from '@/kit/booking/consent-section';
 import { IntakeSection } from '@/kit/booking/intake-section';
 import { LeaveGuard } from '@/kit/booking/leave-guard';
+import { useLeaveWords } from '@/kit/booking/leave-words';
 import { RefundLine } from '@/kit/booking/refund-line';
 import { SlotPicker } from '@/kit/booking/slot-picker';
 import { VoiceRecorder } from '@/kit/booking/voice-recorder';
@@ -129,6 +130,7 @@ function useWrite() {
 
 export default function BookingShow(props: BookingShowPage) {
     const { t } = useI18n();
+    const leaveWords = useLeaveWords();
     const { booking, own } = props;
     const { stale_write: stale, let_go: notLetGo } = usePageErrors() as Record<
         string,
@@ -151,7 +153,7 @@ export default function BookingShow(props: BookingShowPage) {
     }, [refusal, lost, done, answers]);
 
     return (
-        <LeaveGuard>
+        <LeaveGuard words={leaveWords}>
             <AuthWorkArea
                 surface="patient_web"
                 title={title}

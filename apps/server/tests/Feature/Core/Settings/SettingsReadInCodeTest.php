@@ -53,8 +53,10 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-12 step 1: booking, its rules and the reading time of a doctor are read now (12 keys), two new rows wait: 169 to 159.
 // plan-WP-12 group E: PurgeIntakeAfterYearsJob reads the years of the health record (HealthRecordYears): 158 to 157.
 // The groups of WP-12a joined: BookingWay reads coverage.outside_text, SaveVoiceNote the two limits of a recording: 157 to 154.
-// All joined, counted from the list: 154.
-const SETTINGS_NOT_READ_YET_MAX = 154;
+// plan-WP-23 decision 25: its ten definitions join, videos.min_free_gb is read at once (Education FilmRoom), and the groups A to C
+// read the upload, the film cutter and the pages of the videos.
+// All joined, counted from the list: 155.
+const SETTINGS_NOT_READ_YET_MAX = 155;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -106,8 +108,6 @@ const SETTINGS_NOT_READ_YET = [
     'support.first_reply_hours', 'tokens.default_earn_per_taka',
     'tokens.expiry_days', 'tokens.max_redeem_bp', 'tokens.per_taka',
     'vault.ocr',
-    'videos.doctor_needs_approval', 'videos.low_data_kbps',
-    'videos.max_minutes', 'videos.max_upload_mb', 'videos.standard_max_height',
     // plan-WP-08 decision 47: new definitions, by CR.
     'rate_limits.invites', 'rate_limits.invite_sms', 'rate_limits.nid_save', 'rate_limits.patient_lookup',
     // plan-WP-18 decision 48: new definitions, by CR.
@@ -117,6 +117,9 @@ const SETTINGS_NOT_READ_YET = [
     'payments.fee.min_taka', 'payments.fee.max_taka',
     // plan-WP-12 decision 47: the limiter is read at run time by name.
     'rate_limits.danger_check',
+    // plan-WP-23 decision 25.
+    'videos.source_keep_days', 'videos.unused_keep_days', 'retention.video_reports.years',
+    'rate_limits.video_upload', 'rate_limits.video_play', 'rate_limits.video_reports',
 ];
 
 /**

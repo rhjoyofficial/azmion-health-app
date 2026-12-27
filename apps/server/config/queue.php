@@ -84,6 +84,16 @@ return [
             'after_commit' => false,
         ],
 
+        // The same again for the queue `media`: a job that puts a film together may take 900 seconds (plan-WP-23 decision 7).
+        'redis-media' => [
+            'driver' => 'redis',
+            'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
+            'queue' => 'media',
+            'retry_after' => 960,
+            'block_for' => null,
+            'after_commit' => false,
+        ],
+
         'deferred' => [
             'driver' => 'deferred',
         ],

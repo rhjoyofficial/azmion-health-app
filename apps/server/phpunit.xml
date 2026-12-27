@@ -41,6 +41,8 @@
         <env name="SAMPLE_LOGIN_PIN" value="246810"/>
         <env name="HEALTH_LIMITER_STORE" value="array"/>
         <!-- FileStore tests write to the test buckets only (scripts/setup-local.ps1 creates them). -->
+        <!-- No film cutter runs in the tests: FreeRoom finds no folder there and knows nothing, unless a test says so. -->
+        <env name="FILM_FOLDER" value="/tmp/dorodi-test-films"/>
         <env name="FILES_BUCKET_VAULT" value="dorodi-test-vault"/>
         <env name="FILES_BUCKET_CLINICAL_DOCS" value="dorodi-test-clinical-docs"/>
         <env name="FILES_BUCKET_RECORDINGS" value="dorodi-test-recordings"/>

@@ -372,6 +372,45 @@ final class FileStore
     }
 
     /**
+     * The twin of servePublic() for somebody who is signed in: a cover or subtitles of a video that not everybody may see (plan-WP-23
+     * decisions 24 and 29). $mayRead is asked every time and the answer is kept by nobody, so a video that was taken off is gone at
+     * the next request. Never a film, a piece of one or a health file: those have a signed address (link(), playLink()).
+     *
+     * Only on a route that is behind the sign-in; the caller's $mayRead says which person may read which file.
+     *
+     * @param  Closure(StoredFile): mixed  $mayRead  the caller's own rule; anything but true is a no
+     *
+     * @throws NotFoundHttpException 404
+     * @throws ServiceUnavailableHttpException 503: the storage did not answer in time
+     * @throws FileUnavailable the object is gone
+     */
+    public function servePrivate(Request $request, StoredFile $file, Closure $mayRead): StreamedResponse
+    {
+        $isSmall = $file->bucket === Bucket::PublicMedia || ($file->bucket === Bucket::HealthVideos && $file->mime === 'text/vtt');
+        if (! $isSmall || $file->isDeleted() || $mayRead($file) !== true) {
+            throw new NotFoundHttpException;
+        }
+
+        $chunks = $this->readChunks($file, public: true);
+        if (! $request->isMethod('HEAD')) {
+            $chunks->valid();
+        }
+
+        return new StreamedResponse(function () use ($chunks): void {
+            foreach ($chunks as $chunk) {
+                echo $chunk;
+            }
+        }, 200, [
+            'Content-Type' => $file->mime,
+            'Content-Length' => (string) $file->size_bytes,
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'",
+            'Cross-Origin-Resource-Policy' => 'same-origin',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    /**
      * The address under which play() plays this file, for anybody who holds it (plan-WP-10 decision 24a): signed for this
      * file only, without a host, alive for files.url_minutes and the $seconds the recording lasts, so a normal viewing
      * never runs out half way. Give it out only after the module's own check.

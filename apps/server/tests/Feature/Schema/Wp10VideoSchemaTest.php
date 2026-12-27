@@ -68,11 +68,12 @@ it('refuses a public doctor video nobody reviewed, also a published one', functi
 });
 
 it('lets a reviewed and published doctor video be public', function (): void {
-    $video = HealthVideo::factory()->create();
+    $video = HealthVideo::factory()->create(['has_speech' => false, 'public_allowed' => true]);
     $video->update(['status' => 'processing']);
     foreach (['standard', 'low_data'] as $kind) {
         Videos::rendition($video, $kind, Videos::file());
     }
+    $video->update(['status' => 'ready']);
     $video->update(['status' => 'in_review', 'submitted_at' => '2027-01-10 05:00:00+00']);
     $reviewer = Videos::draft()->uploaded_by;
     $video->update(['status' => 'published', 'published_at' => '2027-01-10 07:00:00+00', 'reviewed_by' => $reviewer, 'reviewed_at' => '2027-01-10 07:00:00+00']);
@@ -100,6 +101,11 @@ it('has an index of the public videos only, in the order of the list', function 
 
 it('goes back to the table as it was: the index, the rule and the column, nothing else', function (): void {
     $migration = require database_path('migrations/'.WP10_VIDEO_MIGRATION.'.php');
+    // The migrations that came later and use the column go back first, as migrate:rollback does it (plan-WP-23).
+    $later = array_map(fn (string $path): object => require $path, glob(database_path('migrations/2026_12_25_0230*.php')) ?: []);
+    foreach (array_reverse($later) as $one) {
+        $one->down();
+    }
     $with = wp10VideoTable();
 
     $migration->down();

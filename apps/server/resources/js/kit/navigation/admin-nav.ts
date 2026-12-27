@@ -175,6 +175,20 @@ export const adminNav: NavNode[] = [
                 href: '/admin/cms/topics',
                 permissions: ['admin.web_pages.edit'],
             },
+            // WP-23: the health videos (AD-67) and the approval (AD-69, with the number that waits). The first page leads on to
+            // the topics (AD-71).
+            {
+                key: 'videos',
+                labelKey: 'admin_nav.videos',
+                href: '/admin/videos',
+                permissions: ['education.reports.read'],
+            },
+            {
+                key: 'video-reviews',
+                labelKey: 'admin_nav.video_reviews',
+                href: '/admin/videos/review',
+                permissions: ['education.doctor_videos.decide'],
+            },
             // WP-08: the consent texts and their versions (AD-36).
             {
                 key: 'consent-texts',

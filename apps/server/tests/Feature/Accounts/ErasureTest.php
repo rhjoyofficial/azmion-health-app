@@ -479,6 +479,8 @@ const ERASE_ELSEWHERE = [
     // No patient: a text, a product, a company, a role of staff, or a queue of the framework.
     'consent_documents' => null, 'corporate_accounts' => null, 'doctor_templates' => null, 'failed_jobs' => null, 'hospitals' => null, 'job_batches' => null, 'jobs' => null,
     // failed_jobs: the payloads are encrypted, and `queue:prune-failed` empties it after 30 days (routes/console.php).
+    // Who sent a film and who promised for it: a doctor or a member of staff, never a patient (the list of actors in person-data-map.php).
+    'health_video_statements' => null, 'health_video_uploads' => null,
     'ledger_accounts' => null, 'medicine_rules' => null, 'medicines' => null, 'notification_templates' => null, 'partners' => null, 'rule_set_contributors' => null, 'token_earn_rules' => null,
 ];
 
