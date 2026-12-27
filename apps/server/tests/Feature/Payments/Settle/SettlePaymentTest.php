@@ -6,6 +6,7 @@ use App\Core\Ledger\Models\JournalEntry;
 use App\Modules\Booking\Actions\Booking\ConfirmBooking;
 use App\Modules\Booking\Support\PaidBy;
 use App\Modules\Payments\Actions\Checkout\SettlePayment;
+use App\Modules\Payments\Actions\Checkout\StopPayment;
 use App\Modules\Payments\Contracts\BankState;
 use App\Modules\Payments\Contracts\BankTry;
 use App\Modules\Payments\Events\CheckoutPaid;
@@ -265,6 +266,18 @@ describe('money that bought nothing', function (): void {
 
         expect(Payment::query()->orderBy('id')->get()->map(pay13_end(...))->all())->toBe([['paid', null, false], ['paid', 'paid_twice', true]])
             ->and(Pay::refunds())->toBe([['paid_twice', 'approved', 500, 0, 500]])->and(Pay::balances())->toBe([1100 => 1000, 2100 => 400, 2210 => 500, 4110 => 100]);
+    });
+
+    it('S5: two attempts of one basket with a due are both paid: one buys, the other says paid twice', function (): void {
+        Pay::due(Pay::booked($this->user, $this->person->id, BookingFixtures::slot($this->doctor, '2027-01-18 09:00')), 100);
+        $old = Pay::start($this->user, $this->booking->id, shown: 600);
+        app(StopPayment::class)->handle($this->user, $old->checkoutId);
+        $new = (string) Pay::start($this->user, $this->booking->id, shown: 600)->paymentId;
+        Pay::press((string) $old->paymentId);
+        Pay::press($new);
+
+        expect(pay13_end(pay13_settles((string) $old->paymentId)))->toBe(['paid', null, false])->and(Payment::query()->findOrFail($new)->status)->toBe('cancelled')
+            ->and(pay13_end(pay13_settles($new)))->toBe(['paid', 'paid_twice', true])->and(Pay::refunds())->toBe([['paid_twice', 'approved', 600, 0, 600]]);
     });
 
     it('S5: a second payment of a wrong amount is held, although a due is open', function (): void {

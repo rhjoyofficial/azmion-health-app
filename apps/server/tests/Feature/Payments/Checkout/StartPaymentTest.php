@@ -106,6 +106,13 @@ describe('a second tap', function (): void {
         expect($second)->toEqual($first)->and(Payment::query()->count())->toBe(1);
     });
 
+    it('gives the same page with a part from the wallet too: what is put aside is still theirs', function (): void {
+        Pay::wallet($this->user->id, 100);
+        $first = Pay::start($this->user, $this->booking->id, useWallet: true, shown: 400);
+
+        expect(Pay::start($this->user, $this->booking->id, useWallet: true, shown: 400))->toEqual($first)->and(Pay::balances())->toBe([1000 => 100, 2220 => 100]);
+    });
+
     it('closes the old attempt when the wallet is wanted now, and gives its part back when it is not wanted any more', function (): void {
         Pay::wallet($this->user->id, 100);
         $first = Pay::start($this->user, $this->booking->id);
