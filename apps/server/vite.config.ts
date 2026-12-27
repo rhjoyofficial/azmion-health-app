@@ -105,7 +105,9 @@ const siteWordFiles = (): Plugin => ({
     name: 'site-word-files',
     enforce: 'pre',
     transform(code, id) {
-        if (!id.split('?')[0]!.endsWith('/kit/i18n/messages.ts')) {
+        if (
+            !/\/(?:kit\/i18n\/messages|work-areas)\.ts$/.test(id.split('?')[0]!)
+        ) {
             return null;
         }
 

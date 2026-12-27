@@ -73,8 +73,8 @@ export function createMessageLoader(
     };
 }
 
-// `{site-words.json}`: the build writes the names of that list here (vite.config.ts), because a glob takes only text that stands
-// in the file. A visitor of the website does not carry the list of the words of every area.
+// The words of the website, and what other areas share with it. `{site-words.json}`: the build writes the names of that list here
+// (vite.config.ts), because a glob takes only text that stands in the file. A visitor does not carry the list of every area.
 const loadSiteMessages = createMessageLoader(
     import.meta.glob<{ default: Messages }>(
         '../../../../lang/json/{site-words.json}/*.json',
@@ -91,11 +91,15 @@ export async function loadMessages(
     locale: Locale,
     surface: WordSurface = 'all',
 ): Promise<Messages> {
+    const shared = loadSiteMessages(locale, surface);
+
     if (surface === 'site') {
-        return loadSiteMessages(locale, surface);
+        return shared;
     }
 
-    const { loadWorkMessages } = await loadOtherAreas();
+    const own = loadOtherAreas().then(({ loadWorkMessages }) =>
+        loadWorkMessages(locale, surface),
+    );
 
-    return loadWorkMessages(locale, surface);
+    return Object.assign({}, ...(await Promise.all([shared, own])));
 }
