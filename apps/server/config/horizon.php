@@ -255,6 +255,21 @@ return [
             'timeout' => 900,
             'nice' => 0,
         ],
+
+        // The payment company (plan-WP-13 decision 12). One job is one question, with 5 and 10 seconds to answer. A slow bank holds up
+        // these workers and nobody else.
+        'supervisor-payments' => [
+            'connection' => 'redis',
+            'queue' => [QueueName::Payments->value],
+            'balance' => false,
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 128,
+            'tries' => 1,
+            'timeout' => 60,
+            'nice' => 0,
+        ],
     ],
 
     'environments' => [
@@ -263,6 +278,9 @@ return [
                 'maxProcesses' => 10,
                 'balanceMaxShift' => 1,
                 'balanceCooldown' => 3,
+            ],
+            'supervisor-payments' => [
+                'maxProcesses' => 4,
             ],
         ],
 

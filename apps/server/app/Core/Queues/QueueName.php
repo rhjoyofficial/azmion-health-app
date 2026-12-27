@@ -22,4 +22,7 @@ enum QueueName: string
 
     /** Films of the health videos: up to 15 minutes a job, one at a time, through the connection `redis-media`. */
     case Media = 'media';
+
+    /** Everything that talks to the payment company (plan-WP-13 decision 12): it may keep a job waiting for 15 seconds, so it has workers of its own. */
+    case Payments = 'payments';
 }
