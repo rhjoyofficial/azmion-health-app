@@ -9,6 +9,7 @@ use App\Core\Database\Casts\Bytea;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Accounts\Support\Families;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Payments\Enums\RefundStatus;
 use App\Modules\Payments\Models\MoneyApproval;
@@ -21,8 +22,12 @@ use Illuminate\Support\Facades\DB;
 /**
  * The second pair of eyes, one rule for all money (plan-WP-13 decisions 26 and 44): who asks, who agrees and who gets the money are three
  * different people, and neither of the first two stands on the side of the third. People are compared by login and by phone number: one
- * human may have a staff login and a patient login, and family and caregiver links hang on the patient login. So the side is asked for
- * every login with the phone number of the actor, whatever the state of that login.
+ * human may have a staff login and a patient login, and family and caregiver links hang on the patient login. So on both ends every login
+ * with that phone number counts, whatever its state:
+ *
+ * - The side of the money: every record of whoever gets it, everybody they manage in a family (two parents of one child are one side;
+ *   whom they only care for is not theirs), and the patient the money was for.
+ * - Nobody who asks or agrees may stand by one of these people, with any of their logins (PersonAccess::standsBy).
  *
  * Whoever asked must still be allowed to ask when somebody agrees, up to seven days later (MoneyRights).
  *
@@ -36,6 +41,7 @@ final class TwoPeople
     public function __construct(
         private readonly SettingsService $settings,
         private readonly PersonAccess $access,
+        private readonly Families $families,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
     ) {}
@@ -68,11 +74,12 @@ final class TwoPeople
      */
     public function assertNotOwn(User $actor, string $beneficiaryId, ?string $personId = null): void
     {
-        $persons = DB::table('persons')->where('user_id', $beneficiaryId)->pluck('id')->push($personId)->filter()->unique();
+        $theirs = $this->loginsOf($beneficiaryId)->modelKeys();
+        $persons = DB::table('persons')->whereIn('user_id', $theirs)->pluck('id')->merge($this->families->managedInRows($theirs))->push($personId)->filter()->unique();
         // Read now, not what this request has read before: a link may have been made since.
         $this->access->forget();
         $isOwn = $this->isSamePerson($actor->id, $beneficiaryId)
-            || $this->loginsOf($actor)->contains(fn (User $login): bool => $persons->contains(fn (string $id): bool => $this->access->standsBy($login, $id)));
+            || $this->loginsOf($actor->id)->contains(fn (User $login): bool => $persons->contains(fn (string $id): bool => $this->access->standsBy($login, $id)));
         if ($isOwn) {
             throw new PaymentProblem('own_money');
         }
@@ -169,10 +176,10 @@ final class TwoPeople
     }
 
     /** @return Collection<int, User> every login with the phone number of this one, and this one: locked and closed ones too */
-    private function loginsOf(User $actor): Collection
+    private function loginsOf(string $userId): Collection
     {
-        return User::query()->whereKey($actor->id)
-            ->orWhere(static fn ($query) => $query->whereNotNull('phone_hash')->whereRaw('phone_hash = (SELECT me.phone_hash FROM users me WHERE me.id = ?)', [$actor->id]))
+        return User::query()->whereKey($userId)
+            ->orWhere(static fn ($query) => $query->whereNotNull('phone_hash')->whereRaw('phone_hash = (SELECT me.phone_hash FROM users me WHERE me.id = ?)', [$userId]))
             ->orderBy('id')->get();
     }
 
