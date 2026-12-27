@@ -68,9 +68,11 @@ use App\Core\Settings\Checks\ClockTimes;
 use App\Core\Settings\Checks\ConfidenceBandsOrdered;
 use App\Core\Settings\Checks\ConsultWindowCoversFollowUp;
 use App\Core\Settings\Checks\DeviceAccountsCoverFamily;
+use App\Core\Settings\Checks\DocumentIssuer;
 use App\Core\Settings\Checks\DocumentNumberPrefixes;
 use App\Core\Settings\Checks\IpOrCidrList;
 use App\Core\Settings\Checks\MobileIdleWithinMaxDays;
+use App\Core\Settings\Checks\PaymentCheckPlan;
 use App\Core\Settings\Checks\PhoneFormat;
 use App\Core\Settings\Checks\QueueWaitAllowsThreeOffers;
 use App\Core\Settings\Checks\RateLimitShape;
@@ -80,6 +82,8 @@ use App\Core\Settings\Checks\SemanticVersions;
 use App\Core\Settings\Checks\TriageOnWhileHelpersOn;
 use App\Core\Settings\Checks\UploadTargetBelowOriginal;
 use App\Core\Settings\Checks\VideoRetentionWithinRecordings;
+use App\Core\Settings\Contracts\SecondPerson;
+use App\Core\Settings\NoSecondPerson;
 use App\Core\Settings\SettingsService;
 use App\Core\Settings\TransactionSettings;
 use App\Core\Settings\Warnings\InstantQueueRefundWarning;
@@ -154,6 +158,8 @@ final class CoreServiceProvider extends ServiceProvider
             ClockTimes::class,
             SemanticVersions::class,
             DocumentNumberPrefixes::class,
+            DocumentIssuer::class,
+            PaymentCheckPlan::class,
             ConfidenceBandsOrdered::class,
             RateLimitShape::class,
         ], SettingsService::CROSS_CHECKS);
@@ -187,6 +193,7 @@ final class CoreServiceProvider extends ServiceProvider
         // Sign-in contracts (plan-WP-07 decision 25, R9): fail-closed answers until Foundation and Accounts bind the
         // real ones. Scoped where the real answer depends on the request (step-up freshness, the signed-in user).
         $this->app->bindIf(StepUpGate::class, NeverFresh::class);
+        $this->app->bindIf(SecondPerson::class, NoSecondPerson::class);
         $this->app->singletonIf(PermissionLookup::class, NoPermissions::class);
         // Display names (shared base of WP-08 and WP-09, R9): ONE class behind both contracts, bound here and
         // nowhere else. A module adds its account kind with $this->app->tag([...], DisplayNamesForKind::TAG);

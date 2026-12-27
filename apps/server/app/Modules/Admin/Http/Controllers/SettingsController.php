@@ -153,6 +153,15 @@ final class SettingsController
                 // The target went after the form request saw it (review-B item 2): the answer of a missing target.
                 throw ValidationException::withMessages(['scopeId' => [Words::get('admin_settings.error.no_target')]]);
             }
+            if ($refused->problem === InvalidSettingValue::SECOND_PERSON) {
+                // Not a fault of the value: it waits for somebody else (plan-WP-13 decision 47). The page shows the value of now.
+                Inertia::flash('toast', ['type' => 'info', 'message' => Words::get('payment_errors.second_person_needed')]);
+
+                return new RedirectResponse(SettingPages::showUrl($setting), 303);
+            }
+            if ($refused->problem === InvalidSettingValue::SECOND_PERSON_WAITS) {
+                throw ValidationException::withMessages([$field => [Words::get('payment_errors.waits_already')]]);
+            }
             throw ValidationException::withMessages([$field => [SettingProblem::words($setting, $refused->getMessage())]]);
         } catch (StepUpRequired) {
             // The route's step-up check already ran; the service asks again (plan-WP-07 decision 31).
