@@ -6,12 +6,15 @@ namespace App\Modules\Accounts\Support;
 
 use App\Core\Database\Casts\Bytea;
 use App\Core\Http\RateLimits;
+use App\Core\Notify\BesideTheChange;
 use App\Core\Notify\MessageAbout;
 use App\Core\Notify\MessageState;
+use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\Outbox;
 use App\Core\Notify\OutgoingSms;
 use App\Core\Notify\Pot;
 use App\Core\Notify\SmsTexts;
+use App\Core\Time\Clock;
 use App\Core\Ui\UiPreferences;
 use App\Core\Ui\UiSettings;
 use App\Models\User;
@@ -29,6 +32,9 @@ use LogicException;
  *
  * The text is a row of the transaction of the invitation (plan-WP-15). Whatever goes wrong with it is reported and never takes
  * the invitation, or its code, from the inviter (review RW8A-SEC, L9).
+ *
+ * LOCK ORDER: the number (an advisory lock on its blind index) after every row of the invitation and before `notice_keys` and the
+ * messages (place 22 of plan-WP-15). Whoever holds it only adds rows.
  */
 final class InvitationTexts
 {
@@ -40,16 +46,14 @@ final class InvitationTexts
         private readonly Outbox $outbox,
         private readonly SmsTexts $texts,
         private readonly UiSettings $settings,
+        private readonly Clock $clock,
     ) {}
 
     public function sendAfterCommit(string $invitationId, string $phone, string $phoneHash): void
     {
-        if (! RateLimits::phoneHasRoom('invite_sms', 'per_phone', $phoneHash)) {
+        if (! $this->hasRoom($phoneHash)) {
             return;
         }
-        // Counted when it stands: a transaction that runs a second time would else find its own first run and stay silent. Two
-        // invitations of the same moment can make it one text more.
-        DB::afterCommit(fn () => RateLimits::hitPhone('invite_sms', 'per_phone', $phoneHash));
         $account = User::query()->where('phone_hash', Bytea::literal($phoneHash))->where('account_kind', 'patient')->whereIn('status', ['active', 'closed'])->first();
         if ($account?->status !== 'closed') {
             $this->write(self::KEY, $account->locale ?? $this->settings->oneOf('lang.patient_default', 'bn', UiPreferences::LOCALES),
@@ -82,13 +86,27 @@ final class InvitationTexts
         }
     }
 
+    /**
+     * May this number get one more? The rows are the count. A text that was skipped or clearly refused reached nobody and does not
+     * count; one that waits, or that nobody knows about, does. Two inviters of the same moment: the second one waits here until the
+     * first has committed and then reads its row (READ COMMITTED, at which the app runs).
+     */
+    private function hasRoom(string $phoneHash): bool
+    {
+        [$count, $minutes] = RateLimits::phonePair('invite_sms');
+        DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['invite_sms:'.bin2hex($phoneHash)]);
+
+        return MessageLog::query()->where('to_hash', Bytea::literal($phoneHash))->where('template_key', self::KEY)
+            ->where('created_at', '>', $this->clock->now()->subMinutes($minutes)->format('Y-m-d H:i:s.uP'))
+            ->whereNotIn('status', [MessageState::Skipped->value, MessageState::Failed->value])->count() < $count;
+    }
+
     /** @param  callable(string, int): OutgoingSms  $sms  the words and their version */
     private function write(string $key, ?string $locale, callable $sms): void
     {
-        // A transaction of its own inside that of the caller, so an error here ends only this text.
-        rescue(fn () => DB::transaction(function () use ($key, $locale, $sms): void {
+        BesideTheChange::write(function () use ($key, $locale, $sms): void {
             $text = $this->texts->of($key, $locale) ?? throw new LogicException("no published text for {$key}");
             $this->outbox->sms($sms($text->body, $text->version));
-        }));
+        });
     }
 }

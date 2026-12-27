@@ -66,7 +66,7 @@ declare(strict_types=1);
  *   dates of a caregiver link and the restore window set how long someone may act in another person's record, and the
  *   look-up alarm guards an insider; so those four are class role.
  * - NEW limiters, spec_row rate_limits.<limiter>, sensitive like their siblings: rate_limits.invites ([10, 1440] per
- *   inviter), rate_limits.invite_sms ({per_phone: [1, 1440]}, counted only by the Action through hitPhone, never by a
+ *   inviter), rate_limits.invite_sms ({per_phone: [1, 1440]}, counted only by InvitationTexts from its rows, never by a
  *   route), rate_limits.nid_save ([3, 1440] per account), all class none; rate_limits.patient_lookup ([30, 60] per staff
  *   user, class role, O2).
  *

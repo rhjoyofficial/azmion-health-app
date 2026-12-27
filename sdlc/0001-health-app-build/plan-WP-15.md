@@ -537,7 +537,7 @@ WP-12's and WP-13's orders stay (person, login, slots, seat, booking, queue entr
 
 20. complaint or support thread or contact message, by id
 21. task (`support_tasks`)
-22. review, then `doctor_ratings`
+22. review, then `doctor_ratings`; a number that somebody is invited with (advisory lock `invite_sms:` and its blind index, InvitationTexts), after every row of the invitation
 23. `notice_keys`
 24. notice (`notifications`)
 25. message (`message_logs`), by id
