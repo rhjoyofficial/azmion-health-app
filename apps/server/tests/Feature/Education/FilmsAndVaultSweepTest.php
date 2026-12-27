@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use App\Core\Files\Models\StoredFile;
 use App\Core\Database\Casts\Bytea;
+use App\Core\Files\Models\StoredFile;
 use App\Modules\Education\Models\HealthVideo;
 use App\Modules\Vault\Jobs\SweepVaultFilesJob;
 use App\Modules\Vault\Support\FilesPointedAt;
