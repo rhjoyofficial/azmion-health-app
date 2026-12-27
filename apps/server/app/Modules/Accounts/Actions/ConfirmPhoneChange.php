@@ -157,8 +157,7 @@ final class ConfirmPhoneChange
      * The whole confirm inside one transaction, rows taken in the lock order of the class comment.
      *
      * @return CodeProblem|AuthProblem|true|null a refusal to throw AFTER the commit
-     *                                           (something was written); null for the second arrival of a finished confirm; else the old number, the freeze
-     *                                           link and the account's language of the move just finished
+     *                                           (something was written); null for the second arrival of a finished confirm; true when this one finished it
      *
      * @throws CodeProblem|AuthProblem a refusal that wrote nothing (the transaction rolls back): ticket_invalid,
      *                                 ticket_used, account_locked
