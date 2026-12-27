@@ -75,7 +75,7 @@ it('has one place that changes a payment', function (): void {
 it('does not stop a payment for somebody whose right ended before the lock, or while it was waited for', function (string $when): void {
     $caregiver = BookingFixtures::caregiver($this->person, ['bookings', 'payments']);
     $started = Pay::start($this->user, $this->booking->id);
-    $end = static fn (): int => DB::table('caregiver_links')->where('caregiver_user_id', $caregiver->id)->update(['revoked_at' => now()]);
+    $end = fn (): int => DB::table('caregiver_links')->where('caregiver_user_id', $caregiver->id)->update(['status' => 'revoked', 'revoked_at' => now(), 'ended_by' => $this->user->id]);
     app()->forgetScopedInstances();
     $stop = app(StopPayment::class);
     if ($when === 'before') {

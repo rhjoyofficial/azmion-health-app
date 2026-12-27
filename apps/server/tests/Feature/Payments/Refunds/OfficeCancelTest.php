@@ -10,6 +10,8 @@ use App\Modules\Booking\Support\CancelBy;
 use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
 use App\Modules\Payments\Events\RefundDecided;
 use App\Modules\Payments\Events\RefundDone;
+use App\Modules\Payments\Models\Checkout;
+use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
 use App\Modules\Payments\Support\TwoPeople;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -91,7 +93,7 @@ describe('the own side', function (): void {
         $booking = Pay::booked($this->user, $this->person->id, BookingFixtures::slot($this->doctor, '2027-01-17 09:00'));
         Pay::paid($payer, $booking->id);
         ($this->late)();
-        DB::table('caregiver_links')->where('caregiver_user_id', $payer->id)->update(['revoked_at' => now()]);
+        DB::table('caregiver_links')->where('caregiver_user_id', $payer->id)->update(['status' => 'revoked', 'revoked_at' => now(), 'ended_by' => $this->user->id]);
         Pay::samePhone($this->ann, $payer);
         expect(pay13_bookingProblem(fn () => ($this->cancel)($booking)))->toStartWith('own_money: ');
     });
@@ -120,8 +122,8 @@ describe('the sum of one day', function (): void {
             ->and(array_column(Pay::refunds(), 1))->toBe(['approved', 'requested']);
     });
 
-    it('counts them for a refund by hand, and a refund by hand for them', function (): void {
-        [$first, $second] = [($this->paid)(1900, '2027-01-17 09:00'), ($this->paid)(1900, '2027-01-17 09:30')];
+    it('counts them for a refund by hand', function (): void {
+        $first = ($this->paid)(1900, '2027-01-17 09:00');
         ($this->late)();
         $people = app(TwoPeople::class);
         expect($people->needsSecond($this->user->id, 1900))->toBeFalse();
@@ -129,24 +131,25 @@ describe('the sum of one day', function (): void {
         ($this->settle)($first);
         expect($people->needsSecond($this->user->id, 100))->toBeFalse()->and($people->needsSecond($this->user->id, 101))->toBeTrue()
             ->and($people->needsSecond($this->ben->id, 1900))->toBeFalse();
+    });
 
-        // The same row, as if finance had given it by hand.
-        DB::table('refunds')->update(['reason_code' => 'complaint']);
-        ($this->cancel)($second);
-        expect(($this->settle)($second))->toBeFalse();
+    it('counts a refund by hand for them', function (): void {
+        $booking = ($this->paid)(1900, '2027-01-17 09:00');
+        ($this->late)();
+        $basket = Checkout::factory()->paid()->create(['payer_user_id' => $this->user->id]);
+        $payment = Payment::factory()->paid()->create(['checkout_id' => $basket->id, 'amount_taka' => $basket->total_taka]);
+        Refund::factory()->create(['checkout_id' => $basket->id, 'payment_id' => $payment->id, 'amount_taka' => 101, 'cash_taka' => 101, 'reason_code' => 'complaint']);
+        ($this->cancel)($booking);
+        expect(($this->settle)($booking))->toBeFalse();
     });
 
     it('does not count what the rule gives, a no, or the day before', function (string $case): void {
-        [$first, $second] = [($this->paid)(1900, '2027-01-17 09:00'), ($this->paid)(1900, '2027-01-17 23:00')];
+        [$first, $second] = [($this->paid)($case === 'a no' ? 5000 : 1900, '2027-01-17 09:00'), ($this->paid)(1900, '2027-01-17 09:30')];
         ($this->late)();
         ($this->cancel)($first, all: $case !== 'as much as the rule');
+        ($this->settle)($first);
         if ($case === 'a no') {
-            Pay::set('money.two_person_threshold_taka', 1000);
-            ($this->settle)($first);
             ($this->decide)($first, false);
-            Pay::set('money.two_person_threshold_taka', 2000);
-        } else {
-            ($this->settle)($first);
         }
         if ($case === 'the day before') {
             DB::table('refunds')->update(['created_at' => '2027-01-15 16:59:00+00']);
