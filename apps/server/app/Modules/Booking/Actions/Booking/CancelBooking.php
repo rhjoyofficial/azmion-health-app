@@ -16,6 +16,7 @@ use App\Modules\Booking\Contracts\OwnMoney;
 use App\Modules\Booking\Enums\BookingStatus;
 use App\Modules\Booking\Enums\RefundReason;
 use App\Modules\Booking\Events\BookingCancelled;
+use App\Modules\Booking\Events\UnpaidBookingEnded;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Support\BookingAccess;
 use App\Modules\Booking\Support\BookingNotices;
@@ -157,6 +158,8 @@ final class CancelBooking
             $this->notices->patient($booking, BookingNotices::CANCELLED);
             $this->notices->doctor($booking, BookingNotices::FOR_DOCTOR_CANCELLED);
             DB::afterCommit(static fn () => BookingCancelled::dispatch($booking->id));
+        } else {
+            DB::afterCommit(static fn () => UnpaidBookingEnded::dispatch($booking->id));
         }
     }
 

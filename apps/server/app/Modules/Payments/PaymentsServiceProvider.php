@@ -7,7 +7,9 @@ namespace App\Modules\Payments;
 use App\Core\Settings\Contracts\SecondPerson;
 use App\Modules\Booking\Contracts\OwnMoney;
 use App\Modules\Booking\Events\BookingCancelled;
+use App\Modules\Booking\Events\UnpaidBookingEnded;
 use App\Modules\Payments\Contracts\FeeLookup;
+use App\Modules\Payments\Listeners\LetGoOfEndedBooking;
 use App\Modules\Payments\Listeners\SettleDebtOfCancelledBooking;
 use App\Modules\Payments\Models\DoctorFeeOffer;
 use App\Modules\Payments\Policies\DoctorFeeOfferPolicy;
@@ -34,5 +36,6 @@ final class PaymentsServiceProvider extends ServiceProvider
     {
         Gate::policy(DoctorFeeOffer::class, DoctorFeeOfferPolicy::class);
         Event::listen(BookingCancelled::class, SettleDebtOfCancelledBooking::class);
+        Event::listen(UnpaidBookingEnded::class, LetGoOfEndedBooking::class);
     }
 }

@@ -6,6 +6,7 @@ namespace App\Modules\Booking\Jobs;
 
 use App\Core\Time\Clock;
 use App\Modules\Booking\Enums\BookingStatus;
+use App\Modules\Booking\Events\UnpaidBookingEnded;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Doctors\Support\SlotDesk;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -62,5 +63,6 @@ final class ReleaseUnpaidBookingsJob implements ShouldQueue
         if ($slotId !== null) {
             $slots->free($slotId);
         }
+        DB::afterCommit(static fn () => UnpaidBookingEnded::dispatch($bookingId));
     }
 }
