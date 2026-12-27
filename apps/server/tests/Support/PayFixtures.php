@@ -190,6 +190,12 @@ final class PayFixtures
         app(SettingsService::class)->forget(['system.sample_mode']);
     }
 
+    /** Two logins of one human: the same phone number. */
+    public static function samePhone(User $one, User $other): void
+    {
+        DB::update('UPDATE users SET phone_hash = (SELECT phone_hash FROM users WHERE id = ?) WHERE id = ?', [$other->id, $one->id]);
+    }
+
     public static function set(string $key, mixed $value): void
     {
         app(SettingsService::class)->asSystem()->set($key, $value, SettingScope::global(), 'Test');

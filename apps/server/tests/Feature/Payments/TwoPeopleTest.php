@@ -83,18 +83,12 @@ function pay13_side(string $tie): array
     }
 }
 
-/** Two logins of one human: the same phone number. */
-function pay13_samePhone(User $one, User $other): void
-{
-    DB::update('UPDATE users SET phone_hash = (SELECT phone_hash FROM users WHERE id = ?) WHERE id = ?', [$other->id, $one->id]);
-}
-
 dataset('sides', ['is the payer', 'manages the child', 'managed the child until it was removed', 'is a caregiver who may pay', 'is a caregiver who may not pay', 'got one paper of the family']);
 
 it('lets nobody on the side of the patient ask or agree, with whichever of their logins', function (string $tie, string $login): void {
     [$patient, $payer, $person] = pay13_side($tie);
     if ($login !== 'the same login') {
-        pay13_samePhone($this->ben, $patient);
+        Pay::samePhone($this->ben, $patient);
         DB::table('users')->where('id', $patient->id)->update(['status' => $login, 'closed_at' => $login === 'closed' ? now() : null]);
     }
     $actor = $login === 'the same login' ? $patient : $this->ben;
@@ -109,14 +103,14 @@ it('lets nobody on the side of the patient ask or agree, with whichever of their
 it('asks again at the answer: whoever came to the side of the patient meanwhile does not decide, and what they asked for is not done', function (string $who): void {
     $row = ($this->ask)();
     $carer = BookingFixtures::caregiver($this->person, ['bookings']);
-    pay13_samePhone($who === 'who agrees' ? $this->ben : $this->ann, $carer);
+    Pay::samePhone($who === 'who agrees' ? $this->ben : $this->ann, $carer);
     expect(($this->word)(fn () => $this->people->decide($row->id, $this->ben, true, $this->person->id)))->toBe('own_money')->and($row->refresh()->status)->toBe('pending');
 })->with(['who agrees', 'who asked']);
 
 it('knows the side of a doctor who gets the money: the family hangs on the patient login of the same phone', function (string $kind): void {
     $doctor = FactorsFixtures::user(['DOC']);
-    pay13_samePhone($doctor, $this->payer);
-    pay13_samePhone($this->ben, BookingFixtures::caregiver($this->person, ['bookings']));
+    Pay::samePhone($doctor, $this->payer);
+    Pay::samePhone($this->ben, BookingFixtures::caregiver($this->person, ['bookings']));
     $ask = fn (User $by): MoneyApproval => $this->people->ask($kind, $this->id, 0, $by, 'The papers are in order.', $doctor->id);
 
     expect(($this->word)(fn () => $ask($this->ben)))->toBe('own_money');
@@ -131,7 +125,7 @@ it('takes the parents of one child as one side, although the money is for one of
     PeopleFixtures::dependant($group);
     [$other, $otherPerson] = PeopleFixtures::patient('Karim Uddin', '1985-01-01');
     PeopleFixtures::adult($group, $otherPerson, $manages);
-    pay13_samePhone($this->ben, $other);
+    Pay::samePhone($this->ben, $other);
     $ask = fn (User $by): MoneyApproval => $this->people->ask('wallet_adjustment', $this->id, 2500, $by, 'The doctor asked us to.', $this->payer->id);
 
     if (! $manages) {
@@ -148,8 +142,15 @@ it('takes the parents of one child as one side, although the money is for one of
 it('does not take whom the payer only cares for as the side of the payer', function (): void {
     [, $cared] = PeopleFixtures::patient('Karim Uddin', '1985-01-01');
     $payer = BookingFixtures::caregiver($cared, ['bookings', 'payments']);
-    pay13_samePhone($this->ben, BookingFixtures::caregiver($cared, ['bookings']));
+    Pay::samePhone($this->ben, BookingFixtures::caregiver($cared, ['bookings']));
     expect($this->people->ask('wallet_adjustment', $this->id, 2500, $this->ben, 'The doctor asked us to.', $payer->id)->status)->toBe('pending');
+});
+
+it('takes a no also when whoever asked has come to the side of the patient meanwhile', function (): void {
+    $row = ($this->ask)();
+    Pay::samePhone($this->ann, BookingFixtures::caregiver($this->person, ['bookings']));
+    expect(($this->word)(fn () => $this->people->decide($row->id, $this->ben, true, $this->person->id)))->toBe('own_money')
+        ->and($this->people->decide($row->id, $this->ben, false, $this->person->id)->status)->toBe('refused');
 });
 
 it('does nothing that was asked by somebody who may not ask any more, but takes a no', function (string $what): void {
@@ -193,13 +194,13 @@ it('ends after seven days, and then somebody may ask again', function (): void {
 });
 
 it('adds up the refunds by hand of a day: ten of 1,900 do not slip through', function (): void {
-    expect($this->people->handRefundNeedsSecond($this->payer->id, 2000))->toBeFalse()->and($this->people->handRefundNeedsSecond($this->payer->id, 2001))->toBeTrue();
+    expect($this->people->needsSecond($this->payer->id, 2000))->toBeFalse()->and($this->people->needsSecond($this->payer->id, 2001))->toBeTrue();
     $basket = Checkout::factory()->paid()->create(['payer_user_id' => $this->payer->id]);
     $payment = Payment::factory()->paid()->create(['checkout_id' => $basket->id, 'amount_taka' => $basket->total_taka]);
     Refund::factory()->create(['checkout_id' => $basket->id, 'payment_id' => $payment->id, 'amount_taka' => 400, 'cash_taka' => 400, 'reason_code' => 'complaint']);
 
-    expect($this->people->handRefundNeedsSecond($this->payer->id, 1600))->toBeFalse()->and($this->people->handRefundNeedsSecond($this->payer->id, 1601))->toBeTrue()
-        ->and($this->people->handRefundNeedsSecond(BookingFixtures::signedUp()[0]->id, 1601))->toBeFalse();
+    expect($this->people->needsSecond($this->payer->id, 1600))->toBeFalse()->and($this->people->needsSecond($this->payer->id, 1601))->toBeTrue()
+        ->and($this->people->needsSecond(BookingFixtures::signedUp()[0]->id, 1601))->toBeFalse();
     $this->clock->advance('1 day');
-    expect($this->people->handRefundNeedsSecond($this->payer->id, 2000))->toBeFalse();
+    expect($this->people->needsSecond($this->payer->id, 2000))->toBeFalse();
 });

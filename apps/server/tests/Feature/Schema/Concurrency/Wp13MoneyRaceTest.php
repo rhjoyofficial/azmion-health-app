@@ -7,8 +7,10 @@ use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountPermissions;
+use App\Modules\Booking\Actions\Booking\CancelBooking;
 use App\Modules\Booking\Jobs\ReleaseUnpaidBookingsJob;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\Booking\Support\CancelBy;
 use App\Modules\Payments\Actions\Checkout\LetGoOfBasket;
 use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
 use App\Modules\Payments\Gateway\PracticeButton;
@@ -18,6 +20,7 @@ use Illuminate\Support\Facades\Queue;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\MyBookingFixtures;
+use Tests\Support\OfficeFixtures;
 use Tests\Support\PayFixtures as Pay;
 use Tests\Support\RacePair;
 
@@ -196,4 +199,32 @@ it('N13: two logins of one family tap at one moment: one attempt starts', functi
     $answer = $this->pair->raceThenAgain($level, $tap($this->user), $tap($caregiver));
 
     expect($answer)->toBe(['waited' => true, 'value' => null, 'error' => 'being_paid_by_another'])->and(($this->end)()[0])->toBe(['pending']);
+})->with(RacePair::LEVELS);
+
+it('M20: the office gives above the rule for two bookings of one payer at one moment: the second one waits for a second person', function (string $level): void {
+    [$ann, $other] = $this->pair->committed(fn (): array => [OfficeFixtures::office(), Pay::booked($this->user, $this->personId, BookingFixtures::slot($this->doctor, '2027-01-17 09:30'))]);
+    $this->pair->on(fn () => DB::table('bookings')->whereIn('id', [$this->booking->id, $other->id])->update(['fee_taka' => 1900]));
+    foreach ([$this->booking, $other] as $booking) {
+        $id = ($this->start)($booking, false, 1900);
+        ($this->press)($id);
+        $this->pair->on(($this->settle)($id));
+    }
+    // Ten hours before: the rule gives half, the office gives all.
+    $this->clock->set('2027-01-16 17:00:00');
+    foreach ([$this->booking, $other] as $booking) {
+        $this->pair->on(function () use ($booking, $ann): void {
+            app()->forgetScopedInstances();
+            app(CancelBooking::class)->handle($booking->id, CancelBy::office($ann, true, null, 'The patient called.', MyBookingFixtures::version($booking->id)));
+        });
+    }
+    $settle = static fn (Booking $booking): Closure => static function () use ($booking): bool {
+        app()->forgetScopedInstances();
+
+        return app(SettleBookingDebts::class)->handle($booking->id);
+    };
+
+    $answer = $this->pair->raceThenAgain($level, $settle($this->booking), $settle($other));
+
+    expect($answer)->toBe(['waited' => true, 'value' => false, 'error' => null])
+        ->and(array_column($this->pair->on(fn (): array => Pay::refunds()), 1))->toBe(['approved', 'requested']);
 })->with(RacePair::LEVELS);

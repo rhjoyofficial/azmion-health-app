@@ -2,15 +2,19 @@
 
 declare(strict_types=1);
 
+use App\Modules\Booking\Events\UnpaidBookingEnded;
 use App\Modules\Booking\Jobs\ReleaseUnpaidBookingsJob;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Payments\Jobs\SettleBookingDebtsJob;
 use App\Modules\Payments\Jobs\SweepMoneyJob;
 use App\Modules\Payments\Models\Checkout;
+use App\Modules\Payments\Models\Payment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\MyBookingFixtures;
@@ -73,4 +77,43 @@ it('goes on with the next debt when one cannot be settled', function (): void {
     Exceptions::assertReported(LogicException::class);
     expect(Pay::refunds())->toHaveCount(1)->and(Checkout::query()->where('purpose_id', $second->id)->sole()->status)->toBe('refunded')
         ->and($first->refresh()->refund_settled_at)->toBeNull();
+});
+
+it('lets go at once when the patient gives up the time, and when the kept time runs out', function (string $how): void {
+    Pay::wallet($this->user->id, 100);
+    $booking = ($this->book)('2027-01-17 09:00');
+    $id = (string) Pay::start($this->user, $booking->id, useWallet: true, shown: 400)->paymentId;
+    if ($how === 'given up') {
+        MyBookingFixtures::cancel($this->user, $booking->id, null);
+    } else {
+        $this->clock->set($booking->pay_by);
+        ($this->run)(new ReleaseUnpaidBookingsJob);
+    }
+    // No sweep has run.
+    expect(Pay::basket()[0])->toBe('expired')->and(Pay::balances())->toBe([1000 => 100, 2200 => 100])->and(Payment::query()->sole()->status)->toBe('expired');
+
+    // The bank took the money of its open page all the same.
+    Pay::press($id);
+    expect(Pay::check($id)->unused_reason)->toBe($how === 'given up' ? 'cancelled_before' : null);
+})->with(['given up', 'ran out']);
+
+it('goes on behind 200 baskets that cannot be let go', function (): void {
+    Exceptions::fake();
+    $booking = ($this->book)('2027-01-17 09:00');
+    Event::fake([UnpaidBookingEnded::class]);
+    $broken = array_map(fn (int $n): array => ['id' => sprintf('00000000-0000-7000-8000-%012d', $n), 'person_id' => $this->person->id, 'payer_user_id' => $this->user->id,
+        'purpose_type' => 'booking', 'purpose_id' => (string) Str::uuid7(), 'status' => 'open', 'subtotal_taka' => 500, 'total_taka' => 500, 'money_model' => 'platform_collects',
+        'discount_borne_by' => 'platform', 'expires_at' => '2027-01-15 05:00:00+00', 'created_at' => '2027-01-15 05:00:00+00', 'updated_at' => '2027-01-15 05:00:00+00'], range(1, 200));
+    DB::table('checkouts')->insert($broken);
+    DB::unprepared(<<<'SQL'
+        CREATE FUNCTION pg_temp.stuck() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'stuck'; END $$;
+        CREATE TRIGGER aa_stuck BEFORE UPDATE ON checkouts FOR EACH ROW WHEN (OLD.id < '00000000-0000-7000-8000-999999999999') EXECUTE FUNCTION pg_temp.stuck();
+        SQL);
+    Pay::start($this->user, $booking->id);
+    $this->clock->set($booking->pay_by);
+    ($this->run)(new ReleaseUnpaidBookingsJob);
+    ($this->run)(new SweepMoneyJob);
+
+    expect(Checkout::query()->where('purpose_id', $booking->id)->sole()->status)->toBe('expired')->and(Checkout::query()->where('status', 'open')->count())->toBe(200);
+    Exceptions::assertReportedCount(200);
 });
