@@ -8,6 +8,7 @@ use App\Core\Crypto\BlindIndex;
 use App\Core\Database\Casts\Bytea;
 use App\Core\Logging\ErrorText;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -37,10 +38,10 @@ final class SmsHandover
         return ! $this->gateway instanceof NoSmsGateway;
     }
 
-    /** The name of the service that would take a message to this number; null = none, SAMPLE = nobody may. */
-    public function serviceFor(string $e164): ?string
+    /** The name of the service that would take a message to this number, about this person; null = none, SAMPLE = nobody may. */
+    public function serviceFor(string $e164, ?string $personId = null): ?string
     {
-        if ($this->isSample($e164)) {
+        if ($this->isSample($e164) || ($personId !== null && DB::table('persons')->where('id', $personId)->where('is_sample', true)->exists())) {
             return $this->binding->mayPractise() ? LogOnlySmsGateway::NAME : self::SAMPLE;
         }
 

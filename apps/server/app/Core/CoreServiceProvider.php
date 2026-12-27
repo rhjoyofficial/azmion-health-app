@@ -43,10 +43,13 @@ use App\Core\Files\FileStore;
 use App\Core\Http\Middleware\CanAny;
 use App\Core\Logging\FailedJobsWithoutValues;
 use App\Core\Logging\HorizonJobsWithoutValues;
+use App\Core\Notify\AskAgain;
 use App\Core\Notify\ChannelRegistry;
 use App\Core\Notify\Channels\InAppChannel;
 use App\Core\Notify\Channels\LogChannel;
 use App\Core\Notify\Console\RunMessages;
+use App\Core\Notify\Contracts\StillTrue;
+use App\Core\Notify\NothingToAsk;
 use App\Core\Notify\Notifier;
 use App\Core\Notify\NotifyChannel;
 use App\Core\Notify\Sms\NoSmsGateway;
@@ -214,6 +217,9 @@ final class CoreServiceProvider extends ServiceProvider
         // developer PC with sample mode on, so everywhere else a code request answers 503 and nothing is stored.
         $this->app->singletonIf(SmsSender::class, UnavailableSmsSender::class);
         $this->app->singletonIf(SmsGateway::class, NoSmsGateway::class);
+        // Who may still hear a message, and is it still true (plan-WP-15): each module adds its answers where this is resolved.
+        $this->app->singleton(AskAgain::class);
+        $this->app->afterResolving(AskAgain::class, fn (AskAgain $ask) => $ask->about('code', fn (): StillTrue => new NothingToAsk));
 
         // Notify: in_app is the row itself; push, SMS and email go to the log (and Mail) until their providers' WPs
         // rebind ChannelRegistry. Notifier is scoped because it reads settings through the scoped SettingsService.

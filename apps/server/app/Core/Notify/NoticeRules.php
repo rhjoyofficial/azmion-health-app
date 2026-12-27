@@ -28,11 +28,12 @@ final class NoticeRules
     }
 
     /**
-     * A word to somebody who is erased, or about a child who is: every other account text names the person it is about, and an
-     * erasure takes that away (EndMessagesOf). When such a row ends, its text goes as well.
+     * Its text goes when the row ends (plan-WP-15 decision 9). Either the row names no login and no person, so nothing leads to
+     * it when that person is erased later. Or it is an account text without its person: an erasure took the person away, and
+     * the text may still leave to a parent (EndMessagesOf).
      */
     public static function isLastWord(MessageLog $row): bool
     {
-        return $row->person_id === null && in_array($row->template_key, self::IN_ANY_CASE, true);
+        return $row->person_id === null && ($row->user_id === null || in_array($row->template_key, self::IN_ANY_CASE, true));
     }
 }

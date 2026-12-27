@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Core\Notify;
 
 use App\Core\Crypto\BlindIndex;
-use App\Core\Notify\Events\MessageSent;
 use App\Core\Notify\Jobs\LookAfterMessage;
 use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\Sms\LogOnlySmsGateway;
@@ -40,6 +39,8 @@ final class MessageDelivery
     public function __construct(
         private readonly SmsHandover $sms,
         private readonly Pots $pots,
+        private readonly AskAgain $askAgain,
+        private readonly NoticeKeys $keys,
         private readonly Clock $clock,
     ) {}
 
@@ -66,7 +67,7 @@ final class MessageDelivery
                 return $this->end($row, $gone);
             }
             $address = (string) $this->addressOf($row);
-            $service = $this->sms->serviceFor($address);
+            $service = $this->sms->serviceFor($address, $row->person_id);
             if ($service === null || $service === SmsHandover::SAMPLE) {
                 return $this->end($row, $service ?? 'no_service');
             }
@@ -88,13 +89,19 @@ final class MessageDelivery
         return $this->sms->send($taken->service, new SmsMessage($taken->address, $taken->body, $taken->id));
     }
 
-    /** Writes what the service said, unless the row belongs to a later try or has ended. */
+    /**
+     * Writes what the service said, unless the row belongs to a later try or has ended. Nobody is told: a step that waits for
+     * "sent" reads this row (Outbox::lastAbout), so a worker that dies here loses nothing.
+     */
     public function write(TakenMessage $taken, SmsAnswer $answer): MessageState
     {
-        $row = DB::transaction(function () use ($taken, $answer): ?MessageLog {
+        return DB::transaction(function () use ($taken, $answer): MessageState {
             $row = MessageLog::query()->whereKey($taken->id)->lockForUpdate()->first();
-            if ($row === null || ! in_array($row->status, ['sending', 'unknown'], true) || ! $row->claimed_at?->equalTo($taken->claimedAt)) {
-                return $row;
+            if ($row === null) {
+                return MessageState::Skipped;
+            }
+            if (! in_array($row->status, ['sending', 'unknown'], true) || ! $row->claimed_at?->equalTo($taken->claimedAt)) {
+                return MessageState::from($row->status);
             }
 
             match ($answer->kind) {
@@ -106,15 +113,8 @@ final class MessageDelivery
             };
             $this->save($row);
 
-            return $row;
+            return MessageState::from($row->status);
         }, 3);
-
-        $state = $row === null ? MessageState::Skipped : MessageState::from($row->status);
-        if ($row !== null && $row->wasChanged('status') && $state->handedOver()) {
-            event(new MessageSent($row->id, $row->template_key, $row->about(), $row->sent_at ?? $this->clock->now()));
-        }
-
-        return $state;
     }
 
     /** The worker that took it has not come back, or the service was silent: ask it, else say `unknown`, else try once more. */
@@ -174,6 +174,11 @@ final class MessageDelivery
         // An erasure between writing and taking, or between two tries.
         if ($this->isEmptied($row)) {
             return 'no_text';
+        }
+
+        $gone = $this->askAgain->reasonNotToSend($row);
+        if ($gone !== null) {
+            return $gone;
         }
 
         $address = $this->addressOf($row);
@@ -283,6 +288,10 @@ final class MessageDelivery
     {
         if ($row->status !== MessageState::Unknown->value) {
             $row->status = MessageState::Skipped->value;
+            // When it becomes true again, it may be told again. Not after silence: then it may have been told.
+            if ($word === 'not_true_any_more' && $row->once_key !== null && $row->again_after_unknown === 0) {
+                $this->keys->free($row->once_key);
+            }
             $word = $row->again_after_unknown > 0 ? "after_unknown_{$word}" : $word;
         }
         $row->reason = $word;

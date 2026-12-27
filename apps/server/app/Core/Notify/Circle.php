@@ -25,6 +25,12 @@ enum Circle: string
     /** A number that is no login: the old one, an invited one, the one kept from an erased login. */
     case Number = 'number';
 
+    /** Nobody is asked: the message is for the login or the number itself. */
+    public function asksNobody(): bool
+    {
+        return $this === self::Login || $this === self::Number;
+    }
+
     public function isAboutAPerson(): bool
     {
         return in_array($this, [self::Side, self::SidePayments, self::Critical], true);

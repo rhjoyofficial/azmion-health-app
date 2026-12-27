@@ -22,7 +22,7 @@ final class LogOnlySmsGateway implements SmsGateway
         return SmsAnswer::accepted($message->reference);
     }
 
-    public function ask(string $ourReference): ?SmsAnswer
+    public function ask(string $ourReference): SmsAnswer
     {
         return SmsAnswer::accepted($ourReference);
     }

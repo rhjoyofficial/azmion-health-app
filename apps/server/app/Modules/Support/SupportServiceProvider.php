@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Support;
 
+use App\Core\Notify\AskAgain;
+use App\Core\Notify\Circle;
+use App\Core\Notify\Contracts\MayStillHear;
 use App\Core\RuleSets\RuleSetService;
+use App\Modules\Support\Messages\LoginThatPaid;
 use App\Modules\Support\RuleData\DangerSignEntries;
 use App\Modules\Support\RuleData\HelplineEntries;
 use App\Modules\Support\RuleData\HospitalEntries;
@@ -25,5 +29,7 @@ final class SupportServiceProvider extends ServiceProvider
             $this->app->singleton($handler);
         }
         $this->app->tag(self::HANDLERS, RuleSetService::ENTRY_HANDLERS);
+        // plan-WP-15 decisions 8 and 9.
+        $this->app->afterResolving(AskAgain::class, fn (AskAgain $ask) => $ask->circle(Circle::Payer, fn (): MayStillHear => new LoginThatPaid));
     }
 }

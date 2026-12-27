@@ -84,7 +84,7 @@ final class EndMessagesOf
             && in_array($row->status, [MessageState::Queued->value, MessageState::Waiting->value, MessageState::Sending->value], true)
             // The number of an erased login is gone; only a row that carries its own can still be sent. And who may hear about
             // an erased person cannot be asked any more, so a parent gets only what asks for no circle about the child.
-            && ($isTheirs ? $row->circle === Circle::Number->value : ! Circle::from($row->circle)->isAboutAPerson() && $row->circle !== Circle::Payer->value);
+            && ($isTheirs ? $row->circle === Circle::Number->value : Circle::from($row->circle)->asksNobody());
     }
 
     private function forget(MessageLog $row, bool $isTheirs): void

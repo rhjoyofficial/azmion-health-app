@@ -11,6 +11,9 @@ use App\Core\Auth\Contracts\SentInvitations;
 use App\Core\Auth\Contracts\ShareResolver;
 use App\Core\Auth\Contracts\SignInGates;
 use App\Core\DataRights\PersonDataRegistry;
+use App\Core\Notify\AskAgain;
+use App\Core\Notify\Circle;
+use App\Core\Notify\Contracts\MayStillHear;
 use App\Core\People\Contracts\SwitchedOffPeople;
 use App\Core\People\Contracts\WayBack;
 use App\Core\Settings\SettingChanged;
@@ -37,13 +40,16 @@ use App\Modules\Accounts\Support\PatientDisplayNames;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\PersonFacts;
 use App\Modules\Accounts\Support\PersonPicker;
+use App\Modules\Accounts\Support\PersonSide;
 use App\Modules\Accounts\Support\PrivacyFilter;
+use App\Modules\Accounts\Support\Scope;
 use App\Modules\Accounts\Support\Sections\CaregiverSection;
 use App\Modules\Accounts\Support\Sections\ConsentSection;
 use App\Modules\Accounts\Support\Sections\FamilySection;
 use App\Modules\Accounts\Support\Sections\ProfileSection;
 use App\Modules\Accounts\Support\Sections\RequestsSection;
 use App\Modules\Accounts\Support\Sections\SecuritySection;
+use App\Modules\Accounts\Support\SideStillHears;
 use App\Modules\Accounts\Support\SwitchedOff;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Routing\Router;
@@ -72,6 +78,11 @@ final class AccountsServiceProvider extends ServiceProvider
         // plan-WP-08 decision 51 (CR-28): who is switched off, for every module that acts for a person; and decision 3, the
         // plain facts of a person for the modules that may not use our models.
         $this->app->bind(SwitchedOffPeople::class, SwitchedOff::class);
+        // plan-WP-15 decision 9: who stands on a person's side is asked again when a message leaves.
+        $this->app->afterResolving(AskAgain::class, function (AskAgain $ask, Application $app): void {
+            $ask->circle(Circle::Side, fn (): MayStillHear => new SideStillHears($app->make(PersonSide::class), Scope::Bookings));
+            $ask->circle(Circle::SidePayments, fn (): MayStillHear => new SideStillHears($app->make(PersonSide::class), Scope::Payments));
+        });
         $this->app->bind(WayBack::class, AccountWayBack::class);
         $this->app->scoped(PersonFacts::class);
         // plan-WP-08 decision 2: the picked person of the patient website, for the bar and the home picker only.
