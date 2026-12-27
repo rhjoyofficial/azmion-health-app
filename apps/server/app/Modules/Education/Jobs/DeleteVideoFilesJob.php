@@ -7,6 +7,7 @@ namespace App\Modules\Education\Jobs;
 use App\Core\Files\FileStore;
 use App\Core\Files\Models\StoredFile;
 use App\Core\Queues\QueueName;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Throwable;
@@ -18,7 +19,7 @@ use Throwable;
  * file that fails holds up no other, and the next try does only what is left. After the last try the job stays in the list of the
  * failed ones with the ids, and can be sent again from there.
  */
-final class DeleteVideoFilesJob implements ShouldQueue
+final class DeleteVideoFilesJob implements ShouldBeEncrypted, ShouldQueue
 {
     use Queueable;
 

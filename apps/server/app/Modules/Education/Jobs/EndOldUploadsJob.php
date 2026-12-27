@@ -9,6 +9,7 @@ use App\Core\Files\Models\StoredFile;
 use App\Core\Queues\QueueName;
 use App\Modules\Education\Actions\Upload\UploadTime;
 use App\Modules\Education\Support\FilmRoom;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +21,7 @@ use Throwable;
  * A piece is found by its address in the store and not by its row: a worker that is killed between the store and the row leaves a file
  * without one, or whose upload is forgotten. The pieces of an upload that is open, or complete and waiting for the cutter, are never touched.
  */
-final class EndOldUploadsJob implements ShouldQueue
+final class EndOldUploadsJob implements ShouldBeEncrypted, ShouldQueue
 {
     use Queueable;
 

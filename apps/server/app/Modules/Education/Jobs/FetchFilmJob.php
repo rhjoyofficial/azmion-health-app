@@ -19,6 +19,7 @@ use App\Modules\Education\Support\FilmLeftovers;
 use App\Modules\Education\Support\FilmOrder;
 use App\Modules\Education\Support\VideoFiles;
 use Generator;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Queue\Queueable;
@@ -32,7 +33,7 @@ use RuntimeException;
  * It names its run and try, so a job that comes late does nothing. A store that does not answer, or a piece that is not what arrived,
  * is an error here and no end: StartFilmRunsJob finds the run standing still and gives it its next try.
  */
-final class FetchFilmJob implements ShouldQueue
+final class FetchFilmJob implements ShouldBeEncrypted, ShouldQueue
 {
     use Queueable;
 

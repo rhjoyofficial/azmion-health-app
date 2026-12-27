@@ -26,6 +26,7 @@ use App\Modules\Education\Support\FilmLeftovers;
 use App\Modules\Education\Support\FilmResults;
 use App\Modules\Education\Support\KnownFilm;
 use App\Modules\Education\Support\VideoNotices;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\File;
@@ -41,7 +42,7 @@ use Throwable;
  * A result that is not believed ends the run for good. A store that does not answer does not: the results stay in the folder and
  * StartFilmRunsJob sends this job again. What was stored without reaching the video is deleted.
  */
-final class CollectFilmJob implements ShouldQueue
+final class CollectFilmJob implements ShouldBeEncrypted, ShouldQueue
 {
     use Queueable;
 
