@@ -54,6 +54,18 @@ it('goes by the table of the plan until an admin changes it', function (): void 
     }
 });
 
+it('counts for the dialog every key that hangs on a switch, and no other', function (): void {
+    $bySwitch = [];
+    foreach (array_keys(SMS_TODAY) as $key) {
+        $bySwitch[(string) NoticeRules::of($key)?->switch][] = $key;
+    }
+
+    foreach ($bySwitch as $switch => $keys) {
+        expect(NoticeRules::keysOf($switch))->toEqualCanonicalizing($keys);
+    }
+    expect(NoticeRules::keysOf('nobody_knows'))->toBe([]);
+});
+
 it('switches each notice for itself', function (string $name, mixed $off, mixed $on, array $keys): void {
     MessageFixtures::setting(SmsByNotice::KEY, [$name => $on] + SMS_ALL_OFF);
     foreach (array_keys(SMS_TODAY) as $key) {
