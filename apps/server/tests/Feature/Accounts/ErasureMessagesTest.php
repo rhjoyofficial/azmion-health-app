@@ -1,0 +1,205 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Crypto\BlindIndex;
+use App\Core\DataRights\PersonDataMap;
+use App\Core\Notify\Models\MessageLog;
+use App\Core\Notify\Models\ScheduledNotification;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\Support\AccessFixtures;
+use Tests\Support\ErasureFixtures;
+use Tests\Support\PeopleFixtures;
+use Tests\Support\RightsFixtures;
+
+/*
+ * An erasure and the messages (plan-WP-15 decisions 9 and 18). On the REAL person-data map: the other deletion tests use one in
+ * which every part is built, so they cannot see a table that refuses every deletion.
+ */
+
+beforeEach(function (): void {
+    $this->clock = AccessFixtures::boot();
+    app()->instance(PersonDataMap::class, new PersonDataMap);
+});
+
+/**
+ * One SMS row as the Outbox leaves it in this state.
+ *
+ * @param  array<string, mixed>  $values
+ */
+function erasedMessage(string $state, array $values = [], ?string $number = null): string
+{
+    $to = $number === null ? ['to_hash' => null, 'to_masked' => null] : ['to_hash' => BlindIndex::of(BlindIndex::PHONE, $number), 'to_masked' => '01XXXXXX'.substr($number, -3)];
+    $row = MessageLog::factory()->create($values + $to + [
+        'status' => 'queued', 'provider' => null, 'template_key' => 'booking.confirmed', 'body_enc' => 'The text', 'due_at' => now(),
+        'about_type' => 'booking', 'about_id' => (string) Str::uuid7(), 'notification_id' => (string) Str::uuid7(), 'notification_at' => now(),
+    ]);
+    $path = ['queued' => [], 'waiting' => ['waiting'], 'sending' => ['sending'], 'unknown' => ['sending', 'unknown'], 'sent' => ['sending', 'sent'], 'skipped' => ['skipped']][$state];
+    foreach ($path as $step) {
+        $row->fill(['status' => $step] + match ($step) {
+            'sending' => ['provider' => 'test_company', 'claimed_at' => now(), 'to_hash' => BlindIndex::of(BlindIndex::PHONE, (string) $number), 'to_masked' => '01XXXXXX'.substr((string) $number, -3)],
+            'sent' => ['sent_at' => now()],
+            'skipped' => ['reason' => 'no_number'],
+            default => [],
+        });
+        $row->saveExactly();
+    }
+
+    return $row->id;
+}
+
+/** @return array<string, mixed> what of the row can lead to a person, and its state */
+function erasedState(string $id): array
+{
+    $row = MessageLog::query()->whereKey($id)->first();
+
+    return $row === null ? ['gone' => true] : array_filter([
+        'status' => $row->status, 'reason' => $row->reason, 'user' => $row->user_id, 'person' => $row->person_id, 'about' => $row->about_type ?? $row->about_id,
+        'notice' => $row->notification_id ?? $row->notification_at, 'text' => $row->body_enc, 'number' => $row->to_enc, 'masked' => $row->to_masked,
+    ], fn (mixed $value): bool => $value !== null);
+}
+
+it('refuses no deletion because of messages, for a person with messages and without', function (): void {
+    [$quiet, $quietPerson] = PeopleFixtures::patient('Kamal Hossain');
+    [$user, $person] = PeopleFixtures::patient();
+    erasedMessage('queued', ['user_id' => $user->id, 'person_id' => $person->id]);
+    erasedMessage('sent', ['user_id' => $user->id, 'person_id' => $person->id], (string) $user->phone_enc);
+    erasedMessage('queued', ['circle' => 'number', 'to_enc' => '+8801711000099', 'user_id' => $user->id], '+8801711000099');
+    ScheduledNotification::factory()->create(['user_id' => $user->id, 'person_id' => $person->id]);
+    $map = new PersonDataMap;
+
+    foreach ([[$quietPerson->id, $quiet->id], [$person->id, $user->id], [$quietPerson->id, null]] as [$personId, $userId]) {
+        expect(array_intersect($map->unhandledFor($personId, $userId), ['message_logs', 'scheduled_notifications']))->toBe([]);
+    }
+});
+
+it('runs a whole deletion through on the real map, with messages in every state', function (): void {
+    [$user, $person] = PeopleFixtures::patient();
+    $phone = (string) $user->phone_enc;
+    $mine = ['user_id' => $user->id, 'person_id' => $person->id];
+    $request = ErasureFixtures::due($this->clock, $person);
+    $rows = [
+        'queued' => erasedMessage('queued', $mine),
+        'waiting' => erasedMessage('waiting', $mine),
+        'waiting for another try' => erasedMessage('waiting', $mine, $phone),
+        'no number' => erasedMessage('skipped', $mine),
+        'sending' => erasedMessage('sending', $mine, $phone),
+        'unknown' => erasedMessage('unknown', $mine + ['pot' => 'urgent', 'must_arrive' => true], $phone),
+        'sent' => erasedMessage('sent', $mine, $phone),
+        'a code' => erasedMessage('sent', ['about_type' => null, 'about_id' => null, 'notification_id' => null, 'notification_at' => null, 'template_key' => 'otp.sign_in'], $phone),
+        'a second step' => erasedMessage('queued', ['template_key' => 'security.new_sign_in'] + $mine),
+    ];
+    $before = MessageLog::query()->where('to_hash', BlindIndex::of(BlindIndex::PHONE, $phone))->count();
+
+    ErasureFixtures::run($request);
+
+    expect($request->refresh()->status)->toBe('done')->and($person->refresh()->erased_at)->not->toBeNull();
+    $masked = '01XXXXXX'.substr($phone, -3);
+    expect(array_map(erasedState(...), $rows))->toBe([
+        // Without a number nothing of the row is left once the login is gone from it.
+        'queued' => ['gone' => true],
+        'waiting' => ['gone' => true],
+        'waiting for another try' => ['status' => 'skipped', 'reason' => 'erased', 'masked' => $masked],
+        'no number' => ['gone' => true],
+        'sending' => ['status' => 'sending', 'masked' => $masked],
+        'unknown' => ['status' => 'unknown', 'masked' => $masked],
+        'sent' => ['status' => 'sent', 'masked' => $masked],
+        'a code' => ['status' => 'sent', 'masked' => $masked],
+        'a second step' => ['gone' => true],
+    ]);
+    // Nobody is asked to call them, and the second try has nothing left to send.
+    $unknown = MessageLog::query()->whereKey($rows['unknown'])->sole();
+    expect($unknown->followed_up_at)->not->toBeNull()->and($unknown->due_at)->toBeNull();
+
+    // The report counts what was done, and the log of deletions has a line for each row.
+    $lines = ErasureFixtures::outcome($request)['message_logs'];
+    expect($lines[0])->toStartWith('4 deleted')
+        ->and($lines[1])->toStartWith('5 anonymised')
+        ->and((int) $lines[2])->toBeGreaterThanOrEqual($before)
+        ->and($lines[2])->toContain('plan-WP-08 decision 33')
+        ->and(ErasureFixtures::log($person))->toMatchArray(['message_logs deleted' => 4])
+        ->and(DB::table('message_logs')->where('user_id', $user->id)->orWhere('person_id', $person->id)->count())->toBe(0);
+});
+
+it('lets the answer of a try that was under way still be written, and never tries again', function (): void {
+    [$user, $person] = PeopleFixtures::patient();
+    $phone = (string) $user->phone_enc;
+    $request = ErasureFixtures::due($this->clock, $person);
+    $id = erasedMessage('sending', ['user_id' => $user->id], $phone);
+    ErasureFixtures::run($request);
+
+    $row = MessageLog::query()->whereKey($id)->sole();
+    $row->fill(['status' => 'sent', 'sent_at' => now()])->saveExactly();
+
+    expect(erasedState($id))->toBe(['status' => 'sent', 'masked' => '01XXXXXX'.substr($phone, -3)]);
+});
+
+it('keeps the number and the text of the last word until it has left', function (): void {
+    [$user, $person] = PeopleFixtures::patient();
+    $phone = (string) $user->phone_enc;
+    $request = ErasureFixtures::due($this->clock, $person);
+    $open = ['circle' => 'number', 'to_enc' => $phone, 'pot' => 'urgent', 'template_key' => 'accounts.account_deleted', 'body_enc' => 'Your account is deleted.', 'user_id' => $user->id, 'person_id' => $person->id];
+    $waits = erasedMessage('waiting', $open, $phone);
+    $leaving = erasedMessage('sending', $open, $phone);
+    // The same number, and no word that must arrive.
+    $other = erasedMessage('waiting', ['template_key' => 'accounts.invitation_received'] + $open, $phone);
+
+    ErasureFixtures::run($request);
+
+    $kept = ['text' => 'Your account is deleted.', 'number' => $phone, 'masked' => '01XXXXXX'.substr($phone, -3)];
+    expect(erasedState($waits))->toBe(['status' => 'waiting'] + $kept)
+        ->and(erasedState($leaving))->toBe(['status' => 'sending'] + $kept)
+        ->and(erasedState($other))->toBe(['status' => 'skipped', 'reason' => 'erased', 'masked' => $kept['masked']]);
+});
+
+it('takes the child out of the messages to a parent and leaves the parent', function (): void {
+    [$holder, , , $child] = RightsFixtures::family('Karim Ali', 'Tuni');
+    $phone = (string) $holder->phone_enc;
+    $request = ErasureFixtures::due($this->clock, $child, $holder);
+    $about = ['user_id' => $holder->id, 'person_id' => $child->id];
+    $sent = erasedMessage('sent', $about, $phone);
+    $open = erasedMessage('queued', $about + ['circle' => 'side']);
+    $last = erasedMessage('queued', $about + ['template_key' => 'accounts.dependant_deletion_last_notice', 'pot' => 'urgent']);
+    $own = erasedMessage('queued', ['user_id' => $holder->id]);
+    $ownBefore = erasedState($own);
+
+    ErasureFixtures::run($request);
+
+    expect(array_diff_key(erasedState($sent), ['notice' => 1]))->toBe(['status' => 'sent', 'user' => $holder->id, 'masked' => '01XXXXXX'.substr($phone, -3)])
+        ->and(array_diff_key(erasedState($open), ['notice' => 1]))->toBe(['status' => 'skipped', 'reason' => 'erased', 'user' => $holder->id])
+        // What a parent must hear in any case still leaves.
+        ->and(array_diff_key(erasedState($last), ['notice' => 1]))->toBe(['status' => 'queued', 'user' => $holder->id, 'text' => 'The text'])
+        ->and(erasedState($own))->toEqual($ownBefore)
+        ->and(ErasureFixtures::outcome($request)['message_logs'])->toHaveCount(3)
+        // The hash of the number is the parent's, so nothing of the child is kept.
+        ->and(ErasureFixtures::outcome($request)['message_logs'][2])->toStartWith('0 kept');
+});
+
+it('leaves the messages of a login that had this number before', function (): void {
+    [$user, $person] = PeopleFixtures::patient();
+    $before = User::factory()->withPhone()->create();
+    $request = ErasureFixtures::due($this->clock, $person);
+    $id = erasedMessage('sent', ['user_id' => $before->id], (string) $user->phone_enc);
+    $was = erasedState($id);
+
+    ErasureFixtures::run($request);
+
+    expect(erasedState($id))->toEqual($was);
+});
+
+it('deletes the reminders that were planned for them or about them', function (): void {
+    [$user, $person] = PeopleFixtures::patient();
+    [$nurse] = PeopleFixtures::patient('Nasrin Akter');
+    $request = ErasureFixtures::due($this->clock, $person);
+    $first = ScheduledNotification::factory()->create(['user_id' => $user->id, 'person_id' => $person->id]);
+    ScheduledNotification::factory()->snoozeOf($first)->create(['person_id' => $person->id]);
+    ScheduledNotification::factory()->create(['user_id' => $nurse->id, 'person_id' => $person->id]);
+    $hers = ScheduledNotification::factory()->create(['user_id' => $nurse->id]);
+
+    ErasureFixtures::run($request);
+
+    expect(ScheduledNotification::query()->pluck('id')->all())->toBe([$hers->id])
+        ->and(ErasureFixtures::outcome($request)['scheduled_notifications'][0])->toStartWith('3 deleted');
+});
