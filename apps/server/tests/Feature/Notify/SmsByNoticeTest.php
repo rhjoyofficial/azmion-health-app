@@ -7,10 +7,11 @@ use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\NoticeRules;
 use App\Core\Notify\Notifier;
 use App\Core\Notify\SmsByNotice;
+use App\Core\Settings\InvalidSettingValue;
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
-use App\Core\Settings\InvalidSettingValue;
 use App\Modules\Foundation\Support\SecurityNotices;
+use Illuminate\Support\Str;
 use Tests\Support\FakeSmsGateway;
 use Tests\Support\MessageFixtures;
 
@@ -110,7 +111,8 @@ it('refuses a name it does not know, and so everything that can never be switche
 it('writes no SMS for what is off, and always for what protects the account', function (): void {
     MessageFixtures::setting(SmsByNotice::KEY, SMS_ALL_OFF);
 
-    app(Notifier::class)->notify($this->user, 'booking.confirmed', ['doctor' => 'Dr. Rahman', 'date' => '16/01/2027', 'time' => '18:00'], about: new MessageAbout('booking', $this->user->id));
+    app(Notifier::class)->notify($this->user, 'booking.confirmed', ['doctor' => 'Dr. Rahman', 'date' => '16/01/2027', 'time' => '18:00'],
+        personId: (string) Str::uuid7(), about: new MessageAbout('booking', (string) Str::uuid7()));
     SecurityNotices::sendAfterCommit($this->user, 'security.pin_locked', ['m' => 30]);
 
     expect(MessageLog::query()->pluck('template_key')->all())->toBe(['security.pin_locked']);

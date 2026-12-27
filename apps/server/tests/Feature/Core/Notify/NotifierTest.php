@@ -46,7 +46,7 @@ function rowsByChannel(): array
 it('writes the notice, and one row and one job for its SMS and for its mail', function (): void {
     $bookingId = '01a26990-0000-7000-8000-0000000000b1';
 
-    $n = app(Notifier::class)->notify($this->user, F::KEY, F::bookingValues(), link: new NotificationLink('booking', $bookingId), locale: 'en');
+    $n = app(Notifier::class)->notify($this->user, F::KEY, F::bookingValues(), link: new NotificationLink('booking', $bookingId), personId: F::personOf($this->user), locale: 'en');
 
     $row = Notification::query()->sole();
     expect($row->id)->toBe($n->id)
@@ -74,7 +74,7 @@ it('writes the notice, and one row and one job for its SMS and for its mail', fu
 });
 
 it('sends only the channels asked for, always with in_app, and stores no push status without push', function (): void {
-    app(Notifier::class)->notify($this->user, F::KEY, F::bookingValues(), locale: 'en', channels: [NotifyChannel::Email]);
+    app(Notifier::class)->notify($this->user, F::KEY, F::bookingValues(), personId: F::personOf($this->user), locale: 'en', channels: [NotifyChannel::Email]);
 
     $row = Notification::query()->sole();
     expect($row->channels)->toBe([NotifyChannel::InApp, NotifyChannel::Email])
@@ -86,7 +86,7 @@ it('sends only the channels asked for, always with in_app, and stores no push st
 
 it('falls back to the other language per channel and pins the in_app version it used', function (): void {
     // No locale given and no users.locale yet: Bangla (DR-22). Push and email exist only in English.
-    app(Notifier::class)->notify($this->user, F::KEY, F::bookingValues());
+    app(Notifier::class)->notify($this->user, F::KEY, F::bookingValues(), personId: F::personOf($this->user));
 
     $row = Notification::query()->sole();
     $rows = rowsByChannel();
@@ -112,7 +112,7 @@ it('refuses a missing placeholder before anything is written or queued', functio
     $values = F::bookingValues();
     unset($values['doctor_name']);
 
-    expect(fn () => app(Notifier::class)->notify($this->user, F::KEY, $values, locale: 'en'))
+    expect(fn () => app(Notifier::class)->notify($this->user, F::KEY, $values, personId: F::personOf($this->user), locale: 'en'))
         ->toThrow(MissingPlaceholder::class, 'doctor_name');
     expect(Notification::query()->count())->toBe(0);
     Queue::assertNothingPushed();

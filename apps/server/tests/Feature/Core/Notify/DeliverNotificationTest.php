@@ -36,7 +36,7 @@ function sentMails(): int
 
 function notifyBooking(User $user): ?Notification
 {
-    return app(Notifier::class)->notify($user, F::KEY, F::bookingValues(), locale: 'en', about: MessageFixtures::thing());
+    return app(Notifier::class)->notify($user, F::KEY, F::bookingValues(), personId: F::personOf($user), locale: 'en', about: MessageFixtures::thing());
 }
 
 it('delivers once even when the same job runs twice', function (): void {
@@ -61,7 +61,8 @@ it('keeps the message text encrypted in its row and out of the job', function ()
 
     $payloads = DB::table('jobs')->pluck('payload')->implode("\n");
     $rows = DB::table('message_logs')->pluck('body_enc')->implode("\n");
-    expect(DB::table('jobs')->count())->toBe(2)
+    // The SMS, the mail, and the live line that tells the open pages there is something new.
+    expect(DB::table('jobs')->count())->toBe(3)
         ->and($payloads.$rows)->not->toContain('Rahman')->not->toContain('15/01/2027');
 });
 

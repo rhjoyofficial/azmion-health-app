@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Notify\AskAgain;
+use App\Core\Notify\Contracts\MayStillHear;
 use App\Core\Notify\Contracts\StillTrue;
 use App\Core\Notify\Jobs\SendMessage;
 use App\Core\Notify\MessageAbout;
@@ -30,7 +31,16 @@ beforeEach(function (): void {
     $this->user = MessageFixtures::login();
     DB::table('users')->where('id', $this->user->id)->update(['email' => 'karim@example.test']);
     $this->user->refresh();
+    $this->person = NotifyFixtures::personOf($this->user);
     $this->booking = (string) Str::uuid7();
+    // The booking of these tests is only an id; who may see a real one: tests/Feature/Booking/BookingTextsTest.php.
+    app(AskAgain::class)->shownTo('booking', fn (): MayStillHear => new class implements MayStillHear
+    {
+        public function mayStillHear(string $userId, ?string $personId, ?MessageAbout $about): bool
+        {
+            return true;
+        }
+    });
     $this->isTrue = $isTrue = new ArrayObject(['yes' => true]);
     app(AskAgain::class)->about('booking', fn (): StillTrue => new class($isTrue) implements StillTrue
     {
@@ -48,7 +58,7 @@ function wayNotify(string $key = 'booking.confirmed', array $more = []): ?Notifi
 {
     $values = ['doctor' => 'Dr. Rahman', 'date' => '16/01/2027', 'time' => '18:00', 'minutes' => 10];
 
-    return app(Notifier::class)->notify(...['user' => test()->user, 'templateKey' => $key, 'values' => $values, 'locale' => 'en', 'about' => new MessageAbout('booking', test()->booking), ...$more]);
+    return app(Notifier::class)->notify(...['user' => test()->user, 'templateKey' => $key, 'values' => $values, 'locale' => 'en', 'personId' => test()->person, 'about' => new MessageAbout('booking', test()->booking), ...$more]);
 }
 
 /** @return list<string> "channel state reason" of every row, in the order they were written */
@@ -67,7 +77,7 @@ it('writes the notice and its SMS together, and sends the SMS after the commit',
     });
 
     $row = MessageLog::query()->sole();
-    expect($row)->status->toBe('sent')->pot->toBe('normal')->circle->toBe('login')->user_id->toBe($this->user->id)
+    expect($row)->status->toBe('sent')->pot->toBe('normal')->circle->toBe('side')->person_id->toBe($this->person)->user_id->toBe($this->user->id)
         ->notification_id->toBe($notice?->id)->about_type->toBe('booking')->about_id->toBe($this->booking)->must_arrive->toBeFalse()
         ->and($row->valid_until?->equalTo($start))->toBeTrue()
         ->and($notice?->channels)->toBe([NotifyChannel::InApp, NotifyChannel::Sms])
@@ -132,7 +142,7 @@ it('writes no SMS for a login that the caller leaves out, for a key without a ru
     wayNotify(more: ['withSms' => false]);
     NotifyFixtures::template('in_app', 'en', 'News.', 'News', key: 'test.no_rule');
     NotifyFixtures::template('sms', 'en', 'News.', key: 'test.no_rule');
-    wayNotify('test.no_rule');
+    wayNotify('test.no_rule', ['personId' => null]);
     MessageFixtures::setting('notifications.sms_by_notice', ['booking_confirmed' => false]);
     wayNotify();
 
@@ -142,7 +152,7 @@ it('writes no SMS for a login that the caller leaves out, for a key without a ru
 
 it('needs no phone: the notice in the app stands, the SMS says why it did not go', function (): void {
     $this->user = User::factory()->create()->refresh();
-    wayNotify();
+    wayNotify(more: ['personId' => NotifyFixtures::personOf($this->user)]);
 
     expect(wayRows())->toBe(['sms skipped no_number'])->and(Notification::query()->count())->toBe(1);
 });
@@ -151,7 +161,7 @@ describe('mail', function (): void {
     beforeEach(function (): void {
         NotifyFixtures::template('in_app', 'en', 'You are invited.', 'Invitation', key: 'staff.test_mail');
         NotifyFixtures::template('email', 'en', "Open {{link}}.\nIt is open for a day.", 'Invitation to {{brand}}', key: 'staff.test_mail');
-        $this->mail = fn () => wayNotify('staff.test_mail', ['values' => ['link' => 'https://example.test/a'], 'about' => null]);
+        $this->mail = fn () => wayNotify('staff.test_mail', ['values' => ['link' => 'https://example.test/a'], 'personId' => null, 'about' => null]);
     });
 
     it('is a row too, goes to the address of the login, and takes nothing from the pots of the SMS', function (): void {
@@ -204,7 +214,7 @@ describe('mail', function (): void {
 it('has no push before the phone app: the notice says so and no row is written', function (): void {
     NotifyFixtures::template('in_app', 'en', 'News.', 'News', key: 'security.test_push');
     NotifyFixtures::template('push', 'en', 'News.', 'News', key: 'security.test_push');
-    wayNotify('security.test_push', ['about' => null]);
+    wayNotify('security.test_push', ['personId' => null, 'about' => null]);
 
     expect(Notification::query()->sole())->push_status->toBe('skipped')->delivered_channels->toBe([NotifyChannel::InApp])->and(wayRows())->toBe([]);
 });
