@@ -58,7 +58,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // All joined, counted from the list: 155.
 // WP-15a: 156. rate_limits.otp_number_day is new and is read by its name at run time like the other limits (Core/Http/RateLimits).
 // The quiet hours are read by Core/Notify/QuietHours: 155.
-const SETTINGS_NOT_READ_YET_MAX = 155;
+// The check of notifications.sms_by_notice reads reminders.before_consult_minutes: 154. Its effect comes with the reminders (group A).
+const SETTINGS_NOT_READ_YET_MAX = 154;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -93,7 +94,7 @@ const SETTINGS_NOT_READ_YET = [
     'rate_limits.public', 'rate_limits.qr_verify', 'rate_limits.second_step', 'rate_limits.site',
     'rate_limits.site_search', 'rate_limits.site_video', 'rate_limits.two_factor', 'rate_limits.upload',
     'rate_limits.webhooks', 'recordings.patient_replay_days', 'refunds.not_enough_service_bp',
-    'reminders.before_consult_minutes', 'reminders.medicine_default_times', 'reminders.snooze_minutes',
+    'reminders.medicine_default_times', 'reminders.snooze_minutes',
     'reports.min_cell_size', 'retention.access_logs.years', 'retention.accounts.years_after_close',
     'retention.ai_chat.days', 'retention.ai_chat_danger.years', 'retention.ai_jobs.days',
     'retention.audit_logs.years', 'retention.backup_runs.days', 'retention.call_quality.days',
