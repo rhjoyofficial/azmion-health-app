@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Modules\Education\Jobs\CollectFilmJob;
+use App\Modules\Education\Jobs\FetchFilmJob;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Tests\Architecture\Support\JobStartScan;
@@ -22,7 +24,10 @@ pest()->extend(TestCase::class);
  */
 function jobsStartedElsewhere(): array
 {
-    return [];
+    return [
+        FetchFilmJob::class => 'StartFilmRunsJob keeps the next job in a variable until the folder of the films is free again',
+        CollectFilmJob::class => 'the same',
+    ];
 }
 
 /** @return list<class-string> every class under app/ that runs on the queue */
