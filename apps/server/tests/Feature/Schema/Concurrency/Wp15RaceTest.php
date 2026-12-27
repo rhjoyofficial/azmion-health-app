@@ -262,6 +262,19 @@ it('N12: the worker comes back while somebody looks after its message: what the 
         ->and($this->pair->committed(fn () => app(MessageDelivery::class)->take($id, again: true)))->toBeNull();
 })->with(RacePair::LEVELS)->with(['the worker first' => true, 'the look first' => false]);
 
+it('N12: the first worker comes back while the second try is taken: the row belongs to the second try', function (string $level): void {
+    [$user, $thing] = wp15Thing($this->pair);
+    $id = $this->pair->committed(fn (): string => wp15Row($user, $thing));
+    $taken = $this->pair->committed(fn () => app(MessageDelivery::class)->take($id));
+    $this->clock->advance('PT3M');
+    $this->pair->committed(fn () => app(MessageDelivery::class)->giveUp($id));
+    $answer = $this->pair->raceThenAgain($level,
+        fn (): bool => app(MessageDelivery::class)->take($id, again: true) !== null,
+        fn (): string => app(MessageDelivery::class)->write($taken, SmsAnswer::accepted('ref-1'))->value);
+
+    expect($answer)->toBe(['waited' => true, 'value' => 'sending', 'error' => null])->and(wp15State($this->pair, $id))->toBe('sending');
+})->with(RacePair::LEVELS);
+
 it('an erasure while a worker asks the service: the answer stands, and nothing of the person stays', function (string $level, string $order): void {
     [$user, $thing] = wp15Thing($this->pair);
     $id = $this->pair->committed(fn (): string => wp15Row($user, $thing));
