@@ -25,6 +25,7 @@ begun.uploaded = {
     bytes: 8 * 1024 * 1024,
     ofBytes: 1900 * 1024 * 1024,
     until: '2027-01-17T06:00:00Z',
+    isOwn: true,
 };
 
 let server: FakeFilmServer;
