@@ -6,7 +6,7 @@ namespace App\Core\Notify\Sms;
 
 /**
  * Nothing leaves the server (plan-WP-07 decision 8, K6): the row of the message is the message, and `/dev/messages` shows it.
- * Only on a developer PC and in tests with sample mode on, and always for sample data. Its rows end as `logged`, never `sent`.
+ * Only on a developer PC and in tests with sample mode on: elsewhere a text to sample data is not sent at all. Its rows end as `logged`, never `sent`.
  */
 final class LogOnlySmsGateway implements SmsGateway
 {
