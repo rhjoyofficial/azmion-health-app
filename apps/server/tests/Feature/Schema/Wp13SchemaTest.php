@@ -286,9 +286,9 @@ describe('the ledger', function (): void {
         $accounts = app(LedgerAccounts::class);
         $doctor = fn (): string => $accounts->forOwner('2110-doctor-payable-available', 'doctor', (string) Str::uuid7());
         [$from, $to] = [$doctor(), $doctor()];
-        $at = CarbonImmutable::parse('2027-01-03 04:05:06.123456+00');
+        $at = '2027-01-03 04:05:06.123456+00'; // text: a date bound by the query builder loses its microseconds
         $entry = app(LedgerPoster::class)->post(Book::MoneyBdt, EntryKind::Refund, 'sample', (string) Str::uuid7(),
-            [JournalLine::debit($from, 5), JournalLine::credit($to, 5)], occurredAt: $at);
+            [JournalLine::debit($from, 5), JournalLine::credit($to, 5)], occurredAt: CarbonImmutable::parse($at));
         $line = fn (array $more = []): array => ['entry_id' => $entry->id, 'account_id' => $from, 'debit_amount' => 1, ...$more];
 
         expect(DB::table('journal_lines')->where('entry_id', $entry->id)->where('occurred_at', $at)->count())->toBe(2);
@@ -439,10 +439,11 @@ describe('refunds', function (): void {
 
     it('knows one person behind two logins by the phone', function (): void {
         [$checkout, $payment] = wp13_paid();
-        $phone = User::query()->whereKey($checkout->payer_user_id)->first(['phone_enc', 'phone_hash']);
-        $staff = wp13_user();
-        DB::table('users')->where('id', $staff)->update(['account_kind' => 'staff', 'phone_enc' => $phone->getRawOriginal('phone_enc'),
-            'phone_hash' => DB::raw("(SELECT phone_hash FROM users WHERE id = '{$checkout->payer_user_id}')")]);
+        $phone = '+8801712345678';
+        $staff = (string) User::factory()->kind('staff')->withPhone($phone)->create()->id;
+        schemaAccepts(fn () => wp13_to_card($checkout, $payment, 1, ['requested_by' => $staff]));
+        DB::table('users')->where('id', $checkout->payer_user_id)->update([
+            'phone_enc' => 'x', 'phone_hash' => DB::raw("(SELECT phone_hash FROM users WHERE id = '{$staff}')")]);
 
         schemaRefuses(fn () => wp13_to_card($checkout, $payment, 100, ['requested_by' => $staff]), 'neither asks for nor approves');
         schemaRefuses(fn () => wp13_row('money_approvals', wp13_approval(['beneficiary_user_id' => $checkout->payer_user_id, 'requested_by' => $staff])), 'three people');
@@ -454,10 +455,10 @@ describe('refunds', function (): void {
             'for_user_id' => $checkout->payer_user_id, 'reason' => 'I could not hear the doctor', ...$more]);
         $id = $ask();
 
-        schemaRefuses($ask, 'refund_requests_one_open_unique');
+        schemaRefuses(fn () => $ask(), 'refund_requests_one_open_unique');
         schemaRefuses(fn () => DB::table('refund_requests')->where('id', $id)->update(['status' => 'answered']), 'refund_requests_answer_check');
         schemaAccepts(fn () => DB::table('refund_requests')->where('id', $id)->update(['status' => 'answered', 'answer' => 'The consult took place.']));
-        schemaAccepts($ask);
+        schemaAccepts(fn () => $ask());
     });
 });
 
@@ -491,6 +492,13 @@ describe('dues and baskets', function (): void {
         $checkout->update(['status' => 'expired']);
         schemaAccepts($again);
         schemaRefuses(fn () => $checkout->refresh()->update(['status' => 'open']), 'checkouts_one_living_basket_unique');
+    });
+
+    it('never opens a second basket for a booking that was settled as free', function (): void {
+        $free = Checkout::factory()->create(['subtotal_taka' => 0, 'total_taka' => 0]);
+        $free->update(['status' => 'free']);
+
+        schemaRefuses(fn () => Checkout::factory()->create(['purpose_id' => $free->purpose_id, 'person_id' => $free->person_id]), 'checkouts_one_living_basket_unique');
     });
 
     it('takes the words of WP-16 on a booking that is owed money', function (string $reason): void {
@@ -556,6 +564,7 @@ describe('two people', function (): void {
         schemaAccepts($write(['status' => 'approved', 'decided_by' => $ben]));
         schemaRefuses($write(['status' => 'refused']), 'never changes again');
         schemaRefuses(fn () => DB::table('money_approvals')->where('id', $id)->delete(), 'never deleted');
+        schemaRefuses(fn () => DB::statement('TRUNCATE money_approvals'), 'never deleted');
     });
 
     it('lets the limit itself through only with an agreement about this value, and at once', function (): void {
@@ -600,10 +609,37 @@ describe('earnings, differences, nights', function (): void {
         }
         schemaAccepts($write(['released_at' => '2027-01-20 00:00+00', 'released_entry_id' => PatientDueFactory::sampleEntryId(EntryKind::EarningsReleased)]));
         schemaRefuses($write(['released_at' => null]), 'the share never changes');
-        schemaAccepts($write(['ended_at' => '2027-01-20 00:00+00', 'clawed_back_taka' => 400]));
-        schemaRefuses($write(['ended_at' => null]), 'the share never changes');
-        schemaAccepts(fn () => wp13_row('doctor_earnings', [...wp13_earning(), 'booking_id' => $row['booking_id']]));
+        // A refund after the release still takes back.
+        schemaAccepts($write(['clawed_back_taka' => 400]));
         schemaRefuses(fn () => DB::table('doctor_earnings')->where('id', $id)->delete(), 'never removed');
+    });
+
+    it('releases nothing without the entry of the release, unless nothing is left', function (): void {
+        $entry = fn (): string => PatientDueFactory::sampleEntryId(EntryKind::EarningsReleased);
+        $release = fn (string $id, array $more = []): Closure => fn () => DB::table('doctor_earnings')->where('id', $id)->update(['released_at' => '2027-01-20 00:00+00', ...$more]);
+
+        $part = wp13_row('doctor_earnings', wp13_earning(['clawed_back_taka' => 399]));
+        schemaRefuses($release($part), 'is released with its entry');
+        schemaAccepts($release($part, ['released_entry_id' => $entry()]));
+        $none = wp13_row('doctor_earnings', wp13_earning(['clawed_back_taka' => 400]));
+        schemaAccepts($release($none));
+        schemaRefuses(fn () => wp13_row('doctor_earnings', wp13_earning(['released_at' => '2027-01-20 00:00+00'])), 'is released with its entry');
+    });
+
+    it('ends the row of the first doctor of a pass with nothing left on it, and never releases it', function (): void {
+        $row = wp13_earning();
+        $id = wp13_row('doctor_earnings', $row);
+        $write = fn (array $values): Closure => fn () => DB::table('doctor_earnings')->where('id', $id)->update($values);
+
+        schemaRefuses($write(['ended_at' => '2027-01-16 00:00+00', 'clawed_back_taka' => 399]), 'went to another doctor');
+        schemaAccepts($write(['ended_at' => '2027-01-16 00:00+00', 'clawed_back_taka' => 400]));
+        schemaRefuses($write(['ended_at' => null]), 'the share never changes');
+        schemaRefuses($write(['released_at' => '2027-01-20 00:00+00']), 'went to another doctor');
+        schemaAccepts(fn () => wp13_row('doctor_earnings', [...wp13_earning(), 'booking_id' => $row['booking_id']]));
+
+        // A share that is ready already belongs to its doctor: no pass after the release (decision 32).
+        $ready = wp13_row('doctor_earnings', wp13_earning(['released_at' => '2027-01-20 00:00+00', 'released_entry_id' => PatientDueFactory::sampleEntryId(EntryKind::EarningsReleased)]));
+        schemaRefuses(fn () => DB::table('doctor_earnings')->where('id', $ready)->update(['ended_at' => '2027-01-21 00:00+00', 'clawed_back_taka' => 400]), 'went to another doctor');
     });
 
     it('keeps one open difference per kind and subject, and closes it with a note', function (): void {
@@ -611,12 +647,12 @@ describe('earnings, differences, nights', function (): void {
         $open = fn (array $more = []): string => wp13_row('money_differences', ['kind' => 'amount', 'payment_id' => $payment->id, 'found_at' => now(), 'last_seen_at' => now(), ...$more]);
         $id = $open();
 
-        schemaRefuses($open, 'money_differences_one_open_unique');
+        schemaRefuses(fn () => $open(), 'money_differences_one_open_unique');
         schemaRefuses(fn () => $open(['payment_id' => null]), 'money_differences_subject_check');
         schemaRefuses(fn () => $open(['kind' => 'odd']), 'money_differences_kind_check');
         schemaRefuses(fn () => DB::table('money_differences')->where('id', $id)->update(['status' => 'solved', 'solved_by' => wp13_user(), 'solved_at' => now(), 'note' => 'ok']), 'money_differences_solved_check');
         schemaAccepts(fn () => DB::table('money_differences')->where('id', $id)->update(['status' => 'gone', 'solved_at' => now()]));
-        schemaAccepts($open);
+        schemaAccepts(fn () => $open());
     });
 
     it('has one row per night and part', function (): void {
