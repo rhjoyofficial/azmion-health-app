@@ -212,6 +212,34 @@ return [
             'nice' => 0,
         ],
 
+        // Sign-in codes, a dangerous value, a ring (plan-WP-15 decision 44): workers of their own, so nothing stands before them.
+        'supervisor-critical' => [
+            'connection' => 'redis',
+            'queue' => [QueueName::Critical->value],
+            'balance' => false,
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 128,
+            'tries' => 1,
+            'timeout' => 60,
+            'nice' => 0,
+        ],
+
+        // Ordinary SMS and mail: a thousand reminders in one minute wait here, and hold up nobody else.
+        'supervisor-messages' => [
+            'connection' => 'redis',
+            'queue' => [QueueName::Messages->value],
+            'balance' => false,
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 128,
+            'tries' => 1,
+            'timeout' => 60,
+            'nice' => 0,
+        ],
+
         // Slow clean-up work: one worker of its own, so it never takes a worker from the sign-in codes on `default`.
         // A supervisor listed here runs in every environment below. How to add a queue: App\Core\Queues\QueueName.
         'supervisor-maintenance' => [
@@ -264,6 +292,8 @@ return [
                 'balanceMaxShift' => 1,
                 'balanceCooldown' => 3,
             ],
+            'supervisor-critical' => ['maxProcesses' => 4],
+            'supervisor-messages' => ['maxProcesses' => 3],
         ],
 
         'local' => [

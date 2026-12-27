@@ -77,6 +77,8 @@ use App\Core\Settings\Checks\RateLimitShape;
 use App\Core\Settings\Checks\ReplayBelowRecordingRetention;
 use App\Core\Settings\Checks\SampleModeNeedsPublishedRules;
 use App\Core\Settings\Checks\SemanticVersions;
+use App\Core\Settings\Checks\SmsAmounts;
+use App\Core\Settings\Checks\SmsByNotice;
 use App\Core\Settings\Checks\TriageOnWhileHelpersOn;
 use App\Core\Settings\Checks\UploadTargetBelowOriginal;
 use App\Core\Settings\Checks\VideoRetentionWithinRecordings;
@@ -156,6 +158,8 @@ final class CoreServiceProvider extends ServiceProvider
             DocumentNumberPrefixes::class,
             ConfidenceBandsOrdered::class,
             RateLimitShape::class,
+            SmsByNotice::class,
+            SmsAmounts::class,
         ], SettingsService::CROSS_CHECKS);
         // The confirm dialog's warnings (plan-WP-09 decision 8): they warn, they never refuse a save.
         $this->app->tag([

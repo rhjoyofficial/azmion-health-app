@@ -2427,4 +2427,48 @@ return [
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Largest intake voice note, in megabytes.',
     ],
+    // Messages (plan-WP-15 decision 41; no spec/08 rows: named departures, and one new limiter)
+    [
+        'key' => 'notifications.sms_by_notice', 'spec_row' => null, 'type' => 'json',
+        'default' => [
+            'booking_confirmed' => true, 'booking_changed' => true, 'reminder_minutes' => [60], 'payment' => false,
+            'complaint_answer' => true, 'support' => false, 'doctor_booking' => true, 'consult_without_prescription' => true,
+        ],
+        'min' => null, 'max' => null, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'Which notices also go out as SMS. Every notice stays in the app. Warnings about the account, money and medicines cannot be switched off.',
+    ],
+    [
+        'key' => 'sms.per_second', 'spec_row' => null, 'type' => 'int',
+        'default' => 0,
+        'min' => 0, 'max' => 1000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'The most ordinary SMS we send in one second. 0 means no limit. Codes and urgent messages never wait.',
+    ],
+    [
+        'key' => 'sms.daily_parts', 'spec_row' => null, 'type' => 'json',
+        'default' => ['code_staff' => 300, 'code_known' => 2000, 'code_new' => 700, 'critical' => 200, 'urgent' => 500, 'night_alarm' => 100, 'normal' => 2000],
+        'min' => 1, 'max' => 1000000, 'allowed' => ['required_keys' => ['code_staff', 'code_known', 'code_new', 'critical', 'urgent', 'night_alarm', 'normal']],
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'SMS parts we may send in one day (Asia/Dhaka), for each kind of message. When a kind is used up, its messages stay in the app. Codes for doctors and staff are counted and never refused.',
+    ],
+    [
+        'key' => 'sms.per_person', 'spec_row' => null, 'type' => 'json',
+        'default' => ['normal_hour' => 5, 'normal_day' => 12, 'urgent_hour' => 10],
+        'min' => 1, 'max' => 1000, 'allowed' => ['required_keys' => ['normal_hour', 'normal_day', 'urgent_hour']],
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'SMS to one person: ordinary ones in an hour and in a day, urgent ones in an hour. Codes and dangerous values are not counted here.',
+    ],
+    [
+        'key' => 'rate_limits.otp_number_day', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
+        'default' => ['per_phone' => [10, 1440]],
+        'min' => 1, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'role',
+        'description' => 'One-time codes to one phone number in a day, all kinds together: [count, minutes].',
+    ],
 ];
