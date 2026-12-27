@@ -97,7 +97,11 @@ final class UiPreferences
         );
     }
 
-    /** The cookie of a switch (LARGE_TEXT_COOKIE, LOW_DATA_COOKIE), as kit/theme/switch-cookies.ts writes it: a script must be able to change it. */
+    /**
+     * The cookie of a switch (LARGE_TEXT_COOKIE, LOW_DATA_COOKIE), as kit/theme/switch-cookies.ts writes it: a script must be able to change it.
+     *
+     * @param  non-empty-string  $name
+     */
     public static function switchCookie(string $name, bool $isOn): Cookie
     {
         return cookie($name, $isOn ? '1' : '0', self::ONE_YEAR_MINUTES, httpOnly: false);
