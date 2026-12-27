@@ -184,7 +184,7 @@ function iconFiles(): Map<string, string> {
     return files;
 }
 
-it('the icons of the website travel in a file of their own (site/site-icons.json, vite.config.ts)', () => {
+it('the icons of the website travel with the start of every page (site/site-icons.json, vite.config.ts)', () => {
     const files = iconFiles();
     const used = new Set<string>();
     for (const page of pages) {

@@ -25,7 +25,7 @@ import { siteProps } from './site-props';
 const START_CEILING = 206_000;
 /** The first page of most visitors has no form and stays lighter. */
 const HOME_START_CEILING = 176_000;
-const START_FILES = 14;
+const START_FILES = 13;
 
 /**
  * Just over the heaviest of the three, the list of the videos: 492,245 and 229,753 on 27 Dec 2026. Low data goes without
