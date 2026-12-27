@@ -580,13 +580,13 @@ it('counts what it keeps by every column that leads to the person, and says so a
 
 /**
  * Text somebody typed, in the tables of WP-08: each column is emptied, goes with its row, or stays for a reason the outcome
- * gives (the sealed texts of message_logs carry no name; the reasons of staff stay as typed). Of the bookings, the words the
+ * gives (the reason of a message is a word of the program; the reasons of staff stay as typed). Of the bookings, the words the
  * office typed are emptied and the form stays with the health record; the other two reasons are words of the program.
  */
 const ERASE_TYPED = [
     'audit_logs' => ['reason'], 'booking_status_history' => ['reason'], 'bookings' => ['cancel_reason', 'refund_reason'], 'intake_forms' => ['answers_enc'],
     'data_rights_requests' => ['details_enc', 'outcome_enc'], 'family_groups' => ['name'], 'legal_holds' => ['reason', 'release_reason'],
-    'message_logs' => ['body_enc'], 'notifications' => ['body_enc'], 'person_allergies' => ['reaction_enc', 'substance', 'substance_generic'], 'person_conditions' => ['text_enc'],
+    'message_logs' => ['body_enc', 'reason', 'to_enc'], 'notifications' => ['body_enc'], 'person_allergies' => ['reaction_enc', 'substance', 'substance_generic'], 'person_conditions' => ['text_enc'],
     'person_identities' => ['address_enc', 'nid_number_enc'], 'persons' => ['display_name'], 'phone_change_requests' => ['check_note', 'new_phone_enc'],
     'users' => ['email', 'phone_enc'],
     // WP-18: the name of a file is emptied by the section of the vault, whichever module stored it.
