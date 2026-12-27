@@ -230,6 +230,37 @@ Not run again: the folders of other packages, the schema tests and the film cutt
 - 3: the stop was cut off on its way. Another video named the first one and led to it.
 - 4: the medical lead opened the video while the editor's film was under way: the three statements were there. Another film chosen: "A colleague is sending the film of this video. It goes on.", no question, and the pieces of the editor kept coming. A stop that is refused because of a colleague was not walked, only tested.
 
+## Joined with doctors, website, vault, booking and failed writes, 27 Dec 2026
+
+Branch `wp/23-r2-join`: base `wp/12a-r2-join` (b84241bb, later 1c8b1a0f and 44ae8d07) and `wp/23-videos` (fb052bed). Outputs: `wp08-scratch/join23/out`. This is the first part: the touched areas. The whole suite follows on its own.
+
+What git did not show, and what was done:
+
+- The sweep of the vault deletes files that no row names, and did not know the four columns of the films. `FilesPointedAt` knows them now. Test: `FilmsAndVaultSweepTest`, red first.
+- `health_video_upload_pieces` has no `id`. The same query of `FilesPointedAt` asked for one and would have stopped the sweep, the purge and the erasure with an SQL error. It asks for it only when there are exceptions.
+- Four film jobs carried more than ids in clear text in the queue. They are encrypted now, as `QueuesTest` asks.
+- A send that was cut off spoke twice, once by the note of the frame and once beside the button. The page of the videos says it alone now. Tests: `one-voice.test.tsx`, seven red first.
+- The guard against leaving a page has one form for both. Booking hands in its own words, and the stop of a payment (`cancelFirst`) stayed.
+- The set of sample data has one new version, `wp11-wp12a-wp23-wp18-1`.
+
+| Check | Output | Result |
+|---|---|---|
+| Education (the films) | `a01`, `a02`, `cutter` | 548, 1508; the 42 that need the film cutter ran in `cutter` |
+| Vault | `a03`, `a04`, `m1`, `sweep` | 432; 586 and 1 red (`VaultMenuTest`, repaired in the base, green in `m1`); 50; 30 |
+| Settings, health page, files, HTTP, notices | `a05`, `th` | 898; 13 |
+| Website | `a07` | 1357 |
+| Export, erasure, own account, legal hold | `a08` | 951, 3 skipped |
+| Admin and UI | `a09` | 942 |
+| Schema, races of the films | `a10a`, `a10b`, `r1` | 1306, 1610, 110 |
+| Architecture | `a11` | 151 (before: `a-arch`, 2 red, both repaired) |
+| Sample data, in parts of ten minutes | `s1`, `s2a`, `s2b`, `s3a` to `s3e`, `s4c` to `s4g`, `s5`, `s6a` to `s6c` | 98; 7, 6; 8, 4, 2, 3, 19; 4, 3, 3, 2, 4; 4; 5, 6, 3 |
+| Fresh database, seed, sample twice, reset, sample | `seed` | clean |
+| Unit tests of the kit and all pages | `u0` to `u6`, again `u0b`, `u4b`, `u5b`, `u6b` | 572, 1402, 674, 586, 565, 741, 1030; the files that met the 5 second limit or did not start on the full PC ran again alone: 92, 8, 45, 211 |
+| Pages in a real browser: booking with its payment, films, failed writes, page weights | `b1` to `b7` | 3, 9, 78, 90, 139, 116, 112 |
+| Larastan, Pint, types, lint, format, build | `stan2`, `pint2`, `pint4`, `pint5`, `types`, `lint`, `fmt2`, `build` | clean (`pint2` named one import order, repaired) |
+
+Not checked here: the rest of the suite, the six presses of the walk with the server stopped, and films of real phones.
+
 ## Seen, and not repaired now
 
 - Text that is typed and not saved is not guarded on the doctor's video page. The guard that asks for it stands around that page now, so it is a small step.
