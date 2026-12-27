@@ -25,6 +25,9 @@ final class AskAgain
     /** @var array<string, Closure(): MayStillHear> */
     private array $circles = [];
 
+    /** @var array<string, Closure(): MayStillHear> */
+    private array $viewers = [];
+
     /** @var array<string, Closure(): StillTrue> */
     private array $things = [];
 
@@ -40,6 +43,16 @@ final class AskAgain
     public function about(string $type, Closure $answer): void
     {
         $this->things[$type] = $answer;
+    }
+
+    /**
+     * Asked besides the circle, for a thing that can be hidden from one login of a person's side.
+     *
+     * @param  Closure(): MayStillHear  $answer
+     */
+    public function shownTo(string $type, Closure $answer): void
+    {
+        $this->viewers[$type] = $answer;
     }
 
     public function answersFor(Circle|string $asked): bool
@@ -84,7 +97,12 @@ final class AskAgain
             return $this->nobodyToAsk($row, $circle->value);
         }
 
-        return $row->user_id !== null && $this->circles[$circle->value]()->mayStillHear($row->user_id, $row->person_id, $row->about()) ? null : 'not_in_circle';
+        $about = $row->about();
+        $viewer = $about === null ? null : $this->viewers[$about->type] ?? null;
+        $mayHear = $row->user_id !== null && $this->circles[$circle->value]()->mayStillHear($row->user_id, $row->person_id, $about)
+            && ($viewer === null || $viewer()->mayStillHear($row->user_id, $row->person_id, $about));
+
+        return $mayHear ? null : 'not_in_circle';
     }
 
     private function isNotTrue(MessageLog $row): ?string
