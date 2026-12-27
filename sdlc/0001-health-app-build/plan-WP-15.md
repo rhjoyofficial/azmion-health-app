@@ -903,6 +903,13 @@ Numbers are decisions unless they say more.
 
 **Also folded in, 26 Dec 2026, from the reading for "scaleable and changeable":** SMS on or off for each notice, with a fixed list (10), "later" and the brake (2, 4), the name of the company on the row without a closed list (015000, 4), `{brand}` in every text with a warning (5). No answer of Joy changed: the default of the new setting is answer (a) of Question 1.
 
+## Notes of the build (15a step 1, 27 Dec 2026)
+
+- **Known and accepted: the text of a message to a parent about a child.** When the child is erased, the text is emptied at once. Only the few words that go in any case and have not left yet keep it until their row ends, and are emptied in the write that ends it. Without an erasure it stays until `retention.message_logs.days` is over.
+- **Known and accepted:** `message_logs` has no index on `person_id`; an erasure reads the 30 days.
+- **OPEN, WP-15 is not complete without it: the call list for a consult that changed and whose people were not reached.** Such a booking comes onto the list of the office only where a call is of use: the consult is still to come or was cancelled before its start, it was changed by somebody who is not of the patient's side (office, system, doctor), and nobody of that side was reached by SMS (switch off, failed, unknown, skipped). A patient who cancels for themself is not called. It is the same mechanism as "a message that could not be delivered puts the booking on that list" (7): both are built once, together, by the group that has decision 7. Until then the dialog of the switch says that the person sees it only in the app, and the row of `SmsByNoticeTest` about the call list stays open.
+- **No silent circle (addition to 8 and 9):** news about a person whose key has no rule, news of the side without a person, and news of a payment without the payment stay in the app; the fault is reported, no SMS and no mail leaves.
+
 ## When we grow
 
 The numbers are estimates, not measurements. "A day" means consults a day; we start at about 100.
