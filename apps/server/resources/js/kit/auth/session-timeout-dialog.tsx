@@ -59,6 +59,8 @@ import { RecoveryCodeBanner } from './recovery-code-banner';
 const ASK_MS = 15_000;
 /** Typing is told to the server once in this time at most. */
 const TELL_MS = 60_000;
+/** The keepalive names the person of this page, and somebody else is signed in in this browser now (SessionController). */
+const OF_ANOTHER = 409;
 /** App\Modules\Foundation\Support\LostStep::NOTICE: the write was not done. */
 const STEP_LOST = 'signed_out_unsaved';
 
@@ -107,6 +109,7 @@ export function SessionTimeoutDialog({
     const [isNotYet, setNotYet] = useState(false);
     const timer = useRef<SessionTimer | null>(null);
     const lookAgain = useRef<() => Promise<boolean>>(async () => false);
+    const endOfThisPage = useRef(() => {});
     const shared = usePage().props as unknown as SharedSignedIn;
     const user = shared.auth?.user?.id ?? null;
 
@@ -136,7 +139,13 @@ export function SessionTimeoutDialog({
             setPhase('expired');
             window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
         };
+        // The other person goes on; only this page is over, and its pages of before are not theirs.
+        const ofAnother = () => {
+            forgetAtTheEnd();
+            over('kept');
+        };
         lookAgain.current = askServer;
+        endOfThisPage.current = ofAnother;
         const clock = createSessionTimer({
             idleMinutes,
             warnBeforeSeconds,
@@ -183,7 +192,7 @@ export function SessionTimeoutDialog({
 
             isTelling = true;
             const answer = await requestJson(keepaliveUrl, {
-                body: {},
+                body: { user },
                 signal: AbortSignal.timeout(ASK_MS),
             });
             isTelling = false;
@@ -196,6 +205,8 @@ export function SessionTimeoutDialog({
                 active();
             } else if ([401, 419].includes(answer.status)) {
                 over('kept');
+            } else if (answer.status === OF_ANOTHER) {
+                ofAnother();
             } else {
                 // Not counted here either. The next letter after a minute says it again.
                 heardAt = Date.now();
@@ -262,8 +273,18 @@ export function SessionTimeoutDialog({
         setPhase('idle');
         router.post(
             keepaliveUrl,
-            {},
-            { preserveScroll: true, preserveState: true },
+            { user },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onHttpException: ({ status }) => {
+                    if (status === OF_ANOTHER) {
+                        endOfThisPage.current();
+
+                        return false;
+                    }
+                },
+            },
         );
     };
 
