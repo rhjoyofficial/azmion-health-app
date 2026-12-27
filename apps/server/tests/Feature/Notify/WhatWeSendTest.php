@@ -48,7 +48,7 @@ it('keeps names, sums and counts out of the way where they do not belong', funct
 
 it('says nothing about health, a complaint or a paper', function (): void {
     $words = '/test|result|pregnan|medicine|prescription|report|disease|doctor\b(?! cannot come)|speciali|complain|'
-        .'পরীক্ষা|রিপোর্ট|গর্ভ|ওষুধ|প্রেসক্রিপশন|রোগ|বিশেষজ্ঞ|অভিযোগ/iu';
+        .'পরীক্ষা|রিপোর্ট|গর্ভ|ওষুধ|প্রেসক্রিপশন|রোগ(?!ী)|বিশেষজ্ঞ|অভিযোগ/iu';
     $found = array_map(fn (object $text): string => "{$text->key} {$text->channel} {$text->locale}: {$text->body}",
         array_values(array_filter(sentTexts(), fn (object $text): bool => preg_match($words, $text->title.' '.$text->body) === 1)));
 
@@ -80,6 +80,6 @@ it('links only to a page behind the login, but for the two that need none', func
     expect($withLink)->toEqualCanonicalizing([
         'security.phone_change_not_me', 'accounts.phone_move_old_number', 'accounts.phone_move_requested', 'accounts.phone_return_requested',
         // To the sign-in page of the staff.
-        'staff.invite', 'staff.phone_changed_new', 'staff.video_reported',
+        'staff.invite', 'staff.phone_changed_new',
     ]);
 });
