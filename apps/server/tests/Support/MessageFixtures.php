@@ -7,6 +7,7 @@ namespace Tests\Support;
 use App\Core\Notify\AskAgain;
 use App\Core\Notify\Contracts\StillTrue;
 use App\Core\Notify\Jobs\LookAfterMessage;
+use App\Core\Notify\Jobs\SendMessage;
 use App\Core\Notify\MessageAbout;
 use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\NothingToAsk;
@@ -73,6 +74,12 @@ final class MessageFixtures
     public static function rowOnly(OutgoingSms $sms): string
     {
         return (string) Queue::fakeFor(fn (): ?string => app(Outbox::class)->sms($sms));
+    }
+
+    /** Its job, at once. */
+    public static function send(string $id): void
+    {
+        SendMessage::dispatchSync($id);
     }
 
     public static function row(string $id): MessageLog
