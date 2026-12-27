@@ -184,9 +184,8 @@ describe('the number', function (): void {
     it('is read when the message leaves, not when it is written', function (): void {
         $id = MessageFixtures::rowOnly(MessageFixtures::to($this->user));
         expect(MessageFixtures::row($id)->to_hash)->toBeNull();
-        $new = MessageFixtures::login('+8801811000088');
-        DB::table('users')->where('id', $this->user->id)->update(['phone_enc' => null, 'phone_hash' => null]);
-        DB::table('users')->where('id', $this->user->id)->update(['phone_enc' => $new->getRawOriginal('phone_enc')]);
+        $this->user->phone_enc = '+8801811000088';
+        $this->user->save();
 
         SendMessage::dispatchSync($id);
 
