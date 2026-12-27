@@ -217,8 +217,11 @@ describe('honest money that the built schema refused', function (): void {
         $due->update(['in_checkout_id' => null]);
         wp13_refuses($start, 'which is in no basket');
         wp13_accepts(function () use ($first, $due): void {
-            [$second] = wp13_at_bank(['person_id' => $first->person_id, 'dues_added_taka' => 100, 'total_taka' => 600]);
+            // One transaction, as StartPayment writes it: the checks of COMMIT come only when all of it stands.
+            $second = Checkout::factory()->create(['person_id' => $first->person_id, 'dues_added_taka' => 100, 'total_taka' => 600]);
             $due->update(['in_checkout_id' => $second->id]);
+            $second->update(['status' => 'awaiting_payment']);
+            Payment::factory()->create(['checkout_id' => $second->id, 'amount_taka' => 600]);
         });
     })->with(['at the bank', 'without a bank']);
 
