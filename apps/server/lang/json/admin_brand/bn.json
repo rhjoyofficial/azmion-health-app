@@ -39,6 +39,7 @@
     "admin_brand.contrast.passes": "সহজে পড়া যায়",
     "admin_brand.contrast.fails": "রঙের পার্থক্য কম: পড়া কঠিন",
     "admin_brand.contrast.save_off": "প্রতিটি জোড়া সহজে পড়া না যাওয়া পর্যন্ত সংরক্ষণ বন্ধ থাকবে।",
+    "admin_brand.name_cost": "এই নামে খরচ বেশি",
     "admin_brand.save.title": "ব্র্যান্ড সংরক্ষণ করবেন?",
     "admin_brand.save.body": "পরের বার খোলার সময় সব অ্যাপ, ওয়েবসাইট ও নতুন PDF এটি নেবে। পেজে ব্র্যান্ড সংস্করণ {n} দেখানো হয়েছিল।",
     "admin_brand.save.confirm": "ব্র্যান্ড সংরক্ষণ করুন",

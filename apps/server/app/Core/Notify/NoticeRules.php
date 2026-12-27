@@ -23,6 +23,17 @@ final class NoticeRules
         'staff.phone_changed_old', 'staff.phone_changed_new',
     ];
 
+    /** The names of `notifications.sms_by_notice` and their keys; SmsByNoticeTest holds this list to of(). */
+    private const array SWITCHED = [
+        'booking_confirmed' => ['booking.confirmed'],
+        'booking_changed' => ['booking.moved', 'booking.cancelled', 'booking.doctor_cannot_come'],
+        'reminder_minutes' => ['booking.reminder_day', 'booking.reminder_hour', 'booking.reminder_soon'],
+        'doctor_booking' => ['booking.doctor_new', 'booking.doctor_moved', 'booking.doctor_cancelled'],
+        'complaint_answer' => ['complaint.answered'],
+        'payment' => [self::PAYMENT_WORDS],
+        'support' => [self::SUPPORT_WORDS],
+    ];
+
     /** Their link opens something by itself, so the text is not kept after it left: whoever reads the table later could use it. */
     private const array HOLDS_A_KEY = [
         'accounts.phone_move_requested', 'accounts.phone_return_requested', 'accounts.phone_move_old_number', 'security.phone_change_not_me',
@@ -61,6 +72,16 @@ final class NoticeRules
             self::SUPPORT_WORDS => new NoticeRule('support', night: NoticeNight::Held),
             default => null,
         };
+    }
+
+    /**
+     * The keys whose SMS hangs on this name of `notifications.sms_by_notice`, for the count in the dialog.
+     *
+     * @return list<string>
+     */
+    public static function keysOf(string $switch): array
+    {
+        return self::SWITCHED[$switch] ?? [];
     }
 
     /** What the quiet hours do to a text that leaves now. An ordinary text that nobody has thought of waits: that harms nobody. */

@@ -88,8 +88,10 @@ use App\Core\Settings\Checks\UploadTargetBelowOriginal;
 use App\Core\Settings\Checks\VideoRetentionWithinRecordings;
 use App\Core\Settings\SettingsService;
 use App\Core\Settings\TransactionSettings;
+use App\Core\Settings\Warnings\BrandNameSmsParts;
 use App\Core\Settings\Warnings\InstantQueueRefundWarning;
 use App\Core\Settings\Warnings\SignInLimitStricterWarning;
+use App\Core\Settings\Warnings\SmsByNoticeCost;
 use App\Core\Settings\Warnings\TokenValueWarning;
 use App\Core\Time\Clock;
 use App\Core\Time\SystemClock;
@@ -170,6 +172,8 @@ final class CoreServiceProvider extends ServiceProvider
             InstantQueueRefundWarning::class,          // check 9
             TokenValueWarning::class,                  // check 13
             SignInLimitStricterWarning::class,         // decision 52 (b)
+            BrandNameSmsParts::class,                  // plan-WP-15 decision 5
+            SmsByNoticeCost::class,                    // plan-WP-15 decision 10
         ], SettingsService::CONFIRM_WARNINGS);
 
         // BasePolicy: deny-all answers until WP-08 / WP-12 / WP-16 bind the real resolvers.
