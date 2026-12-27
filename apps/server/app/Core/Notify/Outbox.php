@@ -35,6 +35,7 @@ final class Outbox
         private readonly NoticeKeys $keys,
         private readonly Pots $pots,
         private readonly SmsSender $sms,
+        private readonly SmsBrake $brake,
         private readonly Clock $clock,
     ) {}
 
@@ -96,7 +97,13 @@ final class Outbox
             return $reason === null ? new TakenMessage($row->id, NotifyChannel::Sms, (string) $service, $now, $phone, $text) : null;
         });
 
-        return $taken === null ? MessageState::Skipped : $this->delivery->write($taken, $this->delivery->send($taken));
+        if ($taken === null) {
+            return MessageState::Skipped;
+        }
+        // A code never waits; it is counted, so the ordinary messages of this second give way.
+        $this->brake->secondsToWait($pot);
+
+        return $this->delivery->write($taken, $this->delivery->send($taken));
     }
 
     /** A code that was not made, with the reason: the message log shows that somebody asked for it. */

@@ -9,11 +9,14 @@ use App\Core\Notify\Jobs\LookAfterMessage;
 use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\Sms\LogOnlySmsGateway;
 use App\Core\Notify\Sms\SmsAnswer;
-use App\Core\Notify\Sms\SmsSender;
 use App\Core\Notify\Sms\SmsMessage;
+use App\Core\Notify\Sms\SmsSender;
 use App\Core\Phone\BdPhone;
+use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
+use App\Core\Time\DhakaTime;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -36,17 +39,25 @@ final class MessageDelivery
     /** Nobody wants the message of yesterday: after a stop of a day, or a backup that was restored, nothing old goes out. */
     private const int WORTH_HOURS = 24;
 
+    private const int WAITS_DAYS = 7;
+
     public function __construct(
         private readonly SmsSender $sms,
         private readonly Pots $pots,
         private readonly AskAgain $askAgain,
         private readonly NoticeKeys $keys,
+        private readonly QuietHours $quiet,
+        private readonly SmsBrake $brake,
+        private readonly SettingsService $settings,
         private readonly Clock $clock,
     ) {}
 
     /** @param  bool  $again  the second try of a message nobody knows about */
     public function run(string $id, bool $again = false): void
     {
+        if ($this->isTooFast($id, $again)) {
+            return;
+        }
         $taken = $this->take($id, $again);
         if ($taken !== null) {
             $this->write($taken, $this->send($taken));
@@ -65,6 +76,14 @@ final class MessageDelivery
             $gone = $this->reasonNotToSend($row);
             if ($gone !== null) {
                 return $this->end($row, $gone);
+            }
+            $until = $this->heldUntil($row);
+            if ($until !== null) {
+                // Too late in the morning is too late now. No job of its own: the job of every minute finds it.
+                return $row->valid_until?->lessThanOrEqualTo($until) === true ? $this->end($row, 'too_late') : $this->hold($row, $until);
+            }
+            if ($this->isOverPersonLimit($row)) {
+                return $this->end($row, 'person_limit');
             }
             $address = (string) $this->addressOf($row);
             $service = $this->sms->serviceFor($address, $row->person_id);
@@ -189,6 +208,74 @@ final class MessageDelivery
         if ($row->claimed_at !== null && ! hash_equals((string) $row->to_hash, BlindIndex::of(BlindIndex::PHONE, $address))) {
             return 'number_changed';
         }
+
+        return null;
+    }
+
+    /** Asked before the row is taken, so nobody waits in a transaction. Only an ordinary message is told to come later. */
+    private function isTooFast(string $id, bool $again): bool
+    {
+        $row = MessageLog::query()->whereKey($id)->whereIn('status', $again ? ['unknown'] : ['queued', 'waiting'])->first(['id', 'pot', 'status', 'due_at']);
+        if ($row === null || $row->due_at?->greaterThan($this->clock->now())) {
+            return false;
+        }
+        $pot = $this->potOf($row);
+        $seconds = $this->brake->secondsToWait($pot);
+        if ($seconds === 0) {
+            return false;
+        }
+        $now = $this->clock->now();
+        MessageLog::query()->whereKey($id)->where('status', $row->status)->toBase()
+            ->update(['due_at' => $now->addSeconds($seconds)->format('Y-m-d H:i:s.uP'), 'updated_at' => $now->format('Y-m-d H:i:s.uP')]);
+        Outbox::tell($id, $pot, $seconds + 1);
+
+        return true;
+    }
+
+    /** The end of the quiet hours, when this text waits for it. */
+    private function heldUntil(MessageLog $row): ?CarbonImmutable
+    {
+        $night = NoticeRules::night($row);
+        $end = $night === NoticeNight::Goes ? null : $this->quiet->endsAt($this->clock->now());
+        if ($end === null || ($night === NoticeNight::GoesForTheMorning && $row->valid_until?->lessThan(DhakaTime::dayStart($end)->addHours(12)))) {
+            return null;
+        }
+
+        return $end;
+    }
+
+    /**
+     * So many SMS an hour and a day for one login (`sms.per_person`, decision 6). Everything that may have arrived counts; what a
+     * person must get in any case is counted and goes. Two workers of the same moment can make it one more.
+     */
+    private function isOverPersonLimit(MessageLog $row): bool
+    {
+        $pot = $this->potOf($row);
+        if ($row->user_id === null || ! in_array($pot, [Pot::Normal, Pot::Urgent], true) || NoticeRules::goesInAnyCase($row->template_key)) {
+            return false;
+        }
+        $limits = $this->settings->json('sms.per_person');
+        $hours = $pot === Pot::Normal ? [1 => $limits['normal_hour'], 24 => $limits['normal_day']] : [1 => $limits['urgent_hour']];
+        foreach ($hours as $hour => $most) {
+            $since = $this->clock->now()->subHours($hour);
+            $sent = MessageLog::query()->where('user_id', $row->user_id)->where('pot', $pot->value)->where('id', '<>', $row->id)
+                ->whereIn('status', ['sending', 'unknown', 'sent', 'delivered', 'logged'])
+                // A row may wait some days before it leaves; the day it was written only keeps the search small.
+                ->where('created_at', '>', $since->subDays(self::WAITS_DAYS)->format('Y-m-d H:i:s.uP'))
+                ->where('claimed_at', '>', $since->format('Y-m-d H:i:s.uP'))->count();
+            if ($sent >= $most) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function hold(MessageLog $row, CarbonImmutable $until): null
+    {
+        $row->status = MessageState::Waiting->value;
+        $row->due_at = $until;
+        $this->save($row);
 
         return null;
     }

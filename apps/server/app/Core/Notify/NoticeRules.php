@@ -34,6 +34,35 @@ final class NoticeRules
         'accounts.phone_move_decided', 'accounts.phone_move_old_number', 'accounts.phone_return_old_number', 'accounts.phone_move_refused',
     ];
 
+    /**
+     * The table "which notice goes where" for the SMS of a notice (decision 10); a key that is not here has no SMS of its own.
+     * A package adds its keys here, with its texts in the seeder.
+     */
+    public static function of(string $templateKey): ?NoticeRule
+    {
+        return match ($templateKey) {
+            'booking.confirmed' => new NoticeRule('booking_confirmed', circle: Circle::Side),
+            'booking.moved', 'booking.cancelled', 'booking.doctor_cannot_come' => new NoticeRule('booking_changed', circle: Circle::Side, night: NoticeNight::GoesForTheMorning, mustArrive: true),
+            'booking.reminder_day' => new NoticeRule('reminder_minutes', circle: Circle::Side, night: NoticeNight::Held, mark: 1440),
+            'booking.reminder_hour' => new NoticeRule('reminder_minutes', circle: Circle::Side, mark: 60),
+            'booking.reminder_soon' => new NoticeRule('reminder_minutes', circle: Circle::Side, mark: 10),
+            'booking.doctor_new', 'booking.doctor_moved', 'booking.doctor_cancelled' => new NoticeRule('doctor_booking'),
+            'complaint.answered' => new NoticeRule('complaint_answer', night: NoticeNight::Held),
+            default => null,
+        };
+    }
+
+    /** What the quiet hours do to a text that leaves now. An ordinary text that nobody has thought of waits: that harms nobody. */
+    public static function night(MessageLog $row): NoticeNight
+    {
+        $pot = Pot::from($row->pot);
+        if ($pot !== Pot::Normal || self::goesInAnyCase($row->template_key)) {
+            return NoticeNight::Goes;
+        }
+
+        return self::of($row->template_key)->night ?? NoticeNight::Held;
+    }
+
     public static function goesInAnyCase(string $templateKey): bool
     {
         return str_starts_with($templateKey, 'security.') || in_array($templateKey, self::IN_ANY_CASE, true);
