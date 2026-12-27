@@ -16,6 +16,8 @@ import {
 } from 'vite-plus/test';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { AdminPage } from '@/kit/layouts/admin-page';
+import { useVideoSend } from '@/kit/media/video-send';
+import { WriteLine } from '@/kit/media/write-line';
 import { signedIn } from '@/kit/test/accounts';
 import {
     noAnswer,
@@ -332,3 +334,141 @@ describe('a page that says it itself and sends the next write at once', () => {
         expect(screen.queryByText(w('en', 'feedback.failed.left'))).toBeNull();
     });
 });
+
+// The buttons of a video (kit/media/video-send.ts) know more than the frame: they stand beside what was typed, keep the key of the
+// write, and look first the next time. So they say it, and the frame and the message are silent.
+describe('a page of the videos says it beside its button', () => {
+    const beside = {
+        server: w('en', 'videos_common.form.server_failed'),
+        line: w('en', 'videos_common.form.no_answer'),
+        left: w('en', 'videos_common.form.left_unsure'),
+    };
+    const frame = (inside: ReactNode) => (
+        <>
+            <AuthWorkArea surface="console" title="Test" activeKey="videos">
+                {inside}
+            </AuthWorkArea>
+            <KitToaster />
+        </>
+    );
+    const spoken = () => [
+        ...voices(),
+        ...Object.values(beside).flatMap((text) =>
+            screen
+                .queryAllByText(text)
+                .map((node) => [
+                    node.closest('[data-testid="kit-toast"]')
+                        ? 'message'
+                        : 'note',
+                    text,
+                ]),
+        ),
+    ];
+    /** Whoever comes later would be the second voice. */
+    const later = () => act(() => new Promise((done) => setTimeout(done, 30)));
+    const press = () =>
+        act(() => screen.getByRole('button', { name: 'Save it' }).click());
+
+    it.each(
+        cases.flatMap(([failure, byWho]) =>
+            (['the write', 'the page behind it'] as const).flatMap((who) => {
+                const play = byWho[who];
+
+                return play === null
+                    ? []
+                    : [[failure, who, play[0], play[1].message] as const];
+            }),
+        ),
+    )('%s, %s', async (failure, who, reply, message) => {
+        network.reply = reply;
+        renderKit(
+            frame(
+                <WriteLine>
+                    <SaveVideo />
+                </WriteLine>,
+            ),
+        );
+        press();
+        const isOfTheWrite = who === 'the write' && Number(failure) < 500;
+        const expected = [
+            isOfTheWrite
+                ? ['message', message]
+                : [
+                      'note',
+                      failure === 'a dead line' ? beside.line : beside.server,
+                  ],
+        ];
+        await waitFor(() => expect(spoken()).toEqual(expected));
+        await later();
+
+        expect(spoken()).toEqual(expected);
+    });
+
+    describe('another page is opened before the answer came', () => {
+        const slow = () => {
+            network.reply = (path, method) =>
+                method === 'post'
+                    ? new Promise(() => {})
+                    : pageAnswer()(path, method);
+        };
+
+        it('and this one stays', async () => {
+            slow();
+            renderKit(
+                frame(
+                    <WriteLine>
+                        <SaveVideo />
+                    </WriteLine>,
+                ),
+            );
+            press();
+            await later();
+            act(() => router.visit('/start'));
+            await waitFor(() =>
+                expect(spoken()).toEqual([['note', beside.line]]),
+            );
+            await later();
+
+            expect(spoken()).toEqual([['note', beside.line]]);
+        });
+
+        it('and it has taken the place of this one', async () => {
+            slow();
+            const { rerender } = renderKit(
+                frame(
+                    <WriteLine>
+                        <SaveVideo />
+                    </WriteLine>,
+                ),
+            );
+            press();
+            await later();
+            act(() => {
+                router.visit('/start');
+                rerender(frame(<p>Another page</p>));
+            });
+            await waitFor(() =>
+                expect(spoken()).toEqual([['message', beside.left]]),
+            );
+            await later();
+
+            expect(spoken()).toEqual([['message', beside.left]]);
+        });
+    });
+});
+
+function SaveVideo() {
+    const { send, errors } = useVideoSend();
+
+    return (
+        <>
+            <button
+                type="button"
+                onClick={() => send({ method: 'post', url: '/write' })}
+            >
+                Save it
+            </button>
+            <p>{errors.form}</p>
+        </>
+    );
+}
