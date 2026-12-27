@@ -46,8 +46,11 @@ use App\Core\Logging\HorizonJobsWithoutValues;
 use App\Core\Notify\ChannelRegistry;
 use App\Core\Notify\Channels\InAppChannel;
 use App\Core\Notify\Channels\LogChannel;
+use App\Core\Notify\Console\RunMessages;
 use App\Core\Notify\Notifier;
 use App\Core\Notify\NotifyChannel;
+use App\Core\Notify\Sms\NoSmsGateway;
+use App\Core\Notify\Sms\SmsGateway;
 use App\Core\Notify\Sms\SmsSender;
 use App\Core\Notify\Sms\UnavailableSmsSender;
 use App\Core\People\Contracts\SwitchedOffPeople;
@@ -210,6 +213,7 @@ final class CoreServiceProvider extends ServiceProvider
         // SMS (plan-WP-07 decision 8, K6): no gateway in this build; the log-only sender is bound by Foundation on a
         // developer PC with sample mode on, so everywhere else a code request answers 503 and nothing is stored.
         $this->app->singletonIf(SmsSender::class, UnavailableSmsSender::class);
+        $this->app->singletonIf(SmsGateway::class, NoSmsGateway::class);
 
         // Notify: in_app is the row itself; push, SMS and email go to the log (and Mail) until their providers' WPs
         // rebind ChannelRegistry. Notifier is scoped because it reads settings through the scoped SettingsService.
@@ -236,7 +240,7 @@ final class CoreServiceProvider extends ServiceProvider
 
         // Audit + Partitions commands
         if ($this->app->runningInConsole()) {
-            $this->commands([VerifyAuditSeals::class, PartitionsCommand::class]);
+            $this->commands([VerifyAuditSeals::class, PartitionsCommand::class, RunMessages::class]);
         }
 
         // SampleMode commands (artisan only, never HTTP: RT-07)

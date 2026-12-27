@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Notify\Models;
 
 use App\Core\Database\Casts\Bytea;
+use App\Core\Notify\MessageAbout;
 use Carbon\CarbonImmutable;
 use Database\Factories\Core\MessageLogFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -77,12 +78,45 @@ final class MessageLog extends Model
         $query->where('id', $id)->where('created_at', $createdAt);
     }
 
+    /**
+     * The message with this number at this company; another one may use the same number.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeOfService(Builder $query, string $service, string $number): void
+    {
+        $query->where('provider', $service)->where('provider_ref', $number);
+    }
+
+    /**
+     * Must arrive, has ended without it, and nobody was told yet (plan-WP-15 decision 7). Not what we did not want to send any
+     * more. Whatever was once unknown counts as unknown, also when the second try ended for another reason.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeNeedsFollowUp(Builder $query): void
+    {
+        $query->where('must_arrive', true)->whereNull('followed_up_at')
+            ->whereIn('status', ['skipped', 'failed', 'unknown'])
+            ->where(fn (Builder $why) => $why->where('status', 'failed')
+                // While a second try may still come, it has not ended.
+                ->orWhere(fn (Builder $silent) => $silent->where('status', 'unknown')->whereNull('due_at'))
+                ->orWhere(fn (Builder $kept) => $kept->where('status', 'skipped')
+                    ->where(fn (Builder $word) => $word->whereIn('reason', ['no_service', 'day_limit', 'person_limit', 'too_late'])->orWhereLike('reason', 'after_unknown_%'))));
+    }
+
+    public function about(): ?MessageAbout
+    {
+        return $this->about_type === null || $this->about_id === null ? null : new MessageAbout($this->about_type, $this->about_id);
+    }
+
     /** Eloquent's save() would update by id alone and visit every month; this names the row's own. */
     public function saveExactly(): void
     {
         $changes = $this->getDirty();
         if ($changes !== []) {
             self::query()->exactly($this->id, $this->createdAtText())->toBase()->update($changes);
+            $this->syncChanges();
             $this->syncOriginal();
         }
     }

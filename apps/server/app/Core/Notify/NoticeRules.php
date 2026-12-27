@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Notify;
 
+use App\Core\Notify\Models\MessageLog;
+
 /** What code decides about a message, by its text key; no setting reaches it (plan-WP-15 decisions 9 and 10). */
 final class NoticeRules
 {
@@ -23,5 +25,14 @@ final class NoticeRules
     public static function goesInAnyCase(string $templateKey): bool
     {
         return str_starts_with($templateKey, 'security.') || in_array($templateKey, self::IN_ANY_CASE, true);
+    }
+
+    /**
+     * A word to somebody who is erased, or about a child who is: every other account text names the person it is about, and an
+     * erasure takes that away (EndMessagesOf). When such a row ends, its text goes as well.
+     */
+    public static function isLastWord(MessageLog $row): bool
+    {
+        return $row->person_id === null && in_array($row->template_key, self::IN_ANY_CASE, true);
     }
 }
