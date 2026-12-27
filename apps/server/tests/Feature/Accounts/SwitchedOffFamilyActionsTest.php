@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Notify\Models\MessageLog;
 use App\Models\User;
 use App\Modules\Accounts\Actions\Caregivers\EndCaregiverLink;
 use App\Modules\Accounts\Actions\Family\LeaveFamily;
@@ -198,7 +199,9 @@ it('sends no text to a switched-off number, lets the notice wait in the app, and
 
     expect($props[1])->toBe($props[0])
         ->and(AccessFixtures::texts((string) $known->phone_enc, 'accounts.invitation_received'))->toHaveCount(1)
-        ->and(AccessFixtures::texts((string) $off->phone_enc, 'accounts.invitation_received'))->toBe([])
+        // Its row is the count of the notices; it was not handed over.
+        ->and(MessageLog::query()->where('user_id', $off->id)->where('template_key', 'accounts.invitation_received')->pluck('reason', 'status')->all())->toBe(['skipped' => 'switched_off'])
+        ->and(AccountInvitation::query()->whereNotNull('sms_sent_at')->count())->toBe(1)
         ->and(AccessFixtures::notices($off, 'accounts.invitation_received'))->toBe(1)
         ->and(AccountInvitation::query()->where('status', 'pending')->count())->toBe(2);
 });
