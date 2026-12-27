@@ -85,7 +85,18 @@ async function expectSignInAtItsTop(withFocus: boolean) {
     }
 }
 
-const item = vaultPageStates['patient/vault/item'].full.props;
+/** Opens without a server. */
+const PICTURE =
+    'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const { props: fullItem } = vaultPageStates['patient/vault/item'].full;
+/**
+ * With pictures that open. One that does not makes the page ask for fresh links by itself (parts/viewer.tsx, didNotOpen), and when the
+ * login has ended by then, the sign-in page comes before anybody has pressed.
+ */
+const item = {
+    ...fullItem,
+    pages: fullItem.pages.map((page) => ({ ...page, url: PICTURE })),
+};
 const share = vaultPageStates['patient/vault/share-new'].full.props;
 const shares = vaultPageStates['patient/vault/shares'].full.props;
 const openItem = () =>
@@ -194,6 +205,16 @@ const presses: [string, () => Promise<unknown>, boolean?][] = [
                 // One minute before their end the links are not used: these are old at once.
                 { ...item, linkMinutes: 1 },
             );
+            // Shown: the page has nothing more to ask for by itself.
+            await expect
+                .poll(() => {
+                    const picture = document.querySelector(
+                        `img[src="${PICTURE}"]`,
+                    ) as HTMLImageElement | null;
+
+                    return picture?.complete === true && picture.naturalWidth;
+                })
+                .toBeGreaterThan(0);
             loginEnds();
             await userEvent.click(button('vault_pages.viewer.next'));
         },
