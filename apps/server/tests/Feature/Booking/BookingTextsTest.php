@@ -77,7 +77,7 @@ it('writes one SMS for a confirmed booking, to the own login of the patient, wit
 
 it('texts who booked when the patient has no login, and a manager when that one is not on the side any more', function (): void {
     $child = BookingFixtures::child($this->person);
-    $caregiver = BookingFixtures::caregiver($child, ['bookings', 'payments', 'consult_on_behalf']);
+    $caregiver = BookingFixtures::caregiver($child, ['bookings', 'payments', 'consult_on_behalf'], invitedBy: $this->user);
     app()->forgetScopedInstances();
     $first = BookingFixtures::slot($this->doctorId, '2027-01-17 10:00');
     $second = BookingFixtures::slot($this->doctorId, '2027-01-17 11:00');

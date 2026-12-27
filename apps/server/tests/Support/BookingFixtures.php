@@ -88,10 +88,10 @@ final class BookingFixtures
      *
      * @param  list<string>  $scopes
      */
-    public static function caregiver(Person $person, array $scopes, ?int $text = 2): User
+    public static function caregiver(Person $person, array $scopes, ?int $text = 2, ?User $invitedBy = null): User
     {
         [$user] = PeopleFixtures::patient('Karim Uddin', '1985-01-01');
-        $link = CaregiverLink::factory()->active()->create(['person_id' => $person->id, 'caregiver_user_id' => $user->id, 'invited_by' => $person->user_id]);
+        $link = CaregiverLink::factory()->active()->create(['person_id' => $person->id, 'caregiver_user_id' => $user->id, 'invited_by' => $invitedBy->id ?? $person->user_id]);
         foreach ($scopes as $scope) {
             AccessGrant::factory()->create([
                 'person_id' => $person->id, 'grantee_type' => 'user', 'grantee_id' => $user->id, 'scope' => $scope, 'source' => 'caregiver_link',

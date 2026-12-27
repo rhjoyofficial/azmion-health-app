@@ -38,7 +38,7 @@ it('keeps the first version of an old text as retired, publishes one with the sa
 
 it('leaves a text alone that somebody has changed since', function (): void {
     DB::table('notification_templates')->where('key', 'staff.invite')->where('channel', 'sms')->where('locale', 'en')->where('status', 'published')->update(['status' => 'retired']);
-    DB::table('notification_templates')->insert(['key' => 'staff.invite', 'channel' => 'sms', 'locale' => 'en', 'version' => 3, 'status' => 'published', 'body' => 'Welcome to Dorodi.', 'edited_by' => '01a26990-0000-7000-8000-0000000000aa']);
+    DB::table('notification_templates')->insert(['key' => 'staff.invite', 'channel' => 'sms', 'locale' => 'en', 'version' => 3, 'status' => 'published', 'body' => 'Welcome to Dorodi.', 'edited_by' => MessageFixtures::login()->id]);
     $this->seed(NotificationTemplateSeeder::class);
 
     expect(DB::table('notification_templates')->where('key', 'staff.invite')->where('channel', 'sms')->where('locale', 'en')->where('status', 'published')->value('body'))->toBe('Welcome to Dorodi.');
