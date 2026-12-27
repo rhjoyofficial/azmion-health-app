@@ -409,7 +409,7 @@ describe('somebody who types', () => {
         );
         await advanceAsync(0);
         expect(dialog).toHaveTextContent('or with another account');
-        expect(screen.getByRole('textbox')).toHaveValue('F');
+        expect(screen.getByLabelText('Story')).toHaveValue('F');
     });
 
     it('"Stay signed in" says whose page it is too, and keeps the words when that is somebody else', async () => {
@@ -431,7 +431,9 @@ describe('somebody who types', () => {
         expect(
             screen.getByRole('dialog', { name: 'You were signed out' }),
         ).toHaveTextContent('stays here');
-        expect(screen.getByRole('textbox')).toHaveValue('Fever since Friday');
+        expect(screen.getByLabelText('Story')).toHaveValue(
+            'Fever since Friday',
+        );
         expect(post).toHaveBeenCalledTimes(1);
         // Any other failure is said by the frame, as before.
         expect(

@@ -1236,7 +1236,7 @@ describe('journeys (real keys in Chromium)', () => {
         await expect.poll(() => screen.queryByRole('dialog')).toBeNull();
         expect(post).toHaveBeenCalledWith(
             '/session/keepalive',
-            {},
+            { user: 'u1' },
             expect.anything(),
         );
     });
