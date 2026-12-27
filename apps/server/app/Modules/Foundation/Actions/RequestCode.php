@@ -24,7 +24,9 @@ use App\Modules\Foundation\Support\CodeRequested;
  * 2. the purpose must be one a request may ask for here (422 `purpose_not_allowed`; the server-only ones never);
  * 3. an SMS sender must be bound (503 `sms_unavailable`, from the binding alone);
  * 4. the per-phone limit `rate_limits.otp_send.per_phone`, counted on EVERY request (429 `too_many_attempts`), so the
- *    limit cannot tell an existing number from a missing one; the IP and device parts are the route's `throttle`.
+ *    limit cannot tell an existing number from a missing one; the IP and device parts are the route's `throttle`;
+ * 5. the codes of 24 hours to one number, all purposes together: `rate_limits.otp_number_day.per_phone` (plan-WP-15
+ *    decision 6), the same answer.
  */
 final class RequestCode
 {
@@ -57,7 +59,8 @@ final class RequestCode
         }
 
         $phoneHash = BlindIndex::of(BlindIndex::PHONE, $e164);
-        $wait = RateLimits::hitPhone('otp_send', 'per_phone', $phoneHash);
+        // The day counts codes, so a request the short limit refuses does not use it up.
+        $wait = RateLimits::hitPhone('otp_send', 'per_phone', $phoneHash) ?? RateLimits::hitPhone('otp_number_day', 'per_phone', $phoneHash);
         if ($wait !== null) {
             throw CodeProblem::tooManyAttempts($wait);
         }

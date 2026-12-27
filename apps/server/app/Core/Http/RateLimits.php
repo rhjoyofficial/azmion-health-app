@@ -105,7 +105,7 @@ final class RateLimits
     }
 
     /**
-     * The phone part of a limiter (`otp_send.per_phone`, `hw_lookup.per_phone`), counted by the Action that knows the
+     * The phone part of a limiter (`otp_send.per_phone`, `otp_number_day.per_phone`, `hw_lookup.per_phone`), counted by the Action that knows the
      * phone, on every request: null when the request may go on (and it was counted), else the seconds to wait.
      */
     public static function hitPhone(string $limiter, string $part, string $phoneHash): ?int
@@ -114,12 +114,8 @@ final class RateLimits
         [$count, $minutes] = self::countAndMinutes($value[$part] ?? null);
         $key = "{$limiter}:{$part}:".bin2hex($phoneHash);
 
-        if (RateLimiter::tooManyAttempts($key, $count)) {
-            return max(1, RateLimiter::availableIn($key));
-        }
-        RateLimiter::hit($key, $minutes * 60);
-
-        return null;
+        // Count first, then compare: of two requests of the same moment only one can be the last that is allowed.
+        return RateLimiter::hit($key, $minutes * 60) > $count ? max(1, RateLimiter::availableIn($key)) : null;
     }
 
     /** @param  array<array-key, mixed>  $headers  Laravel's Retry-After and X-RateLimit-* headers (text or whole numbers) */
