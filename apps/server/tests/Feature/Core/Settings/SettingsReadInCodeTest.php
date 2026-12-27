@@ -57,7 +57,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // read the upload, the film cutter and the pages of the videos.
 // All joined, counted from the list: 155.
 // WP-15a: 156. rate_limits.otp_number_day is new and is read by its name at run time like the other limits (Core/Http/RateLimits).
-const SETTINGS_NOT_READ_YET_MAX = 156;
+// The quiet hours are read by Core/Notify/QuietHours: 155.
+const SETTINGS_NOT_READ_YET_MAX = 155;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -81,7 +82,7 @@ const SETTINGS_NOT_READ_YET = [
     'low_data.video_off_by_default', 'loyalty.enabled',
     'loyalty.stack_with_perk', 'loyalty.window_days', 'money.two_person_threshold_taka',
     'noshow.doctor_flag_after_count',
-    'notifications.lock_screen_detail', 'notifications.quiet_hours',
+    'notifications.lock_screen_detail',
     'pass.decision_minutes', 'payments.discount_borne_by',
     'payments.gateway_fee_on_refund', 'payments.money_model',
     'payments.sslcommerz_ipn_ips', 'payouts.bank_change_cooloff_hours', 'payouts.earnings_hold_days',
