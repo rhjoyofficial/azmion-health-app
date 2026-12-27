@@ -11,10 +11,10 @@ import { kitCommands } from './browser-setup';
 
 /**
  * Ceiling over the baseline (bytes over the wire, HTML not counted): 612,032 measured 13 Dec 2026
- * (JS 328,256 in 65 files, CSS 20,136, six Hind Siliguri files 263,640), plus about 10 %. A later
+ * (JS 328,256 in 65 files, CSS 20,136, six Hind Siliguri files 263,640), 585,594 on 27 Dec 2026. A later
  * WP that crosses it says why in its plan, or trims.
  */
-const TRANSFER_BUDGET = 680_000;
+const TRANSFER_BUDGET = 590_000;
 
 it('weighs the first Bangla patient-web page view', async () => {
     await page.viewport(360, 780);

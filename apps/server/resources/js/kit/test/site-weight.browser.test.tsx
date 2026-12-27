@@ -19,18 +19,19 @@ import { siteProps } from './site-props';
 
 /**
  * The script a page of the website starts, packed, without its words (NFR-03): a phone reads and runs it before
- * anything shows. The start before the split was 247,564 (home) and 255,313 (doctors) in 36 files.
+ * anything shows. The start before the split was 247,564 (home) and 255,313 (doctors) in 36 files; on 27 Dec 2026, without
+ * the lists of the other areas (work-areas.ts), 175,212 and 204,919. A page that goes over names what a visitor needs it for.
  */
-const START_CEILING = 220_000;
+const START_CEILING = 206_000;
 /** The first page of most visitors has no form and stays lighter. */
-const HOME_START_CEILING = 182_000;
+const HOME_START_CEILING = 176_000;
 const START_FILES = 14;
 
 /**
- * About 15 % over the heaviest of the three, the list of the videos: 508,513 and 246,021 on 24 Dec 2026. Low data goes
- * without the fonts. The 680,000 of WP-06 were set on a build with the React of a developer.
+ * Just over the heaviest of the three, the list of the videos: 492,245 and 229,753 on 27 Dec 2026. Low data goes without
+ * the fonts.
  */
-const CEILING = { normal: 585_000, lowData: 283_000 };
+const CEILING = { normal: 495_000, lowData: 232_000 };
 
 const PAGES: Record<string, () => ReactElement> = {
     'website/home': () => <Home {...siteContentProps('bn').home} />,
