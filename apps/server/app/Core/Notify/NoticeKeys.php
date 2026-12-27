@@ -29,12 +29,22 @@ final class NoticeKeys
         $key = self::sealed($once);
         $now = $this->clock->now();
         $format = 'Y-m-d H:i:s.uP';
-        $isNew = DB::affectingStatement(
-            'INSERT INTO notice_keys (key, created_at, keep_until) VALUES (?, ?, ?) ON CONFLICT (key) DO NOTHING',
-            [$key, $now->format($format), $now->addDays(self::KEEP_DAYS)->format($format)],
-        ) === 1;
+        do {
+            $isNew = DB::affectingStatement(
+                'INSERT INTO notice_keys (key, created_at, keep_until) VALUES (?, ?, ?) ON CONFLICT (key) DO NOTHING',
+                [$key, $now->format($format), $now->addDays(self::KEEP_DAYS)->format($format)],
+            ) === 1;
+            // Told before. The key is held to the end of this change, so a worker that is just ending the old message waits and
+            // then asks once more whether it is true again (hold()). Freed between the two statements: it is told now.
+        } while (! $isNew && DB::select('SELECT 1 FROM notice_keys WHERE key = ? FOR KEY SHARE', [$key]) === []);
 
         return $isNew ? $key : null;
+    }
+
+    /** Waits for every change that has just been told "told before"; who ends a message as not true any more asks again after it. */
+    public function hold(string $key): void
+    {
+        DB::select('SELECT 1 FROM notice_keys WHERE key = ? FOR UPDATE', [$key]);
     }
 
     /**

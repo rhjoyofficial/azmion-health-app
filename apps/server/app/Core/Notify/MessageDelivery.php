@@ -74,6 +74,11 @@ final class MessageDelivery
             }
 
             $gone = $this->reasonNotToSend($row);
+            if ($gone === 'not_true_any_more' && $row->once_key !== null) {
+                // Somebody may be making it true again just now, and heard "told before".
+                $this->keys->hold($row->once_key);
+                $gone = $this->reasonNotToSend($row);
+            }
             if ($gone !== null) {
                 return $this->end($row, $gone);
             }
