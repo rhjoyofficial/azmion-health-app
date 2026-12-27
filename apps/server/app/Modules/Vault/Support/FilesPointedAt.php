@@ -25,7 +25,10 @@ final class FilesPointedAt
         'doctors' => ['pending_photo_file_id', 'photo_file_id'],
         'export_jobs' => ['file_id'],
         'health_video_renditions' => ['file_id'],
-        'health_videos' => ['cover_file_id', 'source_file_id'],
+        'health_video_reviews' => ['source_file_id'],
+        'health_video_statements' => ['source_file_id'],
+        'health_video_upload_pieces' => ['file_id'],
+        'health_videos' => ['caption_file_id', 'cover_file_id', 'source_file_id'],
         'invoices' => ['pdf_file_id'],
         'medicine_import_batches' => ['file_id'],
         'phone_change_evidence' => ['file_id'],
@@ -83,8 +86,13 @@ final class FilesPointedAt
         $parts = $values = [];
         foreach (self::ONE as $table => $columns) {
             foreach ($columns as $column) {
-                $parts[] = "SELECT {$column} AS id FROM {$table} WHERE {$column} = ANY (?::uuid[]) AND id <> ALL (?::uuid[])";
-                array_push($values, $wanted, self::uuids($except[$table] ?? []));
+                $parts[] = "SELECT {$column} AS id FROM {$table} WHERE {$column} = ANY (?::uuid[])";
+                $values[] = $wanted;
+                // Asked only when there are such rows: a piece of a film has no id of its own.
+                if (($except[$table] ?? []) !== []) {
+                    $parts[count($parts) - 1] .= ' AND id <> ALL (?::uuid[])';
+                    $values[] = self::uuids($except[$table]);
+                }
             }
         }
         foreach (self::MANY as $table => $columns) {
