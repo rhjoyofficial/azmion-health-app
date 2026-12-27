@@ -434,8 +434,8 @@ function perksRaceTokenRefundSql(array $ids, int $tokenTaka): string
 {
     return "INSERT INTO refunds (checkout_id, payment_id, amount_taka, cash_taka, wallet_taka, fraction_bp,
         coupon_released_taka, token_released_taka, doctor_clawback_taka, platform_part_taka, destination, reason_code,
-        rule_snapshot, status) VALUES ('{$ids['checkout']}', '{$ids['payment']}', 100, 100, 0, 2000, 0, {$tokenTaka}, 0, 0,
-        'original_method', 'admin', '{}', 'requested');";
+        rule_snapshot, status, from_payment_taka, base_taka, to_send_taka, second_person_needed) VALUES ('{$ids['checkout']}', '{$ids['payment']}', 100, 100, 0, 2000, 0, {$tokenTaka}, 0, 0,
+        'original_method', 'admin', '{}', 'requested', 100, 100, 0, false);";
 }
 
 /** The re-issue of a refund (row 6t): its 'refund' entry (T1000 Dr / T2000 Cr) and the lot, in one statement. */

@@ -6,14 +6,15 @@ use App\Core\Ledger\AccountType;
 use App\Core\Ledger\Book;
 use App\Core\Ledger\ChartOfAccounts;
 
-it('holds exactly the 23 codes of spec/02 section 9', function (): void {
+it('holds exactly the 23 codes of spec/02 section 9 and the four of plan-WP-13', function (): void {
     expect(ChartOfAccounts::codes())->toBe([
         '1000-bank', '1100-gateway-clearing', '1200-patient-dues-receivable',
         '2100-doctor-payable-pending', '2110-doctor-payable-available', '2120-doctor-payable-in-payout',
-        '2200-patient-wallet', '2300-partner-payable', '2400-token-liability',
+        '2200-patient-wallet', '2210-refunds-owed', '2220-patient-wallet-held', '2300-partner-payable', '2400-token-liability',
         '4100-platform-fee-revenue', '4110-consult-revenue', '4120-no-show-fee-revenue', '4130-token-breakage',
         '4140-service-commission', '5100-perk-discount-expense', '5105-coupon-promo-expense',
         '5110-gateway-fee-expense', '5120-fee-difference-expense', '5130-token-reward-expense',
+        '5140-duty-hours', '5150-goodwill',
         'T1000-tokens-issued', 'T2000-user-tokens', 'T3000-tokens-redeemed', 'T3100-tokens-expired',
     ]);
 });
@@ -47,6 +48,7 @@ it('marks the sub-ledgers of spec/02 with their owner type', function (): void {
         '2110-doctor-payable-available' => 'doctor',
         '2120-doctor-payable-in-payout' => 'doctor',
         '2200-patient-wallet' => 'user',
+        '2220-patient-wallet-held' => 'user',
         '2300-partner-payable' => 'partner',
         'T2000-user-tokens' => 'user',
     ]);
