@@ -122,6 +122,50 @@ it('keepalive counts as activity and answers 204 to a JSON call', function (): v
     $this->get('/app')->assertOk();
 });
 
+it('counts a keepalive only for the person the page belongs to, and ends nobody (one browser, two tabs)', function (?string $who, bool $isInertia, bool $counts): void {
+    $user = FlowsFixtures::patient();
+    $named = ['same' => $user->id, 'other' => FlowsFixtures::patient()->id][$who] ?? null;
+    FlowsFixtures::webSignIn($user, 'app')->assertRedirect('/app');
+    $before = session(SignInFlow::SESSION_LAST_ACTIVITY);
+    $this->clock->advance('PT5M');
+
+    $body = $named === null ? [] : ['user' => $named];
+    $answer = $isInertia
+        ? $this->post('/session/keepalive', $body, ['X-Inertia' => 'true'])
+        : $this->postJson('/session/keepalive', $body);
+
+    expect($before)->toBeInt()
+        ->and(session(SignInFlow::SESSION_LAST_ACTIVITY))->toBe($counts ? $before + 300 : $before);
+    if ($counts) {
+        $answer->assertStatus($isInertia ? 303 : 204);
+    } else {
+        $answer->assertStatus(409)->assertJsonPath('code', 'other_account');
+    }
+
+    // Whoever is signed in stays so.
+    expect(auth()->id())->toBe($user->id)
+        ->and(DeviceSession::query()->where('user_id', $user->id)->value('ended_at'))->toBeNull();
+    $this->get('/app')->assertOk();
+})->with([
+    'the same person' => ['same', false, true],
+    'the same person, by the button' => ['same', true, true],
+    'another person' => ['other', false, false],
+    'another person, by the button' => ['other', true, false],
+    'nobody named' => [null, false, true],
+    'nobody named, by the button' => [null, true, true],
+]);
+
+it('takes the name of a person for the keepalive only: any other request counts as before', function (): void {
+    $user = FlowsFixtures::patient();
+    FlowsFixtures::webSignIn($user, 'app')->assertRedirect('/app');
+    $before = session(SignInFlow::SESSION_LAST_ACTIVITY);
+    $this->clock->advance('PT5M');
+
+    $this->get('/app?user='.FlowsFixtures::patient()->id)->assertOk();
+
+    expect(session(SignInFlow::SESSION_LAST_ACTIVITY))->toBe($before + 300);
+});
+
 it('tells a page how long the session has left, and that question is no activity (plan-WP-23 decision 1)', function (): void {
     $user = FlowsFixtures::patient();
     FlowsFixtures::webSignIn($user, 'app')->assertRedirect('/app');

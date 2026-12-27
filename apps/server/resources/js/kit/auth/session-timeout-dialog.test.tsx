@@ -286,6 +286,8 @@ describe('the end of a session', () => {
 
 // Typing is work, although the server hears nothing of it (verify-WP-12, "Open before real patients").
 describe('somebody who types', () => {
+    // oxlint-disable-next-line typescript/unbound-method
+    const forget = vi.mocked(router.clearHistory);
     const ask = vi.fn<typeof fetch>();
     const over = vi.fn();
     const advanceAsync = (ms: number) =>
@@ -373,6 +375,68 @@ describe('somebody who types', () => {
         expect(over).not.toHaveBeenCalled();
         await advanceAsync(7 * 60_000);
         expect(screen.getByRole('dialog')).toHaveTextContent('Your session');
+    });
+
+    it('says whose page it is, and ends here when somebody else is signed in in this browser', async () => {
+        ask.mockImplementation(() =>
+            Promise.resolve(
+                Response.json({ code: 'other_account' }, { status: 409 }),
+            ),
+        );
+        page();
+
+        await advanceAsync(2 * 60_000);
+        type('F');
+        await advanceAsync(0);
+        expect(ask.mock.calls[0]?.[1]?.body).toBe(
+            JSON.stringify({ user: 'u1' }),
+        );
+
+        const dialog = screen.getByRole('dialog', {
+            name: 'You were signed out',
+        });
+        expect(dialog).toHaveTextContent('stays here');
+        expect(over).toHaveBeenCalledTimes(1);
+        // The pages of the first person are nothing for the second one, who stays signed in.
+        expect(forget).toHaveBeenCalled();
+        expect(post).not.toHaveBeenCalled();
+
+        ask.mockImplementation(() =>
+            Promise.resolve(Response.json({ secondsLeft: 0 })),
+        );
+        fireEvent.click(
+            screen.getByRole('button', { name: 'I have signed in' }),
+        );
+        await advanceAsync(0);
+        expect(dialog).toHaveTextContent('or with another account');
+        expect(screen.getByRole('textbox')).toHaveValue('F');
+    });
+
+    it('"Stay signed in" says whose page it is too, and keeps the words when that is somebody else', async () => {
+        page();
+        type('Fever since Friday');
+        await advanceAsync(28 * 60_000);
+        fireEvent.click(screen.getByRole('button', { name: 'Stay signed in' }));
+
+        const [url, data, options] = post.mock.calls[0]!;
+        expect(url).toBe('/session/keepalive');
+        expect(data).toEqual({ user: 'u1' });
+
+        // `false`: the page says it itself, no message beside it.
+        let said: unknown;
+        act(() => {
+            said = options?.onHttpException?.({ status: 409 } as never);
+        });
+        expect(said).toBe(false);
+        expect(
+            screen.getByRole('dialog', { name: 'You were signed out' }),
+        ).toHaveTextContent('stays here');
+        expect(screen.getByRole('textbox')).toHaveValue('Fever since Friday');
+        expect(post).toHaveBeenCalledTimes(1);
+        // Any other failure is said by the frame, as before.
+        expect(
+            options?.onHttpException?.({ status: 500 } as never),
+        ).toBeUndefined();
     });
 
     it('hears at once when the session is over already', async () => {
@@ -486,9 +550,6 @@ describe('somebody who types', () => {
             await expectNoAxeViolations(document.body);
         },
     );
-
-    // oxlint-disable-next-line typescript/unbound-method
-    const forget = vi.mocked(router.clearHistory);
 
     it.each([
         [
