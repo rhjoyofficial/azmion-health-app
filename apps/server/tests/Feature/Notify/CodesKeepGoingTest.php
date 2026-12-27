@@ -427,6 +427,7 @@ describe('a device that was signed in with this login before', function (): void
         $other = User::factory()->withPhone('+8801811000004')->create()->refresh();
         $web = app(TrustDevice::class)->handle(DeviceSession::factory()->create(['user_id' => $other->id, 'app' => 'web', 'platform' => 'web']));
         $headers = ['X-Inertia' => 'true'];
+        codesAsk('+8801811000004');
         $this->withHeaders($headers)->post('/app/sign-in/code', ['phone' => '+8801811000004'])->assertSessionHas('auth_problem');
         $this->withCookie('dorodi_device_patient', $web)->withHeaders($headers)->post('/app/sign-in/code', ['phone' => '+8801811000004'])->assertRedirect('/app/sign-in');
         $this->withCookie('dorodi_device_patient', $web)->withHeaders($headers)->post('/app/pin/forgot/code', ['phone' => '+8801811000004'])->assertSessionHas('auth_problem');

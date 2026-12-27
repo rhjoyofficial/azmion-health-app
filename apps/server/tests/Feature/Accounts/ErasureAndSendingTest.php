@@ -126,8 +126,8 @@ it('leaves no id and no number in the two tables that remember what was told', f
     $keys = [...DB::table('notice_keys')->pluck('key'), ...MessageLog::query()->whereNotNull('once_key')->pluck('once_key')];
     expect($keys)->toHaveCount(2);
     foreach ($keys as $key) {
-        expect($key)->not->toMatch('/[0-9a-f]{8}-[0-9a-f]{4}-/i')->not->toMatch('/\+?880?1\d/')->not->toContain($booking)->not->toContain('2027')
-            ->and($key)->toStartWith('booking.confirmed:');
+        // The name of the text and a keyed hash, nothing else.
+        expect($key)->toMatch('/\Abooking\.confirmed:[0-9a-f]{64}\z/');
     }
 });
 

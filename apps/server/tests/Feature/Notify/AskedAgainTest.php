@@ -227,8 +227,8 @@ it('sends nothing that names no thing to ask about, unless it tells what has hap
 ]);
 
 it('knows the texts that may name no thing, one by one', function (): void {
-    $keys = DB::table('notification_templates')->where('channel', 'sms')->distinct()->orderBy('key')->pluck('key')
-        ->filter(fn (string $key): bool => NoticeRules::tellsWhatHappened($key))->values()->all();
+    $keys = DB::table('notification_templates')->where('channel', 'sms')->distinct()->pluck('key')
+        ->filter(fn (string $key): bool => NoticeRules::tellsWhatHappened($key))->sort()->values()->all();
 
     expect($keys)->toBe([
         'accounts.account_deleted', 'accounts.deletion_accept_undone', 'accounts.deletion_in_progress', 'accounts.deletion_kept', 'accounts.dependant_deletion_requested',
