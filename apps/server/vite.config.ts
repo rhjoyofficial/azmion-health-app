@@ -49,22 +49,15 @@ const siteIcons = JSON.parse(
     readFileSync('resources/js/site/site-icons.json', 'utf8'),
 ) as string[];
 const chunkGroups = [
-    // React, Inertia and the root of every page.
+    // React, Inertia, the root of every page, and the icons of the website, which every page wants a handful of.
     {
         name: 'start',
-        test: ours('kit/theme/kit-root'),
+        test: new RegExp(
+            `${ours('kit/theme/kit-root').source}|[\\\\/]lucide-react[\\\\/]dist[\\\\/]esm[\\\\/]icons[\\\\/](?:${siteIcons.join('|')})\\.js$`,
+        ),
         priority: 50,
     },
-    // The icons: 0.2 kB each, and every page wants another handful. Those of the website stand in a file of their own: with
-    // every work package the others grow.
-    {
-        name: 'site-icons',
-        test: new RegExp(
-            `[\\\\/]lucide-react[\\\\/]dist[\\\\/]esm[\\\\/]icons[\\\\/](?:${siteIcons.join('|')})\\.js$`,
-        ),
-        minShareCount: 2,
-        priority: 45,
-    },
+    // The other icons: 0.2 kB each, and with every work package they grow.
     {
         name: 'icons',
         test: /[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/]/,
