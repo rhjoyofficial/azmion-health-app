@@ -423,11 +423,13 @@ describe('a device that was signed in with this login before', function (): void
         $this->postJson('/api/v1/auth/otp/request', $body)->assertStatus(429);
         $this->postJson('/api/v1/auth/otp/request', $body + ['trust_token' => $token])->assertStatus(202);
 
-        $web = app(TrustDevice::class)->handle(DeviceSession::factory()->create(['user_id' => $user->id, 'app' => 'web', 'platform' => 'web']));
+        // Another login: the app and the website share the count of one.
+        $other = User::factory()->withPhone('+8801811000004')->create()->refresh();
+        $web = app(TrustDevice::class)->handle(DeviceSession::factory()->create(['user_id' => $other->id, 'app' => 'web', 'platform' => 'web']));
         $headers = ['X-Inertia' => 'true'];
-        $this->withHeaders($headers)->post('/app/sign-in/code', ['phone' => '+8801811000001'])->assertSessionHas('auth_problem');
-        $this->withCookie('dorodi_device_patient', $web)->withHeaders($headers)->post('/app/sign-in/code', ['phone' => '+8801811000001'])->assertRedirect('/app/sign-in');
-        $this->withCookie('dorodi_device_patient', $web)->withHeaders($headers)->post('/app/pin/forgot/code', ['phone' => '+8801811000001'])->assertSessionHas('auth_problem');
+        $this->withHeaders($headers)->post('/app/sign-in/code', ['phone' => '+8801811000004'])->assertSessionHas('auth_problem');
+        $this->withCookie('dorodi_device_patient', $web)->withHeaders($headers)->post('/app/sign-in/code', ['phone' => '+8801811000004'])->assertRedirect('/app/sign-in');
+        $this->withCookie('dorodi_device_patient', $web)->withHeaders($headers)->post('/app/pin/forgot/code', ['phone' => '+8801811000004'])->assertSessionHas('auth_problem');
     });
 });
 
