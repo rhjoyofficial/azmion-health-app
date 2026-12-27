@@ -197,7 +197,7 @@ it('the icons of the website travel in a file of their own (site/site-icons.json
                 continue;
             }
             for (const [, names] of readFileSync(path, 'utf8').matchAll(
-                /import \{([^}]*)\} from 'lucide-react'/g,
+                /import \{([^}]*)\} from ['"]lucide-react['"]/g,
             )) {
                 names!
                     .split(',')
