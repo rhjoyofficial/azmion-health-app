@@ -3,21 +3,33 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Broadcast;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Tests\Architecture\Support\SourceScan;
 
 // Verifier round 2, seen outside the plan (plan-WP-07 B-X2): the starter kit's private channel `App.Models.User.{id}`
-// is gone. Nothing in WP-07 broadcasts or listens, and a channel nobody uses is one more thing a signed-in session
-// can ask the server to authorise. The module that first needs live updates adds its channel with its own rule.
+// is gone. A channel nobody uses is one more thing a signed-in session can ask the server to authorise. A module that needs live
+// updates adds its channel (spec/05, the one list of channels) with its own rule, and its event to BROADCAST_EVENTS.
 
-it('registers no broadcast channel', function (): void {
-    expect(Broadcast::driver()->getChannels()->keys()->all())->toBe([]);
+/** Each event that goes out live. */
+const BROADCAST_EVENTS = ['app/Core/Notify/Events/NotificationCreated.php'];
+
+it('registers the channel of the notice centre and no other', function (): void {
+    expect(Broadcast::driver()->getChannels()->keys()->all())->toBe(['users.{id}']);
 });
 
-it('nothing on the server broadcasts: no event or notice implements a broadcast contract, nothing calls broadcast()', function (): void {
+it('opens a live line only for a login that is signed in on a live device', function (): void {
+    $route = collect(Route::getRoutes()->getRoutes())->firstOrFail(fn ($route): bool => $route->uri() === 'broadcasting/auth');
+
+    expect($route->gatherMiddleware())->toBe(['web', 'auth', 'device-session', 'throttle:api']);
+    $this->post('/broadcasting/auth', ['channel_name' => 'private-users.x', 'socket_id' => '1.1'], ['Accept' => 'application/json'])->assertUnauthorized();
+});
+
+it('nothing else on the server broadcasts: no event or notice implements a broadcast contract, nothing calls broadcast()', function (): void {
     $files = SourceScan::serverFiles(['app', 'routes', 'database']);
     $hits = [...SourceScan::globalCalls($files, ['broadcast']), ...SourceScan::staticCalls($files, ['Broadcast'], ['channel', 'private', 'presence', 'on', 'event'])];
     foreach ($files as $path) {
-        if (preg_match('/ShouldBroadcast|broadcastOn|toBroadcast|InteractsWithSockets/', (string) file_get_contents($path)) === 1) {
+        if (preg_match('/ShouldBroadcast|broadcastOn|toBroadcast|InteractsWithSockets/', (string) file_get_contents($path)) === 1 && ! Str::endsWith(str_replace('\\', '/', $path), BROADCAST_EVENTS)) {
             $hits[] = $path;
         }
     }
