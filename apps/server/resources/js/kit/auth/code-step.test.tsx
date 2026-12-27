@@ -272,6 +272,16 @@ describe('SignInScreen: code step', () => {
         );
     });
 
+    it('says that many people ask for codes only when the server says so', () => {
+        const words = /Many people are asking for codes just now/;
+        const { unmount } = renderKit(<SignInScreen {...codeProps()} />);
+        expect(screen.queryByText(words)).not.toBeInTheDocument();
+        unmount();
+
+        renderKit(<SignInScreen {...codeProps()} manyAskForCodes />);
+        expect(screen.getByText(words)).toHaveTextContent('In danger call 999.');
+    });
+
     it('posts the 6 digits to actions.verifyCode when the boxes are full', async () => {
         const user = userEvent.setup();
         renderKit(<SignInScreen {...codeProps()} />);
