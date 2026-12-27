@@ -23,7 +23,7 @@ final class MyBookingFixtures
     public static function paid(User $user, string $personId, string $slotId): Booking
     {
         $booking = BookingFixtures::held($user, $personId, $slotId);
-        app(ConfirmBooking::class)->handle($booking->id, PaidBy::practice(), $user);
+        app(ConfirmBooking::class)->handle($booking->id, PaidBy::free(), $user);
         app()->forgetScopedInstances();
 
         return $booking->refresh();

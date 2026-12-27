@@ -141,9 +141,9 @@ it('shows the tick and the payment to the person, and neither to a caregiver wit
     expect(BookingPagesContract::typeMismatches('ConsentStep', $consent))->toBe([])
         ->and($consent['state'])->toBe('due')
         ->and($consent['giveUrl'])->toEndWith("/bookings/{$this->booking->id}/consent")
-        ->and($pay)->toBe(['kind' => 'practice', 'url' => "/app/people/{$this->person->id}/bookings/{$this->booking->id}/pay"])
+        ->and($pay)->toBe(['kind' => 'redirect', 'url' => "/app/people/{$this->person->id}/bookings/{$this->booking->id}/pay"])
         ->and($parts->consent($caregiver, $this->booking))->toBe(['state' => 'later', 'text' => null, 'giveUrl' => null])
-        ->and($parts->pay($caregiver, $this->booking))->toBe(['kind' => 'practice', 'url' => null]);
+        ->and($parts->pay($caregiver, $this->booking))->toBe(['kind' => 'redirect', 'url' => null]);
 });
 
 it('says who booked each row of a list in as many queries for twenty as for one', function (): void {

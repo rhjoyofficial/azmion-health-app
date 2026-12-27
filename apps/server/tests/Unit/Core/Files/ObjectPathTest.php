@@ -65,7 +65,7 @@ it('encrypts the health buckets per file and leaves only public media plain', fu
 
     expect($byBucket->all())->toBe([
         'vault' => Encryption::Envelope,
-        'clinical-docs' => Encryption::Bucket,
+        'clinical-docs' => Encryption::Envelope,
         'recordings' => Encryption::Bucket,
         'replay-cache' => Encryption::Bucket,
         'staging' => Encryption::Bucket,

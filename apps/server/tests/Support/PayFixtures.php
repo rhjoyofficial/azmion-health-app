@@ -236,12 +236,15 @@ final class PayFixtures
         throw new LogicException('nothing was refused');
     }
 
-    /** @param  Closure(PaymentOrder): BankPage  $open  what the bank of this test does when a page is asked for */
-    public static function bank(Closure $open): void
+    /**
+     * @param  Closure(PaymentOrder|null): BankPage  $open  what the bank of this test does when a page is asked for
+     * @param  bool  $ask  it does the same when it is asked about a payment
+     */
+    public static function bank(Closure $open, bool $ask = false): void
     {
-        app()->bind(PracticeGateway::class, fn (): PaymentGateway => new class($open) implements PaymentGateway
+        app()->bind(PracticeGateway::class, fn (): PaymentGateway => new class($open, $ask) implements PaymentGateway
         {
-            public function __construct(private readonly Closure $open) {}
+            public function __construct(private readonly Closure $open, private readonly bool $ask) {}
 
             public function name(): string
             {
@@ -265,6 +268,10 @@ final class PayFixtures
 
             public function ask(string $tranId, ?string $valId = null): array
             {
+                if ($this->ask) {
+                    ($this->open)(null);
+                }
+
                 return [];
             }
 

@@ -14,6 +14,7 @@ use Illuminate\Testing\TestResponse;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\FlowsFixtures;
+use Tests\Support\PayFixtures;
 use Tests\Support\PeopleFixtures;
 
 uses(RefreshDatabase::class);
@@ -80,7 +81,10 @@ it('keeps a payment that went through apart from the limit of the page behind it
     DB::table('setting_definitions')->where('key', 'rate_limits.api')->update(['default_value' => json_encode([1, 1])]);
     app(SettingsService::class)->forget(['rate_limits.api']);
 
-    PeopleFixtures::form('post', "{$here}/pay", ['practice' => 'paid'], $here)->assertStatus(303)->assertRedirect($here)->assertHeaderMissing(WHAT_FAILED);
+    // The wallet pays it all, so the answer is the page of the booking and not the page of the bank.
+    PayFixtures::books();
+    PayFixtures::wallet($user->id, 500);
+    PeopleFixtures::form('post', "{$here}/pay", ['use_wallet' => true, 'total' => 0], $here)->assertStatus(303)->assertRedirect($here)->assertHeaderMissing(WHAT_FAILED);
     expect(Booking::query()->findOrFail($booking->id)->status)->toBe('confirmed');
 
     app()->forgetScopedInstances();

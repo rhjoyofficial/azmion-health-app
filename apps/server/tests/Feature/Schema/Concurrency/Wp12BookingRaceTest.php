@@ -115,7 +115,7 @@ function book12_book(array $ready): string
 
 function book12_pay(string $bookingId): string
 {
-    return app(ConfirmBooking::class)->handle($bookingId, PaidBy::practice())->value;
+    return app(ConfirmBooking::class)->handle($bookingId, PaidBy::free())->value;
 }
 
 function book12_runOut(string $bookingId, string $slotId): string

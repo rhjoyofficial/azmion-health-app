@@ -92,7 +92,7 @@ function wp12a_idor_doors(): array
         'app.people.bookings.voice-note.store' => ['post', $sound],
         'app.people.bookings.voice-note.destroy' => ['delete', $none],
         'app.people.bookings.consent' => ['post', $consent],
-        'app.people.bookings.pay' => ['post', fn (): array => ['practice' => 'paid']],
+        'app.people.bookings.pay' => ['post', fn (): array => ['use_wallet' => false, 'total' => 500]],
         'app.people.bookings.move' => ['post', $move],
         'app.people.bookings.cancel' => ['post', $cancel],
         'app.bookings.voice-notes.show' => ['get', $none],
@@ -105,7 +105,7 @@ function wp12a_idor_doors(): array
         'api.bookings.voice-notes.show' => ['get', $none],
         'api.bookings.voice-notes.sound' => ['get', $none],
         'api.bookings.consent' => ['post', $consent],
-        'api.bookings.pay' => ['post', fn (): array => ['practice' => 'paid']],
+        'api.bookings.pay' => ['post', fn (): array => ['use_wallet' => false, 'total' => 500]],
         'api.bookings.index' => ['get', fn (array $ids): array => ['filter' => ['person_id' => $ids['person']]]],
         'api.bookings.store' => ['post', fn (array $ids): array => [...$book($ids), 'person_id' => $ids['person']]],
         'api.danger-checks.store' => ['post', fn (array $ids): array => [...$signs(), 'person_id' => $ids['person']]],
@@ -156,8 +156,8 @@ it('knows every door of the patient with an id in its address', function (): voi
             $found[] = $name;
         }
     }
-    // The three doors of the app that name the person elsewhere stand in the table by hand.
-    $listed = array_diff(array_keys(wp12a_idor_doors()), ['api.bookings.index', 'api.bookings.store', 'api.danger-checks.store']);
+    // By hand in the table: the three doors of the app that name the person elsewhere, and the two of Payments that pay a booking.
+    $listed = array_diff(array_keys(wp12a_idor_doors()), ['api.bookings.index', 'api.bookings.store', 'api.danger-checks.store', 'app.people.bookings.pay', 'api.bookings.pay']);
 
     expect(collect($found)->sort()->values()->all())->toBe(collect($listed)->sort()->values()->all());
 });
