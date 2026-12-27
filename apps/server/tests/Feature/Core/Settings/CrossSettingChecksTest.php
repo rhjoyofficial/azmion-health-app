@@ -20,6 +20,8 @@ use App\Core\Settings\Checks\RateLimitShape;
 use App\Core\Settings\Checks\ReplayBelowRecordingRetention;
 use App\Core\Settings\Checks\SampleModeNeedsPublishedRules;
 use App\Core\Settings\Checks\SemanticVersions;
+use App\Core\Settings\Checks\SmsAmounts;
+use App\Core\Settings\Checks\SmsByNotice;
 use App\Core\Settings\Checks\TriageOnWhileHelpersOn;
 use App\Core\Settings\Checks\UploadTargetBelowOriginal;
 use App\Core\Settings\Checks\VideoRetentionWithinRecordings;
@@ -91,6 +93,8 @@ it('registers the spec/08 section 4 checks and the format checks in the Core pro
         BrandColourTokenFormat::class, BrandColoursPassContrast::class, BrandNameBnLength::class, PhoneFormat::class,
         BilingualTextFilled::class, IpOrCidrList::class, ClockTimes::class, SemanticVersions::class,
         DocumentNumberPrefixes::class, ConfidenceBandsOrdered::class, RateLimitShape::class,
+        // plan-WP-15 decision 41: which notices go as SMS, and how many parts and messages.
+        SmsByNotice::class, SmsAmounts::class,
         // AccountsServiceProvider (plan-WP-08 decision 47), then AIServiceProvider and EducationServiceProvider, after
         // the Core provider (bootstrap/providers.php).
         ExportLinkWithinRetention::class, DeletionWaitWithinSecurityLog::class, AdapterIsActiveVendor::class, LowDataBelowStandard::class,
@@ -439,4 +443,45 @@ it('holds a new length against a height that is only planned', function (): void
 
     crossCheckRefused('videos.max_minutes', 30, 'from 2027-02-01T00:00:00Z');
     crossCheckSave('videos.max_minutes', 20);
+});
+
+describe('SMS (plan-WP-15 decisions 6, 10 and 41)', function (): void {
+    it('says yes or no for each notice, and takes only names it knows', function (): void {
+        $default = app(SettingsService::class)->fresh(SmsByNotice::KEY);
+
+        expect($default)->toEqual([
+            'booking_confirmed' => true, 'booking_changed' => true, 'reminder_minutes' => [60], 'payment' => false, 'complaint_answer' => true,
+            'support' => false, 'doctor_booking' => true, 'consult_without_prescription' => true,
+        ]);
+        crossCheckSave(SmsByNotice::KEY, ['payment' => true] + $default);
+        // A name that is missing counts as its default, so a later package can add one.
+        crossCheckSave(SmsByNotice::KEY, ['booking_confirmed' => false]);
+        crossCheckSave(SmsByNotice::KEY, ['reminder_minutes' => []]);
+        crossCheckSave(SmsByNotice::KEY, ['reminder_minutes' => [1440, 60, 10]]);
+
+        crossCheckRefused(SmsByNotice::KEY, ['offers' => true], 'does not know offers');
+        crossCheckRefused(SmsByNotice::KEY, ['booking_confirmed' => 1], 'booking_confirmed must be true or false');
+        crossCheckRefused(SmsByNotice::KEY, ['reminder_minutes' => [30]], '30 is not in reminders.before_consult_minutes');
+        crossCheckRefused(SmsByNotice::KEY, ['reminder_minutes' => 60], 'reminder_minutes must be a list');
+    });
+
+    it('never knows the name of a notice that always goes', function (string $always): void {
+        crossCheckRefused(SmsByNotice::KEY, [$always => false], "does not know {$always}");
+    })->with(['security', 'accounts', 'money_leaves', 'call.ringing', 'alerts.critical', 'prescription.changed', 'prescription.note']);
+
+    it('wants every pot, and whole numbers', function (): void {
+        $parts = app(SettingsService::class)->fresh(SmsAmounts::PARTS);
+        expect($parts)->toEqual(['code_staff' => 300, 'code_known' => 2000, 'code_new' => 700, 'critical' => 200, 'urgent' => 500, 'night_alarm' => 100, 'normal' => 2000]);
+
+        crossCheckSave(SmsAmounts::PARTS, ['normal' => 5000] + $parts);
+        crossCheckRefused(SmsAmounts::PARTS, array_diff_key($parts, ['critical' => 0]), 'critical');
+        crossCheckRefused(SmsAmounts::PARTS, $parts + ['offers' => 10], 'may not have the key offers');
+        crossCheckRefused(SmsAmounts::PARTS, ['normal' => 0] + $parts, 'at least');
+        crossCheckRefused(SmsAmounts::PARTS, ['normal' => '10'] + $parts, 'whole numbers only');
+
+        $each = app(SettingsService::class)->fresh(SmsAmounts::PER_PERSON);
+        expect($each)->toEqual(['normal_hour' => 5, 'normal_day' => 12, 'urgent_hour' => 10]);
+        crossCheckRefused(SmsAmounts::PER_PERSON, ['normal_day' => 4] + $each, 'normal_day (4) must not be below normal_hour (5)');
+        crossCheckRefused(SmsAmounts::PER_PERSON, $each + ['critical_hour' => 1], 'may not have the key critical_hour');
+    });
 });
