@@ -3,36 +3,8 @@
 // `preserveScroll: true` keeps the place for both, and then an emergency page opens with "Call 999" above the screen.
 import { usePage } from '@inertiajs/react';
 import type { VisitOptions } from '@inertiajs/core';
-import { useCallback, useEffect } from 'react';
-
-function focusHeading(): void {
-    const heading = document.querySelector<HTMLElement>('h1');
-
-    // A page that put the focus somewhere itself (the first field of a sign-in) knows better.
-    if (heading === null || document.activeElement !== document.body) {
-        return;
-    }
-
-    heading.tabIndex = -1;
-    heading.focus({ preventScroll: true });
-}
-
-/** The browser opened this page itself: its focus is where it always is. */
-let isFirstPage = true;
-
-/**
- * For the frame of a page. A plain link is gone with its page and leaves the focus on nothing: a screen reader is silent, and Tab begins
- * with the menu. So the next page has it on its heading, unless it put it somewhere itself.
- */
-export function useFocusOnHeading(): void {
-    useEffect(() => {
-        if (isFirstPage) {
-            isFirstPage = false;
-        } else {
-            focusHeading();
-        }
-    }, []);
-}
+import { useCallback } from 'react';
+import { focusHeading } from './heading-focus';
 
 /** Gives a function that adds the place to the options of a visit. For every send whose answer may be another page. */
 export function useNextPage(): (options?: VisitOptions) => VisitOptions {

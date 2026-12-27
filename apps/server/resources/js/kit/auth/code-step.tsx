@@ -35,7 +35,7 @@ import { SkipLink } from '@/kit/navigation/bars';
 import { BrandLogo } from '@/kit/navigation/brand-logo';
 import { LanguageToggle } from '@/kit/navigation/preferences';
 import { SignInPhotoPanel } from './sign-in-photo-panel';
-import { useFocusOnHeading, useNextPage } from '@/lib/next-page';
+import { useNextPage } from '@/lib/next-page';
 import { cn } from '@/lib/utils';
 import type {
     AuthProblem,
@@ -304,7 +304,6 @@ export function AuthFrame({
     children: ReactNode;
 }) {
     const { t } = useI18n();
-    useFocusOnHeading();
     const panel = photo ? (
         <SignInPhotoPanel surface={surface} className="lg:order-first" />
     ) : null;
