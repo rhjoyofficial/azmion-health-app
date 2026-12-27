@@ -109,7 +109,7 @@ it('asks the database nothing more for it', function (): void {
     app()->forgetScopedInstances();
     $asked = 0;
     DB::listen(function (QueryExecuted $query) use (&$asked, $person): void {
-        $asked += (int) (str_contains($query->sql, 'manages_removed') && in_array($person->id, $query->bindings, true));
+        $asked += (int) (str_contains($query->sql, ') AS manages,') && in_array($person->id, $query->bindings, true));
     });
 
     PeopleFixtures::visit('/app/caregivers')->assertOk();
