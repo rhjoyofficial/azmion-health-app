@@ -30,7 +30,7 @@ function quietSend(string $at, string $key = 'complaint.answered', Pot $pot = Po
     MessageFixtures::send($id);
     $row = MessageFixtures::row($id);
 
-    return trim($row->status.' '.$row->reason.($row->due_at === null ? '' : ' until '.DhakaTime::toDhaka($row->due_at)->format('Y-m-d H:i:s')));
+    return implode(' ', array_filter([$row->status, $row->reason, $row->due_at === null ? null : 'until '.DhakaTime::toDhaka($row->due_at)->format('Y-m-d H:i:s')]));
 }
 
 it('holds an ordinary text in the quiet hours, to the second', function (string $at, string $end): void {
