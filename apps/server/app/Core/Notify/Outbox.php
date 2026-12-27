@@ -135,6 +135,21 @@ final class Outbox
         });
     }
 
+    /**
+     * A step that needed these messages has dealt with their end: the next run of it writes new ones.
+     *
+     * @param  list<string>  $ids
+     */
+    public function followedUp(array $ids): void
+    {
+        $now = $this->clock->now();
+        foreach (MessageLog::query()->whereIn('id', $ids)->whereNull('followed_up_at')->orderBy('id')->lockForUpdate()->get() as $row) {
+            $row->followed_up_at = $now;
+            $row->updated_at = $now;
+            $row->saveExactly();
+        }
+    }
+
     /** The newest message about this thing to this number, or to this login: what became of the last run. */
     public function lastAbout(MessageAbout $about, #[SensitiveParameter] ?string $phone = null, ?string $userId = null, ?string $templateKey = null): ?MessageLog
     {

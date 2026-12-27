@@ -22,6 +22,11 @@ final class NoticeRules
         'accounts.phone_move_decided', 'accounts.phone_move_old_number', 'accounts.phone_return_old_number', 'accounts.phone_move_refused',
     ];
 
+    /** Their link opens something by itself, so the text is not kept after it left: whoever reads the table later could use it. */
+    private const array HOLDS_A_KEY = [
+        'accounts.phone_move_requested', 'accounts.phone_return_requested', 'accounts.phone_move_old_number', 'security.phone_change_not_me',
+    ];
+
     public static function goesInAnyCase(string $templateKey): bool
     {
         return str_starts_with($templateKey, 'security.') || in_array($templateKey, self::IN_ANY_CASE, true);
@@ -30,10 +35,11 @@ final class NoticeRules
     /**
      * Its text goes when the row ends (plan-WP-15 decision 9). Either the row names no login and no person, so nothing leads to
      * it when that person is erased later. Or it is an account text without its person: an erasure took the person away, and
-     * the text may still leave to a parent (EndMessagesOf).
+     * the text may still leave to a parent (EndMessagesOf). Or its words hold a link that needs no sign-in.
      */
     public static function isLastWord(MessageLog $row): bool
     {
-        return $row->person_id === null && ($row->user_id === null || in_array($row->template_key, self::IN_ANY_CASE, true));
+        return in_array($row->template_key, self::HOLDS_A_KEY, true)
+            || ($row->person_id === null && ($row->user_id === null || in_array($row->template_key, self::IN_ANY_CASE, true)));
     }
 }

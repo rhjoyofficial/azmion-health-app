@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Notify\Console;
 
+use App\Core\Notify\FollowUps;
 use App\Core\Notify\Jobs\LookAfterMessage;
 use App\Core\Notify\MessageState;
 use App\Core\Notify\Models\MessageLog;
@@ -28,7 +29,7 @@ final class RunMessages extends Command
     /** So long the job of the Outbox may still be on its way; before that nobody else starts one. */
     private const int LOST_AFTER_SECONDS = 60;
 
-    public function handle(Clock $clock): int
+    public function handle(Clock $clock, FollowUps $followUps): int
     {
         $now = $clock->now();
         if ((bool) $this->option('finish')) {
@@ -41,6 +42,7 @@ final class RunMessages extends Command
         foreach ([...$this->due(MessageState::Sending, $now), ...$this->due(MessageState::Unknown, $now)] as $id => $_) {
             LookAfterMessage::dispatch((string) $id);
         }
+        $followUps->run();
 
         return self::SUCCESS;
     }

@@ -105,6 +105,13 @@ final class MessageLog extends Model
                     ->where(fn (Builder $word) => $word->whereIn('reason', ['no_service', 'day_limit', 'person_limit', 'too_late'])->orWhereLike('reason', 'after_unknown_%'))));
     }
 
+    /** It has ended, nobody got it, and that is news: not what we did not want to send any more. */
+    public function endedWithoutArriving(): bool
+    {
+        return $this->status === 'failed' || ($this->status === 'unknown' && $this->due_at === null)
+            || ($this->status === 'skipped' && (in_array($this->reason, ['no_service', 'day_limit', 'person_limit', 'too_late', 'sample'], true) || str_starts_with((string) $this->reason, 'after_unknown_')));
+    }
+
     public function about(): ?MessageAbout
     {
         return $this->about_type === null || $this->about_id === null ? null : new MessageAbout($this->about_type, $this->about_id);

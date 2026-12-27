@@ -49,6 +49,7 @@ use App\Core\Notify\Channels\InAppChannel;
 use App\Core\Notify\Channels\LogChannel;
 use App\Core\Notify\Console\RunMessages;
 use App\Core\Notify\Contracts\StillTrue;
+use App\Core\Notify\FollowUps;
 use App\Core\Notify\NothingToAsk;
 use App\Core\Notify\Notifier;
 use App\Core\Notify\NotifyChannel;
@@ -219,6 +220,7 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->singletonIf(SmsGateway::class, NoSmsGateway::class);
         // Who may still hear a message, and is it still true (plan-WP-15): each module adds its answers where this is resolved.
         $this->app->singleton(AskAgain::class);
+        $this->app->singleton(FollowUps::class);
         $this->app->afterResolving(AskAgain::class, fn (AskAgain $ask) => $ask->about('code', fn (): StillTrue => new NothingToAsk));
 
         // Notify: in_app is the row itself; push, SMS and email go to the log (and Mail) until their providers' WPs
