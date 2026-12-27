@@ -14,6 +14,7 @@ import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard, AdminPage } from '@/kit/layouts/admin-page';
 import { kindLine, kindTitle } from '@/kit/rules/rule-words';
 import { VersionList } from '@/kit/rules/version-list';
+import { useNextPage } from '@/lib/next-page';
 import type { RuleDataIndexPageProps } from '@/types/admin-pages';
 
 const FORM_ID = 'rule-draft-form';
@@ -32,6 +33,7 @@ export default function RuleDataIndex({
     const [changeNote, setChangeNote] = useState('');
     const [copyActive, setCopyActive] = useState(false);
     const [busy, setBusy] = useState(false);
+    const nextPage = useNextPage();
     const createDraft = actions.createDraft;
 
     return (
@@ -90,12 +92,11 @@ export default function RuleDataIndex({
                             router.post(
                                 createDraft,
                                 { title, changeNote, copyActive },
-                                {
-                                    preserveScroll: true,
+                                nextPage({
                                     onStart: () => setBusy(true),
                                     onFinish: () => setBusy(false),
                                     onSuccess: () => setOpen(false),
-                                },
+                                }),
                             );
                         }}
                     >
