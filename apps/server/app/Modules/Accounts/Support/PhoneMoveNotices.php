@@ -11,7 +11,7 @@ use App\Core\Notify\NotificationLink;
 use App\Core\Notify\Outbox;
 use App\Core\Notify\OutgoingSms;
 use App\Core\Notify\Pot;
-use App\Core\Notify\Sms\SmsHandover;
+use App\Core\Notify\Sms\SmsSender;
 use App\Core\Notify\Sms\SmsUnavailable;
 use App\Core\Notify\SmsTexts;
 use App\Core\Ui\UiPreferences;
@@ -40,7 +40,7 @@ final class PhoneMoveNotices
 
     public function __construct(
         private readonly IssueTicket $tickets,
-        private readonly SmsHandover $sms,
+        private readonly SmsSender $sms,
         private readonly SmsTexts $texts,
         private readonly Outbox $outbox,
         private readonly UiSettings $settings,

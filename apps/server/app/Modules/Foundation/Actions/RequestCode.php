@@ -8,7 +8,7 @@ use App\Core\Crypto\BlindIndex;
 use App\Core\Http\RateLimits;
 use App\Core\Notify\Outbox;
 use App\Core\Notify\Pot;
-use App\Core\Notify\Sms\SmsHandover;
+use App\Core\Notify\Sms\SmsSender;
 use App\Core\Phone\BdPhone;
 use App\Models\User;
 use App\Modules\Foundation\Jobs\DeliverCode;
@@ -42,7 +42,7 @@ use Illuminate\Support\Str;
 final class RequestCode
 {
     public function __construct(
-        private readonly SmsHandover $sms,
+        private readonly SmsSender $sms,
         private readonly Outbox $outbox,
     ) {}
 

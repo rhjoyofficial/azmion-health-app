@@ -9,7 +9,7 @@ use App\Core\Notify\Jobs\LookAfterMessage;
 use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\Sms\LogOnlySmsGateway;
 use App\Core\Notify\Sms\SmsAnswer;
-use App\Core\Notify\Sms\SmsHandover;
+use App\Core\Notify\Sms\SmsSender;
 use App\Core\Notify\Sms\SmsMessage;
 use App\Core\Phone\BdPhone;
 use App\Core\Time\Clock;
@@ -37,7 +37,7 @@ final class MessageDelivery
     private const int WORTH_HOURS = 24;
 
     public function __construct(
-        private readonly SmsHandover $sms,
+        private readonly SmsSender $sms,
         private readonly Pots $pots,
         private readonly AskAgain $askAgain,
         private readonly NoticeKeys $keys,
@@ -68,7 +68,7 @@ final class MessageDelivery
             }
             $address = (string) $this->addressOf($row);
             $service = $this->sms->serviceFor($address, $row->person_id);
-            if ($service === null || $service === SmsHandover::SAMPLE) {
+            if ($service === null || $service === SmsSender::SAMPLE) {
                 return $this->end($row, $service ?? 'no_service');
             }
 

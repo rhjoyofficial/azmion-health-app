@@ -6,7 +6,7 @@ namespace App\Modules\Accounts\Support;
 
 use App\Core\DataRights\PersonDataMap;
 use App\Core\DataRights\PersonDataRegistry;
-use App\Core\Notify\Sms\SmsHandover;
+use App\Core\Notify\Sms\SmsSender;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
@@ -39,7 +39,7 @@ final class DeletionChecks
         private readonly PersonDataRegistry $registry,
         private readonly PersonDataMap $map,
         private readonly ConsentStatus $consent,
-        private readonly SmsHandover $sms,
+        private readonly SmsSender $sms,
         private readonly SettingsService $settings,
         private readonly Clock $clock,
     ) {}

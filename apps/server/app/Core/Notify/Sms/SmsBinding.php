@@ -33,7 +33,6 @@ final class SmsBinding
     {
         $app->make(self::class)->refuseWrongName();
         $app->bind(SmsGateway::class, fn (Application $app): SmsGateway => $app->make(self::class)->gateway());
-        $app->bind(SmsSender::class, fn (Application $app): SmsSender => $app->make(self::class)->oldSender());
     }
 
     public function gateway(): SmsGateway
@@ -81,13 +80,6 @@ final class SmsBinding
         if (! in_array($name, [NoSmsGateway::NAME, PracticeSmsGateway::NAME, ...array_keys($this->services())], true)) {
             throw new RuntimeException('SMS_GATEWAY names a service that config/sms.php does not know');
         }
-    }
-
-    private function oldSender(): SmsSender
-    {
-        $logOnly = $this->app->make(LogOnlySmsSender::class);
-
-        return new SampleSafeSmsSender($this->mayPractise() ? $logOnly : new UnavailableSmsSender, $logOnly);
     }
 
     private function chosen(): string

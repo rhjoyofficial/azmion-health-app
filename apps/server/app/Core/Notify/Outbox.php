@@ -8,7 +8,7 @@ use App\Core\Crypto\BlindIndex;
 use App\Core\Database\Casts\Bytea;
 use App\Core\Notify\Jobs\SendMessage;
 use App\Core\Notify\Models\MessageLog;
-use App\Core\Notify\Sms\SmsHandover;
+use App\Core\Notify\Sms\SmsSender;
 use App\Core\Phone\BdPhone;
 use App\Core\Queues\QueueName;
 use App\Core\Time\Clock;
@@ -34,7 +34,7 @@ final class Outbox
         private readonly MessageDelivery $delivery,
         private readonly NoticeKeys $keys,
         private readonly Pots $pots,
-        private readonly SmsHandover $sms,
+        private readonly SmsSender $sms,
         private readonly Clock $clock,
     ) {}
 
@@ -78,7 +78,7 @@ final class Outbox
             $isPaid = $this->lastAbout(new MessageAbout('code', $key), $phone)?->parts !== null;
             $reason = match (true) {
                 $service === null => 'no_service',
-                $service === SmsHandover::SAMPLE => $service,
+                $service === SmsSender::SAMPLE => $service,
                 ! $isPaid && ! $this->pots->take($pot, $parts, $knownDevice) => 'day_limit',
                 default => null,
             };

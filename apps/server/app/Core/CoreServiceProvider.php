@@ -55,8 +55,6 @@ use App\Core\Notify\Notifier;
 use App\Core\Notify\NotifyChannel;
 use App\Core\Notify\Sms\NoSmsGateway;
 use App\Core\Notify\Sms\SmsGateway;
-use App\Core\Notify\Sms\SmsSender;
-use App\Core\Notify\Sms\UnavailableSmsSender;
 use App\Core\People\Contracts\SwitchedOffPeople;
 use App\Core\People\Contracts\WayBack;
 use App\Core\People\Defaults\NobodyOff;
@@ -216,7 +214,6 @@ final class CoreServiceProvider extends ServiceProvider
 
         // SMS (plan-WP-07 decision 8, K6): no gateway in this build; the log-only sender is bound by Foundation on a
         // developer PC with sample mode on, so everywhere else a code request answers 503 and nothing is stored.
-        $this->app->singletonIf(SmsSender::class, UnavailableSmsSender::class);
         $this->app->singletonIf(SmsGateway::class, NoSmsGateway::class);
         // Who may still hear a message, and is it still true (plan-WP-15): each module adds its answers where this is resolved.
         $this->app->singleton(AskAgain::class);
