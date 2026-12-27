@@ -204,12 +204,41 @@ describe('honest money that the built schema refused', function (): void {
         wp13_refuses(fn () => $free->update(['status' => 'free']), 'leaves out the open due');
     });
 
-    it('G2: does not ask for a due that stands in another basket', function (): void {
-        [$other] = wp13_at_bank(['dues_added_taka' => 100, 'total_taka' => 600]);
-        PatientDue::factory()->create(['person_id' => $other->person_id, 'in_checkout_id' => $other->id]);
+    it('G2: refuses a second basket while the first one holds the due and is not paid', function (string $how): void {
+        [$first] = wp13_at_bank(['dues_added_taka' => 100, 'total_taka' => 600]);
+        $due = PatientDue::factory()->create(['person_id' => $first->person_id, 'in_checkout_id' => $first->id]);
+        $start = $how === 'at the bank' ? fn () => wp13_at_bank(['person_id' => $first->person_id])
+            : fn () => Checkout::factory()->create(['person_id' => $first->person_id, 'subtotal_taka' => 0, 'total_taka' => 0])->update(['status' => 'free']);
+        wp13_refuses($start, "leaves out the open due {$due->id}, which is in basket {$first->id}");
 
-        wp13_accepts(fn () => wp13_at_bank(['person_id' => $other->person_id]));
+        // The first one is over and let it go: the second takes it along.
+        $first->payments()->update(['status' => 'expired']);
+        $first->update(['status' => 'expired']);
+        $due->update(['in_checkout_id' => null]);
+        wp13_refuses($start, 'which is in no basket');
+        wp13_accepts(function () use ($first, $due): void {
+            [$second] = wp13_at_bank(['person_id' => $first->person_id, 'dues_added_taka' => 100, 'total_taka' => 600]);
+            $due->update(['in_checkout_id' => $second->id]);
+        });
+    })->with(['at the bank', 'without a bank']);
+
+    it('G2: takes the money of the bank for the second basket although a due arose after it started', function (): void {
+        [$first] = wp13_at_bank();
+        [$second, $payment] = wp13_at_bank(['person_id' => $first->person_id]);
+        wp13_commit(fn () => PatientDue::factory()->create(['person_id' => $first->person_id, 'in_checkout_id' => $first->id]));
+
+        wp13_accepts(fn () => wp13_settle($second, $payment));
     });
+
+    it('G2: takes a second payment under one number although a due is open, also one of a wrong amount', function (array $values): void {
+        [$checkout] = wp13_paid();
+        wp13_commit(fn () => PatientDue::factory()->create(['person_id' => $checkout->person_id]));
+
+        wp13_accepts(fn () => Payment::factory()->create(['checkout_id' => $checkout->id, ...$values]));
+    })->with([
+        'held' => [['status' => 'on_hold', 'hold_reason' => 'amount', 'confirmed_paisa' => 49900]],
+        'goes back' => [['status' => 'paid', 'paid_at' => '2027-01-15 06:00:00+00', 'late_after_hold' => true, 'unused_reason' => 'paid_twice']],
+    ]);
 
     it('G3: holds a payment that a person must look at', function (): void {
         [$checkout, $payment] = wp13_at_bank();
