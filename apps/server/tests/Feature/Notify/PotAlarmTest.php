@@ -16,8 +16,8 @@ use Tests\Support\MessageFixtures;
  */
 
 beforeEach(function (): void {
-    $this->clock = AccessFixtures::boot();
-    MessageFixtures::boot('2027-01-15 06:00:00');
+    AccessFixtures::boot();
+    $this->clock = MessageFixtures::boot('2027-01-15 06:00:00');
     FakeSmsGateway::bind();
     $this->office = AccessFixtures::staff(['OPS']);
     $this->admin = AccessFixtures::staff(['ADM']);
@@ -54,7 +54,7 @@ it('tells them again when it is used up, for each pot and each day anew', functi
     MessageFixtures::minute();
     $this->pots->take(Pot::Normal, 5);
     MessageFixtures::minute();
-    expect(array_map(count(...), potNotices()))->toBe(['staff.sms_pot_full' => 2, 'staff.sms_pot_nearly_full' => 2]);
+    expect(array_map(count(...), potNotices()))->toEqual(['staff.sms_pot_full' => 2, 'staff.sms_pot_nearly_full' => 2]);
 
     // The codes of staff are never refused; their pot only alarms.
     $this->pots->take(Pot::CodeStaff, 12);
