@@ -54,5 +54,7 @@
     "admin_nav.consent_log": "সম্মতির লগ",
     "admin_nav.doctor_applications": "ডাক্তারদের আবেদন",
     "admin_nav.duty_roster": "ডিউটি রোস্টার",
-    "admin_nav.specialities_fees": "বিশেষত্ব ও ফি"
+    "admin_nav.specialities_fees": "বিশেষত্ব ও ফি",
+    "admin_nav.message_texts": "বার্তার লেখা",
+    "admin_nav.message_log": "বার্তার তালিকা"
 }

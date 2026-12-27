@@ -54,5 +54,7 @@
     "admin_nav.consent_log": "Consent log",
     "admin_nav.doctor_applications": "Doctor applications",
     "admin_nav.duty_roster": "Duty roster",
-    "admin_nav.specialities_fees": "Specialities and fees"
+    "admin_nav.specialities_fees": "Specialities and fees",
+    "admin_nav.message_texts": "Message texts",
+    "admin_nav.message_log": "Message log"
 }
