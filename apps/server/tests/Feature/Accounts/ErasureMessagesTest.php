@@ -205,3 +205,23 @@ it('deletes the reminders that were planned for them or about them', function ()
     expect(ScheduledNotification::query()->pluck('id')->all())->toBe([$hers->id])
         ->and(ErasureFixtures::outcome($request)['scheduled_notifications'][0])->toStartWith('3 deleted');
 });
+
+it('runs through whatever is open, in every circle: their own messages and those to a parent about a child', function (string $state, string $circle, string $key): void {
+    [$holder, $holderPerson, , $child] = RightsFixtures::family('Karim Ali', 'Tuni');
+    [$user, $person] = PeopleFixtures::patient();
+    $values = ['circle' => $circle, 'template_key' => $key, 'pot' => 'urgent'];
+    $own = erasedMessage($state, $values + ['user_id' => $user->id, 'person_id' => $person->id], (string) $user->phone_enc);
+    $parents = erasedMessage($state, $values + ['user_id' => $holder->id, 'person_id' => $child->id], (string) $holder->phone_enc);
+    $requests = [ErasureFixtures::due($this->clock, $person), ErasureFixtures::due($this->clock, $child, $holder)];
+
+    foreach ($requests as $request) {
+        expect(ErasureFixtures::run($request)->status)->toBe('done');
+    }
+
+    // To a parent leaves only what asks for no circle about the child: that question has no answer any more.
+    $leaves = $circle === 'login' && $key !== 'booking.confirmed' && $state !== 'unknown';
+    $end = in_array($state, ['queued', 'waiting'], true) ? ['status' => 'skipped', 'reason' => 'erased'] : ['status' => $state];
+    expect(array_diff_key(erasedState($own), ['masked' => 1]))->toBe($end)
+        ->and(array_diff_key(erasedState($parents), ['masked' => 1, 'notice' => 1]))
+        ->toBe($leaves ? ['status' => $state, 'user' => $holder->id, 'text' => 'The text'] : $end + ['user' => $holder->id]);
+})->with(['queued', 'waiting', 'sending', 'unknown'])->with(['login', 'side', 'side_payments', 'payer', 'critical'])->with(['booking.confirmed', 'accounts.dependant_deletion_last_notice']);
