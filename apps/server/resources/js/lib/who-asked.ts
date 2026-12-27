@@ -38,6 +38,11 @@ const heard = new WeakSet<object>();
  */
 export const isHeard = (visit: object): boolean => heard.has(visit);
 
+/** For a page that says itself that this visit was cut off: Inertia asks nobody then. */
+export const noteHeard = (visit: object): void => {
+    heard.add(visit);
+};
+
 /** Undefined for something that no visit has marked. */
 export const whoAsked = (answer: object): Asked | undefined =>
     asked.get(answer);

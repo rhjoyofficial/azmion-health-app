@@ -15,6 +15,7 @@ import { toast } from '@/kit/feedback/toast';
 import { errorWords } from '@/kit/forms/other-errors';
 import { useI18n } from '@/kit/i18n/i18n';
 import { useNextPage } from '@/lib/next-page';
+import { isBehindWrite, noteHeard } from '@/lib/who-asked';
 import { useLine, useSayLeft } from './write-line';
 import type { End } from './write-line';
 
@@ -170,6 +171,7 @@ export function useVideoSend() {
         let known: 'done' | 'other' | null = null;
         let isDone = false;
         let isCut = false;
+        let visit: object | null = null;
 
         const say = (page: Page) => {
             if (said !== undefined) {
@@ -190,9 +192,12 @@ export function useVideoSend() {
             line.beUnsure(url);
             refuse({ form: lost });
         };
-        /** Nobody knows whether it went through. The error page of the server would take the place of what was typed. */
-        const failed = ({ status }: HttpExceptionResponse) => {
-            if (status < 500) {
+        /**
+         * Nobody knows whether it went through: the server failed, or only the page behind the write did, whatever its status is.
+         * Any other refusal is said by the app, once (hooks/server-words.ts).
+         */
+        const failed = (response: HttpExceptionResponse) => {
+            if (response.status < 500 && !isBehindWrite(response)) {
                 return undefined;
             }
             line.beUnsure(url);
@@ -203,6 +208,11 @@ export function useVideoSend() {
         /** Another visit ended this one. Not lost yet: the answer may have led to that visit itself, and then it ends once more. */
         const onCancel = () => {
             isCut = true;
+
+            // What became of it is said here, or on the next page (write-line.tsx): the frame of the page has no words for it.
+            if (visit !== null) {
+                noteHeard(visit);
+            }
         };
         const finish = () => {
             if (isCut) {
@@ -225,6 +235,9 @@ export function useVideoSend() {
                 ...(withKey
                     ? { headers: { 'Idempotency-Key': keyOf(action) } }
                     : {}),
+                onStart: (started) => {
+                    visit = started;
+                },
                 onCancel,
                 onSuccess: (page) => {
                     open.current = null;
@@ -241,12 +254,8 @@ export function useVideoSend() {
                     say(page);
                     onDone?.(page);
                 },
+                // Not called when the page was open too long, which the server says itself: an earlier press is as unknown as it was.
                 onError: (found) => {
-                    // The page was open too long, which the server says itself. An earlier press is as unknown as it was.
-                    if ('expired' in found) {
-                        return;
-                    }
-
                     open.current = null;
                     line.beSure();
                     refuse(errorWords(found));
