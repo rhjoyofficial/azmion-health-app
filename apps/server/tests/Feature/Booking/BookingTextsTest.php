@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Modules\Booking\Actions\Booking\ConfirmBooking;
 use App\Modules\Booking\Actions\Booking\MoveBooking;
 use App\Modules\Booking\Enums\BookingStatus;
+use App\Modules\Booking\Jobs\TellPatientsDoctorIsOutJob;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Support\BookingNotices;
 use App\Modules\Booking\Support\PaidBy;
@@ -21,6 +22,7 @@ use Tests\Support\FakeSmsGateway;
 use Tests\Support\FlowsFixtures;
 use Tests\Support\MessageFixtures;
 use Tests\Support\MyBookingFixtures;
+use Tests\Support\OfficeFixtures;
 
 uses(RefreshDatabase::class);
 
@@ -168,4 +170,17 @@ it('writes the text of a booking that was cancelled after its start, too', funct
     app(BookingNotices::class)->patient($booking, BookingNotices::CANCELLED);
 
     expect(rowOfText(BookingNotices::CANCELLED))->status->toBe('sent')->valid_until->toBeNull();
+});
+
+it('puts a booking whose doctor cannot come on the call list of the office, also when no SMS goes', function (): void {
+    MessageFixtures::setting('notifications.sms_by_notice', ['booking_changed' => false]);
+    $booking = MyBookingFixtures::paid($this->user, $this->person->id, $this->slot);
+    OfficeFixtures::leave($booking);
+    app()->forgetScopedInstances();
+    app()->call([new TellPatientsDoctorIsOutJob, 'handle']);
+    OfficeFixtures::signIn(OfficeFixtures::office());
+
+    expect(textedTo(BookingNotices::DOCTOR_CANNOT_COME))->toBe([])
+        ->and(AccessFixtures::notices($this->user, BookingNotices::DOCTOR_CANNOT_COME))->toBe(1)
+        ->and(array_column(OfficeFixtures::rows('?filter[doctor_out]=1'), 'number'))->toBe([$booking->number]);
 });
