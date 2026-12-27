@@ -36,9 +36,10 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
         apiPrefix: 'api/v1',
         commands: __DIR__.'/../routes/console.php',
-        channels: __DIR__.'/../routes/channels.php',
         health: '/up',
     )
+    // Who opens a live line is asked like every page: signed in, and on a device that is still signed in.
+    ->withBroadcasting(__DIR__.'/../routes/channels.php', ['middleware' => ['web', 'auth', 'device-session', 'throttle:api']])
     ->withMiddleware(function (Middleware $middleware): void {
         // Read by the server before any page renders and allow-listed there (plan-WP-06 R23); none holds a secret.
         $middleware->encryptCookies(except: ['appearance', 'locale', 'dorodi_sidebar', 'dorodi_large_text', 'dorodi_low_data']);
