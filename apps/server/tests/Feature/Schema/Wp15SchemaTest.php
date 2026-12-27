@@ -41,6 +41,12 @@ function wp15Message(array $over = []): string
     return $row['id'];
 }
 
+/** A key as NoticeKeys makes it: the template and a hash. */
+function wp15Key(string $rest): string
+{
+    return 'booking.confirmed:'.hash('sha256', $rest);
+}
+
 /** The hash and the masked form of a number. @return array<string, mixed> */
 function wp15Address(string $letter = 'a'): array
 {
@@ -239,7 +245,7 @@ describe('015000: one way out', function (): void {
     });
 
     it('never changes what a message is', function (string $column, mixed $value): void {
-        $id = wp15Message(['circle' => 'side', 'person_id' => (string) Str::uuid7(), 'once_key' => 'booking.confirmed:1:sms',
+        $id = wp15Message(['circle' => 'side', 'person_id' => (string) Str::uuid7(), 'once_key' => wp15Key('1:sms'),
             'about_type' => 'booking', 'about_id' => (string) Str::uuid7(), 'notification_id' => (string) Str::uuid7(), 'notification_at' => DB::raw('now()')]);
 
         schemaRefuses(fn () => wp15Set($id, [$column => $value]), 'never change');
@@ -251,19 +257,27 @@ describe('015000: one way out', function (): void {
         'must arrive' => ['must_arrive', true],
         'login' => ['user_id', '01900000-0000-7000-8000-000000000001'],
         'person' => ['person_id', '01900000-0000-7000-8000-000000000001'],
-        'key' => ['once_key', 'booking.confirmed:2:sms'],
+        'key' => ['once_key', 'booking.confirmed:'.str_repeat('ab', 32)],
         'thing' => ['about_id', '01900000-0000-7000-8000-000000000001'],
         'kind of thing' => ['about_type', 'consult'],
         'notice' => ['notification_id', '01900000-0000-7000-8000-000000000001'],
     ]);
 
     it('lets an erasure empty the login, the person, the thing and the text', function (): void {
-        $id = wp15At('sent', ['circle' => 'login', 'person_id' => (string) Str::uuid7(), 'about_type' => 'booking', 'about_id' => (string) Str::uuid7()]);
+        $id = wp15At('sent', ['circle' => 'login', 'person_id' => (string) Str::uuid7(), 'about_type' => 'booking', 'about_id' => (string) Str::uuid7(), 'once_key' => wp15Key('1:sms')]);
 
-        expect(wp15Set($id, ['user_id' => null, 'person_id' => null, 'about_type' => null, 'about_id' => null, 'body_enc' => null]))->toBe(1);
+        expect(wp15Set($id, ['user_id' => null, 'person_id' => null, 'about_type' => null, 'about_id' => null, 'once_key' => null, 'body_enc' => null]))->toBe(1);
         schemaRefuses(fn () => wp15Set($id, ['user_id' => (string) Str::uuid7()]), 'never change');
         schemaRefuses(fn () => wp15Set($id, ['body_enc' => 'another text']), 'fixed once it was taken');
     });
+
+    it('lets an erasure take the person out of a row that a worker has, which can then never wait again', function (string $circle): void {
+        $id = wp15At('sending', ['circle' => $circle, 'person_id' => (string) Str::uuid7()]);
+
+        expect(wp15Set($id, ['person_id' => null, 'body_enc' => null]))->toBe(1);
+        schemaRefuses(fn () => wp15Set($id, ['status' => 'waiting', 'due_at' => DB::raw('now()')]), 'message_logs_circle_person_check');
+        expect(wp15Set($id, ['status' => 'failed', 'reason' => 'erased']))->toBe(1);
+    })->with(['side', 'side_payments', 'critical']);
 
     it('fixes number, text and service once the row was taken, also while it waits for another try', function (): void {
         $id = wp15Message();
@@ -309,13 +323,16 @@ describe('015000: one way out', function (): void {
 });
 
 describe('015005: once, and so many a day', function (): void {
-    it('takes a key once', function (): void {
-        DB::table('notice_keys')->insert(['key' => 'booking.confirmed:1:in_app', 'keep_until' => DB::raw("now() + interval '40 days'")]);
+    it('refuses a key that says in clear whom or what it is about', function (string $key): void {
+        schemaRefuses(fn () => DB::table('notice_keys')->insert(['key' => $key, 'keep_until' => DB::raw("now() + interval '40 days'")]), 'notice_keys_key_check');
+        schemaRefuses(fn () => wp15Message(['once_key' => $key]), 'message_logs_once_key_check');
+    })->with(['an id' => ['booking.confirmed:0193b3a0-7c4e-7a1b-9c3d-00000000c0d1:sms'], 'a number' => ['alarm.round:+8801711000099'], 'no hash' => ['booking.confirmed'], 'only a hash' => [str_repeat('ab', 32)]]);
 
-        schemaRefuses(fn () => DB::table('notice_keys')->insert(['key' => 'booking.confirmed:1:in_app', 'keep_until' => DB::raw("now() + interval '40 days'")]), 'notice_keys_pkey');
-        schemaRefuses(fn () => DB::table('notice_keys')->insert(['key' => 'abc', 'keep_until' => DB::raw("now() + interval '40 days'")]), 'notice_keys_key_check');
-        schemaRefuses(fn () => DB::table('notice_keys')->insert(['key' => str_repeat('k', 201), 'keep_until' => DB::raw("now() + interval '40 days'")]), 'notice_keys_key_check');
-        schemaRefuses(fn () => DB::table('notice_keys')->insert(['key' => 'booking.confirmed:2', 'keep_until' => DB::raw('now()')]), 'notice_keys_keep_check');
+    it('takes a key once', function (): void {
+        DB::table('notice_keys')->insert(['key' => wp15Key('1:in_app'), 'keep_until' => DB::raw("now() + interval '40 days'")]);
+
+        schemaRefuses(fn () => DB::table('notice_keys')->insert(['key' => wp15Key('1:in_app'), 'keep_until' => DB::raw("now() + interval '40 days'")]), 'notice_keys_pkey');
+        schemaRefuses(fn () => DB::table('notice_keys')->insert(['key' => wp15Key('2'), 'keep_until' => DB::raw('now()')]), 'notice_keys_keep_check');
         expect(IndexPlan::of('SELECT key FROM notice_keys WHERE keep_until < now() ORDER BY keep_until LIMIT 1000'))->toContain('notice_keys_keep_until_index');
     });
 
@@ -428,7 +445,7 @@ describe('there and back', function (): void {
     it('refuses the way back of 015010 while two logins have one reminder, and drops the two small tables in every case', function (): void {
         $mother = ScheduledNotification::factory()->create();
         ScheduledNotification::factory()->create(['ref_type' => $mother->ref_type, 'ref_id' => $mother->ref_id, 'template_key' => $mother->template_key, 'fire_at' => $mother->fire_at]);
-        DB::table('notice_keys')->insert(['key' => 'booking.confirmed:1:in_app', 'keep_until' => DB::raw("now() + interval '40 days'")]);
+        DB::table('notice_keys')->insert(['key' => wp15Key('1:in_app'), 'keep_until' => DB::raw("now() + interval '40 days'")]);
         DB::table('sms_day_pots')->insert(['day' => '2026-12-24', 'pot' => 'normal']);
 
         expect(wp15Refusal(fn () => wp15Migration(2)->down()))->toContain('1 reminder(s) of more than one login');
