@@ -8,6 +8,7 @@ use App\Core\Notify\Pot;
 use App\Core\Notify\Sms\SmsAnswer;
 use App\Core\Notify\SmsBrake;
 use App\Models\User;
+use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\FakeSmsGateway;
@@ -106,6 +107,15 @@ describe('the brake', function (): void {
         }
 
         expect(personSend())->toBe('queued');
+    });
+
+    it('lets everything go when its count cannot be read', function (): void {
+        $broken = Mockery::mock(Repository::class);
+        $broken->shouldReceive('add')->andThrow(new RuntimeException('no cache'));
+        app()->when(SmsBrake::class)->needs(Repository::class)->give(fn () => $broken);
+
+        expect(app(Outbox::class)->code('+8801911000001', 'Your code is 123456.', 'otp.sign_in', Pot::CodeKnown, (string) Str::uuid7()))->toBe(MessageState::Sent)
+            ->and(personSend())->toBe('sent');
     });
 
     it('is off at 0', function (): void {
