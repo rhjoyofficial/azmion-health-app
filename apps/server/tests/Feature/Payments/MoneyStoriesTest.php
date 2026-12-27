@@ -1,0 +1,326 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Booking\Actions\Booking\CancelBooking;
+use App\Modules\Booking\Jobs\ReleaseUnpaidBookingsJob;
+use App\Modules\Booking\Models\Booking;
+use App\Modules\Booking\Support\BookingProblem;
+use App\Modules\Booking\Support\CancelBy;
+use App\Modules\Payments\Actions\Checkout\LetGoOfBasket;
+use App\Modules\Payments\Actions\Checkout\SettlePayment;
+use App\Modules\Payments\Actions\Checkout\StopPayment;
+use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
+use App\Modules\Payments\Contracts\GatewayFailed;
+use App\Modules\Payments\Gateway\PracticeButton;
+use App\Modules\Payments\Models\Checkout;
+use App\Modules\Payments\Models\Payment;
+use App\Modules\Payments\Support\PaymentProblem;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Random\Engine\Mt19937;
+use Random\Randomizer;
+use Tests\Support\BookingFixtures;
+use Tests\Support\CalendarFixtures;
+use Tests\Support\MyBookingFixtures;
+use Tests\Support\OfficeFixtures;
+use Tests\Support\PayFixtures as Pay;
+
+uses(RefreshDatabase::class);
+
+/*
+ * Random stories of paying and paying back (plan-WP-13 "Proof"): one patient, several bookings, and in any order taps, answers of the
+ * bank, cancels, times that run out, a dearer doctor, debts. After every step the money must be right, and at the end every taka is
+ * somewhere. A story that breaks says its seed and its steps: MONEY_STORY_SEED=<seed> plays it again.
+ *
+ * MONEY_STORIES says how many (the daily run plays 200). Not played here: two connections (Wp13MoneyRaceTest), a second person, and what
+ * later pieces add (refunds sent to the bank and by hand, wallet payouts, the pass itself with its offer).
+ */
+
+const PAY13_STORY_STEPS = 14;
+
+/** One story. */
+final class Pay13Story
+{
+    /** @var list<string> */
+    public array $said = [];
+
+    private readonly Randomizer $dice;
+
+    /** @var list<string> */
+    private array $slots = [];
+
+    private bool $passThrough;
+
+    public function __construct(public readonly int $seed)
+    {
+        $this->dice = new Randomizer(new Mt19937($seed));
+    }
+
+    public function play(object $test): void
+    {
+        [$test->user, $test->person] = BookingFixtures::signedUp();
+        $test->office = OfficeFixtures::office();
+        $doctors = [CalendarFixtures::doctor(), CalendarFixtures::doctor()];
+        foreach (range(0, 5) as $day) {
+            $this->slots[] = BookingFixtures::slot($doctors[$day % 2], sprintf('2027-01-%d 09:00', 16 + $day));
+        }
+        $this->passThrough = $this->chance(25);
+        Pay::set('payments.money_model', $this->passThrough ? 'pass_through' : 'platform_collects');
+        Pay::set('refunds.destination', $this->one(['patient_choice', 'patient_choice', 'wallet', 'original_method']));
+        if ($this->chance(60)) {
+            Pay::wallet($test->user->id, $this->number(1, 900));
+        }
+        $this->book($test);
+        for ($step = 0; $step < PAY13_STORY_STEPS; $step++) {
+            $what = $this->one(['book', 'tap', 'tap', 'tap', 'press', 'press', 'press', 'ask', 'ask', 'ask', 'cancel', 'office', 'time', 'long', 'debts', 'pass', 'stop', 'held']);
+            $this->said[] = $what;
+            $this->{$what}($test);
+            $this->isRight($test);
+        }
+        $this->ends($test);
+    }
+
+    private function book(object $test): void
+    {
+        $slot = array_shift($this->slots);
+        if ($slot === null) {
+            return;
+        }
+        $this->may(function () use ($test, $slot): void {
+            $booking = Pay::booked($test->user, $test->person->id, $slot);
+            DB::table('bookings')->where('id', $booking->id)->update(['fee_taka' => $this->one([500, 333, 1250, 60, 10]), 'platform_fee_bp' => $this->one([2000, 1000, 3333, 0])]);
+        });
+    }
+
+    private function tap(object $test): void
+    {
+        $booking = $this->one(Booking::query()->orderBy('id')->get()->all());
+        $useWallet = $this->chance(50);
+        $problem = $this->may(fn () => Pay::start($test->user, $booking->id, $useWallet, shown: 1));
+        if ($problem instanceof PaymentProblem && $problem->problem === 'price_changed') {
+            $this->said[] = "pays {$problem->facts['quote']['to_pay_taka']}".($useWallet ? ' with the wallet' : '');
+            $this->may(fn () => Pay::start($test->user, $booking->id, $useWallet, $problem->facts['quote']['to_pay_taka']));
+        }
+    }
+
+    private function press(): void
+    {
+        $payment = $this->onePayment();
+        if ($payment !== null) {
+            $button = $this->chance(55) ? PracticeButton::Paid : $this->one(PracticeButton::cases());
+            $this->said[] = $button->value;
+            $this->may(fn () => Pay::press($payment->id, $button));
+        }
+    }
+
+    private function ask(): void
+    {
+        $payment = $this->onePayment();
+        if ($payment !== null) {
+            $this->may(fn () => Pay::check($payment->id));
+        }
+    }
+
+    private function cancel(object $test): void
+    {
+        $booking = $this->one(Booking::query()->orderBy('id')->get()->all());
+        foreach ([null, 10000, 5000] as $share) {
+            if ($this->may(fn () => MyBookingFixtures::cancel($test->user, $booking->id, $share, $share === null ? null : $this->one(['wallet', 'original_method']))) === null) {
+                break;
+            }
+        }
+    }
+
+    private function office(object $test): void
+    {
+        $booking = $this->one(Booking::query()->orderBy('id')->get()->all());
+        foreach ([[true, null], [false, 10000], [false, 5000], [false, null]] as [$all, $share]) {
+            app()->forgetScopedInstances();
+            $by = CancelBy::office($test->office, $all, $share, 'The patient called us.', MyBookingFixtures::version($booking->id));
+            if ($this->may(fn () => app(CancelBooking::class)->handle($booking->id, $by)) === null) {
+                break;
+            }
+        }
+    }
+
+    /** Minutes go by: a kept time may run out. */
+    private function time(object $test): void
+    {
+        $test->clock->advance($this->number(1, 25).' minutes');
+        $this->sweep();
+    }
+
+    private function long(object $test): void
+    {
+        $test->clock->advance($this->number(1, 9).' hours');
+        $this->sweep();
+    }
+
+    private function sweep(): void
+    {
+        app()->forgetScopedInstances();
+        app()->call([new ReleaseUnpaidBookingsJob, 'handle']);
+        foreach (Checkout::query()->orderBy('id')->pluck('id') as $id) {
+            app()->forgetScopedInstances();
+            app(LetGoOfBasket::class)->handle($id);
+        }
+    }
+
+    private function debts(): void
+    {
+        foreach (Booking::query()->orderBy('id')->pluck('id') as $id) {
+            app()->forgetScopedInstances();
+            app(SettleBookingDebts::class)->handle($id);
+        }
+    }
+
+    /** A dearer doctor, the difference as a due. With `pass_through` the price of a passed consult belongs to WP-13b. */
+    private function pass(): void
+    {
+        $booking = Booking::query()->where('status', 'confirmed')->whereNull('refund_bp')->where('fee_taka', '>', 0)
+            ->whereNotExists(fn ($query) => $query->from('booking_interventions')->whereColumn('booking_id', 'bookings.id'))->orderBy('id')->first();
+        if ($booking !== null && ! $this->passThrough) {
+            Pay::pass($booking, $booking->fee_taka + $this->number(1, 400));
+        }
+    }
+
+    private function stop(object $test): void
+    {
+        $basket = Checkout::query()->where('status', 'awaiting_payment')->orderBy('id')->first();
+        if ($basket !== null) {
+            app()->forgetScopedInstances();
+            app(StopPayment::class)->handle($test->user, $basket->id);
+        }
+    }
+
+    /** Finance decides about a held payment. */
+    private function held(): void
+    {
+        foreach (Payment::query()->where('status', 'on_hold')->orderBy('id')->get() as $payment) {
+            app()->forgetScopedInstances();
+            $payment->hold_reason === 'risk' && $this->chance(50) ? app(SettlePayment::class)->release($payment->id) : app(SettlePayment::class)->refuse($payment->id);
+        }
+    }
+
+    /** Everybody goes home: the bank has said its last word, no time is kept any more, finance has decided, debts are settled. */
+    private function ends(object $test): void
+    {
+        $this->said[] = 'the end';
+        $test->clock->advance('3 hours');
+        $this->sweep();
+        foreach (Payment::query()->orderBy('id')->pluck('id') as $id) {
+            $this->may(fn () => Pay::check($id));
+        }
+        $this->held();
+        $this->sweep();
+        $this->debts();
+        $this->isRight($test);
+
+        $balances = Pay::balances();
+        $costs = (int) Booking::query()->whereNotNull('checkout_id')->get()->sum(function (Booking $booking): int {
+            $isPassed = DB::table('booking_interventions')->where('booking_id', $booking->id)->exists();
+            $price = $isPassed ? $booking->fee_taka : (int) Checkout::query()->findOrFail($booking->checkout_id)->subtotal_taka;
+
+            return $booking->refund_bp === null || $booking->refund_reason === 'hold_expired_paid' ? $price : $price - intdiv(2 * $price * $booking->refund_bp + 10000, 20000);
+        });
+        $this->same('no debt is open', 0, Booking::query()->whereNotNull('refund_bp')->whereNull('refund_settled_at')->count());
+        $this->same('nothing is put aside any more', 0, $balances[2220] ?? 0);
+        $this->same('no due lies in a basket', 0, DB::table('patient_dues')->whereNotNull('in_checkout_id')->count());
+        $this->same('the doctors and we have what the consults cost', $costs, ($balances[2100] ?? 0) + ($balances[4110] ?? 0) + ($balances[4100] ?? 0));
+        $this->same('nothing was given away', 0, $balances[5150] ?? 0);
+    }
+
+    private function isRight(object $test): void
+    {
+        Pay::commitChecks();
+        $balances = Pay::balances();
+        $debit = array_sum(array_intersect_key($balances, array_flip([1000, 1100, 1200, 5110, 5120, 5140, 5150])));
+        $this->same('both sides of the books', $debit, array_sum($balances) - $debit);
+        $this->same('nothing below zero', [], array_filter($balances, fn (int $taka): bool => $taka < 0));
+        $this->same('the bank gave what stands as paid or held for its risk', (int) Payment::query()->where(fn ($query) => $query->where('status', 'paid')
+            ->orWhere(fn ($query) => $query->where('status', 'on_hold')->where('hold_reason', 'risk')))->sum('amount_taka'), $balances[1100] ?? 0);
+        $this->same('what we owe back is on a list', (int) DB::table('refunds')->sum('to_send_taka') + (int) Payment::query()->where('status', 'on_hold')->where('hold_reason', 'risk')->sum('amount_taka')
+            + $this->lateMoneyOnABooking(), $balances[2210] ?? 0);
+        $this->same('the open dues', (int) DB::table('patient_dues')->where('status', 'open')->sum(DB::raw('amount_taka - netted_taka')), $balances[1200] ?? 0);
+        $this->same('the wallet put aside is in living baskets', (int) Checkout::query()->where('status', 'awaiting_payment')->sum('wallet_used_taka'), $balances[2220] ?? 0);
+        $this->same('the doctors wait for their shares', (int) DB::table('doctor_earnings')->sum(DB::raw('share_taka - clawed_back_taka')), $balances[2100] ?? 0);
+        $live = "r.status IN ('requested','approved','initiated','succeeded')";
+        $this->same('never more to the card than the payment brought', [], DB::select("SELECT p.id FROM payments p JOIN refunds r ON r.payment_id = p.id
+            WHERE {$live} GROUP BY p.id HAVING sum(r.cash_taka) > p.amount_taka"));
+        $this->same('never more out of a basket than was paid for it', [], DB::select("SELECT c.id FROM checkouts c JOIN refunds r ON r.checkout_id = c.id
+            LEFT JOIN payments p ON p.id = r.payment_id WHERE {$live} AND p.unused_reason IS NULL
+            GROUP BY c.id HAVING sum(r.amount_taka) > c.subtotal_taka + c.dues_added_taka"));
+        $this->same('all back means nothing for the doctor', 0, DB::table('doctor_earnings')->join('bookings', 'bookings.id', '=', 'doctor_earnings.booking_id')
+            ->where('bookings.refund_bp', 10000)->whereNotNull('bookings.refund_settled_at')->whereRaw('share_taka > clawed_back_taka')->count());
+        $this->same('nobody waits for a consult without having paid', 0, Booking::query()->where('status', 'confirmed')->whereNull('checkout_id')->count());
+    }
+
+    /** S8: the money is owed back, and the booking carries the debt until its refund is written. */
+    private function lateMoneyOnABooking(): int
+    {
+        return (int) Payment::query()->join('checkouts', 'checkouts.id', '=', 'payments.checkout_id')->join('bookings', 'bookings.id', '=', 'checkouts.purpose_id')
+            ->where('payments.status', 'paid')->whereNotNull('payments.unused_reason')->whereNull('bookings.refund_settled_at')
+            ->whereNotExists(fn ($query) => $query->from('refunds')->whereColumn('refunds.payment_id', 'payments.id'))->sum('payments.amount_taka');
+    }
+
+    private function same(string $what, mixed $want, mixed $is): void
+    {
+        expect($is)->toBe($want, "story {$this->seed}: {$what}. ".implode(', ', $this->said).'. '.json_encode(Pay::balances()));
+    }
+
+    /** What the app refuses to do changes nothing; everything else that is thrown is a fault. */
+    private function may(Closure $do): ?Throwable
+    {
+        try {
+            $do();
+        } catch (BookingProblem|PaymentProblem|GatewayFailed|ValidationException $e) {
+            return $e;
+        }
+
+        return null;
+    }
+
+    private function onePayment(): ?Payment
+    {
+        $all = Payment::query()->orderBy('id')->get()->all();
+
+        return $all === [] ? null : $this->one($all);
+    }
+
+    private function chance(int $percent): bool
+    {
+        return $this->number(1, 100) <= $percent;
+    }
+
+    private function number(int $from, int $to): int
+    {
+        return $this->dice->getInt($from, $to);
+    }
+
+    /**
+     * @template T
+     *
+     * @param  non-empty-list<T>  $of
+     * @return T
+     */
+    private function one(array $of): mixed
+    {
+        return $of[$this->number(0, count($of) - 1)];
+    }
+}
+
+it('keeps every taka in a random story', function (int $seed): void {
+    $this->clock = Pay::boot();
+    $story = new Pay13Story($seed);
+    try {
+        $story->play($this);
+    } catch (Throwable $e) {
+        throw new RuntimeException("story {$seed} [".implode(', ', $story->said).']: '.$e->getMessage(), previous: $e);
+    }
+})->with(function (): array {
+    $one = getenv('MONEY_STORY_SEED');
+
+    return $one !== false ? [(int) $one] : range(20261224, 20261224 + max(1, (int) (getenv('MONEY_STORIES') ?: 25)) - 1);
+});

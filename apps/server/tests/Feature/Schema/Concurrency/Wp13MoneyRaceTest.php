@@ -1,0 +1,199 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Auth\Contracts\PermissionLookup;
+use App\Core\Time\TestClock;
+use App\Models\User;
+use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\AccountPermissions;
+use App\Modules\Booking\Jobs\ReleaseUnpaidBookingsJob;
+use App\Modules\Booking\Models\Booking;
+use App\Modules\Payments\Actions\Checkout\LetGoOfBasket;
+use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
+use App\Modules\Payments\Gateway\PracticeButton;
+use App\Modules\Payments\Models\Payment;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
+use Tests\Support\BookingFixtures;
+use Tests\Support\CalendarFixtures;
+use Tests\Support\MyBookingFixtures;
+use Tests\Support\PayFixtures as Pay;
+use Tests\Support\RacePair;
+
+/*
+ * The races of paying and paying back (plan-WP-13, "Lock order", M1 to M7 and M17, and the two decisions of the lead, N11 and N13):
+ * two connections that commit, at READ COMMITTED and at REPEATABLE READ. Whoever wins, no taka is lost and none is given twice.
+ * M8 (two workers send one refund) stands with SendRefund.
+ */
+
+beforeEach(function (): void {
+    $this->clock = TestClock::install('2027-01-15 06:00:00');
+    Queue::fake();
+    // Who may act for a family is not what is raced, and this database holds no roles: the key is given here.
+    app()->bind(PermissionLookup::class, fn (): PermissionLookup => new class implements PermissionLookup
+    {
+        public function permissionsFor(User $user): array
+        {
+            return [AccountPermissions::ACTING_FOR];
+        }
+    });
+    $this->pair = new RacePair;
+    [$this->user, $this->personId, $this->doctor, $this->slot, $this->booking] = $this->pair->committed(function (): array {
+        BookingFixtures::shop();
+        Pay::books();
+        [$user, $person] = BookingFixtures::patient();
+        $doctor = CalendarFixtures::doctor();
+        $slot = BookingFixtures::slot($doctor, '2027-01-17 09:00');
+
+        return [$user, $person->id, $doctor, $slot, Pay::booked($user, $person->id, $slot)];
+    });
+    $this->start = fn (Booking $booking, bool $useWallet = false, int $shown = 500, ?User $user = null): string => (string) $this->pair->on(
+        fn (): ?string => Pay::start($user ?? $this->user, $booking->id, $useWallet, $shown)->paymentId);
+    $this->press = fn (string $paymentId, PracticeButton $button = PracticeButton::Paid) => $this->pair->on(fn () => Pay::press($paymentId, $button));
+    $this->settle = static fn (string $paymentId): Closure => static fn (): string => Pay::check($paymentId)->status;
+    /** [status and why unused of each payment, the booking, the books] */
+    $this->end = fn (): array => $this->pair->on(fn (): array => [
+        Payment::query()->orderBy('id')->get(['status', 'unused_reason'])->map(static fn (Payment $one): string => trim("{$one->status} {$one->unused_reason}"))->all(),
+        DB::table('bookings')->where('id', $this->booking->id)->value('status'), Pay::balances(),
+    ]);
+});
+
+afterEach(function (): void {
+    $this->pair->on(fn () => DB::table('ledger_balances')->delete());
+    $this->pair->down();
+});
+
+it('M1: the notice and the waiting page settle one payment: one entry, one consult', function (string $level): void {
+    $id = ($this->start)($this->booking);
+    ($this->press)($id);
+
+    $answer = $this->pair->raceThenAgain($level, ($this->settle)($id), ($this->settle)($id));
+
+    expect($answer)->toBe(['waited' => true, 'value' => 'paid', 'error' => null])
+        ->and(($this->end)())->toBe([['paid'], 'confirmed', [1100 => 500, 2100 => 400, 4110 => 100]]);
+})->with(RacePair::LEVELS);
+
+it('M2: two payments of one basket: one buys, the other goes back', function (string $level): void {
+    $first = ($this->start)($this->booking);
+    ($this->press)($first, PracticeButton::Failed);
+    $this->pair->on(($this->settle)($first));
+    $second = ($this->start)($this->booking);
+    ($this->press)($first);
+    ($this->press)($second);
+
+    $answer = $this->pair->raceThenAgain($level, ($this->settle)($second), ($this->settle)($first));
+
+    expect($answer)->toBe(['waited' => true, 'value' => 'paid', 'error' => null])
+        ->and(($this->end)())->toBe([['paid paid_twice', 'paid'], 'confirmed', [1100 => 1000, 2100 => 400, 2210 => 500, 4110 => 100]])
+        ->and($this->pair->on(fn (): array => Pay::refunds()))->toBe([['paid_twice', 'approved', 500, 0, 500]]);
+})->with(RacePair::LEVELS);
+
+it('M3: the money comes while the kept time ends: the consult is theirs, and the wallet part is used once', function (string $level, bool $moneyFirst): void {
+    $this->pair->committed(fn () => Pay::wallet($this->user->id, 120));
+    $id = ($this->start)($this->booking, true, 380);
+    ($this->press)($id);
+    $basketId = $this->pair->on(fn (): string => Payment::query()->findOrFail($id)->checkout_id);
+    $this->clock->set($this->booking->pay_by->addSecond());
+    $ends = function () use ($basketId): string {
+        app()->forgetScopedInstances();
+        app()->call([new ReleaseUnpaidBookingsJob, 'handle']);
+
+        return app(LetGoOfBasket::class)->handle($basketId) ? 'let go' : 'kept';
+    };
+
+    $answer = $moneyFirst ? $this->pair->raceThenAgain($level, ($this->settle)($id), $ends) : $this->pair->raceThenAgain($level, $ends, ($this->settle)($id));
+
+    expect($answer['error'])->toBeNull()->and($answer['value'])->toBe($moneyFirst ? 'kept' : 'paid')
+        ->and(($this->end)())->toBe([['paid'], 'confirmed', [1000 => 120, 1100 => 380, 2100 => 400, 4110 => 100]]);
+})->with(RacePair::LEVELS)->with(['the money first' => true, 'the end first' => false]);
+
+it('M4: the money comes while the patient lets the time go: a consult, or a debt with the money in the books', function (string $level, bool $moneyFirst): void {
+    $id = ($this->start)($this->booking);
+    ($this->press)($id);
+    $version = $this->pair->on(fn (): string => MyBookingFixtures::version($this->booking->id));
+    $cancel = fn (): string => MyBookingFixtures::cancel($this->user, $this->booking->id, null, version: $version)->status;
+
+    $answer = $moneyFirst ? $this->pair->raceThenAgain($level, ($this->settle)($id), $cancel) : $this->pair->raceThenAgain($level, $cancel, ($this->settle)($id));
+
+    expect($answer['waited'])->toBeTrue()->and($answer['error'])->toBe($moneyFirst ? 'share_changed' : null)
+        ->and(($this->end)())->toBe($moneyFirst ? [['paid'], 'confirmed', [1100 => 500, 2100 => 400, 4110 => 100]] : [['paid cancelled_before'], 'cancelled', [1100 => 500, 2210 => 500]]);
+})->with(RacePair::LEVELS)->with(['the money first' => true, 'the cancel first' => false]);
+
+it('M5: the money comes while a due arises: it is recorded and buys (G2)', function (string $level, bool $moneyFirst): void {
+    $before = $this->pair->committed(fn (): Booking => Pay::booked($this->user, $this->personId, BookingFixtures::slot($this->doctor, '2027-01-18 09:00')));
+    $id = ($this->start)($this->booking);
+    ($this->press)($id);
+    $arises = fn (): string => Pay::due($before, 100)->status;
+
+    $answer = $moneyFirst ? $this->pair->raceThenAgain($level, ($this->settle)($id), $arises) : $this->pair->raceThenAgain($level, $arises, ($this->settle)($id));
+
+    expect($answer['error'])->toBeNull()->and(($this->end)()[0])->toBe(['paid'])->and(($this->end)()[1])->toBe('confirmed')->and(($this->end)()[2][1200])->toBe(100);
+})->with(RacePair::LEVELS)->with(['the money first' => true, 'the due first' => false]);
+
+it('M6: two baskets want the same 100 taka of one wallet: one has them', function (string $level): void {
+    $other = $this->pair->committed(function (): Booking {
+        Pay::wallet($this->user->id, 100);
+        $child = BookingFixtures::child(Person::query()->findOrFail($this->personId));
+
+        return Pay::booked($this->user, $child->id, BookingFixtures::slot($this->doctor, '2027-01-18 09:00'));
+    });
+    $tap = fn (Booking $booking): Closure => fn (): ?string => Pay::start($this->user, $booking->id, true, 400)->paymentId;
+
+    $answer = $this->pair->raceThenAgain($level, $tap($this->booking), $tap($other));
+
+    expect($answer['waited'])->toBeTrue()->and($answer['error'])->toBe('price_changed')->and(($this->end)()[0])->toBe(['pending'])->and(($this->end)()[2])->toBe([1000 => 100, 2220 => 100]);
+})->with(RacePair::LEVELS);
+
+it('M7: two workers settle one debt: one refund', function (string $level): void {
+    $id = ($this->start)($this->booking);
+    ($this->press)($id);
+    $this->pair->on(($this->settle)($id));
+    $this->pair->on(fn () => MyBookingFixtures::cancel($this->user, $this->booking->id, 10000, 'original_method'));
+    $work = function (): bool {
+        app()->forgetScopedInstances();
+
+        return app(SettleBookingDebts::class)->handle($this->booking->id);
+    };
+
+    $answer = $this->pair->raceThenAgain($level, $work, $work);
+
+    expect($answer)->toBe(['waited' => true, 'value' => false, 'error' => null])->and($this->pair->on(fn (): array => Pay::refunds()))->toBe([['patient_cancel', 'approved', 500, 0, 500]])
+        ->and(($this->end)()[2])->toBe([1100 => 500, 2210 => 500]);
+})->with(RacePair::LEVELS);
+
+it('M17: a new tap crosses the answer to the old attempt: one buys, the other is closed or goes back', function (string $level, bool $moneyFirst): void {
+    $this->pair->committed(fn () => Pay::wallet($this->user->id, 100));
+    $id = ($this->start)($this->booking);
+    ($this->press)($id);
+    $tap = fn (): ?string => Pay::start($this->user, $this->booking->id, true, 400)->paymentId;
+
+    $answer = $moneyFirst ? $this->pair->raceThenAgain($level, ($this->settle)($id), $tap) : $this->pair->raceThenAgain($level, $tap, ($this->settle)($id));
+
+    expect($answer['waited'])->toBeTrue()->and($answer['error'])->toBe($moneyFirst ? 'nothing_to_pay' : null)
+        ->and(($this->end)())->toBe($moneyFirst ? [['paid'], 'confirmed', [1000 => 100, 1100 => 500, 2100 => 400, 2200 => 100, 4110 => 100]]
+            : [['paid basket_changed', 'pending'], 'pending_payment', [1000 => 100, 1100 => 500, 2210 => 500, 2220 => 100]]);
+})->with(RacePair::LEVELS)->with(['the money first' => true, 'the tap first' => false]);
+
+it('N11: two bookings of one person are paid at one moment while a due is open: one takes it along, the other waits', function (string $level): void {
+    $other = $this->pair->committed(function (): Booking {
+        $other = Pay::booked($this->user, $this->personId, BookingFixtures::slot($this->doctor, '2027-01-18 09:00'));
+        Pay::due($other, 100);
+
+        return $other;
+    });
+    $tap = fn (Booking $booking): Closure => fn (): ?string => Pay::start($this->user, $booking->id, shown: 600)->paymentId;
+
+    $answer = $this->pair->raceThenAgain($level, $tap($this->booking), $tap($other));
+
+    expect($answer)->toBe(['waited' => true, 'value' => null, 'error' => 'due_in_other_payment'])->and(($this->end)()[0])->toBe(['pending']);
+})->with(RacePair::LEVELS);
+
+it('N13: two logins of one family tap at one moment: one attempt starts', function (string $level): void {
+    $caregiver = $this->pair->committed(fn (): User => BookingFixtures::caregiver(Person::query()->findOrFail($this->personId), ['bookings', 'payments']));
+    $tap = fn (User $user): Closure => fn (): ?string => Pay::start($user, $this->booking->id)->paymentId;
+
+    $answer = $this->pair->raceThenAgain($level, $tap($this->user), $tap($caregiver));
+
+    expect($answer)->toBe(['waited' => true, 'value' => null, 'error' => 'being_paid_by_another'])->and(($this->end)()[0])->toBe(['pending']);
+})->with(RacePair::LEVELS);

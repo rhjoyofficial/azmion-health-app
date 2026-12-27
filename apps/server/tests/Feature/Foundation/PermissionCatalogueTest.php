@@ -158,6 +158,8 @@ describe('the matrix file against spec/03 section 3', function (): void {
             'accounts.consent_log.read',
             // plan-WP-12 decision 46: the office list of bookings.
             'booking.bookings.read_office',
+            // plan-WP-13 decision 46: the own payout account, held payments, the payouts of one doctor.
+            'payments.payout_account.change_own', 'payments.held_payments.decide', 'payments.payout_holds.lift',
         ]);
         foreach ($extras as $row) {
             expect($row['description'] ?? '')->not->toBe('')

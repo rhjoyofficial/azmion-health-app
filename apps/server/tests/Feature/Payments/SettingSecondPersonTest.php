@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Settings\InvalidSettingValue;
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
@@ -126,3 +127,30 @@ it('opens nothing by calling the open door without an agreement', function (): v
     expect(fn () => app(SettingsService::class)->agreedByTwo()->set(PAY13_LIMIT, 5000, SettingScope::global(), 'The limit is too low.'))
         ->toThrow(QueryException::class, 'needs the agreement of a second person in the same transaction');
 });
+
+it('changes nothing for somebody who asked and may not any more, but takes a no', function (string $what): void {
+    expect(fn () => pay13_change($this->ann, 5000))->toThrow(InvalidSettingValue::class);
+    if ($what === 'locked') {
+        DB::table('users')->where('id', $this->ann->id)->update(['status' => 'locked']);
+    }
+    $id = MoneyApproval::query()->sole()->id;
+    $decide = function (bool $agrees) use ($what, $id): MoneyApproval {
+        pay13_as($this->ben);
+        if ($what === 'the right was taken away') {
+            app()->instance(PermissionLookup::class, new class($this->ann->id) implements PermissionLookup
+            {
+                public function __construct(private readonly string $without) {}
+
+                public function permissionsFor(User $user): array
+                {
+                    return $user->id === $this->without ? [] : PermissionKeys::all();
+                }
+            });
+        }
+
+        return app(DecideSettingValue::class)->handle($this->ben, $id, $agrees);
+    };
+
+    expect(fn () => $decide(true))->toThrow(PaymentProblem::class, 'asker_may_not')->and(pay13_limit())->toBe(2000)
+        ->and(MoneyApproval::query()->sole()->status)->toBe('pending')->and($decide(false)->status)->toBe('refused')->and(pay13_limit())->toBe(2000);
+})->with(['the right was taken away', 'locked']);
