@@ -121,6 +121,8 @@ const SPEC_COLUMN_DEPARTURES = [
         'hold_reason' => 'WP-13 15', 'confirmed_paisa' => 'WP-13 15', 'session_key' => 'WP-13 6', 'page_address_enc' => 'WP-13 6',
         'unused_reason' => 'WP-13 13', 'unused_entry_id' => 'WP-13 13', 'next_check_at' => 'WP-13 12', 'checks' => 'WP-13 12',
     ],
+    // WP-13a: which due a line asks for, so that a late payment finds the very dues it was for (013010).
+    'checkout_lines' => ['patient_due_id' => 'WP-13 13'],
     // plan-WP-13: the basket that holds a due, the part a refund has eaten, the rest (013010).
     'patient_dues' => ['in_checkout_id' => 'WP-13 31', 'netted_taka' => 'WP-13 27', 'owed_taka' => 'WP-13 27'],
     // plan-WP-05 departure 35 (R1): the expiring UPDATE stamps what the lot held, for the expiry debit check.

@@ -494,6 +494,16 @@ describe('dues and baskets', function (): void {
         schemaRefuses(fn () => $checkout->refresh()->update(['status' => 'open']), 'checkouts_one_living_basket_unique');
     });
 
+    it('names the due a line asks for, and only on a line of that kind', function (): void {
+        $due = PatientDue::factory()->create();
+        $checkout = Checkout::factory()->create();
+        $line = fn (string $kind): Closure => fn () => DB::table('checkout_lines')->insert(['checkout_id' => $checkout->id, 'kind' => $kind,
+            'description' => 'due', 'amount_taka' => 100, 'vat_class' => 'none', 'patient_due_id' => $due->id]);
+
+        schemaAccepts($line('due'));
+        schemaRefuses($line('doctor_service'), 'checkout_lines_due_check');
+    });
+
     it('never opens a second basket for a booking that was settled as free', function (): void {
         $free = Checkout::factory()->create(['subtotal_taka' => 0, 'total_taka' => 0]);
         $free->update(['status' => 'free']);
