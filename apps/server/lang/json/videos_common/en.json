@@ -102,6 +102,7 @@
     "videos_common.form.left_unsure": "You left the page before the answer came. Please look whether your last press was saved.",
     "videos_common.leave.title": "Leave this page?",
     "videos_common.leave.press": "Your last press is not saved yet. If you leave now, it may be lost.",
+    "videos_common.leave.words": "What you wrote is not saved. It is lost if you leave.",
     "videos_common.leave.stay": "Stay here",
     "videos_common.leave.go": "Leave",
     "videos_common.form.text": "Title and text",

@@ -47,7 +47,7 @@ export default function EditVideo(page: MyVideoPageProps) {
             activeKey="videos"
         >
             <Head title={t('console_videos.one')} />
-            <WriteLine>
+            <WriteLine hasTyping={form.touched && actions.save !== null}>
                 <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5">
                     <Link
                         href={actions.back}

@@ -102,6 +102,7 @@
     "videos_common.form.left_unsure": "উত্তর আসার আগেই আপনি পাতাটি ছেড়ে গেছেন। শেষে যা চেপেছিলেন তা সেভ হয়েছে কি না দেখে নিন।",
     "videos_common.leave.title": "এই পাতা ছেড়ে যাবেন?",
     "videos_common.leave.press": "শেষে যা চেপেছেন তা এখনও সেভ হয়নি। এখন চলে গেলে তা হারিয়ে যেতে পারে।",
+    "videos_common.leave.words": "আপনার লেখা সংরক্ষণ হয়নি। চলে গেলে লেখাটি হারিয়ে যাবে।",
     "videos_common.leave.stay": "এখানেই থাকুন",
     "videos_common.leave.go": "চলে যান",
     "videos_common.form.text": "শিরোনাম ও লেখা",

@@ -7,6 +7,7 @@ import {
     useEffect,
     useEffectEvent,
     useMemo,
+    useRef,
     useState,
     useSyncExternalStore,
 } from 'react';
@@ -86,13 +87,28 @@ export function useListVisit(
         },
     };
 
+    // The address changes when the answer is there. A change before that goes on from what was asked last, or the first would be lost.
+    const asking = useRef<{ from: ListState; next: ListState } | null>(null);
+    const current = () =>
+        asking.current?.from === state ? asking.current.next : state;
+
     const ask = (next: ListState, asked: string) => {
+        const mine = { from: state, next };
+        asking.current = mine;
         router.get(state.path, toQuery(next, allowed), {
             only: [prop],
             preserveState: true,
             preserveScroll: true,
             replace: true,
             ...callbacks,
+            onFinish: () => {
+                // Not when a later visit has ended this one.
+                if (asking.current === mine) {
+                    asking.current = null;
+                }
+
+                callbacks.onFinish();
+            },
             onSuccess: () => {
                 callbacks.onSuccess();
                 setShownWord(asked);
@@ -102,7 +118,7 @@ export function useListVisit(
     };
 
     const visit = (change: ListChange) =>
-        ask(nextListState(state, change), word);
+        ask(nextListState(current(), change), word);
 
     /** `change` goes with the word in the same request: "Clear" empties the word and the filters. */
     const search = (typed: string, change: ListChange = {}) => {
@@ -110,7 +126,7 @@ export function useListVisit(
         setWord(next);
         rememberWord(viewer, memory, next);
         // As for a filter: a new word starts on the first page.
-        ask(nextListState(state, { filters: {}, ...change }), next);
+        ask(nextListState(current(), { filters: {}, ...change }), next);
     };
 
     // A searching list asks with `ask`, not with a reload: a reload runs beside a later visit, and
