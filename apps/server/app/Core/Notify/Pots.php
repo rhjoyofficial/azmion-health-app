@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 final class Pots
 {
     /** From this share on the staff are told, and the code page tells everybody that many people are asking. */
-    private const int NEARLY_FULL_PERCENT = 80;
+    public const int NEARLY_FULL_PERCENT = 80;
 
     public function __construct(
         private readonly SettingsService $settings,

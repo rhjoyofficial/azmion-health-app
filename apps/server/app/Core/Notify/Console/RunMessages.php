@@ -10,6 +10,7 @@ use App\Core\Notify\MessageState;
 use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\Outbox;
 use App\Core\Notify\Pot;
+use App\Core\Notify\PotAlarm;
 use App\Core\Time\Clock;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Attributes\Description;
@@ -29,7 +30,7 @@ final class RunMessages extends Command
     /** So long the job of the Outbox may still be on its way; before that nobody else starts one. */
     private const int LOST_AFTER_SECONDS = 60;
 
-    public function handle(Clock $clock, FollowUps $followUps): int
+    public function handle(Clock $clock, FollowUps $followUps, PotAlarm $alarm): int
     {
         $now = $clock->now();
         if ((bool) $this->option('finish')) {
@@ -43,6 +44,7 @@ final class RunMessages extends Command
             LookAfterMessage::dispatch((string) $id);
         }
         $followUps->run();
+        rescue(fn () => $alarm->run());
 
         return self::SUCCESS;
     }
