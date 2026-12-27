@@ -19,7 +19,7 @@ final class SmsByNotice
         if ($rule->switch === null) {
             return true;
         }
-        $saved = $this->settings->json(self::KEY);
+        $saved = $this->settings->json('notifications.sms_by_notice');
         // A name that is missing in a saved value counts as its default, so a later package can add one.
         $value = $saved[$rule->switch] ?? $this->default($rule->switch);
 
