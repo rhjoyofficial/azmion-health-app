@@ -64,9 +64,10 @@ return [
     // under the rules of WP-11 (pictures in the vault, the publish mark of the shift). wp11-2: the two joined, one value for both.
     // wp11-wp18-1 and 2: the papers of the sample patient and the sample child (plan-WP-18 decision 55), PAT with the family role.
     // wp11-wp18-3: the website, the videos and the papers joined, one value for all of them.
-    // wp11-wp12a-wp18-1: the bookings beside them (plan-WP-12): the consent of a consult, the notices about bookings, the general form.
+    // wp11-wp12a-wp23-wp18-1: the bookings beside them (plan-WP-12): the consent of a consult, the notices about bookings, the general form.
+    // wp11-wp12a-wp23-wp18-1: the videos of the sample doctors in every state (plan-WP-23).
     'sample' => [
-        'seed_version' => 'wp11-wp12a-wp18-1',
+        'seed_version' => 'wp11-wp12a-wp23-wp18-1',
         // The sample login PIN (plan-WP-05 decision 24, plan-WP-07 decision 41 and R27: no password any more): only from
         // the environment, never in git. scripts/setup-local.ps1 draws one the PIN rules accept into apps/server/.env;
         // phpunit.xml carries a throwaway test value. The seed refuses a missing or too-easy PIN and stores it only as
