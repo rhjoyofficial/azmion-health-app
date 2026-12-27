@@ -98,6 +98,6 @@
     "booking_find.times.not_yet_body": "Before you can book, go back to the first page. It says what is missing.",
     "booking_find.times.to_start": "Go to the first page",
     "booking_find.times.to_doctors": "Other doctors",
-    "booking_find.times.failed": "This did not work. We do not know whether the time was kept. Look at your bookings before you try again.",
+    "booking_find.times.failed": "Something went wrong. We do not know whether the time was kept. Look at your bookings before you try again.",
     "booking_find.times.failed_line": "There is no connection. We do not know whether the time was kept. Look at your bookings before you try again."
 }

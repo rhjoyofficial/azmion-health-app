@@ -175,7 +175,7 @@ it('a move to a time that the plan of the doctor loses at that moment: booked an
         ->and($this->pair->on(fn (): array => CalendarFixtures::state($this->to)))->toBe($moveFirst ? ['booked', 'void'] : ['void', 'void']);
 })->with(RacePair::LEVELS)->with(['the move first' => [true], 'the plan first' => [false]]);
 
-it('R6: an unpaid time let go at the moment it is paid: the money goes back, or the cancel hears that the page is old', function (string $level, bool $cancelFirst): void {
+it('R6: an unpaid time let go at the moment it is paid: the money goes back, or the cancel hears that it was paid', function (string $level, bool $cancelFirst): void {
     [$held, $version] = $this->pair->committed(function (): array {
         $held = BookingFixtures::held($this->user, $this->personId, $this->to);
 
@@ -188,5 +188,5 @@ it('R6: an unpaid time let go at the moment it is paid: the money goes back, or 
 
     expect($answer['waited'])->toBeTrue()
         ->and($this->pair->on(fn (): array => BookingFixtures::state($held->id)))->toBe($cancelFirst ? ['cancelled', 'hold_expired_paid', 'cancelled'] : ['confirmed', null, 'waiting']);
-    $cancelFirst ? expect($answer['value'])->toBe('cancelled_before') : expect($answer['error'])->toContain('StaleWrite');
+    $cancelFirst ? expect($answer['value'])->toBe('cancelled_before') : expect($answer['error'])->toContain('share_changed');
 })->with(RacePair::LEVELS)->with(['the cancel first' => [true], 'the payment first' => [false]]);

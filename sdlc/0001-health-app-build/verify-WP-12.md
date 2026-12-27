@@ -144,9 +144,9 @@ Left as it is, for the lead:
 | `booking_steps.failed.payment` | টাকা পৌঁছেছে কি না আমরা জানি না। আবার টাকা দেওয়ার আগে দেখে নিন। | We do not know whether the payment arrived. Look before you pay again. |
 | `booking_steps.failed.look` | টাকা পৌঁছেছে কি না দেখুন | Look whether it is paid |
 | `booking_steps.failed.not_paid` | এই বুকিংয়ের টাকা এখনো দেওয়া হয়নি। এখন দিতে পারেন। | This booking is not paid yet. You can pay now. |
-| `booking_mine.lost.failed` | কাজটি হয়নি। আপনার পরিবর্তন পৌঁছেছে কি না আমরা জানি না। | This did not work. We do not know whether your change arrived. |
+| `booking_mine.lost.failed` | কোনো একটা সমস্যা হয়েছে। আপনার পরিবর্তন পৌঁছেছে কি না আমরা জানি না। | Something went wrong. We do not know whether your change arrived. |
 | `booking_office.server_failed` | কাজটি হয়নি। সমস্যাটি আমাদের। আবার চাপুন। দুবার চাপলে ক্ষতি নেই। | This did not work. The fault is ours. Press again. Pressing twice does no harm. |
-| `booking_find.times.failed` | কাজটি হয়নি। সময়টি রাখা হয়েছে কি না আমরা জানি না। আবার চেষ্টা করার আগে আপনার বুকিং দেখে নিন। | This did not work. We do not know whether the time was kept. Look at your bookings before you try again. |
+| `booking_find.times.failed` | কোনো একটা সমস্যা হয়েছে। সময়টি রাখা হয়েছে কি না আমরা জানি না। আবার চেষ্টা করার আগে আপনার বুকিং দেখে নিন। | Something went wrong. We do not know whether the time was kept. Look at your bookings before you try again. |
 | `admin_settings.error.percent` | শতাংশ সংখ্যায় লিখুন, দশমিকের পরে সর্বোচ্চ দুই ঘর। যেমন 12.50। | Type a percent with at most two decimals. For example 12.50. |
 | `admin_settings.list.not_added` | এই সংখ্যা এখনো তালিকায় নেই। “যোগ করুন” চাপুন, অথবা ঘরটি খালি করুন। | This number is not in the list yet. Press "Add", or empty the box. |
 | `schedule.toast.kept.one` | বুক করা বা এখন বুক হচ্ছে, এমন {count}টি সময় নতুন সময়ের বাইরে রয়ে গেছে। এই পাতার একেবারে উপরের তালিকা দেখুন। | {count} time stays outside the new hours, because it is booked or being booked. See the list at the top of this page. |
