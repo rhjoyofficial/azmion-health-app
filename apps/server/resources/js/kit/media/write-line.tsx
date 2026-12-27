@@ -2,8 +2,8 @@
 // browser ends the first when the second leaves, and what is saved makes the version of the second one old, so somebody would read
 // "Someone else changed this" about a press of their own.
 //
-// The page asks before it is left while a press waits or is on its way, and while words are typed that nobody saved. A visit of Inertia ends the write that is under way, so when
-// the page is left all the same, the next one says what became of the presses.
+// The page asks before it is left while a press waits or is on its way, and while words are typed that nobody saved. A visit of Inertia
+// ends the write that is under way, so when the page is left all the same, the next one says what became of the presses.
 //
 // `<WriteLine>` stands around the forms of a page; a form outside of one has a line for itself.
 import { router } from '@inertiajs/react';
