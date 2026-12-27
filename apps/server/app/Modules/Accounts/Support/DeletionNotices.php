@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Support;
 
 use App\Core\Notify\BesideTheChange;
+use App\Core\Notify\Circle;
 use App\Core\Notify\MessageAbout;
 use App\Core\Notify\MessageState;
 use App\Core\Notify\Models\MessageLog;
@@ -63,7 +64,7 @@ final class DeletionNotices
     {
         $person = self::person($request);
         $told = $this->receivers($request);
-        $this->tell($told, $person, $person->deleted_at !== null ? self::STARTED_REMOVED : self::STARTED);
+        $this->tell($told, $request, $person->deleted_at !== null ? self::STARTED_REMOVED : self::STARTED);
         if ($person->deleted_at !== null && $told === []) {
             $this->tellOperations(self::UNTOLD);
         }
@@ -77,7 +78,7 @@ final class DeletionNotices
             return;
         }
         $others = array_values(array_filter($this->families->managersOf($person), fn (User $user): bool => $user->id !== $askedBy->id));
-        $this->tell($others, $person, 'accounts.dependant_deletion_requested');
+        $this->tell($others, $request, 'accounts.dependant_deletion_requested');
     }
 
     /** The accept: switched off, with the last day to come back (`erase_after`). The person is signed out, so they get a text alone. */
@@ -88,9 +89,9 @@ final class DeletionNotices
         $date = self::day($request->erase_after ?? throw new LogicException('an accepted deletion has a date'));
         $key = self::keyFor($person, 'accepted');
         if ($person->user_id === null) {
-            $this->tell($told, $person, $key, ['date' => $date], text: false);
+            $this->tell($told, $request, $key, ['date' => $date], text: false);
         }
-        $this->textAccept($request, $told, $person, $key, ['date' => $date]);
+        $this->textAccept($request, $told, $key, ['date' => $date]);
         if ($person->deleted_at !== null && $told === []) {
             $this->tellOperations($key, ['date' => $date]);
         }
@@ -125,7 +126,7 @@ final class DeletionNotices
         if ($last !== null && $this->isOfThisNotice($last, $request, $user)) {
             return $last;
         }
-        $sms = $this->sms($user, $person, $key, ['date' => self::day($eraseAfter)], $about);
+        $sms = $this->sms($user, $request, $key, ['date' => self::day($eraseAfter)]);
         if ($sms === null) {
             return null;
         }
@@ -148,7 +149,7 @@ final class DeletionNotices
         if ($receivers === []) {
             $this->tellOperations($key, $values);
         } elseif ($person->user_id === null) {
-            $this->tell($receivers, $person, $key, $values, text: false);
+            $this->tell($receivers, $request, $key, $values, text: false);
         }
     }
 
@@ -170,17 +171,17 @@ final class DeletionNotices
     {
         $person = self::person($request);
         if ($person->user_id !== null) {
-            $this->tell($this->receivers($request), $person, 'accounts.deletion_kept');
+            $this->tell($this->receivers($request), $request, 'accounts.deletion_kept');
 
             return;
         }
-        $this->tell($this->receivers($request), $person, 'accounts.dependant_deletion_kept', ['name' => $person->display_name], text: false);
+        $this->tell($this->receivers($request), $request, 'accounts.dependant_deletion_kept', ['name' => $person->display_name], text: false);
     }
 
     /** An admin took the accept back: the record is open and the request still stands. */
     public function acceptUndone(DataRightsRequest $request): void
     {
-        $this->tell($this->receivers($request), self::person($request), 'accounts.deletion_accept_undone');
+        $this->tell($this->receivers($request), $request, 'accounts.deletion_accept_undone');
     }
 
     /** To operations and the admins, once each: a deletion could not be finished. The list of requests shows which and why. */
@@ -209,14 +210,14 @@ final class DeletionNotices
      * @param  list<User>  $users
      * @param  array<string, string>  $values
      */
-    private function tell(array $users, Person $person, string $key, array $values = [], bool $inApp = true, bool $text = true): void
+    private function tell(array $users, DataRightsRequest $request, string $key, array $values = [], bool $inApp = true, bool $text = true): void
     {
         foreach ($users as $user) {
             if ($inApp) {
-                AccountNotices::sendAfterCommit($user, $key, $values, personId: $person->id);
+                AccountNotices::sendAfterCommit($user, $key, $values, personId: $request->person_id);
             }
             if ($text) {
-                $this->write($user, $person, $key, $values);
+                $this->write($user, $request, $key, $values);
             }
         }
     }
@@ -228,9 +229,9 @@ final class DeletionNotices
      * @param  list<User>  $users
      * @param  array<string, string>  $values
      */
-    private function textAccept(DataRightsRequest $request, array $users, Person $person, string $key, array $values): void
+    private function textAccept(DataRightsRequest $request, array $users, string $key, array $values): void
     {
-        $written = array_filter($users, fn (User $user): bool => $this->write($user, $person, $key, $values, new MessageAbout('deletion', $request->id), mustArrive: true));
+        $written = array_filter($users, fn (User $user): bool => $this->write($user, $request, $key, $values, mustArrive: true));
         if (count($written) < count($users)) {
             $this->acceptUntexted();
         }
@@ -242,11 +243,11 @@ final class DeletionNotices
     }
 
     /** @param  array<string, string>  $values */
-    private function write(User $user, Person $person, string $key, array $values, ?MessageAbout $about = null, bool $mustArrive = false): bool
+    private function write(User $user, DataRightsRequest $request, string $key, array $values, bool $mustArrive = false): bool
     {
         $isWritten = false;
-        BesideTheChange::write(function () use ($user, $person, $key, $values, $about, $mustArrive, &$isWritten): void {
-            $sms = $this->sms($user, $person, $key, $values, $about, $mustArrive);
+        BesideTheChange::write(function () use ($user, $request, $key, $values, $mustArrive, &$isWritten): void {
+            $sms = $this->sms($user, $request, $key, $values, $mustArrive);
             if ($sms !== null) {
                 $this->outbox->sms($sms);
                 $isWritten = true;
@@ -265,10 +266,14 @@ final class DeletionNotices
     }
 
     /**
+     * The circle is the login itself, because no other circle knows who hears of a deletion: the person when they are switched off, and
+     * the former managers of a removed dependant. DeletionText asks receivers() again when the text leaves, so a manager who left the
+     * family meanwhile hears nothing about the child.
+     *
      * @param  array<string, string>  $values
      * @return OutgoingSms|null null: this login has no number any more
      */
-    private function sms(User $user, Person $person, string $key, array $values, ?MessageAbout $about = null, bool $mustArrive = false): ?OutgoingSms
+    private function sms(User $user, DataRightsRequest $request, string $key, array $values, bool $mustArrive = false): ?OutgoingSms
     {
         $phone = $user->phone_enc;
         if ($user->status === 'erased' || ! is_string($phone) || $phone === '') {
@@ -276,7 +281,8 @@ final class DeletionNotices
         }
         $text = $this->texts->of($key, $user->locale, $values) ?? throw new LogicException("no published text for {$key}");
 
-        return OutgoingSms::toLogin($user->id, $key, $text->body, Pot::Urgent, personId: $person->id, about: $about, mustArrive: $mustArrive, templateVersion: $text->version);
+        return OutgoingSms::toLogin($user->id, $key, $text->body, Pot::Urgent, Circle::Login, $request->person_id,
+            new MessageAbout('deletion', $request->id), mustArrive: $mustArrive, templateVersion: $text->version);
     }
 
     private static function person(DataRightsRequest $request): Person

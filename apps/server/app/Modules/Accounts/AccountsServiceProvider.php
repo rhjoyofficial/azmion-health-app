@@ -89,6 +89,7 @@ final class AccountsServiceProvider extends ServiceProvider
             $ask->circle(Circle::Side, fn (): MayStillHear => new SideStillHears($app->make(PersonSide::class), Scope::Bookings));
             $ask->circle(Circle::SidePayments, fn (): MayStillHear => new SideStillHears($app->make(PersonSide::class), Scope::Payments));
             $ask->about('deletion', fn (): StillTrue => $app->make(DeletionText::class));
+            $ask->shownTo('deletion', fn (): MayStillHear => $app->make(DeletionText::class));
             $ask->about('phone_move', fn (): StillTrue => new OpenMoveText);
             $ask->about('invitation', fn (): StillTrue => $app->make(OpenInvitationText::class));
         });

@@ -46,7 +46,8 @@ final class AskAgain
     }
 
     /**
-     * Asked besides the circle, for a thing that can be hidden from one login of a person's side.
+     * Asked besides the circle, also where the circle asks nobody: for a thing that can be hidden from one login of a person's side,
+     * or whose readers are found in a way of their own.
      *
      * @param  Closure(): MayStillHear  $answer
      */
@@ -90,19 +91,20 @@ final class AskAgain
     private function circleSaysNo(MessageLog $row): ?string
     {
         $circle = Circle::from($row->circle);
-        if ($circle->asksNobody()) {
-            return null;
-        }
-        if (! isset($this->circles[$circle->value])) {
+        if (! $this->answersFor($circle)) {
             return $this->nobodyToAsk($row, $circle->value);
         }
 
         $about = $row->about();
         $viewer = $about === null ? null : $this->viewers[$about->type] ?? null;
-        $mayHear = $row->user_id !== null && $this->circles[$circle->value]()->mayStillHear($row->user_id, $row->person_id, $about)
-            && ($viewer === null || $viewer()->mayStillHear($row->user_id, $row->person_id, $about));
+        $asked = [$circle->asksNobody() ? null : $this->circles[$circle->value], $circle === Circle::Number ? null : $viewer];
+        foreach (array_filter($asked) as $answer) {
+            if ($row->user_id === null || ! $answer()->mayStillHear($row->user_id, $row->person_id, $about)) {
+                return 'not_in_circle';
+            }
+        }
 
-        return $mayHear ? null : 'not_in_circle';
+        return null;
     }
 
     private function isNotTrue(MessageLog $row): ?string
