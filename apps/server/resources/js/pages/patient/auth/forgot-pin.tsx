@@ -74,6 +74,7 @@ export default function ForgotPin(props: ForgotPinPageProps) {
                         <CodeStep
                             codeLength={props.codeLength}
                             resendAfterSeconds={props.resendAfterSeconds}
+                            manyAsk={props.manyAskForCodes}
                             error={errors.code}
                             busy={busy}
                             onVerify={(code) =>

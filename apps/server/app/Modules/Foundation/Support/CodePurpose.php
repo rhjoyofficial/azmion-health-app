@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Foundation\Support;
 
+use App\Core\Notify\Pot;
 use App\Modules\Foundation\SignIn\Surface;
 
 /**
@@ -67,6 +68,21 @@ enum CodePurpose: string
     public function stored(): array
     {
         return $this === self::SignIn ? [self::SignUp, self::SignIn] : [$this];
+    }
+
+    /**
+     * What a code of this (stored) purpose is paid from (plan-WP-15 decision 6). The three that a server sends for somebody else
+     * depend on the number: does a patient login that is open hold it?
+     */
+    public function pot(Surface $surface, bool $isOfPatientLogin = false): Pot
+    {
+        return match ($this) {
+            self::StaffSignIn => Pot::CodeStaff,
+            self::NewDevice, self::PhoneChangeOld, self::PhoneChangeNew => $surface->isPatientSide() ? Pot::CodeKnown : Pot::CodeStaff,
+            self::SignIn, self::PinReset => Pot::CodeKnown,
+            self::SignUp, self::DoctorSignUp, self::PhoneMoveNew => Pot::CodeNew,
+            self::CaregiverInvite, self::ConsentProof, self::AssistSession => $isOfPatientLogin ? Pot::CodeKnown : Pot::CodeNew,
+        };
     }
 
     /** @return list<string> */

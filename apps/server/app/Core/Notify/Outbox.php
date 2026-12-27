@@ -10,7 +10,10 @@ use App\Core\Notify\Jobs\SendMessage;
 use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\Sms\SmsHandover;
 use App\Core\Phone\BdPhone;
+use App\Core\Queues\QueueName;
 use App\Core\Time\Clock;
+use App\Core\Time\DhakaTime;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use SensitiveParameter;
@@ -81,13 +84,11 @@ final class Outbox
             };
 
             $now = $this->clock->now();
-            $row = MessageLog::query()->create([
-                'channel' => NotifyChannel::Sms->value, 'template_key' => $templateKey, 'pot' => $pot->value, 'circle' => Circle::Number->value,
+            $row = $this->rowToNumber($phone, $templateKey, $pot, [
                 'about_type' => 'code', 'about_id' => $key,
-                'to_hash' => BlindIndex::of(BlindIndex::PHONE, $phone), 'to_masked' => BdPhone::mask($phone),
                 'body_enc' => $this->sms->mayPractise() ? $text : null,
-                'reason' => $reason, 'created_at' => $now, 'updated_at' => $now,
-            ] + ($reason !== null ? ['status' => MessageState::Skipped->value, 'provider' => null] : [
+                'reason' => $reason,
+            ] + ($reason !== null ? ['status' => MessageState::Skipped->value] : [
                 'status' => MessageState::Sending->value, 'provider' => $service, 'parts' => $parts,
                 'claimed_at' => $now, 'due_at' => $now->addSeconds($pot->lookAfterSeconds()),
             ]));
@@ -96,6 +97,42 @@ final class Outbox
         });
 
         return $taken === null ? MessageState::Skipped : $this->delivery->write($taken, $this->delivery->send($taken));
+    }
+
+    /** A code that was not made, with the reason: the message log shows that somebody asked for it. */
+    public function codeNotMade(#[SensitiveParameter] string $phone, string $templateKey, Pot $pot, string $key, string $reason): void
+    {
+        DB::transaction(function () use ($phone, $templateKey, $pot, $key, $reason): void {
+            $this->rowToNumber($phone, $templateKey, $pot, ['about_type' => 'code', 'about_id' => $key, 'status' => MessageState::Skipped->value, 'reason' => $reason]);
+            if ($reason === 'day_limit') {
+                $this->pots->countRefused($pot);
+            }
+        });
+    }
+
+    /** Did this number get, or perhaps get, a code from this pot since then? */
+    public function hasCodeSince(#[SensitiveParameter] string $phone, Pot $pot, CarbonImmutable $since): bool
+    {
+        return MessageLog::query()
+            ->where('to_hash', Bytea::literal(BlindIndex::of(BlindIndex::PHONE, $phone)))
+            ->where('created_at', '>', $since->format('Y-m-d H:i:s.uP'))
+            ->where('pot', $pot->value)
+            ->whereIn('status', [MessageState::Sending->value, MessageState::Unknown->value, MessageState::Sent->value, MessageState::Delivered->value, MessageState::Logged->value])
+            ->exists();
+    }
+
+    /**
+     * A number asked for more codes than a day allows (decision 6). One row a day and number, so the admins see it in the message
+     * log: a stranger who keeps typing it, or an owner who needs help. It says nothing of an account, and nothing was read about one.
+     */
+    public function numberLimitReached(#[SensitiveParameter] string $phone, Pot $pot): void
+    {
+        DB::transaction(function () use ($phone, $pot): void {
+            $key = $this->keys->claim("otp.number_limit:{$phone}:".DhakaTime::date($this->clock->now()));
+            if ($key !== null) {
+                $this->rowToNumber($phone, 'otp.number_limit', $pot, ['once_key' => $key, 'status' => MessageState::Skipped->value, 'reason' => 'number_limit']);
+            }
+        });
     }
 
     /** The newest message about this thing to this number, or to this login: what became of the last run. */
@@ -112,7 +149,23 @@ final class Outbox
     /** Tells a worker, after the commit. When the queue is away, the job of every minute finds the row. */
     public static function tell(string $id, Pot $pot, int $seconds = 0): void
     {
-        DB::afterCommit(fn () => rescue(fn () => SendMessage::dispatch($id)->onQueue($pot->queue())->delay($seconds > 0 ? $seconds : null)));
+        DB::afterCommit(fn () => rescue(function () use ($id, $pot, $seconds): void {
+            $job = SendMessage::dispatch($id)->delay($seconds > 0 ? $seconds : null);
+            // Each name written out: tests/Architecture/QueuesTest.php checks that a Horizon supervisor reads it.
+            $pot->queue() === QueueName::Messages ? $job->onQueue(QueueName::Messages) : $job->onQueue(QueueName::Critical);
+        }));
+    }
+
+    /** @param  array<string, mixed>  $values */
+    private function rowToNumber(#[SensitiveParameter] string $phone, string $templateKey, Pot $pot, array $values): MessageLog
+    {
+        $now = $this->clock->now();
+
+        return MessageLog::query()->create($values + [
+            'channel' => NotifyChannel::Sms->value, 'template_key' => $templateKey, 'pot' => $pot->value, 'circle' => Circle::Number->value,
+            'to_hash' => BlindIndex::of(BlindIndex::PHONE, $phone), 'to_masked' => BdPhone::mask($phone),
+            'provider' => null, 'created_at' => $now, 'updated_at' => $now,
+        ]);
     }
 
     private function write(OutgoingSms $sms): ?string

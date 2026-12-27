@@ -20,6 +20,8 @@ final class OtpRequestRequest extends FormRequest
             'purpose' => ['sometimes', 'string', 'max:32'],
             'app' => ['sometimes', 'string', 'in:patient,doctor'],
             'locale' => ['sometimes', 'string', 'in:bn,en'],
+            // A device that was signed in with this login before has a count of its own (plan-WP-15 decision 6).
+            'trust_token' => ['sometimes', 'nullable', 'string', 'max:64'],
         ];
     }
 }

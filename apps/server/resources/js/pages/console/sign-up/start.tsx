@@ -101,6 +101,7 @@ export default function SignUpStart(props: SignUpStartPageProps) {
                         <CodeStep
                             codeLength={props.codeLength}
                             resendAfterSeconds={props.resendAfterSeconds}
+                            manyAsk={props.manyAskForCodes}
                             error={errors.code ?? codeProblem}
                             busy={busy}
                             onVerify={(code) => submit(verifyCode, { code })}

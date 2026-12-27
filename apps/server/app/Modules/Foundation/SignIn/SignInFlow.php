@@ -99,9 +99,9 @@ final class SignInFlow
     }
 
     /** Step 1: ask for a code; the same answer whatever the phone (RequestCode, decision 7). @throws CodeProblem */
-    public function requestCode(Surface $surface, string $phone, string $locale, string $purpose = ''): CodeRequested
+    public function requestCode(Surface $surface, string $phone, string $locale, string $purpose = '', ?DeviceInfo $device = null): CodeRequested
     {
-        return $this->requestCode->handle($phone, self::requestPurpose($surface, $purpose), $surface, $locale);
+        return $this->requestCode->handle($phone, self::requestPurpose($surface, $purpose), $surface, $locale, device: $device);
     }
 
     /**

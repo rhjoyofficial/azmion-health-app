@@ -53,6 +53,7 @@
     "auth.intro.staff": "Use the phone number your admin registered. There is no password.",
     "auth.phone_hint": "A Bangladesh mobile number, for example 01712 345678",
     "auth.code_format": "Type all 6 digits of the code.",
+    "auth.many_ask_for_codes": "Many people are asking for codes just now. If none comes in 5 minutes, please try again tomorrow or call us. In danger call 999.",
     "auth.code_valid_for": "The code works for {m} minutes.",
     "auth.resend_in": "Resend code in {s} seconds",
     "auth.open_message_log": "Open the message log",

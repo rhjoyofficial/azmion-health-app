@@ -1328,6 +1328,9 @@ paths:
                                 purpose: { type: string }
                                 app: { type: string, enum: [patient, doctor] }
                                 locale: { type: string, enum: [bn, en] }
+                                trust_token:
+                                    type: string
+                                    description: Of an earlier sign-in on this device; strangers who type the number then do not use up its codes.
             responses:
                 '202':
                     description: Asked (the same answer for every phone).
@@ -1336,10 +1339,13 @@ paths:
                             schema:
                                 type: object
                                 additionalProperties: false
-                                required: [sent, code_valid_minutes]
+                                required: [sent, code_valid_minutes, many_ask]
                                 properties:
                                     sent: { type: boolean }
                                     code_valid_minutes: { type: integer }
+                                    many_ask:
+                                        type: boolean
+                                        description: Many people ask for codes today, so one may not come. The same for every phone.
                 '422': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
                 '503': { $ref: '#/components/responses/Problem' }

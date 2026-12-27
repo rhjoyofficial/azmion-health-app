@@ -49,6 +49,19 @@ final class Pots
         return $taken === 1;
     }
 
+    /** Asked before a code is made, so that a refusal does not end the one the person has. take() still decides. */
+    public function hasRoom(Pot $pot, int $parts): bool
+    {
+        return $pot->onlyAlarms() || $this->today()[$pot->value]['parts'] + $parts <= $this->ceiling($pot);
+    }
+
+    /** A message that was not even begun, because hasRoom() said no. */
+    public function countRefused(Pot $pot): void
+    {
+        DB::statement('INSERT INTO sms_day_pots (day, pot, refused) VALUES (?, ?, 1) ON CONFLICT (day, pot) DO UPDATE SET refused = sms_day_pots.refused + 1',
+            [DhakaTime::date($this->clock->now()), $pot->value]);
+    }
+
     public function isNearlyFull(Pot $pot): bool
     {
         $count = $this->today()[$pot->value];

@@ -6,7 +6,12 @@ namespace App\Modules\Foundation\Jobs;
 
 use App\Core\Crypto\BlindIndex;
 use App\Core\Database\Casts\Bytea;
-use App\Core\Notify\Sms\SmsSender;
+use App\Core\Notify\MessageAbout;
+use App\Core\Notify\MessageState;
+use App\Core\Notify\Outbox;
+use App\Core\Notify\Pot;
+use App\Core\Notify\Pots;
+use App\Core\Notify\SmsLength;
 use App\Core\Queues\QueueName;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
@@ -25,7 +30,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * SendOtpJob of spec/01 section 7 (3 tries, backoff 5, 30, 60 s; `default` queue). Queued by RequestCode on every
+ * SendOtpJob of spec/01 section 7 (3 tries, backoff 5, 30, 60 s; `critical` queue). Queued by RequestCode on every
  * request; HERE the account is looked up and the code is written only when the plan says so (decisions 6, 7, R1, R3):
  *
  * | asked (per surface)        | code written when                                          | stored purpose       |
@@ -40,8 +45,15 @@ use Illuminate\Support\Str;
  *
  * The row names the surface's audience (departure B-A2): VerifyCode passes it only on a surface of that audience.
  * Writing a code voids the older live codes of the same phone, audience and purpose family (`code_voided` event, R26), in one
- * transaction with the new row; then the text "Your Dorodi code is ..." goes to the SmsSender. Encrypted on the queue:
+ * transaction with the new row; then the text "Your Dorodi code is ..." goes to the Outbox. Encrypted on the queue:
  * the payload holds the full phone number.
+ *
+ * Another try only after a clear "no" of the SMS service, with a new code (plan-WP-15 decision 2). When nobody knows whether the
+ * code went out, also because the worker died, it is kept: a new one would end the one that may be on its way.
+ *
+ * No SMS from an empty pot, and from 80 % of the pot of the new numbers only one an hour for each of them (decision 6). The code
+ * the person has then goes on as if it were new, and without one a stand-in row is written: the next step must not tell who
+ * got no code, because that tells whose number has a login.
  *
  * The stand-in row of a forgot-PIN request (B-N1): VerifyCode shows the tries left on the patient side whenever a live
  * code row exists, so a row must exist for every number, or the wrong-code answer tells who has an account. The
@@ -69,12 +81,21 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
         public readonly Surface $surface,
         public readonly string $locale,
         public readonly ?string $userId,
+        // Null in a job that the version before WP-15 queued.
+        public readonly ?string $key = null,
+        public readonly ?bool $isKnownDevice = null,
     ) {
-        $this->onQueue(QueueName::Default);
+        $this->onQueue(QueueName::Critical);
     }
 
-    public function handle(OtpHasher $hasher, SmsSender $sms, SettingsService $settings, Clock $clock): void
+    public function handle(OtpHasher $hasher, Outbox $outbox, Pots $pots, SettingsService $settings, Clock $clock): void
     {
+        $key = $this->key ?? (string) Str::uuid7();
+        $last = $outbox->lastAbout(new MessageAbout('code', $key), $this->phone);
+        if ($last !== null && $last->status !== MessageState::Failed->value) {
+            return;
+        }
+
         $phoneHash = BlindIndex::of(BlindIndex::PHONE, $this->phone);
         [$stored, $accountId, $standIn] = $this->decide($phoneHash);
         if ($stored === null) {
@@ -82,8 +103,62 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
         }
 
         $minutes = $settings->int('otp.valid_minutes');
-        $code = $standIn ? bin2hex(random_bytes(32)) : $hasher->generate();
+        $code = $hasher->generate();
+        $text = $this->text($code, $minutes);
+        $pot = $stored->pot($this->surface);
+        $template = 'otp.'.$stored->value;
+        // A second try was let through, and paid, by the first one.
+        $refused = $standIn || $last !== null ? null : $this->refusal($outbox, $pots, $clock, $pot, SmsLength::parts($text));
 
+        if ($refused !== null) {
+            $this->keepOrStandIn($hasher, $clock, $phoneHash, $stored, $accountId, $minutes);
+            $outbox->codeNotMade($this->phone, $template, $pot, $key, $refused);
+
+            return;
+        }
+
+        $this->replace($hasher, $clock, $phoneHash, $stored, $accountId, $minutes, $standIn ? bin2hex(random_bytes(32)) : $code);
+        if ($standIn) {
+            return;
+        }
+
+        $state = $outbox->code($this->phone, $text, $template, $pot, $key, $this->mayExceed());
+        if ($state === MessageState::Failed && $this->attempts() < $this->tries) {
+            $this->release($this->backoff[$this->attempts() - 1]);
+        }
+    }
+
+    /** Unset, not null, in a job that the version before WP-15 queued. */
+    private function mayExceed(): bool
+    {
+        return ($this->isKnownDevice ?? null) === true;
+    }
+
+    private function refusal(Outbox $outbox, Pots $pots, Clock $clock, Pot $pot, int $parts): ?string
+    {
+        return match (true) {
+            $this->mayExceed() => null,
+            ! $pots->hasRoom($pot, $parts) => 'day_limit',
+            $pot === Pot::CodeNew && $pots->isNearlyFull($pot) && $outbox->hasCodeSince($this->phone, $pot, $clock->now()->subHour()) => 'person_limit',
+            default => null,
+        };
+    }
+
+    /** The live code gets the time and the tries of a new one; without a live code a stand-in is written. */
+    private function keepOrStandIn(OtpHasher $hasher, Clock $clock, string $phoneHash, CodePurpose $stored, ?string $accountId, int $minutes): void
+    {
+        $now = $clock->now();
+        $kept = OtpCode::query()->where('phone_hash', Bytea::literal($phoneHash))->where('audience', $this->surface->audience())
+            ->whereIn('purpose', $this->purpose->storedValues())->whereNull('consumed_at')->where('expires_at', '>', $now->format('Y-m-d H:i:s.uP'))
+            ->toBase()->update(['attempts' => 0, 'expires_at' => $now->addMinutes($minutes)->format('Y-m-d H:i:s.uP'), 'updated_at' => $now->format('Y-m-d H:i:s.uP')]);
+        if ($kept === 0) {
+            $this->replace($hasher, $clock, $phoneHash, $stored, $accountId, $minutes, bin2hex(random_bytes(32)));
+        }
+    }
+
+    /** Ends the older live codes and writes this one. */
+    private function replace(OtpHasher $hasher, Clock $clock, string $phoneHash, CodePurpose $stored, ?string $accountId, int $minutes, string $code): void
+    {
         DB::transaction(function () use ($hasher, $clock, $phoneHash, $stored, $accountId, $minutes, $code): void {
             $now = $clock->now();
             $at = $now->format('Y-m-d H:i:s.uP');
@@ -117,10 +192,6 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
                 'updated_at' => $now,
             ]);
         });
-
-        if (! $standIn) {
-            $sms->send($this->phone, $this->text($code, $minutes), 'otp.'.$stored->value);
-        }
     }
 
     /**
