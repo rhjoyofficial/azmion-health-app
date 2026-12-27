@@ -232,7 +232,7 @@ Not run again: the folders of other packages, the schema tests and the film cutt
 
 ## Joined with doctors, website, vault, booking and failed writes, 27 Dec 2026
 
-Branch `wp/23-r2-join`: base `wp/12a-r2-join` (b84241bb, later 1c8b1a0f and 44ae8d07) and `wp/23-videos` (fb052bed). Outputs: `wp08-scratch/join23/out`. This is the first part: the touched areas. The whole suite follows on its own.
+Branch `wp/23-r2-join`: base `wp/12a-r2-join` (b84241bb, later 1c8b1a0f and 44ae8d07) and `wp/23-videos` (fb052bed). Outputs: `wp08-scratch/join23/out`. First the touched areas, then the whole suite (at the end of this section).
 
 What git did not show, and what was done:
 
@@ -245,7 +245,7 @@ What git did not show, and what was done:
 
 | Check | Output | Result |
 |---|---|---|
-| Education (the films) | `a01`, `a02`, `cutter` | 548, 1508; the 42 that need the film cutter ran in `cutter` |
+| Education (the films) and the unit tests of files | `a01`, `a02`, `cutter` | 548, 1508; the 42 that need the film cutter ran in `cutter` |
 | Vault | `a03`, `a04`, `m1`, `sweep` | 432; 586 and 1 red (`VaultMenuTest`, repaired in the base, green in `m1`); 50; 30 |
 | Settings, health page, files, HTTP, notices | `a05`, `th` | 898; 13 |
 | Website | `a07` | 1357 |
@@ -259,7 +259,27 @@ What git did not show, and what was done:
 | Pages in a real browser: booking with its payment, films, failed writes, page weights | `b1` to `b7` | 3, 9, 78, 90, 139, 116, 112 |
 | Larastan, Pint, types, lint, format, build | `stan2`, `pint2`, `pint4`, `pint5`, `types`, `lint`, `fmt2`, `build` | clean (`pint2` named one import order, repaired) |
 
-Not checked here: the rest of the suite, the six presses of the walk with the server stopped, and films of real phones.
+### The whole suite, on one commit
+
+Everything ran on 2575989f, the merged head. After it only this file changed. Outputs: `wp08-scratch/join23/B/out`; `B/count.py` counts them and checks that each test file stands in exactly one list and has run (881 PHP files, 404 unit files, 91 browser files).
+
+| Check | Result |
+|---|---|
+| PHP | 18497 passed, 0 failed, 46 skipped |
+| of these: Accounts, Admin, Booking, Doctors | 2609, 698, 840, 1953 |
+| Education, Vault, Website, Payments, Prescriptions | 771, 1019, 1357, 155, 38 |
+| Schema with all races, Foundation, Core, Units, Architecture | 4083, 1152, 1313, 1960, 99 |
+| Sample data, UI, Support, Health, Dev, routes, example | 91, 244, 54, 38, 17, 5, 1 |
+| Skipped: 42 need the film cutter and passed in `cutter`; 3 step aside because the person sections are built; 1 measures the machine and is run by hand | |
+| Unit tests | 5717 passed. Six files did not start on the full PC and passed alone (`x01`): `app-doctor-words`, `app-styles`, `kit/accounts/health-lists`, `kit/accounts/limit-line`, `kit/auth/code-step`, `kit/auth/two-step-panel` |
+| Browser, with the page weights | 2440 passed |
+| Build, types, lint, format, Larastan, Pint | clean |
+| Fresh database, seed, sample twice, reset, sample | clean |
+| Journeys on the website | 11 of 12. Red: the time until the menu answers on 4G, 3542 ms on `/bn` and 3729 ms on `/bn/doctors`, limit 3000, on a busy PC. To be measured again on a quiet one |
+
+`Families::managersOf` took up to 35 seconds inside the sample tests. On a seeded database with fresh statistics it takes 1.1 ms (`explain`), so nothing is changed: inside the open transaction of a test PostgreSQL does not know yet how many rows there are.
+
+Not checked here: the six presses of the walk with the server stopped, and films of real phones.
 
 ## Seen, and not repaired now
 
