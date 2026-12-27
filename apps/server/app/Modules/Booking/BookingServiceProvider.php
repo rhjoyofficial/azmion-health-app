@@ -16,7 +16,12 @@ use App\Modules\Booking\Http\Support\HelpWithARefusal;
 use App\Modules\Booking\Listeners\LookForClash;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Policies\BookingPolicy;
+use App\Modules\Booking\Support\BookingMoney;
+use App\Modules\Booking\Support\BookingPurpose;
 use App\Modules\Doctors\Events\DoctorScheduleClashFound;
+use App\Modules\Payments\Contracts\BookingDebts;
+use App\Modules\Payments\Contracts\CheckoutPurpose;
+use App\Modules\Payments\Contracts\RefundDoor;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -33,6 +38,10 @@ final class BookingServiceProvider extends ServiceProvider
         // WP-13 and WP-16 bind their own; `If`, so the order of the providers does not matter.
         $this->app->bindIf(PaymentDoor::class, PracticePayments::class);
         $this->app->bindIf(CallPresence::class, PresenceUnknown::class);
+        // What the Payments module asks a booking (plan-WP-13, "Interfaces").
+        $this->app->bind(BookingDebts::class, BookingMoney::class);
+        $this->app->bind(RefundDoor::class, BookingMoney::class);
+        $this->app->tag(BookingPurpose::class, CheckoutPurpose::TAG);
         $this->app->tag(BookingSection::class, PersonDataRegistry::SECTIONS);
         $this->app->tag(LiveBookingBlocker::class, PersonDataRegistry::BLOCKERS);
         $this->app->tag(LiveBookingRemoval::class, PersonDataRegistry::REMOVAL_CHECKS);

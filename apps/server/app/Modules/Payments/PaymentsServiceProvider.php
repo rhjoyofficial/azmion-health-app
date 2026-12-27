@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Modules\Payments;
 
 use App\Core\Settings\Contracts\SecondPerson;
+use App\Modules\Booking\Events\BookingCancelled;
 use App\Modules\Payments\Contracts\FeeLookup;
+use App\Modules\Payments\Listeners\SettleDebtOfCancelledBooking;
 use App\Modules\Payments\Models\DoctorFeeOffer;
 use App\Modules\Payments\Policies\DoctorFeeOfferPolicy;
 use App\Modules\Payments\Support\DatabaseFeeLookup;
 use App\Modules\Payments\Support\SettingSecondPerson;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -27,5 +30,6 @@ final class PaymentsServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::policy(DoctorFeeOffer::class, DoctorFeeOfferPolicy::class);
+        Event::listen(BookingCancelled::class, SettleDebtOfCancelledBooking::class);
     }
 }
