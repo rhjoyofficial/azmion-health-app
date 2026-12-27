@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use App\Core\DataRights\PersonDataMap;
+use App\Core\Notify\AskAgain;
 use App\Core\Notify\Circle;
+use App\Core\Notify\Contracts\MayStillHear;
 use App\Core\Notify\Jobs\SendMessage;
 use App\Core\Notify\MessageAbout;
 use App\Core\Notify\MessageDelivery;
@@ -67,6 +69,13 @@ it('empties the last word also when it could not be sent', function (SmsAnswer $
 
 it('ends a message that was with the service at the erasure, whatever the service says', function (SmsAnswer $answer, string $status, ?string $reason, Circle $circle): void {
     $sms = OutgoingSms::toLogin($this->user->id, 'booking.confirmed', 'Your consult is confirmed.', Pot::Urgent, $circle, $this->person->id);
+    app(AskAgain::class)->circle(Circle::Critical, fn (): MayStillHear => new class implements MayStillHear
+    {
+        public function mayStillHear(string $userId, ?string $personId, ?MessageAbout $about): bool
+        {
+            return true;
+        }
+    });
     $id = MessageFixtures::rowOnly($sms);
     $taken = $this->delivery->take($id);
     ErasureFixtures::run($this->request);
@@ -118,3 +127,17 @@ it('leaves no id and no number in the two tables that remember what was told', f
             ->and($key)->toStartWith('booking.confirmed:');
     }
 });
+
+it('empties a warning to a number that is no login, when it ends after the erasure', function (SmsAnswer $answer, string $status): void {
+    $this->sms->says($answer);
+    // The old number after a change: the row names no login, and nothing but the number leads to the person.
+    $id = MessageFixtures::rowOnly(OutgoingSms::toNumber($this->phone, 'security.phone_change_not_me', 'Was it you? /freeze/abc', Pot::Urgent));
+    ErasureFixtures::run($this->request);
+    foreach (range(1, 6) as $_) {
+        SendMessage::dispatchSync($id);
+        $this->clock->advance('PT10M');
+        MessageFixtures::minute();
+    }
+
+    expect(MessageFixtures::row($id))->status->toBe($status)->body_enc->toBeNull()->to_enc->toBeNull();
+})->with(['it left' => [SmsAnswer::accepted('T-1'), 'sent'], 'no' => [SmsAnswer::refused('wrong_number'), 'failed'], 'silence' => [SmsAnswer::unknown(), 'unknown']]);

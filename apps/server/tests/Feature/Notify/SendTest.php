@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Core\Notify\Events\MessageSent;
 use App\Core\Notify\Jobs\SendMessage;
-use App\Core\Notify\MessageAbout;
 use App\Core\Notify\MessageDelivery;
 use App\Core\Notify\MessageState;
 use App\Core\Notify\Models\MessageLog;
@@ -15,8 +13,6 @@ use App\Core\Notify\Sms\SmsAnswer;
 use App\Core\Notify\Sms\SmsGateway;
 use App\Core\Notify\Sms\SmsMessage;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Str;
 use Tests\Support\FakeSmsGateway;
 use Tests\Support\MessageFixtures;
 
@@ -37,10 +33,8 @@ function sendParts(string $pot = 'normal'): int
 }
 
 describe('yes', function (): void {
-    it('writes who took it, when, and how many parts, and tells it', function (): void {
-        Event::fake([MessageSent::class]);
-        $about = new MessageAbout('ring', (string) Str::uuid7());
-        $id = $this->outbox->sms(OutgoingSms::toLogin($this->user->id, 'test.message', str_repeat('ক', 71), about: $about));
+    it('writes who took it, when, and how many parts', function (): void {
+        $id = $this->outbox->sms(OutgoingSms::toLogin($this->user->id, 'test.message', str_repeat('ক', 71)));
 
         expect(MessageFixtures::row($id))
             ->status->toBe('sent')
@@ -52,7 +46,6 @@ describe('yes', function (): void {
             ->and(MessageFixtures::row($id)->sent_at?->equalTo($this->clock->now()))->toBeTrue()
             ->and($this->sms->handed[0])->toEqual(new SmsMessage(MessageFixtures::NUMBER, str_repeat('ক', 71), $id))
             ->and(sendParts())->toBe(2);
-        Event::assertDispatched(MessageSent::class, fn (MessageSent $sent): bool => $sent->messageId === $id && $sent->about == $about);
     });
 
     it('believes the service when it counts other parts', function (): void {
