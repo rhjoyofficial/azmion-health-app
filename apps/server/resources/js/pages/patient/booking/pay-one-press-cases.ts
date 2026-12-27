@@ -21,6 +21,7 @@ import { page as browser, userEvent } from 'vite-plus/test/browser/context';
 import { playMicrophone } from '@/kit/booking/played-microphone';
 import {
     PAGE as STEPS,
+    PAY,
     consentStep,
     stepsPage,
 } from '@/kit/booking/test-fixtures';
@@ -103,7 +104,7 @@ let letGo = () => {};
 let gate: Promise<void> | undefined;
 let asked: Asked[] = [];
 
-const paid = () => asked.filter(({ path }) => /\/pay$/.test(path)).length;
+const paid = () => asked.filter(({ path }) => path === PAY).length;
 const answers = async () => {
     gate = undefined;
     letGo();
@@ -163,32 +164,33 @@ function useApp(width: number) {
         playMicrophone();
         asked = playServer(({ method, path }) => ({
             after: method === 'GET' ? undefined : gate,
-            page: /\/pay$/.test(path)
-                ? serverPage('patient/booking/show', STEPS, show)
-                : path === HOME
-                  ? serverPage('patient/home', HOME)
-                  : serverPage('patient/booking/steps', STEPS, {
-                        ...stepsPage,
-                        consent: {
-                            ...consentStep,
-                            state: 'given',
-                            giveUrl: null,
-                        },
-                        ...(method === 'GET'
-                            ? {}
-                            : {
-                                  intake: {
-                                      ...stepsPage.intake!,
-                                      version: 'v1',
-                                      answers: [
-                                          {
-                                              question: 'problem',
-                                              answer: 'Fever',
-                                          },
-                                      ],
-                                  },
-                              }),
-                    }),
+            page:
+                path === PAY
+                    ? serverPage('patient/booking/show', STEPS, show)
+                    : path === HOME
+                      ? serverPage('patient/home', HOME)
+                      : serverPage('patient/booking/steps', STEPS, {
+                            ...stepsPage,
+                            consent: {
+                                ...consentStep,
+                                state: 'given',
+                                giveUrl: null,
+                            },
+                            ...(method === 'GET'
+                                ? {}
+                                : {
+                                      intake: {
+                                          ...stepsPage.intake!,
+                                          version: 'v1',
+                                          answers: [
+                                              {
+                                                  question: 'problem',
+                                                  answer: 'Fever',
+                                              },
+                                          ],
+                                      },
+                                  }),
+                        }),
         }));
         await startApp(
             {
