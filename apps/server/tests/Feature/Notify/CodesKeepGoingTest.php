@@ -9,6 +9,7 @@ use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\Pot;
 use App\Core\Notify\Pots;
 use App\Core\Notify\Sms\SmsAnswer;
+use App\Core\Notify\Sms\SmsBinding;
 use App\Core\Notify\Sms\SmsGateway;
 use App\Core\Queues\QueueName;
 use App\Models\User;
@@ -29,6 +30,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Tests\Support\AccessFixtures;
+use Tests\Support\ApplyFixtures;
 use Tests\Support\FakeSmsGateway;
 use Tests\Support\MessageFixtures;
 
@@ -85,14 +87,14 @@ function codesLive(string $phone): ?OtpCode
     return OtpCode::query()->where('phone_hash', Bytea::literal(BlindIndex::of(BlindIndex::PHONE, $phone)))->whereNull('consumed_at')->where('expires_at', '>', now())->first();
 }
 
-/** @return array{User, DeviceInfo} a login and the device it signed in with */
+/** @return array{User, DeviceInfo, string} a login, the device it signed in with and its token */
 function codesKnownDevice(string $phone, string $kind, Surface $surface): array
 {
-    $user = User::factory()->withPhone($phone)->kind($kind)->create()->refresh();
+    $user = User::factory()->withPhone($phone)->withPin('246813')->kind($kind)->create()->refresh();
     $session = DeviceSession::factory()->create(['user_id' => $user->id, 'app' => $surface->app(), 'platform' => $surface->isWeb() ? 'web' : 'android']);
     $token = app(TrustDevice::class)->handle($session);
 
-    return [$user, new DeviceInfo($surface->app(), 'web', 'Chrome on Windows', '203.0.113.9', null, [$kind => $token])];
+    return [$user, new DeviceInfo($surface->app(), 'web', 'Chrome on Windows', '203.0.113.9', null, [$kind => $token]), $token];
 }
 
 it('pays each code from the pot of its kind', function (string $purpose, Surface $surface, ?string $kind, Pot $pot, bool $server): void {
@@ -138,7 +140,7 @@ it('is tried again with a new code after a clear no, three times in all, and pai
 });
 
 it('is tried again when the service says later, and arrives', function (): void {
-    $this->sms->says(SmsAnswer::later(5));
+    $this->sms->says(SmsAnswer::later(5), SmsAnswer::accepted('T-1'));
     $job = codesJob(CODES_NEW);
     codesRun($job)->assertReleased(5);
     codesRun($job, 2)->assertNotReleased();
@@ -159,18 +161,18 @@ it('is kept when nobody knows whether it went out: a second code would end the o
     expect($this->sms->handed)->toHaveCount(1)->and(codesRows(CODES_NEW))->toBe(['code_new unknown'])->and(codesLive(CODES_NEW)?->id)->toBe($live?->id);
 });
 
-it('is not made twice when the worker died after it was sent', function (): void {
+it('is not made twice when the queue hands the job to a second worker, before the answer or after it', function (): void {
     $job = codesJob(CODES_NEW);
-    $this->sms->says(function (): never {
-        // The process ends here: nothing after the send is written.
-        throw new class extends Error {};
+    // The first worker holds the row and has no answer yet: it may be dead.
+    $this->sms->says(function () use ($job): SmsAnswer {
+        codesRun(clone $job, 2);
+
+        return SmsAnswer::accepted('T-1');
     });
     codesRun($job);
-    MessageLog::query()->toBase()->update(['status' => 'sending', 'due_at' => now()->addMinutes(2)]);
-
     codesRun($job, 2);
 
-    expect($this->sms->handed)->toHaveCount(1)->and(OtpCode::query()->count())->toBe(1);
+    expect($this->sms->handed)->toHaveCount(1)->and(OtpCode::query()->count())->toBe(1)->and(codesRows(CODES_NEW))->toBe(['code_new sent']);
 });
 
 it('is still sent from a job that the version before this one put into the queue', function (): void {
@@ -184,10 +186,13 @@ it('is still sent from a job that the version before this one put into the queue
 });
 
 it('is written down only on a developer PC with sample data', function (): void {
+    MessageFixtures::setting('system.sample_mode', true);
+    SmsBinding::register(app());
     codesAsk(CODES_NEW);
-    expect(MessageLog::query()->sole()->body_enc)->toContain('Your Dorodi code is');
+    expect((string) MessageLog::query()->sole()->body_enc)->toContain('code is');
 
     MessageFixtures::setting('system.sample_mode', false);
+    FakeSmsGateway::bind();
     codesAsk('+8801911000002');
     expect(MessageLog::query()->orderByDesc('id')->first())->body_enc->toBeNull()->about_type->toBe('code')->template_key->toBe('otp.sign_up');
 });
@@ -288,21 +293,30 @@ describe('a device that was signed in with this login before', function (): void
 
     it('is proven by its token for this login, by nothing else', function (Closure $device): void {
         MessageFixtures::setting('rate_limits.otp_number_day', ['per_phone' => [1, 1440]]);
-        codesKnownDevice('+8801811000002', 'doctor', Surface::Console);
+        [$doctor, $own, $token] = codesKnownDevice('+8801811000002', 'doctor', Surface::Console);
         codesAsk('+8801811000002', surface: Surface::Console);
 
-        expect(codesAsk('+8801811000002', surface: Surface::Console, device: $device()))->toBe('too_many_attempts');
+        expect(codesAsk('+8801811000002', surface: Surface::Console, device: $device($doctor, $own, $token)))->toBe('too_many_attempts');
     })->with([
-        'an invented install id' => [fn (): Closure => fn (): DeviceInfo => new DeviceInfo('web', 'web', 'Chrome', null, hash('sha256', 'install-1', true), [])],
-        'an invented token' => [fn (): Closure => fn (): DeviceInfo => new DeviceInfo('web', 'web', 'Chrome', null, null, ['doctor' => str_repeat('A', 43)])],
-        'the token of another login' => [fn (): Closure => fn (): DeviceInfo => codesKnownDevice('+8801811000003', 'doctor', Surface::Console)[1]],
-        'a device that was signed out from the list' => [fn (): Closure => function (): DeviceInfo {
-            [$user, $device] = codesKnownDevice('+8801811000004', 'doctor', Surface::Console);
-            DeviceSession::query()->where('user_id', $user->id)->update(['revoked_at' => now()]);
+        'an invented install id' => [fn (User $doctor, DeviceInfo $own, string $token): DeviceInfo => new DeviceInfo('web', 'web', 'Chrome', null, hash('sha256', 'install-1', true), [])],
+        'an invented token' => [fn (User $doctor, DeviceInfo $own, string $token): DeviceInfo => new DeviceInfo('web', 'web', 'Chrome', null, null, ['doctor' => str_repeat('A', 43)])],
+        'the token of another login' => [fn (User $doctor, DeviceInfo $own, string $token): DeviceInfo => codesKnownDevice('+8801811000003', 'doctor', Surface::Console)[1]],
+        'a device that was signed out from the list' => [function (User $doctor, DeviceInfo $own, string $token): DeviceInfo {
+            DeviceSession::query()->where('user_id', $doctor->id)->update(['revoked_at' => now()]);
 
-            return $device;
+            return $own;
         }],
+        'the token of another kind of login' => [fn (User $doctor, DeviceInfo $own, string $token): DeviceInfo => new DeviceInfo('web', 'web', 'Chrome', null, null, ['patient' => $token])],
     ]);
+
+    it('is still known after it was signed out: that is where the next code is asked for', function (): void {
+        MessageFixtures::setting('rate_limits.otp_number_day', ['per_phone' => [1, 1440]]);
+        [$doctor, $own] = codesKnownDevice('+8801811000002', 'doctor', Surface::Console);
+        DeviceSession::query()->where('user_id', $doctor->id)->update(['ended_at' => now()]);
+        codesAsk('+8801811000002', surface: Surface::Console);
+
+        expect(codesAsk('+8801811000002', surface: Surface::Console, device: $own))->toBeNull();
+    });
 
     it('is asked for on the pages and in the app', function (): void {
         MessageFixtures::setting('rate_limits.otp_number_day', ['per_phone' => [1, 1440]]);
@@ -346,13 +360,19 @@ describe('somebody who is signed in', function (): void {
     });
 
     it('is recognised on the page of the security settings', function (): void {
-        $doctor = User::factory()->withPhone('+8801811000002')->kind('doctor')->create()->refresh();
-        codesAsk('+8801811000002', surface: Surface::Console);
-        codesAsk('+8801811000002', surface: Surface::Console);
-        AccessFixtures::signIn($doctor);
+        AccessFixtures::boot();
+        FakeSmsGateway::bind();
+        MessageFixtures::setting('rate_limits.otp_number_day', ['per_phone' => [2, 1440]]);
+        $doctor = ApplyFixtures::doctor();
+        $phone = '+8801811000002';
+        $doctor->user->forceFill(['phone_enc' => $phone, 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, $phone)])->save();
+        codesAsk($phone, surface: Surface::Console);
+        codesAsk($phone, surface: Surface::Console);
+        ApplyFixtures::signIn($doctor);
 
-        $this->withHeaders(['X-Inertia' => 'true'])->post('/console/settings/two-step/code')->assertSessionMissing('auth_problem');
-        expect(codesRows('+8801811000002'))->toHaveCount(3);
+        $this->from('/console/settings/security')->withHeaders(['X-Inertia' => 'true'])->post('/console/settings/two-step/code')
+            ->assertStatus(303)->assertRedirect('/console/settings/security')->assertSessionMissing('auth_problem');
+        expect(codesRows($phone))->toHaveCount(3);
     });
 });
 

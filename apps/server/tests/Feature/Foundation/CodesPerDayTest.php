@@ -54,12 +54,14 @@ function dayCodesAsk(string $phone, string $purpose = 'sign_in', Surface $surfac
 }
 
 it('refuses the 11th code, whatever each one was for, with the words of the short limit', function (): void {
-    $user = User::factory()->withPhone($this->phone)->create();
+    User::factory()->withPhone($this->phone)->create();
+    // Somebody signed in with another number: a login that asks for a code to its own number has a count of its own.
+    $other = User::factory()->withPhone('+8801812345699')->create();
     $asks = [
         fn () => dayCodesAsk($this->phone), fn () => dayCodesAsk($this->phone, 'sign_up', Surface::PatientApp),
         fn () => dayCodesAsk($this->phone, 'pin_reset'), fn () => dayCodesAsk($this->phone, 'staff_sign_in', Surface::Console),
-        fn () => dayCodesAsk($this->phone, 'sign_in', Surface::Admin), fn () => dayCodesAsk($this->phone, 'phone_change_old', user: $user),
-        fn () => dayCodesAsk($this->phone, 'phone_change_new', user: $user), fn () => dayCodesAsk($this->phone, '', server: CodePurpose::DoctorSignUp),
+        fn () => dayCodesAsk($this->phone, 'sign_in', Surface::Admin), fn () => dayCodesAsk($this->phone, 'phone_change_new', user: $other),
+        fn () => dayCodesAsk($this->phone, 'phone_change_new', user: $other), fn () => dayCodesAsk($this->phone, '', server: CodePurpose::DoctorSignUp),
         fn () => dayCodesAsk($this->phone), fn () => dayCodesAsk('01712-345678'),
     ];
     foreach ($asks as $ask) {

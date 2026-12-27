@@ -39,6 +39,8 @@ beforeEach(function (): void {
     $this->clock = AccessFixtures::boot();
     $this->sms = FakeSmsGateway::bind();
     [$this->user, $this->person, $this->group, $this->child] = RightsFixtures::family('Karim Ali', 'Tuni');
+    // A sample person is written down and never sent; these are to go out.
+    DB::table('persons')->where('id', $this->child->id)->update(['is_sample' => false]);
 });
 
 function againRow(User $to, Circle $circle, ?string $personId, string $key = 'test.message', ?MessageAbout $about = null, ?string $once = null, ?CarbonImmutable $validUntil = null): string
@@ -123,10 +125,11 @@ it('sends an ordinary text to no login that is switched off, and the words it mu
 ]);
 
 it('sends nothing about a person who is switched off, except to the parents of a child', function (string $of, string $key, string $end): void {
-    $person = $of === 'child' ? $this->child : $this->person;
-    DeletionFixtures::off($person, $this->user);
+    // An adult who answers for no child: the last adult of a family cannot be switched off.
+    [$user, $person] = $of === 'child' ? [$this->user, $this->child] : PeopleFixtures::patient('Selim Mia');
+    DeletionFixtures::off($person, $user);
 
-    expect(againTry(againRow($this->user, Circle::Login, $person->id, $key)))->toBe($end);
+    expect(againTry(againRow($user, Circle::Login, $person->id, $key)))->toBe($end);
 })->with([
     ['child', 'booking.confirmed', 'skipped switched_off'], ['child', 'accounts.dependant_deletion_kept', 'sent'],
     ['adult', 'accounts.caregiver_ended', 'skipped switched_off'], ['adult', 'accounts.deletion_accepted', 'sent'], ['adult', 'security.pin_locked', 'sent'],
@@ -235,9 +238,10 @@ it('has an answer for every circle but the one of a dangerous value', function (
 });
 
 it('asks again before every try and only about the row it holds', function (): void {
-    $id = againRow($this->user, Circle::Side, $this->person->id);
+    [$user, $person] = PeopleFixtures::patient('Selim Mia');
+    $id = againRow($user, Circle::Side, $person->id);
     expect(againTry($id))->toBe('sent');
-    DeletionFixtures::off($this->person, $this->user);
+    DeletionFixtures::off($person, $user);
 
     // It has ended: nothing is asked and nothing changes.
     expect(againTry($id))->toBe('sent')->and(MessageLog::query()->count())->toBe(1);

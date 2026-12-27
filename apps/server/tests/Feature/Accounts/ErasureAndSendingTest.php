@@ -68,7 +68,9 @@ it('empties the last word also when it could not be sent', function (SmsAnswer $
 })->with(['no' => [SmsAnswer::refused('wrong_number'), 'failed'], 'silence' => [SmsAnswer::unknown(), 'unknown']]);
 
 it('ends a message that was with the service at the erasure, whatever the service says', function (SmsAnswer $answer, string $status, ?string $reason, Circle $circle): void {
-    $sms = OutgoingSms::toLogin($this->user->id, 'booking.confirmed', 'Your consult is confirmed.', Pot::Urgent, $circle, $this->person->id);
+    // Taken while the account was open: a switched-off person gets no word about a booking.
+    [$user, $person] = PeopleFixtures::patient('Selim Mia');
+    $sms = OutgoingSms::toLogin($user->id, 'booking.confirmed', 'Your consult is confirmed.', Pot::Urgent, $circle, $person->id, validUntil: $this->clock->now()->addDays(90));
     app(AskAgain::class)->circle(Circle::Critical, fn (): MayStillHear => new class implements MayStillHear
     {
         public function mayStillHear(string $userId, ?string $personId, ?MessageAbout $about): bool
@@ -78,7 +80,7 @@ it('ends a message that was with the service at the erasure, whatever the servic
     });
     $id = MessageFixtures::rowOnly($sms);
     $taken = $this->delivery->take($id);
-    ErasureFixtures::run($this->request);
+    ErasureFixtures::run(ErasureFixtures::due($this->clock, $person));
 
     $this->delivery->write($taken, $answer);
     foreach (range(1, 4) as $_) {
@@ -107,10 +109,11 @@ it('lets a parent hear the last notice about the child, and then empties it', fu
 });
 
 it('does not tell the same thing a second time after the erasure', function (): void {
-    $once = 'booking.confirmed:'.Str::uuid7().':'.$this->user->id.':sms';
-    $sms = fn (): ?string => app(Outbox::class)->sms(OutgoingSms::toLogin($this->user->id, 'booking.confirmed', 'Your consult is confirmed.', once: $once));
+    [$user, $person] = PeopleFixtures::patient('Selim Mia');
+    $once = 'booking.confirmed:'.Str::uuid7().':'.$user->id.':sms';
+    $sms = fn (): ?string => app(Outbox::class)->sms(OutgoingSms::toLogin($user->id, 'booking.confirmed', 'Your consult is confirmed.', once: $once));
     $id = $sms();
-    ErasureFixtures::run($this->request);
+    ErasureFixtures::run(ErasureFixtures::due($this->clock, $person));
 
     expect($id)->toBeString()->and($sms())->toBeNull()->and(MessageFixtures::row((string) $id)->once_key)->toBeNull();
 });
