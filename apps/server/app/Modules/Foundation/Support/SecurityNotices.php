@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Foundation\Support;
 
+use App\Core\Notify\BesideTheChange;
 use App\Core\Notify\Notifier;
 use App\Core\Notify\Outbox;
 use App\Core\Notify\OutgoingSms;
@@ -12,16 +13,13 @@ use App\Core\Notify\SmsTexts;
 use App\Core\Notify\TemplateNotFound;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 use SensitiveParameter;
 
 /**
  * Security notices (plan-WP-07 decision 39): sent through the Core Notifier once the change that caused them has
  * committed, so a rolled-back change never tells anyone anything. No code, PIN or full phone number ever goes into
- * the values.
- *
- * TODO(WP-07 group C): the `security.*` templates are seeded by group C (NotificationTemplateSeeder). Until a key has
- * a published in_app template the notice is skipped here instead of failing the security action; once group C has
- * seeded them, SecurityNoticesTest proves each one arrives.
+ * the values. Their words are in NotificationTemplateSeeder; without them the security action stands all the same.
  */
 final class SecurityNotices
 {
@@ -54,7 +52,7 @@ final class SecurityNotices
                 // An SMS notice keeps its in-app row; its text goes by text() above, not by the Notifier's channels.
                 app(Notifier::class)->notify($user, $key, $values, channels: $bySms ? [] : null);
             } catch (TemplateNotFound) {
-                // Template not seeded yet (see the class comment): the security change itself stands.
+                // No published words: the security change itself stands.
             }
         });
     }
@@ -65,10 +63,10 @@ final class SecurityNotices
      */
     public static function toOldNumber(User $account, #[SensitiveParameter] string $old, #[SensitiveParameter] string $link): void
     {
-        $text = app(SmsTexts::class)->of(self::NOT_ME, $account->locale, ['link' => $link]);
-        if ($text !== null) {
+        BesideTheChange::write(function () use ($account, $old, $link): void {
+            $text = app(SmsTexts::class)->of(self::NOT_ME, $account->locale, ['link' => $link]) ?? throw new LogicException('no published text for '.self::NOT_ME);
             app(Outbox::class)->sms(OutgoingSms::toNumber($old, self::NOT_ME, $text->body, Pot::Urgent, $account->id, templateVersion: $text->version));
-        }
+        });
     }
 
     /**
@@ -79,10 +77,13 @@ final class SecurityNotices
      */
     private static function text(User $user, string $key, array $values): void
     {
-        $text = is_string($user->phone_enc) ? app(SmsTexts::class)->of($key, $user->getAttributes()['locale'] ?? null, $values) : null;
-        if ($text !== null) {
-            app(Outbox::class)->sms(OutgoingSms::toLogin($user->id, $key, $text->body, Pot::Urgent, templateVersion: $text->version));
+        if (! is_string($user->phone_enc)) {
+            return;
         }
+        BesideTheChange::write(function () use ($user, $key, $values): void {
+            $text = app(SmsTexts::class)->of($key, $user->getAttributes()['locale'] ?? null, $values) ?? throw new LogicException("no published text for {$key}");
+            app(Outbox::class)->sms(OutgoingSms::toLogin($user->id, $key, $text->body, Pot::Urgent, templateVersion: $text->version));
+        });
     }
 
     /** The same notice to every active admin (holders of ADM, not revoked; locked accounts are not told). */

@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Support\Erasure;
 
+use App\Core\Notify\BesideTheChange;
 use App\Core\Notify\Outbox;
 use App\Core\Notify\OutgoingSms;
 use App\Core\Notify\Pot;
 use App\Core\Notify\SmsTexts;
-use Illuminate\Support\Facades\DB;
 use LogicException;
 
 /**
@@ -28,11 +28,9 @@ final class AccountDeletedText
         if ($phone === null || $phone === '') {
             return;
         }
-        // A transaction of its own inside the erasure, so an error here ends only this text.
-        rescue(fn () => DB::transaction(function () use ($phone, $locale): void {
-            // Its own exception: the framework never reports a model that is not found.
+        BesideTheChange::write(function () use ($phone, $locale): void {
             $text = $this->texts->of(self::KEY, $locale) ?? throw new LogicException('no published text for '.self::KEY);
             $this->outbox->sms(OutgoingSms::toNumber($phone, self::KEY, $text->body, Pot::Urgent, templateVersion: $text->version));
-        }));
+        });
     }
 }

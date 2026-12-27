@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Support;
 
 use App\Core\Http\PublicUrl;
+use App\Core\Notify\BesideTheChange;
 use App\Core\Notify\MessageAbout;
 use App\Core\Notify\MessageState;
 use App\Core\Notify\NotificationLink;
@@ -24,6 +25,7 @@ use App\Modules\Foundation\Actions\IssueTicket;
 use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Foundation\Support\TicketKind;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 
 /**
  * Who hears what about a support number move (plan-WP-08 decisions 37 and 42). Every text leaves out names, numbers and
@@ -126,16 +128,16 @@ final class PhoneMoveNotices
     public function completedAfterCommit(PhoneChangeRequest $request, User $owner, string $oldPhone, string $newPhone, string $freezeLink): void
     {
         AccountNotices::sendAfterCommit($owner, 'accounts.phone_move_decided', link: new NotificationLink(self::LINK, $request->id));
-        $this->text($newPhone, 'accounts.phone_move_decided', $owner->locale, owner: $owner);
-        $this->text($oldPhone, 'accounts.phone_move_old_number', $owner->locale, ['link' => $freezeLink, 'hours' => TicketKind::FREEZE_HOURS], $owner);
+        $this->tell($newPhone, 'accounts.phone_move_decided', $owner->locale, owner: $owner);
+        $this->tell($oldPhone, 'accounts.phone_move_old_number', $owner->locale, ['link' => $freezeLink, 'hours' => TicketKind::FREEZE_HOURS], $owner);
     }
 
     /** A way back was approved: the number that is back hears it as after any move; the number given up hears it without a link. */
     public function returnedAfterCommit(PhoneChangeRequest $request, User $owner, string $givenUp, string $back): void
     {
         AccountNotices::sendAfterCommit($owner, 'accounts.phone_move_decided', link: new NotificationLink(self::LINK, $request->id));
-        $this->text($back, 'accounts.phone_move_decided', $owner->locale, owner: $owner);
-        $this->text($givenUp, 'accounts.phone_return_old_number', $owner->locale, owner: $owner);
+        $this->tell($back, 'accounts.phone_move_decided', $owner->locale, owner: $owner);
+        $this->tell($givenUp, 'accounts.phone_return_old_number', $owner->locale, owner: $owner);
     }
 
     /** Refused by staff: the number the request came from hears that nothing moved, in words that tell nothing of the account. */
@@ -143,12 +145,22 @@ final class PhoneMoveNotices
     {
         // The language of the account would be a detail of it: the patient default of the platform.
         $locale = $this->settings->oneOf('lang.patient_default', 'bn', UiPreferences::LOCALES);
-        $this->text($newPhone, 'accounts.phone_move_refused', $locale);
+        $this->tell($newPhone, 'accounts.phone_move_refused', $locale);
     }
 
     /**
-     * One text to exactly this number, as a row of the open transaction. False: there are no words for it. Without a service the
-     * row says so, and the in-app notice stays.
+     * A text about a move that is decided: the decision stands whatever is wrong with the text.
+     *
+     * @param  array<string, string|int>  $values
+     */
+    private function tell(string $phone, string $key, string $locale, array $values = [], ?User $owner = null): void
+    {
+        BesideTheChange::write(fn (): bool => $this->text($phone, $key, $locale, $values, $owner) ?: throw new LogicException("no published text for {$key}"));
+    }
+
+    /**
+     * One text to exactly this number, as a row of the open transaction; the warning of warnOwner() fails with it. False: there are
+     * no words for it. Without a service the row says so, and the in-app notice stays.
      *
      * @param  array<string, string|int>  $values
      * @param  User|null  $owner  the account it is about; null when the number may belong to somebody else

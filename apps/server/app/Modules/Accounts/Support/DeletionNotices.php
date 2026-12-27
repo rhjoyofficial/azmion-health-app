@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Support;
 
+use App\Core\Notify\BesideTheChange;
 use App\Core\Notify\MessageAbout;
 use App\Core\Notify\MessageState;
 use App\Core\Notify\Models\MessageLog;
@@ -243,19 +244,16 @@ final class DeletionNotices
     /** @param  array<string, string>  $values */
     private function write(User $user, Person $person, string $key, array $values, ?MessageAbout $about = null, bool $mustArrive = false): bool
     {
-        try {
+        $isWritten = false;
+        BesideTheChange::write(function () use ($user, $person, $key, $values, $about, $mustArrive, &$isWritten): void {
             $sms = $this->sms($user, $person, $key, $values, $about, $mustArrive);
-        } catch (LogicException $noWords) {
-            // What this tells of stands all the same: the fault is reported and keeps nobody else from hearing it.
-            report($noWords);
+            if ($sms !== null) {
+                $this->outbox->sms($sms);
+                $isWritten = true;
+            }
+        });
 
-            return false;
-        }
-        if ($sms !== null) {
-            $this->outbox->sms($sms);
-        }
-
-        return $sms !== null;
+        return $isWritten;
     }
 
     /** @param  array<string, string>  $values */

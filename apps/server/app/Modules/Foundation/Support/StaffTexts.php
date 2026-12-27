@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Foundation\Support;
 
 use App\Core\Http\PublicUrl;
+use App\Core\Notify\BesideTheChange;
 use App\Core\Notify\Notifier;
 use App\Core\Notify\NotifyChannel;
 use App\Core\Notify\Outbox;
@@ -15,6 +16,7 @@ use App\Core\Notify\TemplateNotFound;
 use App\Core\Settings\SettingsService;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 
 /**
  * The text messages of the staff pages (plan-WP-09 decisions 36 and 54): the invite, and the two notices of a phone
@@ -52,10 +54,10 @@ final class StaffTexts
      */
     public static function sendAfterCommit(User $account, string $phone, string $key, array $values = []): void
     {
-        $text = app(SmsTexts::class)->of($key, self::staffLocale(), $values);
-        if ($text !== null) {
+        BesideTheChange::write(function () use ($account, $phone, $key, $values): void {
+            $text = app(SmsTexts::class)->of($key, self::staffLocale(), $values) ?? throw new LogicException("no published text for {$key}");
             app(Outbox::class)->sms(OutgoingSms::toNumber($phone, $key, $text->body, Pot::Urgent, $account->id, templateVersion: $text->version));
-        }
+        });
     }
 
     /**
