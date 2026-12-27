@@ -45,6 +45,8 @@ final class UiPreferences
 
     public const string THEME_COOKIE = 'appearance';
 
+    private const int ONE_YEAR_MINUTES = 365 * 24 * 60;
+
     /** @var array<string, mixed> */
     private array $memo = [];
 
@@ -93,6 +95,30 @@ final class UiPreferences
             raw: false,
             sameSite: Cookie::SAMESITE_LAX,
         );
+    }
+
+    /** The cookie of a switch (LARGE_TEXT_COOKIE, LOW_DATA_COOKIE), as kit/theme/switch-cookies.ts writes it: a script must be able to change it. */
+    public static function switchCookie(string $name, bool $isOn): Cookie
+    {
+        return cookie($name, $isOn ? '1' : '0', self::ONE_YEAR_MINUTES, httpOnly: false);
+    }
+
+    /**
+     * What this person saved, for the browser they sign in with: a cookie beats the saved choice, so one of somebody who used
+     * this browser before would hide it. Language and text size only: low data belongs to the line and the device. A column
+     * they never chose, and a language that is switched off, give no cookie.
+     *
+     * @return list<Cookie>
+     */
+    public static function savedCookies(Request $request, User $user): array
+    {
+        $chosen = $user->ui_chosen;
+        $locale = (string) $user->locale;
+
+        return [
+            ...(in_array('locale', $chosen, true) && in_array($locale, self::for($request)->locales(), true) ? [self::localeCookie($locale)] : []),
+            ...(in_array('large_text', $chosen, true) ? [self::switchCookie(self::LARGE_TEXT_COOKIE, (bool) $user->large_text)] : []),
+        ];
     }
 
     /**
