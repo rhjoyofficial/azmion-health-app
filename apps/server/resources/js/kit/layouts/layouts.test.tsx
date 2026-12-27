@@ -114,7 +114,7 @@ describe.each(Object.entries(layouts))('%s layout', (_name, Layout) => {
             </TooltipProvider>,
         );
 
-        // From the beginning: a page that follows another one has the focus on its heading (lib/next-page.ts).
+        // From the beginning: a page that follows another one has the focus on its heading (lib/heading-focus.ts).
         act(() => (document.activeElement as HTMLElement).blur());
         await tester.tab();
         expect(

@@ -6,7 +6,9 @@ import { afterAll, beforeAll, expect, it, vi } from 'vite-plus/test';
 import { page as browser, userEvent } from 'vite-plus/test/browser/context';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { playServer } from '@/kit/test/played-server';
-import { serverPage, startApp } from '@/kit/test/real-app';
+import { openPage, serverPage, startApp } from '@/kit/test/real-app';
+import { LiteLayout } from './lite-layout';
+import { WebsiteLayout } from './website-layout';
 
 vi.unmock('@inertiajs/react');
 
@@ -42,6 +44,27 @@ const pages: Record<string, unknown> = {
     'patient/one': () => <Plain title="One" to={['/app/two', '/app/own']} />,
     'patient/two': () => <Plain title="Two" to={['/app/one']} />,
     'patient/own': OwnPlace,
+    'patient/site-one': () => (
+        <WebsiteLayout>
+            <h1>Site one</h1>
+            <Link href="/app/site-two">/app/site-two</Link>
+        </WebsiteLayout>
+    ),
+    'patient/site-two': () => (
+        <WebsiteLayout>
+            <h1>Site two</h1>
+        </WebsiteLayout>
+    ),
+    'patient/lite-one': () => (
+        <LiteLayout title="Lite one" nav={[]}>
+            <Link href="/app/lite-two">/app/lite-two</Link>
+        </LiteLayout>
+    ),
+    'patient/lite-two': () => (
+        <LiteLayout title="Lite two" nav={[]}>
+            Two
+        </LiteLayout>
+    ),
 };
 
 const heading = () => document.querySelector('h1');
@@ -86,4 +109,14 @@ it('stays where the page itself put it', async () => {
     await expect
         .poll(() => document.activeElement?.getAttribute('aria-label'))
         .toBe('Search');
+});
+
+it.each([
+    ['the website', 'site', 'Site two'],
+    ['the small frame', 'lite', 'Lite two'],
+])('is on the heading of the next page of %s', async (_name, frame, title) => {
+    await openPage(`/app/${frame}-one`);
+    await follow(`/app/${frame}-two`);
+    await expect.poll(() => heading()?.textContent).toBe(title);
+    await expect.poll(() => document.activeElement).toBe(heading());
 });
