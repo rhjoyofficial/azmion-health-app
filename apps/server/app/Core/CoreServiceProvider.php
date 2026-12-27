@@ -51,7 +51,7 @@ use App\Core\Notify\FollowUps;
 use App\Core\Notify\NoPush;
 use App\Core\Notify\NothingToAsk;
 use App\Core\Notify\Notifier;
-use App\Core\Notify\NotifyChannel;
+use App\Core\Notify\ReminderSources;
 use App\Core\Notify\Sms\NoSmsGateway;
 use App\Core\Notify\Sms\SmsGateway;
 use App\Core\People\Contracts\SwitchedOffPeople;
@@ -216,6 +216,7 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->singletonIf(SmsGateway::class, NoSmsGateway::class);
         // Who may still hear a message, and is it still true (plan-WP-15): each module adds its answers where this is resolved.
         $this->app->singleton(AskAgain::class);
+        $this->app->singleton(ReminderSources::class);
         $this->app->singleton(FollowUps::class);
         $this->app->afterResolving(AskAgain::class, fn (AskAgain $ask) => $ask->about('code', fn (): StillTrue => new NothingToAsk));
 
