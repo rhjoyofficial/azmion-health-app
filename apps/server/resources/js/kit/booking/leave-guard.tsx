@@ -17,6 +17,7 @@ import {
 import type { ReactNode } from 'react';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { holdBackButton } from '@/lib/back-button';
+import { holdUnsaved } from '@/lib/page-activity';
 
 export type Unsaved = {
     words: boolean;
@@ -118,12 +119,17 @@ export function useUnsaved(
             }
         };
 
+        // A press or a payment on its way is nothing to come back to.
+        const letGo =
+            what === 'words' || what === 'recording' ? holdUnsaved() : null;
+
         note(what, true);
         window.addEventListener('click', onPress, { capture: true });
         window.addEventListener('beforeunload', ask);
 
         return () => {
             note(what, false, isDone?.());
+            letGo?.();
             window.removeEventListener('click', onPress, { capture: true });
             window.removeEventListener('beforeunload', ask);
         };

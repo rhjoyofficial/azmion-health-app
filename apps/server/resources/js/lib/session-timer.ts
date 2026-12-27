@@ -27,6 +27,8 @@ export type SessionTimer = {
     start: (seconds?: number) => void;
     /** Activity: the full idle time starts again, the warning closes. Ignored once expired. */
     reset: () => void;
+    /** The session is over although the clock still ran: the server said so. `start` begins again. */
+    end: () => void;
     /** Stops every timer (unmount). */
     stop: () => void;
     /** Whole seconds until the end (0 once expired). */
@@ -102,6 +104,10 @@ export function createSessionTimer(options: SessionTimerOptions): SessionTimer {
             if (phase !== 'expired') {
                 start();
             }
+        },
+        end: () => {
+            clear();
+            phase = 'expired';
         },
         stop: clear,
         secondsLeft,

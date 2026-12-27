@@ -2,7 +2,8 @@
 // doctor and the end. No PIN is asked, so one question stands in its place: it names the doctor, the
 // papers and the end before anything is sent.
 import { FileX2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import type { VisitOptions } from '@inertiajs/core';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
     AccountCard,
@@ -20,7 +21,7 @@ import { Checkbox } from '@/kit/forms/checkbox';
 import { ErrorSummary } from '@/kit/forms/error-summary';
 import { FieldError } from '@/kit/forms/form-field';
 import { useI18n } from '@/kit/i18n/i18n';
-import { SignedOutNote } from '@/kit/vault/signed-out';
+import { SignedOutNote, stayAtSignIn } from '@/kit/vault/signed-out';
 import { VaultFrame } from '@/kit/vault/vault-frame';
 import { useNextPage } from '@/lib/next-page';
 import { useServerClock } from '@/lib/server-clock';
@@ -52,7 +53,15 @@ type Problems = { papers?: string; doctor?: string; end?: string };
 export default function VaultShareNew(props: VaultShareNewPageProps) {
     const { t } = useI18n();
     const { chosen, maxItems } = props;
-    const run = usePlainRun(useNextPage());
+    const nextPage = useNextPage();
+    /** The visit of "Yes, share": it stays on this page when the login is over. */
+    const stay = useRef<ReturnType<typeof stayAtSignIn> | null>(null);
+    const place = useCallback(
+        (options: VisitOptions) =>
+            nextPage({ ...options, ...stay.current?.options }),
+        [nextPage],
+    );
+    const run = usePlainRun(place);
     const errors = usePageErrors();
     const paperLine = usePaperLine();
     const endProblem = useEndProblem();
@@ -150,6 +159,11 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
             return;
         }
 
+        // What is chosen lives on this page only: it stays, and the person signs in beside it.
+        stay.current = stayAtSignIn(() => {
+            closeQuestion();
+            setLook('signed out');
+        });
         setBusy(true);
         run(
             {
@@ -170,7 +184,10 @@ export default function VaultShareNew(props: VaultShareNewPageProps) {
                 },
                 // The words of a refusal stand in the form or at the top of the page.
                 onError: closeQuestion,
-                onFinish: () => setBusy(false),
+                onFinish: () => {
+                    stay.current?.end();
+                    setBusy(false);
+                },
             },
         );
     };

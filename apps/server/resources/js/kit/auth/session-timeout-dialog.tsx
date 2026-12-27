@@ -1,10 +1,14 @@
 // AD-02 / DC-32 session timeout (plan-WP-07 decision 27, R28) and the signed-in frame of the WP-07
 // pages that carries it. The server ends an idle session after the admin's minutes; the dialog
-// warns 120 seconds before, and only its "Stay signed in" button calls the keepalive URL (a
-// navigation or a form POST also counts as activity, so they restart the clock). When the time is
-// up it says so, offers to sign in again and asks the server, which ends the session with that
-// question, or says how long it still runs because another tab was used. The frame also shows the one-time "set up your authenticator again" banner after a recovery-code sign-in.
-import { router, usePage } from '@inertiajs/react';
+// warns 120 seconds before. A navigation or a form POST counts as activity; so does typing and choosing,
+// which the page tells the server at the keepalive URL, once a minute at most, and so does the button
+// "Stay signed in". When the time is up it says so and asks the server, which ends the session with that
+// question, or says how long it still runs because another tab was used. Where something may be unsaved
+// the page stays: the sign-in opens in a new tab, and coming back here is enough to go on. The same window
+// comes when a save meets the end of the login (419, a login ended elsewhere). The frame also shows the
+// one-time "set up your authenticator again" banner after a recovery-code sign-in.
+import { http, router, usePage } from '@inertiajs/react';
+import type { PendingVisit } from '@inertiajs/core';
 import {
     BadgeCheck,
     Banknote,
@@ -22,7 +26,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { usePickedPerson } from '@/kit/accounts/acting-for-bar';
-import { Button } from '@/kit/actions/button';
+import { Button, buttonVariants } from '@/kit/actions/button';
 import { Dialog } from '@/kit/feedback/dialog';
 import { useI18n } from '@/kit/i18n/i18n';
 import { adminNav } from '@/kit/navigation/admin-nav';
@@ -33,7 +37,19 @@ import {
     PatientWebLayout,
 } from '@/kit/layouts/work-area-layouts';
 import { requestJson } from '@/kit/admin/request-json';
-import { ACTIVITY_EVENT, SIGNED_OUT_EVENT } from '@/lib/page-activity';
+import {
+    forgetAtTheEnd,
+    keepsItself,
+    signInAddress,
+    signInPageOf,
+} from '@/lib/forget-history';
+import {
+    ACTIVITY_EVENT,
+    SIGNED_OUT_EVENT,
+    hasUnsaved,
+    onFieldWork,
+    openedAnew,
+} from '@/lib/page-activity';
 import { createSessionTimer } from '@/lib/session-timer';
 import type { SessionTimer, SessionTimerPhase } from '@/lib/session-timer';
 import type { SharedPickedPerson } from '@/types/auth';
@@ -41,6 +57,23 @@ import type { AuthSurface, SessionTimeoutProps } from '@/types/auth-pages';
 import { RecoveryCodeBanner } from './recovery-code-banner';
 
 const ASK_MS = 15_000;
+/** Typing is told to the server once in this time at most. */
+const TELL_MS = 60_000;
+/** App\Modules\Foundation\Support\LostStep::NOTICE: the write was not done. */
+const STEP_LOST = 'signed_out_unsaved';
+
+/** The person goes to another page, or opens this one anew: its words end with that visit whatever comes, so the sign-in page may. */
+const isLeaving = ({
+    method,
+    url,
+    async,
+    prefetch,
+    preserveState,
+}: PendingVisit) =>
+    method === 'get' &&
+    !async &&
+    !prefetch &&
+    (url.pathname !== window.location.pathname || preserveState !== true);
 
 /**
  * How long the server keeps the session of this person; 0 = it is over. The question is no activity (`X-Dorodi-Poll`), and a
@@ -69,26 +102,41 @@ export function SessionTimeoutDialog({
     const { t } = useI18n();
     const [phase, setPhase] = useState<SessionTimerPhase>('idle');
     const [left, setLeft] = useState<number>(warnBeforeSeconds);
+    /** Set at the end, when something of this page may be nowhere else: the page stays, and this says why. */
+    const [kept, setKept] = useState<'kept' | 'step_lost' | null>(null);
+    const [isNotYet, setNotYet] = useState(false);
     const timer = useRef<SessionTimer | null>(null);
+    const lookAgain = useRef<() => Promise<boolean>>(async () => false);
     const shared = usePage().props as unknown as SharedSignedIn;
     const user = shared.auth?.user?.id ?? null;
+
+    // The window comes and goes with its page.
+    useEffect(openedAnew, []);
 
     useEffect(() => {
         let isGone = false;
         const askServer = async () => {
             const seconds = await secondsLeftThere(keepaliveUrl, user);
 
-            if (isGone) {
-                return;
+            if (isGone || seconds <= 0) {
+                return false;
             }
 
-            if (seconds > 0) {
-                clock.start(seconds);
-                setPhase(clock.phase());
-            } else {
-                window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
-            }
+            heardAt = Date.now();
+            clock.start(seconds);
+            setKept(null);
+            setPhase(clock.phase());
+
+            return true;
         };
+        const over = (why: 'kept' | 'step_lost') => {
+            clock.end();
+            setNotYet(false);
+            setKept(hasUnsaved() ? why : null);
+            setPhase('expired');
+            window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+        };
+        lookAgain.current = askServer;
         const clock = createSessionTimer({
             idleMinutes,
             warnBeforeSeconds,
@@ -98,25 +146,111 @@ export function SessionTimeoutDialog({
             },
             onTick: setLeft,
             onExpire: () => {
+                setNotYet(false);
+                setKept(hasUnsaved() ? 'kept' : null);
                 setPhase('expired');
-                void askServer();
+                forgetAtTheEnd();
+                void askServer().then((runs) => {
+                    if (!runs && !isGone) {
+                        window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+                    }
+                });
             },
         });
+        /** The server heard of somebody at this page, or was told so in vain. */
+        let heardAt = Date.now();
+        let isTelling = false;
         timer.current = clock;
         clock.start();
 
         // R28: every page visit (a navigation or a form POST) is activity; prefetches are not.
         const active = () => {
+            heardAt = Date.now();
             clock.reset();
             setPhase(clock.phase());
         };
-        const stop = router.on('navigate', active);
         // Work without a visit says so itself (page-activity.ts), and only what the server counted too.
         window.addEventListener(ACTIVITY_EVENT, active);
 
+        const tell = async () => {
+            if (
+                isTelling ||
+                clock.phase() === 'expired' ||
+                Date.now() - heardAt < TELL_MS
+            ) {
+                return;
+            }
+
+            isTelling = true;
+            const answer = await requestJson(keepaliveUrl, {
+                body: {},
+                signal: AbortSignal.timeout(ASK_MS),
+            });
+            isTelling = false;
+
+            if (isGone || clock.phase() === 'expired') {
+                return;
+            }
+
+            if (answer.ok) {
+                active();
+            } else if ([401, 419].includes(answer.status)) {
+                over('kept');
+            } else {
+                // Not counted here either. The next letter after a minute says it again.
+                heardAt = Date.now();
+            }
+        };
+        // Coming back from the tab of the sign-in: only then the server says that the session of this person runs.
+        const cameBack = () => {
+            if (
+                clock.phase() === 'expired' &&
+                document.visibilityState === 'visible'
+            ) {
+                void askServer();
+            }
+        };
+        window.addEventListener('focus', cameBack);
+        document.addEventListener('visibilitychange', cameBack);
+
+        // The answer that would put the sign-in page in place of this one, read before Inertia shows it.
+        const visits = new Map<string, PendingVisit>();
+        const unwatch = http.onResponse((response) => {
+            const page = signInPageOf(response);
+
+            if (page === null || !hasUnsaved() || keepsItself()) {
+                return response;
+            }
+
+            const all = [...visits.values()];
+            const isStepLost = page.props?.notice === STEP_LOST;
+            const isWrite = all.some(({ method }) => method !== 'get');
+
+            // A write that was done and ended the login itself (signing out, a deleted application) goes its way.
+            if (isWrite ? isStepLost : !all.some(isLeaving)) {
+                router.cancelAll({ prefetch: false });
+                over(isStepLost ? 'step_lost' : 'kept');
+            }
+
+            return response;
+        });
+        const stops = [
+            router.on('navigate', active),
+            router.on('start', ({ detail: { visit } }) => {
+                visits.set(visit.id, visit);
+            }),
+            router.on('finish', ({ detail: { visit } }) => {
+                visits.delete(visit.id);
+            }),
+            onFieldWork(() => void tell()),
+            unwatch,
+        ];
+
         return () => {
             isGone = true;
-            stop();
+            stops.forEach((stop) => stop());
+            window.removeEventListener('focus', cameBack);
+            document.removeEventListener('visibilitychange', cameBack);
             window.removeEventListener(ACTIVITY_EVENT, active);
             clock.stop();
             timer.current = null;
@@ -137,6 +271,46 @@ export function SessionTimeoutDialog({
         // The server ended the session: any visit lands on the sign-in page.
         router.visit(`${window.location.pathname}${window.location.search}`);
     };
+
+    const goOn = async () => {
+        setNotYet(false);
+        setNotYet(!(await lookAgain.current()));
+    };
+
+    if (phase === 'expired' && kept !== null) {
+        return (
+            <Dialog
+                open
+                onOpenChange={(open) => {
+                    // Nothing closes it before the session runs again: the words under it cannot be saved.
+                    if (!open) {
+                        void goOn();
+                    }
+                }}
+                icon={TimerReset}
+                title={t('auth.signed_out')}
+                description={t(`auth.session.${kept}`)}
+                closeLabel={t('auth.session.go_on')}
+            >
+                {children ? <div className="mb-3">{children}</div> : null}
+                <a
+                    href={signInAddress()}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={buttonVariants({
+                        variant: 'secondary',
+                        block: true,
+                    })}
+                >
+                    {t('auth.sign_in_again')}
+                    <span className="sr-only"> ({t('auth.new_tab')})</span>
+                </a>
+                <p role="status" className="mt-3 text-text-danger empty:hidden">
+                    {isNotYet ? t('auth.session.not_yet') : ''}
+                </p>
+            </Dialog>
+        );
+    }
 
     if (phase === 'expired') {
         return (

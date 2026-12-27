@@ -66,6 +66,7 @@ The line can break after the server did the work. So a write ends in one of thre
 
 - **Saved:** `onSuccess`.
 - **Not saved:** a refusal, a used-up limit (429), a page that was open too long (419: a toast, and `onError` with the key `expired`, which has no words). Each says so itself. When the session is over too, the sign-in page says that the last step was not done (`LostStep`).
+- **The end of the session** (`auth/session-timeout-dialog.tsx`, in every signed-in frame): typing and choosing count as activity and are told to the server once a minute at most (`lib/page-activity.ts`). At the end the history of the browser is forgotten (`lib/forget-history.ts`, the only place). Where something may be unsaved (`hasUnsaved()`) the page stays: the window offers the sign-in in a new tab, and "Go on" asks the server again. A save that met the end (419) is held the same way. A page that says it in its own place calls `keepMyself()` for that visit, so that only one of them speaks. Something that is nowhere else and no field, such as a recording, says so with `holdUnsaved()` (`useUnsaved` does it).
 - **We do not know yet:** no answer, a fault of the server (500 and up), a page behind the write that was refused, or the person went on before the answer came. The frame of every signed-in page (`WorkArea`) listens and says it once: in the open Dialog, ConfirmDialog or Sheet, or else at the top of the page, with a button that opens the page as it is stored now. Never write "not saved" for this case.
 
 A page does nothing for it. Only these need a line of their own:
