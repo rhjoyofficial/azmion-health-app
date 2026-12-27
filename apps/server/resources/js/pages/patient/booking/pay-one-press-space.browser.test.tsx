@@ -1,0 +1,7 @@
+// One press is one answer: the question is opened with Space, on a phone. The cases are in pay-one-press-cases.ts.
+import { vi } from 'vite-plus/test';
+import { casesOfTheKey } from './pay-one-press-cases';
+
+vi.unmock('@inertiajs/react');
+
+casesOfTheKey(360, 'Space');
