@@ -52,6 +52,7 @@ final class BookingPurpose implements CheckoutPurpose
 
     public function mayPay(User $payer, string $purposeId): bool
     {
+        $this->people->forget();
         try {
             $this->access->openAsPayer($payer, $purposeId);
 

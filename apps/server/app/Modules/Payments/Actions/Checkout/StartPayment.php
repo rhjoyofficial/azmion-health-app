@@ -26,6 +26,7 @@ use App\Modules\Payments\Support\BuyBasket;
 use App\Modules\Payments\Support\DueLine;
 use App\Modules\Payments\Support\GatewayDoor;
 use App\Modules\Payments\Support\PaymentProblem;
+use App\Modules\Payments\Support\PaymentState;
 use App\Modules\Payments\Support\Postings;
 use App\Modules\Payments\Support\PriceLines;
 use App\Modules\Payments\Support\Purposes;
@@ -61,6 +62,7 @@ final class StartPayment
         private readonly PriceLines $prices,
         private readonly WalletBalance $wallet,
         private readonly Postings $postings,
+        private readonly PaymentState $state,
         private readonly SettingsService $settings,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
@@ -116,7 +118,7 @@ final class StartPayment
             if ($attempt->page_address_enc !== null && $this->isSame($basket, $quote)) {
                 return new StartedPayment($basket->id, $attempt->id, $attempt->page_address_enc);
             }
-            $attempt->forceFill(['status' => PaymentStatus::Cancelled->value, 'page_address_enc' => null])->save();
+            $this->state->change($attempt, PaymentStatus::Cancelled);
             $this->letGo->release($basket, $attempt);
         }
 
@@ -292,12 +294,12 @@ final class StartPayment
                 return false;
             }
             if ($page !== null) {
-                $row->forceFill(['status' => PaymentStatus::Pending->value, 'session_key' => $page->sessionKey, 'page_address_enc' => $page->address])->save();
+                $this->state->change($row, PaymentStatus::Pending, ['session_key' => $page->sessionKey, 'page_address_enc' => $page->address]);
 
                 return true;
             }
             // The bank may have made a page all the same: the number stays on the list of those we ask about.
-            $row->forceFill(['status' => PaymentStatus::Failed->value])->save();
+            $this->state->change($row, PaymentStatus::Failed);
             $this->letGo->release($basket, $row);
 
             return true;

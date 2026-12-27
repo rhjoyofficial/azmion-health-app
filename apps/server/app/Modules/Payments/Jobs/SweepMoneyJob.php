@@ -13,9 +13,9 @@ use Illuminate\Foundation\Queue\Queueable;
 use Throwable;
 
 /**
- * Every five minutes: baskets past their end let go of the wallet part and the dues they hold (plan-WP-13 decision 14). Nobody tells us
- * when a kept time runs out, so this is how such a basket ends when the patient does not come back; who does come back ends it with the
- * first tap (StartPayment). Later pieces add what else a dead worker may leave: refunds that were not sent (13a), a night that stopped.
+ * Every five minutes: baskets past their end let go of the wallet part and the dues they hold (plan-WP-13 decision 14). The net under
+ * LetGoOfBookingBasketsJob, for what a dead worker left. Later pieces add what else one may leave: refunds that were not sent (13a), a
+ * night that stopped.
  */
 final class SweepMoneyJob implements ShouldQueue
 {
@@ -27,15 +27,21 @@ final class SweepMoneyJob implements ShouldQueue
 
     public function handle(LetGoOfBasket $letGo, Clock $clock): void
     {
-        $over = Checkout::query()->whereIn('status', CheckoutStatus::LIVING)->where('expires_at', '<=', $clock->now())
-            ->orderBy('expires_at')->limit(self::AT_ONCE)->pluck('id');
-        foreach ($over as $checkoutId) {
-            try {
-                $letGo->handle($checkoutId);
-            } catch (Throwable $e) {
-                // One basket that fails does not keep the money of the others.
-                report($e);
+        $now = $clock->now();
+        $after = null;
+        do {
+            // Behind the last one, not from the front again: 200 baskets that fail every time would hold back all others.
+            $over = Checkout::query()->whereIn('status', CheckoutStatus::LIVING)->where('expires_at', '<=', $now)
+                ->when($after !== null, static fn ($query) => $query->where('id', '>', $after))->orderBy('id')->limit(self::AT_ONCE)->pluck('id')->all();
+            foreach ($over as $checkoutId) {
+                try {
+                    $letGo->handle($checkoutId);
+                } catch (Throwable $e) {
+                    // One basket that fails does not keep the money of the others.
+                    report($e);
+                }
+                $after = $checkoutId;
             }
-        }
+        } while (count($over) === self::AT_ONCE);
     }
 }

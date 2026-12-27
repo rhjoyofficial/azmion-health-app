@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Modules\Payments\Actions\Checkout;
 
-use App\Core\Audit\AuditLogger;
 use App\Core\Ledger\NegativeBalance;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
@@ -25,6 +24,7 @@ use App\Modules\Payments\Models\PatientDue;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Support\Baskets;
 use App\Modules\Payments\Support\BuyBasket;
+use App\Modules\Payments\Support\PaymentState;
 use App\Modules\Payments\Support\Postings;
 use App\Modules\Payments\Support\Purposes;
 use App\Modules\Payments\Support\Purse;
@@ -57,7 +57,7 @@ final class SettlePayment
         private readonly Postings $postings,
         private readonly GatewayBinding $gateways,
         private readonly SettingsService $settings,
-        private readonly AuditLogger $audit,
+        private readonly PaymentState $state,
         private readonly Clock $clock,
     ) {}
 
@@ -100,7 +100,7 @@ final class SettlePayment
             if ($payment->hold_reason !== HoldReason::Risk->value) {
                 $whole = $payment->hold_reason === HoldReason::Currency->value ? 0 : intdiv($payment->confirmed_paisa ?? 0, 100);
                 if ($whole === 0) {
-                    $this->change($payment, ['status' => PaymentStatus::Closed->value]);
+                    $this->state->change($payment, PaymentStatus::Closed);
 
                     return;
                 }
@@ -157,7 +157,7 @@ final class SettlePayment
             BankState::Valid => throw new LogicException('a valid try is money'),
         };
         if ($end !== null) {
-            $this->change($payment, ['status' => $end->value]);
+            $this->state->change($payment, $end);
             $this->letGo->release($basket, $payment);
         }
     }
@@ -257,9 +257,9 @@ final class SettlePayment
             }
         }
         Payment::query()->where('checkout_id', $basket->id)->whereKeyNot($payment->id)->whereIn('status', PaymentStatus::ATTEMPT)->get()
-            ->each(fn (Payment $other) => $this->change($other, ['status' => PaymentStatus::Cancelled->value]));
+            ->each(fn (Payment $other) => $this->state->change($other, PaymentStatus::Cancelled));
 
-        $this->change($payment, ['status' => PaymentStatus::Paid->value, 'paid_at' => $this->clock->now(), 'next_check_at' => null]);
+        $this->state->change($payment, PaymentStatus::Paid, ['paid_at' => $this->clock->now(), 'next_check_at' => null]);
         $purse = new Purse($basket->payer_user_id, $payment->amount_taka, $basket->wallet_used_taka, $cashAccount, $isHeld);
         $entryId = $this->buy->handle($basket, $this->purposes->of($basket->purpose_type)->facts($basket->purpose_id), $dues, $purse);
         $payment->forceFill(['journal_entry_id' => $entryId])->save();
@@ -287,7 +287,7 @@ final class SettlePayment
         // A payment held for its risk was booked as owed when it was held.
         $isBooked = $payment->status === PaymentStatus::OnHold->value && $payment->hold_reason === HoldReason::Risk->value;
         $entryId = $isBooked ? $payment->journal_entry_id : $this->postings->moneyUnused($payment->id, $this->clearing($payment), $payment->amount_taka);
-        $this->change($payment, ['status' => PaymentStatus::Paid->value, 'late_after_hold' => true, 'unused_reason' => $reason->value,
+        $this->state->change($payment, PaymentStatus::Paid, ['late_after_hold' => true, 'unused_reason' => $reason->value,
             'unused_entry_id' => $entryId, 'paid_at' => $this->clock->now(), 'next_check_at' => null]);
         if ($wasAttempt) {
             $this->letGo->release($this->basketOf($payment, $baskets), $payment);
@@ -301,7 +301,7 @@ final class SettlePayment
     private function hold(Payment $payment, Collection $baskets, HoldReason $why, array $facts): void
     {
         $wasAttempt = in_array($payment->status, PaymentStatus::ATTEMPT, true);
-        $this->change($payment, [...$facts, 'status' => PaymentStatus::OnHold->value, 'hold_reason' => $why->value, 'next_check_at' => null]);
+        $this->state->change($payment, PaymentStatus::OnHold, [...$facts, 'hold_reason' => $why->value, 'next_check_at' => null]);
         if ($wasAttempt) {
             $this->letGo->release($this->basketOf($payment, $baskets), $payment);
         }
@@ -353,14 +353,5 @@ final class SettlePayment
     private function clearing(Payment $payment): string
     {
         return $this->gateways->for($payment->gateway)->clearingAccount();
-    }
-
-    /** @param array<string, mixed> $values */
-    private function change(Payment $payment, array $values): void
-    {
-        $before = $payment->exists ? $payment->getOriginal('status') : null;
-        $payment->forceFill([...$values, 'page_address_enc' => null])->save();
-        $this->audit->audit('payment.'.$payment->status, $payment, ['status' => $before], ['status' => $payment->status, 'hold_reason' => $payment->hold_reason,
-            'unused_reason' => $payment->unused_reason, 'amount_taka' => $payment->amount_taka, 'checkout_id' => $payment->checkout_id]);
     }
 }

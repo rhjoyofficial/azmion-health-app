@@ -11,6 +11,7 @@ use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\PatientDue;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Support\Baskets;
+use App\Modules\Payments\Support\PaymentState;
 use App\Modules\Payments\Support\Postings;
 use App\Modules\Payments\Support\Purposes;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +32,7 @@ final class LetGoOfBasket
         private readonly Baskets $baskets,
         private readonly Purposes $purposes,
         private readonly Postings $postings,
+        private readonly PaymentState $state,
         private readonly Clock $clock,
     ) {}
 
@@ -64,7 +66,7 @@ final class LetGoOfBasket
     {
         $attempt = $this->baskets->lockPayments([$basket->id])->first(static fn (Payment $payment): bool => in_array($payment->status, PaymentStatus::ATTEMPT, true));
         if ($attempt !== null) {
-            $attempt->forceFill(['status' => PaymentStatus::Expired->value, 'page_address_enc' => null])->save();
+            $this->state->change($attempt, PaymentStatus::Expired);
             $this->release($basket, $attempt);
         }
         $basket->forceFill(['status' => CheckoutStatus::Expired->value])->save();

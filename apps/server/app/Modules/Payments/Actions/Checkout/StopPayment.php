@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Payments\Actions\Checkout;
 
-use App\Core\Audit\AuditLogger;
 use App\Models\User;
 use App\Modules\Payments\Enums\CheckoutStatus;
 use App\Modules\Payments\Enums\PaymentStatus;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Support\Baskets;
+use App\Modules\Payments\Support\PaymentState;
 use App\Modules\Payments\Support\Purposes;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -23,7 +23,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final class StopPayment
 {
-    public function __construct(private readonly Purposes $purposes, private readonly Baskets $baskets, private readonly LetGoOfBasket $letGo, private readonly AuditLogger $audit) {}
+    public function __construct(private readonly Purposes $purposes, private readonly Baskets $baskets, private readonly LetGoOfBasket $letGo, private readonly PaymentState $state) {}
 
     /**
      * @return bool this call stopped an attempt; false: none was running any more
@@ -35,19 +35,18 @@ final class StopPayment
         return DB::transaction(function () use ($user, $checkoutId): bool {
             $seen = Checkout::query()->find($checkoutId, ['id', 'purpose_type', 'purpose_id']) ?? throw new NotFoundHttpException;
             $purpose = $this->purposes->of($seen->purpose_type);
-            if (! $purpose->mayPay($user, $seen->purpose_id)) {
-                throw new NotFoundHttpException;
-            }
+            $assertMayPay = static fn () => $purpose->mayPay($user, $seen->purpose_id) ?: throw new NotFoundHttpException;
+            $assertMayPay();
             $purpose->lock($seen->purpose_id, $user);
+            // The right may have ended while we waited.
+            $assertMayPay();
             $basket = $this->baskets->lock([$checkoutId])->firstOrFail();
             $attempt = $this->baskets->lockPayments([$checkoutId])->first(static fn (Payment $payment): bool => in_array($payment->status, PaymentStatus::ATTEMPT, true));
             if ($basket->status !== CheckoutStatus::AwaitingPayment->value || $attempt === null) {
                 return false;
             }
-            $before = $attempt->status;
-            $attempt->forceFill(['status' => PaymentStatus::Cancelled->value, 'page_address_enc' => null])->save();
+            $this->state->change($attempt, PaymentStatus::Cancelled);
             $this->letGo->release($basket, $attempt);
-            $this->audit->audit('payment.cancelled', $attempt, ['status' => $before], ['status' => $attempt->status, 'checkout_id' => $basket->id]);
 
             return true;
         }, 3);
