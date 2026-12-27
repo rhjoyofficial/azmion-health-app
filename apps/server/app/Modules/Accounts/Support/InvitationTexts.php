@@ -27,8 +27,9 @@ use LogicException;
  * The one SMS an invitee gets (plan-WP-08 decision 14, T13): an invitation waits, sign in with this number. No inviter, no
  * relation, no code. `invite_sms` counts per invitee phone, whoever invites: over it the invitation is silent (no SMS,
  * `sms_sent_at` stays NULL) and is still there at the next sign-in. The budget of the sign-in codes is never touched.
- * An account with that number also gets the in-app notice, with the SMS only, so a silent one stays silent. A switched-off
- * account (CR-28) gets no text, the notice waits in the app for its return, and the inviter sees no difference.
+ * An account with that number also gets the in-app notice, with the row of the SMS only, so a silent one stays silent. The row of a
+ * switched-off account (CR-28) ends as `switched_off` when it would leave, the notice waits in the app for its return, and the
+ * inviter sees no difference.
  *
  * The text is a row of the transaction of the invitation (plan-WP-15). Whatever goes wrong with it is reported and never takes
  * the invitation, or its code, from the inviter (review RW8A-SEC, L9).
@@ -54,14 +55,17 @@ final class InvitationTexts
         if (! $this->hasRoom($phoneHash)) {
             return;
         }
-        $account = User::query()->where('phone_hash', Bytea::literal($phoneHash))->where('account_kind', 'patient')->whereIn('status', ['active', 'closed'])->first();
-        if ($account?->status !== 'closed') {
-            $this->write(self::KEY, $account->locale ?? $this->settings->oneOf('lang.patient_default', 'bn', UiPreferences::LOCALES),
-                fn (string $body, int $version): OutgoingSms => OutgoingSms::toNumber($phone, self::KEY, $body, Pot::Normal, $account?->id,
-                    about: new MessageAbout('invitation', $invitationId), once: self::KEY.':'.$invitationId, templateVersion: $version));
-            DB::afterCommit(fn () => rescue(fn () => NoteInvitationTextedJob::dispatch($invitationId)));
+        // A locked one as well: its row says whose number it is, so it is asked whether that person is switched off.
+        $account = User::query()->where('phone_hash', Bytea::literal($phoneHash))->where('account_kind', 'patient')->first();
+        $isWritten = $this->write(self::KEY, $account->locale ?? $this->settings->oneOf('lang.patient_default', 'bn', UiPreferences::LOCALES),
+            fn (string $body, int $version): OutgoingSms => OutgoingSms::toNumber($phone, self::KEY, $body, Pot::Normal, $account?->id,
+                about: new MessageAbout('invitation', $invitationId), once: self::KEY.':'.$invitationId, templateVersion: $version));
+        if (! $isWritten) {
+            // Nothing would count a notice without its row. The invitation is there at the next sign-in.
+            return;
         }
-        if ($account !== null) {
+        DB::afterCommit(fn () => rescue(fn () => NoteInvitationTextedJob::dispatch($invitationId)));
+        if (in_array($account?->status, ['active', 'closed'], true)) {
             AccountNotices::sendAfterCommit($account, self::KEY);
         }
     }
@@ -87,9 +91,9 @@ final class InvitationTexts
     }
 
     /**
-     * May this number get one more? The rows are the count. A text that was skipped or clearly refused reached nobody and does not
-     * count; one that waits, or that nobody knows about, does. Two inviters of the same moment: the second one waits here until the
-     * first has committed and then reads its row (READ COMMITTED, at which the app runs).
+     * May this number get one more? The rows are the count, each of them, whatever became of its text: a notice in the app went with
+     * every one, also when the text was skipped, refused or stopped, and this limit holds both. Two inviters of the same moment: the
+     * second one waits here until the first has committed and then reads its row (READ COMMITTED, at which the app runs).
      */
     private function hasRoom(string $phoneHash): bool
     {
@@ -97,16 +101,20 @@ final class InvitationTexts
         DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['invite_sms:'.bin2hex($phoneHash)]);
 
         return MessageLog::query()->where('to_hash', Bytea::literal($phoneHash))->where('template_key', self::KEY)
-            ->where('created_at', '>', $this->clock->now()->subMinutes($minutes)->format('Y-m-d H:i:s.uP'))
-            ->whereNotIn('status', [MessageState::Skipped->value, MessageState::Failed->value])->count() < $count;
+            ->where('created_at', '>', $this->clock->now()->subMinutes($minutes)->format('Y-m-d H:i:s.uP'))->count() < $count;
     }
 
-    /** @param  callable(string, int): OutgoingSms  $sms  the words and their version */
-    private function write(string $key, ?string $locale, callable $sms): void
+    /**
+     * @param  callable(string, int): OutgoingSms  $sms  the words and their version
+     * @return bool false: no new row; the fault is reported, or this was told before
+     */
+    private function write(string $key, ?string $locale, callable $sms): bool
     {
-        BesideTheChange::write(function () use ($key, $locale, $sms): void {
+        $id = null;
+
+        return BesideTheChange::write(function () use ($key, $locale, $sms, &$id): void {
             $text = $this->texts->of($key, $locale) ?? throw new LogicException("no published text for {$key}");
-            $this->outbox->sms($sms($text->body, $text->version));
-        });
+            $id = $this->outbox->sms($sms($text->body, $text->version));
+        }) && $id !== null;
     }
 }
