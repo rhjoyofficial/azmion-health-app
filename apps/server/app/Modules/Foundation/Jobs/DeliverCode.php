@@ -70,6 +70,8 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
     /** @var list<int> */
     public array $backoff = [5, 30, 60];
 
+    private const int LIVES = 3;
+
     private const array TEXT = [
         'en' => 'Your {brand} code is {code}. It works for {m} minutes. Never share it.',
         'bn' => 'আপনার {brand} কোড {code}। এটি {m} মিনিট কাজ করবে। কাউকে জানাবেন না।',
@@ -105,7 +107,7 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
         $minutes = $settings->int('otp.valid_minutes');
         $code = $hasher->generate();
         $text = $this->text($code, $minutes);
-        $pot = $stored->pot($this->surface);
+        $pot = $this->pot($stored, $phoneHash);
         $template = 'otp.'.$stored->value;
         // A second try was let through, and paid, by the first one.
         $refused = $standIn || $last !== null ? null : $this->refusal($outbox, $pots, $clock, $pot, SmsLength::parts($text));
@@ -128,6 +130,13 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
         }
     }
 
+    /** Only the message log shows which pot it was; whoever asked is told nothing. */
+    private function pot(CodePurpose $stored, string $phoneHash): Pot
+    {
+        return $stored->pot($this->surface, $stored->isForSomebodyElse()
+            && User::query()->where('phone_hash', Bytea::literal($phoneHash))->where('account_kind', 'patient')->where('status', 'active')->exists());
+    }
+
     /** Unset, not null, in a job that the version before WP-15 queued. */
     private function mayExceed(): bool
     {
@@ -144,12 +153,17 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
         };
     }
 
-    /** The live code gets the time and the tries of a new one; without a live code a stand-in is written. */
+    /**
+     * The live code gets the time and the tries of a new one; without a live code a stand-in is written. A code lives three
+     * lives at most: past that a stand-in takes its place, so a secret cannot be kept alive by asking again. Every number meets
+     * the same, and guessing gets no better, because `rate_limits.otp_verify` counts the tries of the number above the code.
+     */
     private function keepOrStandIn(OtpHasher $hasher, Clock $clock, string $phoneHash, CodePurpose $stored, ?string $accountId, int $minutes): void
     {
         $now = $clock->now();
         $kept = OtpCode::query()->where('phone_hash', Bytea::literal($phoneHash))->where('audience', $this->surface->audience())
             ->whereIn('purpose', $this->purpose->storedValues())->whereNull('consumed_at')->where('expires_at', '>', $now->format('Y-m-d H:i:s.uP'))
+            ->where('created_at', '>=', $now->subMinutes(self::LIVES * $minutes - $minutes)->format('Y-m-d H:i:s.uP'))
             ->toBase()->update(['attempts' => 0, 'expires_at' => $now->addMinutes($minutes)->format('Y-m-d H:i:s.uP'), 'updated_at' => $now->format('Y-m-d H:i:s.uP')]);
         if ($kept === 0) {
             $this->replace($hasher, $clock, $phoneHash, $stored, $accountId, $minutes, bin2hex(random_bytes(32)));

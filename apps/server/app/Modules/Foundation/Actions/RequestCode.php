@@ -35,7 +35,9 @@ use Illuminate\Support\Str;
  *
  * Who proves to be the owner has both counts for themself, and strangers who type the number cannot use them up: a device that
  * was signed in with the login of this number before (KnownDevice, looked up only when a token was sent), or the signed-in
- * login that asks for a code to its own number. A code to any other number is counted at that number.
+ * login that asks for a code to its own number. All devices of a login share its count: every sign-in can make one more of them.
+ * A number has at most one login of each of the four kinds, so a day can bring it five times the limit, and with one login
+ * twice. A code to any other number is counted at that number.
  */
 final class RequestCode
 {
@@ -93,8 +95,8 @@ final class RequestCode
         if ($user !== null && is_string($user->phone_hash) && hash_equals($user->phone_hash, $phoneHash)) {
             return 'login:'.$user->id;
         }
-        $token = $device === null ? null : KnownDevice::of($device, $surface, $phoneHash);
+        $userId = $device === null ? null : KnownDevice::of($device, $surface, $phoneHash);
 
-        return $token === null ? null : 'device:'.bin2hex($token);
+        return $userId === null ? null : 'login:'.$userId;
     }
 }

@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
  */
 final class KnownDevice
 {
-    /** The hash of the token that proves it, or null. Asks the database only when a token was sent, whatever the number. */
+    /** The id of the login it proves, or null. Asks the database only when a token was sent, whatever the number. */
     public static function of(DeviceInfo $device, Surface $surface, string $phoneHash): ?string
     {
         foreach ($surface->accountKinds() as $kind) {
@@ -24,15 +24,15 @@ final class KnownDevice
             if ($hash === null) {
                 continue;
             }
-            $isKnown = DeviceSession::query()
+            $userId = DeviceSession::query()
                 ->where('trust_token_hash', Bytea::literal($hash))
                 ->where('app', $device->app)
                 ->whereNull('revoked_at')
                 ->whereNotNull('trusted_at')
                 ->whereHas('user', fn (Builder $user) => $user->where('phone_hash', Bytea::literal($phoneHash))->where('account_kind', $kind))
-                ->exists();
-            if ($isKnown) {
-                return $hash;
+                ->value('user_id');
+            if (is_string($userId)) {
+                return $userId;
             }
         }
 
