@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Notify\NoticeRules;
+use App\Core\Notify\Pot;
+use App\Core\Notify\SmsLength;
+use App\Core\Notify\SmsTexts;
+use App\Core\Notify\TemplateRenderer;
+use Database\Seeders\Core\NotificationTemplateSeeder;
+use Illuminate\Support\Facades\DB;
+use Tests\Support\MessageFixtures;
+
+/*
+ * Our name in the texts (plan-WP-15 decision 5): always `{{brand}}`, never letters, so a new name is in every message at once; and
+ * how many SMS each text costs.
+ */
+
+beforeEach(function (): void {
+    MessageFixtures::boot();
+});
+
+it('holds our name as letters in no published text of any channel', function (): void {
+    $found = DB::table('notification_templates')->where('status', 'published')->get()
+        ->filter(fn (object $text): bool => preg_match('/Dorodi|দরদী/iu', $text->title.' '.$text->body) === 1)
+        ->map(fn (object $text): string => "{$text->key} {$text->channel} {$text->locale}")->values()->all();
+
+    expect($found)->toBe([]);
+});
+
+it('keeps the first version of an old text as retired, publishes one with the same words, and does it once', function (): void {
+    $this->seed(NotificationTemplateSeeder::class);
+    $versions = DB::table('notification_templates')->where('key', 'staff.invite')->where('channel', 'sms')->where('locale', 'en')->orderBy('version')->get();
+
+    expect($versions->pluck('status')->all())->toBe(['retired', 'published'])
+        ->and(str_replace('{{brand}}', 'Dorodi', $versions[1]->body))->toBe($versions[0]->body);
+});
+
+it('leaves a text alone that somebody has changed since', function (): void {
+    DB::table('notification_templates')->where('key', 'staff.invite')->where('channel', 'sms')->where('locale', 'en')->where('status', 'published')->update(['status' => 'retired']);
+    DB::table('notification_templates')->insert(['key' => 'staff.invite', 'channel' => 'sms', 'locale' => 'en', 'version' => 3, 'status' => 'published', 'body' => 'Welcome to Dorodi.', 'edited_by' => '01a26990-0000-7000-8000-0000000000aa']);
+    $this->seed(NotificationTemplateSeeder::class);
+
+    expect(DB::table('notification_templates')->where('key', 'staff.invite')->where('channel', 'sms')->where('locale', 'en')->where('status', 'published')->value('body'))->toBe('Welcome to Dorodi.');
+});
+
+it('carries the new name in the next message', function (): void {
+    MessageFixtures::setting('brand.name_en', 'Shastho Bondhu');
+    MessageFixtures::setting('brand.name_bn', 'স্বাস্থ্য বন্ধু');
+    app()->forgetScopedInstances();
+
+    expect(app(SmsTexts::class)->of('staff.phone_changed_old', 'en')?->body)->toStartWith('Shastho Bondhu: ')
+        ->and(app(SmsTexts::class)->of('staff.phone_changed_old', 'bn')?->body)->toStartWith('স্বাস্থ্য বন্ধু: ');
+});
+
+it('fits every text of the ordinary and the critical pot into one SMS, with the longest values', function (): void {
+    $longest = ['brand' => 'দরদী', 'date' => '28/12/2027', 'time' => '12:30 pm', 'minutes' => '10'];
+    $long = [];
+    foreach (DB::table('notification_templates')->where('channel', 'sms')->where('status', 'published')->get() as $text) {
+        $pot = NoticeRules::of($text->key)?->pot;
+        if ($pot === null || ! in_array($pot, [Pot::Normal, Pot::Critical], true)) {
+            continue;
+        }
+        $body = app(TemplateRenderer::class)->render($text->body, ['brand' => $text->locale === 'en' ? 'Dorodi' : 'দরদী'] + $longest);
+        if (SmsLength::parts($body) > 1) {
+            $long[] = "{$text->key} {$text->locale}: ".mb_strlen($body);
+        }
+    }
+
+    expect($long)->toBe([]);
+});
