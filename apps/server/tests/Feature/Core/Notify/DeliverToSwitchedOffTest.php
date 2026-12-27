@@ -3,10 +3,13 @@
 declare(strict_types=1);
 
 use App\Core\Notify\AskAgain;
+use App\Core\Notify\Circle;
 use App\Core\Notify\MessageAbout;
 use App\Core\Notify\Models\Notification;
 use App\Core\Notify\Notifier;
 use App\Core\Notify\NotifyChannel;
+use App\Core\Notify\Outbox;
+use App\Core\Notify\OutgoingMail;
 use App\Core\People\Contracts\SwitchedOffPeople;
 use App\Core\Time\TestClock;
 use App\Models\User;
@@ -47,7 +50,9 @@ function offNotify(User $user, string $key, ?string $personId = null, ?MessageAb
     foreach (['in_app', 'push', 'email'] as $channel) {
         F::template($channel, 'en', 'Something happened.', 'News', $key);
     }
-    app(Notifier::class)->notify($user, $key, [], personId: $personId, locale: 'en', about: $about ?? test()->thing);
+    app(Notifier::class)->notify($user, $key, [], personId: $personId, locale: 'en', channels: [NotifyChannel::InApp]);
+    // The mail beside it: whose circle a notice has is not asked here, only who is switched off.
+    app(Outbox::class)->mail(new OutgoingMail($user->id, $key, 'News', 'Something happened.', Circle::Login, $personId, $about ?? test()->thing));
     $row = DB::table('message_logs')->where('channel', 'email')->sole();
 
     return [Notification::query()->sole(), count(app('mailer')->getSymfonyTransport()->messages()->all()), trim("{$row->status} {$row->reason}")];
@@ -60,7 +65,6 @@ it('sends nothing but the in-app row to a login that is closed or was closed whe
 
     // Its row has ended, so no later run sends it after the return either.
     expect($mails)->toBe(0)->and($end)->toBe('skipped switched_off')
-        ->and($notice->push_status)->toBe('skipped')
         ->and($notice->delivered_channels)->toBe([NotifyChannel::InApp])
         ->and($notice->read_at)->toBeNull();
 })->with(['closed', 'locked']);

@@ -101,7 +101,7 @@ it('ends a message that was with the service at the erasure, whatever the servic
 it('lets a parent hear the last notice about the child, and then empties it', function (): void {
     [$holder, , , $child] = RightsFixtures::family('Karim Ali', 'Tuni');
     $request = ErasureFixtures::due($this->clock, $child, $holder);
-    $id = MessageFixtures::rowOnly(OutgoingSms::toLogin($holder->id, 'accounts.dependant_deletion_last_notice', 'The last notice.', Pot::Urgent, personId: $child->id, about: new MessageAbout('deletion', $request->id)));
+    $id = MessageFixtures::rowOnly(OutgoingSms::toLogin($holder->id, 'accounts.dependant_deletion_last_notice', 'The last notice.', Pot::Urgent, Circle::Login, $child->id, new MessageAbout('deletion', $request->id)));
 
     ErasureFixtures::run($request);
     SendMessage::dispatchSync($id);
@@ -122,7 +122,7 @@ it('does not tell the same thing a second time after the erasure', function (): 
 
 it('leaves no id and no number in the two tables that remember what was told', function (): void {
     $booking = (string) Str::uuid7();
-    Queue::fakeFor(fn () => app(Outbox::class)->sms(OutgoingSms::toLogin($this->user->id, 'booking.confirmed', 'Your consult is confirmed.', personId: $this->person->id,
+    Queue::fakeFor(fn () => app(Outbox::class)->sms(OutgoingSms::toLogin($this->user->id, 'booking.confirmed', 'Your consult is confirmed.', circle: Circle::Side, personId: $this->person->id,
         about: new MessageAbout('booking', $booking), once: "booking.confirmed:{$booking}:2027-01-16T10:00:{$this->user->id}:{$this->phone}")));
 
     $keys = [...DB::table('notice_keys')->pluck('key'), ...MessageLog::query()->whereNotNull('once_key')->pluck('once_key')];

@@ -46,7 +46,7 @@ it('hands no SMS to a service', function (string $way): void {
         'a sample login' => MessageFixtures::to($this->sample),
         'a number of the sample block' => OutgoingSms::toNumber(SAMPLE_NUMBER, 'staff.invite', 'Hello.', Pot::Urgent),
         'the number of a sample login' => OutgoingSms::toNumber('+8801711000071', 'staff.invite', 'Hello.', Pot::Urgent),
-        'a real login about a sample person' => OutgoingSms::toLogin($this->real->id, 'security.pin_locked', 'Hello.', Pot::Urgent, personId: $person->id),
+        'a real login about a sample person' => OutgoingSms::toLogin($this->real->id, 'security.pin_locked', 'Hello.', Pot::Urgent, Circle::Login, $person->id),
     });
 
     expect(sampleRow($id))->toBe('skipped sample')->and($this->sms->handed)->toBe([]);

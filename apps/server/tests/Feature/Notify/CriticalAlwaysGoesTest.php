@@ -11,6 +11,7 @@ use App\Core\Notify\Pot;
 use App\Core\Notify\Pots;
 use App\Core\Notify\SmsByNotice;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Support\FakeSmsGateway;
 use Tests\Support\MessageFixtures;
 
@@ -35,7 +36,7 @@ beforeEach(function (): void {
 
 function criticalSend(): string
 {
-    $id = MessageFixtures::rowOnly(OutgoingSms::toLogin(test()->user->id, 'vault.critical_value', 'A message is waiting.', Pot::Critical, Circle::Critical, about: MessageFixtures::thing(), mustArrive: true));
+    $id = MessageFixtures::rowOnly(OutgoingSms::toLogin(test()->user->id, 'vault.critical_value', 'A message is waiting.', Pot::Critical, Circle::Critical, (string) Str::uuid7(), MessageFixtures::thing(), mustArrive: true));
     MessageFixtures::send($id);
 
     return trim(MessageFixtures::row($id)->status.' '.MessageFixtures::row($id)->reason);
