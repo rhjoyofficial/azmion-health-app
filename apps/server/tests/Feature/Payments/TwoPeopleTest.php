@@ -17,6 +17,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\BookingFixtures;
+use Tests\Support\FactorsFixtures;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PayFixtures as Pay;
 use Tests\Support\PeopleFixtures;
@@ -111,6 +112,45 @@ it('asks again at the answer: whoever came to the side of the patient meanwhile 
     pay13_samePhone($who === 'who agrees' ? $this->ben : $this->ann, $carer);
     expect(($this->word)(fn () => $this->people->decide($row->id, $this->ben, true, $this->person->id)))->toBe('own_money')->and($row->refresh()->status)->toBe('pending');
 })->with(['who agrees', 'who asked']);
+
+it('knows the side of a doctor who gets the money: the family hangs on the patient login of the same phone', function (string $kind): void {
+    $doctor = FactorsFixtures::user(['DOC']);
+    pay13_samePhone($doctor, $this->payer);
+    pay13_samePhone($this->ben, BookingFixtures::caregiver($this->person, ['bookings']));
+    $ask = fn (User $by): MoneyApproval => $this->people->ask($kind, $this->id, 0, $by, 'The papers are in order.', $doctor->id);
+
+    expect(($this->word)(fn () => $ask($this->ben)))->toBe('own_money');
+    $row = $ask($this->ann);
+    expect(($this->word)(fn () => $this->people->decide($row->id, $this->ben, true)))->toBe('own_money')
+        // Somebody of finance without a tie to the doctor.
+        ->and($this->people->decide($row->id, OfficeFixtures::office(['FIN'], 'Cem Office'), true)->status)->toBe('approved');
+})->with(['payout_hold_lift', 'item_failed']);
+
+it('takes the parents of one child as one side, although the money is for one of them', function (bool $manages): void {
+    $group = PeopleFixtures::group($this->person);
+    PeopleFixtures::dependant($group);
+    [$other, $otherPerson] = PeopleFixtures::patient('Karim Uddin', '1985-01-01');
+    PeopleFixtures::adult($group, $otherPerson, $manages);
+    pay13_samePhone($this->ben, $other);
+    $ask = fn (User $by): MoneyApproval => $this->people->ask('wallet_adjustment', $this->id, 2500, $by, 'The doctor asked us to.', $this->payer->id);
+
+    if (! $manages) {
+        // In one family, and not in charge of the child: nothing says that they share their money.
+        expect($ask($this->ben)->status)->toBe('pending');
+
+        return;
+    }
+    expect(($this->word)(fn () => $ask($this->ben)))->toBe('own_money');
+    $row = $ask($this->ann);
+    expect(($this->word)(fn () => $this->people->decide($row->id, $this->ben, true)))->toBe('own_money');
+})->with(['both manage it' => true, 'one of them does' => false]);
+
+it('does not take whom the payer only cares for as the side of the payer', function (): void {
+    [, $cared] = PeopleFixtures::patient('Karim Uddin', '1985-01-01');
+    $payer = BookingFixtures::caregiver($cared, ['bookings', 'payments']);
+    pay13_samePhone($this->ben, BookingFixtures::caregiver($cared, ['bookings']));
+    expect($this->people->ask('wallet_adjustment', $this->id, 2500, $this->ben, 'The doctor asked us to.', $payer->id)->status)->toBe('pending');
+});
 
 it('does nothing that was asked by somebody who may not ask any more, but takes a no', function (string $what): void {
     $row = ($this->ask)();
