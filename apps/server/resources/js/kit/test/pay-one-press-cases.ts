@@ -4,7 +4,7 @@
 // it is let go.
 //
 // The cases stand here, the files pay-one-press-*.browser.test.tsx run them: every wait in them is real, and one file for all of them
-// ran longer than its limit on a busy PC. Not a .tsx: those under pages/ are pages (app.tsx). Each file starts the app once and calls vi.unmock('@inertiajs/react') itself.
+// ran longer than its limit on a busy PC. Each file starts the app once and calls vi.unmock('@inertiajs/react') itself.
 import { router } from '@inertiajs/react';
 import { act } from '@testing-library/react';
 import { createElement } from 'react';
@@ -29,9 +29,9 @@ import { w } from '@/kit/test/lang-words';
 import { playServer } from '@/kit/test/played-server';
 import type { Asked } from '@/kit/test/played-server';
 import { openPage, serverPage, startApp } from '@/kit/test/real-app';
-import { show } from './mine-fixtures';
-import BookingShow from './show';
-import BookingSteps from './steps';
+import { show } from '@/pages/patient/booking/mine-fixtures';
+import BookingShow from '@/pages/patient/booking/show';
+import BookingSteps from '@/pages/patient/booking/steps';
 
 const HOME = '/app';
 /** For one case, with room for a busy PC: alone it takes about ten seconds. */
