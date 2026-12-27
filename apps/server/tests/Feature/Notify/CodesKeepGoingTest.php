@@ -97,6 +97,14 @@ function codesKnownDevice(string $phone, string $kind, Surface $surface): array
     return [$user, new DeviceInfo($surface->app(), 'web', 'Chrome on Windows', '203.0.113.9', null, [$kind => $token]), $token];
 }
 
+/** One more device that the same login signed in with. */
+function codesMoreDevice(User $user, Surface $surface): DeviceInfo
+{
+    $session = DeviceSession::factory()->create(['user_id' => $user->id, 'app' => $surface->app(), 'platform' => $surface->isWeb() ? 'web' : 'android']);
+
+    return new DeviceInfo($surface->app(), 'web', 'Chrome on Windows', '203.0.113.9', null, [$user->account_kind => app(TrustDevice::class)->handle($session)]);
+}
+
 it('pays each code from the pot of its kind', function (string $purpose, Surface $surface, ?string $kind, Pot $pot, bool $server): void {
     $phone = '+8801811000001';
     $user = $kind === null ? null : User::factory()->withPhone($phone)->kind($kind)->create();
@@ -121,6 +129,25 @@ it('pays each code from the pot of its kind', function (string $purpose, Surface
     'a doctor signs up' => ['doctor_sign_up', Surface::Console, null, Pot::CodeNew, true],
     'a number moves' => ['phone_move_new', Surface::PatientWeb, 'patient', Pot::CodeNew, true],
 ]);
+
+it('pays a code that a server sends for somebody else by what stands behind the number', function (CodePurpose $purpose, string $status, Pot $pot): void {
+    User::factory()->withPhone('+8801811000001')->create(['status' => $status, 'closed_at' => $status === 'closed' ? now() : null]);
+    User::factory()->withPhone('+8801811000002')->kind('doctor')->create();
+    $pots = fn (string $phone): Pot => (fn (): Pot => $this->pot($this->purpose, BlindIndex::of(BlindIndex::PHONE, $phone)))->call(codesJob($phone, $purpose, Surface::Console));
+
+    expect($pots('+8801811000001'))->toBe($pot)
+        ->and($pots(CODES_NEW))->toBe(Pot::CodeNew)
+        // A doctor without a patient login is new here.
+        ->and($pots('+8801811000002'))->toBe(Pot::CodeNew);
+})->with([CodePurpose::CaregiverInvite, CodePurpose::ConsentProof, CodePurpose::AssistSession])
+    ->with(['open' => ['active', Pot::CodeKnown], 'switched off' => ['closed', Pot::CodeNew]]);
+
+it('makes no code yet for the three that WP-12 and WP-18 will send, and says nothing about it', function (CodePurpose $purpose): void {
+    User::factory()->withPhone('+8801811000001')->create();
+
+    expect(codesAsk('+8801811000001', server: $purpose))->toBe(codesAsk(CODES_NEW, server: $purpose))
+        ->and(codesRows('+8801811000001'))->toBe([])->and(codesRows(CODES_NEW))->toBe([]);
+})->with([CodePurpose::CaregiverInvite, CodePurpose::ConsentProof, CodePurpose::AssistSession]);
 
 it('stands before every ordinary message, in the queue of what is urgent', function (): void {
     expect(codesJob(CODES_NEW)->queue)->toBe(QueueName::Critical->value);
@@ -240,6 +267,44 @@ describe('an empty pot', function (): void {
             ->and($still?->attempts)->toBe(0)->and($still?->expires_at->equalTo(now()->addMinutes(5)))->toBeTrue();
     });
 
+    it('keeps a code alive for three lives of a code, counted from the first moment, and not longer', function (): void {
+        codesAsk(CODES_NEW);
+        $first = codesLive(CODES_NEW);
+        preg_match('/\b(\d{6})\b/', (string) end($this->sms->handed)->body, $sent);
+        MessageFixtures::parts(['code_new' => 1]);
+        foreach (['PT4M', 'PT4M', 'PT2M'] as $wait) {
+            $this->clock->advance($wait);
+            codesAsk(CODES_NEW);
+            expect(codesLive(CODES_NEW)?->id)->toBe($first?->id);
+        }
+        expect(codesLive(CODES_NEW)?->expires_at->equalTo($first?->created_at->addMinutes(15)))->toBeTrue();
+
+        $this->clock->advance('PT1S');
+        codesAsk(CODES_NEW);
+
+        // The page meets the same as for a number that never had a code: a row that lives as long, and no code opens it.
+        $now = codesLive(CODES_NEW);
+        expect($now?->id)->not->toBe($first?->id)->and($now?->expires_at->equalTo(now()->addMinutes(5)))->toBeTrue()
+            ->and(fn () => app(SignInFlow::class)->verifyCode(Surface::PatientWeb, CODES_NEW, $sent[1], new DeviceInfo('web', 'web', 'Chrome', null, null, [])))->toThrow(CodeProblem::class);
+    });
+
+    it('gives nobody more guesses at a code that is kept: the limit of the number holds above it', function (): void {
+        codesAsk(CODES_NEW);
+        preg_match('/\b(\d{6})\b/', (string) end($this->sms->handed)->body, $sent);
+        $wrong = $sent[1] === '111111' ? '222222' : '111111';
+        MessageFixtures::parts(['code_new' => 1]);
+        $guess = fn (string $code) => $this->postJson('/api/v1/auth/otp/verify', ['phone' => CODES_NEW, 'code' => $code, 'purpose' => 'sign_in'])->status();
+
+        $tried = [];
+        foreach (range(1, 8) as $_) {
+            $tried[] = $guess($wrong);
+            codesAsk(CODES_NEW);
+            expect(codesLive(CODES_NEW)?->attempts)->toBe(0);
+        }
+
+        expect(array_count_values($tried))->toBe([422 => 5, 429 => 3])->and($guess($sent[1]))->toBe(429);
+    });
+
     it('leaves the same trace for the next step whether or not the number has a login', function (): void {
         MessageFixtures::parts(['code_new' => 0]);
         User::factory()->withPhone('+8801811000001')->create();
@@ -289,6 +354,36 @@ describe('a device that was signed in with this login before', function (): void
         codesAsk('+8801811000001', device: $device);
 
         expect(codesRows('+8801811000001'))->toBe(['code_known skipped day_limit', 'code_known sent']);
+    });
+
+    it('shares one hour and one day with every other device of the login, and with the login itself', function (string $limiter): void {
+        MessageFixtures::setting("rate_limits.{$limiter}", ['per_device' => [1000, 60], 'per_ip' => [1000, 60], 'per_phone' => [3, 1440]]);
+        [$doctor, $first] = codesKnownDevice('+8801811000002', 'doctor', Surface::Console);
+        $devices = [$first, codesMoreDevice($doctor, Surface::Console), codesMoreDevice($doctor, Surface::DoctorApp)];
+        $surfaces = [Surface::Console, Surface::Console, Surface::DoctorApp];
+        foreach ($devices as $i => $device) {
+            expect(codesAsk('+8801811000002', surface: $surfaces[$i], device: $device))->toBeNull();
+        }
+
+        // A sign-in on one more device gives no more codes.
+        foreach ([...$devices, codesMoreDevice($doctor, Surface::Console)] as $i => $device) {
+            expect(codesAsk('+8801811000002', surface: $surfaces[$i] ?? Surface::Console, device: $device))->toBe('too_many_attempts');
+        }
+        expect(codesAsk('+8801811000002', 'phone_change_old', Surface::Console, $doctor))->toBe('too_many_attempts');
+    })->with(['otp_send', 'otp_number_day']);
+
+    it('has a count for each login of the number: one login of each kind, so never more than five counts', function (): void {
+        MessageFixtures::setting('rate_limits.otp_number_day', ['per_phone' => [1, 1440]]);
+        $phone = '+8801811000002';
+        $sent = 0;
+        foreach (['doctor' => Surface::Console, 'patient' => Surface::PatientWeb, 'staff' => Surface::Admin, 'partner' => Surface::Admin] as $kind => $surface) {
+            [$user, $device] = codesKnownDevice($phone, $kind, $surface);
+            foreach ([$device, codesMoreDevice($user, $surface), null] as $asker) {
+                $sent += codesAsk($phone, surface: $surface, device: $asker) === null ? 1 : 0;
+            }
+        }
+
+        expect($sent)->toBe(5);
     });
 
     it('is proven by its token for this login, by nothing else', function (Closure $device): void {
