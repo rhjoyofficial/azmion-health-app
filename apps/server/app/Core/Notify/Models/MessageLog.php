@@ -14,23 +14,46 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * One SMS or email handed to a provider (spec/02 message_logs, K6, FR-ACC-01, FR-NTF-03): the SMS and email log
- * screens. The number or address is kept only as a blind index (to_hash, 32 bytes) and a masked form; the body is
- * encrypted (an OTP body is shown on the log screen only in sample mode). The table is partitioned monthly on
- * created_at and keyed by (id, created_at); code that knows created_at passes it too (scopeExactly). The log channel
- * is wired to this table in WP-15 (plan-WP-04 decision 10). Plain model: the Notify tool owns the rules.
+ * One SMS or email (spec/02 message_logs, K6, FR-ACC-01, FR-NTF-03, plan-WP-15 decisions 1 and 2): the order, the state
+ * and the proof in one row. `Outbox` writes it, the job `SendMessage` takes it; nobody else moves its state, and the
+ * database lets it move one way only. The number is kept as a blind index (to_hash, 32 bytes) and a masked form;
+ * to_enc holds a number that is no login, sealed and only until the row has ended. The body is encrypted, and empty for a
+ * code outside sample mode. The table is partitioned monthly on created_at and keyed by (id, created_at); code that knows
+ * created_at passes it too (scopeExactly).
  *
  * @property string $id
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property string $channel
- * @property string $to_hash
- * @property string $to_masked
+ * @property string $pot
+ * @property string $circle
+ * @property string|null $user_id
+ * @property string|null $person_id
+ * @property string|null $about_type
+ * @property string|null $about_id
+ * @property string|null $once_key
+ * @property string|null $notification_id
+ * @property CarbonImmutable|null $notification_at
+ * @property string|null $to_hash
+ * @property string|null $to_masked
+ * @property string|null $to_enc
  * @property string $template_key
- * @property string $body_enc
- * @property string $provider
- * @property string $status
+ * @property int|null $template_version
+ * @property string|null $body_enc
+ * @property int|null $parts
+ * @property string|null $provider
  * @property string|null $provider_ref
+ * @property string $status
+ * @property string|null $reason
+ * @property int $attempts
+ * @property int $again_after_unknown
+ * @property CarbonImmutable|null $due_at
+ * @property CarbonImmutable|null $valid_until
+ * @property CarbonImmutable|null $claimed_at
+ * @property CarbonImmutable|null $sent_at
+ * @property CarbonImmutable|null $delivered_at
+ * @property bool $must_arrive
+ * @property CarbonImmutable|null $followed_up_at
  */
 #[UseFactory(MessageLogFactory::class)]
 final class MessageLog extends Model
@@ -64,6 +87,19 @@ final class MessageLog extends Model
             'to_hash' => Bytea::class,
             // Laravel encrypted cast with the app key (spec/02 "*_enc").
             'body_enc' => 'encrypted',
+            'to_enc' => 'encrypted',
+            'notification_at' => 'immutable_datetime',
+            'due_at' => 'immutable_datetime',
+            'valid_until' => 'immutable_datetime',
+            'claimed_at' => 'immutable_datetime',
+            'sent_at' => 'immutable_datetime',
+            'delivered_at' => 'immutable_datetime',
+            'followed_up_at' => 'immutable_datetime',
+            'template_version' => 'integer',
+            'parts' => 'integer',
+            'attempts' => 'integer',
+            'again_after_unknown' => 'integer',
+            'must_arrive' => 'boolean',
         ];
     }
 }
