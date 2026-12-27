@@ -3,11 +3,13 @@
 declare(strict_types=1);
 
 use App\Core\Notify\MessageState;
+use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\Outbox;
 use App\Core\Notify\Pot;
 use App\Core\Notify\Sms\SmsAnswer;
 use App\Core\Notify\SmsBrake;
 use App\Models\User;
+use App\Modules\Foundation\Support\StaffTexts;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -62,6 +64,17 @@ it('never counts a dangerous value, the alarm of the night, or what a person mus
     // They went, so an ordinary urgent text finds the hour used up, and those that must go still go.
     expect(personSend(Pot::Urgent))->toBe('skipped person_limit')->and(personSend(Pot::Urgent, key: 'security.pin_locked'))->toBe('sent');
 });
+
+it('tells the numbers of a staff account of a new number, also when the hour is used up, and keeps the words', function (string $key): void {
+    personSend(Pot::Urgent);
+    personSend(Pot::Urgent);
+    expect(personSend(Pot::Urgent, key: 'staff.invite'))->toBe('skipped person_limit');
+
+    StaffTexts::sendAfterCommit($this->user, '+8801911000001', $key, ['hours' => 24, 'link' => 'https://dorodi.test/admin/sign-in']);
+
+    expect(MessageLog::query()->where('template_key', $key)->sole())->status->toBe('sent')->body_enc->not->toBeNull()
+        ->and($this->sms->numbers())->toContain('+8801911000001');
+})->with([StaffTexts::PHONE_CHANGED_OLD, StaffTexts::PHONE_CHANGED_NEW]);
 
 it('counts what may have arrived, and not what was refused or never left', function (): void {
     $this->sms->says(SmsAnswer::refused('wrong_number'), SmsAnswer::unknown(), SmsAnswer::accepted('T-1'));
