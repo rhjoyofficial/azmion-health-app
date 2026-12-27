@@ -16,7 +16,6 @@ use App\Core\Notify\OutgoingSms;
 use App\Core\Notify\Pot;
 use App\Core\Notify\Pots;
 use App\Core\Notify\Sms\SmsAnswer;
-use App\Core\Notify\Sms\SmsBinding;
 use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Accounts\Models\AccountInvitation;
@@ -28,6 +27,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\Support\DeletionFixtures;
+use Tests\Support\FakeSmsGateway;
 use Tests\Support\MessageFixtures;
 use Tests\Support\RacePair;
 
@@ -105,7 +105,7 @@ function wp15Row(User $user, AccountInvitation $thing, Pot $pot = Pot::Urgent, ?
 /** @return array{User, AccountInvitation} committed */
 function wp15Thing(RacePair $pair): array
 {
-    SmsBinding::register(app());
+    FakeSmsGateway::bind();
     app(AskAgain::class)->about('race_thing', fn (): StillTrue => new class implements StillTrue
     {
         public function isStillTrue(string $id, string $templateKey, ?CarbonImmutable $validUntil): bool
