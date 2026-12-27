@@ -3,7 +3,7 @@
 // hospitals: those need a doctor's word (WP-15).
 import { Phone, Siren } from 'lucide-react';
 import { buttonVariants } from '@/kit/actions/button';
-import { EMERGENCY_TEL } from '@/kit/feedback/emergency';
+import { EMERGENCY_TEL } from '@/kit/feedback/emergency-number';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import { cn } from '@/lib/utils';
