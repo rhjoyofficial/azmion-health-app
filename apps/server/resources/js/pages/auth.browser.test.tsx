@@ -1303,8 +1303,11 @@ describe('journeys (real keys in Chromium)', () => {
                 url: '/app/sign-in',
             });
 
-            // The first Tab from the top of the page is the skip link.
-            (document.activeElement as HTMLElement | null)?.blur();
+            // The first Tab from the top of the page is the skip link. A page that follows another one has the focus on its heading,
+            // and after a mere blur() Tab would go on from there.
+            document.body.tabIndex = -1;
+            document.body.focus();
+            document.body.removeAttribute('tabindex');
             await userEvent.keyboard('{Tab}');
             expect(document.activeElement?.getAttribute('href')).toBe('#main');
 
