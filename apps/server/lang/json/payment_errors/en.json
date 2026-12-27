@@ -8,6 +8,7 @@
     "payment_errors.no_bank_page": "The bank page does not open right now. No money was taken. Please try again.",
     "payment_errors.own_money": "You cannot decide about money for yourself or your own family.",
     "payment_errors.second_person_same": "A second person has to agree. You asked for this yourself.",
+    "payment_errors.asker_may_not": "The person who asked for this may not do it any more. You can refuse it, or ask for it again yourself.",
     "payment_errors.waits_already": "This is waiting for a second person already.",
     "payment_errors.nothing_waits": "Nobody has to decide about this any more. Load the page again.",
     "payment_errors.due_in_basket": "An open amount of this booking is being paid right now. Try again when that payment is finished.",

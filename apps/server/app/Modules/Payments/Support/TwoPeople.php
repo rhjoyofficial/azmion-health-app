@@ -10,17 +10,24 @@ use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Support\PersonAccess;
-use App\Modules\Accounts\Support\Scope;
 use App\Modules\Payments\Enums\RefundStatus;
 use App\Modules\Payments\Models\MoneyApproval;
 use App\Modules\Payments\Models\Refund;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 /**
  * The second pair of eyes, one rule for all money (plan-WP-13 decisions 26 and 44): who asks, who agrees and who gets the money are three
  * different people, and neither of the first two stands on the side of the third. People are compared by login and by phone number: one
- * person may have a staff login and a patient login. The database asks the same again (users_same_person).
+ * human may have a staff login and a patient login, and family and caregiver links hang on the patient login. So the side is asked for
+ * every login with the phone number of the actor, whatever the state of that login.
+ *
+ * Whoever asked must still be allowed to ask when somebody agrees, up to seven days later (MoneyRights).
+ *
+ * What nobody sees: a second phone number of the same human, and a login that was erased (its number is gone). The database compares the
+ * people again (users_same_person), but it knows nothing of families: that part is asked here only.
  */
 final class TwoPeople
 {
@@ -53,7 +60,7 @@ final class TwoPeople
     }
 
     /**
-     * Nobody handles money for themselves or for their own side.
+     * Nobody handles money for themselves or for their own side: own record, managed child, caregiver, whatever was shared.
      *
      * @param  string|null  $personId  the patient the money was for, when that is another person than the one who gets it
      *
@@ -62,10 +69,24 @@ final class TwoPeople
     public function assertNotOwn(User $actor, string $beneficiaryId, ?string $personId = null): void
     {
         $persons = DB::table('persons')->where('user_id', $beneficiaryId)->pluck('id')->push($personId)->filter()->unique();
+        // Read now, not what this request has read before: a link may have been made since.
+        $this->access->forget();
         $isOwn = $this->isSamePerson($actor->id, $beneficiaryId)
-            || $persons->contains(fn (string $id): bool => $this->access->anyBasis($actor, $id) !== null || $this->isOnSide($actor, $id));
+            || $this->loginsOf($actor)->contains(fn (User $login): bool => $persons->contains(fn (string $id): bool => $this->access->standsBy($login, $id)));
         if ($isOwn) {
             throw new PaymentProblem('own_money');
+        }
+    }
+
+    /**
+     * Whoever asked for this may still ask for it: an account that works, with its rights. Asked when somebody agrees; a no is always taken.
+     *
+     * @throws PaymentProblem asker_may_not (409)
+     */
+    public function assertAskerMayStill(string $askedBy, string ...$keys): void
+    {
+        if (! MoneyRights::holds($askedBy, ...$keys)) {
+            throw new PaymentProblem('asker_may_not');
         }
     }
 
@@ -88,12 +109,14 @@ final class TwoPeople
      * @param  array<string, mixed>|null  $payload  what exactly is asked for; the agreement counts for this and nothing else
      *
      * @throws PaymentProblem own_money, waits_already (409)
+     * @throws AuthorizationException the asker does not hold the right of this kind
      */
     public function ask(string $kind, string $subjectId, int $taka, User $by, string $reason, ?string $beneficiaryId = null, ?string $personId = null, ?array $payload = null): MoneyApproval
     {
         if ($beneficiaryId !== null) {
             $this->assertNotOwn($by, $beneficiaryId, $personId);
         }
+        $this->assertHolds($by, $kind);
 
         $now = $this->clock->now();
         try {
@@ -116,7 +139,8 @@ final class TwoPeople
     /**
      * The second person answers. Inside the transaction that then does what was asked for, under the locks of that thing.
      *
-     * @throws PaymentProblem nothing_waits, own_money, second_person_same (409)
+     * @throws PaymentProblem nothing_waits, own_money, second_person_same, asker_may_not (409)
+     * @throws AuthorizationException the second person does not hold the right of this kind
      */
     public function decide(string $approvalId, User $by, bool $agrees, ?string $personId = null): MoneyApproval
     {
@@ -129,6 +153,10 @@ final class TwoPeople
         } elseif ($this->isSamePerson($row->requested_by, $by->id)) {
             throw new PaymentProblem('second_person_same');
         }
+        $this->assertHolds($by, $row->kind);
+        if ($agrees) {
+            $this->assertAskerMayStill($row->requested_by, MoneyRights::OF_KIND[$row->kind]);
+        }
         $row->forceFill(['status' => $agrees ? 'approved' : 'refused', 'decided_by' => $by->id, 'decided_at' => $this->clock->now()])->save();
         $this->audit->audit('money_approval.'.$row->status, $row, ['status' => 'pending'], ['status' => $row->status, 'kind' => $row->kind, 'subject_id' => $row->subject_id]);
 
@@ -140,10 +168,20 @@ final class TwoPeople
         return (bool) DB::scalar('SELECT users_same_person(?::uuid, ?::uuid)', [$one, $other]);
     }
 
-    /** Asks for the scope of money: a caregiver who may pay is on the side of the patient. */
-    private function isOnSide(User $actor, string $personId): bool
+    /** @return Collection<int, User> every login with the phone number of this one, and this one: locked and closed ones too */
+    private function loginsOf(User $actor): Collection
     {
-        return $this->access->basis($actor, $personId, Scope::Payments) !== null;
+        return User::query()->whereKey($actor->id)
+            ->orWhere(static fn ($query) => $query->whereNotNull('phone_hash')->whereRaw('phone_hash = (SELECT me.phone_hash FROM users me WHERE me.id = ?)', [$actor->id]))
+            ->orderBy('id')->get();
+    }
+
+    private function assertHolds(User $user, string $kind): void
+    {
+        $key = MoneyRights::OF_KIND[$kind] ?? null;
+        if ($key === null || ! MoneyRights::holds($user->id, $key)) {
+            throw new AuthorizationException("{$kind} needs the permission ".($key ?? 'of nobody').'.');
+        }
     }
 
     /**

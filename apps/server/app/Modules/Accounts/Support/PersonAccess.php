@@ -67,7 +67,7 @@ final class PersonAccess implements ActingForResolver, ShareResolver
         'nid', 'address',
     ];
 
-    /** @var array<string, array{user_id: ?string, deleted_at: ?string, erased_at: ?string, off: bool, manages: bool, manages_removed: bool, caregiver: list<string>, shared: list<string>}|null> */
+    /** @var array<string, array{user_id: ?string, deleted_at: ?string, erased_at: ?string, off: bool, manages: bool, manages_removed: bool, caregiver: list<string>, shared: list<string>, side: bool}|null> */
     private array $facts = [];
 
     public function __construct(
@@ -130,6 +130,23 @@ final class PersonAccess implements ActingForResolver, ShareResolver
             $facts['shared'] !== [] => PersonBasis::Shared,
             default => null,
         };
+    }
+
+    /**
+     * Does this login stand on the side of this person: its own record, a child it manages, somebody it cares for with whatever scope, or
+     * anything shared with it? Asked where nobody may decide for their own side (Payments\Support\TwoPeople), and it opens nothing. So it
+     * says yes where basis() and anyBasis() say no: for a login that is locked or closed, for a person who is switched off, and for a
+     * child that was removed from the family this login manages. Every yes of those two is a yes here.
+     */
+    public function standsBy(User $viewer, string $personId): bool
+    {
+        $facts = $this->facts($viewer, $personId);
+        if ($facts === null) {
+            return false;
+        }
+
+        return $facts['user_id'] === $viewer->id || $facts['side']
+            || ($facts['deleted_at'] !== null && (bool) DB::scalar('SELECT '.FormerFamily::sql(':person', ':viewer'), ['person' => $personId, 'viewer' => $viewer->id]));
     }
 
     /**
@@ -252,7 +269,7 @@ final class PersonAccess implements ActingForResolver, ShareResolver
     /**
      * Every fact the thirteen scopes need, in ONE query (a second one about a removed person), memoised for the request.
      *
-     * @return array{user_id: ?string, deleted_at: ?string, erased_at: ?string, off: bool, manages: bool, manages_removed: bool, caregiver: list<string>, shared: list<string>}|null
+     * @return array{user_id: ?string, deleted_at: ?string, erased_at: ?string, off: bool, manages: bool, manages_removed: bool, caregiver: list<string>, shared: list<string>, side: bool}|null
      */
     private function facts(User $viewer, string $personId): ?array
     {
@@ -327,6 +344,8 @@ final class PersonAccess implements ActingForResolver, ShareResolver
             'manages_removed' => $active && $row->deleted_at !== null && $row->erased_at === null && $this->managedAtTheRemoval($viewer->id, $personId),
             'caregiver' => $active ? self::textArray($row->caregiver) : [],
             'shared' => $active ? self::textArray($row->shared) : [],
+            // Whatever the state of the login: standsBy() alone reads it.
+            'side' => (bool) $row->manages || self::textArray($row->caregiver) !== [] || self::textArray($row->shared) !== [],
         ];
     }
 
