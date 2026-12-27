@@ -44,12 +44,11 @@ use App\Core\Http\Middleware\CanAny;
 use App\Core\Logging\FailedJobsWithoutValues;
 use App\Core\Logging\HorizonJobsWithoutValues;
 use App\Core\Notify\AskAgain;
-use App\Core\Notify\ChannelRegistry;
-use App\Core\Notify\Channels\InAppChannel;
-use App\Core\Notify\Channels\LogChannel;
 use App\Core\Notify\Console\RunMessages;
+use App\Core\Notify\Contracts\PushSender;
 use App\Core\Notify\Contracts\StillTrue;
 use App\Core\Notify\FollowUps;
+use App\Core\Notify\NoPush;
 use App\Core\Notify\NothingToAsk;
 use App\Core\Notify\Notifier;
 use App\Core\Notify\NotifyChannel;
@@ -212,22 +211,16 @@ final class CoreServiceProvider extends ServiceProvider
         // The areas reader: straight from the table until WP-09 binds its cached reader in front.
         $this->app->singletonIf(AreaTree::class, PlainAreaTree::class);
 
-        // SMS (plan-WP-07 decision 8, K6): no gateway in this build; the log-only sender is bound by Foundation on a
-        // developer PC with sample mode on, so everywhere else a code request answers 503 and nothing is stored.
+        // SMS (plan-WP-07 decision 8, K6): no service in this build (SmsBinding: `SMS_GATEWAY`), so a code request
+        // answers 503 and nothing is stored.
         $this->app->singletonIf(SmsGateway::class, NoSmsGateway::class);
         // Who may still hear a message, and is it still true (plan-WP-15): each module adds its answers where this is resolved.
         $this->app->singleton(AskAgain::class);
         $this->app->singleton(FollowUps::class);
         $this->app->afterResolving(AskAgain::class, fn (AskAgain $ask) => $ask->about('code', fn (): StillTrue => new NothingToAsk));
 
-        // Notify: in_app is the row itself; push, SMS and email go to the log (and Mail) until their providers' WPs
-        // rebind ChannelRegistry. Notifier is scoped because it reads settings through the scoped SettingsService.
-        $this->app->singleton(ChannelRegistry::class, fn ($app): ChannelRegistry => new ChannelRegistry([
-            NotifyChannel::InApp->value => $app->make(InAppChannel::class),
-            NotifyChannel::Push->value => $app->make(LogChannel::class),
-            NotifyChannel::Sms->value => $app->make(LogChannel::class),
-            NotifyChannel::Email->value => $app->make(LogChannel::class),
-        ]));
+        // Scoped, because it reads settings through the scoped SettingsService. Push waits for the phone app (WP-30).
+        $this->app->bindIf(PushSender::class, NoPush::class);
         $this->app->scoped(Notifier::class);
 
         // FileStore: scoped like the SettingsService it reads; keeps one S3 client per bucket for the request or job.
