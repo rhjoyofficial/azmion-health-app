@@ -302,18 +302,19 @@ return new class extends Migration
         END;
         $$;
 
-        -- A due inside ANOTHER basket of the person is at the bank already and does not count.
+        -- The next booking pays every open due of the person (CR-08), so none may be outside THIS basket: neither free nor in another
+        -- one that is not paid. Else a payment that is begun and left would let the due slip past every booking after it (N11).
         CREATE OR REPLACE FUNCTION checkouts_assert_no_due_left_out(p_checkout uuid) RETURNS void
         LANGUAGE plpgsql AS $$
         DECLARE
-            v_due uuid;
+            v_due record;
         BEGIN
-            SELECT d.id INTO v_due FROM checkouts c
-                JOIN patient_dues d ON d.person_id = c.person_id AND d.status = 'open' AND d.in_checkout_id IS NULL
-                WHERE c.id = p_checkout AND c.purpose_type = 'booking' LIMIT 1;
-            IF v_due IS NOT NULL THEN
-                RAISE EXCEPTION 'booking checkout % leaves out the open due %, which is in no basket', p_checkout, v_due
-                    USING ERRCODE = 'check_violation';
+            SELECT d.id, d.in_checkout_id INTO v_due FROM checkouts c
+                JOIN patient_dues d ON d.person_id = c.person_id AND d.status = 'open' AND d.in_checkout_id IS DISTINCT FROM c.id
+                WHERE c.id = p_checkout AND c.purpose_type = 'booking' ORDER BY d.id LIMIT 1;
+            IF FOUND THEN
+                RAISE EXCEPTION 'booking checkout % leaves out the open due %, which is in %', p_checkout, v_due.id,
+                    coalesce('basket ' || v_due.in_checkout_id, 'no basket') USING ERRCODE = 'check_violation';
             END IF;
         END;
         $$;
@@ -327,7 +328,8 @@ return new class extends Migration
         CREATE CONSTRAINT TRIGGER payments_open_dues_check AFTER INSERT ON payments
             DEFERRABLE INITIALLY DEFERRED
             FOR EACH ROW
-            WHEN (NOT NEW.late_after_hold)
+            -- Only an attempt asks. Money that is there already (a second payment under one number, held or on its way back) is recorded.
+            WHEN (NOT NEW.late_after_hold AND NEW.status <> 'on_hold')
             EXECUTE FUNCTION payments_open_dues_check();
 
         CREATE OR REPLACE FUNCTION checkouts_settle_check() RETURNS trigger
@@ -406,16 +408,27 @@ return new class extends Migration
         CREATE TRIGGER invoices_frozen_guard BEFORE UPDATE ON invoices
             FOR EACH ROW EXECUTE FUNCTION invoices_frozen_guard();
 
+        -- The lines come with the paper, in one transaction; its created_at says which one, so the database writes it (N12).
+        CREATE OR REPLACE FUNCTION invoices_stamp_created_at() RETURNS trigger
+        LANGUAGE plpgsql AS $$
+        BEGIN
+            NEW.created_at := now();
+            RETURN NEW;
+        END;
+        $$;
+        CREATE TRIGGER invoices_stamp_created_at BEFORE INSERT ON invoices
+            FOR EACH ROW EXECUTE FUNCTION invoices_stamp_created_at();
+
         CREATE OR REPLACE FUNCTION invoice_lines_frozen_guard() RETURNS trigger
         LANGUAGE plpgsql AS $$
         DECLARE
             v_paper record;
         BEGIN
-            SELECT number, pdf_file_id INTO v_paper FROM invoices WHERE id = CASE WHEN TG_OP = 'INSERT' THEN NEW.invoice_id ELSE OLD.invoice_id END;
+            SELECT number, pdf_file_id, created_at INTO v_paper FROM invoices WHERE id = CASE WHEN TG_OP = 'INSERT' THEN NEW.invoice_id ELSE OLD.invoice_id END;
             IF NOT FOUND THEN
                 RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END; -- the paper itself goes (CASCADE), or the foreign key speaks
             END IF;
-            IF TG_OP <> 'INSERT' OR v_paper.pdf_file_id IS NOT NULL THEN
+            IF TG_OP <> 'INSERT' OR v_paper.pdf_file_id IS NOT NULL OR v_paper.created_at IS DISTINCT FROM now() THEN
                 RAISE EXCEPTION 'paper % is issued: its lines never change', v_paper.number USING ERRCODE = 'check_violation';
             END IF;
             RETURN NEW;
@@ -547,7 +560,8 @@ return new class extends Migration
 
         DROP TRIGGER invoice_lines_frozen_guard ON invoice_lines;
         DROP TRIGGER invoices_frozen_guard ON invoices;
-        DROP FUNCTION invoice_lines_frozen_guard(), invoices_frozen_guard();
+        DROP TRIGGER invoices_stamp_created_at ON invoices;
+        DROP FUNCTION invoice_lines_frozen_guard(), invoices_frozen_guard(), invoices_stamp_created_at();
         DROP INDEX invoices_receipt_without_payment_unique, invoices_without_pdf_index;
         ALTER TABLE invoices DROP CONSTRAINT invoices_number_series_check,
             ADD CONSTRAINT invoices_number_series_check CHECK (

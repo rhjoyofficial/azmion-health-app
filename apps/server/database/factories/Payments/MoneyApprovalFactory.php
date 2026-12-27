@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Factories\Payments;
 
-use App\Core\Support\Bytea;
+use App\Core\Database\Casts\Bytea;
 use App\Models\User;
 use App\Modules\Payments\Models\MoneyApproval;
 use Carbon\CarbonImmutable;
