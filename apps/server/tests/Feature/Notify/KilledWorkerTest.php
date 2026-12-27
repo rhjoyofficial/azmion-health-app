@@ -6,8 +6,18 @@ use App\Core\Notify\Jobs\SendMessage;
 use App\Core\Notify\MessageDelivery;
 use App\Core\Notify\Pot;
 use App\Core\Notify\Sms\SmsAnswer;
+use App\Modules\Accounts\Jobs\NoteOwnerWarnedJob;
+use App\Modules\Accounts\Jobs\OpenSupportNumberMoveJob;
+use App\Modules\Accounts\Jobs\SendDeletionNoticeJob;
+use App\Modules\Accounts\Models\PhoneChangeEvidence;
+use App\Modules\Accounts\Models\PhoneChangeRequest;
+use Illuminate\Support\Facades\DB;
+use Tests\Support\AccessFixtures;
+use Tests\Support\DeletionFixtures;
 use Tests\Support\FakeSmsGateway;
+use Tests\Support\FlowsFixtures;
 use Tests\Support\MessageFixtures;
+use Tests\Support\PeopleFixtures;
 
 /*
  * F3 (plan-WP-15 decision 2): a worker may die at every point. Never two SMS of an ordinary message, at most two of a ring, a
@@ -166,3 +176,57 @@ it('rings inside its two minutes: the second try leaves with the real 45 seconds
     expect(MessageFixtures::row($id)->status)->toBe('sent')
         ->and($this->clock->now()->lessThan($rings->addMinutes(2)))->toBeTrue();
 })->with(['the worker dies' => [true], 'the service says no' => [false]]);
+
+/** The process ends at the first write that names this column. */
+function killedAtWriteOf(string $column): void
+{
+    $dies = true;
+    DB::connection()->beforeExecuting(function (string $query) use ($column, &$dies): void {
+        if ($dies && str_starts_with(strtolower($query), 'update') && str_contains($query, $column)) {
+            $dies = false;
+
+            throw new RuntimeException('the worker died');
+        }
+    });
+}
+
+describe('a step that waits for "sent"', function (): void {
+    beforeEach(function (): void {
+        $this->clock = AccessFixtures::boot();
+        $this->sms = FakeSmsGateway::bind();
+    });
+
+    it('finds the last notice of a deletion that left before the worker died, and sends no second one', function (): void {
+        [$user, $person] = PeopleFixtures::patient();
+        $request = DeletionFixtures::off($person);
+        $this->clock->advance('54 days');
+        $sentAt = $this->clock->now();
+        killedAtWriteOf('last_notice_at');
+        $run = fn () => app()->call([new SendDeletionNoticeJob($request->id), 'handle']);
+        expect($run)->toThrow(RuntimeException::class, 'the worker died');
+        expect($this->sms->handed)->toHaveCount(1)->and($request->refresh()->last_notice_at)->toBeNull();
+
+        // The queue hands the job to another worker, or the run of the next hour does.
+        $this->clock->advance('PT1H');
+        $run();
+
+        expect($this->sms->handed)->toHaveCount(1)
+            ->and($request->refresh()->last_notice_at?->equalTo($sentAt))->toBeTrue()
+            ->and($request->last_notice_to)->toBe([$user->id]);
+    });
+
+    it('finds the warning about a number move that left before the worker died, and the wait counts from it', function (string $how): void {
+        [$user] = PeopleFixtures::patient();
+        $sentAt = $this->clock->now();
+        $job = new OpenSupportNumberMoveJob(PhoneChangeEvidence::factory()->create()->id, $user->id, (string) $user->phone_enc, FlowsFixtures::phone(), true, true);
+        killedAtWriteOf('owner_warned_at');
+        expect(fn () => app()->call([$job, 'handle']))->toThrow(RuntimeException::class, 'the worker died');
+        $move = PhoneChangeRequest::query()->where('user_id', $user->id)->sole();
+        expect($this->sms->handed)->toHaveCount(1)->and($move->owner_warned_at)->toBeNull();
+
+        $this->clock->advance('PT5M');
+        $how === 'the job runs again' ? app()->call([$job, 'handle']) : NoteOwnerWarnedJob::dispatchSync();
+
+        expect($this->sms->handed)->toHaveCount(1)->and($move->refresh()->owner_warned_at?->equalTo($sentAt))->toBeTrue();
+    })->with(['the job runs again', 'the job is lost, and the look of every five minutes finds it']);
+});
