@@ -73,8 +73,10 @@ return new class extends Migration
                 ADD CONSTRAINT message_logs_pot_check CHECK (pot IN
                     ('code_staff','code_known','code_new','critical','urgent','night_alarm','normal')),
                 ADD CONSTRAINT message_logs_circle_check CHECK (circle IN ('login','side','side_payments','payer','critical','number')),
+                -- Whoever is still to be written to is asked about the person first. A worker that has it (`sending`) asked already;
+                -- an erasure may empty that row, and it can then never wait for another try.
                 ADD CONSTRAINT message_logs_circle_person_check CHECK (
-                    circle NOT IN ('side','side_payments','critical') OR person_id IS NOT NULL OR status NOT IN ('queued','waiting','sending')),
+                    circle NOT IN ('side','side_payments','critical') OR person_id IS NOT NULL OR status NOT IN ('queued','waiting')),
                 ADD CONSTRAINT message_logs_circle_number_check CHECK (circle <> 'number' OR to_hash IS NOT NULL),
                 ADD CONSTRAINT message_logs_to_enc_check CHECK (
                     to_enc IS NULL OR (circle = 'number' AND status IN ('queued','waiting','sending','unknown'))),
@@ -89,6 +91,8 @@ return new class extends Migration
                 ADD CONSTRAINT message_logs_reason_check CHECK (status NOT IN ('skipped','failed') OR reason IS NOT NULL),
                 -- A word of ours, never what a service said: that could hold a number or a name.
                 ADD CONSTRAINT message_logs_reason_word_check CHECK (reason ~ '^[a-z][a-z_]{2,39}$'),
+                -- The template and a keyed hash, never an id or a number in clear (NoticeKeys).
+                ADD CONSTRAINT message_logs_once_key_check CHECK (once_key ~ '^[a-z][a-z0-9_.]{2,60}:[0-9a-f]{64}$'),
                 ADD CONSTRAINT message_logs_parts_check CHECK (parts BETWEEN 1 AND 10),
                 ADD CONSTRAINT message_logs_attempts_check CHECK (attempts BETWEEN 0 AND 20),
                 ADD CONSTRAINT message_logs_again_check CHECK (again_after_unknown BETWEEN 0 AND 1),
@@ -108,7 +112,8 @@ return new class extends Migration
                 -- What it is, and to whom. An erasure may empty the second group, nobody may fill it with something else.
                 IF NEW.channel IS DISTINCT FROM OLD.channel OR NEW.template_key IS DISTINCT FROM OLD.template_key
                    OR NEW.pot IS DISTINCT FROM OLD.pot OR NEW.circle IS DISTINCT FROM OLD.circle
-                   OR NEW.must_arrive IS DISTINCT FROM OLD.must_arrive OR NEW.once_key IS DISTINCT FROM OLD.once_key
+                   OR NEW.must_arrive IS DISTINCT FROM OLD.must_arrive 
+                   OR (NEW.once_key IS NOT NULL AND NEW.once_key IS DISTINCT FROM OLD.once_key)
                    OR (NEW.user_id IS NOT NULL AND NEW.user_id IS DISTINCT FROM OLD.user_id)
                    OR (NEW.person_id IS NOT NULL AND NEW.person_id IS DISTINCT FROM OLD.person_id)
                    OR (NEW.about_type IS NOT NULL AND NEW.about_type IS DISTINCT FROM OLD.about_type)
@@ -193,7 +198,8 @@ return new class extends Migration
                 DROP CONSTRAINT message_logs_receiver_check, DROP CONSTRAINT message_logs_waiting_check,
                 DROP CONSTRAINT message_logs_claimed_check, DROP CONSTRAINT message_logs_sent_check,
                 DROP CONSTRAINT message_logs_delivered_check, DROP CONSTRAINT message_logs_reason_check,
-                DROP CONSTRAINT message_logs_reason_word_check, DROP CONSTRAINT message_logs_parts_check,
+                DROP CONSTRAINT message_logs_reason_word_check, DROP CONSTRAINT message_logs_once_key_check,
+                DROP CONSTRAINT message_logs_parts_check,
                 DROP CONSTRAINT message_logs_attempts_check, DROP CONSTRAINT message_logs_again_check,
                 DROP CONSTRAINT message_logs_notification_pair_check, DROP CONSTRAINT message_logs_valid_check;
             ALTER TABLE message_logs

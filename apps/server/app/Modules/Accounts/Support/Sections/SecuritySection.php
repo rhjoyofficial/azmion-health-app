@@ -124,7 +124,7 @@ final class SecuritySection implements PersonDataSection
         ErasureLog::write($ctx, 'message_logs', $done['deleted'], 'deleted');
         ErasureLog::write($ctx, 'message_logs', $done['emptied'], 'anonymised');
         $report->deleted('message_logs', count($done['deleted']));
-        $report->anonymised('message_logs', count($done['emptied']), ['user_id', 'person_id', 'about_type', 'about_id', 'notification_id', 'body_enc', 'to_enc']);
+        $report->anonymised('message_logs', count($done['emptied']), ['user_id', 'person_id', 'about_type', 'about_id', 'once_key', 'notification_id', 'body_enc', 'to_enc']);
         $report->kept('message_logs', $done['kept'], 'the keyed hash and the masked form of the number, retention.message_logs.days, plan-WP-08 decision 33 (R20)');
     }
 

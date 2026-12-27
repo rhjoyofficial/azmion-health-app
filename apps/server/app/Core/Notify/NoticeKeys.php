@@ -1,0 +1,58 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core\Notify;
+
+use App\Core\Crypto\BlindIndex;
+use App\Core\Time\Clock;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+
+/**
+ * The same event told twice makes one notice (plan-WP-15 decision 3): whoever writes the key first, in the transaction of the
+ * notice, writes the notice. The second one waits for that transaction and then finds the key there.
+ *
+ * Who sends names the thing in clear: `booking.confirmed:{booking}:{start}:{login}`. This class is the one place that makes a
+ * stored key of it: the template stays readable, the whole becomes a keyed hash. So neither `notice_keys` nor `message_logs`
+ * says whom it was about, and the key may stay after an erasure: the event does not go out a second time.
+ */
+final class NoticeKeys
+{
+    private const int KEEP_DAYS = 40;
+
+    public function __construct(private readonly Clock $clock) {}
+
+    /** @return string|null the stored key; null: it was told before, write nothing */
+    public function claim(string $once): ?string
+    {
+        $key = self::sealed($once);
+        $now = $this->clock->now();
+        $format = 'Y-m-d H:i:s.uP';
+        $isNew = DB::affectingStatement(
+            'INSERT INTO notice_keys (key, created_at, keep_until) VALUES (?, ?, ?) ON CONFLICT (key) DO NOTHING',
+            [$key, $now->format($format), $now->addDays(self::KEEP_DAYS)->format($format)],
+        ) === 1;
+
+        return $isNew ? $key : null;
+    }
+
+    /**
+     * The message ended as "not true any more": when it becomes true again, it may be told again.
+     *
+     * @param  string  $key  the stored key, as claim() gave it and `message_logs.once_key` holds it
+     */
+    public function free(string $key): void
+    {
+        DB::table('notice_keys')->where('key', $key)->delete();
+    }
+
+    private static function sealed(string $once): string
+    {
+        if (preg_match('/\A([a-z][a-z0-9_.]{2,60}):./', $once, $word) !== 1) {
+            throw new InvalidArgumentException('a key begins with the template and a colon, then says what it is about');
+        }
+
+        return $word[1].':'.bin2hex(BlindIndex::of(BlindIndex::NOTICE, $once));
+    }
+}

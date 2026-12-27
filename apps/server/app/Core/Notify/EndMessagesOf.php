@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Builder;
  * - Waiting to leave: ends as `skipped`, reason `erased`. The words a person must get in any case (NoticeRules) leave
  *   all the same when they carry their own number, such as "Your account is deleted"; their text and number go when they end.
  * - A worker is just asking the service (`sending`): number and text are in its hands, so this one try goes on and its
- *   answer is written. The row is emptied now, so there is no second try.
+ *   answer is written. The row is emptied now, so there is no second try: MessageDelivery ends it, also after "later".
  * - Nobody knows whether it went out (`unknown`): stays so, emptied; no second try, and nobody is asked to call.
  * - Every other row is emptied: the login, the person, what it was about and the text. The keyed hash of the number and its
  *   masked form stay until `retention.message_logs.days`. A row without a number is deleted.
@@ -82,8 +82,9 @@ final class EndMessagesOf
     {
         return NoticeRules::goesInAnyCase($row->template_key)
             && in_array($row->status, [MessageState::Queued->value, MessageState::Waiting->value, MessageState::Sending->value], true)
-            // The number of an erased login is gone; only a row that carries its own can still be sent.
-            && (! $isTheirs || $row->circle === Circle::Number->value);
+            // The number of an erased login is gone; only a row that carries its own can still be sent. And who may hear about
+            // an erased person cannot be asked any more, so a parent gets only what asks for no circle about the child.
+            && ($isTheirs ? $row->circle === Circle::Number->value : ! Circle::from($row->circle)->isAboutAPerson() && $row->circle !== Circle::Payer->value);
     }
 
     private function forget(MessageLog $row, bool $isTheirs): void
@@ -91,6 +92,8 @@ final class EndMessagesOf
         $row->person_id = null;
         $row->about_type = null;
         $row->about_id = null;
+        // `notice_keys` still knows that it was told.
+        $row->once_key = null;
         if ($isTheirs) {
             $row->user_id = null;
             $row->notification_id = null;

@@ -27,7 +27,10 @@ final class BlindIndex
 
     public const string NID = 'nid';
 
-    private const array PURPOSES = [self::PHONE, self::NID];
+    /** What a notice is about, in a key that says only "told already" (NoticeKeys, plan-WP-15 decision 3). */
+    public const string NOTICE = 'notice';
+
+    private const array PURPOSES = [self::PHONE, self::NID, self::NOTICE];
 
     /** Raw 32-byte MAC, ready for a bytea column. */
     public static function of(string $purpose, string $value): string

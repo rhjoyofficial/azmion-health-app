@@ -21,7 +21,7 @@ return new class extends Migration
                 key text NOT NULL PRIMARY KEY,
                 created_at timestamptz(6) NOT NULL DEFAULT now(),
                 keep_until timestamptz(6) NOT NULL,
-                CONSTRAINT notice_keys_key_check CHECK (length(key) BETWEEN 5 AND 200),
+                CONSTRAINT notice_keys_key_check CHECK (key ~ '^[a-z][a-z0-9_.]{2,60}:[0-9a-f]{64}$'),
                 CONSTRAINT notice_keys_keep_check CHECK (keep_until > created_at)
             );
             -- Q: which keys are over (every night).
