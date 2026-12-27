@@ -96,6 +96,11 @@ const NEVER: readonly [RegExp, string][] = [
     [/^kit\/(?!media\/)(\w+\/)?index\.ts$/, 'a whole folder of the kit'],
     [/^pages\/(admin|console|patient|dev)\//, 'page of a work area'],
     [/^routes\/app\/|^actions\//, 'addresses of the patient web'],
+    [
+        /^kit\/feedback\/emergency\.tsx$/,
+        'the blocks around 999; the number alone is kit/feedback/emergency-number.ts',
+    ],
+    [/^work-areas\.ts$/, 'the pages and words of the other areas'],
 ];
 
 const pages = readdirSync(join(jsRoot, 'pages/website'))
@@ -130,6 +135,82 @@ describe.each(pages)('%s', (page) => {
 
         expect(wrong).toEqual([]);
     });
+});
+
+const NUMBER = 'kit/feedback/emergency-number.ts';
+
+const ourFiles = (folder: string): string[] =>
+    readdirSync(folder, { withFileTypes: true }).flatMap((entry) =>
+        entry.isDirectory()
+            ? ourFiles(join(folder, entry.name))
+            : [join(folder, entry.name)],
+    );
+
+it('999 comes with the first script: the number stands in one file, and nothing loads that file later', () => {
+    const sources = ourFiles(jsRoot).filter(
+        (file) =>
+            /\.tsx?$/.test(file) &&
+            !/\.test\.tsx?$/.test(file) &&
+            !/^(kit\/test|actions|routes)\//.test(nameOf(file)),
+    );
+    const holding = (text: RegExp) =>
+        sources
+            .filter((file) => text.test(readFileSync(file, 'utf8')))
+            .map(nameOf);
+
+    expect(holding(/['"`]tel:999/)).toEqual([NUMBER]);
+    expect(holding(/import\(\s*'[^']*feedback\/emergency[^']*'\s*\)/)).toEqual(
+        [],
+    );
+    // The footer and the strip of every page of the website call it.
+    expect(pages.filter((page) => !startedBy(page).has(NUMBER))).toEqual([]);
+});
+
+/** The file of an icon by its name: lucide has several names for one icon. */
+function iconFiles(): Map<string, string> {
+    const list = readFileSync(
+        resolve('node_modules/lucide-react/dist/esm/lucide-react.js'),
+        'utf8',
+    );
+    const files = new Map<string, string>();
+    for (const [, names, file] of list.matchAll(
+        /export \{([^}]*)\} from '\.\/icons\/([a-z0-9-]+)\.js'/g,
+    )) {
+        for (const [, name] of names!.matchAll(/default as (\w+)/g)) {
+            files.set(name!, file!);
+        }
+    }
+
+    return files;
+}
+
+it('the icons of the website travel in a file of their own (site/site-icons.json, vite.config.ts)', () => {
+    const files = iconFiles();
+    const used = new Set<string>();
+    for (const page of pages) {
+        for (const name of [
+            ...startedBy(page).keys(),
+            'kit/feedback/toast.tsx',
+        ]) {
+            const path = join(jsRoot, name);
+            if (!existsSync(path) || !/\.tsx?$/.test(path)) {
+                continue;
+            }
+            for (const [, names] of readFileSync(path, 'utf8').matchAll(
+                /import \{([^}]*)\} from 'lucide-react'/g,
+            )) {
+                names!
+                    .split(',')
+                    .map((name) => name.trim().split(' as ')[0]!)
+                    .filter((name) => name !== '' && !name.startsWith('type '))
+                    .forEach((name) => used.add(files.get(name) ?? `?${name}`));
+            }
+        }
+    }
+
+    expect(
+        JSON.parse(readFileSync(join(jsRoot, 'site/site-icons.json'), 'utf8')),
+    ).toEqual([...used].sort());
 });
 
 it('the player comes with the page of one video only', () => {

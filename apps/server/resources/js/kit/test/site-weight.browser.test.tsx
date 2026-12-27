@@ -23,7 +23,7 @@ import { siteProps } from './site-props';
  */
 const START_CEILING = 220_000;
 /** The first page of most visitors has no form and stays lighter. */
-const HOME_START_CEILING = 190_000;
+const HOME_START_CEILING = 182_000;
 const START_FILES = 14;
 
 /**
