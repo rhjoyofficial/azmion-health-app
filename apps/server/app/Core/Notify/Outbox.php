@@ -219,7 +219,7 @@ final class Outbox
             'template_key' => $sms->templateKey,
             'template_version' => $sms->templateVersion,
             'pot' => ($sms->pot ?? Pot::Normal)->value,
-            'circle' => ($sms->circle ?? Circle::Login)->value,
+            'circle' => $sms->circle->value,
             'user_id' => $sms->userId,
             'person_id' => $sms->personId,
             'about_type' => $sms->about?->type,

@@ -17,6 +17,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use LogicException;
 
 /**
  * Tells one login something (spec/01 section 6.1, plan-WP-15 decisions 1, 3 and 10):
@@ -72,12 +73,16 @@ final class Notifier
         bool $withSms = true,
     ): ?Notification {
         $locale = $this->localeFor($user, $locale);
-        $rule = $withSms ? NoticeRules::of($templateKey) : null;
+        $rule = NoticeRules::of($templateKey);
         $smsKey = $rule->words ?? $templateKey;
-        $wantsSms = $rule !== null && $this->byNotice->isOn($rule)
+        $wantsSms = $withSms && $rule !== null && $this->byNotice->isOn($rule)
             && ($channels === null ? $this->isPublished($smsKey, NotifyChannel::Sms) : in_array(NotifyChannel::Sms, $channels, true));
         $others = array_filter($channels ?? $this->publishedChannels($templateKey), fn (NotifyChannel $one): bool => $one !== NotifyChannel::Sms);
         $channels = NotifyChannel::sorted([NotifyChannel::InApp, ...$others, ...($wantsSms ? [NotifyChannel::Sms] : [])]);
+        $circle = $channels === [NotifyChannel::InApp] ? null : $this->circleOf($templateKey, $rule, $personId, $about);
+        if ($circle === null) {
+            $channels = [NotifyChannel::InApp];
+        }
 
         /** @var array<string, RenderedMessage> $messages */
         $messages = [];
@@ -85,22 +90,22 @@ final class Notifier
             $messages[$channel->value] = $this->render($channel === NotifyChannel::Sms ? $smsKey : $templateKey, $channel, $locale, $values, $this->digitsFor($user));
         }
 
-        return DB::transaction(function () use ($user, $templateKey, $link, $personId, $channels, $messages, $rule, $once, $validUntil, $notBefore, $about): ?Notification {
+        return DB::transaction(function () use ($user, $templateKey, $link, $personId, $channels, $messages, $rule, $circle, $once, $validUntil, $notBefore, $about): ?Notification {
             $isNew = $once === null || $this->keys->claim(self::step($once, NotifyChannel::InApp)) !== null;
             $notice = $isNew ? $this->write($user, $templateKey, $messages[NotifyChannel::InApp->value], $channels, $link, $personId) : null;
 
             $sms = $messages[NotifyChannel::Sms->value] ?? null;
-            if ($sms !== null && $rule !== null) {
+            if ($sms !== null && $rule !== null && $circle !== null) {
                 $this->outbox->sms(OutgoingSms::toLogin(
-                    $user->id, $templateKey, $sms->body, $rule->pot, $personId === null ? Circle::Login : $rule->circle, $personId, $about,
+                    $user->id, $templateKey, $sms->body, $rule->pot, $circle, $personId, $about,
                     $once === null ? null : self::step($once, NotifyChannel::Sms), $validUntil, $notBefore, $rule->mustArrive,
                     $sms->templateVersion, $notice?->id, $notice?->created_at,
                 ));
             }
             $mail = $messages[NotifyChannel::Email->value] ?? null;
-            if ($mail !== null) {
+            if ($mail !== null && $circle !== null) {
                 $this->outbox->mail(new OutgoingMail(
-                    $user->id, $templateKey, (string) $mail->title, $mail->body, $personId === null || $rule === null ? Circle::Login : $rule->circle, $personId, $about,
+                    $user->id, $templateKey, (string) $mail->title, $mail->body, $circle, $personId, $about,
                     $once === null ? null : self::step($once, NotifyChannel::Email), $validUntil, $mail->templateVersion, $notice?->id, $notice?->created_at,
                 ));
             }
@@ -111,6 +116,21 @@ final class Notifier
 
             return $notice;
         });
+    }
+
+    /**
+     * Whom the SMS and the mail ask again when they leave. Null: a sender forgot the rule, the person or the thing. That is reported,
+     * the notice stands in the app, behind the login, and nothing leaves.
+     */
+    private function circleOf(string $templateKey, ?NoticeRule $rule, ?string $personId, ?MessageAbout $about): ?Circle
+    {
+        try {
+            return Circle::checked($rule?->circle, $personId, $about);
+        } catch (LogicException $fault) {
+            report(new LogicException("notice {$templateKey} stays in the app: {$fault->getMessage()}", previous: $fault));
+
+            return null;
+        }
     }
 
     /** After the commit; a live line that is down is reported and takes nothing away: the page also asks by itself. */

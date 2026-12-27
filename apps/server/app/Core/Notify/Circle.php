@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Notify;
 
+use LogicException;
+
 /** Who is asked again when a message leaves (plan-WP-15 decision 9): is this login still one of them? */
 enum Circle: string
 {
@@ -24,6 +26,24 @@ enum Circle: string
 
     /** A number that is no login: the old one, an invited one, the one kept from an erased login. */
     case Number = 'number';
+
+    /**
+     * The circle of a message, or a fault: news of a person never goes out with nobody to ask because somebody forgot to say whom.
+     *
+     * @param  self|null  $circle  null: the login itself, and only when the message names no person
+     *
+     * @throws LogicException
+     */
+    public static function checked(?self $circle, ?string $personId, ?MessageAbout $about): self
+    {
+        return match (true) {
+            $circle === null && $personId !== null => throw new LogicException('a message about a person names its circle'),
+            $circle?->isAboutAPerson() === true && $personId === null => throw new LogicException("the circle {$circle->value} asks for the person"),
+            // Who paid is asked of the thing that was paid, with or without its person.
+            $circle === self::Payer && $about === null => throw new LogicException('the circle payer asks for what was paid'),
+            default => $circle ?? self::Login,
+        };
+    }
 
     /** Nobody is asked: the message is for the login or the number itself. */
     public function asksNobody(): bool

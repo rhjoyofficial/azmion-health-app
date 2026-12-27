@@ -6,14 +6,16 @@ namespace App\Core\Notify;
 
 use Carbon\CarbonImmutable;
 
-/** One SMS on its way to the Outbox (plan-WP-15 decision 1). Pot and circle come from NoticeRules unless they are named. */
+/** One SMS on its way to the Outbox (plan-WP-15 decision 1). Without a pot it is an ordinary one. */
 final readonly class OutgoingSms
 {
+    public Circle $circle;
+
     private function __construct(
         public string $templateKey,
         public string $body,
         public ?Pot $pot,
-        public ?Circle $circle,
+        ?Circle $circle,
         public ?string $userId,
         public ?string $number,
         public ?string $personId,
@@ -25,9 +27,15 @@ final readonly class OutgoingSms
         public ?int $templateVersion,
         public ?string $notificationId,
         public ?CarbonImmutable $notificationAt,
-    ) {}
+    ) {
+        $this->circle = Circle::checked($circle, $personId, $about);
+    }
 
-    /** To the number this login has when the message leaves. */
+    /**
+     * To the number this login has when the message leaves.
+     *
+     * @param  Circle|null  $circle  who is asked again when it leaves; may only be left out when no person is named
+     */
     public static function toLogin(
         string $userId,
         string $templateKey,
