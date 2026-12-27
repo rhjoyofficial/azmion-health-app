@@ -17,8 +17,8 @@ use Tests\Support\FlowsFixtures;
 /*
  * Security notices that also go by SMS (verifier round 1, LOW 5): spec/03 5.2 "the account is locked for 30 minutes
  * and the user is told by SMS log" (`security.pin_locked`) and 6.2 "a new device sends a new sign-in notice to the
- * other devices (push + SMS log)" (`security.new_sign_in`). The SMS goes through the bound SmsSender (the message log
- * on a developer PC in sample mode, behind the R15 sample guard), not through the Notifier's log channel; no SMS body
+ * other devices (push + SMS log)" (`security.new_sign_in`). The SMS is a row of the Outbox (the message log on a
+ * developer PC in sample mode, behind the R15 sample guard), not of the Notifier's log channel; no SMS body
  * holds a code, PIN, ticket or full phone number.
  */
 
