@@ -121,6 +121,14 @@ final class RateLimits
         return RateLimiter::hit($key, $minutes * 60) > $count ? max(1, RateLimiter::availableIn($key)) : null;
     }
 
+    /** Is there room without counting? For a caller inside a transaction, which counts with hitPhone() after its commit. */
+    public static function phoneHasRoom(string $limiter, string $part, string $phoneHash): bool
+    {
+        [$count] = self::countAndMinutes(self::setting($limiter)[$part] ?? null);
+
+        return RateLimiter::attempts("{$limiter}:{$part}:".bin2hex($phoneHash)) < $count;
+    }
+
     /** @param  array<array-key, mixed>  $headers  Laravel's Retry-After and X-RateLimit-* headers (text or whole numbers) */
     public static function tooMany(Request $request, array $headers): Response
     {

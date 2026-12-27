@@ -7,11 +7,6 @@ namespace App\Modules\Accounts\Actions;
 use App\Core\Audit\AuditLogger;
 use App\Core\Crypto\BlindIndex;
 use App\Core\Http\PublicUrl;
-use App\Core\Notify\Models\NotificationTemplate;
-use App\Core\Notify\NotifyChannel;
-use App\Core\Notify\Sms\SmsSender;
-use App\Core\Notify\Sms\SmsUnavailable;
-use App\Core\Notify\TemplateRenderer;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
@@ -26,6 +21,7 @@ use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Foundation\Support\AuthProblem;
 use App\Modules\Foundation\Support\CodeProblem;
 use App\Modules\Foundation\Support\SecondStepLock;
+use App\Modules\Foundation\Support\SecurityNotices;
 use App\Modules\Foundation\Support\TicketKind;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -97,7 +93,7 @@ final class ConfirmPhoneChange
 
         // Run again once when PostgreSQL ends it for a concurrent change (a waiter at REPEATABLE READ): decide()
         // reads everything it uses inside the transaction, so a second run starts clean.
-        $decide = fn (): CodeProblem|AuthProblem|array|null => $this->decide($user->id, $surface, $ticket, $requestId, $oldCode, $newCode, $keepDeviceSessionId);
+        $decide = fn (): CodeProblem|AuthProblem|true|null => $this->decide($user->id, $surface, $ticket, $requestId, $oldCode, $newCode, $keepDeviceSessionId);
         try {
             $done = DB::transaction($decide, 2);
         } catch (UniqueConstraintViolationException $taken) {
@@ -119,9 +115,7 @@ final class ConfirmPhoneChange
             return;
         }
 
-        [$old, $freeze, $locale] = $done;
         $user->refresh();
-        DB::afterCommit(static fn () => self::tellOldNumber($old, $freeze, $locale));
     }
 
     /**
@@ -162,14 +156,14 @@ final class ConfirmPhoneChange
     /**
      * The whole confirm inside one transaction, rows taken in the lock order of the class comment.
      *
-     * @return CodeProblem|AuthProblem|array{0: string, 1: string, 2: string}|null a refusal to throw AFTER the commit
-     *                                                                             (something was written); null for the second arrival of a finished confirm; else the old number, the freeze
-     *                                                                             link and the account's language of the move just finished
+     * @return CodeProblem|AuthProblem|true|null a refusal to throw AFTER the commit
+     *                                           (something was written); null for the second arrival of a finished confirm; else the old number, the freeze
+     *                                           link and the account's language of the move just finished
      *
      * @throws CodeProblem|AuthProblem a refusal that wrote nothing (the transaction rolls back): ticket_invalid,
      *                                 ticket_used, account_locked
      */
-    private function decide(string $userId, Surface $surface, string $ticket, string $requestId, string $oldCode, string $newCode, ?string $keepDeviceSessionId): CodeProblem|AuthProblem|array|null
+    private function decide(string $userId, Surface $surface, string $ticket, string $requestId, string $oldCode, string $newCode, ?string $keepDeviceSessionId): CodeProblem|AuthProblem|true|null
     {
         // 1. The account. Read again under its lock: the number may have changed since this request began.
         $this->lock->lockUser($userId);
@@ -237,7 +231,9 @@ final class ConfirmPhoneChange
         $freeze = PublicUrl::to('/freeze/'.$this->issue->handle(TicketKind::Freeze, Surface::PatientWeb,
             (string) $request->getAttribute('old_phone_hash'), $user->account_kind, $userId)->ticket);
 
-        return [$old, $freeze, $user->locale];
+        SecurityNotices::toOldNumber($user, $old, $freeze);
+
+        return true;
     }
 
     /** The request is completed, and these are the two codes it was completed with (nothing is counted or spent). */
@@ -264,21 +260,5 @@ final class ConfirmPhoneChange
     {
         $request->forceFill(['status' => 'rejected', 'check_note' => $note])->save();
         $this->audit->audit('phone_change.cancelled', $request, after: ['status' => 'rejected']);
-    }
-
-    /** The "this was not me" SMS to the number that was just replaced (no account holds it any more). */
-    private static function tellOldNumber(string $old, string $freezeLink, string $locale): void
-    {
-        $template = NotificationTemplate::query()->publishedFor('security.phone_change_not_me', NotifyChannel::Sms, $locale)->first()
-            ?? NotificationTemplate::query()->publishedFor('security.phone_change_not_me', NotifyChannel::Sms, $locale === 'bn' ? 'en' : 'bn')->first();
-        $sms = app(SmsSender::class);
-        if ($template === null || ! $sms->available()) {
-            return;
-        }
-        try {
-            $sms->send($old, app(TemplateRenderer::class)->render((string) $template->body, ['link' => $freezeLink]), 'security.phone_change_not_me');
-        } catch (SmsUnavailable) {
-            // No gateway: the account owner still has the in-app notice and the device list.
-        }
     }
 }

@@ -9,6 +9,7 @@ use App\Modules\Accounts\Jobs\ConsentVersionCheckJob;
 use App\Modules\Accounts\Jobs\ExpireCaregiverLinksJob;
 use App\Modules\Accounts\Jobs\ExpireInvitationsJob;
 use App\Modules\Accounts\Jobs\LookAgainAtStoppedDeletionsJob;
+use App\Modules\Accounts\Jobs\NoteInvitationTextedJob;
 use App\Modules\Accounts\Jobs\NoteOwnerWarnedJob;
 use App\Modules\Accounts\Jobs\OwnAccountAgeJob;
 use App\Modules\Accounts\Jobs\PruneExportsJob;
@@ -75,6 +76,7 @@ Schedule::job(new PruneExportsJob)->hourly()->withoutOverlapping();
 Schedule::job(new CloseOldNumberMovesJob)->hourly()->withoutOverlapping();
 // Messages (plan-WP-15 decision 1): a warning that left later, or whose worker died before the next step.
 Schedule::job(new NoteOwnerWarnedJob)->everyFiveMinutes()->withoutOverlapping();
+Schedule::job(new NoteInvitationTextedJob)->everyFiveMinutes()->withoutOverlapping();
 
 // Accounts, group D2 (plan-WP-08 decision 37): delete the ID photos of lost-number requests past accounts.phone_move_evidence_days.
 Schedule::job(new PurgePhoneMoveEvidenceJob)->dailyAt('03:45')->timezone('Asia/Dhaka')->withoutOverlapping();

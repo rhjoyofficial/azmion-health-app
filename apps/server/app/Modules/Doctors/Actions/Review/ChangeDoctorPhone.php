@@ -8,11 +8,6 @@ use App\Core\Crypto\BlindIndex;
 use App\Core\Database\Casts\Bytea;
 use App\Core\Http\PublicUrl;
 use App\Core\Http\StaleWrite;
-use App\Core\Notify\Models\NotificationTemplate;
-use App\Core\Notify\NotifyChannel;
-use App\Core\Notify\Sms\SmsSender;
-use App\Core\Notify\Sms\SmsUnavailable;
-use App\Core\Notify\TemplateRenderer;
 use App\Core\Phone\BdPhone;
 use App\Models\User;
 use App\Modules\Doctors\Enums\RecoveryStep;
@@ -25,6 +20,7 @@ use App\Modules\Foundation\Actions\RecordSecurityEvent;
 use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Foundation\Support\AuthProblem;
 use App\Modules\Foundation\Support\DeviceSessionRevoker;
+use App\Modules\Foundation\Support\SecurityNotices;
 use App\Modules\Foundation\Support\TicketKind;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -38,8 +34,6 @@ use Illuminate\Support\Facades\DB;
  */
 final class ChangeDoctorPhone
 {
-    private const string OLD_NUMBER_TEXT = 'security.phone_change_not_me';
-
     public function __construct(
         private readonly ReviewGuard $guard,
         private readonly RecoveryPairRule $pair,
@@ -109,21 +103,7 @@ final class ChangeDoctorPhone
     {
         $link = PublicUrl::to('/freeze/'.$this->issue->handle(TicketKind::Freeze, Surface::PatientWeb,
             BlindIndex::of(BlindIndex::PHONE, $old), $account->account_kind, $account->id)->ticket);
-        $locales = $account->locale === 'en' ? ['en', 'bn'] : ['bn', 'en'];
-
-        DB::afterCommit(static function () use ($old, $link, $locales): void {
-            $sms = app(SmsSender::class);
-            $template = NotificationTemplate::query()->publishedFor(self::OLD_NUMBER_TEXT, NotifyChannel::Sms, $locales[0])->first()
-                ?? NotificationTemplate::query()->publishedFor(self::OLD_NUMBER_TEXT, NotifyChannel::Sms, $locales[1])->first();
-            if ($template === null || ! $sms->available()) {
-                return;
-            }
-            try {
-                $sms->send($old, app(TemplateRenderer::class)->render((string) $template->body, ['link' => $link]), self::OLD_NUMBER_TEXT);
-            } catch (SmsUnavailable) {
-                // No gateway: the change stands, the doctor still has the notice in the app.
-            }
-        });
+        SecurityNotices::toOldNumber($account, $old, $link);
     }
 
     private static function refuse(string $problem, int $status): DoctorProblem

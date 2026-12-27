@@ -119,9 +119,9 @@ final class ChangeStaffPhone
 
                 $values = ['hours' => ResetSecondStep::ENROL_WINDOW_HOURS, 'link' => StaffTexts::signInLink()];
                 if ($old !== null && $old !== $e164) {
-                    StaffTexts::sendAfterCommit($old, StaffTexts::PHONE_CHANGED_OLD, $values);
+                    StaffTexts::sendAfterCommit($account, $old, StaffTexts::PHONE_CHANGED_OLD, $values);
                 }
-                StaffTexts::sendAfterCommit($e164, StaffTexts::PHONE_CHANGED_NEW, $values);
+                StaffTexts::sendAfterCommit($account, $e164, StaffTexts::PHONE_CHANGED_NEW, $values);
                 SecurityNotices::sendToAdminsAfterCommit('security.staff_phone_changed');
                 SecurityNotices::sendAfterCommit($account, 'security.staff_own_phone_changed');
             }, 2);

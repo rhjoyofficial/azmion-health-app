@@ -40,6 +40,7 @@ use App\Modules\Accounts\Support\AccountsSignInGates;
 use App\Modules\Accounts\Support\AccountWayBack;
 use App\Modules\Accounts\Support\Erasure\DeletionText;
 use App\Modules\Accounts\Support\Erasure\UnhandledFiles;
+use App\Modules\Accounts\Support\OpenInvitationText;
 use App\Modules\Accounts\Support\OpenMoveText;
 use App\Modules\Accounts\Support\PatientDisplayNames;
 use App\Modules\Accounts\Support\PersonAccess;
@@ -89,6 +90,7 @@ final class AccountsServiceProvider extends ServiceProvider
             $ask->circle(Circle::SidePayments, fn (): MayStillHear => new SideStillHears($app->make(PersonSide::class), Scope::Payments));
             $ask->about('deletion', fn (): StillTrue => $app->make(DeletionText::class));
             $ask->about('phone_move', fn (): StillTrue => new OpenMoveText);
+            $ask->about('invitation', fn (): StillTrue => $app->make(OpenInvitationText::class));
         });
         $this->app->afterResolving(FollowUps::class, fn (FollowUps $followUps, Application $app) => $followUps->about('deletion', fn (): NotArrived => $app->make(DeletionText::class)));
         $this->app->bind(WayBack::class, AccountWayBack::class);
