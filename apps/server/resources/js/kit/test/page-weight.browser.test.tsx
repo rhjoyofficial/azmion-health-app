@@ -67,3 +67,30 @@ it('weighs the first Bangla patient-web page view', async () => {
     expect(weight.words).toEqual(expect.arrayContaining(['accounts', 'nav']));
     expect(weight.total.transfer).toBeLessThanOrEqual(TRANSFER_BUDGET);
 });
+
+/**
+ * The script the first page of a patient and of the staff starts, packed, without its words. Measured on the build before the
+ * lists of pages and words left the first script of the website (27 Dec 2026): what a visitor saves, nobody else pays.
+ */
+const SIGNED_IN_START = {
+    'patient/home': 248_032,
+    'admin/home': 248_881,
+};
+
+it('starts no more script on a signed-in page than before', async () => {
+    const started: Record<string, { files: number; gzip: number }> = {};
+    for (const name of Object.keys(SIGNED_IN_START)) {
+        const { files, gzip } = (await kitCommands.pageWeight(name, 'bn', []))
+            .start;
+        started[name] = { files, gzip };
+    }
+    await kitCommands.writeEvidence(
+        'signed-in-start.json',
+        `${JSON.stringify(started, null, 4)}\n`,
+        'utf8',
+    );
+
+    for (const [name, ceiling] of Object.entries(SIGNED_IN_START)) {
+        expect.soft(started[name]!.gzip, name).toBeLessThanOrEqual(ceiling);
+    }
+});
