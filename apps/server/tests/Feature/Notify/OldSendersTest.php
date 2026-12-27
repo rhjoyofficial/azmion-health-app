@@ -125,6 +125,7 @@ it('keeps no link that opens something after the text to the old number has ende
 it('tells an account that is switched off about its safety, and of no invitation', function (): void {
     Queue::fakeFor(fn () => array_map(fn (string $key) => oldSend($key), ['security.pin_locked', 'accounts.invitation_received']));
     DeletionFixtures::off($this->person, $this->user);
+    $this->clock->advance('PT1M');
     MessageFixtures::minute();
 
     expect(oldRow('security.pin_locked')?->status)->toBe('sent')
@@ -160,7 +161,8 @@ describe('an invitation', function (): void {
 
     it('is not told of any more once it has ended', function (string $why): void {
         Queue::fakeFor(fn () => $this->texts->sendAfterCommit($this->invitation->id, $this->new, $this->hash));
-        $this->invitation->forceFill($why === 'stopped' ? ['status' => 'cancelled'] : ['expires_at' => $this->clock->now()->subSecond()])->save();
+        $this->invitation->forceFill($why === 'stopped' ? ['status' => 'cancelled'] : ['expires_at' => $this->clock->now()->addSecond()])->save();
+        $this->clock->advance('PT1M');
         MessageFixtures::minute();
 
         expect(oldRow('accounts.invitation_received'))->status->toBe('skipped')->reason->toBe('not_true_any_more')->and($this->sms->handed)->toBe([]);

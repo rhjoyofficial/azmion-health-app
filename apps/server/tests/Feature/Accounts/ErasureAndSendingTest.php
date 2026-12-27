@@ -41,16 +41,18 @@ beforeEach(function (): void {
 
 it('sends the last word after the erasure, and empties it when it has left', function (SmsAnswer $first): void {
     $this->sms->says($first, SmsAnswer::accepted('T-1'));
-    $id = MessageFixtures::rowOnly(OutgoingSms::toNumber($this->phone, 'accounts.account_deleted', 'Your account is deleted.', Pot::Urgent));
+    // The text that the erasure writes itself.
+    Queue::fakeFor(fn () => ErasureFixtures::run($this->request));
+    $row = MessageLog::query()->where('template_key', 'accounts.account_deleted')->sole();
+    $id = $row->id;
+    $words = $this->phone.' '.$row->body_enc;
 
-    ErasureFixtures::run($this->request);
     SendMessage::dispatchSync($id);
     $this->clock->advance('PT1M');
     MessageFixtures::lookAfter($id);
     MessageFixtures::minute();
 
-    $mine = array_filter($this->sms->handed, fn ($message): bool => $message->reference === $id);
-    expect(array_unique(array_map(fn ($message): string => $message->to.' '.$message->body, $mine)))->toBe([$this->phone.' Your account is deleted.'])
+    expect(array_unique(array_map(fn ($message): string => $message->to.' '.$message->body, $this->sms->handed)))->toBe([$words])
         ->and(MessageFixtures::row($id))->status->toBe('sent')->body_enc->toBeNull()->to_enc->toBeNull()->to_masked->not->toBeNull();
 })->with(['at once' => [SmsAnswer::accepted('T-0')], 'after a no' => [SmsAnswer::refused('no_credit')], 'after silence' => [SmsAnswer::unknown()], 'after "later"' => [SmsAnswer::later(5)]]);
 
