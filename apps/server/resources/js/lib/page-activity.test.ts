@@ -90,7 +90,13 @@ describe('what is typed or chosen on a page', () => {
         return document.body.firstElementChild!;
     };
 
-    beforeEach(() => window.history.replaceState(null, '', '/page/fresh'));
+    // Each time a page on which nothing was typed yet.
+    let opened = 0;
+
+    beforeEach(() => {
+        opened += 1;
+        window.history.replaceState(null, '', `/page/fresh/${opened}`);
+    });
     afterEach(() => {
         document.body.innerHTML = '';
     });

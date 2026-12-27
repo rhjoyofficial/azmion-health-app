@@ -143,8 +143,11 @@ it('the form before a consult: a save that comes after the end keeps the words, 
     await press(w('en', 'auth.session.go_on'));
     await expect.poll(() => screen.queryByRole('dialog')).toBeNull();
     expect(document.querySelector('textarea')).toHaveValue(WORDS);
+    // The server takes it now, and the page goes on.
+    answer = () => ({ page: pageOf('patient/other', '/app/other') });
     await press('Practice: the payment worked');
-    await expect.poll(() => asked.length).toBe(2);
+    expect(await screen.findByText('The other page')).toBeVisible();
+    expect(asked).toHaveLength(2);
 });
 
 it('a part of the page that is asked for again keeps the words too', async () => {
