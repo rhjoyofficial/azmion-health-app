@@ -14,30 +14,44 @@ describe('page globs', () => {
         expect(read('work-areas.ts')).toContain("'!./pages/dev/**/*.test.tsx'");
     });
 
-    it('the parts of a page are not in the list of pages, and no page the server names is one of them', () => {
-        const parts = [
-            './pages/**/parts.tsx',
-            './pages/**/parts/**',
-            './pages/**/cards/**',
-            './pages/**/tabs/**',
-        ];
-        const list = read('work-areas.ts');
-        expect(parts.filter((glob) => !list.includes(`'!${glob}'`))).toEqual(
-            [],
-        );
+    it('the list of the other areas holds the pages the server names, all of them and nothing else', () => {
+        // The first list of the file; the second is for the gallery build only.
+        const [, globs] = read('work-areas.ts').match(
+            /glob<PageModule>\(\[([^\]]*)\]/,
+        )!;
+        const named = (sign: RegExp) =>
+            [...globs!.matchAll(/'(!?)([^']+)'/g)]
+                .filter(([, not]) => sign.test(not!))
+                .flatMap(([, , glob]) =>
+                    globSync(glob!, { cwd: resolve('resources/js') }),
+                )
+                .map((file) => file.replaceAll('\\', '/').replace(/^\.\//, ''))
+                .filter((file) => file.endsWith('.tsx'))
+                .map((file) => file.replace(/^pages\//, '').slice(0, -4));
+        const out = new Set(named(/^!$/));
+        const every = named(/^$/);
+        const list = every.filter((name) => !out.has(name));
 
-        const names = parts
-            .flatMap((glob) => globSync(glob, { cwd: resolve('resources/js') }))
-            .map((file) => file.replaceAll('\\', '/'))
-            .filter((file) => file.endsWith('.tsx') && !file.includes('.test.'))
-            .map((file) => file.replace(/^(\.\/)?pages\//, '').slice(0, -4));
         const server = globSync('{app,routes}/**/*.php')
             .map((file) => readFileSync(file, 'utf8'))
             .join('');
-        expect(names.length).toBeGreaterThan(20);
-        expect(names.filter((name) => server.includes(`'${name}'`))).toEqual(
-            [],
-        );
+        // The sign-in steps get their area from the address (Foundation\Http\AuthPages).
+        const STEPS =
+            /^(?:admin|console|patient)\/auth\/(?:sign-in|second-step|set-pin)$/;
+        const byServer = (name: string) =>
+            STEPS.test(name) || server.includes(`'${name}'`);
+
+        // A part of a page stands in parts/, cards/ or tabs/, or by its name in work-areas.ts.
+        expect(list.filter((name) => !byServer(name))).toEqual([]);
+        expect(
+            every.filter(
+                (name) =>
+                    byServer(name) &&
+                    !list.includes(name) &&
+                    !/^website\/|^error$|^dev\/ui-kit/.test(name),
+            ),
+        ).toEqual([]);
+        expect(list.length).toBeGreaterThan(80);
     });
 
     it('the words of the website stand in one list, also for the other areas', () => {
