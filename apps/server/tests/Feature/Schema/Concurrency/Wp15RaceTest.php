@@ -4,12 +4,18 @@ declare(strict_types=1);
 
 use App\Core\Crypto\BlindIndex;
 use App\Core\Database\Casts\Bytea;
+use App\Core\Notify\BesideTheChange;
 use App\Core\Notify\Models\MessageLog;
+use App\Core\Notify\Outbox;
+use App\Core\Notify\Pot;
 use App\Core\Time\TestClock;
+use App\Models\User;
 use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Support\InvitationTexts;
 use Database\Seeders\Core\NotificationTemplateSeeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Tests\Support\MessageFixtures;
 use Tests\Support\RacePair;
 
 /*
@@ -49,4 +55,24 @@ it('two people invite one number at one moment: both invitations stand, one text
     expect($answer)->toBe(['waited' => true, 'value' => 'invited', 'error' => null])
         ->and($this->pair->on(fn (): int => MessageLog::query()->where('template_key', InvitationTexts::KEY)->count()))->toBe(1)
         ->and($this->pair->on(fn (): int => AccountInvitation::query()->where('phone_hash', Bytea::literal(BlindIndex::of(BlindIndex::PHONE, WP15_NUMBER)))->count()))->toBe(2);
+});
+
+it('runs the change again, and its text with it, after an error that a second run can heal', function (): void {
+    $runs = 0;
+    $written = $this->pair->on(function () use (&$runs): int {
+        $user = User::factory()->create();
+        DB::transaction(function () use ($user, &$runs): void {
+            $runs++;
+            BesideTheChange::write(function () use ($user, $runs): void {
+                app(Outbox::class)->sms(MessageFixtures::to($user, Pot::Urgent));
+                if ($runs === 1) {
+                    DB::statement("DO $$ BEGIN RAISE EXCEPTION 'could not serialize' USING ERRCODE = '40001'; END $$");
+                }
+            });
+        }, 2);
+
+        return MessageLog::query()->where('user_id', $user->id)->count();
+    });
+
+    expect($runs)->toBe(2)->and($written)->toBe(1);
 });

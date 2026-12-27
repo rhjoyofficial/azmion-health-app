@@ -7,8 +7,6 @@ use App\Core\Notify\BesideTheChange;
 use App\Core\Notify\MissingPlaceholder;
 use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\Models\NotificationTemplate;
-use App\Core\Notify\Outbox;
-use App\Core\Notify\Pot;
 use App\Models\User;
 use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
@@ -27,9 +25,7 @@ use Tests\Support\AccessFixtures;
 use Tests\Support\DeletionFixtures;
 use Tests\Support\FactorsFixtures;
 use Tests\Support\FakeSmsGateway;
-use Tests\Support\MessageFixtures;
 use Tests\Support\PeopleFixtures;
-use Tests\Support\RacePair;
 
 /*
  * A text is written in the transaction of what it tells of (plan-WP-15 decision 1), and what it tells of stands whatever is wrong
@@ -141,31 +137,9 @@ it('fails loudly when the owner of a number cannot be warned, and no wait begins
         ->and(DB::table('auth_tickets')->where('kind', 'move_objection')->count())->toBe(0);
 })->with([[false, 'accounts.phone_move_requested'], [true, 'accounts.phone_return_requested']]);
 
-it('hands a deadlock on, so that the whole change runs again', function (): void {
+it('hands a deadlock on (that the whole change runs again: Wp15RaceTest)', function (): void {
     expect(fn () => DB::transaction(fn (): bool => BesideTheChange::write(fn () => DB::statement("DO $$ BEGIN RAISE EXCEPTION 'could not serialize' USING ERRCODE = '40001'; END $$"))))
         ->toThrow(DeadlockException::class);
-
-    $pair = new RacePair;
-    try {
-        $runs = 0;
-        $written = $pair->on(function () use (&$runs): int {
-            $user = User::factory()->create();
-            DB::transaction(function () use ($user, &$runs): void {
-                $runs++;
-                BesideTheChange::write(function () use ($user, $runs): void {
-                    app(Outbox::class)->sms(MessageFixtures::to($user, Pot::Urgent));
-                    if ($runs === 1) {
-                        DB::statement("DO $$ BEGIN RAISE EXCEPTION 'could not serialize' USING ERRCODE = '40001'; END $$");
-                    }
-                });
-            }, 2);
-
-            return DB::table('message_logs')->where('user_id', $user->id)->count();
-        });
-        expect($runs)->toBe(2)->and($written)->toBe(1);
-    } finally {
-        $pair->down();
-    }
 });
 
 it('says whether the text was written', function (): void {
