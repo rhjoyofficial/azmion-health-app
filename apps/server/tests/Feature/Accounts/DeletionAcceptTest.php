@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use App\Core\DataRights\ErasureBlocker;
 use App\Core\DataRights\PersonDataRegistry;
-use App\Core\Notify\Sms\SmsSender;
-use App\Core\Notify\Sms\UnavailableSmsSender;
+use App\Core\Notify\Sms\NoSmsGateway;
+use App\Core\Notify\Sms\SmsGateway;
 use App\Models\User;
 use App\Modules\Accounts\Actions\DataRights\AcceptDeletion;
 use App\Modules\Accounts\Actions\DataRights\UndoDeletionAccept;
@@ -322,7 +322,7 @@ function dacCase(string $case): DataRightsRequest
             DeletionFixtures::everythingIsBuilt('persons.id');
             break;
         case 'sms_unavailable':
-            app()->bind(SmsSender::class, UnavailableSmsSender::class);
+            app()->instance(SmsGateway::class, new NoSmsGateway);
             break;
         case 'waiting':
             return DeletionFixtures::asked($person, $user, ['status' => 'waiting_patient']);

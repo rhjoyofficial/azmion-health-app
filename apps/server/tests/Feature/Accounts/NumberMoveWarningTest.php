@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 use App\Core\Notify\Models\NotificationTemplate;
+use App\Core\Notify\Sms\NoSmsGateway;
 use App\Core\Notify\Sms\SmsBinding;
-use App\Core\Notify\Sms\SmsSender;
+use App\Core\Notify\Sms\SmsGateway;
 use App\Core\Notify\Sms\SmsUnavailable;
-use App\Core\Notify\Sms\UnavailableSmsSender;
 use App\Core\Time\DhakaTime;
 use App\Modules\Accounts\Jobs\OpenSupportNumberMoveJob;
 use App\Modules\Accounts\Models\PhoneChangeEvidence;
@@ -40,8 +40,8 @@ afterEach(function (): void {
 /** No gateway from here on, or the one of the tests again. */
 function warningGateway(bool $works): void
 {
-    app()->forgetInstance(SmsSender::class);
-    $works ? SmsBinding::register(app()) : app()->instance(SmsSender::class, new UnavailableSmsSender);
+    app()->forgetInstance(SmsGateway::class);
+    $works ? SmsBinding::register(app()) : app()->instance(SmsGateway::class, new NoSmsGateway);
 }
 
 /** The one request of the owner. */
@@ -153,7 +153,7 @@ it('lets staff send the warning again while it was never sent, and not after', f
     expect(warningMove()->owner_warned_at?->equalTo($this->clock->now()))->toBeTrue()
         ->and($texts)->toHaveCount(1)
         ->and($texts[0])->toContain('/phone-move/object/')
-        ->and(AccessFixtures::audits('phone_move.owner_warned')[0]->actor_user_id)->toBe($this->checker->id);
+        ->and(AccessFixtures::audits('phone_move.warning_asked')[0]->actor_user_id)->toBe($this->checker->id);
     $this->postJson("{$url}/warn")->assertStatus(409)->assertJsonPath('code', 'phone_move_changed');
     expect(AccessFixtures::texts((string) $this->user->phone_enc, 'accounts.phone_move_requested'))->toHaveCount(1);
 });
