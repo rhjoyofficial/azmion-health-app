@@ -77,6 +77,21 @@ final class MessageLog extends Model
         $query->where('id', $id)->where('created_at', $createdAt);
     }
 
+    /** Eloquent's save() would update by id alone and visit every month; this names the row's own. */
+    public function saveExactly(): void
+    {
+        $changes = $this->getDirty();
+        if ($changes !== []) {
+            self::query()->exactly($this->id, $this->createdAtText())->toBase()->update($changes);
+            $this->syncOriginal();
+        }
+    }
+
+    public function createdAtText(): string
+    {
+        return $this->created_at->utc()->format($this->dateFormat);
+    }
+
     /** @return array<string, string> */
     protected function casts(): array
     {
