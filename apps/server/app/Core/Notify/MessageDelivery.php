@@ -6,6 +6,7 @@ namespace App\Core\Notify;
 
 use App\Core\Crypto\BlindIndex;
 use App\Core\Notify\Jobs\LookAfterMessage;
+use App\Core\Notify\Mail\MailSender;
 use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\Sms\LogOnlySmsGateway;
 use App\Core\Notify\Sms\SmsAnswer;
@@ -43,6 +44,7 @@ final class MessageDelivery
 
     public function __construct(
         private readonly SmsSender $sms,
+        private readonly MailSender $mail,
         private readonly Pots $pots,
         private readonly AskAgain $askAgain,
         private readonly NoticeKeys $keys,
@@ -91,15 +93,15 @@ final class MessageDelivery
                 return $this->end($row, 'person_limit');
             }
             $address = (string) $this->addressOf($row);
-            $service = $this->sms->serviceFor($address, $row->person_id);
+            $service = self::isMail($row) ? $this->mail->serviceFor((string) $row->user_id, $row->person_id) : $this->sms->serviceFor($address, $row->person_id);
             if ($service === null || $service === SmsSender::SAMPLE) {
                 return $this->end($row, $service ?? 'no_service');
             }
 
             // Last, because every other message of this pot waits from here to the commit. One message pays once, however often
             // it is refused; a second try after silence pays again, because it may be a second SMS.
-            $parts = SmsLength::parts((string) $row->body_enc);
-            if (($row->parts === null || $again) && ! $this->pots->take($this->potOf($row), $parts, NoticeRules::goesInAnyCase($row->template_key))) {
+            $parts = self::isMail($row) ? null : SmsLength::parts((string) $row->body_enc);
+            if ($parts !== null && ($row->parts === null || $again) && ! $this->pots->take($this->potOf($row), $parts, NoticeRules::goesInAnyCase($row->template_key))) {
                 return $this->end($row, 'day_limit');
             }
 
@@ -110,7 +112,9 @@ final class MessageDelivery
     /** Asks the service. No row is locked and no transaction is open here. */
     public function send(TakenMessage $taken): SmsAnswer
     {
-        return $this->sms->send($taken->service, new SmsMessage($taken->address, $taken->body, $taken->id));
+        return $taken->channel === NotifyChannel::Email
+            ? $this->mail->send($taken->service, $taken->address, $taken->body, $taken->id)
+            : $this->sms->send($taken->service, new SmsMessage($taken->address, $taken->body, $taken->id));
     }
 
     /**
@@ -150,7 +154,7 @@ final class MessageDelivery
         }
 
         $taken = TakenMessage::ofRow($row);
-        $answer = $this->sms->ask($taken->service, $id);
+        $answer = self::isMail($row) ? null : $this->sms->ask($taken->service, $id);
         // "It never went out" about a row that is unknown already: where a second try is allowed, that is the better answer.
         if ($answer !== null && ! ($answer->kind === 'refused' && $this->mayGoAgain($row))) {
             $this->write($taken, $answer);
@@ -207,11 +211,11 @@ final class MessageDelivery
 
         $address = $this->addressOf($row);
         if ($address === null) {
-            return 'no_number';
+            return self::isMail($row) ? 'no_address' : 'no_number';
         }
         // It was on its way to one number already: a second one, perhaps of somebody else by now, never gets it.
-        if ($row->claimed_at !== null && ! hash_equals((string) $row->to_hash, BlindIndex::of(BlindIndex::PHONE, $address))) {
-            return 'number_changed';
+        if ($row->claimed_at !== null && ! hash_equals((string) $row->to_hash, self::hashOf($row, $address))) {
+            return self::isMail($row) ? 'address_changed' : 'number_changed';
         }
 
         return null;
@@ -220,8 +224,8 @@ final class MessageDelivery
     /** Asked before the row is taken, so nobody waits in a transaction. Only an ordinary message is told to come later. */
     private function isTooFast(string $id, bool $again): bool
     {
-        $row = MessageLog::query()->whereKey($id)->whereIn('status', $again ? ['unknown'] : ['queued', 'waiting'])->first(['id', 'pot', 'status', 'due_at']);
-        if ($row === null || $row->due_at?->greaterThan($this->clock->now())) {
+        $row = MessageLog::query()->whereKey($id)->whereIn('status', $again ? ['unknown'] : ['queued', 'waiting'])->first(['id', 'channel', 'pot', 'status', 'due_at']);
+        if ($row === null || self::isMail($row) || $row->due_at?->greaterThan($this->clock->now())) {
             return false;
         }
         $pot = $this->potOf($row);
@@ -240,7 +244,7 @@ final class MessageDelivery
     /** The end of the quiet hours, when this text waits for it. */
     private function heldUntil(MessageLog $row): ?CarbonImmutable
     {
-        $night = NoticeRules::night($row);
+        $night = self::isMail($row) ? NoticeNight::Goes : NoticeRules::night($row);
         $end = $night === NoticeNight::Goes ? null : $this->quiet->endsAt($this->clock->now());
         if ($end === null || ($night === NoticeNight::GoesForTheMorning && $row->valid_until?->lessThan(DhakaTime::dayStart($end)->addHours(12)))) {
             return null;
@@ -256,14 +260,14 @@ final class MessageDelivery
     private function isOverPersonLimit(MessageLog $row): bool
     {
         $pot = $this->potOf($row);
-        if ($row->user_id === null || ! in_array($pot, [Pot::Normal, Pot::Urgent], true) || NoticeRules::goesInAnyCase($row->template_key)) {
+        if ($row->user_id === null || self::isMail($row) || ! in_array($pot, [Pot::Normal, Pot::Urgent], true) || NoticeRules::goesInAnyCase($row->template_key)) {
             return false;
         }
         $limits = $this->settings->json('sms.per_person');
         $hours = $pot === Pot::Normal ? [1 => $limits['normal_hour'], 24 => $limits['normal_day']] : [1 => $limits['urgent_hour']];
         foreach ($hours as $hour => $most) {
             $since = $this->clock->now()->subHours($hour);
-            $sent = MessageLog::query()->where('user_id', $row->user_id)->where('pot', $pot->value)->where('id', '<>', $row->id)
+            $sent = MessageLog::query()->where('user_id', $row->user_id)->where('channel', $row->channel)->where('pot', $pot->value)->where('id', '<>', $row->id)
                 ->whereIn('status', ['sending', 'unknown', 'sent', 'delivered', 'logged'])
                 // A row may wait some days before it leaves; the day it was written only keeps the search small.
                 ->where('created_at', '>', $since->subDays(self::WAITS_DAYS)->format('Y-m-d H:i:s.uP'))
@@ -287,12 +291,17 @@ final class MessageDelivery
 
     private function addressOf(MessageLog $row): ?string
     {
-        $number = $row->circle === Circle::Number->value ? $row->to_enc : User::query()->find($row->user_id)?->phone_enc;
+        $user = $row->circle === Circle::Number->value ? null : User::query()->find($row->user_id);
+        $address = match (true) {
+            self::isMail($row) => trim((string) $user?->getAttribute('email')),
+            $row->circle === Circle::Number->value => $row->to_enc,
+            default => $user?->phone_enc,
+        };
 
-        return is_string($number) && $number !== '' ? $number : null;
+        return is_string($address) && $address !== '' ? $address : null;
     }
 
-    private function claim(MessageLog $row, string $service, string $address, int $parts, bool $again): TakenMessage
+    private function claim(MessageLog $row, string $service, string $address, ?int $parts, bool $again): TakenMessage
     {
         if ($again) {
             // Two steps, because the database counts the second try where it leaves `unknown`.
@@ -307,8 +316,8 @@ final class MessageDelivery
             'status' => MessageState::Sending->value,
             'reason' => null,
             'provider' => $service,
-            'to_hash' => BlindIndex::of(BlindIndex::PHONE, $address),
-            'to_masked' => BdPhone::mask($address),
+            'to_hash' => self::hashOf($row, $address),
+            'to_masked' => self::isMail($row) ? MailSender::mask($address) : BdPhone::mask($address),
             'parts' => $parts,
             'claimed_at' => $now,
             'due_at' => $now->addSeconds($pot->lookAfterSeconds()),
@@ -321,7 +330,7 @@ final class MessageDelivery
             DB::afterCommit(fn () => rescue(fn () => LookAfterMessage::dispatch($id)->delay($pot->lookAfterSeconds() + 1)));
         }
 
-        return new TakenMessage($row->id, NotifyChannel::Sms, $service, $now, $address, (string) $row->body_enc);
+        return new TakenMessage($row->id, NotifyChannel::from($row->channel), $service, $now, $address, (string) $row->body_enc);
     }
 
     private function accepted(MessageLog $row, SmsAnswer $answer): void
@@ -412,6 +421,17 @@ final class MessageDelivery
     {
         $row->updated_at = $this->clock->now();
         $row->saveExactly();
+    }
+
+    /** A mail has no parts, no pot, no quiet hours and no count per login: it costs nothing and wakes nobody. */
+    private static function isMail(MessageLog $row): bool
+    {
+        return $row->channel === NotifyChannel::Email->value;
+    }
+
+    private static function hashOf(MessageLog $row, string $address): string
+    {
+        return self::isMail($row) ? BlindIndex::of(BlindIndex::MAIL, mb_strtolower($address)) : BlindIndex::of(BlindIndex::PHONE, $address);
     }
 
     private function potOf(MessageLog $row): Pot

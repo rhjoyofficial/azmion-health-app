@@ -7,6 +7,7 @@ namespace App\Core\Notify;
 use App\Core\Crypto\BlindIndex;
 use App\Core\Database\Casts\Bytea;
 use App\Core\Notify\Jobs\SendMessage;
+use App\Core\Notify\Mail\MailSender;
 use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\Sms\SmsSender;
 use App\Core\Phone\BdPhone;
@@ -46,6 +47,25 @@ final class Outbox
             $id = $this->write($sms);
             if ($id !== null) {
                 self::tell($id, $sms->pot ?? Pot::Normal, $this->secondsUntil($sms));
+            }
+
+            return $id;
+        });
+    }
+
+    /** A mail to the address this login has when it leaves; its text in the row begins with the line of the subject. */
+    public function mail(OutgoingMail $mail): ?string
+    {
+        return DB::transaction(function () use ($mail): ?string {
+            $id = $this->insert($mail->once, [
+                'channel' => NotifyChannel::Email->value, 'template_key' => $mail->templateKey, 'template_version' => $mail->templateVersion,
+                'circle' => $mail->circle->value, 'user_id' => $mail->userId, 'person_id' => $mail->personId,
+                'about_type' => $mail->about?->type, 'about_id' => $mail->about?->id,
+                'notification_id' => $mail->notificationId, 'notification_at' => $mail->notificationAt,
+                'body_enc' => MailSender::together($mail->subject, $mail->body), 'valid_until' => $mail->validUntil,
+            ]);
+            if ($id !== null) {
+                self::tell($id, Pot::Normal);
             }
 
             return $id;
@@ -192,14 +212,9 @@ final class Outbox
 
     private function write(OutgoingSms $sms): ?string
     {
-        $key = $sms->once === null ? null : $this->keys->claim($sms->once);
-        if ($sms->once !== null && $key === null) {
-            return null;
-        }
-
         $now = $this->clock->now();
 
-        return MessageLog::query()->create([
+        return $this->insert($sms->once, [
             'channel' => NotifyChannel::Sms->value,
             'template_key' => $sms->templateKey,
             'template_version' => $sms->templateVersion,
@@ -209,20 +224,33 @@ final class Outbox
             'person_id' => $sms->personId,
             'about_type' => $sms->about?->type,
             'about_id' => $sms->about?->id,
-            'once_key' => $key,
             'notification_id' => $sms->notificationId,
             'notification_at' => $sms->notificationAt,
             'to_hash' => $sms->number === null ? null : BlindIndex::of(BlindIndex::PHONE, $sms->number),
             'to_masked' => $sms->number === null ? null : BdPhone::mask($sms->number),
             'to_enc' => $sms->number,
             'body_enc' => $sms->body,
-            'provider' => null,
-            'status' => MessageState::Queued->value,
             'due_at' => $sms->notBefore !== null && $sms->notBefore->greaterThan($now) ? $sms->notBefore : $now,
             'valid_until' => $sms->validUntil,
             'must_arrive' => $sms->mustArrive,
-            'created_at' => $now,
-            'updated_at' => $now,
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     * @return string|null null: this was told before
+     */
+    private function insert(?string $once, array $values): ?string
+    {
+        $key = $once === null ? null : $this->keys->claim($once);
+        if ($once !== null && $key === null) {
+            return null;
+        }
+        $now = $this->clock->now();
+
+        return MessageLog::query()->create($values + [
+            'once_key' => $key, 'pot' => Pot::Normal->value, 'provider' => null, 'status' => MessageState::Queued->value,
+            'due_at' => $now, 'created_at' => $now, 'updated_at' => $now,
         ])->id;
     }
 
