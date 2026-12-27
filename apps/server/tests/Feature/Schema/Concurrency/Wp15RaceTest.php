@@ -4,17 +4,30 @@ declare(strict_types=1);
 
 use App\Core\Crypto\BlindIndex;
 use App\Core\Database\Casts\Bytea;
+use App\Core\Notify\AskAgain;
 use App\Core\Notify\BesideTheChange;
+use App\Core\Notify\Contracts\StillTrue;
+use App\Core\Notify\EndMessagesOf;
+use App\Core\Notify\MessageAbout;
+use App\Core\Notify\MessageDelivery;
 use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\Outbox;
+use App\Core\Notify\OutgoingSms;
 use App\Core\Notify\Pot;
+use App\Core\Notify\Pots;
+use App\Core\Notify\Sms\SmsAnswer;
+use App\Core\Notify\Sms\SmsBinding;
 use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Accounts\Models\AccountInvitation;
+use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\InvitationTexts;
+use Carbon\CarbonImmutable;
 use Database\Seeders\Core\NotificationTemplateSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
+use Tests\Support\DeletionFixtures;
 use Tests\Support\MessageFixtures;
 use Tests\Support\RacePair;
 
@@ -30,6 +43,11 @@ beforeEach(function (): void {
 });
 
 afterEach(function (): void {
+    // Two tables without an id of their own, which down() does not find.
+    $this->pair->committed(function (): void {
+        DB::table('sms_day_pots')->where('day', '2027-01-15')->delete();
+        DB::table('notice_keys')->where('key', 'like', 'test.message:%')->delete();
+    });
     $this->pair->down();
 });
 
@@ -76,3 +94,192 @@ it('runs the change again, and its text with it, after an error that a second ru
 
     expect($runs)->toBe(2)->and($written)->toBe(1);
 });
+
+/** A text about an invitation, true as long as that one waits: it stands for a ring, a booking, a reminder. */
+function wp15Row(User $user, AccountInvitation $thing, Pot $pot = Pot::Urgent, ?string $once = null, bool $mustArrive = false): string
+{
+    return MessageFixtures::rowOnly(OutgoingSms::toLogin($user->id, 'test.message', 'A message is waiting.', $pot,
+        about: new MessageAbout('race_thing', $thing->id), once: $once, mustArrive: $mustArrive));
+}
+
+/** @return array{User, AccountInvitation} committed */
+function wp15Thing(RacePair $pair): array
+{
+    SmsBinding::register(app());
+    app(AskAgain::class)->about('race_thing', fn (): StillTrue => new class implements StillTrue
+    {
+        public function isStillTrue(string $id, string $templateKey, ?CarbonImmutable $validUntil): bool
+        {
+            return AccountInvitation::query()->whereKey($id)->where('status', 'pending')->exists();
+        }
+    });
+
+    return $pair->committed(function (): array {
+        $user = User::factory()->withPhone(MessageFixtures::NUMBER)->create();
+        Person::factory()->create(['user_id' => $user->id, 'is_sample' => false]);
+
+        return [$user, AccountInvitation::factory()->create(['status' => 'pending'])];
+    });
+}
+
+function wp15IsTaken(string $id): bool
+{
+    return app(MessageDelivery::class)->take($id) !== null;
+}
+
+function wp15State(RacePair $pair, string $id): string
+{
+    return $pair->on(function () use ($id): string {
+        $row = MessageFixtures::row($id);
+
+        return $row->status.($row->reason === null ? '' : " {$row->reason}");
+    });
+}
+
+function wp15Is(AccountInvitation $thing, string $status): string
+{
+    AccountInvitation::query()->whereKey($thing->id)->toBase()->update(['status' => $status]);
+
+    return $status;
+}
+
+/** The deletion of this person is accepted: the login closes with it. */
+function wp15Close(User $user): string
+{
+    DeletionFixtures::off(Person::query()->where('user_id', $user->id)->firstOrFail());
+
+    return 'closed';
+}
+
+it('N1: two workers take one message: one has it', function (string $level): void {
+    [$user, $thing] = wp15Thing($this->pair);
+    $id = $this->pair->committed(fn (): string => wp15Row($user, $thing));
+    $answer = $this->pair->raceThenAgain($level, fn () => wp15IsTaken($id), fn (): bool => wp15IsTaken($id));
+
+    expect($answer)->toBe(['waited' => true, 'value' => false, 'error' => null])->and(wp15State($this->pair, $id))->toBe('sending')
+        ->and($this->pair->on(fn () => DB::table('sms_day_pots')->where('day', '2027-01-15')->where('pot', 'urgent')->value('messages')))->toBe(1);
+})->with(RacePair::LEVELS);
+
+it('N2: one event told twice at one moment: one row', function (string $level): void {
+    [$user, $thing] = wp15Thing($this->pair);
+    $tell = fn (): ?string => app(Outbox::class)->sms(OutgoingSms::toLogin($user->id, 'test.message', 'A message is waiting.', Pot::Urgent,
+        about: new MessageAbout('race_thing', $thing->id), once: "test.message:{$thing->id}"));
+    $answer = $this->pair->raceThenAgain($level, $tell, $tell);
+
+    expect($answer)->toBe(['waited' => true, 'value' => null, 'error' => null])
+        ->and($this->pair->on(fn (): int => MessageLog::query()->where('user_id', $user->id)->count()))->toBe(1);
+})->with(RacePair::LEVELS);
+
+it('N3: two messages and room for one: one goes, and the pot is not above its ceiling', function (string $level): void {
+    [$user, $thing] = wp15Thing($this->pair);
+    $ceiling = $this->pair->on(fn (): int => app(Pots::class)->today()['urgent']['ceiling']);
+    [$one, $two] = $this->pair->committed(function () use ($user, $thing, $ceiling): array {
+        DB::table('sms_day_pots')->insert(['day' => '2027-01-15', 'pot' => 'urgent', 'parts' => $ceiling - 1, 'messages' => 1]);
+
+        return [wp15Row($user, $thing), wp15Row($user, $thing)];
+    });
+    $answer = $this->pair->raceThenAgain($level, fn () => wp15IsTaken($one), fn (): bool => wp15IsTaken($two));
+
+    expect($answer)->toBe(['waited' => true, 'value' => false, 'error' => null])
+        ->and([wp15State($this->pair, $one), wp15State($this->pair, $two)])->toBe(['sending', 'skipped day_limit'])
+        ->and($this->pair->on(fn () => DB::table('sms_day_pots')->where('day', '2027-01-15')->where('pot', 'urgent')->value('parts')))->toBe($ceiling);
+})->with(RacePair::LEVELS);
+
+it('N4: it becomes true again just after the old text ended as not true: it is told again', function (string $level): void {
+    [$user, $thing] = wp15Thing($this->pair);
+    $once = "test.message:{$thing->id}:18:00";
+    $old = $this->pair->committed(fn (): string => wp15Row($user, $thing, once: $once));
+    $this->pair->committed(fn () => wp15Is($thing, 'cancelled'));
+    $answer = $this->pair->raceThenAgain($level, fn () => wp15IsTaken($old), function () use ($user, $thing, $once): string {
+        wp15Is($thing, 'pending');
+
+        return wp15Row($user, $thing, once: $once);
+    });
+
+    expect($answer['waited'])->toBeTrue()->and($answer['error'])->toBeNull()->and($answer['value'])->toBeString()
+        ->and(wp15State($this->pair, $old))->toBe('skipped not_true_any_more')->and(wp15State($this->pair, $answer['value']))->toBe('queued');
+})->with(RacePair::LEVELS);
+
+/*
+ * READ COMMITTED only, at which the app runs: the worker waits for the change and then reads what it wrote.
+ */
+it('N4: it becomes true again just before the old text ends: the old text goes', function (): void {
+    [$user, $thing] = wp15Thing($this->pair);
+    $once = "test.message:{$thing->id}:18:00";
+    $old = $this->pair->committed(fn (): string => wp15Row($user, $thing, once: $once));
+    $this->pair->committed(fn () => wp15Is($thing, 'cancelled'));
+    $new = null;
+    $answer = $this->pair->race('READ COMMITTED', function () use ($user, $thing, $once, &$new): void {
+        wp15Is($thing, 'pending');
+        $new = app(Outbox::class)->sms(OutgoingSms::toLogin($user->id, 'test.message', 'A message is waiting.', Pot::Urgent, about: new MessageAbout('race_thing', $thing->id), once: $once));
+    }, fn (): bool => wp15IsTaken($old));
+
+    expect($new)->toBeNull()->and($answer)->toBe(['waited' => true, 'value' => true, 'error' => null])->and(wp15State($this->pair, $old))->toBe('sending');
+});
+
+it('N5 and N13: taken while its login is switched off: it left just before, or it ends, and nobody waits', function (string $level, bool $mustArrive): void {
+    [$user, $thing] = wp15Thing($this->pair);
+    $before = $this->pair->committed(fn (): string => wp15Row($user, $thing, mustArrive: $mustArrive));
+    $answer = $this->pair->race($level, fn () => wp15Close($user), fn (): bool => wp15IsTaken($before));
+    expect($answer)->toBe(['waited' => false, 'value' => true, 'error' => null]);
+
+    $after = $this->pair->committed(fn (): string => wp15Row($user, $thing, mustArrive: $mustArrive));
+    expect($this->pair->committed(fn (): bool => wp15IsTaken($after)))->toBeFalse()->and(wp15State($this->pair, $after))->toBe('skipped switched_off');
+})->with(RacePair::LEVELS)->with(['ordinary' => false, 'must arrive' => true]);
+
+it('N5 and N13, the other way round: the login is switched off while its message is taken', function (string $level): void {
+    [$user, $thing] = wp15Thing($this->pair);
+    $id = $this->pair->committed(fn (): string => wp15Row($user, $thing, mustArrive: true));
+    $answer = $this->pair->race($level, fn () => wp15IsTaken($id), fn (): string => wp15Close($user));
+
+    expect($answer)->toBe(['waited' => false, 'value' => 'closed', 'error' => null])->and(wp15State($this->pair, $id))->toBe('sending');
+})->with(RacePair::LEVELS);
+
+it('N6 and N11: answered or moved while its text is taken: nothing leaves once that is committed', function (string $level): void {
+    [$user, $thing] = wp15Thing($this->pair);
+    [$before, $after] = $this->pair->committed(fn (): array => [wp15Row($user, $thing), wp15Row($user, $thing)]);
+
+    expect($this->pair->race($level, fn () => wp15Is($thing, 'cancelled'), fn (): bool => wp15IsTaken($before)))->toBe(['waited' => false, 'value' => true, 'error' => null])
+        ->and($this->pair->committed(fn (): bool => wp15IsTaken($after)))->toBeFalse()
+        ->and(wp15State($this->pair, $after))->toBe('skipped not_true_any_more');
+})->with(RacePair::LEVELS);
+
+it('N12: the worker comes back while somebody looks after its message: what the service said stands, and nothing goes twice', function (string $level, bool $isWorkerFirst): void {
+    [$user, $thing] = wp15Thing($this->pair);
+    $id = $this->pair->committed(fn (): string => wp15Row($user, $thing, Pot::Normal));
+    $taken = $this->pair->committed(fn () => app(MessageDelivery::class)->take($id));
+    $this->clock->advance('PT3M');
+    $worker = fn (): string => app(MessageDelivery::class)->write($taken, SmsAnswer::accepted('ref-1'))->value;
+    $lookAfter = function () use ($id): string {
+        app(MessageDelivery::class)->giveUp($id);
+
+        return 'looked';
+    };
+    $answer = $isWorkerFirst ? $this->pair->raceThenAgain($level, $worker, $lookAfter) : $this->pair->raceThenAgain($level, $lookAfter, $worker);
+
+    expect($answer)->toBe(['waited' => true, 'value' => $isWorkerFirst ? 'looked' : 'sent', 'error' => null])
+        ->and(wp15State($this->pair, $id))->toBe('sent')
+        ->and($this->pair->committed(fn () => app(MessageDelivery::class)->take($id, again: true)))->toBeNull();
+})->with(RacePair::LEVELS)->with(['the worker first' => true, 'the look first' => false]);
+
+it('an erasure while a worker asks the service: the answer stands, and nothing of the person stays', function (string $level, string $order): void {
+    [$user, $thing] = wp15Thing($this->pair);
+    $id = $this->pair->committed(fn (): string => wp15Row($user, $thing));
+    $erase = function () use ($user): string {
+        app(EndMessagesOf::class)->erased((string) Str::uuid7(), $user->id, null);
+
+        return 'erased';
+    };
+    if ($order === 'taken, then erased') {
+        $answer = $this->pair->raceThenAgain($level, fn () => wp15IsTaken($id), $erase);
+    } else {
+        $taken = $this->pair->committed(fn () => app(MessageDelivery::class)->take($id));
+        $worker = fn (): string => app(MessageDelivery::class)->write($taken, SmsAnswer::accepted('ref-1'))->value;
+        $answer = $order === 'erased, then answered' ? $this->pair->raceThenAgain($level, $erase, $worker) : $this->pair->raceThenAgain($level, $worker, $erase);
+    }
+    $row = $this->pair->on(fn (): MessageLog => MessageFixtures::row($id));
+
+    expect($answer)->toBe(['waited' => true, 'value' => $order === 'erased, then answered' ? 'sent' : 'erased', 'error' => null])
+        ->and($row->status)->toBe($order === 'taken, then erased' ? 'sending' : 'sent')
+        ->and([$row->user_id, $row->about_id, $row->body_enc, $row->to_enc])->toBe([null, null, null, null]);
+})->with(RacePair::LEVELS)->with(['taken, then erased', 'erased, then answered', 'answered, then erased']);
