@@ -10,6 +10,7 @@ use App\Core\Notify\Jobs\SendMessage;
 use App\Core\Notify\MessageAbout;
 use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\NothingToAsk;
+use App\Core\Notify\NoticeRules;
 use App\Core\Notify\OutgoingSms;
 use App\Core\Notify\Pot;
 use App\Core\Notify\Sms\SmsAnswer;
@@ -45,7 +46,7 @@ beforeEach(function (): void {
 
 function againRow(User $to, Circle $circle, ?string $personId, string $key = 'test.message', ?MessageAbout $about = null, ?string $once = null, ?CarbonImmutable $validUntil = null): string
 {
-    return MessageFixtures::rowOnly(OutgoingSms::toLogin($to->id, $key, 'A message is waiting.', Pot::Urgent, $circle, $personId, $about, once: $once, validUntil: $validUntil));
+    return MessageFixtures::rowOnly(OutgoingSms::toLogin($to->id, $key, 'A message is waiting.', Pot::Urgent, $circle, $personId, $about ?? MessageFixtures::thing(), once: $once, validUntil: $validUntil));
 }
 
 /** The state and the reason after the row was tried now. */
@@ -205,6 +206,37 @@ it('sends nothing about a sample person to a real login where no log may hold it
     MessageFixtures::setting('system.sample_mode', false);
 
     expect(againTry(againRow($this->user, Circle::Side, $this->child->id)))->toBe('skipped sample')->and($this->sms->handed)->toBe([]);
+});
+
+it('sends nothing that names no thing to ask about, unless it tells what has happened', function (string $key, bool $withPerson, string $end): void {
+    Log::spy();
+    $id = MessageFixtures::rowOnly(OutgoingSms::toLogin($this->user->id, $key, 'A message is waiting.', Pot::Urgent, Circle::Login, $withPerson ? $this->person->id : null));
+
+    expect(againTry($id))->toBe($end);
+    $end === 'sent' ? Log::shouldNotHaveReceived('error')
+        : Log::shouldHaveReceived('error')->once()->withArgs(fn (string $event, array $what): bool => $event === 'message.nobody_to_ask' && $what['message'] === $id && $what['asked'] === 'about');
+})->with([
+    'a sender forgot it' => ['booking.confirmed', true, 'skipped nobody_to_ask'],
+    'also without a person' => ['booking.confirmed', false, 'skipped nobody_to_ask'],
+    'a deletion that may be taken back' => ['accounts.deletion_accepted', true, 'skipped nobody_to_ask'],
+    'a warning about a move that may have ended' => ['accounts.phone_move_requested', true, 'skipped nobody_to_ask'],
+    'an erasure took it away' => ['accounts.dependant_deletion_last_notice', false, 'sent'],
+    'something that has happened' => ['accounts.deletion_kept', true, 'sent'],
+    'a warning about the login' => ['security.new_sign_in', true, 'sent'],
+    'a word to staff' => ['staff.invite', false, 'sent'],
+]);
+
+it('knows the texts that may name no thing, one by one', function (): void {
+    $keys = DB::table('notification_templates')->where('channel', 'sms')->distinct()->orderBy('key')->pluck('key')
+        ->filter(fn (string $key): bool => NoticeRules::tellsWhatHappened($key))->values()->all();
+
+    expect($keys)->toBe([
+        'accounts.account_deleted', 'accounts.deletion_accept_undone', 'accounts.deletion_in_progress', 'accounts.deletion_kept', 'accounts.dependant_deletion_requested',
+        'accounts.invitation_stopped', 'accounts.phone_move_decided', 'accounts.phone_move_old_number', 'accounts.phone_move_refused', 'accounts.phone_return_old_number',
+        'accounts.removed_deletion_in_progress',
+        'security.new_sign_in', 'security.own_second_step_reset', 'security.phone_change_not_me', 'security.phone_changed', 'security.pin_locked',
+        'staff.invite', 'staff.phone_changed_new', 'staff.phone_changed_old',
+    ]);
 });
 
 it('has an answer for everything that a sender writes a message about', function (): void {

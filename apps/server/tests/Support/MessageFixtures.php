@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Core\Notify\AskAgain;
+use App\Core\Notify\Contracts\StillTrue;
 use App\Core\Notify\Jobs\LookAfterMessage;
+use App\Core\Notify\MessageAbout;
 use App\Core\Notify\Models\MessageLog;
+use App\Core\Notify\NothingToAsk;
 use App\Core\Notify\Outbox;
 use App\Core\Notify\OutgoingSms;
 use App\Core\Notify\Pot;
@@ -19,6 +23,7 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 
 /** What the tests of the messages share (plan-WP-15, 15a): the clock at noon in Dhaka, a service that does as it is told, rows. */
 final class MessageFixtures
@@ -53,7 +58,15 @@ final class MessageFixtures
     /** A text for this login, not one of our own keys, so no rule but that of its pot is on it. */
     public static function to(User $user, Pot $pot = Pot::Normal, ?CarbonImmutable $validUntil = null, bool $mustArrive = false, string $key = 'test.message', string $body = 'A message is waiting.'): OutgoingSms
     {
-        return OutgoingSms::toLogin($user->id, $key, $body, $pot, validUntil: $validUntil, mustArrive: $mustArrive);
+        return OutgoingSms::toLogin($user->id, $key, $body, $pot, about: self::thing(), validUntil: $validUntil, mustArrive: $mustArrive);
+    }
+
+    /** What a text of a test is about: something that is always true. A text about nothing at all is not sent. */
+    public static function thing(): MessageAbout
+    {
+        app(AskAgain::class)->about('test_thing', fn (): StillTrue => new NothingToAsk);
+
+        return new MessageAbout('test_thing', (string) Str::uuid7());
     }
 
     /** The row is written, and the job that would send it is lost. */

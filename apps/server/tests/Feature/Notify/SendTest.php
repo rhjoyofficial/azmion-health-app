@@ -34,7 +34,7 @@ function sendParts(string $pot = 'normal'): int
 
 describe('yes', function (): void {
     it('writes who took it, when, and how many parts', function (): void {
-        $id = $this->outbox->sms(OutgoingSms::toLogin($this->user->id, 'test.message', str_repeat('ক', 71)));
+        $id = $this->outbox->sms(OutgoingSms::toLogin($this->user->id, 'test.message', str_repeat('ক', 71), about: MessageFixtures::thing()));
 
         expect(MessageFixtures::row($id))
             ->status->toBe('sent')
@@ -203,7 +203,7 @@ describe('the number', function (): void {
     })->with(['later', 'unknown']);
 
     it('of somebody who is no login stays sealed on the row until it has ended', function (): void {
-        $id = MessageFixtures::rowOnly(OutgoingSms::toNumber(MessageFixtures::NUMBER, 'test.message', 'Hello', Pot::Urgent, userId: $this->user->id));
+        $id = MessageFixtures::rowOnly(OutgoingSms::toNumber(MessageFixtures::NUMBER, 'test.message', 'Hello', Pot::Urgent, userId: $this->user->id, about: MessageFixtures::thing()));
         // The login moves on; the text was for the old number.
         $this->user->phone_enc = '+8801811000088';
         $this->user->save();
@@ -221,7 +221,7 @@ describe('the number', function (): void {
 
     it('leaves the row in every end', function (SmsAnswer $answer, string $status): void {
         $this->sms->says($answer);
-        $id = $this->outbox->sms(OutgoingSms::toNumber(MessageFixtures::NUMBER, 'test.message', 'Hello', Pot::Normal));
+        $id = $this->outbox->sms(OutgoingSms::toNumber(MessageFixtures::NUMBER, 'test.message', 'Hello', Pot::Normal, about: MessageFixtures::thing()));
         foreach (range(1, 4) as $_) {
             $this->clock->advance('PT10M');
             MessageFixtures::minute();

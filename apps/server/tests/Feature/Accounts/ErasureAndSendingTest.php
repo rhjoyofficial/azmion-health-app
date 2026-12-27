@@ -70,7 +70,7 @@ it('empties the last word also when it could not be sent', function (SmsAnswer $
 it('ends a message that was with the service at the erasure, whatever the service says', function (SmsAnswer $answer, string $status, ?string $reason, Circle $circle): void {
     // Taken while the account was open: a switched-off person gets no word about a booking.
     [$user, $person] = PeopleFixtures::patient('Selim Mia');
-    $sms = OutgoingSms::toLogin($user->id, 'booking.confirmed', 'Your consult is confirmed.', Pot::Urgent, $circle, $person->id, validUntil: $this->clock->now()->addDays(90));
+    $sms = OutgoingSms::toLogin($user->id, 'booking.confirmed', 'Your consult is confirmed.', Pot::Urgent, $circle, $person->id, MessageFixtures::thing(), validUntil: $this->clock->now()->addDays(90));
     app(AskAgain::class)->circle(Circle::Critical, fn (): MayStillHear => new class implements MayStillHear
     {
         public function mayStillHear(string $userId, ?string $personId, ?MessageAbout $about): bool
@@ -99,7 +99,7 @@ it('ends a message that was with the service at the erasure, whatever the servic
 it('lets a parent hear the last notice about the child, and then empties it', function (): void {
     [$holder, , , $child] = RightsFixtures::family('Karim Ali', 'Tuni');
     $request = ErasureFixtures::due($this->clock, $child, $holder);
-    $id = MessageFixtures::rowOnly(OutgoingSms::toLogin($holder->id, 'accounts.dependant_deletion_last_notice', 'The last notice.', Pot::Urgent, personId: $child->id));
+    $id = MessageFixtures::rowOnly(OutgoingSms::toLogin($holder->id, 'accounts.dependant_deletion_last_notice', 'The last notice.', Pot::Urgent, personId: $child->id, about: new MessageAbout('deletion', $request->id)));
 
     ErasureFixtures::run($request);
     SendMessage::dispatchSync($id);
@@ -111,7 +111,7 @@ it('lets a parent hear the last notice about the child, and then empties it', fu
 it('does not tell the same thing a second time after the erasure', function (): void {
     [$user, $person] = PeopleFixtures::patient('Selim Mia');
     $once = 'booking.confirmed:'.Str::uuid7().':'.$user->id.':sms';
-    $sms = fn (): ?string => app(Outbox::class)->sms(OutgoingSms::toLogin($user->id, 'booking.confirmed', 'Your consult is confirmed.', once: $once));
+    $sms = fn (): ?string => app(Outbox::class)->sms(OutgoingSms::toLogin($user->id, 'booking.confirmed', 'Your consult is confirmed.', about: MessageFixtures::thing(), once: $once));
     $id = $sms();
     ErasureFixtures::run(ErasureFixtures::due($this->clock, $person));
 
