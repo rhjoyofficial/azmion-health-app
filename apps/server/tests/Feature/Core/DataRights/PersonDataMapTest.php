@@ -26,6 +26,7 @@ const PDM_README_NO_FK = [
     'notifications.person_id', 'deletion_logs.person_id', 'recording_access_logs.user_id', 'health_video_events.user_id',
     'sessions.user_id', 'personal_access_tokens.tokenable_id', 'access_grants.grantee_id', 'bookings.cancelled_by',
     'booking_status_history.changed_by', 'fraud_signals.subject_id', 'message_logs.to_hash',
+    'message_logs.user_id', 'message_logs.person_id',
 ];
 
 /** M01 Foundation, M02 Accounts and the Core logs the erasure of decision 33 handles: their rows are WP-08's. */
