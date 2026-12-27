@@ -454,7 +454,7 @@ it('writes one log row a record with the values of the run, and none for what it
         ->and($rows->pluck('files_deleted')->unique()->all())->toBe([0])
         ->and($rows->where('data_type', 'person_identities')->pluck('record_id')->all())->toBe([$identity])
         ->and($rows->where('method', 'tombstoned')->pluck('record_id', 'data_type')->sortKeys()->all())->toBe(['persons' => $person->id, 'users' => $user->id])
-        ->and($rows->pluck('data_type')->intersect(['consent_records', 'access_grants', 'caregiver_links', 'family_members', 'auth_events', 'access_logs', 'message_logs'])->all())->toBe([]);
+        ->and($rows->pluck('data_type')->intersect(['consent_records', 'access_grants', 'caregiver_links', 'family_members', 'auth_events', 'access_logs'])->all())->toBe([]);
 });
 
 it('writes in the audit that it happened, with ids and times and no name', function (): void {

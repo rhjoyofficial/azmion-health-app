@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Crypto\BlindIndex;
+use App\Core\Database\Casts\Bytea;
 use App\Core\DataRights\PersonDataMap;
 use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\Models\ScheduledNotification;
@@ -44,7 +45,7 @@ function erasedMessage(string $state, array $values = [], ?string $number = null
             'skipped' => ['reason' => 'no_number'],
             default => [],
         });
-        $row->saveExactly();
+        $row->save();
     }
 
     return $row->id;
@@ -91,7 +92,7 @@ it('runs a whole deletion through on the real map, with messages in every state'
         'a code' => erasedMessage('sent', ['about_type' => null, 'about_id' => null, 'notification_id' => null, 'notification_at' => null, 'template_key' => 'otp.sign_in'], $phone),
         'a second step' => erasedMessage('queued', ['template_key' => 'security.new_sign_in'] + $mine),
     ];
-    $before = MessageLog::query()->where('to_hash', BlindIndex::of(BlindIndex::PHONE, $phone))->count();
+    $before = MessageLog::query()->where('to_hash', Bytea::literal(BlindIndex::of(BlindIndex::PHONE, $phone)))->count();
 
     ErasureFixtures::run($request);
 
@@ -131,7 +132,7 @@ it('lets the answer of a try that was under way still be written, and never trie
     ErasureFixtures::run($request);
 
     $row = MessageLog::query()->whereKey($id)->sole();
-    $row->fill(['status' => 'sent', 'sent_at' => now()])->saveExactly();
+    $row->fill(['status' => 'sent', 'sent_at' => now()])->save();
 
     expect(erasedState($id))->toBe(['status' => 'sent', 'masked' => '01XXXXXX'.substr($phone, -3)]);
 });
@@ -172,9 +173,10 @@ it('takes the child out of the messages to a parent and leaves the parent', func
         // What a parent must hear in any case still leaves.
         ->and(array_diff_key(erasedState($last), ['notice' => 1]))->toBe(['status' => 'queued', 'user' => $holder->id, 'text' => 'The text'])
         ->and(erasedState($own))->toEqual($ownBefore)
-        ->and(ErasureFixtures::outcome($request)['message_logs'])->toHaveCount(3)
         // The hash of the number is the parent's, so nothing of the child is kept.
-        ->and(ErasureFixtures::outcome($request)['message_logs'][2])->toStartWith('0 kept');
+        ->and(ErasureFixtures::outcome($request)['message_logs'])->toHaveCount(2)
+        ->and(ErasureFixtures::outcome($request)['message_logs'][0])->toStartWith('3 anonymised')
+        ->and(ErasureFixtures::outcome($request)['message_logs'][1])->toStartWith('0 kept');
 });
 
 it('leaves the messages of a login that had this number before', function (): void {
