@@ -81,7 +81,7 @@ it('a sign-in on a new device texts the owner too (spec/03 6.2)', function (): v
     expect(noticeSmsBodies($user, 'security.new_sign_in'))->toHaveCount(1);
 });
 
-it('keeps the sample guard: with sample mode off a sample account is still texted only in the log, a real one not at all, and the lock stands', function (): void {
+it('keeps the sample guard: with sample mode off a sample account is never texted, a real one not without a service, and the lock stands', function (): void {
     noticeSmsSampleMode(false);
     $sample = FlowsFixtures::patient();
     $sample->forceFill(['is_sample' => true])->save();
@@ -90,8 +90,9 @@ it('keeps the sample guard: with sample mode off a sample account is still texte
     noticeSmsLock($this, $sample);
     noticeSmsLock($this, $real);
 
-    expect(noticeSmsBodies($sample, 'security.pin_locked'))->toHaveCount(1)
-        ->and(noticeSmsBodies($real, 'security.pin_locked'))->toBe([])
+    $row = fn (User $user): array => MessageLog::query()->where('user_id', $user->id)->where('template_key', 'security.pin_locked')->sole()->only(['status', 'reason']);
+    expect($row($sample))->toBe(['status' => 'skipped', 'reason' => 'sample'])
+        ->and($row($real))->toBe(['status' => 'skipped', 'reason' => 'no_service'])
         ->and($real->refresh()->pin_locked_until)->not->toBeNull()
         ->and(DB::table('notifications')->where('user_id', $real->id)->where('template_key', 'security.pin_locked')->count())->toBe(1);
 });
