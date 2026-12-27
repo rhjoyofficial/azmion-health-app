@@ -35,6 +35,13 @@ final class NoticeRules
         'accounts.phone_move_decided', 'accounts.phone_move_old_number', 'accounts.phone_return_old_number', 'accounts.phone_move_refused',
     ];
 
+    public const string PAYMENT_WORDS = 'payment.news';
+
+    public const string SUPPORT_WORDS = 'support.news';
+
+    /** A doctor reads a mail about next week; an SMS is for a consult that begins within so many hours. */
+    public const int DOCTOR_SMS_HOURS = 24;
+
     /**
      * The table "which notice goes where" for the SMS of a notice (decision 10); a key that is not here has no SMS of its own.
      * A package adds its keys here, with its texts in the seeder.
@@ -48,7 +55,10 @@ final class NoticeRules
             'booking.reminder_hour' => new NoticeRule('reminder_minutes', circle: Circle::Side, mark: 60),
             'booking.reminder_soon' => new NoticeRule('reminder_minutes', circle: Circle::Side, mark: 10),
             'booking.doctor_new', 'booking.doctor_moved', 'booking.doctor_cancelled' => new NoticeRule('doctor_booking'),
-            'complaint.answered' => new NoticeRule('complaint_answer', night: NoticeNight::Held),
+            'complaint.answered' => new NoticeRule('complaint_answer', night: NoticeNight::Held, words: self::SUPPORT_WORDS),
+            // Neutral words that several notices share; the packages for money and for support name them in their own rows.
+            self::PAYMENT_WORDS => new NoticeRule('payment', circle: Circle::Payer, night: NoticeNight::Held),
+            self::SUPPORT_WORDS => new NoticeRule('support', night: NoticeNight::Held),
             default => null,
         };
     }
@@ -62,6 +72,24 @@ final class NoticeRules
         }
 
         return self::of($row->template_key)->night ?? NoticeNight::Held;
+    }
+
+    /**
+     * The values a text may name (plan-WP-15 decision 10). An SMS lies on a locked screen and a shared phone, a mail in somebody's
+     * inbox: no name of a person or a doctor, no speciality, no paper, no words of a complaint. A sum of money only by mail, a pot or a
+     * count only to staff. `m` and `hours` are how long something lasts.
+     *
+     * @return list<string>|null null: inside the app, behind the login, every value may stand
+     */
+    public static function valuesFor(NotifyChannel $channel, string $templateKey): ?array
+    {
+        $always = ['brand', 'date', 'time', 'minutes', 'm', 'hours', 'code', 'link'];
+
+        return match ($channel) {
+            NotifyChannel::InApp => null,
+            NotifyChannel::Email => [...$always, 'sum', ...(str_starts_with($templateKey, 'staff.') ? ['pot', 'count'] : [])],
+            NotifyChannel::Sms, NotifyChannel::Push => $always,
+        };
     }
 
     public static function goesInAnyCase(string $templateKey): bool
