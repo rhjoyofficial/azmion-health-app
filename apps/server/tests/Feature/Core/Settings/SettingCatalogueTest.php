@@ -107,6 +107,17 @@ const CATALOGUE_DEPARTURES = [
     'videos.unused_keep_days' => 'plan-WP-23 decision 25: when an unused video or its files go (decision 26)',
     'videos.min_free_gb' => 'plan-WP-23 decision 25: the room that stays free for every other file (decision 4)',
     'retention.video_reports.years' => 'plan-WP-23 decision 25: answered reports; spec/02 names the 2 years',
+    'payments.enabled' => 'plan-WP-13 decisions 2 and 47: the switch of the office for new payments',
+    'payments.min_minutes_left' => 'plan-WP-13 decisions 6 and 47: no payment in the last minutes of the kept time',
+    'payments.check_plan' => 'plan-WP-13 decisions 12 and 47: when the bank is asked again',
+    'payments.unknown_after_minutes' => 'plan-WP-13 decisions 13 (S2) and 47: how long the bank may not know a number',
+    'payments.held_hours' => 'plan-WP-13 decisions 15 and 47: the clock of a held payment',
+    'payments.nightly_check_limit' => 'plan-WP-13 decisions 42 and 47: the size of one night',
+    'refunds.retry_count' => 'plan-WP-13 decisions 25 and 47: tries of one refund',
+    'refunds.signal_count' => 'plan-WP-13 decisions 45 and 47: repeated refunds',
+    'refunds.send_after_minutes' => 'plan-WP-13 decisions 23 and 47: the wait before a refund leaves',
+    'documents.issuer' => 'plan-WP-13 decisions 35 and 47: who stands on a receipt',
+    'reconciliation.red_after_days' => 'plan-WP-13 decisions 41 and 47: when an open difference turns red',
 ];
 
 /** Limiters that are not in spec/08's list, each a `rate_limits.<limiter>` row of its own, with its decision. */
@@ -233,6 +244,10 @@ const CATALOGUE_STEP_UP_MONEY = [
     'followup.report_window_days', // inside this window a report follow-up is free
     'booking.reschedule_min_hours', // the cancel window too: up to this many hours a booking may be cancelled
     'payments.fee.min_taka', 'payments.fee.max_taka', // plan-WP-11 decision 28: the bounds of every fee (departure rows)
+    // plan-WP-13 decision 47: "changing one needs the PIN, as every money setting does".
+    'payments.enabled', 'payments.min_minutes_left', 'payments.check_plan', 'payments.unknown_after_minutes', 'payments.held_hours',
+    'payments.nightly_check_limit', 'refunds.retry_count', 'refunds.signal_count', 'refunds.send_after_minutes', 'documents.issuer',
+    'reconciliation.red_after_days',
 ];
 
 const CATALOGUE_STEP_UP_ROLE = [
@@ -397,7 +412,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 286 definitions with unique keys and every field', function (): void {
+it('holds 297 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -416,8 +431,8 @@ it('holds 286 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(286)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(286)
+    expect($rows)->toHaveCount(297)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(297)
         ->and($problems)->toBe([]);
 });
 
@@ -544,7 +559,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(286)
+        ->and(count(catalogueRows()))->toBe(297)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
@@ -556,8 +571,9 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
         // plan-WP-11 decision 53: 16 new rows, two of class money, two of class role, twelve of class none.
         // plan-WP-18 decision 48 and the review of the uploads, finding 2: eight new rows of class none (172 to 180).
         // plan-WP-12 decision 47: five rows, all of class none. plan-WP-23 decision 25: ten, all of class none.
+        // plan-WP-13 decision 47: eleven, all of class money (44 to 55).
         // All joined, counted from the file.
-        ->toBe(['brand' => 5, 'money' => 44, 'none' => 195, 'role' => 41, 'spec' => 1]);
+        ->toBe(['brand' => 5, 'money' => 55, 'none' => 195, 'role' => 41, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -589,7 +605,7 @@ it('sweeps the whole catalogue for money and role settings: each needs step-up o
     }
 
     expect($problems)->toBe([])
-        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(91); // plan-WP-11 decision 53: four; plan-WP-10: the two store addresses; CR-33: accounts.phone_move_wait_hours; CR-28: data_rights.deletion_wait_days; decision 38: accounts.own_account_wait_days
+        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(102); // plan-WP-13 decision 47: eleven; plan-WP-11 decision 53: four; plan-WP-10: the two store addresses; CR-33: accounts.phone_move_wait_hours; CR-28: data_rights.deletion_wait_days; decision 38: accounts.own_account_wait_days
 });
 
 it('keeps the departure rows as decided (J1)', function (): void {
@@ -739,7 +755,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 286 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 297 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -788,7 +804,7 @@ it('seeds exactly the 286 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(286)
+    expect($stored)->toHaveCount(297)
         ->and($problems)->toBe([]);
 });
 
@@ -868,7 +884,8 @@ it('passes every registered save check (cross-setting and format) on the full se
     // plan-WP-11 decision 53 and R7 (5)).
     // 31: ShareCustomMaxCoversPresets and UploadTargetReadable join (VaultServiceProvider, plan-WP-18 decision 48).
     // 32: VersionsFitTheFolder joins (EducationServiceProvider, plan-WP-23 decision 6); 15 minutes at 720 fit into 1 GB.
-    expect($checks)->toBe(32)
+    // 34: DocumentIssuer and PaymentCheckPlan join (Core provider, plan-WP-13 decisions 12 and 35).
+    expect($checks)->toBe(34)
         ->and($problems)->toBe([]);
 });
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Http\Middleware\MarkHttpRequest;
 use App\Core\Ids\SystemActor;
+use App\Core\Settings\InvalidSettingValue;
 use App\Core\Settings\Models\SettingDefinition;
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
@@ -74,6 +75,13 @@ it("refuses each of the {$settingsEnforcementStepUp} needs_step_up settings with
         expect(DB::table('setting_changes')->where('key', $key)->count())->toBe(0, "{$key} was written without a step-up");
 
         DB::table('device_sessions')->where('id', $device->id)->update(['step_up_at' => $this->clock->now()->format('Y-m-d H:i:s.uP')]);
+        if (in_array($key, SettingsService::SECOND_PERSON_KEYS, true)) {
+            // plan-WP-13 decision 47: one person only asks; SettingSecondPersonTest has the rest.
+            expect(fn () => app(SettingsService::class)->set($key, $value, SettingScope::global(), 'Enforcement test'))->toThrow(InvalidSettingValue::class, 'a second person must agree');
+            expect(DB::table('money_approvals')->where('kind', 'setting_value')->where('requested_by', $this->editor->id)->count())->toBe(1, $key);
+
+            continue;
+        }
         app(SettingsService::class)->set($key, $value, SettingScope::global(), 'Enforcement test');
         expect(DB::table('setting_changes')->where('key', $key)->where('changed_by', $this->editor->id)->count())->toBe(1, $key);
         $this->clock->advance('1 second');
