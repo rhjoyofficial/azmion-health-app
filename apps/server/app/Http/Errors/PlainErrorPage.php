@@ -6,7 +6,7 @@ namespace App\Http\Errors;
 
 use App\Core\Ui\UiPreferences;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpFoundation\Response;
+use Illuminate\Http\Response;
 
 /**
  * The last page there is: when not even the error page can be made (ErrorPages). It asks nobody and needs nothing, no view, no file
