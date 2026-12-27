@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\Log;
  * Who may still hear it, and is it still true (plan-WP-15 decisions 9 and 13)? Asked for every message at every try, because
  * between writing and sending a login may have been closed, a caregiver removed or a consult cancelled.
  *
- * Fail closed: a circle or a thing that nobody answers for is not sent. The reason `nobody_to_ask` and an error in the log
+ * Fail closed: a circle or a thing that nobody answers for is not sent, nor a text that names no thing (NoticeRules has the few that
+ * need none). The reason `nobody_to_ask` and an error in the log
  * show it, and a test holds that every thing a sender writes about has an answer.
  */
 final class AskAgain
@@ -90,7 +91,9 @@ final class AskAgain
     {
         $about = $row->about();
         if ($about === null) {
-            return null;
+            // An erasure takes the thing and the person out of a word that may still leave (EndMessagesOf). Else a sender forgot it.
+            return NoticeRules::tellsWhatHappened($row->template_key) || ($row->person_id === null && NoticeRules::goesInAnyCase($row->template_key))
+                ? null : $this->nobodyToAsk($row, 'about');
         }
         if (! isset($this->things[$about->type])) {
             return $this->nobodyToAsk($row, $about->type);

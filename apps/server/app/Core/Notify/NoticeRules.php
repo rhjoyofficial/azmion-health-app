@@ -27,9 +27,22 @@ final class NoticeRules
         'accounts.phone_move_requested', 'accounts.phone_return_requested', 'accounts.phone_move_old_number', 'security.phone_change_not_me',
     ];
 
+    /** They tell what has happened, and that stays true. Everything `security.` and `staff.` too. */
+    private const array WHAT_HAPPENED = [
+        'accounts.account_deleted', 'accounts.deletion_in_progress', 'accounts.removed_deletion_in_progress', 'accounts.dependant_deletion_requested',
+        'accounts.deletion_kept', 'accounts.deletion_accept_undone', 'accounts.invitation_stopped',
+        'accounts.phone_move_decided', 'accounts.phone_move_old_number', 'accounts.phone_return_old_number', 'accounts.phone_move_refused',
+    ];
+
     public static function goesInAnyCase(string $templateKey): bool
     {
         return str_starts_with($templateKey, 'security.') || in_array($templateKey, self::IN_ANY_CASE, true);
+    }
+
+    /** May its row name no thing to ask about (AskAgain)? Every other text must say what it is about. */
+    public static function tellsWhatHappened(string $templateKey): bool
+    {
+        return str_starts_with($templateKey, 'security.') || str_starts_with($templateKey, 'staff.') || in_array($templateKey, self::WHAT_HAPPENED, true);
     }
 
     /**
