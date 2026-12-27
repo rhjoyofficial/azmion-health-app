@@ -19,6 +19,9 @@ final class NotificationTemplateSeeder extends Seeder
 {
     public const string KEY = 'system.test_message';
 
+    /** The name as the first versions of some texts hold it. */
+    private const array OUR_NAME = ['দরদী', 'Dorodi'];
+
     /** @var array<string, array{0: string, 1: string, 2: string, 3: string}> key => [bn title, bn body, en title, en body] */
     public const array SECURITY = [
         'security.new_sign_in' => ['নতুন ডিভাইসে সাইন ইন', '{{device}} থেকে আপনার অ্যাকাউন্টে সাইন ইন হয়েছে। আপনি না হলে ডিভাইসটি সাইন আউট করুন।', 'New sign-in', 'Your account was signed in on {{device}}. If this was not you, sign that device out.'],
@@ -330,6 +333,58 @@ final class NotificationTemplateSeeder extends Seeder
     ];
 
     /**
+     * The clock before a consult (plan-WP-15 decisions 12 and 14), in the app: a day, an hour and ten minutes. {{hours}} is the
+     * time before the start in which a cancelled booking gives no money back.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array REMINDERS = [
+        'booking.reminder_day' => ['আগামীকাল আপনার কনসাল্ট', '{{doctor}}-এর সাথে {{date}} তারিখে {{time}}-এ। শুরুর আগের {{hours}} ঘণ্টার মধ্যে বাতিল করলে টাকা ফেরত নেই।', 'Your consult is tomorrow', 'With {{doctor}} on {{date}} at {{time}}. If you cancel in the last {{hours}} hours before it, no money comes back.'],
+        'booking.reminder_hour' => ['এক ঘণ্টা পর আপনার কনসাল্ট', '{{doctor}}-এর সাথে {{time}}-এ। একটু আগে অ্যাপ খুলে রাখুন।', 'Your consult is in an hour', 'With {{doctor}} at {{time}}. Open the app a little earlier.'],
+        'booking.reminder_soon' => ['একটু পর আপনার কনসাল্ট', '{{minutes}} মিনিট পর শুরু। এখনই অপেক্ষার ঘরে আসতে পারেন।', 'Your consult begins soon', 'It begins in {{minutes}} minutes. You can come to the waiting room now.'],
+    ];
+
+    /** The mail to the doctor (plan-WP-15 decision 10): a date and a time, never a patient. key => as SECURITY. */
+    public const array DOCTOR_BOOKING_MAIL = [
+        'booking.doctor_new' => ['{{brand}}: নতুন বুকিং', '{{date}} তারিখে {{time}}-এ একজন রোগী আপনার সময় নিয়েছেন। বিস্তারিত অ্যাপে।', '{{brand}}: new booking', 'A patient booked your time on {{date}} at {{time}}. The details are in the app.'],
+        'booking.doctor_moved' => ['{{brand}}: একটি বুকিং সরানো হয়েছে', 'একজন রোগী নতুন সময় নিয়েছেন: {{date}} তারিখে {{time}}। বিস্তারিত অ্যাপে।', '{{brand}}: a booking was moved', 'A patient chose another time: {{date}} at {{time}}. The details are in the app.'],
+        'booking.doctor_cancelled' => ['{{brand}}: একটি বুকিং বাতিল হয়েছে', '{{date}} তারিখের {{time}}-এর বুকিং বাতিল হয়েছে।', '{{brand}}: a booking was cancelled', 'The booking on {{date}} at {{time}} is cancelled.'],
+    ];
+
+    /**
+     * The SMS of the notices (plan-WP-15 decisions 5 and 10), key => [bn, en]. Each fits into one part with the longest values.
+     * Only the time and "open the app": no doctor, no patient, nothing about an illness. Some are off until an admin switches them
+     * on (`notifications.sms_by_notice`). `payment.news` and `support.news` are shared: NoticeRule::$words names them.
+     *
+     * @var array<string, array{0: string, 1: string}>
+     */
+    public const array NOTICE_SMS = [
+        'booking.confirmed' => ['{{brand}}: কনসাল্ট ঠিক হয়েছে: {{date}}, {{time}}। অ্যাপে দেখুন।', '{{brand}}: your consult is booked for {{date}} at {{time}}. Open the app to see it.'],
+        'booking.moved' => ['{{brand}}: কনসাল্টের নতুন সময় {{date}}, {{time}}। অ্যাপে দেখুন।', '{{brand}}: your consult has a new time: {{date}} at {{time}}. Open the app to see it.'],
+        'booking.cancelled' => ['{{brand}}: {{date}}, {{time}}-এর কনসাল্ট বাতিল। অ্যাপে দেখুন।', '{{brand}}: your consult on {{date}} at {{time}} is cancelled. Open the app to see more.'],
+        'booking.doctor_cannot_come' => ['{{brand}}: {{date}}, {{time}}-এ ডাক্তার নেই। অন্য সময় নিন।', '{{brand}}: the doctor cannot come on {{date}} at {{time}}. Choose another time in the app.'],
+        'booking.reminder_day' => ['{{brand}}: আপনার কনসাল্ট {{date}}, {{time}}। অ্যাপ খুলুন।', '{{brand}}: your consult is on {{date}} at {{time}}. Open the app.'],
+        'booking.reminder_hour' => ['{{brand}}: আপনার কনসাল্ট {{time}}-এ শুরু। অ্যাপ খুলুন।', '{{brand}}: your consult begins at {{time}}. Open the app.'],
+        'booking.reminder_soon' => ['{{brand}}: {{minutes}} মিনিট পর আপনার কনসাল্ট। অ্যাপ খুলুন।', '{{brand}}: your consult begins in {{minutes}} minutes. Open the app.'],
+        'booking.doctor_new' => ['{{brand}}: নতুন বুকিং {{date}}, {{time}}। অ্যাপে দেখুন।', '{{brand}}: a new booking on {{date}} at {{time}}. Open the app to see it.'],
+        'booking.doctor_moved' => ['{{brand}}: একটি বুকিং সরে এখন {{date}}, {{time}}। অ্যাপে দেখুন।', '{{brand}}: a booking was moved to {{date}} at {{time}}. Open the app to see it.'],
+        'booking.doctor_cancelled' => ['{{brand}}: {{date}}, {{time}}-এর বুকিং বাতিল। অ্যাপে দেখুন।', '{{brand}}: the booking on {{date}} at {{time}} is cancelled. Open the app to see more.'],
+        'payment.news' => ['{{brand}}: একটি পেমেন্টের খবর আছে। অ্যাপে দেখুন।', '{{brand}}: there is news about a payment. Open the app.'],
+        'support.news' => ['{{brand}}: আমাদের একটি বার্তা আছে। অ্যাপে দেখুন।', '{{brand}}: a message from us is waiting. Open the app.'],
+    ];
+
+    /**
+     * To the staff who read the message log (plan-WP-15 decision 6), in the app and by mail. {{pot}} is the name that the setting
+     * `sms.daily_parts` gives it. As SECURITY.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array SMS_POTS = [
+        'staff.sms_pot_nearly_full' => ['আজকের এসএমএস প্রায় শেষ', '"{{pot}}" ভাগের আজকের এসএমএসের ৮০ শতাংশ খরচ হয়ে গেছে। মেসেজ লগ দেখুন; দরকার হলে সেটিংস থেকে সীমা বাড়ান।', 'The SMS of today are nearly used up', '80 percent of the SMS of today in the part "{{pot}}" are used. Look at the message log, and raise the limit in the settings if it is needed.'],
+        'staff.sms_pot_full' => ['আজকের এসএমএস শেষ', '"{{pot}}" ভাগের আজকের সীমা পার হয়েছে। এই ভাগের এসএমএস আর যাচ্ছে না বা শিগগির থামবে। এখনই মেসেজ লগ দেখুন।', 'The SMS of today are used up', 'The limit of today in the part "{{pot}}" is reached. SMS of this part do not go out any more, or soon will not. Look at the message log now.'],
+    ];
+
+    /**
      * plan-WP-23 decision 28: the health videos, in-app only, general words. No title, no reason and no note.
      *
      * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
@@ -431,7 +486,7 @@ final class NotificationTemplateSeeder extends Seeder
         // number after a phone move, with the single-use freeze link (R12); it also has an in_app row like every key.
         // SECURITY_SMS adds the sms rows of the notices spec/03 sends by SMS (B-V5).
         $security = [];
-        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::REMINDERS, ...self::SMS_POTS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
                 $security[] = ['key' => $key, 'channel' => 'in_app', 'locale' => $locale, 'title' => $title, 'body' => $body];
                 if ($key === 'security.phone_change_not_me') {
@@ -439,10 +494,14 @@ final class NotificationTemplateSeeder extends Seeder
                 }
             }
         }
-        foreach ([...self::SECURITY_SMS, ...self::STAFF_SMS, ...self::ACCOUNTS_SMS] as $key => [$bnBody, $enBody]) {
+        foreach ([...self::SECURITY_SMS, ...self::STAFF_SMS, ...self::ACCOUNTS_SMS, ...self::NOTICE_SMS] as $key => [$bnBody, $enBody]) {
             foreach (['bn' => $bnBody, 'en' => $enBody] as $locale => $body) {
                 $security[] = ['key' => $key, 'channel' => 'sms', 'locale' => $locale, 'title' => null, 'body' => $body];
             }
+        }
+        foreach ([...self::DOCTOR_BOOKING_MAIL, ...self::SMS_POTS] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+            $security[] = ['key' => $key, 'channel' => 'email', 'locale' => 'bn', 'title' => $bnTitle, 'body' => $bnBody];
+            $security[] = ['key' => $key, 'channel' => 'email', 'locale' => 'en', 'title' => $enTitle, 'body' => $enBody];
         }
         // STAFF_MAIL: the same words by email (and the in_app row the Notifier needs), R1-L1.
         foreach (self::STAFF_MAIL as $key => [$bnTitle, $enTitle]) {
@@ -460,5 +519,28 @@ final class NotificationTemplateSeeder extends Seeder
             'created_at' => DB::raw('now()'),
             'updated_at' => DB::raw('now()'),
         ], $security));
+        $this->putTheNameIntoOldTexts();
+    }
+
+    /**
+     * plan-WP-15 decision 5: no text holds our name as letters, so a new name is in every message at once. Where our own first
+     * version still stands with the name in it, the same words with `{{brand}}` become version 2. A text that somebody has
+     * changed since is left alone.
+     */
+    private function putTheNameIntoOldTexts(): void
+    {
+        $old = DB::table('notification_templates')->where('version', 1)->where('status', 'published')->where('edited_by', NotificationTemplate::SEEDED_BY)
+            ->where(fn ($q) => $q->where('body', '~', implode('|', self::OUR_NAME))->orWhere('title', '~', implode('|', self::OUR_NAME)))->get();
+        foreach ($old as $row) {
+            DB::transaction(function () use ($row): void {
+                DB::table('notification_templates')->where('id', $row->id)->update(['status' => 'retired', 'updated_at' => DB::raw('now()')]);
+                DB::table('notification_templates')->insertOrIgnore([
+                    'key' => $row->key, 'channel' => $row->channel, 'locale' => $row->locale, 'version' => 2, 'status' => 'published',
+                    'title' => $row->title === null ? null : str_replace(self::OUR_NAME, '{{brand}}', $row->title),
+                    'body' => str_replace(self::OUR_NAME, '{{brand}}', $row->body),
+                    'edited_by' => NotificationTemplate::SEEDED_BY, 'created_at' => DB::raw('now()'), 'updated_at' => DB::raw('now()'),
+                ]);
+            });
+        }
     }
 }
