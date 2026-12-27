@@ -8,6 +8,7 @@ use App\Core\Settings\InvalidSettingValue;
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Core\Ui\BrandTokens;
+use Database\Seeders\Core\NotificationTemplateSeeder;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\ContentFixtures;
 use Tests\Support\SettingsFixtures;
@@ -89,6 +90,17 @@ it('previews new colours: the CSS variables and every pair with its ratio, savin
         ->and($pairs['text on surface']['ratio'])->toBeLessThan(4.5)
         ->and($pairs['on_primary on primary']['passes'])->toBeTrue()
         ->and(brandChanges())->toBe([]);
+});
+
+it('says in the preview what a longer name costs, in the language of the reader, and saves it all the same', function (): void {
+    $this->seed(NotificationTemplateSeeder::class);
+    SettingsFixtures::adminLogin(['ADM'], stepUp: true);
+    $body = ['nameEn' => 'Dorodi', 'nameBn' => 'স্বাস্থ্য বন্ধু বাংলাদেশ', 'colourTokens' => BrandTokens::DESIGN, 'logoFileId' => null];
+
+    $warnings = $this->postJson('/admin/brand/preview', $body)->assertOk()->json('warnings');
+
+    expect($warnings)->toHaveCount(1)->and($warnings[0])->toContain('booking.moved (2)')
+        ->and($this->postJson('/admin/brand/preview', ['nameBn' => 'দরদী'] + $body)->assertOk()->json('warnings'))->toBe([]);
 });
 
 it('refuses a preview with an unknown token name, a colour that is not #RRGGBB or a short name', function (array $change, string $field): void {
