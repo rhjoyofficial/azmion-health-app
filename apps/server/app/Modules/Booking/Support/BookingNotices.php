@@ -10,7 +10,6 @@ use App\Core\Notify\Models\Notification;
 use App\Core\Notify\NoticeRules;
 use App\Core\Notify\NotificationLink;
 use App\Core\Notify\Notifier;
-use App\Core\Notify\TemplateNotFound;
 use App\Core\Time\Clock;
 use App\Core\Time\DateFormat;
 use App\Core\Time\DhakaTime;
