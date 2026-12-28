@@ -1018,7 +1018,12 @@ paths:
             security:
                 - bearer: []
             parameters:
-                - { name: invoice, in: path, required: true, schema: { type: string, format: uuid } }
+                - {
+                      name: invoice,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
             responses:
                 '200':
                     description: The file, the same one each time.
