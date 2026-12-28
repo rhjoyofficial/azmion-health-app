@@ -148,7 +148,7 @@ final class BookingSample extends SamplePart
         }
         $fad = $this->withoutBooking((string) DB::table('persons as p')->join('users as u', 'u.id', '=', 'p.user_id')->where('u.email', LoginsSample::email('FAD'))->value('p.id'));
         if ($fad !== null) {
-            $this->booked($cg, $fad, 3, 5);
+            $this->booked($cg, $fad, 3, 5, mayPay: false);
         }
     }
 
@@ -169,11 +169,16 @@ final class BookingSample extends SamplePart
         }
     }
 
-    /** A booked time to come: the danger question and the time, as on the pages. No money: the sample money is MoneySample (plan-WP-13). */
-    private function booked(User $booker, string $personId, int $doctor, int $inDays): Booking
+    /**
+     * A booked time to come: the danger question, the time and the payment, as on the pages.
+     *
+     * @param  bool  $mayPay  false: whoever books may not say yes to the consult yet, so this one stands without money
+     */
+    private function booked(User $booker, string $personId, int $doctor, int $inDays, bool $mayPay = true): Booking
     {
         $booking = $this->held($booker, $personId, $doctor, $inDays);
-        app(ConfirmBooking::class)->handle($booking->id, PaidBy::free(), $booker);
+        $till = app(PracticeTill::class);
+        $mayPay && $till->isOpen() ? $till->pay($booker, $booking) : app(ConfirmBooking::class)->handle($booking->id, PaidBy::free(), $booker);
 
         return $booking->refresh();
     }
@@ -188,13 +193,34 @@ final class BookingSample extends SamplePart
         return app(BookConsult::class)->handle($booker, $personId, new TimeOrder($time->slotId, 'video', $this->fee($time->doctorId, $time->specialityId)->feeTaka, $check));
     }
 
-    /** Its time is held for a day instead of ten minutes; then the job of every minute lets it go like any other. */
-    private function unpaid(User $booker, string $personId, int $doctor, int $inDays): void
+    /**
+     * For MoneySample: a time next week, held for a day and still to be paid. Null when this patient has a booking already. A row like
+     * those of the office: these patients cannot sign in, so they never agreed to the texts a booking asks for, and a reset keeps such a yes.
+     */
+    public function toPay(User $patient, int $n): ?Booking
     {
-        $booking = $this->held($booker, $personId, $doctor, $inDays);
+        $person = $this->withoutBooking(self::personOf($patient));
+        if ($person === null) {
+            return null;
+        }
+        $id = $this->row($patient->id, $person, false, self::OFFICE_DOCTORS[$n % count(self::OFFICE_DOCTORS)], $this->today('08:00')->addDays(7), 'pending_payment');
+
+        return $this->holdForADay(Booking::query()->findOrFail($id));
+    }
+
+    /** Its time is held for a day instead of ten minutes; then the job of every minute lets it go like any other. */
+    private function unpaid(User $booker, string $personId, int $doctor, int $inDays): Booking
+    {
+        return $this->holdForADay($this->held($booker, $personId, $doctor, $inDays));
+    }
+
+    private function holdForADay(Booking $booking): Booking
+    {
         $until = $this->clock->now()->addHours(self::UNPAID_HOURS);
         DB::table('bookings')->where('id', $booking->id)->update(['pay_by' => $until]);
         DB::table('slots')->where('id', $booking->slot_id)->where('status', 'held')->update(['hold_expires_at' => $until]);
+
+        return $booking->refresh();
     }
 
     /** Leave over the whole day, written by the office, and the news to the patient, who has not answered yet. */
@@ -246,7 +272,7 @@ final class BookingSample extends SamplePart
     /**
      * A booking as a row, for a time no Action would sell. Booked two days before its start, or two days ago.
      *
-     * @param  'confirmed'|'completed'|'cancelled'|'expired'  $status
+     * @param  'pending_payment'|'confirmed'|'completed'|'cancelled'|'expired'  $status
      */
     private function row(string $bookerId, string $personId, bool $actingFor, int $doctor, CarbonImmutable $start, string $status): string
     {
@@ -273,6 +299,7 @@ final class BookingSample extends SamplePart
         app(OpenConsult::class)->handle($booking->id, $personId, $doctorId, $specialityId, 'scheduled', 'video', 'first');
 
         $this->steps($booking, $bookerId, $bookedAt, match ($status) {
+            'pending_payment' => [],
             'expired' => [['expired', 'hold_ran_out', $payBy]],
             'cancelled' => [['confirmed', 'practice', $bookedAt->addMinutes(3)], ['cancelled', 'patient_cancel', $bookedAt->addHours(5)]],
             'completed' => [['confirmed', 'practice', $bookedAt->addMinutes(3)], ['completed', 'closed', $start->addMinutes(15)]],
