@@ -39,10 +39,20 @@ import {
 /** The server tries three times by itself (plan-WP-23 decision 7). */
 const MAX_TRIES = 3;
 
+/** For a video whose words this reader does not get: there is no form to type in. */
+const NO_TEXT: VideoText = {
+    title: '',
+    description: null,
+    topicId: '',
+    language: 'bn',
+    hasSpeech: false,
+};
+
 export default function ShowVideo(page: LibraryVideoPageProps) {
     const { t } = useI18n();
     const { actions, film, preview, text, version } = page;
     const isGone = film.state === 'gone';
+    const form = useVideoText(version, text ?? NO_TEXT);
 
     return (
         <AdminPage
@@ -58,14 +68,19 @@ export default function ShowVideo(page: LibraryVideoPageProps) {
                 )
             }
         >
-            <WriteLine>
+            <WriteLine hasTyping={form.touched && actions.save !== null}>
                 <StaleVideo />
                 <Standing page={page} />
                 <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
                     <div className="flex min-w-0 flex-col gap-6">
                         <Film page={page} />
                         {text === null ? null : (
-                            <Text page={page} text={text} />
+                            <VideoTextCard
+                                form={form}
+                                stored={text}
+                                topics={page.topics}
+                                saveUrl={actions.save}
+                            />
                         )}
                         <VideoFilesCard
                             coverUrl={actions.cover}
@@ -108,23 +123,6 @@ export default function ShowVideo(page: LibraryVideoPageProps) {
                 </div>
             </WriteLine>
         </AdminPage>
-    );
-}
-
-function Text({
-    page,
-    text,
-}: {
-    page: LibraryVideoPageProps;
-    text: VideoText;
-}) {
-    return (
-        <VideoTextCard
-            form={useVideoText(page.version, text)}
-            stored={text}
-            topics={page.topics}
-            saveUrl={page.actions.save}
-        />
     );
 }
 
