@@ -17,6 +17,7 @@ import {
     asked,
     heldPayment,
     home,
+    nights,
     onePayment,
     payments,
     refunds,
@@ -41,6 +42,23 @@ const booking = (
 
 const pages: Record<string, { url: string; node: ReactElement }> = {
     home: { url: '/admin/money', node: <MoneyHome {...home} /> },
+    ...Object.fromEntries(
+        (['some left', 'limit reached', 'bank shut'] as const).map((state) => [
+            `home-${state.replace(' ', '-')}`,
+            {
+                url: '/admin/money',
+                node: (
+                    <MoneyHome
+                        {...home}
+                        night={nights[state]}
+                        differenceCount={7}
+                        differencesSince="2027-01-03T20:10:00Z"
+                        redDifferenceCount={2}
+                    />
+                ),
+            },
+        ]),
+    ),
     payments: {
         url: '/admin/money/payments',
         node: <FinancePayments {...payments} />,
@@ -153,6 +171,10 @@ it.each(
         await expect.element(page.getByRole('alertdialog')).toBeInTheDocument();
         expectFits(360);
         await expectNoAxeViolationsAll();
-        await shoot(`W13-money-${what}-360-${locale}-${theme}.png`, 360, 'wp-09');
+        await shoot(
+            `W13-money-${what}-360-${locale}-${theme}.png`,
+            360,
+            'wp-09',
+        );
     },
 );

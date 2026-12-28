@@ -214,5 +214,22 @@
     "money_office.ask.body": "Finance reads it and answers the patient. No money moves yet.",
     "money_office.ask.label": "Why the patient wants money back",
     "money_office.ask.hint": "No illness, no medicine: write only what is about the money.",
-    "money_office.ask.send": "Send to finance"
+    "money_office.ask.send": "Send to finance",
+    "money_office.ask.sent": "Written down and sent. Finance will answer the patient.",
+    "money_office.home.oldest": "The oldest since {date}",
+    "money_office.night.title": "Compared with the bank",
+    "money_office.night.never": "Our payments have not been compared with the bank yet. That happens by itself every night.",
+    "money_office.night.done": "Nothing to do here. In the night of {night} our payments were compared with the bank.",
+    "money_office.night.running": "Nothing to do here. The comparison with the bank is still going on.",
+    "money_office.night.took_short": "It took less than a minute.",
+    "money_office.night.took": "Minutes needed: {minutes}",
+    "money_office.night.left": "You need not do anything. The bank gave no answer about some payments; they are asked about again the next night. Number: {count}",
+    "money_office.night.limit": "There were more payments than one night may ask about; the rest comes the next night. If you read this for several days, the limit in the settings has to be raised. Left: {count}",
+    "money_office.night.red": "Do not rely on the number of differences today: the comparison with the bank did not get done. Please tell the technical team.",
+    "money_office.night.red_left": "Not compared: {count}",
+    "money_office.night.shut.no_store": "Nobody can pay online now, and the bank cannot be asked: our SSLCommerz account is not set up on this server. Please tell the technical team.",
+    "money_office.night.shut.sample_mode_on_the_website": "Nobody can pay online now, and the bank cannot be asked: sample mode is on on the real website. It has to be turned off in the settings.",
+    "money_office.night.shut.sample_mode_off_outside_the_website": "Payments cannot be tried here: this is a test copy, and sample mode is off. Turn it on in the settings.",
+    "money_office.night.shut.sample_mode_unknown": "Nobody can pay online now, and the bank cannot be asked: the server cannot read whether sample mode is on. Please tell the technical team.",
+    "money_office.home.red_differences": "Some differences between us and the bank have been open for too long. Please tell the technical team. Number: {count}"
 }

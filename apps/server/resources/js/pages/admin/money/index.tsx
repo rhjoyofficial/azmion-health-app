@@ -4,8 +4,10 @@
 import { Link } from '@inertiajs/react';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
+import { Alert } from '@/kit/feedback/alert';
 import { AdminPage } from '@/kit/layouts/admin-page';
 import type { MoneyHomePage } from '@/types/payment-pages';
+import { Night } from './night';
 import { DecideNews, MoneyTabs, Waiting, useDecide } from './parts';
 
 export default function MoneyHome({
@@ -15,6 +17,9 @@ export default function MoneyHome({
     stuckCount,
     requestCount,
     differenceCount,
+    differencesSince,
+    redDifferenceCount = 0,
+    night,
     waiting,
     urls,
 }: MoneyHomePage) {
@@ -61,6 +66,12 @@ export default function MoneyHome({
                         <p className="text-h1 text-text-primary tabular-nums">
                             {format.number(count)}
                         </p>
+                        {key === 'differences' && count > 0 ? (
+                            <Differences
+                                since={differencesSince}
+                                redCount={redDifferenceCount}
+                            />
+                        ) : null}
                         {url === null || count === 0 ? null : (
                             <Link
                                 href={url}
@@ -73,7 +84,39 @@ export default function MoneyHome({
                     </li>
                 ))}
             </ul>
+            {night === undefined ? null : <Night night={night} />}
             <Waiting list={waiting} decide={decide} />
         </AdminPage>
+    );
+}
+
+function Differences({
+    since,
+    redCount,
+}: {
+    since: string | null;
+    redCount: number;
+}) {
+    const { t } = useI18n();
+    const format = useFormat();
+
+    return (
+        <>
+            {since === null ? null : (
+                <p className="text-body text-text-secondary">
+                    {t('money_office.home.oldest', {
+                        date: format.date(since),
+                    })}
+                </p>
+            )}
+            {redCount === 0 ? null : (
+                <Alert
+                    tone="danger"
+                    title={t('money_office.home.red_differences', {
+                        count: format.number(redCount),
+                    })}
+                />
+            )}
+        </>
     );
 }

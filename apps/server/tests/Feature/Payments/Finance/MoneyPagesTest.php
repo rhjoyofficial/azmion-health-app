@@ -12,6 +12,7 @@ use App\Modules\Payments\Gateway\PracticeButton;
 use App\Modules\Payments\Gateway\PracticeRefund;
 use App\Modules\Payments\Http\Support\WaitingRows;
 use App\Modules\Payments\Models\Checkout;
+use App\Modules\Payments\Models\Invoice;
 use App\Modules\Payments\Models\MoneyApproval;
 use App\Modules\Payments\Models\MoneyDifference;
 use App\Modules\Payments\Models\Payment;
@@ -81,7 +82,7 @@ beforeEach(function (): void {
 
 describe('the first page', function (): void {
     it('is empty and says so', function (): void {
-        expect(($this->home)())->toMatchArray(['owedTaka' => 0, 'heldCount' => 0, 'waitingCount' => 0, 'stuckCount' => 0, 'requestCount' => 0, 'differenceCount' => 0,
+        expect(($this->home)())->toMatchArray(['owedTaka' => 0, 'heldCount' => 0, 'waitingCount' => 0, 'stuckCount' => 0, 'requestCount' => 0, 'differenceCount' => 0, 'differencesSince' => null,
             'waiting' => ['rows' => [], 'hasMore' => false]]);
     });
 
@@ -93,9 +94,13 @@ describe('the first page', function (): void {
         Back::play(PracticeRefund::Refused, Payment::query()->findOrFail($refund->payment_id));
         $this->clock->advance('10 minutes');
         Back::send($refund->id);
-        MoneyDifference::factory()->create();
+        MoneyDifference::factory()->create(['found_at' => $this->clock->now()->subDays(2)]);
+        $oldest = MoneyDifference::factory()->create(['found_at' => $this->clock->now()->subDays(9)])->found_at;
+        // Solved, and one that is counted among the refunds: neither gives the number its age.
+        MoneyDifference::factory()->create(['found_at' => $this->clock->now()->subDays(30), 'status' => 'gone']);
+        MoneyDifference::factory()->create(['found_at' => $this->clock->now()->subDays(20), 'kind' => 'refund_unknown', 'refund_id' => $refund->id]);
         Back::signIn($this->ann);
-        expect(($this->home)())->toMatchArray(['owedTaka' => 1000, 'heldCount' => 1, 'waitingCount' => 0, 'stuckCount' => 1, 'requestCount' => 1, 'differenceCount' => 1]);
+        expect(($this->home)())->toMatchArray(['owedTaka' => 1000, 'heldCount' => 1, 'waitingCount' => 0, 'stuckCount' => 1, 'requestCount' => 1, 'differenceCount' => 2, 'differencesSince' => $oldest->toIso8601ZuluString()]);
     });
 
     it('shows no request whose sum it cannot find as one of 0 taka: it fails', function (): void {
@@ -139,6 +144,12 @@ describe('the first page', function (): void {
         $this->clock->advance('8 days');
         Back::signIn($this->ben);
         expect(array_column(($this->home)()['waiting']['rows'], 'asks'))->toBe(['refund'])->and(($this->home)()['waitingCount'])->toBe(1);
+    });
+
+    it('counts a paper that does not add up, which names neither a payment nor a refund', function (): void {
+        MoneyDifference::factory()->create(['kind' => 'paper', 'payment_id' => null, 'invoice_id' => Invoice::factory()->create()->id, 'expected_paisa' => null, 'found_paisa' => null]);
+        Back::signIn($this->ann);
+        expect(($this->home)())->toMatchArray(['differenceCount' => 1, 'stuckCount' => 0])->and(($this->refunds)()['refunds']['data'])->toBe([]);
     });
 
     it('shows a change of a setting only to whoever may change settings', function (): void {

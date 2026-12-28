@@ -163,7 +163,7 @@ it('says the same in all four places', function (Closure $story, string $state, 
         $this->clock->set('2027-01-16 17:00:00');
         ($this->officeCancel)($booking);
         ($this->settle)($booking);
-        app(SettleBookingDebts::class)->decide($booking->id, $this->ben, false);
+        app(SettleBookingDebts::class)->decide($booking->id, $this->ben, false, Pay::waitingRow($booking->id));
 
         return $booking;
     }, 'on_its_way', 2500, 0, 0],
@@ -183,7 +183,7 @@ it('says the same in all four places', function (Closure $story, string $state, 
         $this->clock->set('2027-01-16 17:00:00');
         ($this->officeCancel)($booking);
         ($this->settle)($booking);
-        app(SettleBookingDebts::class)->decide($booking->id, $this->ben, true);
+        app(SettleBookingDebts::class)->decide($booking->id, $this->ben, true, Pay::waitingRow($booking->id));
 
         return $booking;
     }, 'on_its_way', 5000, 0, 0],

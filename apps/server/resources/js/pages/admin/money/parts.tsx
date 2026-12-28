@@ -429,19 +429,23 @@ function WaitingCard({
     return (
         <article className={cardClass}>
             <WhatWaits row={row} />
-            <p className="text-body text-text-secondary">
-                {row.askedBy === null
-                    ? t('money_office.waiting.asked_nobody', { at })
-                    : t('money_office.waiting.asked', {
-                          at,
-                          name: row.askedBy,
-                      })}{' '}
-                {row.endsAt === null
-                    ? t('money_office.waiting.never_ends')
-                    : t('money_office.waiting.ends', {
-                          at: format.dateTime(row.endsAt),
-                      })}
-            </p>
+            <div className="text-body text-text-secondary">
+                <p>
+                    {row.askedBy === null
+                        ? t('money_office.waiting.asked_nobody', { at })
+                        : t('money_office.waiting.asked', {
+                              at,
+                              name: row.askedBy,
+                          })}
+                </p>
+                <p>
+                    {row.endsAt === null
+                        ? t('money_office.waiting.never_ends')
+                        : t('money_office.waiting.ends', {
+                              at: format.dateTime(row.endsAt),
+                          })}
+                </p>
+            </div>
             {row.whyNot === null ? null : (
                 <p className="text-body text-text-primary">
                     {t(`money_office.why_not.${row.whyNot}`)}
