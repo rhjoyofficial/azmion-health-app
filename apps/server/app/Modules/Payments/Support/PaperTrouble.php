@@ -16,9 +16,9 @@ final class PaperTrouble
     /** @param  string  $id  the basket, the refund or the paper */
     public static function report(string $id, Throwable $e): void
     {
-        // A maker that is away is not the fault of the paper: when the paper itself is wrong later, that is news.
-        $what = $e instanceof PdfNotMade && $e->isAway ? 'away' : 'wrong';
-        if (rescue(static fn (): bool => Cache::add("payments.paper_trouble.{$what}.{$id}", true, self::A_DAY), true)) {
+        // A maker that is away is one trouble of one machine, whichever papers it was asked for. When a paper itself is wrong, that is news.
+        $what = $e instanceof PdfNotMade && $e->isAway ? 'away' : "wrong.{$id}";
+        if (rescue(static fn (): bool => Cache::add("payments.paper_trouble.{$what}", true, self::A_DAY), true)) {
             report($e);
         }
     }
