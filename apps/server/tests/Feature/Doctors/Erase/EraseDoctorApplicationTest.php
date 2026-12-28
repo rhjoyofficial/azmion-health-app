@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\Database\Casts\Bytea;
 use App\Core\Files\Models\StoredFile;
 use App\Core\Notify\Models\MessageLog;
+use App\Core\Notify\Models\ScheduledNotification;
 use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Doctors\Actions\Review\EraseDoctorApplication;
 use App\Modules\Doctors\Enums\ErasureOutcome;
@@ -79,6 +80,21 @@ it('leaves no text, no login and no open message of the applicant in the message
         ->and(MessageLog::query()->whereNotNull('body_enc')->count())->toBe(0)
         ->and(MessageLog::query()->whereNotNull('to_enc')->count())->toBe(0)
         ->and($kept->refresh()->status)->toBe('skipped');
+});
+
+it('takes the planned reminders of the applicant along, each with its line in the log, and nobody else\'s', function (): void {
+    ['doctor' => $doctor] = Erasing::everywhere();
+    $first = ScheduledNotification::factory()->create(['user_id' => $doctor->user_id]);
+    $again = ScheduledNotification::factory()->snoozeOf($first)->create();
+    $other = ScheduledNotification::factory()->create();
+    $run = Erasing::run('retention', 'retention.doctor_applications.rejected_days', '180');
+
+    Erasing::erase($doctor, $run);
+
+    $lines = collect(Erasing::log($run))->where('data_type', 'scheduled_notifications');
+    expect(ScheduledNotification::query()->pluck('id')->all())->toBe([$other->id])
+        ->and($lines->pluck('record_id')->all())->toEqualCanonicalizing([$first->id, $again->id])
+        ->and($lines->pluck('method')->unique()->values()->all())->toBe(['deleted']);
 });
 
 it('keeps the evidence, which holds ids and no name', function (): void {
