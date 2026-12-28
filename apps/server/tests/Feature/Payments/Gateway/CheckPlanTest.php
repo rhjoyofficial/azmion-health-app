@@ -212,7 +212,7 @@ it('ends in time when there is more than one run can hand out', function (): voi
     ($this->many)(1000, '3 days', '1 minute');
     $begin = $this->clock->now();
     Queue::fake();
-    Sleep::whenFakingSleep(function () use ($begin): void {
+    Sleep::whenFakingSleep(function (): void {
         // Each look takes five seconds here: a slow database.
         $this->clock->advance('5 seconds');
         Queue::fake();
