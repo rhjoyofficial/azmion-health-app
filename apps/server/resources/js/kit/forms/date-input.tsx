@@ -10,6 +10,7 @@ import { useI18n } from '@/kit/i18n/i18n';
 import { cn } from '@/lib/utils';
 import { Calendar } from './calendar';
 import { fieldBox } from './field-styles';
+import { useSwitchedOff } from './switched-off';
 import { isoToDisplay, parseDate } from './parse';
 import type { DateReason } from './parse';
 import { useParsedField } from './parsed-field';
@@ -77,6 +78,14 @@ export function DateInput({
         },
         onValueChange,
     });
+    const off = useSwitchedOff<HTMLInputElement>({
+        ...props,
+        disabled,
+        onBlur: (event) => {
+            field.tidy();
+            onBlur?.(event);
+        },
+    });
 
     return (
         <Popover.Root open={open} onOpenChange={setOpen}>
@@ -88,15 +97,11 @@ export function DateInput({
                         autoComplete="off"
                         placeholder={t('forms.date.placeholder')}
                         required={required}
-                        disabled={disabled}
                         value={field.text}
                         onChange={(event) => field.change(event.target.value)}
-                        onBlur={(event) => {
-                            field.tidy();
-                            onBlur?.(event);
-                        }}
                         className={cn(fieldBox, 'min-h-touch pr-12', className)}
                         {...props}
+                        {...off}
                     />
                     <Popover.Trigger asChild>
                         <button

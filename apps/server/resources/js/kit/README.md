@@ -62,7 +62,7 @@ Shared base of WP-08 and WP-09 (plan-WP-09 decision 53, plan-WP-08 decision 8). 
 
 ## Where the focus is
 
-- **A busy button** (`loading`) is `aria-disabled`, not `disabled`: it keeps the focus, and every press on it is held back. A test asks for `aria-disabled`. A field with `disabled={busy}` still loses the focus.
+- **A busy button** (`loading`) is `aria-disabled`, not `disabled`: it keeps the focus, and every press on it is held back. A test asks for `aria-disabled`. A text field with `disabled={busy}` keeps the focus too while somebody stands in it (`forms/switched-off.ts`): it is `aria-disabled` and only to read until the focus goes on, and Enter in it sends nothing. A choice, a switch or a list with `disabled={busy}` still loses it.
 - **A page that a link opens** has the focus on its heading (`lib/heading-focus.ts`, called by `SkipLink` in every frame), unless it put it somewhere itself.
 - **A page that answers a write** opens at its top when it is another page (`lib/next-page.ts`). `useAdminRun`, `useAccountRun`, `usePlainRun` and `useStepUp` do it by themselves; around a bare `router.post` write `useNextPage()`, never `preserveScroll: true`.
 - **A question of the tone `danger`** has "cancel" first, on a phone too. Nothing to choose.

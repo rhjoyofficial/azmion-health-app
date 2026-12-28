@@ -6,6 +6,7 @@ import { formatNumber } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import { cn } from '@/lib/utils';
 import { fieldBox } from './field-styles';
+import { useSwitchedOff } from './switched-off';
 
 export function Textarea({
     className,
@@ -18,6 +19,7 @@ export function Textarea({
     ...props
 }: ComponentProps<'textarea'>) {
     const { t, digits, grouping } = useI18n();
+    const off = useSwitchedOff(props);
     const counterId = `${useId()}-counter`;
     const [ownLength, setOwnLength] = useState(
         String(defaultValue ?? '').length,
@@ -44,6 +46,7 @@ export function Textarea({
                 }
                 className={cn(fieldBox, 'min-h-24 py-2.5', className)}
                 {...props}
+                {...off}
             />
             {maxLength ? (
                 <span
