@@ -4156,6 +4156,10 @@
                 "nullable": true,
                 "type": "text"
             },
+            "hold_note": {
+                "nullable": true,
+                "type": "text"
+            },
             "journal_entry_id": {
                 "nullable": true,
                 "type": "uuid"
