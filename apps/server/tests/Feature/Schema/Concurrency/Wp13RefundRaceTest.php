@@ -228,57 +228,60 @@ it('holds no row while the bank is asked', function (string $what): void {
     }
     $basketId = $this->pair->on(fn (): string => Checkout::query()->sole()->id);
     $free = null;
-    app()->bind(PracticeGateway::class, fn () => new class($refund->id, $basketId, $free) implements PaymentGateway
-    {
-        public function __construct(private readonly string $refundId, private readonly string $basketId, private mixed &$free) {}
-
-        public function name(): string
+    // Not an arrow function: that one would hand over a copy of $free.
+    app()->bind(PracticeGateway::class, function () use ($refund, $basketId, &$free): PaymentGateway {
+        return new class($refund->id, $basketId, $free) implements PaymentGateway
         {
-            return 'practice';
-        }
+            public function __construct(private readonly string $refundId, private readonly string $basketId, private mixed &$free) {}
 
-        public function minimumTaka(): int
-        {
-            return 10;
-        }
+            public function name(): string
+            {
+                return 'practice';
+            }
 
-        public function clearingAccount(): string
-        {
-            return GatewayBinding::CLEARING;
-        }
+            public function minimumTaka(): int
+            {
+                return 10;
+            }
 
-        public function open(PaymentOrder $order): BankPage
-        {
-            throw new LogicException('not asked for');
-        }
+            public function clearingAccount(): string
+            {
+                return GatewayBinding::CLEARING;
+            }
 
-        public function ask(string $tranId, ?string $valId = null): array
-        {
-            return [];
-        }
+            public function open(PaymentOrder $order): BankPage
+            {
+                throw new LogicException('not asked for');
+            }
 
-        public function refund(RefundOrder $order): BankRefund
-        {
-            $this->free = $this->isFree();
+            public function ask(string $tranId, ?string $valId = null): array
+            {
+                return [];
+            }
 
-            return new BankRefund('processing', 'REF-1');
-        }
+            public function refund(RefundOrder $order): BankRefund
+            {
+                $this->free = $this->isFree();
 
-        public function refundState(RefundOrder $order): BankRefund
-        {
-            $this->free = $this->isFree();
+                return new BankRefund('processing', 'REF-1');
+            }
 
-            return new BankRefund('processing', 'REF-1');
-        }
+            public function refundState(RefundOrder $order): BankRefund
+            {
+                $this->free = $this->isFree();
 
-        /** Another connection takes both rows at once, and sees what was written before the call. */
-        private function isFree(): bool
-        {
-            $other = DB::connection('race_pair_watch');
+                return new BankRefund('processing', 'REF-1');
+            }
 
-            return $other->transaction(fn (): bool => $other->select('SELECT id FROM checkouts WHERE id = ? FOR UPDATE NOWAIT', [$this->basketId]) !== []
-                && ($other->select('SELECT status FROM refunds WHERE id = ? FOR UPDATE NOWAIT', [$this->refundId])[0]->status ?? null) === 'initiated');
-        }
+            /** Another connection takes both rows at once, and sees what was written before the call. */
+            private function isFree(): bool
+            {
+                $other = DB::connection('race_pair_watch');
+
+                return $other->transaction(fn (): bool => $other->select('SELECT id FROM checkouts WHERE id = ? FOR UPDATE NOWAIT', [$this->basketId]) !== []
+                    && ($other->select('SELECT status FROM refunds WHERE id = ? FOR UPDATE NOWAIT', [$this->refundId])[0]->status ?? null) === 'initiated');
+            }
+        };
     });
     $this->pair->on(fn () => $what === 'ask' ? app(AskBankAboutRefund::class)->handle($refund->id) : app(SendRefund::class)->handle($refund->id));
     expect($free)->toBeTrue();
