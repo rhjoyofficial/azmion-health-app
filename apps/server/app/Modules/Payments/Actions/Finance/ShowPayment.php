@@ -21,6 +21,7 @@ use App\Modules\Payments\Models\Refund;
 use App\Modules\Payments\Models\RefundRequest;
 use App\Modules\Payments\Support\HandRefundDesk;
 use App\Modules\Payments\Support\MoneyRights;
+use App\Modules\Payments\Support\PaperLinks;
 use App\Modules\Payments\Support\PaymentProblem;
 use App\Modules\Payments\Support\TwoPeople;
 use Illuminate\Support\Facades\DB;
@@ -37,6 +38,7 @@ final readonly class ShowPayment
         private TwoPeople $people,
         private SettingsService $settings,
         private PatientDisplayNames $names,
+        private PaperLinks $papers,
     ) {}
 
     /**
@@ -59,23 +61,13 @@ final readonly class ShowPayment
             'lines' => array_values(CheckoutLine::query()->where('checkout_id', $basket->id)->orderBy('id')->get()
                 ->map(static fn (CheckoutLine $line): array => ['kind' => $line->kind, 'taka' => $line->amount_taka])->all()),
             'refunds' => $this->rows->refunds($viewer, Refund::query()->where('checkout_id', $basket->id)->orderBy('id')->get()),
-            'papers' => self::papers($basket->id),
+            'papers' => $this->papers->forFinance($basket->id),
             'waiting' => $this->waiting->ofPayment($viewer, $payment),
             'request' => $this->rows->openRequest($viewer, $request),
             'held' => $payment->status === PaymentStatus::OnHold->value ? $this->held($viewer, $payment, $isOwn) : null,
             'handRefund' => $mayGive && ! $isOwn ? $this->handRefund($basket) : null,
             'listUrl' => MoneyAddress::PAYMENTS,
         ];
-    }
-
-    /**
-     * The receipts of this basket. The one place that will ask group D for them (PaperLinks::forFinance): until their part is here, none.
-     *
-     * @return list<array{kind: string, number: string, url: string}> of PaperLink
-     */
-    private static function papers(string $checkoutId): array
-    {
-        return [];
     }
 
     /** @return array<string, mixed> HeldPayment */
