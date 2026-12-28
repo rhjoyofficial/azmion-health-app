@@ -2,7 +2,7 @@
 // with its refusals, the dialog that asks why, the cards of what waits for a second person, and the
 // card of one refund. Every state is words with a badge, never a colour alone.
 import { Link, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
 import { useFocusOnNews } from '@/kit/booking/news-focus';
@@ -142,12 +142,16 @@ export type Decide = {
     /** Before a dialog opens: what the last one said is over. */
     reset: () => void;
     dialog: ReactNode;
+    /** A dialog of a decision is open: it says what went wrong, and the page does not. */
+    isAsking: boolean;
+    setAsking: (isAsking: boolean) => void;
 };
 
 export function useDecide(): Decide {
     const { run, dialog } = useAdminRun();
     const [busy, setBusy] = useState(false);
     const [failure, setFailure] = useState<Failure | null>(null);
+    const [isAsking, setAsking] = useState(false);
     /** The refusals of before: the same words stay in the page until the next answer. */
     const [seen, setSeen] = useState<unknown>(null);
     const errors = usePage().props.errors ?? {};
@@ -182,6 +186,8 @@ export function useDecide(): Decide {
             setSeen(errors);
         },
         dialog,
+        isAsking,
+        setAsking,
     };
 }
 
@@ -201,6 +207,14 @@ export function DecideAlert({ decide }: { decide: Decide }) {
     );
 }
 
+/**
+ * The same words on the page, when the dialog is gone: what was decided about has another sum now, or
+ * somebody was quicker. Nothing is pressed again by itself.
+ */
+export function DecideNews({ decide }: { decide: Decide }) {
+    return decide.isAsking ? null : <DecideAlert decide={decide} />;
+}
+
 /** A decision with the sentence that says why. `note: false`: only yes or no. */
 export function DecisionDialog({
     decide,
@@ -216,6 +230,18 @@ export function DecisionDialog({
     noteHint?: string;
 }) {
     const { t } = useI18n();
+    const { setAsking } = decide;
+    const { open } = props;
+
+    useEffect(() => {
+        if (open !== true) {
+            return;
+        }
+
+        setAsking(true);
+
+        return () => setAsking(false);
+    }, [open, setAsking]);
 
     return (
         <ConfirmDialog
@@ -282,10 +308,16 @@ export function WaitingCards({
     decide: Decide;
 }) {
     const { t } = useI18n();
-    const [open, setOpen] = useState<{
+    const [pressed, setOpen] = useState<{
         row: WaitingRow;
         agrees: boolean;
     } | null>(null);
+    // A row that is gone, or that has another sum by now, is not answered: the new sum needs a press of its own.
+    const isThere = rows.some(
+        ({ id, amountTaka }) =>
+            id === pressed?.row.id && amountTaka === pressed.row.amountTaka,
+    );
+    const open = isThere ? pressed : null;
     const url = open?.agrees ? open.row.approveUrl : open?.row.refuseUrl;
 
     return (

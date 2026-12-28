@@ -19,7 +19,14 @@ import type {
     RefundRequestRow,
     RefundStatus,
 } from '@/types/payment-pages';
-import { MoneyTabs, REFUNDS, RefundCards, Waiting, useDecide } from './parts';
+import {
+    DecideNews,
+    MoneyTabs,
+    REFUNDS,
+    RefundCards,
+    Waiting,
+    useDecide,
+} from './parts';
 import { OpenRequest } from './request';
 
 const ALLOWED = { filters: ['status'], sorts: [] };
@@ -70,6 +77,7 @@ export default function FinanceRefunds({
             activeKey="money"
             dialog={decide.dialog}
         >
+            <DecideNews decide={decide} />
             <MoneyTabs current="refunds" />
             {request === null ? null : (
                 <OpenRequest request={request} decide={decide} />

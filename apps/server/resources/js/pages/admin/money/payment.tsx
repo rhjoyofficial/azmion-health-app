@@ -17,6 +17,7 @@ import type {
 } from '@/types/payment-pages';
 import {
     DecisionDialog,
+    DecideNews,
     Fact,
     MoneyTabs,
     PaymentBadge,
@@ -51,6 +52,7 @@ export default function FinancePayment({
             back={{ href: listUrl, label: t('money_office.payment.back') }}
             dialog={decide.dialog}
         >
+            <DecideNews decide={decide} />
             <MoneyTabs current="payments" />
             <AdminCard
                 title={t('money_office.payment.facts')}

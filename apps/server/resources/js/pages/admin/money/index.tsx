@@ -6,7 +6,7 @@ import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminPage } from '@/kit/layouts/admin-page';
 import type { MoneyHomePage } from '@/types/payment-pages';
-import { MoneyTabs, Waiting, useDecide } from './parts';
+import { DecideNews, MoneyTabs, Waiting, useDecide } from './parts';
 
 export default function MoneyHome({
     owedTaka,
@@ -36,6 +36,7 @@ export default function MoneyHome({
             activeKey="money"
             dialog={decide.dialog}
         >
+            <DecideNews decide={decide} />
             <MoneyTabs current="home" />
             <section className="flex flex-col gap-1 rounded-lg border border-border-default bg-surface-card p-6 max-sm:p-4">
                 <h2 className="text-h3 text-text-primary">
