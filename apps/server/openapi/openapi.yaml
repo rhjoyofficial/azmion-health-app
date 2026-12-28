@@ -2213,6 +2213,92 @@ paths:
                 '404': { $ref: '#/components/responses/Problem' }
                 '409': { $ref: '#/components/responses/Problem' }
                 '410': { $ref: '#/components/responses/Problem' }
+    /me/notifications:
+        get:
+            operationId: listMyNotices
+            summary: 'What we told this login, the newest first.'
+            description: >-
+                For patients and doctors. body and link are null when this login may no longer see what the notice is about; the
+                title names nobody. A cursor that can not be read is a 422.
+            tags: [Me]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Limit' }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200':
+                    description: One page of notices.
+                    headers:
+                        X-Unread-Count:
+                            { $ref: '#/components/headers/UnreadCount' }
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data, meta, links]
+                                properties:
+                                    data:
+                                        type: array
+                                        items:
+                                            {
+                                                $ref: '#/components/schemas/Notice',
+                                            }
+                                    meta:
+                                        {
+                                            $ref: '#/components/schemas/CursorMeta',
+                                        }
+                                    links:
+                                        {
+                                            $ref: '#/components/schemas/CursorLinks',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /me/notifications/read:
+        post:
+            operationId: markMyNoticesRead
+            summary: 'Mark some notices as read, or all of them.'
+            description: 'Sending it twice does no harm. An id that is not one of the own notices changes nothing and is not reported.'
+            tags: [Me]
+            security:
+                - bearer: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            oneOf:
+                                - type: object
+                                  additionalProperties: false
+                                  required: [ids]
+                                  properties:
+                                      ids:
+                                          type: array
+                                          minItems: 1
+                                          maxItems: 100
+                                          items: { type: string, format: uuid }
+                                - type: object
+                                  additionalProperties: false
+                                  required: [all]
+                                  properties:
+                                      all: { type: boolean, const: true }
+                                      up_to:
+                                          type: [string, 'null']
+                                          format: date-time
+                                          description: 'In UTC with six digits after the second (2027-01-15T06:00:00.000000Z): a notice that came later stays unread. Without it all are marked.'
+            responses:
+                '204':
+                    description: Marked.
+                    headers:
+                        X-Unread-Count:
+                            { $ref: '#/components/headers/UnreadCount' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
     /me/phone-change-requests/{id}/object:
         post:
             operationId: objectToNumberMove
@@ -4114,6 +4200,9 @@ components:
             description: The version of the row; send it back as If-Match.
             schema:
                 type: string
+        UnreadCount:
+            description: How many notices are not read yet; 100 means a hundred or more.
+            schema: { type: string }
         CalendarVersion:
             description: The version of the calendar; send it back as If-Match when the plan is saved.
             schema: { type: string }
@@ -5794,6 +5883,26 @@ components:
                     type: [string, 'null']
                 last:
                     type: string
+        Notice:
+            type: object
+            additionalProperties: false
+            required: [id, at, title, body, link, is_read]
+            properties:
+                id: { type: string, format: uuid }
+                at: { type: string, format: date-time }
+                title: { type: [string, 'null'] }
+                body:
+                    type: [string, 'null']
+                    description: Null when this login may no longer see what the notice is about.
+                link:
+                    type: [object, 'null']
+                    additionalProperties: false
+                    required: [type, id]
+                    description: 'The thing the notice is about; the app knows its own screen for a type, and shows no way to a type it does not know.'
+                    properties:
+                        type: { type: string }
+                        id: { type: string }
+                is_read: { type: boolean }
         CursorMeta:
             type: object
             additionalProperties: false
