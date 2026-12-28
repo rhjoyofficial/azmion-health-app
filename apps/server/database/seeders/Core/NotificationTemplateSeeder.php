@@ -29,11 +29,11 @@ final class NotificationTemplateSeeder extends Seeder
      * @var array<string, array{bn: string, en: string}>
      */
     private const array TITLES_WITHOUT_A_NAME = [
-        'accounts.own_account_offer' => ['bn' => 'পরিবারের একজন এখন নিজের অ্যাকাউন্ট খুলতে পারবেন', 'en' => 'Someone in your family can have an own account'],
-        'accounts.own_account_move_started' => ['bn' => 'রেকর্ড নিজের অ্যাকাউন্টে সরানো শুরু হয়েছে', 'en' => 'The move of a record to an own account has started'],
-        'accounts.own_account_move_refused' => ['bn' => 'রেকর্ড নিজের অ্যাকাউন্টে সরানো যায়নি', 'en' => 'A record was not moved to the own account'],
-        'accounts.own_account_move_stopped' => ['bn' => 'রেকর্ড নিজের অ্যাকাউন্টে সরানো থামানো হয়েছে', 'en' => 'The move of a record to an own account was stopped'],
-        'accounts.own_account_move_done' => ['bn' => 'রেকর্ড এখন নিজের অ্যাকাউন্টে আছে', 'en' => 'A record is in the own account now'],
+        'accounts.own_account_offer' => ['bn' => 'পরিবারের একজন এখন নিজের অ্যাকাউন্ট খুলতে পারবেন', 'en' => 'Someone in your family can now open their own account'],
+        'accounts.own_account_move_started' => ['bn' => 'রেকর্ড নিজের অ্যাকাউন্টে সরানো শুরু হয়েছে', 'en' => 'A record is being moved to its owner\'s account'],
+        'accounts.own_account_move_refused' => ['bn' => 'রেকর্ড নিজের অ্যাকাউন্টে সরানো যায়নি', 'en' => 'A record was not moved to its owner\'s account'],
+        'accounts.own_account_move_stopped' => ['bn' => 'রেকর্ড নিজের অ্যাকাউন্টে সরানো থামানো হয়েছে', 'en' => 'Moving a record to its owner\'s account was stopped'],
+        'accounts.own_account_move_done' => ['bn' => 'রেকর্ড এখন নিজের অ্যাকাউন্টে আছে', 'en' => 'A record is now in its owner\'s account'],
     ];
 
     /** @var array<string, array{0: string, 1: string, 2: string, 3: string}> key => [bn title, bn body, en title, en body] */
@@ -556,7 +556,7 @@ final class NotificationTemplateSeeder extends Seeder
                 // A plain insert: when it is refused, the change above is undone with it and the old text stays published.
                 DB::table('notification_templates')->insert([
                     ...$text, 'version' => (int) DB::table('notification_templates')->where($text)->max('version') + 1, 'status' => 'published',
-                    'title' => self::TITLES_WITHOUT_A_NAME[$row->key][$row->locale] ?? ($row->title === null ? null : str_replace(self::OUR_NAME, '{{brand}}', $row->title)),
+                    'title' => ($row->channel === 'in_app' ? self::TITLES_WITHOUT_A_NAME[$row->key][$row->locale] ?? null : null) ?? ($row->title === null ? null : str_replace(self::OUR_NAME, '{{brand}}', $row->title)),
                     'body' => str_replace(self::OUR_NAME, '{{brand}}', $row->body),
                     'edited_by' => NotificationTemplate::SEEDED_BY, 'created_at' => DB::raw('now()'), 'updated_at' => DB::raw('now()'),
                 ]);

@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Alias `consent-current` (plan-WP-07 decision 33, FR-ACC-08): while `users.consent_check_due` is set (a new required
  * version was published) and the person has not accepted it, every page sends the browser to `/app/consent/renew`;
- * the API answers 403 `consent_required`. It holds patient accounts only; any other account passes.
+ * the API and the live line answer 403 `consent_required`. It holds patient accounts only; any other account passes.
  *
  * Deny by default (B-N3): every signed-in route a patient can reach carries this alias, listed after the sign-in
  * checks and before the permission check. The only routes without it are the ones named, each with its reason, in
@@ -39,7 +39,8 @@ final class EnsureConsentCurrent
 
             return $next($request);
         }
-        if ($request->is('api/*')) {
+        // The live line is asked for by a script of a page: it needs an answer, not another page.
+        if ($request->is('api/*', 'broadcasting/*')) {
             return ProblemDetails::response($request, 403, 'consent_required', (string) __('auth_errors.consent_required'));
         }
 

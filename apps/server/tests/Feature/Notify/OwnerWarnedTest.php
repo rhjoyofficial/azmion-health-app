@@ -2,16 +2,19 @@
 
 declare(strict_types=1);
 
+use App\Core\Notify\Jobs\SendMessage;
 use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\Sms\NoSmsGateway;
 use App\Core\Notify\Sms\SmsAnswer;
 use App\Core\Notify\Sms\SmsGateway;
+use App\Modules\Accounts\Actions\Moves\ObjectToNumberMove;
 use App\Modules\Accounts\Jobs\NoteOwnerWarnedJob;
 use App\Modules\Accounts\Jobs\OpenSupportNumberMoveJob;
 use App\Modules\Accounts\Models\PhoneChangeEvidence;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Tests\Support\AccessFixtures;
 use Tests\Support\FakeSmsGateway;
 use Tests\Support\FlowsFixtures;
@@ -101,6 +104,60 @@ it('lets staff send it again once it has ended without arriving', function (): v
     expect(ownerMove()->owner_warned_at?->equalTo($this->clock->now()))->toBeTrue()
         ->and(AccessFixtures::audits('phone_move.warning_asked'))->toHaveCount(1);
 });
+
+/** The secret of the link in a text. */
+function ownerLink(string $body): string
+{
+    return preg_match('~/phone-move/object/([A-Za-z0-9_-]{43})~', $body, $found) === 1 ? $found[1] : throw new LogicException('no link in the text');
+}
+
+// No limit stands here: the warning goes in any case (NoticeRules::goesInAnyCase), so no limit can end it.
+it('writes a second warning when the job runs again after the first ended without being handed over', function (Closure $first, string $ended): void {
+    $first();
+    $this->sms->says(SmsAnswer::accepted('T-9'));
+    ownerRun();
+
+    expect(MessageLog::query()->where('template_key', 'accounts.phone_move_requested')->orderBy('id')->get()->map(fn (MessageLog $row): string => trim("{$row->status} {$row->reason}"))->all())->toBe([$ended, 'sent'])
+        ->and(ownerMove()->owner_warned_at?->equalTo($this->clock->now()))->toBeTrue()
+        ->and(ownerLink(collect($this->sms->handed)->last()->body))->not->toBeEmpty();
+})->with([
+    'refused' => [function (): void {
+        test()->sms->says(SmsAnswer::refused('wrong_number'));
+        ownerRun();
+        ownerWait();
+    }, 'failed wrong_number'],
+    'silence until the end' => [function (): void {
+        test()->sms->says(SmsAnswer::unknown());
+        ownerRun();
+        ownerWait();
+    }, 'unknown'],
+    'too late: no worker for more than a day' => [function (): void {
+        Queue::fakeFor(fn () => ownerRun(), [SendMessage::class]);
+        test()->clock->advance('25 hours');
+        MessageFixtures::minute();
+    }, 'skipped too_late'],
+]);
+
+// Silence can mean that the first text arrived after all, so its link stays good beside the new one.
+it('gives the second warning a link of its own; either one stops the move, and then there is nothing left for the other', function (int $pressed): void {
+    $this->sms->says(SmsAnswer::unknown());
+    ownerRun();
+    ownerWait();
+    $this->sms->says(SmsAnswer::accepted('T-9'));
+    ownerRun();
+    $links = array_values(array_unique(array_map(fn (object $text): string => ownerLink($text->body), $this->sms->handed)));
+    expect($links)->toHaveCount(2);
+    $objections = app(ObjectToNumberMove::class);
+    expect(array_map(fn (string $link): string => $objections->linkState($link), $links))->toBe(['confirm', 'confirm']);
+
+    expect($objections->byLink($links[$pressed]))->toBe('done')
+        ->and(ownerMove()->status)->toBe('rejected')
+        ->and(ownerMove()->objected_at)->not->toBeNull()
+        ->and(array_map(fn (string $link): string => $objections->linkState($link), $links))->toBe(['done', 'done'])
+        // The other link pressed later: the same answer, and nobody is told a second time.
+        ->and($objections->byLink($links[1 - $pressed]))->toBe('done')
+        ->and(AccessFixtures::audits('phone_move.objected'))->toHaveCount(1);
+})->with(['the first link' => [0], 'the second link' => [1]]);
 
 it('does not send it any more when the move has ended, and marks no ended move', function (): void {
     $this->sms->says(SmsAnswer::refused('no_credit'), SmsAnswer::accepted('T-2'));

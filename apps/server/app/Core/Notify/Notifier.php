@@ -8,13 +8,11 @@ use App\Core\Notify\Contracts\PushSender;
 use App\Core\Notify\Events\NotificationCreated;
 use App\Core\Notify\Models\Notification;
 use App\Core\Notify\Models\NotificationTemplate;
-use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Core\Time\DigitStyle;
-use App\Core\Ui\BrandTheme;
 use App\Models\User;
 use Carbon\CarbonImmutable;
-use Illuminate\Http\Request;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use LogicException;
@@ -40,7 +38,7 @@ final class Notifier
 
     public function __construct(
         private readonly Clock $clock,
-        private readonly SettingsService $settings,
+        private readonly NoticeWords $words,
         private readonly TemplateRenderer $renderer,
         private readonly Outbox $outbox,
         private readonly NoticeKeys $keys,
@@ -75,9 +73,11 @@ final class Notifier
         $locale = $this->localeFor($user, $locale);
         $rule = NoticeRules::of($templateKey);
         $smsKey = $rule->words ?? $templateKey;
+        $texts = $this->words->of($templateKey);
+        $smsTexts = $smsKey === $templateKey ? $texts : $this->words->of($smsKey);
         $wantsSms = $withSms && $rule !== null && $this->byNotice->isOn($rule)
-            && ($channels === null ? $this->isPublished($smsKey, NotifyChannel::Sms) : in_array(NotifyChannel::Sms, $channels, true));
-        $others = array_filter($channels ?? $this->publishedChannels($templateKey), fn (NotifyChannel $one): bool => $one !== NotifyChannel::Sms);
+            && ($channels === null ? $smsTexts->contains('channel', NotifyChannel::Sms) : in_array(NotifyChannel::Sms, $channels, true));
+        $others = array_filter($channels ?? $texts->pluck('channel')->all(), fn (NotifyChannel $one): bool => $one !== NotifyChannel::Sms);
         $channels = NotifyChannel::sorted([NotifyChannel::InApp, ...$others, ...($wantsSms ? [NotifyChannel::Sms] : [])]);
         $circle = $channels === [NotifyChannel::InApp] ? null : $this->circleOf($templateKey, $rule, $personId, $about);
         if ($circle === null) {
@@ -87,7 +87,9 @@ final class Notifier
         /** @var array<string, RenderedMessage> $messages */
         $messages = [];
         foreach ($channels as $channel) {
-            $messages[$channel->value] = $this->render($channel === NotifyChannel::Sms ? $smsKey : $templateKey, $channel, $locale, $values, $this->digitsFor($user));
+            $messages[$channel->value] = $channel === NotifyChannel::Sms
+                ? $this->render($smsTexts, $smsKey, $channel, $locale, $values, $this->digitsFor($user))
+                : $this->render($texts, $templateKey, $channel, $locale, $values, $this->digitsFor($user));
         }
 
         return DB::transaction(function () use ($user, $templateKey, $link, $personId, $channels, $messages, $rule, $circle, $once, $validUntil, $notBefore, $about): ?Notification {
@@ -170,13 +172,17 @@ final class Notifier
         ]);
     }
 
-    /** @param  array<string, string|int>  $values */
-    private function render(string $key, NotifyChannel $channel, string $locale, array $values, DigitStyle $digits): RenderedMessage
+    /**
+     * @param  Collection<int, NotificationTemplate>  $texts  the published ones of this key
+     * @param  array<string, string|int>  $values
+     */
+    private function render(Collection $texts, string $key, NotifyChannel $channel, string $locale, array $values, DigitStyle $digits): RenderedMessage
     {
-        $template = NotificationTemplate::query()->publishedFor($key, $channel, $locale)->first()
-            ?? NotificationTemplate::query()->publishedFor($key, $channel, $this->otherLocale($locale))->first()
+        $ofChannel = $texts->where('channel', $channel);
+        $template = $ofChannel->firstWhere('locale', $locale)
+            ?? $ofChannel->firstWhere('locale', $this->otherLocale($locale))
             ?? throw TemplateNotFound::for($key, $channel, $locale);
-        $values = ['brand' => BrandTheme::for(Request::create('/'))->name($template->locale)] + $values;
+        $values = ['brand' => $this->words->brand($template->locale)] + $values;
 
         return new RenderedMessage(
             locale: $template->locale,
@@ -184,23 +190,6 @@ final class Notifier
             title: $template->title === null ? null : $this->renderer->renderTitle($template->title, $values, $digits),
             body: $this->renderer->render($template->body, $values, $digits),
         );
-    }
-
-    private function isPublished(string $key, NotifyChannel $channel): bool
-    {
-        return NotificationTemplate::query()->where('key', $key)->where('channel', $channel->value)->where('status', TemplateStatus::Published->value)->exists();
-    }
-
-    /** @return list<NotifyChannel> */
-    private function publishedChannels(string $key): array
-    {
-        return array_values(NotificationTemplate::query()
-            ->where('key', $key)
-            ->where('status', TemplateStatus::Published->value)
-            ->distinct()
-            ->pluck('channel')
-            ->map(fn (mixed $channel): NotifyChannel => $channel instanceof NotifyChannel ? $channel : NotifyChannel::from((string) $channel))
-            ->all());
     }
 
     private function localeFor(User $user, ?string $asked): string
@@ -225,6 +214,6 @@ final class Notifier
     {
         $own = $user->getAttributes()['digits'] ?? null;
 
-        return (is_string($own) ? DigitStyle::tryFrom($own) : null) ?? DigitStyle::from($this->settings->enum('lang.digits'));
+        return (is_string($own) ? DigitStyle::tryFrom($own) : null) ?? $this->words->digits();
     }
 }

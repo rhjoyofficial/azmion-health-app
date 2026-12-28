@@ -74,6 +74,15 @@ it('takes the name of a child out of a title, keeps it in the text below, and st
     expect(array_unique($titles))->toHaveCount(5);
 })->with(['bn', 'en']);
 
+it('gives no title to an SMS of such a key: only our name is put in', function (): void {
+    $text = ['key' => 'accounts.own_account_offer', 'channel' => 'sms', 'locale' => 'en'];
+    DB::table('notification_templates')->insert([...$text, 'version' => 1, 'status' => 'published', 'body' => 'Dorodi: hello.', 'edited_by' => NotificationTemplate::SEEDED_BY]);
+    $this->seed(NotificationTemplateSeeder::class);
+
+    expect(DB::table('notification_templates')->where($text)->orderBy('version')->get()->map(fn (object $one): array => [$one->status, $one->title, $one->body])->all())
+        ->toBe([['retired', null, 'Dorodi: hello.'], ['published', null, '{{brand}}: hello.']]);
+});
+
 it('leaves such a title alone where the office has written its own', function (): void {
     $office = MessageFixtures::login()->id;
     foreach (OWN_ACCOUNT_STEPS as $key) {
