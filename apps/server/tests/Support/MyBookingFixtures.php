@@ -14,6 +14,8 @@ use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Support\CancelBy;
 use App\Modules\Booking\Support\PaidBy;
 use App\Modules\Foundation\Models\UserRole;
+use App\Modules\Payments\Models\Checkout;
+use App\Modules\Payments\Models\CheckoutLine;
 use Illuminate\Support\Facades\DB;
 
 /** Bookings that are paid, for the tests of WP-12a group B: list, page, move, cancel and "the doctor cannot come". */
@@ -27,6 +29,16 @@ final class MyBookingFixtures
         app()->forgetScopedInstances();
 
         return $booking->refresh();
+    }
+
+    /** The paid basket behind a booking that was confirmed without a payment, so a cancel has money to give back. */
+    public static function basket(Booking $booking): Checkout
+    {
+        $basket = Checkout::factory()->paid()->create(['person_id' => $booking->person_id, 'payer_user_id' => $booking->booked_by_user_id, 'purpose_id' => $booking->id,
+            'subtotal_taka' => $booking->fee_taka, 'total_taka' => $booking->fee_taka]);
+        CheckoutLine::factory()->create(['checkout_id' => $basket->id, 'amount_taka' => $booking->fee_taka, 'payee_id' => $booking->doctor_id]);
+
+        return $basket;
     }
 
     public static function version(string $bookingId): string

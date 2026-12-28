@@ -4,18 +4,25 @@ declare(strict_types=1);
 
 namespace App\Modules\Payments\Http\Controllers\Admin;
 
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use App\Modules\Payments\Actions\Approvals\DecideApproval;
+use App\Modules\Payments\Http\Support\MoneyToast;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 
-/** The second person says yes or no to what somebody asked (TwoPeople). Not built yet: every address answers 404 until group C of WP-13a fills it. */
+/** The second person says yes or no to what somebody asked (TwoPeople). */
 final class ApprovalsController
 {
-    public function approve(): never
+    public function approve(Request $request, string $approval, DecideApproval $decide): RedirectResponse
     {
-        throw new NotFoundHttpException;
+        $decide->handle(MoneyToast::staff($request), strtolower($approval), true);
+
+        return MoneyToast::back('agreed');
     }
 
-    public function refuse(): never
+    public function refuse(Request $request, string $approval, DecideApproval $decide): RedirectResponse
     {
-        throw new NotFoundHttpException;
+        $decide->handle(MoneyToast::staff($request), strtolower($approval), false);
+
+        return MoneyToast::back('refused');
     }
 }

@@ -78,6 +78,7 @@
     "nav.patient.home": "Home",
     "nav.patient.book": "Book a doctor",
     "nav.patient.consults": "My consults",
+    "nav.patient.payments": "Payments",
     "nav.patient.records": "Records",
     "nav.patient.vault": "Health vault",
     "nav.patient.prescriptions": "Prescriptions",

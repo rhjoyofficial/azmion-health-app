@@ -12,6 +12,7 @@ use App\Modules\Booking\Http\Support\OfficeRows;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Policies\BookingPolicy;
 use App\Modules\Booking\Support\RefundRule;
+use App\Modules\Payments\Contracts\RefundRequestDoor;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -25,6 +26,7 @@ final class ShowOfficeBooking
         private readonly BookingParts $parts,
         private readonly BookingPolicy $policy,
         private readonly Clock $clock,
+        private readonly RefundRequestDoor $askRefund,
     ) {}
 
     /**
@@ -57,6 +59,7 @@ final class ShowOfficeBooking
             // Only the words of the office: what the patient's side wrote is not for it.
             'cancelReason' => $byOffice ? $booking->cancel_reason : null,
             'cancel' => $this->cancel($viewer, $booking),
+            'askRefundUrl' => $this->askRefund->of($viewer, $booking->id),
             'listUrl' => '/admin/bookings',
         ];
     }
@@ -70,6 +73,6 @@ final class ShowOfficeBooking
         $share = $booking->status === 'confirmed' && $booking->scheduled_start !== null
             ? RefundRule::patientCancels($booking, $booking->moves()->get(), $this->clock->now(), $this->parts->doctorCannotCome($booking)) : null;
 
-        return ['url' => "/admin/bookings/{$booking->id}/cancel", 'ruleBp' => $share?->bp, 'ruleTaka' => $share?->taka($booking)];
+        return ['url' => "/admin/bookings/{$booking->id}/cancel", 'ruleBp' => $share?->bp, 'ruleTaka' => $this->parts->offeredBack($booking, $share)['backTaka']];
     }
 }

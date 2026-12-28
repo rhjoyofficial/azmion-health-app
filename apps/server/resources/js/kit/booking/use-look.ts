@@ -3,9 +3,16 @@
 // one is lost. Another page opens at its top, and it asks first when it would take away words or a recording (use-send.ts).
 import { useSend } from './use-send';
 
-const PARTS = ['booking', 'payBy', 'serverNow', 'consent', 'pay', 'cancel'];
+const PARTS_OF_STEPS = [
+    'booking',
+    'payBy',
+    'serverNow',
+    'consent',
+    'pay',
+    'cancel',
+];
 
-export function useLook() {
+export function useLook(parts: string[] = PARTS_OF_STEPS) {
     const { busy, send } = useSend();
 
     return {
@@ -17,7 +24,7 @@ export function useLook() {
                 window.location.pathname,
                 {},
                 {
-                    only: PARTS,
+                    only: parts,
                     onDone: (_page, isElsewhere) => {
                         if (!isElsewhere) {
                             same();

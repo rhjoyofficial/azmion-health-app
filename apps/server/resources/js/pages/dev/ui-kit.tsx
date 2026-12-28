@@ -12,6 +12,7 @@ import DoctorsSection from './ui-kit/sections/doctors';
 import FeedbackSection from './ui-kit/sections/feedback';
 import FormsSection from './ui-kit/sections/forms';
 import NavigationSection from './ui-kit/sections/navigation';
+import PaymentsSection from './ui-kit/sections/payments';
 import ScheduleSection from './ui-kit/sections/schedule';
 
 type Switches = Record<
@@ -232,6 +233,9 @@ export default function UiKit({ switches }: { switches: Switches }) {
                     title={t('dev.sections.booking_steps')}
                 >
                     <BookingStepsSection />
+                </Section>
+                <Section id="payments" title={t('dev.sections.payments')}>
+                    <PaymentsSection />
                 </Section>
                 <Section id="navigation" title={t('dev.sections.navigation')}>
                     <NavigationSection />

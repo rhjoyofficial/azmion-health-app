@@ -31,6 +31,8 @@ use App\Modules\Foundation\Jobs\PruneAuthRecords;
 use App\Modules\Foundation\Jobs\TwoStepRoleGuardJob;
 use App\Modules\Payments\Jobs\AskOpenPaymentsJob;
 use App\Modules\Payments\Jobs\NightlyCompareJob;
+use App\Modules\Payments\Jobs\DueRefundsJob;
+use App\Modules\Payments\Jobs\RefuseOldHeldPaymentsJob;
 use App\Modules\Payments\Jobs\SettleBookingDebtsJob;
 use App\Modules\Payments\Jobs\SweepMoneyJob;
 use App\Modules\Payments\Support\NightRuns;
@@ -107,6 +109,9 @@ Schedule::job(new PurgeIntakeAfterYearsJob)->dailyAt('04:25')->timezone('Asia/Dh
 // Payments (plan-WP-13 decisions 14 and 21): baskets past their end let go, and what a booking owes back becomes a refund.
 Schedule::job(new SweepMoneyJob)->everyFiveMinutes()->withoutOverlapping();
 Schedule::job(new SettleBookingDebtsJob)->everyFiveMinutes()->withoutOverlapping();
+// Decisions 15 and 24: refunds that leave or are asked about, and held payments nobody decided about in time.
+Schedule::job(new DueRefundsJob)->everyFiveMinutes()->withoutOverlapping();
+Schedule::job(new RefuseOldHeldPaymentsJob)->everyFiveMinutes()->withoutOverlapping();
 // Decision 12: the bank is asked about every payment that has no answer yet, by the plan of the setting.
 Schedule::job(new AskOpenPaymentsJob)->everyMinute()->withoutOverlapping();
 // Decision 42: every night our payments are held against what the bank says.

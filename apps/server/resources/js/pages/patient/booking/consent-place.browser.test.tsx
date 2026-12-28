@@ -93,7 +93,7 @@ it('shows why nothing was paid, and then that the consent was given', async () =
         await browser.viewport(width, 740);
         await openPage(BOOKING);
 
-        await press('button', w(locale, 'booking_steps.pay.practice_paid'));
+        await press('button', w(locale, 'booking_steps.pay.go'));
         await drawn();
         expect(
             onScreen(w(locale, 'booking_steps.pay.consent_first')),

@@ -68,7 +68,7 @@ describe('cancelling', () => {
         const dialog = screen.getByRole('alertdialog');
         expect(dialog).toHaveTextContent('you get 600৳ of 1,200৳ back');
         await user.click(
-            within(dialog).getByRole('radio', { name: /To the wallet/ }),
+            within(dialog).getByRole('radio', { name: /Into your wallet/ }),
         );
         await user.click(
             within(dialog).getByRole('button', { name: 'Yes, cancel it' }),
@@ -148,6 +148,28 @@ describe('cancelling', () => {
                 refund_to: asksRefundTo ? 'original_method' : null,
                 version: 'v7',
             });
+        },
+    );
+
+    it.each([
+        [460, 'If you cancel now, you get 460৳ of 1,200৳ back.'],
+        [0, 'If you cancel now, no money comes back.'],
+    ])(
+        'names the open amount that is paid from the fee first, and the sum that is left (%i)',
+        (shareTaka, words) => {
+            renderKit(
+                <BookingShow
+                    {...show}
+                    own={{
+                        ...own,
+                        cancel: { ...own.cancel!, shareTaka, dueTaka: 40 },
+                    }}
+                />,
+            );
+
+            expect(screen.getByText(words, { exact: false })).toHaveTextContent(
+                '40৳ of the fee pays an open amount first.',
+            );
         },
     );
 

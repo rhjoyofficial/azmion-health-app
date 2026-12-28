@@ -21,6 +21,7 @@
     "dev.sections.data": "Data and display",
     "dev.sections.booking_find": "Before a booking",
     "dev.sections.booking_steps": "The steps of a booking",
+    "dev.sections.payments": "The money of a patient",
     "dev.sections.doctors": "Doctors and their documents",
     "dev.sections.navigation": "Navigation",
     "dev.sections.schedule": "Schedule",

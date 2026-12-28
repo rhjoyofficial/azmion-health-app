@@ -17,6 +17,7 @@ import type {
     OfficeCancel,
     RefundLine,
 } from '@/types/booking-pages';
+import { AskRefund } from './ask-refund';
 import {
     BookingMarks,
     CallNote,
@@ -38,6 +39,7 @@ export default function OfficeBooking({
     refund,
     cancelReason,
     cancel,
+    askRefundUrl,
     listUrl,
 }: OfficeBookingPage) {
     const { t } = useI18n();
@@ -126,6 +128,7 @@ export default function OfficeBooking({
                 </Timeline>
             </AdminCard>
             {earlier.length === 0 ? null : <Earlier times={earlier} />}
+            {askRefundUrl === null ? null : <AskRefund url={askRefundUrl} />}
             {cancel === null ? null : (
                 <>
                     <Button
@@ -275,14 +278,31 @@ function Refund({ refund }: { refund: RefundLine }) {
         <AdminCard title={t('booking_office.one.refund')}>
             <div className="flex flex-col gap-1 text-body text-text-primary">
                 <p className="text-body-strong">
-                    {t('booking_office.one.refund_line', {
-                        taka: format.money(refund.taka),
-                        share: format.share(refund.shareBp),
-                    })}
+                    {refund.taka === null
+                        ? t(`booking_office.one.refund_state.${refund.state}`)
+                        : format.money(refund.taka)}
                 </p>
-                <p>{t(`booking.refund.reason.${refund.reason}`)}</p>
-                {refund.to === null ? null : (
-                    <p>{t(`booking_office.one.refund_to.${refund.to}`)}</p>
+                {refund.taka === null ? null : (
+                    <p>
+                        {t(`booking_office.one.refund_state.${refund.state}`)}
+                    </p>
+                )}
+                {refund.walletTaka > 0 ? (
+                    <p>
+                        {t('booking_office.one.refund_wallet', {
+                            taka: format.money(refund.walletTaka),
+                        })}
+                    </p>
+                ) : null}
+                {refund.nettedTaka > 0 ? (
+                    <p>
+                        {t('booking_office.one.refund_netted', {
+                            taka: format.money(refund.nettedTaka),
+                        })}
+                    </p>
+                ) : null}
+                {refund.reason === null ? null : (
+                    <p>{t(`booking.refund.reason.${refund.reason}`)}</p>
                 )}
                 <p className="text-text-secondary">
                     {t('booking_office.one.refund_decided', {

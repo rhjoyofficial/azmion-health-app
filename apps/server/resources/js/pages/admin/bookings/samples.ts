@@ -102,5 +102,6 @@ export const onePage: OfficeBookingPage = {
         ruleBp: 5000,
         ruleTaka: 250,
     },
+    askRefundUrl: null,
     listUrl: '/admin/bookings?filter[day]=2027-01-17',
 };

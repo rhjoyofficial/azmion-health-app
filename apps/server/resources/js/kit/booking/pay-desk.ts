@@ -12,6 +12,9 @@
 // This page knows what its press did, and no more: another window, another person of the family or a slow server may have paid
 // meanwhile. So no word here is about the state of the booking, unless the server has just been asked.
 //
+// Two pages have such a button. On the page of the steps it opens the page with the sum, and no money moves. On the page with the sum it
+// sends that sum, and the server refuses every other one. Its answer is the page of the bank, so this page goes.
+//
 // This file is the only way to the payment: only `sendPayment` knows the address, it takes a wish, and only `press` can make one
 // (pay-desk.test.ts reads the source and lists every caller).
 import { router } from '@inertiajs/react';
@@ -22,13 +25,23 @@ import {
     useRef,
     useState,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { onBackButton } from '@/lib/back-button';
-import type { BookingStepsPage } from '@/types/booking-pages';
 import { useLeaveGuard, useUnsaved } from './leave-guard';
 import { useSend } from './use-send';
 import type { Lost } from './use-send';
 
-type How = 'paid' | 'failed' | 'go';
+/** The sum the person sees and how they pay it: what the server gets, and nothing else. */
+export type PayChoice = {
+    use_wallet: boolean;
+    /** Whole taka by card or bKash, as it stands on the button. */
+    total: number;
+    /** Only after the question about somebody else who is paying. */
+    instead: boolean;
+};
+
+/** `go`: to the page with the sum. */
+type How = 'go' | PayChoice;
 
 /** Not exported as a value: nobody else can make one. */
 class PayWish {
@@ -63,13 +76,18 @@ export type PayStep = {
 };
 
 export type PayDesk = {
-    /** `saving`: a wish lives. `paying`: the payment is on its way, and nobody can take it back. */
-    phase: 'idle' | 'saving' | 'paying';
+    /**
+     * `saving`: a wish lives. `paying`: the payment is on its way, and nobody can take it back. `opening`: the page with the sum, or the
+     * one of the bank, comes in place of this one.
+     */
+    phase: 'idle' | 'saving' | 'paying' | 'opening';
     ended: Ended | null;
     /** The person was told that these words cannot be saved: the next press pays without them. Typing takes that back. */
     knowsWords: boolean;
     /** A payment went out and nobody knows whether it arrived. No sentence may claim that nothing was paid. */
     doubt: Doubt | null;
+    /** The page with the sum did not come. Nothing was sent, so there is no doubt. */
+    notOpened: Lost | null;
     /** What the server said to the last payment, until the next press. */
     errors: Record<string, string>;
     /** A new press begins: what was said about the last one goes. */
@@ -92,6 +110,9 @@ const ANY_WINDOW = '[role="dialog"], [role="alertdialog"]';
 /** A second press on the same spot within this time is the same press: nobody reads and decides that fast. */
 const DOUBLE_PRESS_MS = 500;
 const SAME_SPOT_PX = 24;
+
+/** The page of the bank does not come, and this one is still here: whoever waits gets the button back. It leads to the same page. */
+const GIVE_UP_OPENING_MS = 15_000;
 
 type Press = {
     button: Element | null;
@@ -135,7 +156,7 @@ export function forgetPayments(): void {
 }
 
 export function usePayDesk(
-    { url }: BookingStepsPage['pay'],
+    { url }: { url: string | null },
     isOver: boolean,
 ): PayDesk {
     const [phase, setPhase] = useState<PayDesk['phase']>('idle');
@@ -144,6 +165,7 @@ export function usePayDesk(
     const [doubt, setDoubt] = useState<Doubt | null>(() =>
         url !== null && unseen.has(url) ? 'left' : null,
     );
+    const [notOpened, setNotOpened] = useState<Lost | null>(null);
     const { leaveNow, unsaved } = useLeaveGuard();
     const { errors, clear, send } = useSend();
     /** The one wish that lives. */
@@ -351,6 +373,31 @@ export function usePayDesk(
         };
     }, [end]);
 
+    // The page of the bank has come and gone: "Back" shows this one as it was left, with a button that waits for ever.
+    useEffect(() => {
+        if (phase !== 'opening') {
+            return;
+        }
+
+        const isBack = () => {
+            isPaying.current = false;
+            setPhase('idle');
+        };
+        const timer = window.setTimeout(isBack, GIVE_UP_OPENING_MS);
+        const onShown = ({ persisted }: PageTransitionEvent) => {
+            if (persisted) {
+                isBack();
+            }
+        };
+
+        window.addEventListener('pageshow', onShown);
+
+        return () => {
+            window.clearTimeout(timer);
+            window.removeEventListener('pageshow', onShown);
+        };
+    }, [phase]);
+
     /** Asked right before every step. A window may have opened by itself (the session ends soon). */
     const isAlive = (wish: PayWish) => {
         if (living.current === wish && document.querySelector(OPEN_WINDOW)) {
@@ -368,58 +415,81 @@ export function usePayDesk(
         // Used up: one press, one payment.
         living.current = null;
 
-        if (wish.how === 'go') {
-            setPhase('idle');
-            leaveNow(() => window.location.assign(url));
-
-            return;
-        }
-
         const answered = () => {
             isPaying.current = false;
             setPhase('idle');
         };
+
+        if (wish.how === 'go') {
+            isPaying.current = true;
+            setPhase('opening');
+            // Words that could not be saved were asked about already.
+            leaveNow(() =>
+                send(
+                    'get',
+                    url,
+                    {},
+                    {
+                        leaves: true,
+                        onDone: answered,
+                        onRefused: (lost) => {
+                            if (lost === 'line' || lost === 'server') {
+                                setNotOpened(lost);
+                            }
+
+                            answered();
+                        },
+                        onInterrupted: answered,
+                    },
+                ),
+            );
+
+            return;
+        }
 
         const wasUnseen = unseen.has(url);
 
         isPaying.current = true;
         setPhase('paying');
         unseen.add(url);
-        send(
-            'post',
-            url,
-            { practice: wish.how },
-            {
-                leaves: true,
-                onDone: () => {
-                    unseen.delete(url);
+        send('post', url, wish.how, {
+            leaves: true,
+            onAway: () => {
+                unseen.delete(url);
+                // At once: the browser asks "leave the page?" for as long as a payment is on its way.
+                flushSync(() => {
                     setDoubt(null);
-                    answered();
-                },
-                onRefused: (lost) => {
-                    if (
-                        lost === 'refused' ||
-                        (lost === 'turned_away' && !wasUnseen)
-                    ) {
-                        unseen.delete(url);
-                    }
-
-                    // Refused at the door (429, 419): an earlier payment is as unknown as before.
-                    setDoubt((now) =>
-                        lost === 'refused'
-                            ? null
-                            : lost === 'turned_away'
-                              ? now
-                              : lost,
-                    );
-                    answered();
-                },
-                onInterrupted: () => {
-                    setDoubt('server');
-                    answered();
-                },
+                    setPhase('opening');
+                });
             },
-        );
+            onDone: () => {
+                unseen.delete(url);
+                setDoubt(null);
+                answered();
+            },
+            onRefused: (lost) => {
+                if (
+                    lost === 'refused' ||
+                    (lost === 'turned_away' && !wasUnseen)
+                ) {
+                    unseen.delete(url);
+                }
+
+                // Refused at the door (429, 419): an earlier payment is as unknown as before.
+                setDoubt((now) =>
+                    lost === 'refused'
+                        ? null
+                        : lost === 'turned_away'
+                          ? now
+                          : lost,
+                );
+                answered();
+            },
+            onInterrupted: () => {
+                setDoubt('server');
+                answered();
+            },
+        });
     };
 
     const go = (wish: PayWish, steps: PayStep[]) => {
@@ -467,9 +537,11 @@ export function usePayDesk(
         ended,
         knowsWords,
         doubt,
+        notOpened,
         errors,
         clear: () => {
             clear();
+            setNotOpened(null);
             setEnded((now) => (now === 'changed' ? now : null));
         },
         settle: () => {

@@ -8,11 +8,12 @@ import type { RefundLine as Refund, RefundReason } from '@/types/booking-pages';
 import { RefundLine } from './refund-line';
 
 const half: Refund = {
+    state: 'on_its_way',
     taka: 600,
-    shareBp: 5000,
+    walletTaka: 0,
+    nettedTaka: 0,
     reason: 'patient_cancel',
     decidedAt: '2027-01-15T06:00:00Z',
-    to: 'original_method',
 };
 
 useLooks();
@@ -29,48 +30,76 @@ describe.each(looks)('refund line, %s, %s', (locale, theme) => {
     });
 });
 
-it('says a part as a part of the fee, why and where to', () => {
-    renderKit(<RefundLine refund={half} feeTaka={1200} />);
+const said = (refund: Partial<Refund> = {}) =>
+    renderKit(<RefundLine refund={{ ...half, ...refund }} feeTaka={1200} />);
+
+it('says a part as a part of the fee, why, and that it is on its way, never that it has come', () => {
+    said();
 
     expect(screen.getByText('To give back: 600৳ of 1,200৳.')).toBeVisible();
-    expect(screen.getByText('It goes back the way it was paid.')).toBeVisible();
+    expect(
+        screen.getByText('It is on its way. It can take 5 to 7 working days.'),
+    ).toBeVisible();
+    expect(screen.queryByText(/has been given back/)).toBeNull();
     expect(screen.getByText(/Cancelled by the patient/)).toHaveTextContent(
         '15/01/2027',
     );
 });
 
-it('says all of the fee as all of it', () => {
-    renderKit(
-        <RefundLine
-            refund={{ ...half, taka: 1200, shareBp: 10000, to: 'wallet' }}
-            feeTaka={1200}
-        />,
-    );
+it('says all of the fee as all of it, and that it was given back once it was', () => {
+    said({ taka: 1200, state: 'given_back' });
 
     expect(
         screen.getByText('To give back: 1,200৳, all of the fee.'),
     ).toBeVisible();
+    expect(screen.getByText('It has been given back.')).toBeVisible();
+});
+
+it.each(['not_yet', 'second_person'] as const)(
+    'names no sum while it is not sure (%s)',
+    (state) => {
+        const { container } = said({ state, taka: null });
+
+        expect(
+            screen.getByText(
+                'We are checking how much comes back. You hear from us.',
+            ),
+        ).toBeVisible();
+        expect(container).not.toHaveTextContent('৳');
+    },
+);
+
+it('says the wallet when all of it goes there, and how much when a part does', () => {
+    const { unmount } = said({ walletTaka: 600, state: 'given_back' });
     expect(
         screen.getByText('It goes to the wallet of the account.'),
     ).toBeVisible();
+    unmount();
+
+    said({ walletTaka: 200 });
+    expect(screen.getByText('200৳ of it goes into the wallet.')).toBeVisible();
 });
 
-it('says the way it was paid when nobody was asked', () => {
-    renderKit(<RefundLine refund={{ ...half, to: null }} feeTaka={1200} />);
+it('names what paid an open amount apart from what comes back', () => {
+    said({ nettedTaka: 40 });
 
-    expect(screen.getByText('It goes back the way it was paid.')).toBeVisible();
+    expect(screen.getByText('To give back: 600৳ of 1,200৳.')).toBeVisible();
+    expect(
+        screen.getByText('Besides, 40৳ paid an open amount from before.'),
+    ).toBeVisible();
 });
 
 it('says that nothing comes back, and then no way back', () => {
-    renderKit(
-        <RefundLine
-            refund={{ ...half, taka: 0, shareBp: 0, to: 'original_method' }}
-            feeTaka={1200}
-        />,
-    );
+    said({ taka: 0, state: 'nothing' });
 
     expect(screen.getByText('No money comes back.')).toBeVisible();
-    expect(screen.queryByText(/It goes/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/It goes|on its way|given back/)).toBeNull();
+});
+
+it('shows no reason when there is none', () => {
+    const { container } = said({ reason: null });
+
+    expect(container).not.toHaveTextContent(/null|Cancelled/);
 });
 
 it.each<RefundReason>([

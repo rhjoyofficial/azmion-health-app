@@ -1,0 +1,176 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Payments\Http\Support;
+
+use App\Core\Settings\SettingsService;
+use App\Core\Time\Clock;
+use App\Models\User;
+use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\PersonBasis;
+use App\Modules\Payments\Models\Payment;
+use App\Modules\Payments\Support\CheckoutOffer;
+use App\Modules\Payments\Support\OwnPayment;
+use App\Modules\Payments\Support\OwnPayments;
+use App\Modules\Payments\Support\PayAddress;
+use App\Modules\Payments\Support\PaymentEnd;
+use App\Modules\Payments\Support\Purposes;
+use Carbon\CarbonImmutable;
+
+/** The props of the patient's pages of money (types/payment-pages.d.ts, "Patient"). Every sum comes from the server, every address too. */
+final class PaymentPages
+{
+    private const string LIST = '/app/payments';
+
+    public function __construct(private readonly OwnPayments $payments, private readonly Purposes $purposes, private readonly SettingsService $settings, private readonly Clock $clock) {}
+
+    /** @return array<string, mixed> PayPage */
+    public function pay(CheckoutOffer $offer, Person $person, PersonBasis $basis, string $bookingId): array
+    {
+        $running = $offer->runs;
+
+        return [
+            'barName' => in_array($basis, [PersonBasis::FamilyManager, PersonBasis::Caregiver], true) ? $person->display_name : null,
+            'payBy' => self::moment($offer->facts->payBy),
+            'serverNow' => $this->clock->now()->format('Y-m-d\TH:i:s.v\Z'),
+            'walletTaka' => $offer->walletTaka,
+            'withWallet' => $offer->withWallet?->toArray(),
+            'withoutWallet' => $offer->withoutWallet->toArray(),
+            'isPaidByAnother' => $offer->isPaidByAnother,
+            'running' => $offer->running,
+            'runningUrl' => match (true) {
+                $running === null => null,
+                $offer->attemptId !== null => PayAddress::wait($offer->attemptId),
+                default => PayAddress::pay($running->person_id, $running->purpose_id),
+            },
+            'stopUrl' => $running === null ? null : self::address($running->id).'/stop',
+            'isPractice' => $offer->isPractice,
+            'payUrl' => $offer->isOpen ? PayAddress::pay($person->id, $bookingId) : null,
+            'bookingUrl' => self::booking($person->id, $bookingId),
+        ];
+    }
+
+    /** @return array<string, mixed> WaitPage */
+    public function wait(User $payer, Payment $payment): array
+    {
+        $basket = $payment->checkout;
+        $end = PaymentEnd::of($payment);
+        $sees = $this->purposes->of($basket->purpose_type)->mayPay($payer, $basket->purpose_id);
+
+        return [
+            'state' => self::state($payment),
+            'stateUrl' => self::address($payment->id).'/state',
+            'bookingUrl' => $sees ? self::booking($basket->person_id, $basket->purpose_id) : null,
+            'payAgainUrl' => $sees && in_array($end, ['failed', 'over'], true) && $this->isInTime($payment) ? PayAddress::pay($basket->person_id, $basket->purpose_id) : null,
+            'paymentUrl' => self::address($basket->id),
+        ];
+    }
+
+    /** @return array{status: string, ends: string} PaymentStateAnswer */
+    public static function state(Payment $payment): array
+    {
+        return ['status' => $payment->status, 'ends' => PaymentEnd::of($payment)];
+    }
+
+    /** @return array<string, mixed> MyPaymentRow */
+    public static function row(OwnPayment $payment): array
+    {
+        return [
+            'id' => $payment->basket->id,
+            'state' => $payment->state,
+            'totalTaka' => $payment->totalTaka,
+            'backTaka' => $payment->backTaka,
+            'at' => self::moment($payment->basket->created_at),
+            'url' => self::address($payment->basket->id),
+        ];
+    }
+
+    /** @return array<string, mixed> MyPaymentPage */
+    public function show(User $payer, OwnPayment $payment): array
+    {
+        $basket = $payment->basket;
+        $asked = $this->payments->lastRequest($basket->id);
+        $isAsked = $asked?->status === 'open';
+
+        return [
+            'payment' => self::row($payment),
+            'lines' => self::lines($payment),
+            'refunds' => $this->refunds($payment),
+            ...self::papers($basket->id),
+            'bookingUrl' => $this->purposes->of($basket->purpose_type)->mayPay($payer, $basket->purpose_id) ? self::booking($basket->person_id, $basket->purpose_id) : null,
+            'askRefundUrl' => $payment->mayAsk() && ! $isAsked ? self::address($basket->id).'/refund-request' : null,
+            'isRefundAsked' => $isAsked,
+            'refundAnswer' => $asked?->answer,
+            'listUrl' => self::LIST,
+        ];
+    }
+
+    /** @return list<array{kind: string, taka: int}> */
+    public static function lines(OwnPayment $payment): array
+    {
+        $lines = [];
+        foreach ($payment->basket->lines()->orderBy('id')->get() as $line) {
+            $lines[] = ['kind' => $line->kind, 'taka' => $line->amount_taka];
+        }
+
+        return $lines;
+    }
+
+    /** @return list<array<string, mixed>> RefundTrack */
+    public function refunds(OwnPayment $payment): array
+    {
+        $netted = $this->payments->netted($payment->refunds, $payment->basket->payer_user_id);
+
+        $tracks = [];
+        foreach ($payment->refunds as $one) {
+            $tracks[] = [
+                'id' => $one->id,
+                'status' => $one->status,
+                'reason' => $one->reason_code,
+                'backTaka' => $one->amount_taka,
+                'walletTaka' => $one->wallet_taka,
+                'nettedTaka' => $netted[$one->id] ?? 0,
+                'decidedAt' => self::moment($one->created_at),
+                'doneAt' => $one->status === 'succeeded' ? self::moment($one->completed_at) : null,
+                // Group C owns the Action behind it; until it is joined nobody is offered the button.
+                'toWalletUrl' => null,
+            ];
+        }
+
+        return $tracks;
+    }
+
+    /**
+     * The one place that asks for the papers. Group D owns Support\PaperLinks (forPayer, isBeingMade); until it is joined there is none.
+     *
+     * @return array{papers: list<array{kind: string, number: string, url: string}>, isPaperBeingMade: bool}
+     */
+    private static function papers(string $checkoutId): array
+    {
+        return ['papers' => [], 'isPaperBeingMade' => false];
+    }
+
+    /** Is there still time to begin a payment (StartPayment asks the same under its locks)? */
+    private function isInTime(Payment $payment): bool
+    {
+        $facts = $this->purposes->of($payment->checkout->purpose_type)->facts($payment->checkout->purpose_id);
+
+        return $facts->wanted && ($facts->payBy === null || $this->clock->now()->addMinutes($this->settings->int('payments.min_minutes_left'))->lessThanOrEqualTo($facts->payBy));
+    }
+
+    private static function address(string $id): string
+    {
+        return self::LIST.'/'.$id;
+    }
+
+    private static function booking(string $personId, string $bookingId): string
+    {
+        return "/app/people/{$personId}/bookings/{$bookingId}";
+    }
+
+    private static function moment(?CarbonImmutable $at): ?string
+    {
+        return $at?->utc()->format('Y-m-d\TH:i:s\Z');
+    }
+}

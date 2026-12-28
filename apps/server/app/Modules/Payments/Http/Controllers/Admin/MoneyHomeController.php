@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace App\Modules\Payments\Http\Controllers\Admin;
 
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use App\Modules\Payments\Actions\Finance\ShowMoneyHome;
+use App\Modules\Payments\Http\Support\MoneyToast;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
 
-/** The first page of finance: what waits for somebody. Not built yet: every address answers 404 until group C of WP-13a fills it. */
+/** The first page of finance: what waits for somebody. */
 final class MoneyHomeController
 {
-    public function index(): never
+    public function index(Request $request, ShowMoneyHome $show): Response
     {
-        throw new NotFoundHttpException;
+        return Inertia::render('admin/money/index', $show->handle(MoneyToast::staff($request)));
     }
 }

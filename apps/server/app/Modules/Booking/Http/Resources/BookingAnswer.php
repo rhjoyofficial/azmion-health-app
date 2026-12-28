@@ -29,6 +29,12 @@ final class BookingAnswer
         if ($side) {
             (new Collection($bookings))->load('moves');
         }
+        $refunds = $side ? $this->parts->refundsOf($bookings) : [];
+        $shares = [];
+        foreach ($side ? $bookings : [] as $booking) {
+            $shares[$booking->id] = $this->cancelShare($booking, isset($out[$booking->id]));
+        }
+        $offers = $this->parts->offeredBackOf($bookings, $shares);
 
         $answers = [];
         foreach ($bookings as $booking) {
@@ -50,8 +56,10 @@ final class BookingAnswer
                 'fee_taka' => $booking->fee_taka,
                 ...($side ? [
                     'pay_by' => $booking->status === 'pending_payment' ? $booking->pay_by?->toIso8601ZuluString() : null,
-                    'cancel_share_bp' => $this->cancelShare($booking, $isOut),
-                    'refund_taka' => $this->parts->refund($booking)['taka'] ?? null,
+                    'cancel_share_bp' => $shares[$booking->id],
+                    'cancel_taka' => $offers[$booking->id]['backTaka'] ?? null,
+                    'refund_taka' => $refunds[$booking->id]['taka'] ?? null,
+                    'refund_state' => $refunds[$booking->id]['state'] ?? null,
                 ] : []),
             ];
         }
