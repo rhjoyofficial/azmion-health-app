@@ -303,6 +303,51 @@ describe('the page of the bank', () => {
         await expectNoAxeViolations();
     });
 
+    it('never came: the look says that the payment runs and leads on to it, however often its own answer gets lost', async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        const user = userEvent.setup({
+            advanceTimers: (ms) => vi.advanceTimersByTime(ms),
+        });
+        const view = renderKit(<Pay {...payPage} />);
+        const look = () => user.click(button(step('failed.look')));
+
+        await user.click(pay());
+        await sentAway();
+        act(() => {
+            vi.advanceTimersByTime(16_000);
+        });
+        for (const lost of [lineDies, serverFails, lineDies]) {
+            await look();
+            lost();
+            isOpening();
+            expect(screen.getByRole('timer')).toBeVisible();
+        }
+        expect(posted()).toHaveLength(1);
+
+        await look();
+        view.rerender(
+            <Pay
+                {...payPage}
+                running="this"
+                runningUrl="/app/payments/t1/wait"
+            />,
+        );
+        serverAnswers();
+        expect(screen.getByText(mine('running.title'))).toBeVisible();
+        expect(screen.getByRole('timer')).toBeVisible();
+        expect(document.body).not.toHaveTextContent(step('pay.opening'));
+
+        // "Go on" asks the server for the page of the bank again; it gives the one of this payment (StartPaymentTest).
+        await user.click(button(mine('go_on', { taka: '550৳' })));
+        expect(lastVisit()).toMatchObject([
+            PAY_AT,
+            { method: 'post', data: { total: 550, instead: false } },
+        ]);
+        await sentAway();
+        isOpening();
+        expect(posted()).toHaveLength(2);
+    });
+
     it('was left with "Back": the server is asked at once, and until it has answered nothing can be paid', async () => {
         const user = userEvent.setup();
         const view = renderKit(<Pay {...payPage} />);
