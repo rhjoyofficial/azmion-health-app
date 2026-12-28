@@ -375,10 +375,10 @@ describe('sample:seed', function (): void {
             ->and(DB::table('settings')->count())->toBe($settings);
     });
 
-    it('writes the seed version of WP-10, WP-11, WP-12 and WP-18 on the run', function (): void {
+    it('writes the seed version of WP-10, WP-11, WP-12, WP-13 and WP-18 on the run', function (): void {
         sampleDataSeed();
 
-        expect(SampleDataRun::query()->where('action', 'seed')->sole()->seed_version)->toBe('wp11-wp12a-wp23-wp18-1');
+        expect(SampleDataRun::query()->where('action', 'seed')->sole()->seed_version)->toBe('wp11-wp12a-wp13a-wp23-wp18-1');
     });
 
     it('adds no row on a second seed (idempotent, R8: no new rule set version)', function (): void {
