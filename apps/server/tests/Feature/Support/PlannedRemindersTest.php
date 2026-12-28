@@ -151,7 +151,7 @@ it('hands out more than one page of them, the statements grow by the page and an
     Queue::fake();
     $planned = app(PlannedReminders::class);
     $statements = ReminderFixtures::statements(fn () => $planned->handOut());
-    $ids = collect(Queue::pushedJobs())->flatten(1)->flatMap(fn (array $pushed): array => $pushed['job']->ids);
+    $ids = collect(Queue::pushedJobs())->flatten(1)->flatMap(fn (array $pushed): array => $pushed['job']->reminderIds);
 
     expect($ids->unique())->toHaveCount(1201)->and($ids)->toHaveCount(1201)->and($statements)->toBe(4)
         ->and(IndexPlan::of("SELECT id FROM scheduled_notifications WHERE status = 'pending' AND fire_at <= now() ORDER BY fire_at, id LIMIT 500"))->toContain('scheduled_notifications_pending_fire_index');
