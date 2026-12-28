@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from 'vite-plus/test';
 import { page as browser, userEvent } from 'vite-plus/test/browser/context';
 import { playMicrophone } from '@/kit/booking/played-microphone';
 import { PAGE as STEPS, stepsPage } from '@/kit/booking/test-fixtures';
+import { pressByHand } from '@/kit/test/browser-hand';
 import { w } from '@/kit/test/lang-words';
 import { playServer } from '@/kit/test/played-server';
 import { openPage, serverPage, startApp } from '@/kit/test/real-app';
@@ -31,7 +32,7 @@ const question = () =>
 const [WRONG, MEDICINES] = [0, 1];
 const field = (index: number) => document.querySelectorAll('textarea')[index];
 const press = (name: string) =>
-    userEvent.click(browser.getByRole('button', { name, exact: true }));
+    pressByHand(browser.getByRole('button', { name, exact: true }));
 const recording = () =>
     document.querySelector(`audio[aria-label="${word('voice.listen_taken')}"]`);
 const settled = () => new Promise((done) => setTimeout(done, 250));
@@ -153,7 +154,7 @@ it('saves the words before the recording goes, and asks before anything that is 
     await opened();
     await userEvent.fill(field(MEDICINES), 'Paracetamol');
     await press(word('let_go.button'));
-    await userEvent.click(
+    await pressByHand(
         browser
             .getByRole('alertdialog')
             .getByRole('button', { name: word('let_go.button') }),
