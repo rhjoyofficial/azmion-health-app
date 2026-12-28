@@ -14,7 +14,7 @@ const EVERY_MS = 60_000;
 /** How often the page looks at its clock, and how long it waits for more news of one burst. */
 const LOOK_MS = 5_000;
 const BURST_MS = 400;
-/** A question on a dead line may hang for minutes, and no other one is asked meanwhile. */
+/** A question or a marking on a dead line may hang for minutes. A marking that was ended may have arrived: a second one does no harm. */
 const HANGS_MS = 10_000;
 
 const FRESH = ['list', 'unread', 'asOf', 'unreadNotices'];
@@ -181,7 +181,13 @@ export function useNotices({ list, unread, asOf, readUrl }: NoticesPage) {
         setMarked((before) => new Set([...before, ...ids]));
         setSaveFailed(false);
         setSaving((count) => count + 1);
-        const answer = await requestJson(readUrl, { body });
+        const ended = new AbortController();
+        const limit = setTimeout(() => ended.abort(), HANGS_MS);
+        const answer = await requestJson(readUrl, {
+            body,
+            signal: ended.signal,
+        });
+        clearTimeout(limit);
         setSaving((count) => count - 1);
 
         if (answer.ok) {
