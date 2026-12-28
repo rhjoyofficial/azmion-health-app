@@ -81,7 +81,7 @@ describe('IntakeSection', () => {
         lineDies();
 
         expect(problem()).toHaveValue('Fever');
-        expect(screen.getByRole('alert')).toHaveTextContent(
+        expect(screen.getByRole('status')).toHaveTextContent(
             'What you typed is still here',
         );
         await user.click(save());

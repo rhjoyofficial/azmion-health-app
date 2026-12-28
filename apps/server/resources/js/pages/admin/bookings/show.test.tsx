@@ -227,7 +227,7 @@ describe('AD-15, the cancel', () => {
                 options.onFinish?.();
             });
 
-            expect(dialog.getByRole('alert')).toHaveTextContent(says);
+            expect(dialog.getByRole('status')).toHaveTextContent(says);
             expect(dialog.getByRole('textbox')).toHaveValue(REASON);
             expect(error).not.toHaveBeenCalled();
             await expectNoAxeViolations();

@@ -147,7 +147,10 @@ describe('recording', () => {
         await recordOnce(user);
         await press(user, 'Send to the doctor');
         lineDies();
-        expect(screen.getByRole('alert')).toHaveTextContent('still here');
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(
+            screen.getByText(/still here/).closest('[role="status"]'),
+        ).toHaveAttribute('data-tone', 'warning');
 
         await press(user, 'Send to the doctor');
         serverRefuses({ recording: 'Too long, says the server.' });
