@@ -93,9 +93,12 @@ it('offers more only when there is more, and says when there is nothing', () => 
         screen.queryByRole('button', {
             name: w('en', 'data.pagination.load_more'),
         });
-    const { unmount } = renderKit(<FinancePapers {...papers([row()], true)} />, {
-        locale: 'en',
-    });
+    const { unmount } = renderKit(
+        <FinancePapers {...papers([row()], true)} />,
+        {
+            locale: 'en',
+        },
+    );
     expect(more()).toBeInTheDocument();
     unmount();
 
