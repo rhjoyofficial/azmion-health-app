@@ -137,8 +137,10 @@ it('does not tell again when another doctor takes the consult at the same time, 
     $other = CalendarFixtures::doctor();
     DB::table('doctors')->where('id', $other)->update(['full_name' => 'Dr. Second']);
     $slot = BookingFixtures::slot($other, '2027-01-17 09:00');
-    DB::table('slots')->where('id', $booking->slot_id)->update(['booking_id' => null]);
+    // Past the guards of the slots: nothing in the code does this yet.
+    DB::statement('SET session_replication_role = replica');
     DB::table('bookings')->where('id', $booking->id)->update(['doctor_id' => $other, 'slot_id' => $slot]);
+    DB::statement('SET session_replication_role = origin');
     ReminderFixtures::at('2027-01-16 09:01');
     expect(ReminderFixtures::told($this->user))->toBe([ReminderFixtures::DAY]);
     ReminderFixtures::at('2027-01-17 08:00');
@@ -383,6 +385,7 @@ it('is one of the rounds of the clock, which runs every minute and keeps going w
     ReminderFixtures::at('2027-01-17 08:00');
 
     expect(ReminderFixtures::told($this->user))->toBe([ReminderFixtures::HOUR]);
+    // The list speaks UTC: 21:20 is twenty past three in Dhaka.
     Artisan::call('schedule:list');
-    expect(Artisan::output())->toMatch('/\* \* \* \* \*\s+php artisan reminders:run/')->toMatch('/20 +3 +\* \* \*\s+php artisan messages:end-old/');
+    expect(Artisan::output())->toMatch('/\* +\* +\* \* \* +php artisan reminders:run/')->toMatch('/20 +21 +\* \* \* +php artisan messages:end-old/');
 });

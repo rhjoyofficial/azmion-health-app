@@ -81,7 +81,8 @@ it('a reminder and a change of the booking at one moment: told before it, or not
             ? app(MoveBooking::class)->handle($this->user, $this->booking->person_id, $this->booking->id, $this->other, $this->version)->status
             : app(CancelBooking::class)->handle($this->booking->id, CancelBy::office($this->user, true, null, 'asked by phone', $this->version))->status;
     };
-    $answer = $isReminderFirst ? $this->pair->raceThenAgain($level, wp15aRemind(...), $changed) : $this->pair->raceThenAgain($level, $changed, wp15aRemind(...));
+    $remind = fn (): string => wp15aRemind();
+    $answer = $isReminderFirst ? $this->pair->raceThenAgain($level, $remind, $changed) : $this->pair->raceThenAgain($level, $changed, $remind);
 
     expect($answer)->toBe(['waited' => true, 'value' => $isReminderFirst ? ($change === 'moved' ? 'confirmed' : 'cancelled') : 'done', 'error' => null])
         ->and(($this->told)())->toBe($isReminderFirst ? 1 : 0);

@@ -149,7 +149,8 @@ it('hands out more than one page of them, the statements grow by the page and an
     $row = planned(['fire_at' => now()->subMinute()]);
     DB::insert("INSERT INTO scheduled_notifications SELECT (jsonb_populate_record(one, jsonb_build_object('id', uuidv7(), 'ref_id', uuidv7()))).* FROM scheduled_notifications one, generate_series(1, 1200) WHERE one.id = ?", [$row->id]);
     Queue::fake();
-    $statements = ReminderFixtures::statements(fn () => app(PlannedReminders::class)->handOut());
+    $planned = app(PlannedReminders::class);
+    $statements = ReminderFixtures::statements(fn () => $planned->handOut());
     $ids = collect(Queue::pushedJobs())->flatten(1)->flatMap(fn (array $pushed): array => $pushed['job']->ids);
 
     expect($ids->unique())->toHaveCount(1201)->and($ids)->toHaveCount(1201)->and($statements)->toBe(4)
