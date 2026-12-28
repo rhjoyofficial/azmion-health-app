@@ -18,7 +18,8 @@ final class BookingMoneyBack implements MoneyBack
 {
     public function of(array $bookingIds): array
     {
-        $rows = Refund::query()->whereIn('booking_id', $bookingIds)->orderBy('id')->get();
+        // Put in order here: a sort in the query would tempt the database away from the index of the booking.
+        $rows = Refund::query()->whereIn('booking_id', $bookingIds)->get()->sortBy('id');
         $netted = PatientDue::query()->whereIn('booking_id', $bookingIds)->where('netted_taka', '>', 0)->groupBy('booking_id')
             ->selectRaw('booking_id, sum(netted_taka) AS taka')->pluck('taka', 'booking_id');
         // The last try of a chain says where the money is; a "no" promises nothing.
