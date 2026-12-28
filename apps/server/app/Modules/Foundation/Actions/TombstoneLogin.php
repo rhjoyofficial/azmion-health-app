@@ -6,6 +6,7 @@ namespace App\Modules\Foundation\Actions;
 
 use App\Core\Database\Casts\Bytea;
 use App\Core\DataRights\ErasureRun;
+use App\Core\Notify\EndMessagesOf;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Foundation\Support\DeviceSessionRevoker;
@@ -23,6 +24,9 @@ use LogicException;
  * deleted, and one for the tombstoned login, all with the run's values. A login that still holds a person is refused
  * unless the run names that person: only EraseAccount makes such a run (RulesTest). It sends nothing itself;
  * SecurityNotices re-reads the account after commit and tells an erased one nothing.
+ *
+ * Its messages end here too (EndMessagesOf), so nothing of the login stays in the message log whoever erases. In EraseAccount the
+ * section of the login did it before; this then finds only what was written since.
  */
 final class TombstoneLogin
 {
@@ -31,6 +35,7 @@ final class TombstoneLogin
         private readonly RevokeRole $revokeRole,
         private readonly TwoStepForcer $forcer,
         private readonly DeviceSessionRevoker $devices,
+        private readonly EndMessagesOf $messages,
         private readonly Clock $clock,
     ) {}
 
@@ -73,6 +78,12 @@ final class TombstoneLogin
             $now = $this->lock->time($this->clock->now());
             DB::update("UPDATE users SET phone_enc = NULL, phone_hash = NULL, frozen_phone_hash = NULL, email = NULL, pin_hash = NULL, status = 'erased',
                 erased_at = ?, updated_at = ? WHERE id = ?", [$now, $now, $user->id]);
+
+            $ended = $this->messages->erased($run->personId, $user->id, is_string($phoneHash) ? $phoneHash : null);
+            $deleted['message_logs'] = $ended['deleted'];
+            foreach ($ended['emptied'] as $id) {
+                $this->log($run, 'message_logs', $id, 'anonymised');
+            }
 
             foreach ($deleted as $table => $ids) {
                 foreach ($ids as $id) {

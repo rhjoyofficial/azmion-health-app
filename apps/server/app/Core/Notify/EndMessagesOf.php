@@ -8,6 +8,8 @@ use App\Core\Database\Casts\Bytea;
 use App\Core\Notify\Models\MessageLog;
 use App\Core\Time\Clock;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
+use LogicException;
 
 /**
  * What becomes of the messages of somebody who is erased (plan-WP-15 decisions 9 and 18), inside the transaction of the
@@ -27,15 +29,23 @@ final class EndMessagesOf
     public function __construct(private readonly Clock $clock) {}
 
     /**
+     * @param  string|null  $personId  null for a login without a person: the applicant of a doctor's application
      * @param  string|null  $userId  the login; null for a dependant
      * @param  string|null  $phoneHash  the keyed hash of its number, raw bytes, read before the login is emptied
      * @return array{deleted: list<string>, emptied: list<string>, kept: int} ids, and how many rows keep the hash of the number
      */
-    public function erased(string $personId, ?string $userId, ?string $phoneHash): array
+    public function erased(?string $personId, ?string $userId, ?string $phoneHash): array
     {
+        if ($personId === null && $userId === null) {
+            throw new LogicException('an erasure names a person or a login');
+        }
+        // A number that another login has too (patient and doctor) still leads to that one: then only the rows that name this login go.
+        if ($phoneHash !== null && DB::table('users')->where('phone_hash', Bytea::literal($phoneHash))->where('id', '!=', $userId)->exists()) {
+            $phoneHash = null;
+        }
         // Held one after the other by id, as every other writer does, and read as they are after the wait.
         $rows = MessageLog::query()
-            ->where(fn (Builder $any) => $any->where('person_id', $personId)
+            ->where(fn (Builder $any) => $any->when($personId !== null, fn (Builder $or) => $or->orWhere('person_id', $personId))
                 ->when($userId !== null, fn (Builder $or) => $or->orWhere('user_id', $userId))
                 // A number may have belonged to another login before: a row that names one is theirs.
                 ->when($phoneHash !== null, fn (Builder $or) => $or->orWhere(fn (Builder $number) => $number
