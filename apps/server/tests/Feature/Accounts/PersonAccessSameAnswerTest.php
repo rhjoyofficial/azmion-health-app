@@ -244,3 +244,120 @@ it('says no to a locked login about a removed person it managed, and yes to the 
     app()->forgetScopedInstances();
     expect(app(PersonAccess::class)->basis($viewers['locked'], $people['removed']->id, Scope::RemovedRecord))->toBe(PersonBasis::FamilyManager);
 });
+
+/*
+ * plan-WP-15: the same facts for many pairs in one statement (the reminders of one minute, the notice centre). It fills the memo and
+ * decides nothing.
+ */
+
+it('answers the same after reading ahead, for every pair, every scope and at four moments', function (): void {
+    [$viewers, $people] = pasWorld();
+    $pairs = [];
+    foreach ($viewers as $viewer) {
+        foreach ($people as $person) {
+            $pairs[] = [$viewer->id, $person->id];
+        }
+    }
+    foreach (['now' => 0, 'after the first ends' => 2, 'after a restore window' => 3, 'after every window' => 70] as $moment => $days) {
+        $this->clock->set($this->now->addDays($days));
+        app()->forgetScopedInstances();
+        $single = app(PersonAccess::class);
+        app()->forgetScopedInstances();
+        $ahead = app(PersonAccess::class);
+        expect($ahead === $single)->toBeFalse();
+        $ahead->readAhead($pairs);
+        foreach ($viewers as $who => $viewer) {
+            foreach ($people as $whom => $person) {
+                expect(pasAnswers($ahead, $viewer, $person))->toBe(pasAnswers($single, $viewer, $person), "{$who} about {$whom}, {$moment}");
+            }
+        }
+    }
+});
+
+/** How many statements $ask sends. */
+function pasStatements(Closure $ask): int
+{
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $ask();
+    $asked = count(DB::getQueryLog());
+    DB::disableQueryLog();
+
+    return $asked;
+}
+
+it('asks one statement for all pairs, and none again for a person who is there; a removed one is asked singly', function (): void {
+    [$viewers, $people] = pasWorld();
+    app()->forgetScopedInstances();
+    $access = app(PersonAccess::class);
+    $there = array_filter($people, fn (Person $person): bool => $person->refresh()->deleted_at === null);
+    $pairs = [];
+    foreach ($viewers as $viewer) {
+        foreach ($people as $person) {
+            $pairs[] = [$viewer->id, $person->id];
+        }
+    }
+
+    expect(pasStatements(fn () => $access->readAhead($pairs)))->toBe(1)
+        ->and(count($there))->toBeGreaterThan(8)
+        ->and(pasStatements(function () use ($access, $viewers, $there): void {
+            foreach ($viewers as $viewer) {
+                foreach ($there as $person) {
+                    $access->basis($viewer, $person->id, Scope::Bookings);
+                }
+            }
+        }))->toBe(0)
+        // Its two statements, as without reading ahead.
+        ->and(pasStatements(fn () => $access->basis($viewers['holder'], $people['removed']->id, Scope::RemovedRecord)))->toBe(2);
+});
+
+it('asks one statement for each 500 pairs, whoever stands twice in the list counts once', function (): void {
+    [$user, $person] = pasPatient();
+    $pairs = [[$user->id, $person->id], [$user->id, strtoupper($person->id)]];
+    for ($i = 0; $i < 500; $i++) {
+        $pairs[] = [$user->id, (string) Str::uuid7()];
+    }
+    app()->forgetScopedInstances();
+    $access = app(PersonAccess::class);
+
+    expect(pasStatements(fn () => $access->readAhead($pairs)))->toBe(2)
+        ->and(pasStatements(fn () => $access->readAhead(array_slice($pairs, 0, 500))))->toBe(1)
+        ->and(pasStatements(fn () => $access->readAhead([])))->toBe(0);
+});
+
+it('remembers nothing about an id that is nobody: it is asked singly, and forget() takes away what was read ahead', function (): void {
+    [$user, $person] = pasPatient();
+    app()->forgetScopedInstances();
+    $access = app(PersonAccess::class);
+    $nobody = (string) Str::uuid7();
+    $access->readAhead([[$user->id, $nobody], [$user->id, 'no uuid'], ['no uuid', $person->id], [$user->id, $person->id]]);
+    expect(pasStatements(fn () => $access->basis($user, $nobody, Scope::Bookings)))->toBe(1)
+        ->and($access->basis($user, $nobody, Scope::Bookings))->toBeNull()
+        ->and($access->basis($user, $person->id, Scope::Bookings))->toBe(PersonBasis::Own);
+
+    DB::table('persons')->where('id', $person->id)->update(['erased_at' => CarbonImmutable::now()]);
+    expect($access->basis($user, $person->id, Scope::Bookings))->toBe(PersonBasis::Own);
+    $access->forget();
+    expect($access->basis($user, $person->id, Scope::Bookings))->toBeNull();
+});
+
+it('gives a viewer of two people the scope of each of them, never of the other', function (): void {
+    [$holder, $person] = pasPatient();
+    [$otherLogin, $other] = pasPatient();
+    [$carer] = pasPatient();
+    foreach ([[$person, 'bookings', $holder], [$other, 'payments', $otherLogin]] as [$whom, $scope, $by]) {
+        $link = CaregiverLink::factory()->active()->create(['person_id' => $whom->id, 'caregiver_user_id' => $carer->id, 'invited_by' => $by->id]);
+        AccessGrant::factory()->create(['person_id' => $whom->id, 'grantee_type' => 'user', 'grantee_id' => $carer->id, 'scope' => $scope,
+            'source' => 'caregiver_link', 'caregiver_link_id' => $link->id, 'valid_from' => CarbonImmutable::now()->subMinute(), 'granted_by' => $by->id]);
+    }
+    app()->forgetScopedInstances();
+    $access = app(PersonAccess::class);
+    $access->readAhead([[$carer->id, $person->id], [$carer->id, $other->id], [$holder->id, $person->id], [$holder->id, $other->id]]);
+
+    expect($access->basis($carer, $person->id, Scope::Bookings))->toBe(PersonBasis::Caregiver)
+        ->and($access->basis($carer, $person->id, Scope::Payments))->toBeNull()
+        ->and($access->basis($carer, $other->id, Scope::Payments))->toBe(PersonBasis::Caregiver)
+        ->and($access->basis($carer, $other->id, Scope::Bookings))->toBeNull()
+        ->and($access->basis($holder, $person->id, Scope::Bookings))->toBe(PersonBasis::Own)
+        ->and($access->basis($holder, $other->id, Scope::Bookings))->toBeNull();
+});
