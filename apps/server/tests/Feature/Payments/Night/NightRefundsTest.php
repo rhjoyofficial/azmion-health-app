@@ -41,7 +41,7 @@ beforeEach(function (): void {
     $this->payment = $payment->refresh();
     /** So many refunds of one taka, on their way since noon. */
     $this->sent = fn (int $count, string $status = 'initiated'): array => array_map(function () use ($status): string {
-        $refund = Refund::factory()->walkedTo($status)->create(['checkout_id' => $this->payment->checkout_id, 'payment_id' => $this->payment->id, 'amount_taka' => 1, 'cash_taka' => 1, 'to_send_taka' => 1,
+        $refund = Refund::factory()->walkedTo($status)->create(['checkout_id' => $this->payment->checkout_id, 'payment_id' => $this->payment->id, 'amount_taka' => 1, 'cash_taka' => 1, 'to_send_taka' => $status === 'failed' ? 0 : 1,
             'rule_snapshot' => ['sent_at' => $this->clock->now()->toIso8601String()]]);
         $status === 'initiated' && DB::table('refunds')->where('id', $refund->id)->update(['gateway_refund_ref' => "REF{$refund->id}", 'next_check_at' => $this->clock->now()->addHours(6)]);
 
