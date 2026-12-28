@@ -18,6 +18,12 @@ it('registers the channel of the notice centre and no other', function (): void 
     expect(Broadcast::driver()->getChannels()->keys()->all())->toBe(['users.{id}']);
 });
 
+it('has one route for the live line, and none that names a login to the live server (user-auth)', function (): void {
+    $uris = collect(Route::getRoutes()->getRoutes())->map(fn ($route): string => $route->uri())->filter(fn (string $uri): bool => str_starts_with($uri, 'broadcasting'))->values()->all();
+
+    expect($uris)->toBe(['broadcasting/auth']);
+});
+
 it('opens a live line only for a login that is signed in on a live device and has agreed to the text of now', function (): void {
     $route = collect(Route::getRoutes()->getRoutes())->firstOrFail(fn ($route): bool => $route->uri() === 'broadcasting/auth');
 
