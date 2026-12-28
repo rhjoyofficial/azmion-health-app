@@ -87,8 +87,10 @@ afterAll(() => {
     window.history.replaceState(null, '', startUrl);
 });
 
-it('is on nothing special when the first page is opened', () => {
+it('is on nothing special when the first page is opened, and Tab begins with "skip to content"', async () => {
     expect(document.activeElement).toBe(document.body);
+    await userEvent.keyboard('{Tab}');
+    expect(document.activeElement?.getAttribute('href')).toBe('#main');
 });
 
 it('is on the heading of the next page, and that page is at its top', async () => {
