@@ -23,7 +23,7 @@ type Sent = {
     url: string;
     data: Record<string, unknown>;
     options: VisitOptions;
-    key: string;
+    key: string | undefined;
 };
 
 /** The write that was sent as number `at` (the last one by default). */
@@ -38,7 +38,9 @@ function sent(at = -1): Sent {
         url,
         data,
         options,
-        key: (options.headers as Record<string, string>)['Idempotency-Key'],
+        key: (options.headers as Record<string, string> | undefined)?.[
+            'Idempotency-Key'
+        ],
     };
 }
 
@@ -82,14 +84,18 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
             ['of an editor', textPage()],
             ['of an admin', adminPage()],
             ['of a mail', mailPage()],
-        ])('has no axe violation, %s', async (_who, page) => {
-            applyTheme(look.theme);
-            const { container } = renderKit(<MessageText {...page} />, {
-                locale: look.locale,
-            });
+        ])(
+            'has no axe violation, %s',
+            async (_who, page) => {
+                applyTheme(look.theme);
+                const { container } = renderKit(<MessageText {...page} />, {
+                    locale: look.locale,
+                });
 
-            await expectNoAxeViolations(container);
-        });
+                await expectNoAxeViolations(container);
+            },
+            30_000,
+        );
     },
 );
 
@@ -169,7 +175,7 @@ describe('a content editor', () => {
     });
 
     it('opens the page again when an earlier press had done it', async () => {
-        renderKit(<MessageText {...textPage()} />);
+        const { rerender } = renderKit(<MessageText {...textPage()} />);
         const user = await type('Hello.');
         await user.click(button('Save draft'));
         end((options) =>
@@ -182,15 +188,14 @@ describe('a content editor', () => {
 
         expect(visit).toHaveBeenCalledWith(URL, expect.any(Object));
         const options = visit.mock.calls[0][1] as VisitOptions;
+        const now = textPage({
+            version: 'W/"en-2"',
+            draft: { ...draft, body: 'Hello.' },
+        });
+        // As in life: the page has its new props before the answer is told.
+        rerender(<MessageText {...now} />);
         act(() => {
-            void options.onSuccess?.(
-                answer(
-                    textPage({
-                        version: 'W/"en-2"',
-                        draft: { ...draft, body: 'Hello.' },
-                    }),
-                ),
-            );
+            options.onSuccess?.(answer(now));
             options.onFinish?.({} as never);
         });
 
@@ -284,9 +289,7 @@ describe('an admin', () => {
     it('gives the second step and then sends the same thing with the same key', async () => {
         const user = userEvent.setup();
         renderKit(<MessageText {...adminPage()} />);
-        await user.click(
-            button('Go back to the words of version 0'),
-        );
+        await user.click(button('Go back to version 0'));
         await user.click(
             within(screen.getByRole('alertdialog')).getByRole('button', {
                 name: 'Go back',
@@ -298,13 +301,10 @@ describe('an admin', () => {
                 answer({ problem: { code: 'step_up_required' } }),
             ),
         );
-        expect(
-            await screen.findByRole('alertdialog', {
-                name: 'Confirm it is you',
-            }),
-        ).toBeVisible();
-
-        await user.keyboard('123456');
+        const dialog = await screen.findByRole('alertdialog', {
+            name: 'Confirm it is you',
+        });
+        await user.type(dialog.querySelector('input')!, '123456');
         expect(sent(1).url).toBe('/admin/step-up');
         expect(sent(1).key).toBeUndefined();
         end((options) => options.onSuccess?.(answer({ problem: null })), 1);

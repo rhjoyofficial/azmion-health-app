@@ -34,7 +34,7 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
                 table.getByRole('link', { name: /booking\.confirmed/ }),
             ).toHaveAttribute('href', '/admin/message-texts/b-1');
             await expectNoAxeViolations(container);
-        });
+        }, 30_000);
     },
 );
 

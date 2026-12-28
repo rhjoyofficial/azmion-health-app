@@ -54,10 +54,10 @@ const bangla = side({
     version: 'W/"bn-1"',
     live: words({
         id: 'b-1',
-        body: '{{brand}}: কনসাল্ট ঠিক হয়েছে: {{date}}, {{time}}। অ্যাপে দেখুন।',
+        body: '{{brand}}: পরামর্শ ঠিক হয়েছে: {{date}}, {{time}}। অ্যাপে দেখুন।',
         preview: {
             title: null,
-            body: 'দরদী: কনসাল্ট ঠিক হয়েছে: 15/01/2027, 5:30 pm। অ্যাপে দেখুন।',
+            body: 'দরদী: পরামর্শ ঠিক হয়েছে: 15/01/2027, 5:30 pm। অ্যাপে দেখুন।',
         },
     }),
     saveUrl: '/admin/message-texts/b-1',
@@ -123,7 +123,7 @@ export const textRow = (
     area: 'booking',
     channel: 'sms',
     words: {
-        bn: '{{brand}}: কনসাল্ট ঠিক হয়েছে: {{date}}, {{time}}। অ্যাপে দেখুন।',
+        bn: '{{brand}}: পরামর্শ ঠিক হয়েছে: {{date}}, {{time}}। অ্যাপে দেখুন।',
         en: '{{brand}}: your consult is booked for {{date}} at {{time}}.',
     },
     parts: { bn: 1, en: 2 },

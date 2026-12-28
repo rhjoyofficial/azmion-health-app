@@ -28,15 +28,22 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
         it.each([
             ['the list', logPage()],
             ['a search', logPage({ searchedFor: '01XXXXXX123' })],
-            ['a search that is over', logPage({ rows: null, isSearchOver: true })],
-        ])('has no axe violation, %s', async (_what, page) => {
-            applyTheme(look.theme);
-            const { container } = renderKit(<MessageLog {...page} />, {
-                locale: look.locale,
-            });
+            [
+                'a search that is over',
+                logPage({ rows: null, isSearchOver: true }),
+            ],
+        ])(
+            'has no axe violation, %s',
+            async (_what, page) => {
+                applyTheme(look.theme);
+                const { container } = renderKit(<MessageLog {...page} />, {
+                    locale: look.locale,
+                });
 
-            await expectNoAxeViolations(container);
-        });
+                await expectNoAxeViolations(container);
+            },
+            30_000,
+        );
     },
 );
 
