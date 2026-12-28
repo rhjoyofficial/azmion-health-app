@@ -19,6 +19,8 @@ One list for patients, doctors and staff, newest first, on the website and in th
 
 The bell takes its number from the shared prop `unreadNotices` (`BellCount`): one statement by `notifications_unread_index`, which stops at a hundred. A count that fails is reported and costs no page.
 
+`Reminders\BookingReminders` tells the side of a person of a consult that begins, at the marks of `reminders.before_consult_minutes`. Which bookings, how they stand under a lock, who is told and who gets the one SMS comes from `Booking\Support\BookingsToRemind`. Why nobody hears it twice: one key in `notice_keys` for the booking, its time and the mark, and one for each login, in the same commit as the notice. A worker that dies leaves neither, and the next minute hands the booking out again, up to 15 minutes late.
+
 ## What the database already refuses
 
 - `complaint_events` and `support_messages` are append-only (UPDATE, DELETE, TRUNCATE refused). A complaint or thread that has history cannot be deleted.

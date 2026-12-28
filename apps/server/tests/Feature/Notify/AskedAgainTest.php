@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\Notify\AskAgain;
 use App\Core\Notify\Circle;
 use App\Core\Notify\Contracts\MayStillHear;
+use App\Core\Notify\Contracts\ReminderSource;
 use App\Core\Notify\Contracts\StillTrue;
 use App\Core\Notify\Jobs\SendMessage;
 use App\Core\Notify\MessageAbout;
@@ -13,6 +14,7 @@ use App\Core\Notify\NothingToAsk;
 use App\Core\Notify\NoticeRules;
 use App\Core\Notify\OutgoingSms;
 use App\Core\Notify\Pot;
+use App\Core\Notify\ReminderSources;
 use App\Core\Notify\Sms\SmsAnswer;
 use App\Models\User;
 use App\Modules\Accounts\Models\CaregiverLink;
@@ -246,11 +248,12 @@ it('has an answer for everything that a sender writes a message about', function
             continue;
         }
         $code = (string) file_get_contents($file->getPathname());
-        // The word stands in the code, so this test can read it; the two places that build one from a row are Core's own.
+        // The word stands in the code, so this test can read it; the places that build one from a row are Core's own.
         preg_match_all('/new MessageAbout\(\s*(?:\'([a-z_]+)\'|([^,]+)),/', $code, $found, PREG_SET_ORDER);
         foreach ($found as $one) {
             if ($one[1] === '') {
-                expect($file->getFilename())->toBe('MessageLog.php');
+                // A planned reminder names its ref_type, which stands in no code here: the next test asks for each of those.
+                expect($file->getFilename())->toBeIn(['MessageLog.php', 'PlannedReminders.php']);
             } else {
                 $types[$one[1]] = $file->getFilename();
             }
@@ -261,6 +264,22 @@ it('has an answer for everything that a sender writes a message about', function
         expect(app(AskAgain::class)->answersFor($type))->toBeTrue("{$file} writes messages about `{$type}`, and nobody answers whether it is still true");
     }
     expect($types)->toHaveKey('code');
+});
+
+/** @return list<string> the words that a package plans reminders with, and nobody says whether they are still true */
+function againPlannedWithoutAnswer(): array
+{
+    return array_values(array_filter(app(ReminderSources::class)->types(), fn (string $type): bool => ! app(AskAgain::class)->answersFor($type)));
+}
+
+it('has an answer for every word that a package plans reminders with', function (): void {
+    expect(againPlannedWithoutAnswer())->toBe([]);
+
+    // No package plans one yet, so a word made up here shows that the question above finds the one that was forgotten.
+    app(ReminderSources::class)->bind('made_up_medicine', fn (): ReminderSource => Mockery::mock(ReminderSource::class));
+    expect(againPlannedWithoutAnswer())->toBe(['made_up_medicine']);
+    app(AskAgain::class)->about('made_up_medicine', fn (): StillTrue => new NothingToAsk);
+    expect(againPlannedWithoutAnswer())->toBe([]);
 });
 
 it('has an answer for every circle but the one of a dangerous value', function (): void {

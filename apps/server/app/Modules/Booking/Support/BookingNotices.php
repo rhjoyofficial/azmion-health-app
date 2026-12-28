@@ -66,8 +66,10 @@ final class BookingNotices
         $side = $this->side->userIds($booking->person_id, Scope::Bookings);
         $users = array_values(User::query()->whereIn('id', $side)->get()->reject(fn (User $one): bool => $this->access->isHiddenFrom($one, $booking))
             ->sortBy(fn (User $one): int|false => array_search($one->id, $side, true))->all());
-        $texted = NoticeRules::of($key)?->mustArrive === true ? null : $this->whoIsTexted($booking, $users);
-        $this->tell($users, $booking, $key, $at, fn (User $one): bool => $texted === null || $one->id === $texted, $booking->person_id);
+        // What must arrive goes to all of them; of the rest one login gets the SMS, and nobody when nobody is chosen.
+        $isForAll = NoticeRules::of($key)?->mustArrive === true;
+        $texted = $isForAll ? null : self::whoIsTexted(DB::table('persons')->where('id', $booking->person_id)->value('user_id'), $booking->booked_by_user_id, array_column($users, 'id'));
+        $this->tell($users, $booking, $key, $at, fn (User $one): bool => $isForAll || $one->id === $texted, $booking->person_id);
     }
 
     /** To the doctor of the booking. */
@@ -91,19 +93,20 @@ final class BookingNotices
     /**
      * One SMS for a person (plan-WP-15 decision 8): their own login, else who booked, if they are still on the side, else a manager.
      *
-     * @param  list<User>  $users  the side, as PersonSide orders it
+     * @param  string|null  $ownLogin  the login of the person the booking is for
+     * @param  string  $bookedBy  the login that booked it
+     * @param  list<string>  $side  who hears of it, as PersonSide orders them
+     * @return string|null null: nobody is there, so nobody gets an SMS
      */
-    private function whoIsTexted(Booking $booking, array $users): string
+    public static function whoIsTexted(?string $ownLogin, string $bookedBy, array $side): ?string
     {
-        $ids = array_column($users, 'id');
-        $own = DB::table('persons')->where('id', $booking->person_id)->value('user_id');
-        foreach ([$own, $booking->booked_by_user_id] as $first) {
-            if ($first !== null && in_array($first, $ids, true)) {
+        foreach ([$ownLogin, $bookedBy] as $first) {
+            if ($first !== null && in_array($first, $side, true)) {
                 return $first;
             }
         }
 
-        return $ids[0] ?? '';
+        return $side[0] ?? null;
     }
 
     /**

@@ -41,7 +41,8 @@ The rows of 1 to 3 are WRITTEN without a change, not only locked: at REPEATABLE 
 - `Doctors/Support/CannotCome`: "the doctor cannot come" is decided by its cause, never by the mark of the reconcile.
 - `Support/YesBeforePaying`: who may say yes to the consult has said it before a payment starts. Every checkout asks it; `ConfirmBooking` never does.
 - `Contracts/PaymentDoor`: is anything for sale at all. `Defaults/PracticePayments` is open only on a developer's computer with sample mode on.
-- `Support/BookingNotices`: who is told what; sent after the commit, to those who stand on the person's side at that moment.
+- `Support/BookingNotices`: who is told what; sent after the commit, to those who stand on the person's side at that moment. `whoIsTexted()` alone says which login gets the one SMS.
+- `Support/BookingsToRemind`: the bookings that begin between two moments, and many of them at once with their people, for the reminders. It locks them `FOR SHARE` (step 5): a cancel or a move waits until they were told, or is seen.
 - `Http/Support/BookingParts`: the parts of a page that more than one page shows.
 - `Accounts/Support/WhoToCall`: whose number the office calls about a person.
 

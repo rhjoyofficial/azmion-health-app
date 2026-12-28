@@ -184,3 +184,36 @@ it('names a partition after its table and UTC month', function (): void {
     expect(Partitions::nameFor('audit_logs', CarbonImmutable::parse('2027-02-01 03:00:00', 'Asia/Dhaka')))
         ->toBe('audit_logs_2027_01');
 });
+
+/*
+ * plan-WP-15 decision 40: a month leaves when it is wholly over and holds no row any more.
+ */
+
+function months(string $table): array
+{
+    return DB::table('pg_inherits')->whereRaw('inhparent = ?::regclass', [$table])->selectRaw('inhrelid::regclass::text AS name')->orderBy('name')->pluck('name')->all();
+}
+
+it('drops the months that are over and empty, and no other', function (): void {
+    TestClock::install('2027-04-15 06:00:00');
+    $partitions = app(Partitions::class);
+    $partitions->ensure('message_logs', CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2027-05-01'));
+    MessageLog::factory()->create(['created_at' => CarbonImmutable::parse('2027-01-31 23:59:59.999999+00')]);
+
+    expect($partitions->dropEmptyBefore('message_logs', CarbonImmutable::parse('2027-02-28 23:59:59.999999+00')))->toBe(['message_logs_2026_12'])
+        ->and(months('message_logs'))->toContain('message_logs_2027_01')->toContain('message_logs_2027_02')
+        // The first moment of March: February is over now.
+        ->and($partitions->dropEmptyBefore('message_logs', CarbonImmutable::parse('2027-03-01 00:00:00+00')))->toBe(['message_logs_2027_02'])
+        ->and(months('message_logs'))->toContain('message_logs_2027_01')->toContain('message_logs_2027_03')
+        ->and(DB::scalar("SELECT to_regclass('message_logs_2027_02') IS NULL"))->toBeTrue()
+        ->and(DB::table('message_logs')->count())->toBe(1);
+});
+
+it('leaves a table alone that is no month of ours, and refuses one without months', function (): void {
+    TestClock::install('2027-04-15 06:00:00');
+    DB::statement("CREATE TABLE message_logs_by_hand PARTITION OF message_logs FOR VALUES FROM ('2020-01-01 00:00:00+00') TO ('2020-02-01 00:00:00+00')");
+    app(Partitions::class)->dropEmptyBefore('message_logs', CarbonImmutable::parse('2027-01-01 00:00:00+00'));
+
+    expect(months('message_logs'))->toContain('message_logs_by_hand')
+        ->and(fn () => app(Partitions::class)->dropEmptyBefore('users', CarbonImmutable::now()))->toThrow(InvalidArgumentException::class);
+});

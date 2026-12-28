@@ -498,6 +498,7 @@ const ARCH_ERASED_FILTERS = [
     'app/Modules/Accounts/Support/FormerFamily.php' => 'who managed a removed dependant: the person is removed on purpose',
     'app/Modules/Accounts/Support/PersonFacts.php' => 'answers about a switched-off person too (a doctor with an open alert must be able to call)',
     'app/Modules/Accounts/Actions/Family/RestoreDependant.php' => 'looks for a removed dependant',
+    'app/Modules/Accounts/Support/Families.php' => 'managersOfIds() answers as managersOfId(): removed and switched-off people go on, so that basis() can judge them',
     'app/Modules/Accounts/Support/FamilyLists.php' => 'the removed dependants of the family page',
     'app/Modules/Accounts/Support/CaregiverLists.php' => 'the links to removed and to switched-off people',
     'app/Modules/Accounts/Support/FamiliesSinceMove.php' => 'takes back what a taken number did, whatever the account is now',

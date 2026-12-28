@@ -10,6 +10,7 @@ use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\PersonBasis;
+use App\Modules\Accounts\Support\PersonSide;
 use App\Modules\Accounts\Support\Scope;
 use App\Modules\Doctors\Models\Doctor;
 use Carbon\CarbonImmutable;
@@ -360,4 +361,27 @@ it('gives a viewer of two people the scope of each of them, never of the other',
         ->and($access->basis($carer, $other->id, Scope::Bookings))->toBeNull()
         ->and($access->basis($holder, $person->id, Scope::Bookings))->toBe(PersonBasis::Own)
         ->and($access->basis($holder, $other->id, Scope::Bookings))->toBeNull();
+});
+
+it('names the same side for many people at once as for each of them, in every scope and at four moments', function (): void {
+    [, $people] = pasWorld();
+    $ids = array_values(array_map(fn (Person $person): string => $person->id, $people));
+    $named = 0;
+    foreach ([0, 2, 3, 70] as $days) {
+        $this->clock->set($this->now->addDays($days));
+        foreach (Scope::cases() as $scope) {
+            app()->forgetScopedInstances();
+            $many = app(PersonSide::class)->ofMany($ids, $scope);
+            expect(array_keys($many))->toBe($ids);
+            foreach ($people as $whom => $person) {
+                app()->forgetScopedInstances();
+                $one = app(PersonSide::class)->userIds($person->id, $scope);
+                expect($many[$person->id])->toBe($one, "{$whom}, {$scope->value}, after {$days} days");
+                $named += count($one);
+            }
+        }
+    }
+
+    // Not green because nobody was named.
+    expect($named)->toBeGreaterThan(300);
 });
