@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\DataRights\ExportBundle;
 use App\Core\DataRights\PersonDataMap;
 use App\Core\DataRights\PersonDataRegistry;
+use App\Core\Ledger\LedgerAccounts;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Payments\DataRights\MoneySection;
@@ -15,6 +16,7 @@ use App\Modules\Payments\Models\MoneyDifference;
 use App\Modules\Payments\Models\PatientDue;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
+use App\Modules\Payments\Models\SettlementRow;
 use App\Modules\Payments\Support\Postings;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
@@ -153,13 +155,19 @@ describe('at a deletion', function (): void {
             $solved = ['status' => 'solved', 'solved_by' => $this->office->id, 'solved_at' => $this->clock->now(), 'note' => MONEY_WORDS];
             $ofPayment = MoneyDifference::factory()->create(['payment_id' => $payment->id, ...$solved]);
             $ofRefund = MoneyDifference::factory()->create(['kind' => 'refund_unknown', 'payment_id' => null, 'refund_id' => $refund->id, ...$solved]);
+            // What the night finds names the paper or the account alone (CompareSums).
+            $ofPaper = MoneyDifference::factory()->create(['kind' => 'paper', 'payment_id' => null, 'invoice_id' => Invoice::factory()->create(['checkout_id' => $payment->checkout_id, 'person_id' => $for->id])->id, ...$solved]);
+            $ofWallet = MoneyDifference::factory()->create(['kind' => 'ledger', 'payment_id' => null, 'ledger_account_id' => app(LedgerAccounts::class)->forOwner('2200-patient-wallet', 'user', $payer->id), ...$solved]);
+            $settled = SettlementRow::factory()->create(['payment_id' => $payment->id]);
+            $ofReport = MoneyDifference::factory()->create(['payment_id' => null, 'settlement_row_id' => $settled->id, ...$solved]);
+            $all = [$ofPayment, $ofRefund, $ofPaper, $ofWallet, $ofReport];
 
             return static fn (): array => ['payment' => $payment->refresh()->hold_note, 'refund' => $refund->refresh()->rule_snapshot, 'due' => $due->refresh()->waive_reason,
-                'approval' => $approval->refresh()->reason, 'differences' => [$ofPayment->refresh()->note, $ofRefund->refresh()->note]];
+                'approval' => $approval->refresh()->reason, 'differences' => array_map(static fn (MoneyDifference $one): ?string => $one->refresh()->note, $all)];
         };
         $this->full = ['payment' => MONEY_WORDS, 'refund' => ['rule_bp' => 10000, 'note' => MONEY_WORDS, 'sent_at' => '2027-01-15T06:00:00Z'], 'due' => MONEY_WORDS, 'approval' => MONEY_WORDS,
-            'differences' => [MONEY_WORDS, MONEY_WORDS]];
-        $this->empty = ['payment' => null, 'refund' => ['rule_bp' => 10000, 'sent_at' => '2027-01-15T06:00:00Z'], 'due' => '(erased)', 'approval' => '(erased text)', 'differences' => ['(erased text)', '(erased text)']];
+            'differences' => array_fill(0, 5, MONEY_WORDS)];
+        $this->empty = ['payment' => null, 'refund' => ['rule_bp' => 10000, 'sent_at' => '2027-01-15T06:00:00Z'], 'due' => '(erased)', 'approval' => '(erased text)', 'differences' => array_fill(0, 5, '(erased text)')];
     });
 
     it('loses every word about the payer, keeps the rows, and says so', function (): void {
@@ -172,7 +180,7 @@ describe('at a deletion', function (): void {
         foreach (['payments' => 'hold_note', 'refunds' => 'rule_snapshot', 'patient_dues' => 'waive_reason', 'money_approvals' => 'reason'] as $table => $column) {
             expect($outcome[$table])->toBe(["1 anonymised ({$column})", '1 kept (part of the money records, retention.finance.years, plan-WP-13 decision 48)']);
         }
-        expect($outcome['money_differences'])->toBe(['2 anonymised (note)'])->and($outcome['checkouts'][0])->toStartWith('1 kept')
+        expect($outcome['money_differences'])->toBe(['5 anonymised (note)'])->and($outcome['checkouts'][0])->toStartWith('1 kept')
             ->and(ErasureFixtures::log($this->person))->toHaveKeys(['payments anonymised', 'refunds anonymised', 'patient_dues anonymised', 'money_approvals anonymised', 'money_differences anonymised']);
     });
 
@@ -188,9 +196,13 @@ describe('at a deletion', function (): void {
     it('leaves the proof about the office: why a limit was changed, and words of a request of somebody else', function (): void {
         $limit = MoneyApproval::factory()->create(['kind' => 'setting_value', 'payload' => ['key' => 'x', 'value' => 1], 'reason' => 'The board decided it']);
         $limit->update(['status' => 'refused', 'decided_by' => $this->office->id, 'decided_at' => $this->clock->now()]);
+        // A line of the bank that belongs to no payment of ours, and an account of the house.
+        $solved = ['payment_id' => null, 'status' => 'solved', 'solved_by' => $this->office->id, 'solved_at' => $this->clock->now(), 'note' => MONEY_WORDS];
+        $ofNobody = MoneyDifference::factory()->create(['settlement_row_id' => SettlementRow::factory()->create(['payment_id' => null, 'match_status' => 'missing_payment'])->id, ...$solved]);
+        $ofHouse = MoneyDifference::factory()->create(['kind' => 'ledger', 'ledger_account_id' => app(LedgerAccounts::class)->shared('1000-bank'), ...$solved]);
         ErasureFixtures::run(ErasureFixtures::due($this->clock, $this->person));
 
-        expect($limit->refresh()->reason)->toBe('The board decided it');
+        expect($limit->refresh()->reason)->toBe('The board decided it')->and($ofNobody->refresh()->note)->toBe(MONEY_WORDS)->and($ofHouse->refresh()->note)->toBe(MONEY_WORDS);
     });
 
     it('has a map row for every free word of the money, and an eraser that takes out exactly those', function (): void {

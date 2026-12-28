@@ -414,8 +414,9 @@ describe('the accept is refused, and changes nothing', function (): void {
         'a refund beside the one it was for only' => [['refunds.rule_snapshot' => [], 'checkouts.person_id' => []], 'login_used_elsewhere'],
         'a decision beside whom it is about' => [['money_approvals.reason' => [], 'money_approvals.beneficiary_user_id' => []], null],
         'a decision alone' => [['money_approvals.reason' => []], 'login_used_elsewhere'],
-        'a difference beside the basket' => [['money_differences.note' => [], 'checkouts.payer_user_id' => []], null],
-        'a difference with another rule' => [['money_differences.note' => ['erase' => 'delete'], 'checkouts.payer_user_id' => []], 'login_used_elsewhere'],
+        'a difference beside the basket and the account of a wallet' => [['money_differences.note' => [], 'checkouts.payer_user_id' => [], 'ledger_accounts.owner_id' => []], null],
+        'a difference beside the basket only' => [['money_differences.note' => [], 'checkouts.payer_user_id' => []], 'login_used_elsewhere'],
+        'a difference with another rule' => [['money_differences.note' => ['erase' => 'delete'], 'checkouts.payer_user_id' => [], 'ledger_accounts.owner_id' => []], 'login_used_elsewhere'],
     ]);
 
     it('asks the database about all tables at once, however many of them hold words', function (): void {
