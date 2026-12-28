@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use App\Core\Http\Middleware\Idempotency;
+use App\Modules\Payments\PaymentsServiceProvider;
 use App\Modules\Payments\Support\MoneyRights;
 use Illuminate\Routing\Route as RoutingRoute;
+use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
@@ -115,6 +117,16 @@ function pay13_routes(): array
 it('has exactly these routes, each with its key, its limiter and its middleware in this order', function (): void {
     expect(array_map(static fn (RoutingRoute $route): array => $route->gatherMiddleware(), pay13_routes()))->toBe(pay13_wanted());
 });
+
+it('has the address of the practice bank only on a computer of ours', function (string $environment, bool $isThere): void {
+    app()->detectEnvironment(static fn (): string => $environment);
+    Route::setRoutes(new RouteCollection);
+    (new PaymentsServiceProvider(app()))->boot();
+    $found = pay13_routes();
+
+    expect(array_key_exists('GET practice-bank/{payment}', $found))->toBe($isThere)->and(array_key_exists('POST practice-bank/{payment}', $found))->toBe($isThere)
+        ->and($found)->toHaveKey('GET app/payments');
+})->with([['testing', true], ['local', true], ['staging', false], ['production', false]]);
 
 it('takes ids only where an address holds one, and the three answers of the bank', function (): void {
     foreach (pay13_routes() as $address => $route) {

@@ -39,9 +39,10 @@ final class TellAboutMoney
         }
     }
 
+    /** `cash_taka` is what went back the way it was paid. `to_send_taka` is 0 again on every row that is done. */
     public function done(RefundDone $event): void
     {
         $refund = Refund::query()->findOrFail($event->refundId);
-        $this->notices->payer($refund->checkout_id, $refund->to_send_taka > 0 ? MoneyNotices::REFUND_ARRIVED : MoneyNotices::REFUND_IN_WALLET);
+        $this->notices->payer($refund->checkout_id, $refund->cash_taka > 0 ? MoneyNotices::REFUND_ARRIVED : MoneyNotices::REFUND_IN_WALLET);
     }
 }

@@ -38,7 +38,7 @@ final class PaymentProblem extends RuntimeException implements ShouldntReport
 
     public function words(): string
     {
-        return Words::get("payment_errors.{$this->problem}", array_filter($this->facts, is_scalar(...)));
+        return Words::get("payment_errors.{$this->problem}", array_filter($this->facts, static fn (mixed $fact): bool => is_int($fact) || is_string($fact)));
     }
 
     public function render(Request $request): Response
