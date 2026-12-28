@@ -50,6 +50,16 @@ final class Differences
         MoneyDifference::query()->whereIn('kind', array_column($kinds, 'value'))->where($about)->where('status', 'open')->update(['status' => 'gone', 'solved_at' => $this->now()]);
     }
 
+    /**
+     * Both sides are equal for everything that is not named here.
+     *
+     * @param  list<string>  $ids  what still differs
+     */
+    public function goneBut(DifferenceKind $kind, string $column, array $ids): void
+    {
+        MoneyDifference::query()->where('kind', $kind->value)->where('status', 'open')->whereNotIn($column, $ids)->update(['status' => 'gone', 'solved_at' => $this->now()]);
+    }
+
     private function now(): string
     {
         return $this->clock->now()->utc()->format('Y-m-d H:i:s.uP');

@@ -41,21 +41,27 @@ final class NightRuns
         return $this->clock->now()->lessThan(DhakaTime::fromDhaka($today.' '.self::START)->addMinutes($minutesLate)) ? null : $today;
     }
 
-    public function begin(string $night): void
+    /** @param list<string> $parts of NightPart */
+    public function begin(string $night, array $parts = NightPart::ASKING): void
     {
         $now = self::text($this->clock->now());
         DB::table('night_runs')->insertOrIgnore(array_map(static fn (string $part): array => ['night' => $night, 'part' => $part, 'started_at' => $now, 'moved_at' => $now, 'created_at' => $now, 'updated_at' => $now],
-            NightPart::ASKING));
+            $parts));
     }
 
-    /** The oldest one that is not done, if nobody is at it. */
-    public function take(): ?NightRun
+    /**
+     * The oldest one that is not done, if nobody is at it.
+     *
+     * @param  list<string>  $parts
+     * @param  int  $busySeconds  longer than the job may run
+     */
+    public function take(array $parts = NightPart::ASKING, int $busySeconds = self::BUSY_SECONDS): ?NightRun
     {
-        $run = $this->open()->first();
+        $run = $this->open($parts)->first();
         $now = $this->clock->now();
         $isMine = $run !== null && NightRun::query()->whereKey($run->id)->whereNull('finished_at')
             ->where(static fn (Builder $query) => $query->whereNull('busy_until')->orWhere('busy_until', '<=', self::text($now)))
-            ->update(['busy_until' => self::text($now->addSeconds(self::BUSY_SECONDS)), 'moved_at' => self::text($now)]) === 1;
+            ->update(['busy_until' => self::text($now->addSeconds($busySeconds)), 'moved_at' => self::text($now)]) === 1;
 
         return $isMine ? $run->refresh() : null;
     }
@@ -81,19 +87,23 @@ final class NightRuns
 
     public function isAnyOpen(): bool
     {
-        return $this->open()->exists();
+        return $this->open(NightPart::ASKING)->exists();
     }
 
-    /** Somebody has to start it: it stopped, or nobody was there at the hour. */
-    public function standsStill(): bool
+    /**
+     * Somebody has to start it: it stopped, or nobody was there at the hour.
+     *
+     * @param  list<string>  $parts
+     */
+    public function standsStill(array $parts = NightPart::ASKING, int $minutes = self::STANDS_STILL_MINUTES): bool
     {
-        $first = $this->open()->first();
+        $first = $this->open($parts)->first();
         if ($first !== null) {
-            return $first->moved_at->lessThanOrEqualTo($this->clock->now()->subMinutes(self::STANDS_STILL_MINUTES));
+            return $first->moved_at->lessThanOrEqualTo($this->clock->now()->subMinutes($minutes));
         }
-        $tonight = $this->tonight(self::STANDS_STILL_MINUTES);
+        $tonight = $this->tonight($minutes);
 
-        return $tonight !== null && NightRun::query()->where('night', $tonight)->whereIn('part', NightPart::ASKING)->doesntExist();
+        return $tonight !== null && NightRun::query()->where('night', $tonight)->whereIn('part', $parts)->doesntExist();
     }
 
     /** What this night has used of its limit: the rows it asked about and those it had to leave. */
@@ -102,11 +112,14 @@ final class NightRuns
         return (int) NightRun::query()->where('night', $run->night->toDateString())->whereIn('part', NightPart::LIMITED)->sum(DB::raw('asked + not_asked'));
     }
 
-    /** @return Builder<NightRun> */
-    private function open(): Builder
+    /**
+     * @param  list<string>  $parts
+     * @return Builder<NightRun>
+     */
+    private function open(array $parts): Builder
     {
-        return NightRun::query()->whereIn('part', NightPart::ASKING)->whereNull('finished_at')
-            ->where('started_at', '>=', self::text($this->clock->now()->subDays(self::DAYS_MAX)))->orderBy('night')->orderByRaw('array_position(?::text[], part)', ['{'.implode(',', NightPart::ASKING).'}']);
+        return NightRun::query()->whereIn('part', $parts)->whereNull('finished_at')
+            ->where('started_at', '>=', self::text($this->clock->now()->subDays(self::DAYS_MAX)))->orderBy('night')->orderByRaw('array_position(?::text[], part)', ['{'.implode(',', $parts).'}']);
     }
 
     /** With the parts of a second: the query builder drops them. */

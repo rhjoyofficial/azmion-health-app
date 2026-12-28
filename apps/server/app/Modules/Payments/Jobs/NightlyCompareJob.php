@@ -28,26 +28,26 @@ final class NightlyCompareJob implements ShouldBeUniqueUntilProcessing, ShouldQu
 
     public int $uniqueFor = 600;
 
-    /** @param string|null $night a day of before (YYYY-MM-DD, Dhaka), after a backup was put back; null: tonight, when it is time */
-    public function __construct(public readonly ?string $night = null)
+    /** @param string|null $day one of before (YYYY-MM-DD, Dhaka), after a backup was put back; null: tonight, when it is time */
+    public function __construct(public readonly ?string $day = null)
     {
         $this->onQueue(QueueName::Payments->value);
     }
 
     public function uniqueId(): string
     {
-        return $this->night ?? 'tonight';
+        return $this->day ?? 'tonight';
     }
 
     public function handle(NightRuns $runs, CompareBatch $payments, AskRefundsBatch $refunds): void
     {
-        $night = $this->night ?? $runs->tonight();
+        $night = $this->day ?? $runs->tonight();
         if ($night !== null) {
             $runs->begin($night);
         }
         $run = $runs->take();
         if ($run !== null && ($run->part === NightPart::Refunds->value ? $refunds : $payments)->handle($run)) {
-            self::dispatch($this->night);
+            self::dispatch($this->day);
         }
     }
 }

@@ -23,6 +23,9 @@ enum NightPart: string
     /** The parts that ask the bank, one after the other. WP-13b adds the wallet money on its way to a card here. */
     public const array ASKING = ['paid', 'payments', 'refunds'];
 
+    /** Our own sums. They wait for nobody, so they have a job of their own. */
+    public const array OWN_SUMS = ['sums'];
+
     /** The parts that share `payments.nightly_check_limit`. */
     public const array LIMITED = ['paid', 'payments'];
 }

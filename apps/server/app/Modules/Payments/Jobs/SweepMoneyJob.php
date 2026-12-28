@@ -7,6 +7,7 @@ namespace App\Modules\Payments\Jobs;
 use App\Core\Time\Clock;
 use App\Modules\Payments\Actions\Checkout\LetGoOfBasket;
 use App\Modules\Payments\Enums\CheckoutStatus;
+use App\Modules\Payments\Enums\NightPart;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Support\NightRuns;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -23,6 +24,9 @@ final class SweepMoneyJob implements ShouldQueue
     use Queueable;
 
     private const int AT_ONCE = 200;
+
+    /** Checks that failed are not tried every five minutes. */
+    private const int SUMS_STAND_STILL_MINUTES = 60;
 
     public int $timeout = 55;
 
@@ -47,6 +51,9 @@ final class SweepMoneyJob implements ShouldQueue
 
         if ($nights->standsStill()) {
             NightlyCompareJob::dispatch();
+        }
+        if ($nights->standsStill(NightPart::OWN_SUMS, self::SUMS_STAND_STILL_MINUTES)) {
+            NightlySumsJob::dispatch();
         }
     }
 }
