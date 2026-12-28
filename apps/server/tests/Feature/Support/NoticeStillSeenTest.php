@@ -225,11 +225,11 @@ it('shows money only to the login that paid, whoever else may see the person', f
 
 it('shows finance a notice about money only while the role may open the page', function (string $type, string $page, string $right): void {
     $thing = (string) Str::uuid7();
-    [$finance, $before, $office] = [AccessFixtures::staff(['FIN']), AccessFixtures::staff(['FIN']), AccessFixtures::staff(['CE'])];
+    [$finance, $before, $office] = [AccessFixtures::staff(['FIN']), AccessFixtures::staff(['FIN', 'CE']), AccessFixtures::staff(['CE'])];
     foreach ([$finance, $before, $office] as $each) {
         NoticeFixtures::row($each, 'money.finance_request', ['type' => $type, 'id' => $thing]);
     }
-    DB::table('user_roles')->where('user_id', $before->id)->update(['revoked_at' => now()]);
+    DB::table('user_roles')->where('user_id', $before->id)->where('role_id', DB::table('roles')->where('code', 'FIN')->value('id'))->update(['revoked_at' => now()]);
     expect(Gate::forUser($finance)->allows($right))->toBeTrue();
 
     wp15b_whole($finance, 'money.finance_request', $page.$thing);
