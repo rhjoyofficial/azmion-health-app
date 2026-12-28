@@ -344,7 +344,7 @@ it('a message written before the erasure and committed after it: nothing of the 
         ->and(wp15RowsOf($this->pair, $user))->toBe(['messages' => 0, 'notices' => 0, 'planned' => 0]);
 })->with(RacePair::LEVELS)->with(['a worker comes' => true, 'only the night comes' => false]);
 
-it('a planned reminder that waits for the erasure and is written after it goes in the night', function (string $level): void {
+it('a planned reminder that is written while the erasure runs goes in the night', function (string $level): void {
     $user = $this->pair->committed(fn (): User => User::factory()->withPhone(WP15_NUMBER)->create());
     $answer = $this->pair->raceThenAgain($level, wp15EraseLogin($user), function () use ($user): string {
         ScheduledNotification::factory()->create(['user_id' => $user->id]);
@@ -352,7 +352,8 @@ it('a planned reminder that waits for the erasure and is written after it goes i
         return 'planned';
     });
 
-    expect($answer)->toBe(['waited' => true, 'value' => 'planned', 'error' => null])
+    // The foreign key does not make it wait: the erasure changes no column of a whole unique index of `users`.
+    expect($answer)->toBe(['waited' => false, 'value' => 'planned', 'error' => null])
         ->and(wp15RowsOf($this->pair, $user)['planned'])->toBe(1)
         ->and($this->pair->on(fn (): array => app(LateRows::class)->end()))->toBe(['message_logs' => 0, 'notifications' => 0, 'scheduled_notifications' => 1])
         ->and(wp15RowsOf($this->pair, $user))->toBe(['messages' => 0, 'notices' => 0, 'planned' => 0]);
