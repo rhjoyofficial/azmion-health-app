@@ -104,7 +104,7 @@ final class QuoteCheckout
     private function holderOf(array $basketIds, ?Checkout $own): ?Checkout
     {
         return Checkout::query()->whereKey(array_values(array_unique(array_diff($basketIds, [$own?->id]))))->whereIn('status', CheckoutStatus::LIVING)->orderBy('id')->get()
-            ->first(fn (Checkout $one): bool => ($one->expires_at === null || $one->expires_at->greaterThan($this->clock->now()))
+            ->first(fn (Checkout $one): bool => $one->expires_at->greaterThan($this->clock->now())
                 && $this->purposes->of($one->purpose_type)->facts($one->purpose_id)->wanted);
     }
 }
