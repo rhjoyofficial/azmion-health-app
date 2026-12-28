@@ -201,7 +201,10 @@ export type MyPaymentPage = {
     payment: MyPaymentRow;
     lines: PriceLine[];
     refunds: RefundTrack[];
+    /** Only papers whose file is there. */
     papers: PaperLink[];
+    /** The receipt is being made: it may take some minutes. */
+    isPaperBeingMade: boolean;
     /** Null when the viewer may not see the booking any more. */
     bookingUrl: string | null;
     /** Null: nothing was paid, or a request is open. */
