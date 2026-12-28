@@ -636,5 +636,16 @@
     "settings_catalogue.payments.fee.max_taka.label": "Largest consultation fee",
     "settings_catalogue.payments.fee.max_taka.description": "Largest consultation fee, in whole taka. Never below the smallest fee. Change needs step-up.",
     "settings_catalogue.shifts.max_hours.label": "Longest duty shift",
-    "settings_catalogue.shifts.max_hours.description": "Longest duty shift, in hours."
+    "settings_catalogue.shifts.max_hours.description": "Longest duty shift, in hours.",
+    "settings_catalogue.group.sms": "SMS",
+    "settings_catalogue.notifications.sms_by_notice.label": "SMS for each notice",
+    "settings_catalogue.notifications.sms_by_notice.description": "Which notices also go out as SMS. Every notice stays in the app. Warnings about the account, money and medicines cannot be switched off.",
+    "settings_catalogue.sms.per_second.label": "SMS per second",
+    "settings_catalogue.sms.per_second.description": "The most ordinary SMS we send in one second. 0 means no limit. Codes and urgent messages never wait.",
+    "settings_catalogue.sms.daily_parts.label": "SMS parts per day",
+    "settings_catalogue.sms.daily_parts.description": "How many SMS parts we may send in one day, for each kind of message. When a kind is used up, its messages stay in the app. Codes for doctors and staff are counted and never refused.",
+    "settings_catalogue.sms.per_person.label": "SMS to one person",
+    "settings_catalogue.sms.per_person.description": "SMS to one person: ordinary ones in an hour and in a day, urgent ones in an hour. Codes and dangerous values are not counted here.",
+    "settings_catalogue.rate_limits.otp_number_day.label": "One-time codes to one number in a day",
+    "settings_catalogue.rate_limits.otp_number_day.description": "One-time codes to one phone number in a day, all kinds together: [count, minutes]."
 }

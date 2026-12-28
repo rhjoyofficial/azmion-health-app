@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Support\Actions\Notices;
+
+use App\Core\Notify\Models\Notification;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Where a notice leads, made from the type of its thing for the website the reader is on (plan-WP-15 decision 16). The row holds a
+ * type and an id only; an address never comes from it. The page behind the address asks for the right again.
+ *
+ * A package whose notices have a link adds its type here. Null: this website has no page for it.
+ */
+final class NoticeAddresses
+{
+    /** type => surface => page. {id} is the thing, {person} the person of the notice, {doctor} the doctor of the offer. */
+    private const array PAGES = [
+        'booking' => [
+            'app' => '/app/people/{person}/bookings/{id}',
+            'console' => '/console/bookings/{id}',
+            'admin' => '/admin/bookings/{id}',
+        ],
+        'family_member' => ['app' => '/app/family'],
+        'caregiver_link' => ['app' => '/app/caregivers'],
+        'vault_shares' => [
+            'app' => '/app/people/{id}/vault/shares',
+            'console' => '/console/shared-records/{id}',
+        ],
+        'phone_move' => ['admin' => '/admin/phone-moves/{id}'],
+        'doctor_document_type' => ['console' => '/console/credentials'],
+        'doctor_fee_offer' => [
+            'console' => '/console/fee-offers',
+            'admin' => '/admin/doctors/{doctor}',
+        ],
+        'health_video' => [
+            'console' => '/console/videos/{id}',
+            'admin' => '/admin/videos/{id}',
+        ],
+        'doctor_application' => ['admin' => '/admin/doctor-applications/{id}'],
+        'doctor' => ['admin' => '/admin/doctors/{id}'],
+        // WP-13a brings the pages of the money.
+        'checkout' => [],
+        'patient_due' => [],
+    ];
+
+    public static function knows(string $type): bool
+    {
+        return array_key_exists($type, self::PAGES);
+    }
+
+    /**
+     * @param  'app'|'console'|'admin'  $surface
+     * @param  list<Notification>  $notices  those that can be opened
+     * @return array<string, string> id of the notice => the address on this website
+     */
+    public function of(string $surface, array $notices): array
+    {
+        $offers = $surface === 'admin' ? array_filter($notices, fn (Notification $one): bool => ($one->data['type'] ?? null) === 'doctor_fee_offer') : [];
+        $doctors = $offers === [] ? [] : DB::table('doctor_fee_offers')->whereIn('id', array_map(fn (Notification $one): ?string => $one->data['id'] ?? null, $offers))->pluck('doctor_id', 'id')->all();
+
+        $addresses = [];
+        foreach ($notices as $notice) {
+            $page = self::PAGES[$notice->data['type'] ?? ''][$surface] ?? null;
+            $values = ['{id}' => $notice->data['id'] ?? null, '{person}' => $notice->person_id, '{doctor}' => $doctors[$notice->data['id'] ?? ''] ?? null];
+            $address = $page === null ? null : strtr($page, array_filter($values));
+            // Something it needs is not there: no address at all.
+            if ($address !== null && ! str_contains($address, '{')) {
+                $addresses[$notice->id] = $address;
+            }
+        }
+
+        return $addresses;
+    }
+}

@@ -39,6 +39,7 @@
     "admin_brand.contrast.passes": "Easy to read",
     "admin_brand.contrast.fails": "Too little contrast: hard to read",
     "admin_brand.contrast.save_off": "Save stays off until every pair is easy to read.",
+    "admin_brand.name_cost": "This name costs more",
     "admin_brand.save.title": "Save the brand?",
     "admin_brand.save.body": "Every app, the website and new PDFs pick it up on their next load. The page showed brand version {n}.",
     "admin_brand.save.confirm": "Save brand",

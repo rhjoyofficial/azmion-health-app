@@ -196,6 +196,13 @@ export const adminNav: NavNode[] = [
                 href: '/admin/consent-texts',
                 permissions: ['accounts.consent_texts.publish'],
             },
+            // WP-15: the texts of our messages (AD-37).
+            {
+                key: 'message-texts',
+                labelKey: 'admin_nav.message_texts',
+                href: '/admin/message-texts',
+                permissions: ['support.templates.edit'],
+            },
         ],
     },
     {
@@ -274,6 +281,13 @@ export const adminNav: NavNode[] = [
                 labelKey: 'admin_nav.consent_log',
                 href: '/admin/consent-log',
                 permissions: ['accounts.consent_log.read'],
+            },
+            // WP-15: which message went, and what became of it.
+            {
+                key: 'message-log',
+                labelKey: 'admin_nav.message_log',
+                href: '/admin/message-log',
+                permissions: ['support.message_log.read'],
             },
         ],
     },

@@ -96,7 +96,7 @@ final class InviteStaff
                 $this->audit->audit('staff.invited', StaffAccount::subject($user->id), [], ['roles' => $codes], $reason);
 
                 $values = ['hours' => ResetSecondStep::ENROL_WINDOW_HOURS, 'link' => StaffTexts::signInLink()];
-                StaffTexts::sendAfterCommit($e164, StaffTexts::INVITE, $values);
+                StaffTexts::sendAfterCommit($user, $e164, StaffTexts::INVITE, $values);
                 if ($email !== null) {
                     // Decision 36: the same text through the Notifier's mail log (verifier round 1, R1-L1).
                     StaffTexts::mailAfterCommit($user, StaffTexts::INVITE, $values);

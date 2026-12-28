@@ -128,6 +128,10 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'patient/vault/share-new',
         'patient/vault/shares',
         'patient/vault/timeline',
+        // WP-15a: the notice centre, one page file per website.
+        'shared/notices/admin',
+        'shared/notices/console',
+        'shared/notices/patient',
     ];
 
     /**

@@ -419,6 +419,7 @@ export default function LostNumber(props: LostNumberPageProps) {
                         <CodeStep
                             codeLength={props.codeLength}
                             resendAfterSeconds={props.resendAfterSeconds}
+                            manyAsk={props.manyAskForCodes}
                             error={shown.code ?? codeProblem}
                             busy={busy}
                             onVerify={(code) =>

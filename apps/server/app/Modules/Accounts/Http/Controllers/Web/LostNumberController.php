@@ -53,6 +53,7 @@ final class LostNumberController
             'newPhoneMasked' => $masked,
             'codeLength' => 6,
             'resendAfterSeconds' => $step === 'code' ? AuthPages::resendAfterSeconds($request) : 0,
+            'manyAskForCodes' => AuthPages::manyAskForCodes(),
             'maxUploadMb' => $settings->int('uploads.max_original_mb'),
             'evidenceKinds' => ['nid_photo', 'birth_certificate'],
             'problem' => AuthPages::problem($request),

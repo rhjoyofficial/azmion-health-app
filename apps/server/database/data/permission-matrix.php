@@ -1214,4 +1214,19 @@ return [
         'scope' => null,
         'reason' => 'plan-WP-12 decision 46: no row of spec/03 opens the office list; it shows no form, no voice note and no ticked sign',
     ],
+    // plan-WP-15: the message texts and the message log.
+    [
+        'key' => 'support.templates.publish', 'module' => 'M09', 'touches_health_data' => false,
+        'spec_action' => null, 'description' => 'Publish a message text, or go back to an older one',
+        'letters' => 'N N - N N N N N N N N N N A N',
+        'scope' => null,
+        'reason' => 'plan-WP-15 decision 19 (settings table of spec/08): a content editor writes, an admin publishes, with a fresh step-up',
+    ],
+    [
+        'key' => 'support.message_log.read', 'module' => 'M09', 'touches_health_data' => false,
+        'spec_action' => null, 'description' => 'Read the message log: time, channel, text key, masked number, state and reason',
+        'letters' => 'N N - N N N N N N A N N N A N',
+        'scope' => null,
+        'reason' => 'plan-WP-15 decision 18: its own key; it never shows the text of a message',
+    ],
 ];

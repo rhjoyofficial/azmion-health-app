@@ -43,13 +43,18 @@ use App\Core\Files\FileStore;
 use App\Core\Http\Middleware\CanAny;
 use App\Core\Logging\FailedJobsWithoutValues;
 use App\Core\Logging\HorizonJobsWithoutValues;
-use App\Core\Notify\ChannelRegistry;
-use App\Core\Notify\Channels\InAppChannel;
-use App\Core\Notify\Channels\LogChannel;
+use App\Core\Notify\AskAgain;
+use App\Core\Notify\Console\RunMessages;
+use App\Core\Notify\Contracts\PushSender;
+use App\Core\Notify\Contracts\StillTrue;
+use App\Core\Notify\FollowUps;
+use App\Core\Notify\NoPush;
+use App\Core\Notify\NothingToAsk;
+use App\Core\Notify\NoticeWords;
 use App\Core\Notify\Notifier;
-use App\Core\Notify\NotifyChannel;
-use App\Core\Notify\Sms\SmsSender;
-use App\Core\Notify\Sms\UnavailableSmsSender;
+use App\Core\Notify\ReminderSources;
+use App\Core\Notify\Sms\NoSmsGateway;
+use App\Core\Notify\Sms\SmsGateway;
 use App\Core\People\Contracts\SwitchedOffPeople;
 use App\Core\People\Contracts\WayBack;
 use App\Core\People\Defaults\NobodyOff;
@@ -77,20 +82,27 @@ use App\Core\Settings\Checks\RateLimitShape;
 use App\Core\Settings\Checks\ReplayBelowRecordingRetention;
 use App\Core\Settings\Checks\SampleModeNeedsPublishedRules;
 use App\Core\Settings\Checks\SemanticVersions;
+use App\Core\Settings\Checks\SmsAmounts;
+use App\Core\Settings\Checks\SmsByNotice;
 use App\Core\Settings\Checks\TriageOnWhileHelpersOn;
 use App\Core\Settings\Checks\UploadTargetBelowOriginal;
 use App\Core\Settings\Checks\VideoRetentionWithinRecordings;
 use App\Core\Settings\SettingsService;
 use App\Core\Settings\TransactionSettings;
+use App\Core\Settings\Warnings\BrandNameSmsParts;
 use App\Core\Settings\Warnings\InstantQueueRefundWarning;
 use App\Core\Settings\Warnings\SignInLimitStricterWarning;
+use App\Core\Settings\Warnings\SmsByNoticeCost;
 use App\Core\Settings\Warnings\TokenValueWarning;
 use App\Core\Time\Clock;
 use App\Core\Time\SystemClock;
 use App\Core\Ui\Contracts\AuditActorLabels;
 use Illuminate\Contracts\Database\ConcurrencyErrorDetector;
+use Illuminate\Queue\Events\JobAttempted;
+use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Queue\Failed\DatabaseUuidFailedJobProvider;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Horizon\Contracts\JobRepository;
 
@@ -156,12 +168,16 @@ final class CoreServiceProvider extends ServiceProvider
             DocumentNumberPrefixes::class,
             ConfidenceBandsOrdered::class,
             RateLimitShape::class,
+            SmsByNotice::class,
+            SmsAmounts::class,
         ], SettingsService::CROSS_CHECKS);
         // The confirm dialog's warnings (plan-WP-09 decision 8): they warn, they never refuse a save.
         $this->app->tag([
             InstantQueueRefundWarning::class,          // check 9
             TokenValueWarning::class,                  // check 13
             SignInLimitStricterWarning::class,         // decision 52 (b)
+            BrandNameSmsParts::class,                  // plan-WP-15 decision 5
+            SmsByNoticeCost::class,                    // plan-WP-15 decision 10
         ], SettingsService::CONFIRM_WARNINGS);
 
         // BasePolicy: deny-all answers until WP-08 / WP-12 / WP-16 bind the real resolvers.
@@ -203,18 +219,18 @@ final class CoreServiceProvider extends ServiceProvider
         // The areas reader: straight from the table until WP-09 binds its cached reader in front.
         $this->app->singletonIf(AreaTree::class, PlainAreaTree::class);
 
-        // SMS (plan-WP-07 decision 8, K6): no gateway in this build; the log-only sender is bound by Foundation on a
-        // developer PC with sample mode on, so everywhere else a code request answers 503 and nothing is stored.
-        $this->app->singletonIf(SmsSender::class, UnavailableSmsSender::class);
+        // SMS (plan-WP-07 decision 8, K6): no service in this build (SmsBinding: `SMS_GATEWAY`), so a code request
+        // answers 503 and nothing is stored.
+        $this->app->singletonIf(SmsGateway::class, NoSmsGateway::class);
+        // Who may still hear a message, and is it still true (plan-WP-15): each module adds its answers where this is resolved.
+        $this->app->singleton(AskAgain::class);
+        $this->app->singleton(ReminderSources::class);
+        $this->app->singleton(FollowUps::class);
+        $this->app->afterResolving(AskAgain::class, fn (AskAgain $ask) => $ask->about('code', fn (): StillTrue => new NothingToAsk));
 
-        // Notify: in_app is the row itself; push, SMS and email go to the log (and Mail) until their providers' WPs
-        // rebind ChannelRegistry. Notifier is scoped because it reads settings through the scoped SettingsService.
-        $this->app->singleton(ChannelRegistry::class, fn ($app): ChannelRegistry => new ChannelRegistry([
-            NotifyChannel::InApp->value => $app->make(InAppChannel::class),
-            NotifyChannel::Push->value => $app->make(LogChannel::class),
-            NotifyChannel::Sms->value => $app->make(LogChannel::class),
-            NotifyChannel::Email->value => $app->make(LogChannel::class),
-        ]));
+        // Scoped, because it reads settings through the scoped SettingsService. Push waits for the phone app (WP-30).
+        $this->app->bindIf(PushSender::class, NoPush::class);
+        $this->app->scoped(NoticeWords::class);
         $this->app->scoped(Notifier::class);
 
         // FileStore: scoped like the SettingsService it reads; keeps one S3 client per bucket for the request or job.
@@ -227,12 +243,16 @@ final class CoreServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // The words of the notices are kept while a job runs, also when it breaks: JobAttempted comes in every case.
+        Event::listen(JobProcessing::class, fn () => $this->app->make(NoticeWords::class)->jobBegins());
+        Event::listen(JobAttempted::class, fn () => $this->app->make(NoticeWords::class)->jobEnds());
+
         // Route middleware of the kit (plan-WP-09 decision 46): `can_any:<k1>,<k2>` opens for any one of the keys.
         $this->app->make(Router::class)->aliasMiddleware('can_any', CanAny::class);
 
         // Audit + Partitions commands
         if ($this->app->runningInConsole()) {
-            $this->commands([VerifyAuditSeals::class, PartitionsCommand::class]);
+            $this->commands([VerifyAuditSeals::class, PartitionsCommand::class, RunMessages::class]);
         }
 
         // SampleMode commands (artisan only, never HTTP: RT-07)

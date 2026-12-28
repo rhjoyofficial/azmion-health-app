@@ -57,6 +57,8 @@ const ADMIN_NAV_LEAVES = [
     'videos' => ['content > videos', '/admin/videos', ['education.reports.read']],
     'video-reviews' => ['content > video-reviews', '/admin/videos/review', ['education.doctor_videos.decide']],
     'consent-texts' => ['content > consent-texts', '/admin/consent-texts', ['accounts.consent_texts.publish']],
+    // WP-15: the texts of our messages, and which message went (below, with the reports).
+    'message-texts' => ['content > message-texts', '/admin/message-texts', ['support.templates.edit']],
     'settings-all' => ['settings > settings-all', '/admin/settings', [
         'settings.edit', 'settings.edit_clinical', 'settings.edit_medical_lead', 'settings.edit_content',
         'admin.settings.read_money', 'admin.settings.read_history',
@@ -69,6 +71,7 @@ const ADMIN_NAV_LEAVES = [
     'hospitals' => ['settings > hospitals', '/admin/rule-data/hospitals', ['admin.clinical_rules.read']],
     'brand' => ['settings > brand', '/admin/brand', ['admin.brand.set']],
     'consent-log' => ['reports > consent-log', '/admin/consent-log', ['accounts.consent_log.read']],
+    'message-log' => ['reports > message-log', '/admin/message-log', ['support.message_log.read']],
     'security' => ['security', '/admin/settings/security', ['accounts.security.manage_own']],
 ];
 

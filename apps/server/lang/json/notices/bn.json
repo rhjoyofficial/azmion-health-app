@@ -1,0 +1,18 @@
+{
+    "notices.title": "নোটিফিকেশন",
+    "notices.unread.one": "{count}টি এখনো পড়া হয়নি",
+    "notices.unread.other": "{count}টি এখনো পড়া হয়নি",
+    "notices.unread_many": "{count}টির বেশি এখনো পড়া হয়নি",
+    "notices.none_unread": "সব পড়া হয়েছে।",
+    "notices.mark_all": "সব পড়েছি",
+    "notices.mark": "পড়েছি",
+    "notices.open": "খুলুন",
+    "notices.new": "নতুন",
+    "notices.no_title": "আপনার জন্য একটি বার্তা",
+    "notices.no_details": "এই বার্তার বিস্তারিত এখন আর দেখানো যায় না।",
+    "notices.empty": "এখনো কোনো নোটিফিকেশন নেই",
+    "notices.empty_hint": "আপনার জন্য নতুন খবর এলে এখানে পাবেন।",
+    "notices.arrived.one": "{count}টি নতুন নোটিফিকেশন",
+    "notices.arrived.other": "{count}টি নতুন নোটিফিকেশন",
+    "notices.not_saved": "সেভ হয়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।"
+}

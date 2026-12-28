@@ -19,7 +19,7 @@ use Symfony\Component\HttpFoundation\Response;
 /** Visits to the pages of the health videos as a browser makes them (plan-WP-23, group C "own and review"). */
 final class VideoVisits
 {
-    private const array SHARED = ['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices', 'stepUp', 'problem', 'pickedPerson', 'menuCounts'];
+    private const array SHARED = ['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices', 'stepUp', 'problem', 'pickedPerson', 'menuCounts', 'unreadNotices'];
 
     /**
      * The props of the page itself, held against its type; no answer may be kept by anybody.

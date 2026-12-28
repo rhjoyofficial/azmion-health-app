@@ -2,7 +2,8 @@
 
 declare(strict_types=1);
 
-use App\Core\Notify\Sms\SmsSender;
+use App\Core\Notify\Sms\SmsAnswer;
+use App\Core\Notify\Sms\SmsMessage;
 use App\Models\User;
 use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Models\Person;
@@ -11,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\AccessFixtures;
 use Tests\Support\DeletionFixtures;
+use Tests\Support\FakeSmsGateway;
 use Tests\Support\OwnMoveFixtures;
 use Tests\Support\PeopleFixtures;
 
@@ -93,7 +95,7 @@ it('sends the starter no notice of their own cancel, the young person still gets
 it('sends no text to somebody who got none about the move, and none to an account that is switched off', function (string $why): void {
     [$holder, $salma, $young, $child, $move] = oaxMove();
     match ($why) {
-        'silent' => DB::table('account_invitations')->where('id', $move->id)->update(['sms_sent_at' => null]),
+        'silent' => DB::table('message_logs')->where('about_type', 'invitation')->where('about_id', $move->id)->delete(),
         'off' => DeletionFixtures::off(Person::query()->where('user_id', $young->id)->sole(), $young),
     };
     $before = count(AccessFixtures::texts((string) $young->phone_enc, OAX_TEXT));
@@ -115,18 +117,7 @@ it('tells a starter who left the family nothing about the child', function (): v
 
 it('stops the move also when the text cannot be sent', function (): void {
     [$holder, $salma, , $child, $move] = oaxMove();
-    app()->instance(SmsSender::class, new class implements SmsSender
-    {
-        public function available(): bool
-        {
-            return true;
-        }
-
-        public function send(string $to, string $body, string $templateKey): void
-        {
-            throw new RuntimeException('the gateway is down');
-        }
-    });
+    FakeSmsGateway::bind()->says(fn (SmsMessage $message): SmsAnswer => throw new RuntimeException('the gateway is down'));
 
     oaxCancel($salma, $child, $move)->assertStatus(303)->assertSessionHasNoErrors();
 

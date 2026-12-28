@@ -5,8 +5,8 @@ declare(strict_types=1);
 use App\Core\DataRights\ErasureBlocker;
 use App\Core\DataRights\PersonDataMap;
 use App\Core\DataRights\PersonDataRegistry;
-use App\Core\Notify\Sms\SmsSender;
-use App\Core\Notify\Sms\UnavailableSmsSender;
+use App\Core\Notify\Sms\NoSmsGateway;
+use App\Core\Notify\Sms\SmsGateway;
 use App\Models\User;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\LegalHold;
@@ -360,7 +360,7 @@ it('goes on with a child who is switched off while the one who asked is switched
 it('stops without a text service at the accept and at the last notice, never at the end', function (string $moment, bool $stops): void {
     [$user, $person] = PeopleFixtures::patient();
     $request = dckRequest($moment, $person, $user);
-    app()->bind(SmsSender::class, UnavailableSmsSender::class);
+    app()->instance(SmsGateway::class, new NoSmsGateway);
 
     expect(dckAsk($moment, $request))->toBe($stops ? ['sms_unavailable', 'sms_unavailable', []] : null);
 })->with([['accept', true], ['notice', true], ['end', false]]);

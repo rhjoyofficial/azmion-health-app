@@ -561,6 +561,7 @@ export function AuthWorkArea({
         | 'profile'
         | 'fee-offers'
         | 'videos'
+        | 'notices'
         | 'security';
     /**
      * Patient web only, the bar above the page: left out = the person picked on the home page,

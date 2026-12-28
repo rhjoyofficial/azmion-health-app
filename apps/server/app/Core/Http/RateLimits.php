@@ -105,21 +105,30 @@ final class RateLimits
     }
 
     /**
-     * The phone part of a limiter (`otp_send.per_phone`, `hw_lookup.per_phone`), counted by the Action that knows the
+     * The phone part of a limiter (`otp_send.per_phone`, `otp_number_day.per_phone`, `hw_lookup.per_phone`), counted by the Action that knows the
      * phone, on every request: null when the request may go on (and it was counted), else the seconds to wait.
+     *
+     * $own: a request that proved who asks is counted for itself and not for the number (plan-WP-15 decision 6), so whoever
+     * types a number that is not theirs does not use up the count of its owner, and the other way round.
      */
-    public static function hitPhone(string $limiter, string $part, string $phoneHash): ?int
+    public static function hitPhone(string $limiter, string $part, string $phoneHash, ?string $own = null): ?int
     {
         $value = self::setting($limiter);
         [$count, $minutes] = self::countAndMinutes($value[$part] ?? null);
-        $key = "{$limiter}:{$part}:".bin2hex($phoneHash);
+        $key = "{$limiter}:{$part}:".bin2hex($phoneHash).($own === null ? '' : ":{$own}");
 
-        if (RateLimiter::tooManyAttempts($key, $count)) {
-            return max(1, RateLimiter::availableIn($key));
-        }
-        RateLimiter::hit($key, $minutes * 60);
+        // Count first, then compare: of two requests of the same moment only one can be the last that is allowed.
+        return RateLimiter::hit($key, $minutes * 60) > $count ? max(1, RateLimiter::availableIn($key)) : null;
+    }
 
-        return null;
+    /**
+     * The [count, minutes] of a limiter for one phone, for a caller that counts its own rows (InvitationTexts).
+     *
+     * @return array{0: int, 1: int}
+     */
+    public static function phonePair(string $limiter): array
+    {
+        return self::countAndMinutes(self::part(self::setting($limiter), 'per_phone'));
     }
 
     /** @param  array<array-key, mixed>  $headers  Laravel's Retry-After and X-RateLimit-* headers (text or whole numbers) */

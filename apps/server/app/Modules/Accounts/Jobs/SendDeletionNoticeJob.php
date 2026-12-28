@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Jobs;
 
 use App\Core\Audit\AuditLogger;
-use App\Core\Notify\Sms\SmsUnavailable;
+use App\Core\Notify\MessageState;
+use App\Core\Notify\Models\MessageLog;
+use App\Core\Notify\Outbox;
 use App\Core\Queues\QueueName;
 use App\Core\Time\Clock;
 use App\Models\User;
@@ -19,6 +21,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use LogicException;
 use Throwable;
 
 /**
@@ -27,10 +30,12 @@ use Throwable;
  *
  * 1. Under the locks: is it due, does nothing stand in the way, and who hears it. The time of THIS look is the time of the
  *    notice, so a number changed while the text was on its way makes the notice void.
- * 2. The texts, one receiver after the other. Sent first and recorded after: a crash between the two sends a text twice,
- *    never not at all. When one of them fails the others are still asked, once; then nothing is recorded and the request
- *    stops, so that no parent gets the same text again with every try (review W8F2, M2).
- * 3. Under the locks again: the notice and the later date are written, only when the request still waits for the same date.
+ * 2. The texts, one receiver after the other. Each is a row that says what became of it, so a run after a crash finds the text
+ *    that left and sends no second one (plan-WP-15 decision 1). When one of them fails the others are still asked; then nothing
+ *    is recorded and the request stops, so that no parent gets the same text again with every try (review W8F2, M2). While one
+ *    is still on its way nothing is decided: the run of the next hour looks again.
+ * 3. Under the locks again: the notice and the later date are written, only when the request still waits for the same date. The
+ *    time of the notice is that of the first text, taken from its row, and the full days are counted from the last one.
  */
 final class SendDeletionNoticeJob implements ShouldBeUnique, ShouldQueue
 {
@@ -51,7 +56,7 @@ final class SendDeletionNoticeJob implements ShouldBeUnique, ShouldQueue
         return $this->requestId;
     }
 
-    public function handle(DeletionLocks $locks, DeletionStops $stops, DeletionNotices $notices, DeletionDates $dates, AuditLogger $audit, Clock $clock): void
+    public function handle(DeletionLocks $locks, DeletionStops $stops, DeletionNotices $notices, DeletionDates $dates, Outbox $outbox, AuditLogger $audit, Clock $clock): void
     {
         $checked = $locks->transaction(fn (): ?array => $this->check($locks, $stops, $notices, $dates, $clock));
         if ($checked === null) {
@@ -59,57 +64,71 @@ final class SendDeletionNoticeJob implements ShouldBeUnique, ShouldQueue
         }
         [$request, $receivers, $eraseAfter, $checkedAt] = $checked;
 
-        [$given, $failed] = $this->tell($notices, $request, $receivers, $eraseAfter);
+        [$given, $failed, $isOpen] = $this->tell($notices, $request, $receivers, $eraseAfter);
         if ($failed !== []) {
-            $locks->transaction(function () use ($locks, $stops, $request, $failed): void {
+            $locks->transaction(function () use ($locks, $stops, $outbox, $request, $failed): void {
                 $now = $this->stillTheSame($locks, $request);
                 if ($now === null) {
                     return;
                 }
                 // Without a gateway nobody got a text: that is no fault of ours, and it is looked at like any other reason.
-                if (array_filter($failed, fn (Throwable $why): bool => ! $why instanceof SmsUnavailable) === []) {
-                    $stops->stop($now, DeletionStops::NO_TEXTS);
-                } else {
-                    $stops->fail($now);
-                }
+                array_values(array_unique($failed)) === ['no_service'] ? $stops->stop($now, DeletionStops::NO_TEXTS) : $stops->fail($now);
+                $outbox->followedUp(array_keys($failed));
             });
 
             return;
         }
+        if ($isOpen) {
+            return;
+        }
 
-        $locks->transaction(function () use ($locks, $audit, $request, $given, $eraseAfter, $checkedAt): void {
+        $locks->transaction(function () use ($locks, $audit, $notices, $dates, $outbox, $request, $receivers, $given, $eraseAfter, $checkedAt): void {
             $now = $this->stillTheSame($locks, $request);
-            if ($now === null) {
+            if ($now === null || $request->erase_after === null) {
                 return;
             }
+            if ($given !== []) {
+                $checkedAt = min($checkedAt, ...array_map(fn (MessageLog $row): CarbonImmutable => $row->claimed_at ?? $checkedAt, $given));
+                $eraseAfter = max(array_map(fn (MessageLog $row): CarbonImmutable => $dates->afterNotice($request->erase_after, $row->sent_at ?? $checkedAt), $given));
+            }
             $before = ['last_notice_at' => null, 'erase_after' => self::iso($request->erase_after)];
-            $now->forceFill(['last_notice_at' => $checkedAt, 'last_notice_to' => $given, 'erase_after' => $eraseAfter])->save();
+            $now->forceFill(['last_notice_at' => $checkedAt, 'last_notice_to' => array_map(fn (MessageLog $row): string => (string) $row->user_id, $given), 'erase_after' => $eraseAfter])->save();
             $audit->audit('deletion.last_notice_sent', $now, before: $before, after: ['last_notice_at' => self::iso($checkedAt), 'erase_after' => self::iso($eraseAfter)]);
+            $notices->lastNoticeGiven($now, $receivers, $eraseAfter);
+            $outbox->followedUp(array_map(fn (MessageLog $row): string => $row->id, $given));
         });
     }
 
     /**
-     * Each receiver by a call of its own, so that one who cannot be reached does not cost the others their notice. An empty
-     * list is one call: the notice of a removed dependant with nobody left goes to operations.
+     * Each receiver by itself, so that one who cannot be reached does not cost the others their notice. Nobody at all is right only
+     * for a removed dependant: operations get that notice.
      *
      * @param  list<User>  $receivers
-     * @return array{0: list<string>, 1: list<Throwable>} who was handed the notice, and what went wrong
+     * @return array{0: list<MessageLog>, 1: array<string, string>, 2: bool} the texts that were handed over; why the others were
+     *                                                                       not, by the id of the row; whether one is still on its way
      */
     private function tell(DeletionNotices $notices, DataRightsRequest $request, array $receivers, CarbonImmutable $eraseAfter): array
     {
-        [$given, $failed] = [[], []];
-        foreach ($receivers === [] ? [[]] : array_map(fn (User $one): array => [$one], $receivers) as $to) {
+        [$given, $failed, $isOpen] = [[], [], false];
+        foreach ($receivers as $user) {
             try {
-                array_push($given, ...$notices->lastNotice($request, $to, $eraseAfter));
+                $row = $notices->textLastNotice($request, $user, $eraseAfter) ?? throw new LogicException('a receiver of the last notice has no number');
             } catch (Throwable $why) {
-                if (! $why instanceof SmsUnavailable) {
-                    report($why);
-                }
-                $failed[] = $why;
+                report($why);
+                $failed[$user->id] = 'fault';
+
+                continue;
+            }
+            if (MessageState::from($row->status)->handedOver()) {
+                $given[] = $row;
+            } elseif ($row->due_at !== null) {
+                $isOpen = true;
+            } else {
+                $failed[$row->id] = $row->reason ?? $row->status;
             }
         }
 
-        return [$given, $failed];
+        return [$given, $failed, $isOpen];
     }
 
     /** @return array{0: DataRightsRequest, 1: list<User>, 2: CarbonImmutable, 3: CarbonImmutable}|null */

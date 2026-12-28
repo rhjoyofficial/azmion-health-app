@@ -158,6 +158,8 @@ describe('the matrix file against spec/03 section 3', function (): void {
             'accounts.consent_log.read',
             // plan-WP-12 decision 46: the office list of bookings.
             'booking.bookings.read_office',
+            // plan-WP-15 decisions 18 and 19: an admin publishes a text; the message log has a key of its own.
+            'support.templates.publish', 'support.message_log.read',
         ]);
         foreach ($extras as $row) {
             expect($row['description'] ?? '')->not->toBe('')
@@ -173,6 +175,16 @@ describe('the matrix file against spec/03 section 3', function (): void {
             ->and($holders('settings.edit_clinical'))->toBe(['ML', 'ADM'])
             ->and($holders('settings.edit_medical_lead'))->toBe(['ML'])
             ->and($holders('settings.edit_content'))->toBe(['CE', 'ADM']);
+    });
+
+    it('lets an admin publish a text and never a content editor, and opens the message log to operations and admins (plan-WP-15)', function (): void {
+        $byKey = array_column(permsMatrix(), null, 'key');
+        $holders = fn (string $key): array => array_keys(array_filter(permsLetters($byKey[$key]), fn (string $l): bool => in_array($l[0], ['A', 'O', 'S', 'R'], true)));
+
+        expect($holders('support.templates.edit'))->toBe(['CE', 'ADM'])
+            ->and($holders('support.templates.publish'))->toBe(['ADM'])
+            ->and($holders('support.message_log.read'))->toBe(['OPS', 'ADM'])
+            ->and($byKey['support.message_log.read']['touches_health_data'])->toBeFalse();
     });
 
     it('grants the three WP-09 read keys as plan-WP-09 decision 34 says, none touching health data', function (): void {

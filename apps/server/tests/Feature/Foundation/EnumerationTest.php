@@ -17,6 +17,7 @@ use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Foundation\Support\CodeProblem;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Support\Facades\Queue;
+use Tests\Support\MessageFixtures;
 
 // plan-WP-07 decision 7, R3, at the Action level (group C adds the HTTP body, status and header part): the answer to
 // a code request and to a wrong code is the same for an existing, missing, locked and wrong-kind account; rows are
@@ -98,6 +99,22 @@ it('sends a patient-side code in every case, so sign-up stays open and the answe
 
     expect(array_unique(array_map(serialize(...), $answers)))->toHaveCount(1);
 });
+
+it('answers the same for every number when the pot of its codes is empty (plan-WP-15 decision 6)', function (string $pot, Surface $surface, string $kind) use ($cases): void {
+    MessageFixtures::parts([$pot => 0]);
+    $answers = [];
+    foreach ($cases as $i => $case) {
+        $phone = '+88017123456'.str_pad((string) $i, 2, '0', STR_PAD_LEFT);
+        codesEnumAccount($case, $kind, $phone);
+        $answers[$case] = codesEnumAnswer($surface, $phone);
+    }
+
+    expect(array_unique(array_map(serialize(...), $answers)))->toHaveCount(1)->and($answers['missing'][0])->toBe('ok');
+})->with(['code_staff', 'code_known', 'code_new'])->with([
+    'console' => [Surface::Console, 'doctor'],
+    'admin' => [Surface::Admin, 'staff'],
+    'patient web' => [Surface::PatientWeb, 'patient'],
+]);
 
 it('hits the per-phone limit after the same number of requests in every case (R3)', function (Surface $surface, string $kind) use ($cases): void {
     $refusedAt = [];

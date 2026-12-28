@@ -4,22 +4,24 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Support;
 
-use App\Core\Notify\Models\NotificationTemplate;
-use App\Core\Notify\NotifyChannel;
-use App\Core\Notify\Sms\SmsSender;
-use App\Core\Notify\Sms\SmsUnavailable;
-use App\Core\Notify\TemplateRenderer;
+use App\Core\Notify\BesideTheChange;
+use App\Core\Notify\Circle;
+use App\Core\Notify\MessageAbout;
+use App\Core\Notify\MessageState;
+use App\Core\Notify\Models\MessageLog;
+use App\Core\Notify\Outbox;
+use App\Core\Notify\OutgoingSms;
+use App\Core\Notify\Pot;
+use App\Core\Notify\SmsTexts;
+use App\Core\Time\Clock;
 use App\Core\Time\DateFormat;
-use App\Core\Ui\BrandTheme;
 use App\Models\User;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\Erasure\DeletionStops;
 use App\Modules\Foundation\Support\SecurityNotices;
 use Carbon\CarbonInterface;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use LogicException;
-use Throwable;
 
 /**
  * Everything that is said about a deletion, one method per notice (plan-WP-08 decisions 29, 33, 42 and 51; CR-28). Who is
@@ -28,12 +30,12 @@ use Throwable;
  * us; and operations when nobody of that family is left.
  *
  * The texts name the date and the button, nobody and nothing about health (T13); only "was kept" names the dependant, in the
- * app, to their managers. The texts go through the SmsSender and not through the gate that stays silent for a switched-off
- * person (DeliverNotification), because they are how that person hears of it at all.
+ * app, to their managers. NoticeRules lets these texts pass to a switched-off person, because they are how that person hears of it
+ * at all.
  *
- * Call every method but lastNotice() inside the transaction that makes it true: it goes out after the commit, and a text
- * nobody can send leaves the in-app notice. lastNotice() is the other way round: nothing is erased on a notice that was not
- * handed over, so it sends at once and says who got it, or throws.
+ * Call every method but textLastNotice() inside the transaction that makes it true: its texts are rows of that transaction
+ * and go out after the commit, and a text nobody can send leaves the in-app notice. textLastNotice() is the other way round:
+ * nothing is erased on a notice that was not handed over, so it waits for the answer and gives back the row that holds it.
  */
 final class DeletionNotices
 {
@@ -52,8 +54,9 @@ final class DeletionNotices
     public function __construct(
         private readonly Families $families,
         private readonly FormerFamily $former,
-        private readonly SmsSender $sms,
-        private readonly TemplateRenderer $renderer,
+        private readonly Outbox $outbox,
+        private readonly SmsTexts $texts,
+        private readonly Clock $clock,
     ) {}
 
     /** Operations look at the request; whoever is told can still cancel it. Operations cannot start a deletion without this. */
@@ -61,7 +64,7 @@ final class DeletionNotices
     {
         $person = self::person($request);
         $told = $this->receivers($request);
-        $this->tell($told, $person, $person->deleted_at !== null ? self::STARTED_REMOVED : self::STARTED);
+        $this->tell($told, $request, $person->deleted_at !== null ? self::STARTED_REMOVED : self::STARTED);
         if ($person->deleted_at !== null && $told === []) {
             $this->tellOperations(self::UNTOLD);
         }
@@ -75,7 +78,7 @@ final class DeletionNotices
             return;
         }
         $others = array_values(array_filter($this->families->managersOf($person), fn (User $user): bool => $user->id !== $askedBy->id));
-        $this->tell($others, $person, 'accounts.dependant_deletion_requested');
+        $this->tell($others, $request, 'accounts.dependant_deletion_requested');
     }
 
     /** The accept: switched off, with the last day to come back (`erase_after`). The person is signed out, so they get a text alone. */
@@ -86,16 +89,16 @@ final class DeletionNotices
         $date = self::day($request->erase_after ?? throw new LogicException('an accepted deletion has a date'));
         $key = self::keyFor($person, 'accepted');
         if ($person->user_id === null) {
-            $this->tell($told, $person, $key, ['date' => $date], text: false);
+            $this->tell($told, $request, $key, ['date' => $date], text: false);
         }
-        $this->textAccept($told, $key, ['date' => $date]);
+        $this->textAccept($request, $told, $key, ['date' => $date]);
         if ($person->deleted_at !== null && $told === []) {
             $this->tellOperations($key, ['date' => $date]);
         }
     }
 
     /**
-     * The logins a notice about this deletion goes to now; the caller of lastNotice() reads them under its locks.
+     * The logins a notice about this deletion goes to now; the caller of textLastNotice() reads them under its locks.
      *
      * @return list<User>
      */
@@ -107,44 +110,60 @@ final class DeletionNotices
     }
 
     /**
-     * The last notice, sent NOW and outside every transaction: no lock is held while a text goes out. The caller records what
-     * this gives back (`last_notice_to`), and only then the notice counts. For a removed dependant with nobody left,
-     * operations get it and the list is empty; for anybody else an empty list is the caller's `no_manager`, never a notice.
+     * The text of the last notice to one of the receivers, sent NOW and outside every transaction: no lock is held while a text
+     * goes out. The row says what became of it (plan-WP-15 decision 1), so a worker that died after the text left finds it here
+     * and sends no second one. The caller records it (`last_notice_at`), and only then the notice counts.
      *
-     * @param  list<User>  $receivers  receivers(), as the caller read them under its locks
-     * @param  CarbonInterface  $eraseAfter  the date the caller will store with the notice (DeletionDates::afterNotice)
-     * @return list<string> the user ids whose text was handed to the SMS service
-     *
-     * @throws SmsUnavailable nothing may be recorded: the request is stopped with `sms_unavailable`
+     * @param  CarbonInterface  $eraseAfter  the date the text names (DeletionDates::afterNotice)
+     * @return MessageLog|null null: this login has no number any more
      */
-    public function lastNotice(DataRightsRequest $request, array $receivers, CarbonInterface $eraseAfter): array
+    public function textLastNotice(DataRightsRequest $request, User $user, CarbonInterface $eraseAfter): ?MessageLog
     {
         $person = self::person($request);
-        if ($receivers === [] && $person->deleted_at === null) {
-            throw new LogicException('nobody was told of the end of this deletion');
+        $about = new MessageAbout('deletion', $request->id);
+        $key = self::keyFor($person, 'last_notice');
+        $last = $this->outbox->lastAbout($about, userId: $user->id, templateKey: $key);
+        if ($last !== null && $this->isOfThisNotice($last, $request, $user)) {
+            return $last;
         }
+        $sms = $this->sms($user, $request, $key, ['date' => self::day($eraseAfter)]);
+        if ($sms === null) {
+            return null;
+        }
+        $this->outbox->smsNow($sms);
+
+        return $this->outbox->lastAbout($about, userId: $user->id, templateKey: $key);
+    }
+
+    /**
+     * In the transaction that records the last notice: the managers of a dependant find it in the app as well, and for a removed
+     * dependant with nobody left operations get it.
+     *
+     * @param  list<User>  $receivers  receivers(), as the caller read them under its locks
+     */
+    public function lastNoticeGiven(DataRightsRequest $request, array $receivers, CarbonInterface $eraseAfter): void
+    {
+        $person = self::person($request);
         $key = self::keyFor($person, 'last_notice');
         $values = ['date' => self::day($eraseAfter)];
-        $given = [];
-        // Every text first: when one cannot be sent, nobody finds a notice in the app that does not count.
-        foreach ($receivers as $user) {
-            if ($this->send($user, $key, $values)) {
-                $given[] = $user->id;
-            }
-        }
-        if ($receivers !== [] && $given === []) {
-            throw new LogicException('no receiver of the last notice has a number');
-        }
-        if ($person->user_id === null) {
-            foreach ($receivers as $user) {
-                AccountNotices::sendAfterCommit($user, $key, $values, personId: $person->id);
-            }
-        }
         if ($receivers === []) {
             $this->tellOperations($key, $values);
+        } elseif ($person->user_id === null) {
+            $this->tell($receivers, $request, $key, $values, text: false);
         }
+    }
 
-        return $given;
+    /**
+     * The text of an earlier run that still speaks for this one: written in this wait, not longer ago than the mornings a notice is
+     * tried, to the number the login has now, and no run has dealt with its end yet: a notice that was recorded, or failed, is over.
+     */
+    private function isOfThisNotice(MessageLog $row, DataRightsRequest $request, User $user): bool
+    {
+        return $request->switched_off_at !== null && $row->created_at->greaterThanOrEqualTo($request->switched_off_at)
+            && $row->created_at->greaterThan($this->clock->now()->subDays(DeletionStops::NOTICE_TRIES))
+            && ($row->to_hash === null || hash_equals($row->to_hash, (string) $user->phone_hash))
+            && $row->followed_up_at === null
+            && (MessageState::from($row->status)->handedOver() || $row->due_at !== null || $row->endedWithoutArriving());
     }
 
     /** The person, or one of the managers, kept the record. Every manager hears it with the name, also the one who pressed. */
@@ -152,17 +171,17 @@ final class DeletionNotices
     {
         $person = self::person($request);
         if ($person->user_id !== null) {
-            $this->tell($this->receivers($request), $person, 'accounts.deletion_kept');
+            $this->tell($this->receivers($request), $request, 'accounts.deletion_kept');
 
             return;
         }
-        $this->tell($this->receivers($request), $person, 'accounts.dependant_deletion_kept', ['name' => $person->display_name], text: false);
+        $this->tell($this->receivers($request), $request, 'accounts.dependant_deletion_kept', ['name' => $person->display_name], text: false);
     }
 
     /** An admin took the accept back: the record is open and the request still stands. */
     public function acceptUndone(DataRightsRequest $request): void
     {
-        $this->tell($this->receivers($request), self::person($request), 'accounts.deletion_accept_undone');
+        $this->tell($this->receivers($request), $request, 'accounts.deletion_accept_undone');
     }
 
     /** To operations and the admins, once each: a deletion could not be finished. The list of requests shows which and why. */
@@ -191,51 +210,51 @@ final class DeletionNotices
      * @param  list<User>  $users
      * @param  array<string, string>  $values
      */
-    private function tell(array $users, Person $person, string $key, array $values = [], bool $inApp = true, bool $text = true): void
+    private function tell(array $users, DataRightsRequest $request, string $key, array $values = [], bool $inApp = true, bool $text = true): void
     {
         foreach ($users as $user) {
             if ($inApp) {
-                AccountNotices::sendAfterCommit($user, $key, $values, personId: $person->id);
+                AccountNotices::sendAfterCommit($user, $key, $values, personId: $request->person_id);
             }
             if ($text) {
-                DB::afterCommit(function () use ($user, $key, $values): void {
-                    try {
-                        $this->send($user, $key, $values);
-                    } catch (SmsUnavailable) {
-                        // No SMS gateway here: the in-app notice stands, and an accept asked for the gateway first (DeletionChecks).
-                    } catch (Throwable $e) {
-                        // What this tells of is committed: a fault with one text is reported and never keeps the others from hearing it.
-                        report($e);
-                    }
-                });
+                $this->write($user, $request, $key, $values);
             }
         }
     }
 
     /**
-     * The texts of an accept. The person is signed out and finds no notice in the app, so a text that could not be handed over
-     * is told to operations, once: they see on the list whom to call (review RW8F1, L5). One that goes wrong stops no other.
+     * The texts of an accept. The person is signed out and finds no notice in the app, so operations hear of a text that did not
+     * arrive, once: they see on the list whom to call (review RW8F1, L5). DeletionText tells them when the row ends without it.
      *
      * @param  list<User>  $users
      * @param  array<string, string>  $values
      */
-    private function textAccept(array $users, string $key, array $values): void
+    private function textAccept(DataRightsRequest $request, array $users, string $key, array $values): void
     {
-        DB::afterCommit(function () use ($users, $key, $values): void {
-            $given = 0;
-            foreach ($users as $user) {
-                try {
-                    $given += $this->send($user, $key, $values) ? 1 : 0;
-                } catch (SmsUnavailable) {
-                    continue;
-                } catch (Throwable $fault) {
-                    report($fault);
-                }
-            }
-            if ($given < count($users)) {
-                $this->tellOperations(self::UNTEXTED);
+        $written = array_filter($users, fn (User $user): bool => $this->write($user, $request, $key, $values, mustArrive: true));
+        if (count($written) < count($users)) {
+            $this->acceptUntexted();
+        }
+    }
+
+    public function acceptUntexted(): void
+    {
+        $this->tellOperations(self::UNTEXTED);
+    }
+
+    /** @param  array<string, string>  $values */
+    private function write(User $user, DataRightsRequest $request, string $key, array $values, bool $mustArrive = false): bool
+    {
+        $isWritten = false;
+        BesideTheChange::write(function () use ($user, $request, $key, $values, $mustArrive, &$isWritten): void {
+            $sms = $this->sms($user, $request, $key, $values, $mustArrive);
+            if ($sms !== null) {
+                $this->outbox->sms($sms);
+                $isWritten = true;
             }
         });
+
+        return $isWritten;
     }
 
     /** @param  array<string, string>  $values */
@@ -247,22 +266,23 @@ final class DeletionNotices
     }
 
     /**
-     * @param  array<string, string>  $values
-     * @return bool false: this login has no number any more
+     * The circle is the login itself, because no other circle knows who hears of a deletion: the person when they are switched off, and
+     * the former managers of a removed dependant. DeletionText asks receivers() again when the text leaves, so a manager who left the
+     * family meanwhile hears nothing about the child.
      *
-     * @throws SmsUnavailable
+     * @param  array<string, string>  $values
+     * @return OutgoingSms|null null: this login has no number any more
      */
-    private function send(User $user, string $key, array $values): bool
+    private function sms(User $user, DataRightsRequest $request, string $key, array $values, bool $mustArrive = false): ?OutgoingSms
     {
         $phone = $user->phone_enc;
         if ($user->status === 'erased' || ! is_string($phone) || $phone === '') {
-            return false;
+            return null;
         }
-        $template = NotificationTemplate::query()->publishedFor($key, NotifyChannel::Sms, $user->locale === 'en' ? 'en' : 'bn')->firstOrFail();
-        $brand = BrandTheme::for(Request::create('/'))->name($template->locale);
-        $this->sms->send($phone, $this->renderer->render((string) $template->body, ['brand' => $brand] + $values), $key);
+        $text = $this->texts->of($key, $user->locale, $values) ?? throw new LogicException("no published text for {$key}");
 
-        return true;
+        return OutgoingSms::toLogin($user->id, $key, $text->body, Pot::Urgent, Circle::Login, $request->person_id,
+            new MessageAbout('deletion', $request->id), mustArrive: $mustArrive, templateVersion: $text->version);
     }
 
     private static function person(DataRightsRequest $request): Person

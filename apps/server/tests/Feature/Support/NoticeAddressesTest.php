@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Notify\Models\Notification;
+use App\Modules\Accounts\Support\SeenPeople;
+use App\Modules\Support\Actions\Notices\NoticeAddresses;
+use Database\Seeders\Core\NotificationTemplateSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Route;
+
+uses(RefreshDatabase::class);
+
+/* Where a notice leads: made on the server from the type of its thing, for the website of the reader (plan-WP-15 decision 16). */
+
+const NOTICE_THING = '0194d2a0-0000-7000-8000-000000000001';
+
+const NOTICE_PERSON = '0194d2a0-0000-7000-8000-000000000002';
+
+function wp15b_leadsTo(string $surface, string $type): ?string
+{
+    $notice = new Notification;
+    $notice->forceFill(['id' => '0194d2a0-0000-7000-8000-000000000003', 'person_id' => NOTICE_PERSON, 'data' => ['type' => $type, 'id' => NOTICE_THING]]);
+
+    return app(NoticeAddresses::class)->of($surface, [$notice])[$notice->id] ?? null;
+}
+
+it('leads to a page that exists, on the website of the reader', function (string $surface, string $type, ?string $address): void {
+    expect(wp15b_leadsTo($surface, $type))->toBe($address);
+    if ($address !== null) {
+        expect(Route::getRoutes()->match(request()->create($address))->gatherMiddleware())->toContain("surface:{$surface}");
+    }
+})->with([
+    ['app', 'booking', '/app/people/'.NOTICE_PERSON.'/bookings/'.NOTICE_THING],
+    ['console', 'booking', '/console/bookings/'.NOTICE_THING],
+    ['admin', 'booking', '/admin/bookings/'.NOTICE_THING],
+    ['app', 'family_member', '/app/family'],
+    ['app', 'caregiver_link', '/app/caregivers'],
+    ['app', 'vault_shares', '/app/people/'.NOTICE_THING.'/vault/shares'],
+    ['console', 'vault_shares', '/console/shared-records/'.NOTICE_THING],
+    ['admin', 'phone_move', '/admin/phone-moves/'.NOTICE_THING],
+    ['console', 'doctor_document_type', '/console/credentials'],
+    ['console', 'doctor_fee_offer', '/console/fee-offers'],
+    ['console', 'health_video', '/console/videos/'.NOTICE_THING],
+    ['admin', 'health_video', '/admin/videos/'.NOTICE_THING],
+    ['admin', 'doctor_application', '/admin/doctor-applications/'.NOTICE_THING],
+    ['admin', 'doctor', '/admin/doctors/'.NOTICE_THING],
+    // No page for it on this website, or the offer is gone.
+    ['app', 'phone_move', null],
+    ['admin', 'doctor_fee_offer', null],
+    ['app', 'checkout', null],
+    ['app', 'something_new', null],
+]);
+
+it('knows every type a sender puts into a notice', function (): void {
+    $types = [];
+    foreach (File::allFiles(app_path('Modules')) as $file) {
+        preg_match_all('/new NotificationLink\(\s*([^,]+),/', $file->getContents(), $found);
+        foreach ($found[1] as $type) {
+            if (preg_match("/^'([a-z_]+)'$/", $type, $word) === 1) {
+                $types[] = $word[1];
+            } elseif ($type === 'self::LINK' && preg_match("/const string LINK = '([a-z_]+)'/", $file->getContents(), $word) === 1) {
+                $types[] = $word[1];
+            } else {
+                // OperationsNotices names it in a parameter.
+                expect($type)->toBe('$what');
+                preg_match_all("/string \\\$what = '([a-z_]+)'/", $file->getContents(), $words);
+                $types = [...$types, ...$words[1]];
+            }
+        }
+    }
+
+    expect(array_unique($types))->not->toBeEmpty()
+        ->and(array_values(array_filter(array_unique($types), fn (string $type): bool => ! NoticeAddresses::knows($type))))->toBe([]);
+});
+
+it('names only real keys as news of the family', function (): void {
+    $this->seed(NotificationTemplateSeeder::class);
+
+    expect(DB::table('notification_templates')->whereIn('key', SeenPeople::FAMILY_NEWS)->distinct()->count('key'))->toBe(count(SeenPeople::FAMILY_NEWS));
+});

@@ -532,6 +532,7 @@ export function CodeStep({
     codeLength = CODE_LENGTH,
     resendAfterSeconds,
     codeValidMinutes,
+    manyAsk = false,
     error,
     busy,
     onVerify,
@@ -541,6 +542,8 @@ export function CodeStep({
     codeLength?: number;
     resendAfterSeconds: number;
     codeValidMinutes?: number;
+    /** The server says so of the whole day, never of this number. */
+    manyAsk?: boolean;
     error?: string;
     busy: boolean;
     onVerify: (code: string) => void;
@@ -566,6 +569,9 @@ export function CodeStep({
 
     return (
         <div className="flex flex-col gap-4">
+            {manyAsk ? (
+                <Alert tone="info" title={t('auth.many_ask_for_codes')} />
+            ) : null}
             <form
                 noValidate
                 onSubmit={(event) => {
@@ -720,6 +726,7 @@ export function SignInScreen(props: SignInPageProps) {
                         codeLength={props.codeLength}
                         resendAfterSeconds={props.resendAfterSeconds}
                         codeValidMinutes={props.codeValidMinutes}
+                        manyAsk={props.manyAskForCodes}
                         error={errors.code ?? codeProblem}
                         busy={busy}
                         onVerify={(code) =>

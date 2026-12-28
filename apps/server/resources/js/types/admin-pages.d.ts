@@ -221,7 +221,7 @@ export type BrandPageProps = {
     contrast: ContrastPair[];
     write: WriteRules;
     actions: {
-        /** POST { nameEn, nameBn, colourTokens, logoFileId }: { cssVars, contrast } (decision 27). */
+        /** POST { nameEn, nameBn, colourTokens, logoFileId }: { cssVars, contrast, warnings: string[] } (decision 27). */
         preview: string;
         /** POST multipart { file } (PNG, at most 1 MB): { fileId, url } (decision 25). */
         uploadLogo: string;

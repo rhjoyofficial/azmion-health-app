@@ -19,10 +19,11 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * The dispatch job turns a pending row into a notification at fire_at. A snooze creates a new row pointing back at
  * the snoozed one (at most one snooze per row, at most 10 in a chain). ref_type + ref_id name the thing the reminder
  * is about (polymorphic, no FK); notification_id names the notification it became (no FK: notifications is
- * partitioned). Plain model: the Notify tool owns the rules.
+ * partitioned); person_id names the person the reminder is about. Plain model: the Notify tool owns the rules.
  *
  * @property string $id
  * @property string $user_id
+ * @property string|null $person_id
  * @property string $template_key
  * @property string $ref_type
  * @property string $ref_id

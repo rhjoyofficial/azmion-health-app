@@ -68,6 +68,7 @@ final class DoctorSignUpController
             'phoneMasked' => $atCode ? AuthPages::maskedPhone($request) : null,
             'codeLength' => 6,
             'resendAfterSeconds' => $atCode ? AuthPages::resendAfterSeconds($request) : 0,
+            'manyAskForCodes' => AuthPages::manyAskForCodes(),
             'problem' => AuthPages::problem($request),
             'devMessagesUrl' => AuthPages::devMessagesUrl(),
             'actions' => [

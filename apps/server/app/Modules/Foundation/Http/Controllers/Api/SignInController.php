@@ -8,6 +8,7 @@ use App\Core\Http\RateLimits;
 use App\Core\People\Contracts\WayBack;
 use App\Core\Settings\SettingsService;
 use App\Models\User;
+use App\Modules\Foundation\Http\AuthPages;
 use App\Modules\Foundation\Http\Requests\NewPinRequest;
 use App\Modules\Foundation\Http\Requests\OtpRequestRequest;
 use App\Modules\Foundation\Http\Requests\OtpVerifyRequest;
@@ -41,9 +42,9 @@ final class SignInController
         $surface = $request->input('app') === 'doctor' ? Surface::DoctorApp : Surface::PatientApp;
         $locale = $request->input('locale');
         $this->flow->requestCode($surface, (string) $request->input('phone'), is_string($locale) ? $locale : app()->getLocale(),
-            (string) $request->input('purpose', ''));
+            (string) $request->input('purpose', ''), DeviceInfo::fromRequest($request, $surface));
 
-        return response()->json(['sent' => true, 'code_valid_minutes' => app(SettingsService::class)->int('otp.valid_minutes')], 202)
+        return response()->json(['sent' => true, 'code_valid_minutes' => app(SettingsService::class)->int('otp.valid_minutes'), 'many_ask' => AuthPages::manyAskForCodes()], 202)
             ->header('Cache-Control', 'no-store');
     }
 

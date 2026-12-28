@@ -31,6 +31,7 @@ final class RateLimitShape implements CrossSettingCheck
         'danger_check', // plan-WP-12 decision 11: never the bucket of bookings, or ten bookings would shut the emergency page
         // plan-WP-23 decision 25: pieces of a film sent, plays and pieces watched, reports; all three per person.
         'video_upload', 'video_play', 'video_reports',
+        'otp_number_day', // plan-WP-15 decision 6: codes to one number in 24 hours, counted beside otp_send
     ];
 
     private const int MAX_MINUTES = 1440;

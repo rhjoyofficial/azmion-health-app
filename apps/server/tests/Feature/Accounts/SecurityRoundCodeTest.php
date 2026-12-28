@@ -2,7 +2,8 @@
 
 declare(strict_types=1);
 
-use App\Core\Notify\Sms\SmsSender;
+use App\Core\Notify\Sms\SmsAnswer;
+use App\Core\Notify\Sms\SmsMessage;
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Models\User;
@@ -13,6 +14,7 @@ use App\Modules\Foundation\Support\AuthProblem;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Tests\Support\AccessFixtures;
+use Tests\Support\FakeSmsGateway;
 use Tests\Support\PeopleFixtures;
 
 /*
@@ -94,18 +96,7 @@ it('counts every guess at a number, also one that is refused, and then answers 4
 
 it('shows the code when the SMS gateway fails', function (string $side): void {
     Exceptions::fake();
-    app()->instance(SmsSender::class, new class implements SmsSender
-    {
-        public function available(): bool
-        {
-            return true;
-        }
-
-        public function send(string $to, string $body, string $templateKey): void
-        {
-            throw new RuntimeException('gateway timeout');
-        }
-    });
+    FakeSmsGateway::bind()->says(fn (SmsMessage $message): SmsAnswer => throw new RuntimeException('gateway timeout'));
     [$user, $person] = srcHolder();
     [$url, $form] = srcInvite('adult', $person, '01711000321');
 
@@ -119,7 +110,7 @@ it('shows the code when the SMS gateway fails', function (string $side): void {
     }
 
     expect($code)->toMatch('/\A\d{6}\z/')->and(AccountInvitation::query()->sole()->sms_sent_at)->toBeNull();
-    Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'gateway timeout');
+    Exceptions::assertNothingReported();
 })->with(['web', 'app']);
 
 it('shows the code only on the page of its own target', function (): void {

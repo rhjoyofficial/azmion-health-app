@@ -62,7 +62,7 @@ it('queues the same encrypted job for a known and an unknown old number, without
         ->and($job->birthDateMatched)->toBeFalse();
 })->with(['a known old number' => [true], 'an unknown old number' => [false]]);
 
-it('sends the warning again when the job runs again after the request was written, and opens nothing twice', function (): void {
+it('opens nothing twice and writes no second warning when the job runs again: the first is on its way or was handed over', function (): void {
     [$user] = PeopleFixtures::patient();
     $job = moveQueuedJob(MoveFixtures::form($user));
 
@@ -70,7 +70,7 @@ it('sends the warning again when the job runs again after the request was writte
     app()->call([$job, 'handle']);
 
     expect(PhoneChangeRequest::query()->where('method', 'support_check')->count())->toBe(1)
-        ->and(AccessFixtures::texts((string) $user->phone_enc, 'accounts.phone_move_requested'))->toHaveCount(2);
+        ->and(AccessFixtures::texts((string) $user->phone_enc, 'accounts.phone_move_requested'))->toHaveCount(1);
 });
 
 it('opens nothing when the account moved to another number before the job ran', function (): void {

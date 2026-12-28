@@ -1,0 +1,187 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Notify\Models\MessageLog;
+use App\Core\Time\DhakaTime;
+use App\Models\User;
+use App\Modules\Booking\Actions\Booking\ConfirmBooking;
+use App\Modules\Booking\Actions\Booking\MoveBooking;
+use App\Modules\Booking\Enums\BookingStatus;
+use App\Modules\Booking\Jobs\TellPatientsDoctorIsOutJob;
+use App\Modules\Booking\Models\Booking;
+use App\Modules\Booking\Support\BookingNotices;
+use App\Modules\Booking\Support\PaidBy;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
+use Tests\Support\AccessFixtures;
+use Tests\Support\BookingFixtures;
+use Tests\Support\CalendarFixtures;
+use Tests\Support\FakeSmsGateway;
+use Tests\Support\FlowsFixtures;
+use Tests\Support\MessageFixtures;
+use Tests\Support\MyBookingFixtures;
+use Tests\Support\OfficeFixtures;
+
+uses(RefreshDatabase::class);
+
+/*
+ * The SMS and the mail of a booking (plan-WP-15 decisions 8 to 13): to whom they go, what they never say, and that they are asked
+ * again when they leave: is the booking still what the text says, and does this login still see it?
+ */
+
+beforeEach(function (): void {
+    // 12:00 on 15 January in Dhaka.
+    $this->clock = FlowsFixtures::boot();
+    $this->sms = FakeSmsGateway::bind();
+    BookingFixtures::shop();
+    [$this->user, $this->person] = BookingFixtures::signedUp();
+    $this->doctorId = CalendarFixtures::doctor();
+    $this->doctor = User::query()->findOrFail(DB::table('doctors')->where('id', $this->doctorId)->value('user_id'));
+    $this->slot = BookingFixtures::slot($this->doctorId, '2027-01-17 09:00');
+});
+
+/** @return list<string> "whose" of every SMS row of this text; the test gives the names */
+function textedTo(string $key, string $channel = 'sms'): array
+{
+    return MessageLog::query()->where('channel', $channel)->where('template_key', $key)->orderBy('user_id')->pluck('user_id')->all();
+}
+
+/** The rows are written, and their jobs stand still. */
+function paidQuietly(User $by, ?string $slot = null): Booking
+{
+    return Queue::fakeFor(fn (): Booking => MyBookingFixtures::paid($by, test()->person->id, $slot ?? test()->slot));
+}
+
+function moveTo(Booking $booking, string $slotId): void
+{
+    app()->forgetScopedInstances();
+    app(MoveBooking::class)->handle(test()->user, $booking->person_id, $booking->id, $slotId, MyBookingFixtures::version($booking->id));
+}
+
+function rowOfText(string $key): MessageLog
+{
+    return MessageLog::query()->where('channel', 'sms')->where('template_key', $key)->latest('id')->firstOrFail();
+}
+
+it('writes one SMS for a confirmed booking, to the own login of the patient, with a date and a time and no name', function (): void {
+    BookingFixtures::caregiver($this->person, ['bookings']);
+    $booking = MyBookingFixtures::paid($this->user, $this->person->id, $this->slot);
+
+    $row = rowOfText(BookingNotices::CONFIRMED);
+    expect(textedTo(BookingNotices::CONFIRMED))->toBe([$this->user->id])
+        ->and($row)->status->toBe('sent')->circle->toBe('side')->person_id->toBe($this->person->id)->about_type->toBe('booking')->about_id->toBe($booking->id)
+        ->and($row->valid_until?->equalTo($booking->scheduled_start))->toBeTrue()
+        ->and($this->sms->handed[0]->body)->toContain('17/01/2027')->toContain('9:00')
+        ->and(DB::table('notifications')->where('template_key', BookingNotices::CONFIRMED)->count())->toBe(2);
+});
+
+it('texts who booked when the patient has no login, and a manager when that one is not on the side any more', function (): void {
+    $child = BookingFixtures::child($this->person);
+    $caregiver = BookingFixtures::caregiver($child, ['bookings', 'payments', 'consult_on_behalf'], invitedBy: $this->user);
+    app()->forgetScopedInstances();
+    $first = BookingFixtures::slot($this->doctorId, '2027-01-17 10:00');
+    $second = BookingFixtures::slot($this->doctorId, '2027-01-17 11:00');
+    MyBookingFixtures::paid($caregiver, $child->id, $first);
+    expect(textedTo(BookingNotices::CONFIRMED))->toBe([$caregiver->id]);
+
+    $booking = BookingFixtures::held($caregiver, $child->id, $second);
+    DB::table('caregiver_links')->where('caregiver_user_id', $caregiver->id)->update(['status' => 'revoked', 'revoked_at' => $this->clock->now()]);
+    app()->forgetScopedInstances();
+    app(ConfirmBooking::class)->handle($booking->id, PaidBy::practice());
+
+    expect(textedTo(BookingNotices::CONFIRMED))->toEqualCanonicalizing([$caregiver->id, $this->user->id]);
+});
+
+it('texts everybody of the side when they must not miss it', function (): void {
+    $caregiver = BookingFixtures::caregiver($this->person, ['bookings']);
+    $booking = MyBookingFixtures::paid($this->user, $this->person->id, $this->slot);
+    MyBookingFixtures::cancel($this->user, $booking->id, 10000);
+
+    expect(textedTo(BookingNotices::CANCELLED))->toEqualCanonicalizing([$this->user->id, $caregiver->id])
+        ->and(MessageLog::query()->where('template_key', BookingNotices::CANCELLED)->where('must_arrive', false)->count())->toBe(0);
+});
+
+it('does not send what is not true any more: confirmed and cancelled at once, or moved', function (): void {
+    $booking = paidQuietly($this->user);
+    Queue::fakeFor(fn () => MyBookingFixtures::cancel($this->user, $booking->id, 10000));
+    MessageFixtures::send(rowOfText(BookingNotices::CONFIRMED)->id);
+    MessageFixtures::send(rowOfText(BookingNotices::CANCELLED)->id);
+
+    expect(rowOfText(BookingNotices::CONFIRMED))->status->toBe('skipped')->reason->toBe('not_true_any_more')
+        ->and(rowOfText(BookingNotices::CANCELLED)->status)->toBe('sent');
+});
+
+it('knows the time a text was written for', function (): void {
+    $booking = paidQuietly($this->user);
+    $to = BookingFixtures::slot($this->doctorId, '2027-01-17 12:00');
+    Queue::fakeFor(fn () => moveTo($booking, $to));
+    MessageFixtures::send(rowOfText(BookingNotices::CONFIRMED)->id);
+    MessageFixtures::send(rowOfText(BookingNotices::MOVED)->id);
+
+    expect(rowOfText(BookingNotices::CONFIRMED)->reason)->toBe('not_true_any_more')->and(rowOfText(BookingNotices::MOVED)->status)->toBe('sent');
+});
+
+it('does not send it to a caregiver who was removed, or from whom the consult was hidden meanwhile', function (string $how, string $reason): void {
+    $caregiver = BookingFixtures::caregiver($this->person, ['bookings', 'payments', 'consult_on_behalf']);
+    app()->forgetScopedInstances();
+    $booking = Queue::fakeFor(function (): Booking {
+        $booking = MyBookingFixtures::paid($this->user, $this->person->id, $this->slot);
+        MyBookingFixtures::cancel($this->user, $booking->id, 10000);
+
+        return $booking;
+    });
+    $how === 'hidden' ? MyBookingFixtures::hide($booking, $caregiver)
+        : DB::table('caregiver_links')->where('caregiver_user_id', $caregiver->id)->update(['status' => 'revoked', 'revoked_at' => $this->clock->now()]);
+    app()->forgetScopedInstances();
+    $row = MessageLog::query()->where('template_key', BookingNotices::CANCELLED)->where('user_id', $caregiver->id)->sole();
+    MessageFixtures::send($row->id);
+
+    expect($row->refresh())->status->toBe('skipped')->reason->toBe($reason);
+})->with([['removed', 'not_in_circle'], ['hidden', 'not_in_circle']]);
+
+it('texts the doctor only when it begins within a day, and mails always', function (): void {
+    MyBookingFixtures::paid($this->user, $this->person->id, $this->slot);
+    expect(textedTo(BookingNotices::FOR_DOCTOR_NEW))->toBe([])->and(textedTo(BookingNotices::FOR_DOCTOR_NEW, 'email'))->toBe([$this->doctor->id]);
+
+    MyBookingFixtures::paid($this->user, $this->person->id, BookingFixtures::slot($this->doctorId, '2027-01-16 11:59'));
+    expect(textedTo(BookingNotices::FOR_DOCTOR_NEW))->toBe([$this->doctor->id]);
+});
+
+it('tells the same change once, and the same time again when they moved away and back', function (): void {
+    MessageFixtures::setting('booking.max_reschedules', 3);
+    $booking = MyBookingFixtures::paid($this->user, $this->person->id, $this->slot);
+    $notices = app(BookingNotices::class);
+    $notices->patient($booking, BookingNotices::CONFIRMED);
+    $notices->patient($booking, BookingNotices::CONFIRMED);
+    expect(AccessFixtures::notices($this->user, BookingNotices::CONFIRMED))->toBe(1)->and($this->sms->handed)->toHaveCount(1);
+
+    $other = BookingFixtures::slot($this->doctorId, '2027-01-17 12:00');
+    foreach ([$other, $this->slot, $other] as $to) {
+        moveTo($booking, $to);
+    }
+    expect(AccessFixtures::notices($this->user, BookingNotices::MOVED))->toBe(3);
+});
+
+it('writes the text of a booking that was cancelled after its start, too', function (): void {
+    $booking = MyBookingFixtures::paid($this->user, $this->person->id, $this->slot);
+    $this->clock->set(DhakaTime::fromDhaka('2027-01-17 09:10'));
+    $booking->forceFill(['cancelled_at' => $this->clock->now(), 'cancel_reason' => 'x'])->transitionTo(BookingStatus::Cancelled, 'office', $this->user);
+    app(BookingNotices::class)->patient($booking, BookingNotices::CANCELLED);
+
+    expect(rowOfText(BookingNotices::CANCELLED))->status->toBe('sent')->valid_until->toBeNull();
+});
+
+it('puts a booking whose doctor cannot come on the call list of the office, also when no SMS goes', function (): void {
+    MessageFixtures::setting('notifications.sms_by_notice', ['booking_changed' => false]);
+    $booking = MyBookingFixtures::paid($this->user, $this->person->id, $this->slot);
+    OfficeFixtures::leave($booking);
+    app()->forgetScopedInstances();
+    app()->call([new TellPatientsDoctorIsOutJob, 'handle']);
+    OfficeFixtures::signIn(OfficeFixtures::office());
+
+    expect(textedTo(BookingNotices::DOCTOR_CANNOT_COME))->toBe([])
+        ->and(AccessFixtures::notices($this->user, BookingNotices::DOCTOR_CANNOT_COME))->toBe(1)
+        ->and(array_column(OfficeFixtures::rows('?filter[doctor_out]=1'), 'number'))->toBe([$booking->number]);
+});

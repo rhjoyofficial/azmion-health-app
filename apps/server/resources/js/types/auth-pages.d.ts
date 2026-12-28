@@ -37,6 +37,8 @@ export type SignInPageProps = {
     codeLength: 6;
     /** Seconds until "Resend code" may be pressed again (0 = now). */
     resendAfterSeconds: number;
+    /** Many people ask for codes today, so one may not come; the same for every number (plan-WP-15 decision 6). */
+    manyAskForCodes?: boolean;
     /** Code life in minutes (`otp.valid_minutes`), for the hint under the boxes. */
     codeValidMinutes: number;
     problem: AuthProblem | null;
@@ -156,6 +158,8 @@ export type ForgotPinPageProps = {
     codeLength: 6;
     pinLength: 6;
     resendAfterSeconds: number;
+    /** Many people ask for codes today, so one may not come; the same for every number (plan-WP-15 decision 6). */
+    manyAskForCodes?: boolean;
     problem: AuthProblem | null;
     devMessagesUrl: string | null;
     actions: {

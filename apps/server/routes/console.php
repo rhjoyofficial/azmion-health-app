@@ -9,6 +9,8 @@ use App\Modules\Accounts\Jobs\ConsentVersionCheckJob;
 use App\Modules\Accounts\Jobs\ExpireCaregiverLinksJob;
 use App\Modules\Accounts\Jobs\ExpireInvitationsJob;
 use App\Modules\Accounts\Jobs\LookAgainAtStoppedDeletionsJob;
+use App\Modules\Accounts\Jobs\NoteInvitationTextedJob;
+use App\Modules\Accounts\Jobs\NoteOwnerWarnedJob;
 use App\Modules\Accounts\Jobs\OwnAccountAgeJob;
 use App\Modules\Accounts\Jobs\PruneExportsJob;
 use App\Modules\Accounts\Jobs\PurgePhoneMoveEvidenceJob;
@@ -58,6 +60,9 @@ Schedule::job(new TwoStepRoleGuardJob)->dailyAt('03:15')->timezone('Asia/Dhaka')
 // CMS (plan-WP-09 decision 41): fold due schedules into the published pointer; the reader already serves them.
 Schedule::job(new PromoteScheduledCms)->everyMinute()->withoutOverlapping();
 
+// Messages (plan-WP-15 decision 2): what waits, what was lost, what has no answer.
+Schedule::command('messages:run')->everyMinute()->withoutOverlapping(5);
+
 // Accounts (plan-WP-08 decision 15): tidy up passed invitations and caregiver links, and repair the FAD and CG roles.
 Schedule::job(new ExpireInvitationsJob)->hourly()->withoutOverlapping();
 Schedule::job(new ExpireCaregiverLinksJob)->hourly()->withoutOverlapping();
@@ -69,6 +74,9 @@ Schedule::job(new ConsentVersionCheckJob)->dailyAt('03:45')->timezone('Asia/Dhak
 Schedule::job(new PruneExportsJob)->hourly()->withoutOverlapping();
 // Accounts, group D2 (plan-WP-08 decision 37): close the lost-number requests nobody decided for 14 days.
 Schedule::job(new CloseOldNumberMovesJob)->hourly()->withoutOverlapping();
+// Messages (plan-WP-15 decision 1): a warning that left later, or whose worker died before the next step.
+Schedule::job(new NoteOwnerWarnedJob)->everyFiveMinutes()->withoutOverlapping();
+Schedule::job(new NoteInvitationTextedJob)->everyFiveMinutes()->withoutOverlapping();
 
 // Accounts, group D2 (plan-WP-08 decision 37): delete the ID photos of lost-number requests past accounts.phone_move_evidence_days.
 Schedule::job(new PurgePhoneMoveEvidenceJob)->dailyAt('03:45')->timezone('Asia/Dhaka')->withoutOverlapping();

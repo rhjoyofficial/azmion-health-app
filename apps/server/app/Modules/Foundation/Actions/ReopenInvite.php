@@ -62,7 +62,7 @@ final class ReopenInvite
 
             $phone = $account->phone_enc;
             if (is_string($phone) && $phone !== '') {
-                StaffTexts::sendAfterCommit($phone, StaffTexts::INVITE, [
+                StaffTexts::sendAfterCommit($account, $phone, StaffTexts::INVITE, [
                     'hours' => ResetSecondStep::ENROL_WINDOW_HOURS, 'link' => StaffTexts::signInLink(),
                 ]);
             }

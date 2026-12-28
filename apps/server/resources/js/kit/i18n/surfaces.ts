@@ -24,6 +24,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'feedback',
         'forms',
         'nav',
+        'notices',
         'vault_pages',
     ],
     // Doctors.
@@ -44,6 +45,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'fees',
         'forms',
         'nav',
+        'notices',
         'roster',
         'roster_swaps',
         'schedule',
@@ -78,6 +80,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'fees',
         'forms',
         'nav',
+        'notices',
         'roster',
         'roster_swaps',
         'schedule',
@@ -91,6 +94,10 @@ const AREA_OF_PAGE: Record<string, WordSurface> = {
     // Opened from a text message: the frame of the website, the words of an account.
     'website/freeze': 'patient',
     'website/number-move-object': 'patient',
+    // The notice centre: one page, a file for each website.
+    'shared/notices/patient': 'patient',
+    'shared/notices/console': 'console',
+    'shared/notices/admin': 'admin',
     // The error page of every area; two word files, and the shortest list holds both.
     error: 'site',
 };

@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Http\Controllers;
 
 use App\Core\Http\PublicUrl;
+use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
+use App\Core\Settings\WarningText;
 use App\Core\Ui\BrandTheme;
 use App\Core\Ui\BrandTokens;
 use App\Core\Ui\Words;
@@ -73,7 +75,16 @@ final class BrandController
     {
         $tokens = BrandTokens::fromSetting($request->colourTokens());
 
-        return new JsonResponse(['cssVars' => $tokens->cssVariables(), 'contrast' => $tokens->contrast()]);
+        // What the typed names cost in SMS (plan-WP-15 decision 5). It warns, it never refuses.
+        $warnings = [];
+        foreach (['brand.name_en' => 'nameEn', 'brand.name_bn' => 'nameBn'] as $key => $field) {
+            array_push($warnings, ...$this->settings->warnings($key, trim((string) $request->validated($field)), SettingScope::global()));
+        }
+
+        return new JsonResponse([
+            'cssVars' => $tokens->cssVariables(), 'contrast' => $tokens->contrast(),
+            'warnings' => array_map(fn (WarningText $warning): string => $warning->text(), $warnings),
+        ]);
     }
 
     public function uploadLogo(UploadBrandLogoRequest $request, UploadBrandLogo $upload): JsonResponse

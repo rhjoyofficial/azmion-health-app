@@ -10,6 +10,7 @@ use App\Modules\Foundation\Http\AuthPages;
 use App\Modules\Foundation\Http\Requests\CodeRequest;
 use App\Modules\Foundation\Http\Requests\NewPinRequest;
 use App\Modules\Foundation\Http\Requests\SendCodeRequest;
+use App\Modules\Foundation\SignIn\DeviceInfo;
 use App\Modules\Foundation\SignIn\SignInFlow;
 use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Foundation\SignIn\WebSignIn;
@@ -43,6 +44,7 @@ final class ForgotPinController
             'codeLength' => 6,
             'pinLength' => 6,
             'resendAfterSeconds' => $step === 'code' ? AuthPages::resendAfterSeconds($request) : 0,
+            'manyAskForCodes' => AuthPages::manyAskForCodes(),
             'problem' => AuthPages::problem($request),
             'devMessagesUrl' => AuthPages::devMessagesUrl(),
             'actions' => [
@@ -62,7 +64,8 @@ final class ForgotPinController
         if (! is_string($phone)) {
             throw CodeProblem::phoneInvalid();
         }
-        $requested = $this->flow->requestCode(Surface::PatientWeb, $phone, app()->getLocale(), 'pin_reset');
+        $requested = $this->flow->requestCode(Surface::PatientWeb, $phone, app()->getLocale(), 'pin_reset',
+            DeviceInfo::fromRequest($request, Surface::PatientWeb));
         SignInController::keepPhone($request, Surface::PatientWeb, $requested->e164, 'pin_reset', $this->clock->now()->getTimestamp());
         $session->put(WebSignIn::STEP, 'code');
 

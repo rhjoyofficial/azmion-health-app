@@ -66,6 +66,7 @@
     "accounts_errors.phone_move_owner_does_not_know": "The person on the old number does not know of this move, so the check is not saved. Refuse the request, or call again if you reached the wrong person.",
     "accounts_errors.phone_move_same_person": "You checked this request yourself. Another staff member must approve it.",
     "accounts_errors.phone_move_text_not_sent": "No text message can be sent right now, so nothing was changed. Please try again later.",
+    "accounts_errors.phone_move_text_on_its_way": "The text to the old number is on its way. Look again in a few minutes.",
     "accounts_errors.phone_move_too_early": "This move can be approved from {time}. Until then the owner has time to stop it.",
     "accounts_errors.phone_move_unavailable": "This new number already has an account, so another account cannot move to it. Use a different new number, or contact support.",
     "accounts_errors.precondition_required": "This change could not be sent. Open the page again and try once more.",

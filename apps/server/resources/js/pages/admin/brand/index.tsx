@@ -31,6 +31,8 @@ const PREVIEW_DELAY_MS = 300;
 type PreviewAnswer = {
     cssVars?: Record<string, string>;
     contrast?: ContrastPair[];
+    /** What the typed names cost in SMS; they never block the save. */
+    warnings?: string[];
 };
 
 type BrandForm = {
@@ -96,6 +98,7 @@ export default function BrandIndex({
     const [uploading, setUploading] = useState(false);
     const [cssVars, setCssVars] = useState<Record<string, string>>({});
     const [contrast, setContrast] = useState<ContrastPair[]>(savedContrast);
+    const [warnings, setWarnings] = useState<string[]>([]);
     // `again`: "Try again" was pressed and its answer is not here yet.
     const [preview, setPreview] = useState({ failed: false, again: false });
     const [tries, setTries] = useState(0);
@@ -158,6 +161,12 @@ export default function BrandIndex({
                 if (Array.isArray(result.data.contrast)) {
                     setContrast(result.data.contrast);
                 }
+
+                setWarnings(
+                    Array.isArray(result.data.warnings)
+                        ? result.data.warnings
+                        : [],
+                );
             });
         }, PREVIEW_DELAY_MS);
 
@@ -230,6 +239,15 @@ export default function BrandIndex({
         );
     };
 
+    const cost =
+        warnings.length > 0 ? (
+            <Alert tone="warning" title={t('admin_brand.name_cost')}>
+                {warnings.map((one) => (
+                    <p key={one}>{one}</p>
+                ))}
+            </Alert>
+        ) : null;
+
     return (
         <AdminPage
             title={t('admin_brand.title')}
@@ -300,6 +318,7 @@ export default function BrandIndex({
                             />
                         )}
                     </FormField>
+                    {cost}
                     <div className="flex flex-col gap-2">
                         <p className="text-label text-text-primary">
                             {t('admin_brand.logo.title')}
@@ -503,7 +522,9 @@ export default function BrandIndex({
                     setBusy(true);
                     save(reason);
                 }}
-            />
+            >
+                {cost}
+            </ConfirmDialog>
         </AdminPage>
     );
 }
