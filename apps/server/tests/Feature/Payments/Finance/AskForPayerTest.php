@@ -101,6 +101,6 @@ it('says a no where the button stood, not among the words of the cancel', functi
     app(AskRefund::class)->byPayer($this->user, $payment->checkout_id, 'I could not hear the doctor.');
     Back::signIn($this->support, stepUp: false);
     $answer = Back::write("/admin/money/checkouts/{$payment->checkout_id}/refund-request", ['reason' => PAY13_CALLED], "/admin/bookings/{$this->booking->id}");
-    expect(PeopleFixtures::errors($answer))->toBe(['ask' => [Words::get('payment_errors.asked_already')]])->and(Words::get('payment_errors.asked_already'))->not->toContain('payment_errors')
+    expect(PeopleFixtures::errors($answer))->toBe(['ask' => Words::get('payment_errors.asked_already')])->and(Words::get('payment_errors.asked_already'))->not->toContain('payment_errors')
         ->and((string) json_encode(session()->all(), JSON_UNESCAPED_UNICODE))->not->toContain(Words::get('money_office.toast.asked'));
 });
