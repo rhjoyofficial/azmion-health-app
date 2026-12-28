@@ -76,15 +76,16 @@ const SAMPLE_DATA_TABLES = [
  */
 const SAMPLE_DATA_MENUS = [
     'PAT' => null, 'FAD' => null, 'CG' => null, 'DOC' => null, 'DUT' => null, 'SUP' => null,
-    // The consent log has a key of its own (accounts.consent_log.read): operations and admins only (plan-WP-08 decision 28).
+    // The consent log has a key of its own (accounts.consent_log.read): operations and admins only (plan-WP-08 decision 28). So has
+    // the message log (support.message_log.read, plan-WP-15 decision 18). The texts of our messages: content editors and admins.
     'HW' => ['home', 'security'],
     'PU' => ['home', 'security'],
     'OPS' => [
         'home', 'bookings', 'patient-lookup', 'phone-moves', 'data-requests', 'doctors', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values',
-        'staff', 'areas', 'helplines', 'hospitals', 'consent-log', 'security',
+        'staff', 'areas', 'helplines', 'hospitals', 'consent-log', 'message-log', 'security',
     ],
     'FIN' => ['home', 'bookings', 'settings-all', 'security'],
-    'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'blog-topics', 'videos', 'settings-all', 'helplines', 'hospitals', 'security'],
+    'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'blog-topics', 'videos', 'message-texts', 'settings-all', 'helplines', 'hospitals', 'security'],
     'ML' => [
         'home', 'data-requests', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-rules', 'danger-signs',
         'critical-values', 'videos', 'video-reviews', 'settings-all', 'helplines', 'hospitals', 'security',
@@ -92,8 +93,8 @@ const SAMPLE_DATA_MENUS = [
     'ADM' => [
         'home', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'doctor-applications', 'doctors', 'specialities', 'duty-roster',
         'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'blog-topics', 'videos', 'video-reviews', 'consent-texts',
-        'settings-all', 'roles', 'staff',
-        'staff-approvals', 'areas', 'helplines', 'hospitals', 'brand', 'consent-log', 'security',
+        'message-texts', 'settings-all', 'roles', 'staff',
+        'staff-approvals', 'areas', 'helplines', 'hospitals', 'brand', 'consent-log', 'message-log', 'security',
     ],
     // The key of the library is held by all four roles of the back office (plan-WP-23); approving stays with ML and ADM.
     'APR' => ['home', 'videos', 'settings-all', 'security'],
