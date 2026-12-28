@@ -22,6 +22,7 @@ expect.extend(matchers);
     document.head.append(brand);
 
     const still = document.createElement('style');
+    still.dataset.noMotion = '';
     still.textContent =
         '*, *::before, *::after { animation-duration: 0s !important; animation-delay: 0s !important; transition-duration: 0s !important; transition-delay: 0s !important; }';
     document.head.append(still);
@@ -127,6 +128,7 @@ export const kitCommands = commands as unknown as {
         fonts: Weight & { names: string[] };
         total: { raw: number; transfer: number };
     }>;
+    reduceMotion: (isOn: boolean) => Promise<void>;
 };
 
 /** Fails with every violation (node, rule, and for contrast the measured ratio) axe-core finds. */
