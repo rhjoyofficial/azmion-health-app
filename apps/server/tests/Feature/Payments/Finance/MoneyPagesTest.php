@@ -12,6 +12,7 @@ use App\Modules\Payments\Gateway\PracticeButton;
 use App\Modules\Payments\Gateway\PracticeRefund;
 use App\Modules\Payments\Http\Support\WaitingRows;
 use App\Modules\Payments\Models\Checkout;
+use App\Modules\Payments\Models\Invoice;
 use App\Modules\Payments\Models\MoneyApproval;
 use App\Modules\Payments\Models\MoneyDifference;
 use App\Modules\Payments\Models\Payment;
@@ -143,6 +144,12 @@ describe('the first page', function (): void {
         $this->clock->advance('8 days');
         Back::signIn($this->ben);
         expect(array_column(($this->home)()['waiting']['rows'], 'asks'))->toBe(['refund'])->and(($this->home)()['waitingCount'])->toBe(1);
+    });
+
+    it('counts a paper that does not add up, which names neither a payment nor a refund', function (): void {
+        MoneyDifference::factory()->create(['kind' => 'paper', 'payment_id' => null, 'invoice_id' => Invoice::factory()->create()->id, 'expected_paisa' => null, 'found_paisa' => null]);
+        Back::signIn($this->ann);
+        expect(($this->home)())->toMatchArray(['differenceCount' => 1, 'stuckCount' => 0])->and(($this->refunds)()['refunds']['data'])->toBe([]);
     });
 
     it('shows a change of a setting only to whoever may change settings', function (): void {
