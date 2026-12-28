@@ -8,7 +8,6 @@ use App\Models\User;
 use App\Modules\Payments\Enums\PaymentStatus;
 use App\Modules\Payments\Jobs\CheckPaymentJob;
 use App\Modules\Payments\Models\Payment;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -18,8 +17,6 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final class WatchPayment
 {
-    private const int SECONDS = 10;
-
     /** @throws NotFoundHttpException no such payment, or somebody else's */
     public function handle(User $viewer, string $paymentId): Payment
     {
@@ -28,17 +25,9 @@ final class WatchPayment
             throw new NotFoundHttpException;
         }
         if (! in_array($payment->status, PaymentStatus::HAS_MONEY, true)) {
-            self::askSoon($payment->id);
+            CheckPaymentJob::soon($payment->id);
         }
 
         return $payment;
-    }
-
-    /** At most one question in 10 seconds for one payment, however many windows are open. */
-    private static function askSoon(string $paymentId): void
-    {
-        if (Cache::add("payments.asked.{$paymentId}", true, self::SECONDS)) {
-            CheckPaymentJob::dispatch($paymentId);
-        }
     }
 }

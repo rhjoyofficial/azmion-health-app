@@ -86,6 +86,8 @@ export type PayDesk = {
     knowsWords: boolean;
     /** A payment went out and nobody knows whether it arrived. No sentence may claim that nothing was paid. */
     doubt: Doubt | null;
+    /** The page of the bank is long in coming: "Look" is offered beside the words that it opens. */
+    isLate: boolean;
     /** The page with the sum did not come. Nothing was sent, so there is no doubt. */
     notOpened: Lost | null;
     /** What the server said to the last payment, until the next press. */
@@ -94,6 +96,8 @@ export type PayDesk = {
     clear: () => void;
     /** The person looked, and this booking still waits for its payment. */
     settle: () => void;
+    /** The same, for a look that nobody pressed for: without a payment that went out there is nothing to say. */
+    settleIfOut: () => void;
     press: (how: How, steps: PayStep[]) => void;
     stop: () => void;
 };
@@ -111,7 +115,10 @@ const ANY_WINDOW = '[role="dialog"], [role="alertdialog"]';
 const DOUBLE_PRESS_MS = 500;
 const SAME_SPOT_PX = 24;
 
-/** The page of the bank does not come, and this one is still here: whoever waits gets the button back. It leads to the same page. */
+/**
+ * The next page does not come, and this one is still here. The page with the sum: whoever waits gets the button back, it leads to the same
+ * page. The page of the bank: the button stays shut, for a payment has begun; from now on the page offers to look what became of it.
+ */
 const GIVE_UP_OPENING_MS = 15_000;
 
 type Press = {
@@ -165,6 +172,7 @@ export function usePayDesk(
     const [doubt, setDoubt] = useState<Doubt | null>(() =>
         url !== null && unseen.has(url) ? 'left' : null,
     );
+    const [isLate, setIsLate] = useState(false);
     const [notOpened, setNotOpened] = useState<Lost | null>(null);
     const { leaveNow, unsaved } = useLeaveGuard();
     const { errors, clear, send } = useSend();
@@ -379,11 +387,19 @@ export function usePayDesk(
             return;
         }
 
+        const isAtBank = url !== null && unseen.has(url);
         const isBack = () => {
             isPaying.current = false;
             setPhase('idle');
+
+            if (isAtBank) {
+                setDoubt('left');
+            }
         };
-        const timer = window.setTimeout(isBack, GIVE_UP_OPENING_MS);
+        const timer = window.setTimeout(
+            isAtBank ? () => setIsLate(true) : isBack,
+            GIVE_UP_OPENING_MS,
+        );
         const onShown = ({ persisted }: PageTransitionEvent) => {
             if (persisted) {
                 isBack();
@@ -394,9 +410,10 @@ export function usePayDesk(
 
         return () => {
             window.clearTimeout(timer);
+            setIsLate(false);
             window.removeEventListener('pageshow', onShown);
         };
-    }, [phase]);
+    }, [phase, url]);
 
     /** Asked right before every step. A window may have opened by itself (the session ends soon). */
     const isAlive = (wish: PayWish) => {
@@ -455,7 +472,7 @@ export function usePayDesk(
         send('post', url, wish.how, {
             leaves: true,
             onAway: () => {
-                unseen.delete(url);
+                // It stays unseen: only the server can say what becomes of it at the bank.
                 // At once: the browser asks "leave the page?" for as long as a payment is on its way.
                 flushSync(() => {
                     setDoubt(null);
@@ -532,11 +549,23 @@ export function usePayDesk(
         isStarting.current = wasStarting;
     };
 
+    const settle = () => {
+        if (url !== null) {
+            unseen.delete(url);
+        }
+
+        isPaying.current = false;
+        setPhase('idle');
+        setDoubt(null);
+        setEnded('not_paid');
+    };
+
     return {
         phase,
         ended,
         knowsWords,
         doubt,
+        isLate,
         notOpened,
         errors,
         clear: () => {
@@ -544,13 +573,11 @@ export function usePayDesk(
             setNotOpened(null);
             setEnded((now) => (now === 'changed' ? now : null));
         },
-        settle: () => {
-            if (url !== null) {
-                unseen.delete(url);
+        settle,
+        settleIfOut: () => {
+            if (url !== null && unseen.has(url)) {
+                settle();
             }
-
-            setDoubt(null);
-            setEnded('not_paid');
         },
         press: (how, steps) => {
             if (isPaying.current || isOver || ended === 'changed') {

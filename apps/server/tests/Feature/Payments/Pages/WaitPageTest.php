@@ -6,7 +6,9 @@ use App\Models\User;
 use App\Modules\Payments\Gateway\PracticeButton;
 use App\Modules\Payments\Jobs\CheckPaymentJob;
 use App\Modules\Payments\Models\Payment;
+use Illuminate\Bus\UniqueLock;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -95,22 +97,37 @@ it('offers to pay again after a payment that was stopped, but not in the last mi
 });
 
 it('asks the bank at most once in ten seconds, however many windows look, and not at all when the money is there', function (): void {
+    $delay = fn (int $seconds): Closure => fn (CheckPaymentJob $job): bool => $job->paymentId === $this->id && (int) $job->delay === $seconds;
     foreach (range(1, 4) as $ignored) {
         ($this->state)()->assertOk();
     }
     ($this->mobile)()->assertOk();
     ($this->page)();
+    // One is out, and no other one waits behind it.
     Queue::assertPushedTimes(CheckPaymentJob::class, 1);
-    Queue::assertPushed(CheckPaymentJob::class, fn (CheckPaymentJob $job): bool => $job->paymentId === $this->id);
+    Queue::assertPushed(CheckPaymentJob::class, $delay(0));
 
-    Queue::fake();
+    // A worker took that one, and a window looks within the ten seconds: the next question waits for them to pass, and is the only one.
+    $taken = function (): void {
+        (new UniqueLock(Cache::store()))->release(new CheckPaymentJob($this->id));
+        Queue::fake();
+    };
+    $taken();
+    foreach (range(1, 3) as $ignored) {
+        ($this->state)()->assertOk();
+    }
+    Queue::assertPushedTimes(CheckPaymentJob::class, 1);
+    Queue::assertPushed(CheckPaymentJob::class, $delay(10));
+
+    $taken();
     $this->travel(11)->seconds();
     ($this->state)()->assertOk();
     Queue::assertPushedTimes(CheckPaymentJob::class, 1);
+    Queue::assertPushed(CheckPaymentJob::class, $delay(0));
 
     Pay::press($this->id);
     Pay::check($this->id);
-    Queue::fake();
+    $taken();
     $this->travel(11)->seconds();
     ($this->state)()->assertOk();
     Queue::assertNotPushed(CheckPaymentJob::class);

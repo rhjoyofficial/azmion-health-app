@@ -27,11 +27,28 @@ import Wait from './wait';
 const word = (key: string) => w('en', `payments.wait.${key}`);
 // oxlint-disable-next-line typescript/unbound-method
 const reload = vi.mocked(router.reload);
-const answer = vi.fn<() => Promise<Response>>();
+const answer =
+    vi.fn<(url: string, options: RequestInit) => Promise<Response>>();
 const says = (ends: PaymentStateAnswer['ends'], status = 'pending') =>
     answer.mockImplementation(() =>
         Promise.resolve(Response.json({ status, ends })),
     );
+/** A question that gets no answer, until the page itself drops it. */
+const hangs = () =>
+    answer.mockImplementation(
+        (_url, { signal }) =>
+            new Promise((_resolve, reject) =>
+                signal?.addEventListener('abort', () =>
+                    reject(new DOMException('Aborted', 'AbortError')),
+                ),
+            ),
+    );
+const looks = (event: 'visibilitychange' | 'online' | 'pageshow') =>
+    act(() => {
+        (event === 'visibilitychange' ? document : window).dispatchEvent(
+            new Event(event),
+        );
+    });
 const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 beforeEach(() => {
@@ -108,7 +125,7 @@ describe('while the bank has not answered', () => {
             () => new Promise((resolve) => (letGo = resolve)),
         );
         renderKit(<Wait {...waitPage} />);
-        await pass(30_000);
+        await pass(12_000);
         expect(answer).toHaveBeenCalledTimes(1);
 
         const hidden = vi
@@ -139,6 +156,73 @@ describe('while the bank has not answered', () => {
         expect(screen.queryByText(word('no_answer'))).toBeNull();
     });
 
+    it('waits ten seconds for an answer, says that none came, and asks again', async () => {
+        hangs();
+        renderKit(<Wait {...waitPage} />);
+        await pass(3_000);
+        await pass(9_900);
+        expect(answer).toHaveBeenCalledTimes(1);
+        expect(screen.queryByText(word('no_answer'))).toBeNull();
+
+        await pass(200);
+        expect(screen.getByText(word('no_answer'))).toBeVisible();
+        await pass(3_000);
+        expect(answer).toHaveBeenCalledTimes(2);
+
+        says('paid', 'paid');
+        await pass(14_000);
+        expect(answerLine()).toHaveTextContent(word('paid'));
+    });
+
+    it('says after two minutes that it will tell, also while every question hangs', async () => {
+        hangs();
+        renderKit(<Wait {...waitPage} />);
+        await pass(119_000);
+        expect(document.body).not.toHaveTextContent(word('late'));
+        // A question went out just before the two minutes, and it still hangs.
+        await pass(1_500);
+        expect(answerLine()).toHaveTextContent(word('late'));
+    });
+
+    it.each(['visibilitychange', 'online', 'pageshow'] as const)(
+        'drops a question that is still out and asks a new one at once: %s',
+        async (event) => {
+            hangs();
+            renderKit(<Wait {...waitPage} />);
+            await pass(4_000);
+            expect(answer).toHaveBeenCalledTimes(1);
+
+            says('paid', 'paid');
+            looks(event);
+            await pass(0);
+            expect(answer).toHaveBeenCalledTimes(2);
+            expect(answerLine()).toHaveTextContent(word('paid'));
+            expect(screen.queryByText(word('no_answer'))).toBeNull();
+        },
+    );
+
+    it('hears nothing any more of a question that was dropped, also when its answer comes late', async () => {
+        const letGo: ((response: Response) => void)[] = [];
+        answer.mockImplementation(
+            () => new Promise((resolve) => letGo.push(resolve)),
+        );
+        renderKit(<Wait {...waitPage} />);
+        await pass(4_000);
+        looks('visibilitychange');
+        await pass(0);
+        expect(letGo).toHaveLength(2);
+
+        letGo[1]!(Response.json({ status: 'pending', ends: 'asking' }));
+        await pass(0);
+        letGo[0]!(Response.json({ status: 'failed', ends: 'failed' }));
+        await pass(0);
+        expect(answerLine()).toHaveTextContent(word('asking'));
+        expect(reload).not.toHaveBeenCalled();
+        // One question goes on, not two.
+        await pass(3_100);
+        expect(letGo).toHaveLength(3);
+    });
+
     it('stops asking when the page is left', async () => {
         const view = renderKit(<Wait {...waitPage} />);
         view.unmount();
@@ -156,6 +240,11 @@ describe('while the bank has not answered', () => {
             expect(reload).toHaveBeenCalledTimes(1);
             await pass(60_000);
             expect(answer).toHaveBeenCalledTimes(1);
+
+            // The page did not come anew, for the line was dead: whoever looks again gets another try.
+            looks('visibilitychange');
+            await pass(0);
+            expect(reload).toHaveBeenCalledTimes(2);
         },
     );
 });

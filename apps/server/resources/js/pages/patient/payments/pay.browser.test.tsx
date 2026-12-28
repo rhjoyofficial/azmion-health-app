@@ -2,8 +2,9 @@
 // without a question, "Back" asks the server again before anything can be paid, and an answer that got lost claims nothing. What is counted
 // are the payments that went out. Only the server is played.
 import { act } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 import { page as browser, userEvent } from 'vite-plus/test/browser/context';
+import { forgetPayments } from '@/kit/booking/pay-desk';
 import { BOOKING_AT, PAY_AT, payPage } from '@/kit/money/test-fixtures';
 import { w } from '@/kit/test/lang-words';
 import { playServer } from '@/kit/test/played-server';
@@ -16,8 +17,19 @@ import Pay from './pay';
 vi.unmock('@inertiajs/react');
 
 const HOME = '/app';
-/** The page of the bank. In this test a place on the same page, so that the window lives on. */
-const BANK = '#the-bank';
+/** The page of the bank. The browser is stopped at the door, so that the window of this test lives on, as after "Back". */
+const BANK = '/the-bank';
+const { navigation } = window as unknown as { navigation: EventTarget };
+const gone: string[] = [];
+const stopAtTheDoor = (event: Event) => {
+    const { pathname } = new URL(
+        (event as Event & { destination: { url: string } }).destination.url,
+    );
+    if (pathname === BANK) {
+        event.preventDefault();
+        gone.push(pathname);
+    }
+};
 const startUrl = window.location.href;
 const step = (key: string) => w('en', `booking_steps.${key}`);
 const mine = (key: string) => w('en', `payments.pay.${key}`);
@@ -32,7 +44,9 @@ const press = (name: string | RegExp) =>
 const wait = (ms: number) =>
     act(() => new Promise((done) => setTimeout(done, ms)));
 
+beforeEach(() => navigation.addEventListener('navigate', stopAtTheDoor));
 afterEach(() => {
+    navigation.removeEventListener('navigate', stopAtTheDoor);
     vi.unstubAllGlobals();
     window.sessionStorage.clear();
     window.history.replaceState(null, '', startUrl);
@@ -111,19 +125,38 @@ it('goes to the bank once, asks again after "Back", and claims nothing about an 
 
     for (const width of [360, 1280]) {
         await browser.viewport(width, 780);
+        // A new window: at the end of the round before, a payment was still out.
+        forgetPayments();
         how = 'bank';
         sum = {};
         await openPage(HOME);
         await openPage(PAY_AT);
         asked.length = 0;
+        gone.length = 0;
 
         // A double press. The browser leaves for the bank, and this page holds nobody back.
         await userEvent.dblClick(browser.getByRole('button', { name: /550৳/ }));
-        await expect.poll(() => window.location.hash).toBe(BANK);
+        await expect.poll(() => gone).toEqual([BANK]);
         expect(paid()).toBe(1);
         expect(asksToLeave()).toBe(false);
         expect(text()).toContain(step('pay.opening'));
         expect(text()).not.toContain(step('failed.payment'));
+
+        // The page of the bank is long in coming. The words stay, the button stays shut, and there is a way to ask.
+        if (width === 360) {
+            await wait(15_500);
+            expect(text()).toContain(step('pay.opening'));
+            expect(text()).not.toContain(step('failed.payment'));
+            await expect
+                .element(browser.getByRole('button', { name: /550৳/ }))
+                .toBeDisabled();
+            await expect
+                .element(
+                    browser.getByRole('button', { name: step('failed.look') }),
+                )
+                .toBeEnabled();
+            expect(paid()).toBe(1);
+        }
 
         // "Back" from the bank: the browser kept the page alive. It asks the server, which knows of the payment by now.
         sum = { running: 'this', runningUrl: '/app/payments/t1/wait' };
@@ -139,7 +172,6 @@ it('goes to the bank once, asks again after "Back", and claims nothing about an 
         expect(text()).not.toContain(step('pay.opening'));
 
         // "Back" from another page of ours: drawn from the history, and asked again as well.
-        window.history.replaceState(window.history.state, '', PAY_AT);
         await openPage(HOME);
         sum = {
             withoutWallet: {
@@ -179,8 +211,8 @@ it('goes to the bank once, asks again after "Back", and claims nothing about an 
         await wait(900);
         how = 'bank';
         await press(/700৳/);
-        await expect.poll(() => paid()).toBe(2);
-        window.history.replaceState(window.history.state, '', PAY_AT);
+        await expect.poll(() => gone).toEqual([BANK, BANK]);
+        expect(paid()).toBe(2);
 
         // Nobody knows: the server failed, or the line died. "Look" finds out.
         for (how of ['fails', 'dies'] as const) {

@@ -7,6 +7,8 @@ import type { PaymentStateAnswer } from '@/types/payment-pages';
 const QUICK_MS = 3_000;
 const QUICK_FOR_MS = 120_000;
 const SLOW_MS = 15_000;
+/** A question that hangs is no answer. A phone that went to another app often cuts the line without a word. */
+const ANSWER_MS = 10_000;
 /** Whoever left the page open is told by a message; the page asks no more. */
 const GIVE_UP_MS = 30 * 60_000;
 
@@ -45,9 +47,14 @@ export function usePaymentState(
         }
 
         const began = performance.now();
-        const stop = new AbortController();
         let timer = 0;
-        let isAsking = false;
+        /** The question that is out. What an older one still says is not heard. */
+        let out: AbortController | null = null;
+        // Also when a question is out at that moment.
+        const late = window.setTimeout(
+            () => setIsLate(ends === 'asking'),
+            QUICK_FOR_MS,
+        );
         const later = () => {
             window.clearTimeout(timer);
             const passed = performance.now() - began;
@@ -64,9 +71,6 @@ export function usePaymentState(
             }
         };
         const ask = async () => {
-            if (isAsking) {
-                return;
-            }
             // Nobody looks: the phone is in the pocket. It is asked at once when somebody looks again.
             if (document.visibilityState === 'hidden') {
                 later();
@@ -74,17 +78,23 @@ export function usePaymentState(
                 return;
             }
 
-            isAsking = true;
+            const mine = new AbortController();
+            out?.abort();
+            out = mine;
+            window.clearTimeout(timer);
+            const limit = window.setTimeout(() => mine.abort(), ANSWER_MS);
             const answer = await requestJson<PaymentStateAnswer>(url, {
                 method: 'GET',
                 headers: { 'X-Dorodi-Poll': '1' },
-                signal: stop.signal,
+                signal: mine.signal,
             });
-            isAsking = false;
+            window.clearTimeout(limit);
 
-            if (stop.signal.aborted) {
+            if (out !== mine) {
                 return;
             }
+
+            out = null;
 
             if (answer.ok) {
                 setIsLost(false);
@@ -96,6 +106,7 @@ export function usePaymentState(
                     return;
                 }
             } else if ([401, 403, 404].includes(answer.status)) {
+                // Nothing more by itself. When the page did not come anew, the next look tries again.
                 changed();
 
                 return;
@@ -117,8 +128,10 @@ export function usePaymentState(
         window.addEventListener('pageshow', onLook);
 
         return () => {
-            stop.abort();
+            out?.abort();
+            out = null;
             window.clearTimeout(timer);
+            window.clearTimeout(late);
             document.removeEventListener('visibilitychange', onLook);
             window.removeEventListener('online', onLook);
             window.removeEventListener('pageshow', onLook);
