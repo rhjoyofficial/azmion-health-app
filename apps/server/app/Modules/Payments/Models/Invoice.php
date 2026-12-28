@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Payments\Models;
 
 use App\Core\Database\ModuleRecord;
+use Carbon\CarbonImmutable;
 use Database\Factories\Payments\InvoiceFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -17,6 +18,19 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * its person is the checkout's person (composite FKs). Numbers come from invoice_number_counters, locked by the issuing
  * Action (WP-13). person_id and pdf_file_id point at other modules: uuid attributes.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property string $id
+ * @property string $number
+ * @property string $kind
+ * @property string $checkout_id
+ * @property string|null $payment_id
+ * @property string|null $refund_id
+ * @property string $person_id
+ * @property int $total_taka
+ * @property CarbonImmutable $issued_at
+ * @property string|null $pdf_file_id
+ * @property CarbonImmutable $created_at
+ * @property CarbonImmutable $updated_at
  */
 #[UseFactory(InvoiceFactory::class)]
 final class Invoice extends Model

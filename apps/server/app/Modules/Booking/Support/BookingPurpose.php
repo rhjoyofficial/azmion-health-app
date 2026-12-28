@@ -62,6 +62,13 @@ final class BookingPurpose implements CheckoutPurpose
         }
     }
 
+    public function number(string $purposeId): ?string
+    {
+        $number = Booking::query()->whereKey($purposeId)->value('number');
+
+        return is_string($number) ? $number : null;
+    }
+
     /** Person, login, slot, booking. The booking is written without a change: a row that is only locked does not stop the later one. */
     public function lock(string $purposeId, ?User $payer = null): void
     {

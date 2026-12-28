@@ -59,7 +59,10 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-13 step 1: seven of its eleven definitions wait for the groups; the model of money, who bears a discount and the threshold
 // of the second person are read now: 155 to 159.
 // 13a group A: NoticeController reads payments.sslcommerz_ipn_ips (ForgedNoticeTest shows what a changed list does): 159 to 158.
-const SETTINGS_NOT_READ_YET_MAX = 158;
+// plan-WP-13 group D: the papers read who issues them, the letters of their numbers and the purposes with an invoice,
+// and the grouping of long numbers by its name: four less.
+// Both joined, counted from the list: 154.
+const SETTINGS_NOT_READ_YET_MAX = 154;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -74,12 +77,11 @@ const SETTINGS_NOT_READ_YET = [
     'consult.types', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
     'doctor_chat.fee_taka',
-    'documents.invoice_purposes', 'documents.number_prefix', 'dues.allowed', 'dues.max_open_taka',
+    'dues.allowed', 'dues.max_open_taka',
     'followup.report_window_days', 'fraud.max_accounts_per_device',
     'fraud.rewards_per_device_days', 'helper.doctor_finder', 'helper.general_info', 'helper.medicine_explainer',
     'helper.own_condition_to_duty_doctor', 'helper.report_reader', 'helper.triage', 'hw.assist_session_hours',
     'invite.reward_tokens', 'invite.reward_tokens_new_user',
-    'lang.number_grouping',
     'low_data.video_off_by_default', 'loyalty.enabled',
     'loyalty.stack_with_perk', 'loyalty.window_days',
     'noshow.doctor_flag_after_count',
@@ -125,7 +127,7 @@ const SETTINGS_NOT_READ_YET = [
     'rate_limits.video_upload', 'rate_limits.video_play', 'rate_limits.video_reports',
     // plan-WP-13 decision 47: read by the groups of 13a (A to E).
     'payments.held_hours', 'payments.nightly_check_limit', 'refunds.retry_count', 'refunds.signal_count', 'refunds.send_after_minutes',
-    'documents.issuer', 'reconciliation.red_after_days',
+    'reconciliation.red_after_days',
 ];
 
 /**

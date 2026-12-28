@@ -81,6 +81,8 @@ const PAY_WRITTEN = [
     'POST app/people/{person}/bookings/{booking}/pay', 'POST app/payments/{checkout}/stop', 'GET practice-bank/{payment}', 'POST practice-bank/{payment}',
     'POST api/v1/bookings/{booking}/pay', 'POST api/v1/me/payments/{checkout}/stop',
     'POST webhooks/sslcommerz/ipn', 'GET|POST payments/sslcommerz/return/{result}',
+    // Group D: the papers.
+    'GET app/payments/papers/{invoice}', 'GET admin/money/papers', 'GET admin/money/papers/{invoice}', 'GET api/v1/me/papers/{invoice}',
 ];
 
 /** @return array<string, array<int, string>> */
