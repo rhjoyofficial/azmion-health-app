@@ -639,7 +639,7 @@ Web routes of patients carry the same middleware as in plan-WP-12. "PIN" = step-
 
 **4. 13b** (migration 013020): lead: `PassMoney` with M5, M10, M16, M18, M19. Then F `wallet` (`dorodi_test_wp13b_f`): page, money out, by hand; G `dues` (`dorodi_test_wp13b_g`): page, pay, waive, `PassMoneyDesk` against factories.
 
-**5. 13c** (migration 013025): lead: `ReleaseEarnings`, `DecideWithdrawal`, `MakeBatch`, the own-payout trigger, M11 to M14. Then H `doctor` (`dorodi_test_wp13c_h`): earnings, account, withdrawal, statement, duty hours; I `payouts` (`dorodi_test_wp13c_i`): decide, batch, items, holds; J `bank` (`dorodi_test_wp13c_j`): file, differences with the words of every kind in Bangla and English (13a wrote none), ledger page.
+**5. 13c** (migration 013025): lead: `ReleaseEarnings`, `DecideWithdrawal`, `MakeBatch`, the own-payout trigger, M11 to M14. Then H `doctor` (`dorodi_test_wp13c_h`): earnings, account, withdrawal, statement, duty hours; I `payouts` (`dorodi_test_wp13c_i`): decide, batch, items, holds; J `bank` (`dorodi_test_wp13c_j`): file, differences with the words of every kind in Bangla and English (13a wrote none), ledger page. The sentence `money_office.home.red_differences` changes when this list is there: until then it names no page to go to.
 
 Rules for every group: as in plan-WP-12 (red commit first, `slot.sh`, `Clock`, no edits in files of others). **No test ever calls the real sandbox**; the tries of step 0 and the browser round do, by hand.
 
