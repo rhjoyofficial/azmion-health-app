@@ -30,7 +30,7 @@ final class MessageTextController
 {
     public function index(Request $request, ListTexts $texts): Response
     {
-        return Inertia::render('admin/message-texts/index', ['rows' => $texts->handle($request), 'areas' => $texts->areas()]);
+        return Inertia::render('admin/message-texts/index', ['rows' => $texts->handle($request), 'areaKeys' => $texts->areas()]);
     }
 
     public function show(Request $request, ReadText $read, string $text): Response

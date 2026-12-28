@@ -9,7 +9,7 @@ import type { MessageTextRow, MessageTextsPage } from './types';
 
 const CHANNELS = ['in_app', 'sms', 'email', 'push'] as const;
 
-export default function MessageTexts({ rows, areas }: MessageTextsPage) {
+export default function MessageTexts({ rows, areaKeys }: MessageTextsPage) {
     const { t, locale } = useI18n();
 
     const columns: Column<MessageTextRow>[] = [
@@ -80,7 +80,7 @@ export default function MessageTexts({ rows, areas }: MessageTextsPage) {
             kind: 'select',
             name: 'area',
             label: t('message_texts.filter.area'),
-            options: areas.map((area) => ({
+            options: areaKeys.map((area) => ({
                 value: area,
                 label: t(`message_texts.area.${area}`),
             })),

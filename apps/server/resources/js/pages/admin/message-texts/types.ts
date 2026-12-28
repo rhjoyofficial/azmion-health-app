@@ -20,7 +20,7 @@ export type MessageTextRow = {
 export type MessageTextsPage = {
     rows: Paginated<MessageTextRow>;
     /** The first word of the keys. */
-    areas: string[];
+    areaKeys: string[];
 };
 
 export type MessageTextWords = {

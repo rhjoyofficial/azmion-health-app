@@ -153,5 +153,5 @@ export const textList = (): MessageTextsPage => ({
         meta: { limit: 20, has_more: true, next_cursor: 'c2' },
         links: { next: '/admin/message-texts?cursor=c2' },
     },
-    areas: ['accounts', 'booking'],
+    areaKeys: ['accounts', 'booking'],
 });
