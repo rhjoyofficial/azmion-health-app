@@ -3,7 +3,7 @@
 // carries only the id of the search, which ends after a few minutes.
 import { Link, usePage } from '@inertiajs/react';
 import { Search } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { DataTable } from '@/kit/data/data-table';
 import type { Column, FilterDef } from '@/kit/data/data-table';
@@ -91,7 +91,15 @@ export default function MessageLog({
                         {t('message_texts.log.to_none')}
                     </span>
                 ) : (
-                    <span dir="ltr" className="break-all">
+                    <span
+                        dir="ltr"
+                        className={
+                            // A number in two pieces is read wrong; only a mail address may break.
+                            row.to.includes('@')
+                                ? 'break-all'
+                                : 'whitespace-nowrap'
+                        }
+                    >
                         {row.to}
                     </span>
                 ),
@@ -226,6 +234,8 @@ function NumberSearch({ url }: { url: string }) {
     const [phone, setPhone] = useState<string | null>(null);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [busy, setBusy] = useState(false);
+    /** A second press can come before the page is drawn with `busy`. */
+    const isAsking = useRef(false);
 
     return (
         <AdminCard title={t('message_texts.log.search.title')}>
@@ -237,7 +247,7 @@ function NumberSearch({ url }: { url: string }) {
                 onSubmit={(event) => {
                     event.preventDefault();
 
-                    if (busy) {
+                    if (isAsking.current) {
                         return;
                     }
 
@@ -248,12 +258,16 @@ function NumberSearch({ url }: { url: string }) {
                     }
 
                     setErrors({});
+                    isAsking.current = true;
                     setBusy(true);
                     run(
                         { method: 'post', url, data: { phone } },
                         {
                             onError: (failed) => setErrors(errorWords(failed)),
-                            onFinish: () => setBusy(false),
+                            onFinish: () => {
+                                isAsking.current = false;
+                                setBusy(false);
+                            },
                         },
                     );
                 }}
