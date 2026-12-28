@@ -63,6 +63,21 @@ it('says in plain words what became of each message', () => {
     expect(table.getByText('Not read yet')).toBeVisible();
 });
 
+it.each([
+    ['en', 'Account deleted', 'Not read yet'],
+    ['bn', 'অ্যাকাউন্ট মুছে ফেলা হয়েছে', 'এখনো ঠিক হয়নি'],
+] as const)(
+    'says that the account is gone in place of a number, %s',
+    (locale, gone, notYet) => {
+        renderKit(<MessageLog {...logPage()} />, { locale });
+        const table = within(screen.getByRole('table'));
+
+        // One row each: the number of the other one is only not read yet.
+        expect(table.getAllByText(gone)).toHaveLength(1);
+        expect(table.getAllByText(notYet)).toHaveLength(1);
+    },
+);
+
 it('sends the number only in the body of a POST', async () => {
     const user = userEvent.setup();
     renderKit(<MessageLog {...logPage()} />);

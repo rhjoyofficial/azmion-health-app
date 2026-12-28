@@ -95,7 +95,7 @@ it('shows the newest first with time, channel, masked number, state, reason and 
     [$a, $b] = $page['rows']['data'];
 
     expect([$a['id'], $b['id']])->toBe([$second->id, $first->id])
-        ->and(array_diff_key($b, ['id' => 1, 'at' => 1]))->toBe(['channel' => 'sms', 'template' => 'booking.confirmed', 'name' => TextFixtures::live('booking.confirmed', 'in_app', app()->getLocale())->title, 'to' => '01XXXXXX123', 'status' => 'sent', 'reason' => null, 'parts' => 1])
+        ->and(array_diff_key($b, ['id' => 1, 'at' => 1]))->toBe(['channel' => 'sms', 'template' => 'booking.confirmed', 'name' => TextFixtures::live('booking.confirmed', 'in_app', app()->getLocale())->title, 'to' => '01XXXXXX123', 'is_receiver_erased' => false, 'status' => 'sent', 'reason' => null, 'parts' => 1])
         ->and($b['at'])->toEndWith('+06:00')->and($a['reason'])->toBe('number_limit');
     $all = json_encode($page, JSON_THROW_ON_ERROR);
     foreach (['Marmalade', '445566', '778899', '1711000123', bin2hex(BlindIndex::of(BlindIndex::PHONE, LOG_PHONE))] as $hidden) {
@@ -177,6 +177,20 @@ it('finds what went to one number, and what is written for its login but has not
 
     expect(array_column($page['rows']['data'], 'id'))->toBe([$waiting->id, $sent->id])->and($page['searchedFor'])->toBe('*******123')->and($page['isSearchOver'])->toBeFalse()
         ->and($page['rows']['data'][0]['to'])->toBeNull();
+});
+
+it('says that the account is gone when a message about a held patient has no receiver any more, and no search finds it', function (): void {
+    logStaff();
+    $login = MessageFixtures::login(LOG_PHONE);
+    $gone = ['to_enc' => null, 'to_hash' => null, 'to_masked' => null, 'status' => 'skipped'];
+    $erased = logRow([...$gone, 'user_id' => null, 'person_id' => PeopleFixtures::patient()[1]->id, 'reason' => 'too_late']);
+    $ended = logRow([...$gone, 'user_id' => $login->id, 'reason' => 'too_late']);
+    $rows = array_column(logPage()['rows']['data'], null, 'id');
+
+    expect([$rows[$erased->id]['to'], $rows[$erased->id]['is_receiver_erased']])->toBe([null, true])
+        // This one has a login, whose number was never read.
+        ->and([$rows[$ended->id]['to'], $rows[$ended->id]['is_receiver_erased']])->toBe([null, false])
+        ->and(logIds(logQuery(logSearch())))->toBe([$ended->id]);
 });
 
 it('gives the filters and the next page of a search only rows of that number', function (): void {
