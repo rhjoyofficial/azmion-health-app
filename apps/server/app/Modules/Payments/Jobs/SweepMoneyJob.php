@@ -8,14 +8,15 @@ use App\Core\Time\Clock;
 use App\Modules\Payments\Actions\Checkout\LetGoOfBasket;
 use App\Modules\Payments\Enums\CheckoutStatus;
 use App\Modules\Payments\Models\Checkout;
+use App\Modules\Payments\Support\NightRuns;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Throwable;
 
 /**
  * Every five minutes: baskets past their end let go of the wallet part and the dues they hold (plan-WP-13 decision 14). The net under
- * LetGoOfBookingBasketsJob, for what a dead worker left. Later pieces add what else one may leave: refunds that were not sent (13a), a
- * night that stopped.
+ * LetGoOfBookingBasketsJob, for what a dead worker left. It also starts a night again that stands
+ * still, or that nobody started (42).
  */
 final class SweepMoneyJob implements ShouldQueue
 {
@@ -25,7 +26,7 @@ final class SweepMoneyJob implements ShouldQueue
 
     public int $timeout = 55;
 
-    public function handle(LetGoOfBasket $letGo, Clock $clock): void
+    public function handle(LetGoOfBasket $letGo, NightRuns $nights, Clock $clock): void
     {
         $now = $clock->now();
         $after = null;
@@ -43,5 +44,9 @@ final class SweepMoneyJob implements ShouldQueue
                 $after = $checkoutId;
             }
         } while (count($over) === self::AT_ONCE);
+
+        if ($nights->standsStill()) {
+            NightlyCompareJob::dispatch();
+        }
     }
 }
