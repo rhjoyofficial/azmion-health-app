@@ -222,7 +222,9 @@ describe('our name typed as letters', () => {
 
         expect(box()).toHaveValue('{{brand}}: see {{brand}}র app, Sukheen.');
         expect(
-            card('English').queryByRole('button', { name: /^Put in \{\{brand/ }),
+            card('English').queryByRole('button', {
+                name: /^Put in \{\{brand/,
+            }),
         ).toBeNull();
     });
 
@@ -253,7 +255,9 @@ it('offers only our name for a title, and puts it where the cursor stood', async
     await user.click(button('Put in Our name, Title'));
 
     expect(title).toHaveValue('News from {{brand}}');
-    expect(box()).toHaveValue('A patient booked your time on {{date}} at {{time}}.');
+    expect(box()).toHaveValue(
+        'A patient booked your time on {{date}} at {{time}}.',
+    );
 });
 
 describe('two editors at once', () => {

@@ -110,7 +110,12 @@ export const mailPage = (): MessageTextPage => {
     });
 
     return textPage(
-        { live: mail, mustKeep: ['link'], values: ['brand', 'date', 'link'], titleValues: ['brand'] },
+        {
+            live: mail,
+            mustKeep: ['link'],
+            values: ['brand', 'date', 'link'],
+            titleValues: ['brand'],
+        },
         { channel: 'email', pot: null, name: 'New booking' },
     );
 };

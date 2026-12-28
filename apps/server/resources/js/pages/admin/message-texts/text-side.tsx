@@ -411,7 +411,9 @@ function WordsForm({
             <OurNameTyped
                 words={typed.body}
                 field={t('message_texts.field.body')}
-                onReplace={(words) => onType((now) => ({ ...now, body: words }))}
+                onReplace={(words) =>
+                    onType((now) => ({ ...now, body: words }))
+                }
             />
             <div
                 role="group"

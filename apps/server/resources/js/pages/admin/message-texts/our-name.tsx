@@ -16,7 +16,9 @@ export function withBrandValue(words: string, names: string[]): string {
         .sort((a, b) => b.length - a.length)
         .reduce((text, name) => {
             const plain = name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
-            const end = /\p{Script=Bengali}$/u.test(name) ? '' : `(?!${LETTER})`;
+            const end = /\p{Script=Bengali}$/u.test(name)
+                ? ''
+                : `(?!${LETTER})`;
 
             return text.replace(
                 new RegExp(`(?<!${LETTER})${plain}${end}`, 'giu'),
