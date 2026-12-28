@@ -24,7 +24,7 @@ afterAll(() => {
     window.history.replaceState(null, '', startUrl);
 });
 
-const ways = {
+const ways: typeof QUICK = {
     ...QUICK,
     'with Enter in the field': async () => {
         await userEvent.click(browser.getByRole('textbox'));
