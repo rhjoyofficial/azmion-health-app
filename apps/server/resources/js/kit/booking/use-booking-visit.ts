@@ -4,7 +4,8 @@
 import { http } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 import type { VisitOptions } from '@inertiajs/core';
-import { isSignInPage, keepMyself } from '@/lib/forget-history';
+import { isSignInPage } from '@/lib/forget-history';
+import { keepMyself } from '@/lib/page-activity';
 import { isBehindWrite } from '@/lib/who-asked';
 
 /** `session`: the session has ended, and the sign-in page was not put over this one (`staysAtSignIn`). */

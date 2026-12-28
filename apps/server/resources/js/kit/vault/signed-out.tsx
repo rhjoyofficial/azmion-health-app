@@ -5,7 +5,8 @@ import { http } from '@inertiajs/react';
 import type { VisitOptions } from '@inertiajs/core';
 import { Alert } from '@/kit/feedback/alert';
 import { useI18n } from '@/kit/i18n/i18n';
-import { isSignInPage, keepMyself } from '@/lib/forget-history';
+import { isSignInPage } from '@/lib/forget-history';
+import { keepMyself } from '@/lib/page-activity';
 
 export function SignedOutNote() {
     const { t } = useI18n();

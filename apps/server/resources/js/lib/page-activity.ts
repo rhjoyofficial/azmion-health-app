@@ -96,6 +96,27 @@ export function holdUnsaved(): () => void {
 export const hasUnsaved = (): boolean =>
     holding > 0 || changedOn === window.location.pathname;
 
+/** The pages that keep themselves when the sign-in page comes, and say so in their own place. */
+let keepers = 0;
+
+export const keepsItself = (): boolean => keepers > 0;
+
+/** For one visit of such a page. The answer ends it. */
+export function keepMyself(): () => void {
+    keepers += 1;
+
+    return () => {
+        keepers -= 1;
+    };
+}
+
+/** Where the person of this page signs in. */
+export function signInAddress(): string {
+    const [, area = ''] = window.location.pathname.split('/');
+
+    return `/${['console', 'admin'].includes(area) ? area : 'app'}/sign-in`;
+}
+
 /**
  * Asked once before each call of such work: `headers` go with the call, `taken()` is said when the server has answered that it
  * took it. What the server was told holds here too, also when somebody touches the page in between.

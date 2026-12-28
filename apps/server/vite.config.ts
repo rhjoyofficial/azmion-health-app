@@ -64,11 +64,12 @@ const chunkGroups = [
         minShareCount: 2,
         priority: 40,
     },
-    // What stands in the frame of every area: the sheet, the button, the banners.
+    // What stands in the frame of every area: the sheet, the button, the banners, the top bar with its switches. Whatever a signed-in
+    // page shares with the website belongs here: from the group "site" it would bring the whole website along (page-weight test).
     {
         name: 'frame',
         test: ours(
-            'components/ui/sheet|kit/actions/button|kit/layouts/slots|kit/navigation/bars',
+            'components/ui/sheet|hooks/use-mobile|kit/actions/button|kit/display/badge|kit/layouts/slots|kit/navigation/(?:bars|website-top-bar)',
         ),
         priority: 30,
     },

@@ -37,18 +37,15 @@ import {
     PatientWebLayout,
 } from '@/kit/layouts/work-area-layouts';
 import { requestJson } from '@/kit/admin/request-json';
-import {
-    forgetAtTheEnd,
-    keepsItself,
-    signInAddress,
-    signInPageOf,
-} from '@/lib/forget-history';
+import { forgetAtTheEnd, signInPageOf } from '@/lib/forget-history';
 import {
     ACTIVITY_EVENT,
     SIGNED_OUT_EVENT,
     hasUnsaved,
+    keepsItself,
     onFieldWork,
     openedAnew,
+    signInAddress,
 } from '@/lib/page-activity';
 import { createSessionTimer } from '@/lib/session-timer';
 import type { SessionTimer, SessionTimerPhase } from '@/lib/session-timer';

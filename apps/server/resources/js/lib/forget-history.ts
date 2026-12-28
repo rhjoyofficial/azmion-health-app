@@ -44,30 +44,9 @@ export function signInPageOf({ data }: HttpResponse): SignInPage | null {
 export const isSignInPage = (response: HttpResponse): boolean =>
     signInPageOf(response) !== null;
 
-/** Where the person of this page signs in. */
-export function signInAddress(): string {
-    const [, area = ''] = window.location.pathname.split('/');
-
-    return `/${['console', 'admin'].includes(area) ? area : 'app'}/sign-in`;
-}
-
 /** The clock of the page has run out (kit/auth/session-timeout-dialog.tsx): also when no answer can come any more. */
 export function forgetAtTheEnd(): void {
     router.clearHistory();
-}
-
-/** The pages that keep themselves when the sign-in page comes, and say so in their own place. */
-let keepers = 0;
-
-export const keepsItself = (): boolean => keepers > 0;
-
-/** For one visit of such a page. The answer ends it. */
-export function keepMyself(): () => void {
-    keepers += 1;
-
-    return () => {
-        keepers -= 1;
-    };
 }
 
 /** For every answer to the client of Inertia: visits, reloads, prefetches, forms. Called once, by kit/theme/kit-root.tsx. */
