@@ -64,7 +64,7 @@ final class RefundByHand
             $id = (string) Str::uuid7();
             $order = new ConsultRefund(
                 bookingId: $bookingId, sourceType: 'refund_by_hand', sourceId: $id, reason: $hand->reason, causeRef: $id, backTaka: $taka, ownBaseTaka: $taka,
-                baseTaka: min($money->priceTaka, ($money->earning->base_taka ?? 0) + $taka), weAlone: $hand->weAlone, bp: $this->shareOf($taka, $money->priceTaka),
+                baseTaka: min($money->priceTaka, ($money->earning->base_taka ?? 0) + $taka), weAlone: $hand->weAlone, bp: HandRefundDesk::shareOf($taka, $money->priceTaka),
                 toCard: $this->desk->goesToCard($debt), requestedBy: $by->id, approvedBy: $needsSecond ? null : $by->id, needsSecond: $needsSecond,
                 snapshot: ['back_taka' => $taka, 'we_alone' => $hand->weAlone, 'note' => $hand->note, 'price_taka' => $money->priceTaka, 'checkout_id' => $hand->checkoutId],
             );
@@ -77,10 +77,5 @@ final class RefundByHand
 
             return true;
         }, 3);
-    }
-
-    private function shareOf(int $taka, int $priceTaka): int
-    {
-        return $priceTaka === 0 ? 10000 : min(10000, intdiv($taka * 10000, $priceTaka));
     }
 }

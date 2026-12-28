@@ -11,6 +11,7 @@ use App\Modules\Payments\Enums\CheckoutStatus;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\Refund;
 use App\Modules\Payments\Models\RefundRequest;
+use Illuminate\Database\Eloquent\Collection;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /** What asking for a refund by hand and agreeing to one have in common: the locks in their order, the sums, and the answer to the patient. */
@@ -62,6 +63,32 @@ final class HandRefundDesk
     public static function payers(ConsultMoney $money): array
     {
         return array_values(array_unique(array_column($money->baskets, 'payerId')));
+    }
+
+    /**
+     * The same money with the baskets in the order of what was asked for: first those of the rows that wait, each up to its sum, then the
+     * rest. So a yes gives back to the logins that the second person saw, also when a due was paid by somebody else meanwhile.
+     *
+     * @param  Collection<int, Refund>  $asked
+     * @return array{0: ConsultMoney, 1: int} and how much may leave at most
+     */
+    public static function askedFirst(ConsultMoney $money, Collection $asked): array
+    {
+        $first = $rest = [];
+        foreach ($money->baskets as $basket) {
+            $room = min($basket->roomTaka, (int) $asked->where('checkout_id', $basket->checkoutId)->sum('amount_taka'));
+            $card = min($room, $basket->cardLeftTaka);
+            $first[] = new PaidBasket($basket->checkoutId, $basket->payerId, $room, $basket->paymentId, $card);
+            $rest[] = new PaidBasket($basket->checkoutId, $basket->payerId, $basket->roomTaka - $room, $basket->paymentId, $basket->cardLeftTaka - $card);
+        }
+
+        return [new ConsultMoney($money->priceTaka, $money->passThrough, [...$first, ...$rest], $money->dues, $money->earning), array_sum(array_column($first, 'roomTaka'))];
+    }
+
+    /** Which part of the price goes back, in hundredths of a percent. */
+    public static function shareOf(int $taka, int $priceTaka): int
+    {
+        return $priceTaka === 0 ? 10000 : min(10000, intdiv($taka * 10000, $priceTaka));
     }
 
     /** Decision 23: a setting of `wallet` takes the choice away, but not from a person who has no use for a wallet any more. */

@@ -52,7 +52,8 @@ final class DecideRefund
         DB::transaction(function () use ($by, $agrees, $seen, $bookingId): void {
             [$debt, $money] = $this->desk->lock($bookingId, $this->waiting($seen)->modelKeys());
             $asked = $this->waiting($seen);
-            $first = $asked->first() ?? throw new PaymentProblem('nothing_waits');
+            // The yes belongs to the row that was pressed, and to the request it is a part of.
+            $first = $asked->contains('id', $seen->id) ? $asked->firstOrFail() : throw new PaymentProblem('nothing_waits');
             foreach (HandRefundDesk::payers($money) as $payerId) {
                 $this->people->assertMayAnswer($first->requested_by, $by, $payerId, $debt->personId);
                 if ($agrees) {
@@ -66,12 +67,14 @@ final class DecideRefund
             }
             $this->people->assertAskerMayStill((string) $first->requested_by, MoneyRights::HAND_REFUND);
             $said = $first->rule_snapshot;
-            // An open due that was asked about may have been waived since: then less can go back.
-            $taka = min((int) $said['back_taka'], HandRefundDesk::leftTaka($money));
+            // What leaves is never more than the rows that were asked for: an open due of then may be waived or paid by now, and closing it
+            // takes nothing off the sum any more. Less may leave, when a new due came. Whoever wants to give more asks again.
+            [$money, $mayLeave] = HandRefundDesk::askedFirst($money, $asked);
+            $taka = min((int) $said['back_taka'], $mayLeave + $money->owedTaka(), HandRefundDesk::leftTaka($money));
             $rows = $this->refund->forConsult(new ConsultRefund(
                 bookingId: $bookingId, sourceType: 'refund_by_hand', sourceId: (string) $first->cause_ref, reason: $first->reason_code, causeRef: (string) $first->cause_ref,
                 backTaka: $taka, ownBaseTaka: $taka, baseTaka: min($money->priceTaka, ($money->earning->base_taka ?? 0) + $taka), weAlone: (bool) $said['we_alone'],
-                bp: $first->fraction_bp, toCard: $first->destination === 'original_method', requestedBy: $first->requested_by, approvedBy: $by->id, needsSecond: true, snapshot: $said,
+                bp: HandRefundDesk::shareOf($taka, $money->priceTaka), toCard: $first->destination === 'original_method', requestedBy: $first->requested_by, approvedBy: $by->id, needsSecond: true, snapshot: $said,
             ), $money, $asked);
             $this->desk->answerRequest((string) $said['checkout_id'], $rows);
         }, 3);
