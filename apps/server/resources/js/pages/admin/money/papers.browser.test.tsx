@@ -84,7 +84,11 @@ describe('the papers of finance', () => {
 
         expectFits(width);
         await expectNoAxeViolationsAll();
-        await shoot(`W13-papers-${width}-${locale}-${theme}.png`, width);
+        await shoot(
+            `W13-papers-${width}-${locale}-${theme}.png`,
+            width,
+            'wp-09',
+        );
     });
 
     it.each(['bn', 'en'] as const)(
@@ -102,7 +106,7 @@ describe('the papers of finance', () => {
             expect(document.body.textContent).toContain(
                 w(locale, 'papers.page.making'),
             );
-            await shoot(`W13-papers-360-${locale}-text130.png`, 360);
+            await shoot(`W13-papers-360-${locale}-text130.png`, 360, 'wp-09');
         },
     );
 
@@ -118,6 +122,6 @@ describe('the papers of finance', () => {
         expect(document.body.textContent).toContain(
             w('bn', 'papers.page.empty'),
         );
-        await shoot('W13-papers-none-360-bn-text130.png', 360);
+        await shoot('W13-papers-none-360-bn-text130.png', 360, 'wp-09');
     });
 });
