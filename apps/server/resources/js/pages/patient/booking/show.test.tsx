@@ -265,9 +265,12 @@ describe('cancelling', () => {
         });
 
         expect(taken).toBe(false);
-        expect(screen.getByRole('alert')).toHaveTextContent(
-            w('en', 'booking_mine.lost.failed'),
-        );
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(
+            screen
+                .getByText(w('en', 'booking_mine.lost.failed'))
+                .closest('[role="status"]'),
+        ).toHaveAttribute('data-tone', 'warning');
         await user.click(
             screen.getByRole('button', { name: 'Look at the booking again' }),
         );

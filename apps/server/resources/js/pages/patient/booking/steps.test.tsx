@@ -214,6 +214,9 @@ describe('BookingSteps', () => {
 
             const question = screen.getByRole('alertdialog');
             expect(question).toHaveTextContent(says);
+            expect(question).toHaveTextContent(
+                w('en', 'booking_steps.doubt.let_go'),
+            );
             await user.click(
                 within(question).getByRole('button', {
                     name: w('en', 'booking_steps.failed.look_let_go'),

@@ -206,12 +206,17 @@ describe('a press', () => {
             await user.click(pay());
             ends();
 
-            const alert = screen.getByRole('alert');
-            expect(alert).toHaveTextContent(step(words));
+            // As a doubt: "It did not work" would invite a second payment.
+            expect(screen.queryByRole('alert')).toBeNull();
+            const doubt = screen
+                .getByText(step('doubt.payment'))
+                .closest<HTMLElement>('[role="status"]')!;
+            expect(doubt).toHaveAttribute('data-tone', 'warning');
+            expect(doubt).toHaveTextContent(step(words));
             // Nobody starts a second payment before the server has said what became of the first.
             expect(pay()).toBeDisabled();
             await user.click(
-                within(alert).getByRole('button', {
+                within(doubt).getByRole('button', {
                     name: step('failed.look'),
                 }),
             );
@@ -489,6 +494,9 @@ describe('every refusal has its words and one way on', () => {
             { method: 'post' },
         ]);
         lineDies();
+        expect(screen.getByRole('alertdialog')).toHaveTextContent(
+            step('doubt.try_again'),
+        );
         expect(screen.getByRole('alertdialog')).toHaveTextContent(
             step('lost.try_again'),
         );

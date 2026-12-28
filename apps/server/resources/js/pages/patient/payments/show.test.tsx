@@ -121,7 +121,7 @@ describe('MyPayment', () => {
         [
             'a dead line',
             () => lineDies(),
-            w('en', 'booking_steps.lost.try_again'),
+            w('en', 'booking_steps.doubt.try_again'),
         ],
     ])('keeps the reason after %s', async (_what, ends, says) => {
         const user = userEvent.setup();
