@@ -128,3 +128,6 @@ Schedule::job(new EndOldUploadsJob)->hourlyAt(35)->withoutOverlapping();
 
 // Failed jobs: a payload may hold a number or a text (sealed), and it stays when its person is erased (review W8F2, L9).
 Schedule::command('queue:prune-failed --hours=720')->dailyAt('04:00')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// Messages, notices and planned reminders whose days are over (plan-WP-15 decision 40). Last in this file: nothing of its minute waits for it.
+Schedule::command('messages:end-old')->dailyAt('03:20')->timezone('Asia/Dhaka')->withoutOverlapping(120);
