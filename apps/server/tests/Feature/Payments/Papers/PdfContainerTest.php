@@ -24,6 +24,8 @@ use Tests\Support\PayFixtures as Pay;
 
 beforeEach(function (): void {
     $url = config()->string('core.pdf.url');
+    // No test of Payments calls anybody outside (tests/Pest.php). This one asks our own container, and only that one.
+    Http::allowStrayRequests(["{$url}/*"]);
     try {
         $isUp = Http::connectTimeout(1)->timeout(5)->get("{$url}/health")->successful();
     } catch (ConnectionException) {
