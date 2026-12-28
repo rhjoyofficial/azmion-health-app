@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Models\User;
 use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Doctors\Models\Speciality;
+use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\Payment;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\IndexPlan;
@@ -534,4 +537,32 @@ it('still shows the slot index when the table holds pages and no rows', function
     );
 
     expect($plan)->toContain('slots_open_index');
+});
+
+it('finds what a doctor is still owed without reading what was released long ago (plan-WP-13 decision 41)', function (): void {
+    // 1,600 earnings of 40 doctors; one in twenty is not released yet.
+    Doctor::factory()->count(40)->create();
+    DutyShift::factory()->count(40)->create(['created_by' => User::factory()->kind('staff')->create()->id]);
+    DB::statement("INSERT INTO doctor_earnings (doctor_id, kind, duty_shift_id, share_taka, earned_at, released_at)
+        SELECT d.id, 'shift', s.id, 0, now(), CASE WHEN row_number() OVER () % 20 = 0 THEN NULL ELSE now() END FROM doctors d CROSS JOIN duty_shifts s");
+    $doctorId = (string) DB::table('doctor_earnings')->whereNull('released_at')->value('doctor_id');
+
+    $one = IndexPlan::of('SELECT sum(share_taka - clawed_back_taka) FROM doctor_earnings WHERE doctor_id = ? AND released_at IS NULL', [$doctorId]);
+    $all = IndexPlan::of('SELECT doctor_id, sum(share_taka - clawed_back_taka) FROM doctor_earnings WHERE released_at IS NULL GROUP BY doctor_id');
+
+    expect($one)->toContain('doctor_earnings_not_released_index')->not->toContain('Filter')
+        ->and($all)->toContain('doctor_earnings_not_released_index')->not->toContain('Filter');
+});
+
+it('finds the paid payments the night has not compared yet without reading the compared ones (plan-WP-13 decision 41)', function (): void {
+    // 2,000 paid payments; one in a hundred is not compared yet.
+    DB::statement("INSERT INTO payments (checkout_id, amount_taka, currency, gateway, tran_id, status, paid_at, late_after_hold, unused_reason, session_key, compared_at)
+        SELECT ?, 500, 'BDT', 'sslcommerz', 'TRN-NIGHT-' || g, 'paid', now() - make_interval(mins => g), true, 'too_late', 'S' || g, CASE WHEN g % 100 = 0 THEN NULL ELSE now() END
+        FROM generate_series(1, 2000) g", [Checkout::factory()->create(['status' => 'expired'])->id]);
+
+    // The night keeps its place as one id, and the ids stand in the order of time.
+    $plan = IndexPlan::of("SELECT id FROM payments WHERE compared_at IS NULL AND session_key IS NOT NULL
+        AND status IN ('paid','partially_refunded','refunded') AND id > ? ORDER BY id LIMIT 200", [INDEX_USE_ID]);
+
+    expect($plan)->toContain('payments_not_compared_index')->not->toContain('Filter');
 });
