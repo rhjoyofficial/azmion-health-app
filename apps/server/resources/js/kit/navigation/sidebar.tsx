@@ -83,6 +83,13 @@ function Chevron({
     );
 }
 
+/**
+ * A name in the menu. The bar of a wide screen has one line for it and cuts the rest; the drawer of a phone shows every word,
+ * on as many lines as it needs, for there a finger has no way to ask for the rest.
+ */
+const nameInMenu =
+    'truncate max-md:overflow-visible max-md:text-clip max-md:whitespace-normal max-md:break-words';
+
 /** A folding row (level 1 group or level 2 item with sub-items). */
 function FoldButton({
     node,
@@ -109,7 +116,7 @@ function FoldButton({
                 data-active-parent={inPath || undefined}
                 onClick={() => ctx.toggle(node.key, !open)}
                 className={cn(
-                    'flex w-full items-center gap-3 rounded-sm text-left transition-colors hover:bg-surface-sunken motion-reduce:transition-none max-md:min-h-touch',
+                    'flex w-full items-center gap-3 rounded-sm text-left transition-colors hover:bg-surface-sunken motion-reduce:transition-none max-md:h-auto max-md:min-h-touch max-md:py-2',
                     level === 1
                         ? 'h-10 pr-2 pl-3 text-label'
                         : 'h-9 pr-3 pl-11',
@@ -125,7 +132,7 @@ function FoldButton({
                         className="size-5"
                     />
                 ) : null}
-                <span className="min-w-0 flex-1 truncate">
+                <span className={cn('min-w-0 flex-1', nameInMenu)}>
                     {ctx.label(node)}
                 </span>
                 {ctx.count(node, false)}
@@ -156,12 +163,12 @@ function LeafLink({
                 aria-current={active ? 'page' : undefined}
                 onClick={ctx.onNavigate}
                 className={cn(
-                    'flex w-full items-center rounded-sm transition-colors motion-reduce:transition-none max-md:min-h-touch',
+                    'flex w-full items-center rounded-sm transition-colors motion-reduce:transition-none max-md:h-auto max-md:min-h-touch',
                     active
                         ? 'bg-surface-primary-subtle text-label text-text-link'
                         : 'text-caption-regular hover:bg-surface-sunken',
-                    level === 1 && 'h-10 gap-3 pr-2 pl-3',
-                    level === 2 && 'h-9 gap-3 pr-3 pl-11',
+                    level === 1 && 'h-10 gap-3 pr-2 pl-3 max-md:py-2',
+                    level === 2 && 'h-9 gap-3 pr-3 pl-11 max-md:py-2',
                     level === 3 && 'h-8 items-stretch pr-3 pl-12.5',
                     !active &&
                         (level === 3
@@ -187,11 +194,13 @@ function LeafLink({
                 ) : null}
                 <span
                     className={cn(
-                        'min-w-0 flex-1 truncate',
-                        level === 3 && 'flex items-center gap-3 pl-3',
+                        'min-w-0 flex-1',
+                        nameInMenu,
+                        level === 3 &&
+                            'flex items-center gap-3 pl-3 max-md:py-2',
                     )}
                 >
-                    <span className="min-w-0 flex-1 truncate">
+                    <span className={cn('min-w-0 flex-1', nameInMenu)}>
                         {ctx.label(node)}
                     </span>
                     {level === 3 ? ctx.count(node, active) : null}
@@ -507,10 +516,12 @@ export function SidebarUser({
         <div className="flex items-center gap-3 pl-1">
             <PersonInitials name={name} initials={initials} />
             <div className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-label text-text-primary">
+                <span
+                    className={cn('text-label text-text-primary', nameInMenu)}
+                >
                     {name}
                 </span>
-                <span className="truncate text-small text-text-muted">
+                <span className={cn('text-small text-text-muted', nameInMenu)}>
                     {roleName}
                 </span>
             </div>
