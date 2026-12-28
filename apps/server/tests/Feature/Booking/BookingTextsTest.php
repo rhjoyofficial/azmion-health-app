@@ -89,7 +89,7 @@ it('texts who booked when the patient has no login, and a manager when that one 
     $booking = BookingFixtures::held($caregiver, $child->id, $second);
     DB::table('caregiver_links')->where('caregiver_user_id', $caregiver->id)->update(['status' => 'revoked', 'revoked_at' => $this->clock->now()]);
     app()->forgetScopedInstances();
-    app(ConfirmBooking::class)->handle($booking->id, PaidBy::practice());
+    app(ConfirmBooking::class)->handle($booking->id, PaidBy::checkout('checkout'));
 
     expect(textedTo(BookingNotices::CONFIRMED))->toEqualCanonicalizing([$caregiver->id, $this->user->id]);
 });
