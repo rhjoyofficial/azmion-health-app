@@ -13,7 +13,7 @@ final class SaveTextRequest extends FormRequest
     use ProblemValidation;
 
     /** Signs nobody sees, and those that turn the direction of a line. The joiners of the Bangla letters are no such signs. */
-    private const string HIDDEN = '\x{202A}-\x{202E}\x{2066}-\x{2069}\x7F';
+    private const string HIDDEN = '\x{200E}\x{200F}\x{061C}\x{202A}-\x{202E}\x{2066}-\x{2069}\x7F';
 
     /** @return array<string, mixed> */
     public function rules(): array
