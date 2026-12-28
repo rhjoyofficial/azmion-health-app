@@ -149,7 +149,7 @@ it('goes to the bank once, asks again after "Back", and claims nothing about an 
             expect(text()).not.toContain(step('failed.payment'));
             await expect
                 .element(browser.getByRole('button', { name: /550৳/ }))
-                .toBeDisabled();
+                .toHaveAttribute('aria-disabled', 'true');
             await expect
                 .element(
                     browser.getByRole('button', { name: step('failed.look') }),
