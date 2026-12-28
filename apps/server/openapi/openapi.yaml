@@ -5422,7 +5422,7 @@ components:
         Booking:
             type: object
             additionalProperties: false
-            description: 'pay_by, cancel_share_bp and refund_taka are absent for somebody the bookings were only shared with.'
+            description: 'pay_by, cancel_share_bp, cancel_taka, refund_taka and refund_state are absent for somebody the bookings were only shared with. cancel_taka is what a cancel gives back now, an open amount of the booking taken off. refund_taka is what is decided to come back; it is null while refund_state is not_yet or second_person: promise no sum then.'
             required:
                 [
                     id,
@@ -5476,7 +5476,21 @@ components:
                 doctor_cannot_come: { type: boolean }
                 fee_taka: { type: integer }
                 cancel_share_bp: { type: [integer, 'null'] }
+                cancel_taka: { type: [integer, 'null'] }
                 refund_taka: { type: [integer, 'null'] }
+                refund_state:
+                    {
+                        type: [string, 'null'],
+                        enum:
+                            [
+                                not_yet,
+                                second_person,
+                                on_its_way,
+                                given_back,
+                                nothing,
+                                null,
+                            ],
+                    }
         DoctorBooking:
             type: object
             additionalProperties: false
