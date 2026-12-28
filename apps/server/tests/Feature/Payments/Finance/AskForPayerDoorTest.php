@@ -49,9 +49,11 @@ it('is not there', function (string $when): void {
     }
     match ($when) {
         'nothing was paid' => null,
+        // Finance reads the page, and answers requests: it writes none.
+        'finance looks' => Back::signIn(OfficeFixtures::office(['FIN'], 'Ann Office'), stepUp: false),
         'all of it went back' => app(RefundByHand::class)->handle(OfficeFixtures::office(['FIN'], 'Ann Office'), new HandRefund(Checkout::query()->sole()->id, 'admin', 'All of it goes back.', null, true, 500)),
         'the payer is the colleague' => Pay::samePhone($this->support, $this->user),
         'the colleague cares for the patient' => Pay::samePhone($this->support, BookingFixtures::caregiver($this->person, ['bookings'])),
     };
     expect(($this->door)())->toBeNull();
-})->with(['nothing was paid', 'all of it went back', 'the payer is the colleague', 'the colleague cares for the patient']);
+})->with(['nothing was paid', 'finance looks', 'all of it went back', 'the payer is the colleague', 'the colleague cares for the patient']);
