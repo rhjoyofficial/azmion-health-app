@@ -111,6 +111,7 @@
     "booking_steps.pay.unsent_without": "না পাঠিয়েই টাকা দিন",
     "booking_steps.pay.unsent_back": "ফিরে যান",
     "booking_steps.pay.unsent_failed": "রেকর্ডিং পাঠানো যায়নি, তাই এই চাপে টাকা দেওয়া হয়নি।",
+    "booking_steps.pay.unsent_unknown": "রেকর্ডিং পৌঁছেছে কি না জানি না। এই চাপে টাকা দেওয়া হয়নি।",
     "booking_steps.pay.saving": "আগে সংরক্ষণ হচ্ছে, তারপর টাকা দেওয়া হবে।",
     "booking_steps.pay.paying": "আপনার পেমেন্ট পাঠানো হচ্ছে। একটু অপেক্ষা করুন।",
     "booking_steps.pay.stop": "থামান",

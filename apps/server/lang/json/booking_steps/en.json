@@ -111,6 +111,7 @@
     "booking_steps.pay.unsent_without": "Pay without it",
     "booking_steps.pay.unsent_back": "Go back",
     "booking_steps.pay.unsent_failed": "The recording could not be sent, so this press did not pay.",
+    "booking_steps.pay.unsent_unknown": "We do not know whether the recording arrived. This press did not pay.",
     "booking_steps.pay.saving": "Saving first, then paying.",
     "booking_steps.pay.paying": "Your payment is on its way. Please wait.",
     "booking_steps.pay.stop": "Stop",
