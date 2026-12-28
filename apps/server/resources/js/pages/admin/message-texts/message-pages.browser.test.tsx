@@ -104,6 +104,32 @@ function cutChoices(): string[] {
     });
 }
 
+/** Words that run over the edge of the card they stand in: the page still fits, because the frame around the cards cuts them. */
+function outOfCards(): string[] {
+    return [...document.querySelectorAll<HTMLElement>('main li:has(dl)')]
+        .flatMap((card) => {
+            const look = getComputedStyle(card);
+            const edge =
+                card.getBoundingClientRect().right -
+                parseFloat(look.paddingRight) -
+                parseFloat(look.borderRightWidth);
+
+            return [...card.querySelectorAll<HTMLElement>('*')]
+                .filter((one) => one.childElementCount === 0)
+                .map((one) => {
+                    const words = document.createRange();
+                    words.selectNodeContents(one);
+
+                    return {
+                        text: one.textContent,
+                        over: words.getBoundingClientRect().right - edge,
+                    };
+                });
+        })
+        .filter(({ over }) => over > 1)
+        .map(({ text, over }) => `"${text}" by ${Math.round(over)}`);
+}
+
 /** How many lines the words of the page that say exactly this take, one number for each place. */
 function linesOf(words: string): number[] {
     return [...document.querySelectorAll<HTMLElement>('main *')]
@@ -157,6 +183,28 @@ it.each(
         });
 
         expect(cutChoices()).toEqual([]);
+    },
+);
+
+it.each(
+    (['texts', 'log'] as const).flatMap((name) =>
+        (['bn', 'en'] as const).map((locale) => ({ name, locale })),
+    ),
+)(
+    'keeps the words inside their card on a phone with large text, $name, $locale',
+    async ({ name, locale }) => {
+        await page.viewport(360, 800);
+        await renderKitPage(pages[name].node, {
+            locale,
+            url: pages[name].url,
+            props,
+            largeText: true,
+        });
+
+        expect(document.querySelectorAll('main li dl').length).toBeGreaterThan(
+            1,
+        );
+        expect(outOfCards()).toEqual([]);
     },
 );
 
