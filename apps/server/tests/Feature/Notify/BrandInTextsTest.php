@@ -56,6 +56,37 @@ it('leaves a published text also where somebody has a newer draft, and does not 
         ->toBe(['1 retired Dorodi: hello.', '2 draft Good morning.', '3 published {{brand}}: hello.']);
 });
 
+/** The notices of the move of a child to an own account: their first version names the child in the title. */
+const OWN_ACCOUNT_STEPS = ['accounts.own_account_offer', 'accounts.own_account_move_started', 'accounts.own_account_move_refused', 'accounts.own_account_move_stopped', 'accounts.own_account_move_done'];
+
+it('takes the name of a child out of a title, keeps it in the text below, and still tells the five steps apart', function (string $locale): void {
+    $this->seed(NotificationTemplateSeeder::class);
+    $titles = [];
+    foreach (OWN_ACCOUNT_STEPS as $key) {
+        $versions = DB::table('notification_templates')->where(['key' => $key, 'channel' => 'in_app', 'locale' => $locale])->orderBy('version')->get();
+        expect($versions->pluck('status')->all())->toBe(['retired', 'published'], $key)
+            ->and($versions[0]->title)->toContain('{{name}}')
+            ->and($versions[1]->title)->not->toContain('{{')
+            ->and($versions[1]->body)->toBe($versions[0]->body)->toContain('{{name}}');
+        $titles[] = $versions[1]->title;
+    }
+
+    expect(array_unique($titles))->toHaveCount(5);
+})->with(['bn', 'en']);
+
+it('leaves such a title alone where the office has written its own', function (): void {
+    $office = MessageFixtures::login()->id;
+    foreach (OWN_ACCOUNT_STEPS as $key) {
+        $text = ['key' => $key, 'channel' => 'in_app', 'locale' => 'en'];
+        DB::table('notification_templates')->where($text)->where('status', 'published')->update(['status' => 'retired']);
+        DB::table('notification_templates')->insert([...$text, 'version' => 7, 'status' => 'published', 'title' => 'Our own title', 'body' => 'Our own words.', 'edited_by' => $office]);
+    }
+    $this->seed(NotificationTemplateSeeder::class);
+
+    expect(DB::table('notification_templates')->whereIn('key', OWN_ACCOUNT_STEPS)->where('locale', 'en')->where('status', 'published')->pluck('title')->all())->toBe(array_fill(0, 5, 'Our own title'))
+        ->and(DB::table('notification_templates')->whereIn('key', OWN_ACCOUNT_STEPS)->where('locale', 'en')->max('version'))->toBe(7);
+});
+
 it('carries the new name in the next message', function (): void {
     MessageFixtures::setting('brand.name_en', 'Shastho Bondhu');
     MessageFixtures::setting('brand.name_bn', 'স্বাস্থ্য বন্ধু');

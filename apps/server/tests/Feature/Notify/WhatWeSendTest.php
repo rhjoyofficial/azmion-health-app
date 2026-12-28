@@ -47,12 +47,12 @@ it('keeps names, sums and counts out of the way where they do not belong', funct
 ]);
 
 // The notice centre shows the title alone when the reader may no longer see the person or the consult (decision 16).
-it('names no doctor in a title inside the app', function (): void {
-    $titles = DB::table('notification_templates')->where('status', 'published')->where('channel', 'in_app')->orderBy('key')->get();
-    $wrong = $titles->filter(fn (object $text): bool => array_intersect(app(TemplateRenderer::class)->placeholders((string) $text->title), NoticeRules::neverInTitle()) !== [])
-        ->map(fn (object $text): string => "{$text->key} {$text->locale}: {$text->title}")->values()->all();
+it('holds no value but our name in a title of the app and in the subject of a mail', function (): void {
+    $titles = DB::table('notification_templates')->where('status', 'published')->whereNotNull('title')->orderBy('key')->get();
+    $wrong = $titles->filter(fn (object $text): bool => array_diff(app(TemplateRenderer::class)->placeholders($text->title), NoticeRules::valuesInTitle()) !== [])
+        ->map(fn (object $text): string => "{$text->key} {$text->channel} {$text->locale}: {$text->title}")->values()->all();
 
-    expect(NoticeRules::neverInTitle())->toContain('doctor')->and($titles->count())->toBeGreaterThan(100)->and($wrong)->toBe([]);
+    expect(NoticeRules::valuesInTitle())->toBe(['brand'])->and($titles->count())->toBeGreaterThan(100)->and($wrong)->toBe([]);
 });
 
 // kit/i18n/one-word.test.ts holds the pages to it (decided 25 Dec 2026); a notice and an SMS speak the same way.
