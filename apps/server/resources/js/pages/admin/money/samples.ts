@@ -62,7 +62,6 @@ export const aSetting: WaitingRow = {
     paymentUrl: null,
 };
 
-/** The nightly check: went well. Its words come from the server only when the bank is shut. */
 const wentWell: NightCheck = {
     lastNight: '2027-01-14',
     endedAt: '2027-01-14T20:41:12Z',
@@ -73,6 +72,7 @@ const wentWell: NightCheck = {
     bankShut: null,
 };
 
+/** The nightly comparison with the bank, in every state it can have. */
 export const nights = {
     'went well': wentWell,
     'never ran': {
@@ -81,26 +81,24 @@ export const nights = {
         endedAt: null,
         tookSeconds: null,
     },
-    'not finished': {
+    running: { ...wentWell, endedAt: null, tookSeconds: null },
+    'some left': { ...wentWell, tookSeconds: 45, notAsked: 12 },
+    'limit reached': { ...wentWell, notAsked: 1310, isLimitReached: true },
+    red: { ...wentWell, isRed: true },
+    'red with a number': {
         ...wentWell,
         endedAt: null,
         tookSeconds: null,
         notAsked: 1240,
         isRed: true,
     },
-    'limit reached': {
-        ...wentWell,
-        tookSeconds: 45,
-        notAsked: 310,
-        isLimitReached: true,
-        isRed: true,
-    },
+    // The sentence is the server's.
     'bank shut': {
         ...wentWell,
         notAsked: 58,
         isRed: true,
         bankShut:
-            'The password of the bank connection is missing. Tell the technical team.',
+            'Nobody can pay online now, and the bank cannot be asked: our SSLCommerz account is not set up on this server. Please tell the technical team.',
     },
 } satisfies Record<string, NightCheck>;
 

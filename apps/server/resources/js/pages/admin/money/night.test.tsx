@@ -1,5 +1,5 @@
-// The nightly check on the first page of finance (plan-WP-13 decision 42): every state says in words how
-// it stands, and "in order" only when every question was asked.
+// The comparison with the bank on the first page of finance (plan-WP-13 decision 42): every state says in
+// words how it stands, and a calm sentence never stands beside a red one.
 import { screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vite-plus/test';
 import { LOOKS, applyTheme, lookName, setAdminPage } from '@/kit/test/admin';
@@ -37,78 +37,71 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
     },
 );
 
-it.each<[State, string]>([
-    ['went well', 'in_order'],
-    ['never ran', 'never'],
-    ['not finished', 'red'],
-    ['limit reached', 'red'],
-    ['bank shut', 'red'],
-])('%s: one word says how it stands', (state, word) => {
-    const block = show(state);
+const DONE = night('done', { night: '14/01/2027' });
+const RED = night('red');
+const MINUTES = night('took', { minutes: 11 });
 
-    for (const one of ['in_order', 'never', 'red', 'unfinished']) {
-        expect(block.queryAllByText(night(one))).toHaveLength(
-            one === word ? 1 : 0,
-        );
+it.each<[State, string[]]>([
+    ['went well', [DONE, MINUTES]],
+    ['never ran', [night('never')]],
+    ['running', [night('running')]],
+    ['some left', [DONE, night('left', { count: 12 }), night('took_short')]],
+    ['limit reached', [DONE, night('limit', { count: '1,310' }), MINUTES]],
+    ['red', [RED, MINUTES]],
+    ['red with a number', [RED, night('red_left', { count: '1,240' })]],
+    [
+        'bank shut',
+        [
+            nights['bank shut'].bankShut,
+            RED,
+            night('red_left', { count: 58 }),
+            MINUTES,
+        ],
+    ],
+])('%s: says this and nothing else', (state, lines) => {
+    show(state);
+    const block = screen.getByRole('region', { name: night('title') });
+
+    for (const line of lines) {
+        expect(block).toHaveTextContent(line);
     }
+
+    // The title, the lines, and the hidden word "Error:" of each red box.
+    const length = lines.join('').length + night('title').length;
+    const alarms = block.querySelectorAll('[data-tone="danger"]');
+    const hidden = [...alarms].reduce(
+        (sum, one) =>
+            sum + (one.querySelector('.sr-only')?.textContent?.length ?? 0),
+        0,
+    );
+    expect(block.textContent).toHaveLength(length + hidden);
 });
 
-it('says when it ran and how long it took', () => {
-    const block = show('went well');
-
-    expect(block.getByText('14/01/2027')).toBeInTheDocument();
-    expect(block.getByText(night('minutes', { n: 11 }))).toBeInTheDocument();
-    expect(block.queryByText(night('not_asked'))).toBeNull();
-});
-
-it('gives no date and no end to a check that never ran', () => {
-    const block = show('never ran');
-
-    expect(block.queryByText(night('of'))).toBeNull();
-    expect(block.queryByText(night('ended'))).toBeNull();
-    expect(block.queryByText(night('took'))).toBeNull();
-});
-
-it('says that it has no end, and how many were not asked', () => {
-    const block = show('not finished');
-
-    expect(block.getByText(night('no_end'))).toBeInTheDocument();
-    expect(block.getByText('1,240')).toBeInTheDocument();
-    expect(block.queryByText(night('limit'))).toBeNull();
-});
-
-it('says that the limit of a day was the reason', () => {
-    const block = show('limit reached');
-
-    expect(block.getByText('310')).toBeInTheDocument();
-    expect(block.getByText(night('limit'))).toBeInTheDocument();
-    expect(block.getByText(night('seconds', { n: 45 }))).toBeInTheDocument();
-});
-
-it('says why the bank cannot be asked, in the words of the server', () => {
-    const block = show('bank shut');
-
-    expect(block.getByText(night('shut'))).toBeInTheDocument();
-    expect(block.getByText(nights['bank shut'].bankShut)).toBeInTheDocument();
-});
-
-// The server says red. A block that believes it alone would call this one in order.
-it.each([
-    ['the bank is shut', { bankShut: 'The switch is off.' }],
-    ['some were not asked', { notAsked: 3 }],
-    ['it has no end', { endedAt: null, tookSeconds: null }],
-])('is never in order when %s', (_why, but) => {
+// The server says red. A block that believes it alone would be calm here.
+it('does not say that there is nothing to do when the bank cannot be asked', () => {
     renderKit(
-        <MoneyHome {...home} night={{ ...nights['went well'], ...but }} />,
+        <MoneyHome
+            {...home}
+            night={{ ...nights['went well'], bankShut: 'The switch is off.' }}
+        />,
     );
 
-    expect(screen.queryByText(night('in_order'))).toBeNull();
+    expect(screen.getByText('The switch is off.')).toBeInTheDocument();
+    expect(screen.queryByText(DONE)).toBeNull();
 });
 
 it('shows no block while the server sends none', () => {
-    renderKit(<MoneyHome {...home} night={undefined} />);
+    renderKit(
+        <MoneyHome
+            {...home}
+            night={undefined}
+            redDifferenceCount={undefined}
+            differenceCount={3}
+        />,
+    );
 
     expect(screen.queryByText(night('title'))).toBeNull();
+    expect(document.querySelector('[data-tone="danger"]')).toBeNull();
 });
 
 describe('the differences', () => {
@@ -133,7 +126,9 @@ describe('the differences', () => {
             ),
         ).toBeInTheDocument();
         expect(
-            box.getByText(w('en', 'money_office.home.red', { n: 2 })),
+            box.getByText(
+                w('en', 'money_office.home.red_differences', { count: 2 }),
+            ),
         ).toBeInTheDocument();
         expect(box.queryByRole('link')).toBeNull();
     });
@@ -142,6 +137,6 @@ describe('the differences', () => {
         const box = card({ differenceCount: 0 });
 
         expect(box.getByText('0')).toBeInTheDocument();
-        expect(box.queryByText(/2027|open too long/)).toBeNull();
+        expect(box.queryByText(/2027|for too long/)).toBeNull();
     });
 });

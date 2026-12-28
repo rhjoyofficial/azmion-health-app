@@ -43,7 +43,7 @@ const booking = (
 const pages: Record<string, { url: string; node: ReactElement }> = {
     home: { url: '/admin/money', node: <MoneyHome {...home} /> },
     ...Object.fromEntries(
-        (['never ran', 'limit reached', 'bank shut'] as const).map((state) => [
+        (['some left', 'limit reached', 'bank shut'] as const).map((state) => [
             `home-${state.replace(' ', '-')}`,
             {
                 url: '/admin/money',
