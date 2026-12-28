@@ -111,7 +111,7 @@ final class ReadableNotices
     {
         $asked = [];
         foreach ($notices as $notice) {
-            if (self::area($notice) === 'payment' && isset($notice->data['type'], self::PAID[$notice->data['type']])) {
+            if (self::area($notice) === 'payment' && isset($notice->data['type'], $notice->data['id'], self::PAID[$notice->data['type']])) {
                 $asked[$notice->data['type']][] = $notice->data['id'];
             }
         }

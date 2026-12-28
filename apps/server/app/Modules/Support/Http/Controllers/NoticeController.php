@@ -51,7 +51,7 @@ final class NoticeController
             ])->toArray(),
             'unread' => $unread->count($reader),
             'asOf' => $asOf->toIso8601ZuluString('microsecond'),
-            'readUrl' => route("{$surface}.notices.read", [], false),
+            'readUrl' => "/{$surface}/notices/read",
         ]);
     }
 

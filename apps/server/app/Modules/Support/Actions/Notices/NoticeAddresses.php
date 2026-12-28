@@ -15,31 +15,31 @@ use Illuminate\Support\Facades\DB;
  */
 final class NoticeAddresses
 {
-    /** type => surface => route, with the parameters `id`, `person` (of the notice) or `doctor` (of the offer) */
-    private const array ROUTES = [
+    /** type => surface => page. {id} is the thing, {person} the person of the notice, {doctor} the doctor of the offer. */
+    private const array PAGES = [
         'booking' => [
-            'app' => ['app.people.bookings.show', ['person' => 'person', 'booking' => 'id']],
-            'console' => ['console.bookings.show', ['booking' => 'id']],
-            'admin' => ['admin.bookings.show', ['booking' => 'id']],
+            'app' => '/app/people/{person}/bookings/{id}',
+            'console' => '/console/bookings/{id}',
+            'admin' => '/admin/bookings/{id}',
         ],
-        'family_member' => ['app' => ['app.family', []]],
-        'caregiver_link' => ['app' => ['app.caregivers', []]],
+        'family_member' => ['app' => '/app/family'],
+        'caregiver_link' => ['app' => '/app/caregivers'],
         'vault_shares' => [
-            'app' => ['app.people.vault.shares.index', ['person' => 'id']],
-            'console' => ['console.shared-records.person', ['person' => 'id']],
+            'app' => '/app/people/{id}/vault/shares',
+            'console' => '/console/shared-records/{id}',
         ],
-        'phone_move' => ['admin' => ['admin.phone-moves.show', ['move' => 'id']]],
-        'doctor_document_type' => ['console' => ['console.credentials', []]],
+        'phone_move' => ['admin' => '/admin/phone-moves/{id}'],
+        'doctor_document_type' => ['console' => '/console/credentials'],
         'doctor_fee_offer' => [
-            'console' => ['console.fee-offers', []],
-            'admin' => ['admin.doctors.show', ['doctor' => 'doctor']],
+            'console' => '/console/fee-offers',
+            'admin' => '/admin/doctors/{doctor}',
         ],
         'health_video' => [
-            'console' => ['console.videos.show', ['video' => 'id']],
-            'admin' => ['admin.videos.show', ['video' => 'id']],
+            'console' => '/console/videos/{id}',
+            'admin' => '/admin/videos/{id}',
         ],
-        'doctor_application' => ['admin' => ['admin.doctor-applications.show', ['doctor' => 'id']]],
-        'doctor' => ['admin' => ['admin.doctors.show', ['doctor' => 'id']]],
+        'doctor_application' => ['admin' => '/admin/doctor-applications/{id}'],
+        'doctor' => ['admin' => '/admin/doctors/{id}'],
         // WP-13a brings the pages of the money.
         'checkout' => [],
         'patient_due' => [],
@@ -47,7 +47,7 @@ final class NoticeAddresses
 
     public static function knows(string $type): bool
     {
-        return array_key_exists($type, self::ROUTES);
+        return array_key_exists($type, self::PAGES);
     }
 
     /**
@@ -62,11 +62,12 @@ final class NoticeAddresses
 
         $addresses = [];
         foreach ($notices as $notice) {
-            [$route, $names] = self::ROUTES[$notice->data['type'] ?? ''][$surface] ?? [null, []];
-            $known = ['id' => $notice->data['id'] ?? null, 'person' => $notice->person_id, 'doctor' => $doctors[$notice->data['id'] ?? ''] ?? null];
-            $values = array_map(fn (string $name): ?string => $known[$name], $names);
-            if ($route !== null && ! in_array(null, $values, true)) {
-                $addresses[$notice->id] = route($route, $values, false);
+            $page = self::PAGES[$notice->data['type'] ?? ''][$surface] ?? null;
+            $values = ['{id}' => $notice->data['id'] ?? null, '{person}' => $notice->person_id, '{doctor}' => $doctors[$notice->data['id'] ?? ''] ?? null];
+            $address = $page === null ? null : strtr($page, array_filter($values));
+            // Something it needs is not there: no address at all.
+            if ($address !== null && ! str_contains($address, '{')) {
+                $addresses[$notice->id] = $address;
             }
         }
 
