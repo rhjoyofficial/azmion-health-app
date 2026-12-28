@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace App\Modules\Support\Reminders;
 
 use App\Core\Queues\QueueName;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
 /** Tells the reminders of some bookings for one mark. Tried once: what it did not tell is found again by the next minute. */
-final class RemindOfBookings implements ShouldQueue
+final class RemindOfBookings implements ShouldBeEncrypted, ShouldQueue
 {
     use Queueable;
 

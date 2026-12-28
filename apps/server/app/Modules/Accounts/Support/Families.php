@@ -198,15 +198,15 @@ final class Families
     }
 
     /**
-     * managersOfId() for many people at once, in three statements. Only for people who can be shown (Person::open()): nobody is told
-     * anything new about somebody who was removed or switched off, so their list is empty here.
+     * managersOfId() for many people at once, in three statements, with the same answer for each: nobody for an erased person,
+     * and the managers of a removed or a switched-off one too, because PersonAccess says the no about them, scope by scope.
      *
      * @param  list<string>  $personIds
      * @return array<string, list<User>> by person id, for every id asked
      */
     public function managersOfIds(array $personIds): array
     {
-        $people = Person::query()->open()->whereIn('id', $personIds)->toBase()->pluck('user_id', 'id');
+        $people = Person::query()->whereIn('id', $personIds)->whereNull('erased_at')->toBase()->pluck('user_id', 'id');
         $userIds = $people->map(fn (?string $own): array => $own === null ? [] : [$own])->all();
         $rows = DB::table('family_members as child')->join('family_members as adult', 'adult.family_group_id', '=', 'child.family_group_id')
             ->join('persons as manager', 'manager.id', '=', 'adult.person_id')
