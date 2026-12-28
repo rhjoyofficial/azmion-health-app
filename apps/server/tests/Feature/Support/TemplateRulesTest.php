@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Notify\LongestText;
 use App\Core\Notify\Models\NotificationTemplate;
+use App\Core\Ui\Words;
 use App\Modules\Doctors\Models\Speciality;
 use App\Modules\Prescriptions\Models\Medicine;
 use App\Modules\Support\Actions\Texts\TextRules;
@@ -121,6 +122,23 @@ it('needs one line as the title of a mail and of a notice, and has none for an S
     TextFixtures::save($mail, "Turned\u{202E}round")->assertSessionHasErrors('body');
 
     expect(NotificationTemplate::query()->where('status', 'draft')->sole()->title)->toBeNull();
+});
+
+it('lets no title of a notice name the doctor, when saving and when publishing, and the words may', function (): void {
+    TextFixtures::admin();
+    $text = TextFixtures::live('booking.confirmed', 'in_app');
+    TextFixtures::save($text, 'See the app.', ['title' => 'Booked with {{doctor}}'])->assertSessionHasErrors('title');
+    expect(rulesWrong($text, $text->body, 'Booked with {{ doctor }}')['title'][0])->toContain('{{doctor}}')->toBe(Words::get('message_texts.error.title_value', ['list' => '{{doctor}}']));
+
+    // A draft from before the rule.
+    TextFixtures::save($text, 'Your time with {{doctor}}: {{date}}.', ['title' => 'Booked'])->assertSessionHasNoErrors();
+    NotificationTemplate::query()->where('status', 'draft')->sole()->forceFill(['title' => 'Booked with {{doctor}}'])->save();
+    TextFixtures::publish($text)->assertSessionHasErrors('title');
+    expect(TextFixtures::versions($text))->toBe(['1 published', '2 draft']);
+
+    TextFixtures::save($text, 'Your time with {{doctor}}: {{date}}.', ['title' => 'Booked'])->assertSessionHasNoErrors();
+    TextFixtures::publish($text)->assertSessionHasNoErrors();
+    expect(TextFixtures::live('booking.confirmed', 'in_app')->body)->toBe('Your time with {{doctor}}: {{date}}.');
 });
 
 it('keeps the words as they were typed, with the joiners of Bangla and one way of ending a line', function (): void {
