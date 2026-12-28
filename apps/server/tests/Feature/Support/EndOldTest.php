@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\Database\Partitions;
 use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\Models\ScheduledNotification;
+use App\Core\Notify\SnoozeReminder;
 use App\Core\People\Contracts\HeldPeople;
 use App\Models\User;
 use App\Modules\Accounts\Models\LegalHold;
@@ -69,6 +70,27 @@ it('ends messages, notices and planned reminders whose days are over, and keeps 
     expect(stillThere('message_logs', $messages))->toBe([$kept, $new])
         ->and(stillThere('notifications', $notices))->toBe([$keptNotice])
         ->and(stillThere('scheduled_notifications', $rows))->toBe([$waits, $young]);
+});
+
+it('takes an old reminder that was put off and leaves the one that came after it, which can be put off again', function (): void {
+    $user = User::factory()->create();
+    $planned = fn (int $days, string $status, array $row = []): ScheduledNotification => ScheduledNotification::factory()->create(['user_id' => $user->id, 'fire_at' => now()->subDays($days), 'status' => $status, ...$row]);
+    $first = $planned(32, 'snoozed');
+    $waits = $planned(31, 'pending', ['snooze_count' => 1, 'snoozed_from_id' => $first->id]);
+    $second = $planned(31, 'snoozed');
+    $told = $planned(29, 'sent', ['snooze_count' => 1, 'snoozed_from_id' => $second->id]);
+
+    $this->artisan('messages:end-old')->assertSuccessful();
+
+    expect(stillThere('scheduled_notifications', [$first->id, $waits->id, $second->id, $told->id]))->toBe([$waits->id, $told->id])
+        ->and($waits->refresh()->only(['status', 'snooze_count', 'snoozed_from_id']))->toBe(['status' => 'pending', 'snooze_count' => 1, 'snoozed_from_id' => null]);
+    $snooze = app(SnoozeReminder::class);
+    $next = $snooze->handle($user, $told->id);
+    expect($next)->not->toBeNull()->snooze_count->toBe(2)->snoozed_from_id->toBe($told->id)
+        ->and($snooze->handle($user, $told->id)?->id)->toBe($next->id)
+        // The old one is gone, as if it had never been theirs, and no second row comes of it.
+        ->and($snooze->handle($user, $second->id))->toBeNull()
+        ->and(ScheduledNotification::query()->where('user_id', $user->id)->count())->toBe(3);
 });
 
 it('goes by the days of the settings', function (string $setting, string $table): void {

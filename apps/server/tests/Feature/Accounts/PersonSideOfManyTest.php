@@ -7,6 +7,7 @@ use App\Modules\Accounts\Models\AccessGrant;
 use App\Modules\Accounts\Models\CaregiverLink;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\Families;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\PersonSide;
 use App\Modules\Accounts\Support\Scope;
@@ -168,4 +169,24 @@ it('names nobody for a person who was removed between two batches, whatever was 
     DB::table('persons')->where('id', $child->id)->update(['deleted_at' => now()]);
 
     expect($side->ofMany([$child->id], Scope::Bookings)[$child->id])->toBe([]);
+});
+
+it('gives a removed and a switched-off person the side they have one by one, in every scope', function (): void {
+    $group = PeopleFixtures::group($this->person);
+    [$removedChild, $offChild] = [PeopleFixtures::dependant($group, 'One'), PeopleFixtures::dependant($group, 'Two')];
+    [, $removed] = PeopleFixtures::patient('Rahima Begum');
+    DB::table('persons')->whereIn('id', [$removedChild->id, $removed->id])->update(['deleted_at' => now()]);
+    DeletionFixtures::off($offChild, $this->user);
+    DeletionFixtures::off($this->otherPerson, $this->other);
+    $ids = [$removedChild->id, $removed->id, $offChild->id, $this->otherPerson->id];
+    foreach (Scope::cases() as $scope) {
+        // sideOf() compares each with userIds().
+        expect(array_keys(sideOf($ids, $scope)))->toBe($ids);
+    }
+    $families = app(Families::class);
+    $names = fn (array $users): array => array_map(fn (User $user): string => $user->id, $users);
+
+    // basis() says the no, not the list of the managers.
+    expect(array_map($names, $families->managersOfIds($ids)))->toBe(array_combine($ids, array_map(fn (string $id): array => $names($families->managersOfId($id)), $ids)))
+        ->and(array_map(count(...), array_values($families->managersOfIds($ids))))->toBe([1, 1, 1, 1]);
 });
