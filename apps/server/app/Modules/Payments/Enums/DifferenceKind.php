@@ -15,4 +15,6 @@ enum DifferenceKind: string
     case UnusedWaits = 'unused_waits';
     case RefundAmount = 'refund_amount';
     case Ledger = 'ledger';
+    /** The lines of a paper do not add up. */
+    case Paper = 'paper';
 }
