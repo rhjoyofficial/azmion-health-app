@@ -6,6 +6,8 @@ import type { ComponentType } from 'react';
 import type { Messages } from '@/kit/i18n/i18n';
 import { createMessageLoader } from '@/kit/i18n/messages';
 
+export { surfaceLoads } from '@/kit/i18n/surfaces';
+
 export type PageModule = { default: ComponentType };
 
 // R11: the dev gallery pages ship only in a build made with VITE_DEV_UI_KIT=true. The message log

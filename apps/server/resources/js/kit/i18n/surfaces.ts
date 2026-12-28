@@ -1,7 +1,10 @@
 // Which word files a page loads (plan-WP-10, lead decision K5): the files of its area only, so a patient on
 // a phone does not download the words of the staff. surfaces.test.ts reads the source of every page: a page
 // that uses a word of a file its area does not load fails there, and the message names the line to add here.
+// No page of the website loads this file: work-areas.ts brings it. The area of a page stands in area-of-page.ts.
 import siteWords from './site-words.json';
+
+export { wordSurfaceOf } from './area-of-page';
 
 export type WordSurface = 'site' | 'patient' | 'console' | 'admin' | 'all';
 
@@ -89,31 +92,6 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'videos_common',
     ],
 };
-
-/** Pages whose folder does not say their area. */
-const AREA_OF_PAGE: Record<string, WordSurface> = {
-    // Opened from a text message: the frame of the website, the words of an account.
-    'website/freeze': 'patient',
-    'website/number-move-object': 'patient',
-    // The notice centre: one page, a file for each website.
-    'shared/notices/patient': 'patient',
-    'shared/notices/console': 'console',
-    'shared/notices/admin': 'admin',
-    // The error page of every area; two word files, and the shortest list holds both.
-    error: 'site',
-};
-
-const AREA_OF_FOLDER: Record<string, WordSurface> = {
-    website: 'site',
-    patient: 'patient',
-    console: 'console',
-    admin: 'admin',
-};
-
-/** The area of a page component, by its Inertia name ("website/home"); any other page loads every file. */
-export function wordSurfaceOf(page: string): WordSurface {
-    return AREA_OF_PAGE[page] ?? AREA_OF_FOLDER[page.split('/')[0]!] ?? 'all';
-}
 
 export function surfaceLoads(surface: WordSurface, wordFile: string): boolean {
     return surface === 'all' || WORDS_OF[surface].includes(wordFile);
