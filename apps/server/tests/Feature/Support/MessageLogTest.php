@@ -175,7 +175,7 @@ it('finds what went to one number, and what is written for its login but has not
     logRow([], '+8801711000888');
     $page = logPage(logQuery(logSearch('01711-000123')));
 
-    expect(array_column($page['rows']['data'], 'id'))->toBe([$waiting->id, $sent->id])->and($page['searchedFor'])->toBe('01XXXXXX123')->and($page['isSearchOver'])->toBeFalse()
+    expect(array_column($page['rows']['data'], 'id'))->toBe([$waiting->id, $sent->id])->and($page['searchedFor'])->toBe('*******123')->and($page['isSearchOver'])->toBeFalse()
         ->and($page['rows']['data'][0]['to'])->toBeNull();
 });
 
