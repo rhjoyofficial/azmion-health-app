@@ -8,8 +8,8 @@ use App\Core\Notify\Models\Notification;
 use App\Models\User;
 use App\Modules\Accounts\Support\SeenPeople;
 use App\Modules\Booking\Support\NoticedBookings;
+use App\Modules\Support\Messages\LoginThatPaid;
 use App\Modules\Vault\Support\NoticedShares;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -17,7 +17,7 @@ use Illuminate\Support\Str;
  * and link. Asked at every reading, by what the notice is ABOUT, with the rights of today:
  *
  * - `booking.*`: NoticedBookings;
- * - `payment.*`: the login that paid;
+ * - `payment.*`: the login that paid (LoginThatPaid);
  * - the two notices about shared papers: NoticedShares;
  * - `accounts.*` about a person: whoever may still see that person, and for the news of the family itself also who lives in it (SeenPeople);
  * - `security.*`, `staff.*`, and `accounts.*`, `doctor.*` and `system.*` that name no person: the login itself.
@@ -27,9 +27,6 @@ use Illuminate\Support\Str;
  */
 final class ReadableNotices
 {
-    /** What can be paid, as LoginThatPaid knows it: type => table. */
-    private const array PAID = ['checkout' => 'checkouts', 'patient_due' => 'patient_dues'];
-
     private const string SHARE_RECEIVED = 'vault.share.received';
 
     private const string SHARE_STARTED = 'vault.share.started';
@@ -37,6 +34,7 @@ final class ReadableNotices
     public function __construct(
         private readonly SeenPeople $people,
         private readonly NoticedBookings $bookings,
+        private readonly LoginThatPaid $payer,
         private readonly NoticedShares $shares,
     ) {}
 
@@ -61,7 +59,7 @@ final class ReadableNotices
         }
         $booked = $this->bookings->of($reader, $booked);
         $family = $this->people->inFamily($reader, array_values($family));
-        $paid = $this->paidBy($reader, $notices);
+        $paid = $this->payer->paidBy($reader->id, self::paidThings($notices));
         $shared = $this->shares->received($reader, array_values($shared));
 
         $readable = [];
@@ -102,25 +100,20 @@ final class ReadableNotices
     }
 
     /**
-     * What this login paid of the things these notices are about: LoginThatPaid for a whole page.
+     * The things that the notices about money speak of.
      *
      * @param  list<Notification>  $notices
      * @return array<string, list<string>> type => ids
      */
-    private function paidBy(User $reader, array $notices): array
+    private static function paidThings(array $notices): array
     {
-        $asked = [];
+        $things = [];
         foreach ($notices as $notice) {
-            if (self::area($notice) === 'payment' && isset($notice->data['type'], $notice->data['id'], self::PAID[$notice->data['type']])) {
-                $asked[$notice->data['type']][] = $notice->data['id'];
+            if (self::area($notice) === 'payment' && isset($notice->data['type'], $notice->data['id'])) {
+                $things[$notice->data['type']][] = $notice->data['id'];
             }
         }
 
-        $paid = [];
-        foreach ($asked as $type => $ids) {
-            $paid[$type] = array_values(DB::table(self::PAID[$type])->whereIn('id', $ids)->where('payer_user_id', $reader->id)->pluck('id')->map(strval(...))->all());
-        }
-
-        return $paid;
+        return $things;
     }
 }
