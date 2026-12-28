@@ -385,3 +385,35 @@ it('names the same side for many people at once as for each of them, in every sc
     // Not green because nobody was named.
     expect($named)->toBeGreaterThan(300);
 });
+
+// WP-13a: standsBy() only ever takes a right away (nobody decides about the money of their own side), so a "no" too many is the leak to fear.
+it('says "on their side" alike with and without reading ahead, and wherever there is any right at all', function (): void {
+    [$viewers, $people] = pasWorld();
+    $pairs = [];
+    foreach ($viewers as $viewer) {
+        foreach ($people as $person) {
+            $pairs[] = [$viewer->id, $person->id];
+        }
+    }
+    $said = ['yes' => 0, 'no' => 0, 'yes without any right' => 0];
+    foreach ([0, 2, 3, 70] as $days) {
+        $this->clock->set($this->now->addDays($days));
+        app()->forgetScopedInstances();
+        $single = app(PersonAccess::class);
+        app()->forgetScopedInstances();
+        $ahead = app(PersonAccess::class);
+        $ahead->readAhead($pairs);
+        foreach ($viewers as $who => $viewer) {
+            foreach ($people as $whom => $person) {
+                $stands = $single->standsBy($viewer, $person->id);
+                $hasRight = array_filter(pasAnswers($single, $viewer, $person)) !== [];
+                expect($ahead->standsBy($viewer, $person->id))->toBe($stands, "{$who} about {$whom}, after {$days} days")
+                    ->and($stands || ! $hasRight)->toBeTrue("{$who} has a right about {$whom}, after {$days} days");
+                $said[$stands ? 'yes' : 'no']++;
+                $said['yes without any right'] += $stands && ! $hasRight ? 1 : 0;
+            }
+        }
+    }
+
+    expect($said['yes'])->toBeGreaterThan(200)->and($said['no'])->toBeGreaterThan(100)->and($said['yes without any right'])->toBeGreaterThan(20);
+});
