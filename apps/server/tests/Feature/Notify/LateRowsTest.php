@@ -108,10 +108,20 @@ it('takes every late row in the night, whatever state it is in, and nothing of a
         ->and(app(LateRows::class)->end())->toBe(['message_logs' => 0, 'notifications' => 0, 'scheduled_notifications' => 0]);
 });
 
+it('goes on until nothing is left when there is more than one batch', function (): void {
+    $user = lateErased();
+    lateNotice($user);
+    DB::insert("INSERT INTO notifications SELECT (jsonb_populate_record(one, jsonb_build_object('id', uuidv7()))).* FROM notifications one, generate_series(1, 2100) WHERE one.user_id = ?", [$user->id]);
+
+    expect(app(LateRows::class)->end()['notifications'])->toBe(2101)
+        ->and(Notification::query()->where('user_id', $user->id)->count())->toBe(0);
+});
+
 it('finds the erased logins and their rows by an index', function (string $which, array $indexes): void {
     $sql = (string) constant(LateRows::class."::{$which}");
     DB::statement('SET LOCAL enable_seqscan = off');
-    $plan = collect(DB::select("EXPLAIN {$sql}"))->pluck('QUERY PLAN')->implode("\n");
+    $values = $which === 'LOGINS' ? ['00000000-0000-0000-0000-000000000000', 1000] : [1000];
+    $plan = collect(DB::select("EXPLAIN {$sql}", $values))->pluck('QUERY PLAN')->implode("\n");
 
     foreach ($indexes as $index) {
         expect($plan)->toMatch($index);

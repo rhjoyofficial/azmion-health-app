@@ -5,9 +5,11 @@ declare(strict_types=1);
 use App\Core\Crypto\BlindIndex;
 use App\Core\Database\Casts\Bytea;
 use App\Core\DataRights\PersonDataMap;
+use App\Core\Notify\LateRows;
 use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\Models\ScheduledNotification;
 use App\Models\User;
+use App\Modules\Accounts\Models\LegalHold;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\AccessFixtures;
@@ -192,6 +194,23 @@ it('leaves the messages of a login that had this number before', function (): vo
     ErasureFixtures::run($request);
 
     expect(erasedState($id))->toEqual($was);
+});
+
+// The other way round, a hold on somebody who is erased already, is refused: DataRequestStepsTest and AccountsEraseRaceTest.
+it('erases no login under a legal hold, so the look for late rows never takes a message that is held', function (): void {
+    [$user, $person] = PeopleFixtures::patient();
+    $request = ErasureFixtures::due($this->clock, $person);
+    LegalHold::factory()->create(['person_id' => $person->id]);
+    $held = erasedMessage('skipped', ['user_id' => $user->id, 'person_id' => $person->id]);
+    $planned = ScheduledNotification::factory()->create(['user_id' => $user->id]);
+
+    ErasureFixtures::run($request);
+
+    expect($request->refresh()->status)->not->toBe('done')
+        ->and(DB::table('users')->where('id', $user->id)->value('status'))->not->toBe('erased')
+        ->and(app(LateRows::class)->end())->toBe(['message_logs' => 0, 'notifications' => 0, 'scheduled_notifications' => 0])
+        ->and(erasedState($held))->toMatchArray(['user' => $user->id, 'text' => 'The text'])
+        ->and($planned->fresh())->not->toBeNull();
 });
 
 it('leaves an invitation to the number alone while a doctor login has the same number', function (): void {
