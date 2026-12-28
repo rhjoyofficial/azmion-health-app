@@ -5,17 +5,20 @@ declare(strict_types=1);
 use App\Core\Notify\Models\Notification;
 use App\Models\User;
 use App\Modules\Payments\Actions\Checkout\SettlePayment;
+use App\Modules\Payments\Actions\Refunds\OpenRefund;
+use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
 use App\Modules\Payments\Contracts\BankState;
 use App\Modules\Payments\Contracts\BankTry;
-use App\Modules\Payments\Events\RefundDecided;
 use App\Modules\Payments\Events\RefundDone;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
 use App\Modules\Payments\Support\MoneyNotices;
+use App\Modules\Payments\Support\TranId;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
+use Tests\Support\MyBookingFixtures;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PayFixtures as Pay;
 
@@ -55,29 +58,43 @@ it('tells the one who paid, not the whole family, and leads to the payment', fun
 });
 
 it('tells the payer that we are checking, and everybody of finance who may decide it', function (): void {
-    [$finance, $locked, $office] = [OfficeFixtures::office(['FIN'], 'Ann Office'), OfficeFixtures::office(['FIN'], 'Ben Office'), OfficeFixtures::office(['OPS'], 'Cem Office')];
+    [$finance, $locked, $office, $before] = [OfficeFixtures::office(['FIN'], 'Ann Office'), OfficeFixtures::office(['FIN'], 'Ben Office'), OfficeFixtures::office(['OPS'], 'Cem Office'), OfficeFixtures::office(['FIN'], 'Dan Office')];
     $locked->forceFill(['status' => 'locked'])->save();
+    DB::table('user_roles')->where('user_id', $before->id)->update(['revoked_at' => $this->clock->now()]);
     $started = Pay::start($this->user, $this->booking->id);
     app(SettlePayment::class)->handle((string) $started->paymentId, [new BankTry(BankState::Valid, 'B-1', 'V-1', 1)]);
 
     expect(Payment::query()->sole()->status)->toBe('on_hold')->and(($this->told)())->toBe([MoneyNotices::CHECKING])
-        ->and(($this->told)($finance))->toBe([MoneyNotices::FOR_FINANCE_HELD])->and(($this->told)($locked))->toBe([])->and(($this->told)($office))->toBe([]);
+        ->and(($this->told)($finance))->toBe([MoneyNotices::FOR_FINANCE_HELD])->and(($this->told)($locked))->toBe([])->and(($this->told)($office))->toBe([])
+        ->and(($this->told)($before))->toBe([]);
 });
 
-it('says once that money comes back: on its way to the card, or in the wallet already', function (): void {
-    $payment = Pay::paid($this->user, $this->booking->id);
+it('says where the money of a refund went, on rows as a real refund leaves them', function (string $case, array $told): void {
+    $isMixed = $case === 'to both';
+    if ($isMixed) {
+        Pay::wallet($this->user->id, 120);
+    }
+    Pay::paid($this->user, $this->booking->id, useWallet: $isMixed, shown: $isMixed ? 380 : 500);
     Notification::query()->delete();
-    $row = static fn (array $values): string => Refund::factory()->walkedTo('approved')->create(['checkout_id' => $payment->checkout_id, 'payment_id' => $payment->id, ...$values])->id;
-    $card = $row(['amount_taka' => 300, 'cash_taka' => 300, 'to_send_taka' => 300]);
-    $wallet = $row(['amount_taka' => 200, 'cash_taka' => 0, 'wallet_taka' => 200, 'to_send_taka' => 0, 'destination' => 'wallet']);
+    MyBookingFixtures::cancel($this->user, $this->booking->id, 10000, $case === 'to the wallet' ? 'wallet' : 'original_method');
+    app(SettleBookingDebts::class)->handle($this->booking->id);
+    $row = Refund::query()->sole();
+    if ($case === 'to the wallet after all') {
+        DB::transaction(fn (): Refund => app(OpenRefund::class)->follow($row, intoWallet: true));
+    } elseif ($case !== 'to the wallet') {
+        // What the sending of group C does: nothing is left to send once the bank has it.
+        $row->forceFill(['status' => 'initiated', 'gateway_refund_no' => TranId::next('R')])->save();
+        $row->forceFill(['status' => 'succeeded', 'to_send_taka' => 0, 'completed_at' => $this->clock->now()])->save();
+        RefundDone::dispatch($row->id);
+    }
 
-    RefundDecided::dispatch($card);
-    RefundDecided::dispatch($wallet);
-    expect(($this->told)())->toBe([MoneyNotices::REFUND_ON_ITS_WAY]);
-    RefundDone::dispatch($wallet);
-    RefundDone::dispatch($card);
-    expect(($this->told)())->toBe([MoneyNotices::REFUND_ON_ITS_WAY, MoneyNotices::REFUND_IN_WALLET, MoneyNotices::REFUND_ARRIVED]);
-});
+    expect(Refund::query()->where('status', 'succeeded')->sole()->to_send_taka)->toBe(0)->and(($this->told)())->toBe($told);
+})->with([
+    'to the card' => ['to the card', [MoneyNotices::REFUND_ON_ITS_WAY, MoneyNotices::REFUND_ARRIVED]],
+    'to the wallet' => ['to the wallet', [MoneyNotices::REFUND_IN_WALLET]],
+    'a part to each' => ['to both', [MoneyNotices::REFUND_ON_ITS_WAY, MoneyNotices::REFUND_ARRIVED]],
+    'into the wallet instead' => ['to the wallet after all', [MoneyNotices::REFUND_ON_ITS_WAY, MoneyNotices::REFUND_IN_WALLET]],
+]);
 
 it('never lets a notice that fails spoil a payment', function (): void {
     Notification::creating(static fn (Notification $row) => str_starts_with($row->template_key, 'money.') ? throw new LogicException('out of order') : null);

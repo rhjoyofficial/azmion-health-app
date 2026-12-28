@@ -6,6 +6,7 @@ namespace App\Modules\Payments\Models;
 
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Factories\Payments\RefundFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -19,6 +20,41 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * requested -> approved -> initiated -> succeeded / failed / rejected, and changing amounts after 'requested'.
  * cause_ref is the thing an automatic rule refunds for (R7); journal_entry_id points at the Core ledger.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property string $id
+ * @property string $checkout_id
+ * @property string|null $payment_id
+ * @property int $amount_taka
+ * @property int $cash_taka
+ * @property int $wallet_taka
+ * @property int $fraction_bp
+ * @property int $coupon_released_taka
+ * @property int $token_released_taka
+ * @property int $doctor_clawback_taka
+ * @property int $platform_part_taka
+ * @property string|null $clawback_account
+ * @property string $destination
+ * @property string $reason_code
+ * @property string|null $cause_ref
+ * @property array<string, mixed> $rule_snapshot
+ * @property string $status
+ * @property string|null $requested_by
+ * @property string|null $approved_by
+ * @property string|null $gateway_refund_ref
+ * @property string|null $journal_entry_id
+ * @property CarbonImmutable|null $completed_at
+ * @property CarbonImmutable $created_at
+ * @property CarbonImmutable $updated_at
+ * @property string|null $gateway_refund_no
+ * @property string|null $retry_of_id
+ * @property string|null $debt_entry_id
+ * @property string|null $booking_id
+ * @property int $from_payment_taka
+ * @property int $base_taka
+ * @property int $to_send_taka
+ * @property bool $second_person_needed
+ * @property CarbonImmutable|null $next_check_at
+ * @property int $checks
  */
 #[UseFactory(RefundFactory::class)]
 final class Refund extends Model

@@ -946,7 +946,12 @@ paths:
                             required: [use_wallet, total]
                             properties:
                                 use_wallet: { type: boolean }
-                                total: { type: integer, minimum: 0, maximum: 10000000 }
+                                total:
+                                    {
+                                        type: integer,
+                                        minimum: 0,
+                                        maximum: 10000000,
+                                    }
                                 instead: { type: boolean }
             responses:
                 '201':
@@ -962,13 +967,38 @@ paths:
                                         {
                                             type: object,
                                             additionalProperties: false,
-                                            required: [checkout_id, payment_id, is_paid, address],
+                                            required:
+                                                [
+                                                    checkout_id,
+                                                    payment_id,
+                                                    is_paid,
+                                                    address,
+                                                ],
                                             properties:
                                                 {
-                                                    checkout_id: { type: string, format: uuid },
-                                                    payment_id: { type: [string, 'null'], format: uuid },
+                                                    checkout_id:
+                                                        {
+                                                            type: string,
+                                                            format: uuid,
+                                                        },
+                                                    payment_id:
+                                                        {
+                                                            type:
+                                                                [
+                                                                    string,
+                                                                    'null',
+                                                                ],
+                                                            format: uuid,
+                                                        },
                                                     is_paid: { type: boolean },
-                                                    address: { type: [string, 'null'] },
+                                                    address:
+                                                        {
+                                                            type:
+                                                                [
+                                                                    string,
+                                                                    'null',
+                                                                ],
+                                                        },
                                                 },
                                         }
                 '400': { $ref: '#/components/responses/Problem' }
@@ -1008,7 +1038,12 @@ paths:
             security:
                 - bearer: []
             parameters:
-                - { name: checkout, in: path, required: true, schema: { type: string, format: uuid } }
+                - {
+                      name: checkout,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
                 - { $ref: '#/components/parameters/IdempotencyKey' }
             responses:
                 '200':
@@ -1026,9 +1061,7 @@ paths:
                                             additionalProperties: false,
                                             required: [stopped],
                                             properties:
-                                                {
-                                                    stopped: { type: boolean },
-                                                },
+                                                { stopped: { type: boolean } },
                                         }
                 '400': { $ref: '#/components/responses/Problem' }
                 '401': { $ref: '#/components/responses/Problem' }
