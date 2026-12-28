@@ -4,16 +4,23 @@ declare(strict_types=1);
 
 namespace App\Modules\Payments\Http\Controllers\Patient;
 
+use App\Modules\Accounts\Support\AccountPages;
+use App\Modules\Payments\Actions\Refunds\AskRefund;
+use App\Modules\Payments\Http\Requests\ReasonRequest;
+use Illuminate\Http\RedirectResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
-/** Asking for money back, and "into my wallet instead". Not built yet: every address answers 404 until group B of WP-13a fills it. */
+/** The payer asks for money back, or for it in the wallet. */
 final class RefundsController
 {
-    public function ask(): never
+    public function ask(ReasonRequest $request, string $checkout, AskRefund $ask): RedirectResponse
     {
-        throw new NotFoundHttpException;
+        $ask->byPayer(AccountPages::user($request), $checkout, $request->reason());
+
+        return redirect()->back(303);
     }
 
+    /** Group C of WP-13a owns the Action; until it is joined this address answers 404 and no page shows the button. */
     public function toWallet(): never
     {
         throw new NotFoundHttpException;
