@@ -147,6 +147,7 @@ Every time is `timestampTz(..., 6)`, every function `CREATE OR REPLACE`, every C
 | `unused_reason` | text NULL: `too_late`, `cancelled_before`, `paid_twice`, `basket_changed`, `held_refused` | why paid money buys nothing. CHECK: a paid payment has it exactly when `late_after_hold` is set |
 | `unused_entry_id` | uuid NULL, UNIQUE, FK | the entry "the bank has it, we owe it" |
 | `next_check_at`, `checks` | timestamptz(6) NULL; smallint | when to ask the bank again |
+| `compared_at` | timestamptz(6) NULL | added 28 Dec 2026: when the bank last gave the night a readable answer about this paid payment (41, 42). Everything the guards keep still on a paid row stays still |
 | one open attempt | UNIQUE (checkout_id) WHERE status IN (`initiated`, `pending`) | two taps, one bank page |
 | `payments_open_dues_check` | deferred trigger on INSERT | G2 |
 
@@ -179,8 +180,8 @@ Every time is `timestampTz(..., 6)`, every function `CREATE OR REPLACE`, every C
 
 **`013015` earnings and differences (13a; its nightly job writes the second one, 13c shows both).**
 - NEW `doctor_earnings`: `doctor_id`, `kind` (`consult`, `shift`), `booking_id` (consult only), `duty_shift_id` (shift only), `share_taka` >= 0, `clawed_back_taka` between 0 and the share, `base_taka` (the running base of 20), `earned_at`, `release_at` NULL, `released_at` NULL, `ended_at` NULL (the booking went to another doctor), `posted_entry_id`, `released_entry_id`. UNIQUE (booking_id) WHERE kind = `consult` AND ended_at IS NULL; UNIQUE (duty_shift_id, doctor_id). A trigger: the share never changes, claw-back and base only grow. Without this table nobody could say which bookings a doctor's balance is made of
-- NEW `money_differences`: `kind` (decision 41), `payment_id`, `refund_id`, `wallet_payout_id` (added by 013020), `settlement_row_id`, `ledger_account_id` (one at least), `expected_paisa`, `found_paisa`, `found_at`, `last_seen_at`, `status` (`open`, `solved`, `gone`), `solved_by`, `solved_at`, `note` (10 characters or more when solved). One open row per kind and subject
-- NEW `night_runs`: `night` (date), `part` (`payments`, `refunds`, `wallet_payouts`, `sums`), `last_id` uuid NULL (the last row that was asked about), `asked` integer, `started_at`, `moved_at`, `finished_at` NULL. UNIQUE (night, part). It keeps the place of the nightly run, so that a stopped night goes on where it stood (42)
+- NEW `money_differences`: `kind` (decision 41), `payment_id`, `refund_id`, `wallet_payout_id` (added by 013020), `settlement_row_id`, `ledger_account_id`, `invoice_id` (one at least; `invoice_id` and the kind `paper` added 28 Dec 2026), `expected_paisa`, `found_paisa`, `found_at`, `last_seen_at`, `status` (`open`, `solved`, `gone`), `solved_by`, `solved_at`, `note` (10 characters or more when solved). One open row per kind and subject
+- NEW `night_runs`: `night` (date), `part` (`paid`, `payments`, `refunds`, `wallet_payouts`, `sums`), `last_id` uuid NULL (the last row that was asked about), `stopped_at_id` uuid NULL (a payment or a refund, so no foreign key), `asked` and `not_asked` integer, `busy_until` NULL (somebody works on it until then), `started_at`, `moved_at`, `finished_at` NULL. UNIQUE (night, part). It keeps the place of the nightly run, so that a stopped night goes on where it stood (42)
 
 **`013020` holds, wallet money out (13b).**
 - NEW `wallet_payouts`: `user_id`, `amount_taka` > 0, `payment_id` NULL (back to this card; a trigger holds: never more than this payment has given to the wallet), `account_name`, `account_enc`, `account_last4`, `status` (`requested`, `approved`, `initiated`, `paid`, `refused`, `failed`), `pay_after`, two entry ids, `reference`. With a `payment_id` it is a refund call to the bank and has what a refund has: `gateway_refund_no` (UNIQUE, needed before `initiated`, then frozen), `next_check_at`, `checks`; only the bank's answer or the panel leads from `initiated` to `paid` or `failed`
@@ -211,6 +212,8 @@ Every time is `timestampTz(..., 6)`, every function `CREATE OR REPLACE`, every C
 | Q15 | baskets past their end; refunds approved and not sent | NEW checkouts (expires_at) WHERE status IN (`open`, `awaiting_payment`); `refunds_queue_index` (is there) |
 | Q16 | the next batch of the nightly question: rows of the last 8 days after the kept place, in the order of their id | the primary key; ids are made in the order of time |
 | Q14 | open differences, oldest first | NEW money_differences (found_at) WHERE status = `open` |
+| Q17 | what is not released yet, per doctor, compared with 2100 every night | NEW doctor_earnings (doctor_id) WHERE released_at IS NULL |
+| Q18 | paid and not compared with the bank yet, after the kept place | NEW payments (id) WHERE compared_at IS NULL AND session_key IS NOT NULL AND status IN (`paid`, `partially_refunded`, `refunded`) |
 
 Nothing of this is measured yet. The builders measure each one on a filled database, as WP-12 did, and paste the numbers.
 
@@ -414,6 +417,7 @@ Nothing of this is measured yet. The builders measure each one on a filled datab
 | `unused_waits` | unused money without a refund row for more than an hour | a programmer, at once |
 | `refund_amount` | the file has another refund than we do (refunds and wallet money to a card) | a person |
 | `ledger` | the balances and the lines do not agree (`BalanceAudit`), or a sum of decision 42 is wrong | a programmer, at once |
+| `paper` | the lines of a paper do not add up; a receipt paid by the wallet alone names neither a payment nor a refund | a programmer, at once |
 
    A row closes with a note, or by itself when the next run finds both sides equal (`gone`). A row older than 2 days turns red on the first finance page.
 42. **Every night:** ask the bank about every payment of the last 7 days that is not paid here and every paid one of yesterday; ask about open refunds and wallet money on its way to a card; look for `unused_waits`; run `BalanceAudit`; compare `2210` with its list (17), `2220` with the baskets at the bank, `1200` with the open dues, `2100` with the earning rows. The last four cost one query each and find a mistake of ours within a day. The result has a line on the health page, with the time of the last run and how long it took.
@@ -635,7 +639,7 @@ Web routes of patients carry the same middleware as in plan-WP-12. "PIN" = step-
 
 **4. 13b** (migration 013020): lead: `PassMoney` with M5, M10, M16, M18, M19. Then F `wallet` (`dorodi_test_wp13b_f`): page, money out, by hand; G `dues` (`dorodi_test_wp13b_g`): page, pay, waive, `PassMoneyDesk` against factories.
 
-**5. 13c** (migration 013025): lead: `ReleaseEarnings`, `DecideWithdrawal`, `MakeBatch`, the own-payout trigger, M11 to M14. Then H `doctor` (`dorodi_test_wp13c_h`): earnings, account, withdrawal, statement, duty hours; I `payouts` (`dorodi_test_wp13c_i`): decide, batch, items, holds; J `bank` (`dorodi_test_wp13c_j`): file, differences, ledger page.
+**5. 13c** (migration 013025): lead: `ReleaseEarnings`, `DecideWithdrawal`, `MakeBatch`, the own-payout trigger, M11 to M14. Then H `doctor` (`dorodi_test_wp13c_h`): earnings, account, withdrawal, statement, duty hours; I `payouts` (`dorodi_test_wp13c_i`): decide, batch, items, holds; J `bank` (`dorodi_test_wp13c_j`): file, differences with the words of every kind in Bangla and English (13a wrote none), ledger page.
 
 Rules for every group: as in plan-WP-12 (red commit first, `slot.sh`, `Clock`, no edits in files of others). **No test ever calls the real sandbox**; the tries of step 0 and the browser round do, by hand.
 
