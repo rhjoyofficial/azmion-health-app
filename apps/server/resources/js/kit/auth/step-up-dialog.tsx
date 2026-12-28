@@ -17,6 +17,7 @@ import { keepUnlessStale, unlessExpired } from '@/kit/data/stale-write';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { useI18n } from '@/kit/i18n/i18n';
 import { keepPage } from '@/lib/keeps-page';
+import { useNextPage } from '@/lib/next-page';
 import type { AuthProblem, SecondStepMethod } from '@/types/auth-pages';
 import {
     PIN_LENGTH,
@@ -56,7 +57,7 @@ export type RunOptions = {
     onLineDead?: () => void;
 };
 
-/** Adds the place of the answer to a send (lib/next-page.ts); left out = the page keeps its scroll place whatever comes. */
+/** Adds the place of the answer to a send. Left out = lib/next-page.ts: this page keeps its place, another one opens at its top. */
 export type PlaceOfAnswer = (options: VisitOptions) => VisitOptions;
 
 /** Sends an action now (or again after a step-up). */
@@ -116,7 +117,7 @@ export function StepUpDialog({
     stepUpUrl,
     stepUpMinutes,
     onConfirmed,
-    place = (options) => options,
+    place,
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
@@ -133,6 +134,7 @@ export function StepUpDialog({
     const [busy, setBusy] = useState(false);
     const [wasOpen, setWasOpen] = useState(open);
     const field = method === 'pin' ? 'pin' : 'code';
+    const nextPage = useNextPage();
 
     // A closed dialog forgets what was typed (adjusting state on a prop change, during render).
     if (open !== wasOpen) {
@@ -201,7 +203,7 @@ export function StepUpDialog({
         router.post(
             stepUpUrl,
             { [field]: typed } as RequestPayload,
-            place(visit),
+            (place ?? nextPage)(visit),
         );
     };
 
@@ -256,6 +258,8 @@ export function useStepUp({
         action: PendingAction;
         options: RunOptions;
     } | null>(null);
+    const nextPage = useNextPage();
+    const placed = place ?? nextPage;
 
     const run: RunAction = useCallback(
         (action, options = {}) => {
@@ -274,9 +278,9 @@ export function useStepUp({
                 onFinish: () => options.onFinish?.(),
                 ...keepingState(options),
             };
-            sendAction(action, place ? place(visit) : visit);
+            sendAction(action, placed(visit));
         },
-        [place],
+        [placed],
     );
 
     const dialog = (

@@ -60,12 +60,20 @@ Shared base of WP-08 and WP-09 (plan-WP-09 decision 53, plan-WP-08 decision 8). 
 - The values of the form and the version it sends are ONE snapshot in state (22 Dec, lost update found in review). A write that keeps the page brings fresh props under a form that still holds the old values; a version read from the props at that moment would send old values as if they were current, and the server could not refuse them. Use `useVersionedForm(fresh, equal)` (`kit/data/versioned-form.tsx`) for every form whose fields live in state: send `form.version`, never `props.version`. An untouched form goes on from the fresh record; one with typing is `outdated`, keeps its own version, and shows `ChangedElsewhere` with the way to the fresh values. Call `form.saved(stored, sent)` in the `onSuccess` of its own save. Its test: rerender with a newer version, save untouched, and the new version must not go out with the old values.
 - The base added no kit component for this. WP-09 step 5 ran it in a real browser with the real Inertia client (`pages/admin-stale-save.browser.test.tsx`, the role page; the server is played by a fake HTTP client, its side is proven by `RolePermissionsTest` and `StaleWriteTest`).
 
+## Where the focus is
+
+- **A busy button** (`loading`) is `aria-disabled`, not `disabled`: it keeps the focus, and every press on it is held back. A test asks for `aria-disabled`. A field with `disabled={busy}` still loses the focus.
+- **A page that a link opens** has the focus on its heading (`lib/heading-focus.ts`, called by `SkipLink` in every frame), unless it put it somewhere itself.
+- **A page that answers a write** opens at its top when it is another page (`lib/next-page.ts`). `useAdminRun`, `useAccountRun`, `usePlainRun` and `useStepUp` do it by themselves; around a bare `router.post` write `useNextPage()`, never `preserveScroll: true`.
+- **A question of the tone `danger`** has "cancel" first, on a phone too. Nothing to choose.
+
 ## A write without an answer (`feedback/failed.tsx`)
 
 The line can break after the server did the work. So a write ends in one of three ways, and no page mixes them up:
 
 - **Saved:** `onSuccess`.
 - **Not saved:** a refusal, a used-up limit (429), a page that was open too long (419: a toast, and `onError` with the key `expired`, which has no words). Each says so itself. When the session is over too, the sign-in page says that the last step was not done (`LostStep`).
+- **The end of the session** (`auth/session-timeout-dialog.tsx`, in every signed-in frame): typing and choosing count as activity and are told to the server once a minute at most (`lib/page-activity.ts`). At the end the history of the browser is forgotten (`lib/forget-history.ts`, the only place). Where something may be unsaved (`hasUnsaved()`) the page stays: the window offers the sign-in in a new tab, and "I have signed in" asks the server again. A save that met the end (419) is held the same way. A page that says it in its own place calls `keepMyself()` for that visit, so that only one of them speaks. Something that is nowhere else and no field, such as a recording, says so with `holdUnsaved()` (`useUnsaved` does it).
 - **We do not know yet:** no answer, a fault of the server (500 and up), a page behind the write that was refused, or the person went on before the answer came. The frame of every signed-in page (`WorkArea`) listens and says it once: in the open Dialog, ConfirmDialog or Sheet, or else at the top of the page, with a button that opens the page as it is stored now. Never write "not saved" for this case.
 
 A page does nothing for it. Only these need a line of their own:

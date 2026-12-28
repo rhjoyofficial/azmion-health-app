@@ -244,3 +244,56 @@ describe('the search word', () => {
         );
     });
 });
+
+// The address changes only when the answer is there: a second choice before that was made from the old one, and the first was lost.
+describe('a second change before the answer to the first', () => {
+    const TWO = { filters: ['kind', 'state'], sorts: ['title'] };
+    const twoFilters = () => {
+        const data = papers(['p1']);
+
+        return renderHook(() => useListVisit('papers', TWO, data)).result;
+    };
+
+    it('asks for both', () => {
+        const result = twoFilters();
+        act(() => result.current.visit({ filters: { kind: 'bill' } }));
+        const first = asked().options as { onFinish?: () => void };
+        act(() => result.current.visit({ filters: { state: 'new' } }));
+        expect(asked().query).toEqual({
+            filter: { kind: 'bill', state: 'new' },
+            sort: 'title',
+        });
+
+        // The client ends the first visit when the second begins; that says nothing about the second.
+        act(() => first.onFinish?.());
+        act(() => result.current.visit({ sort: '-title' }));
+        expect(asked().query).toEqual({
+            filter: { kind: 'bill', state: 'new' },
+            sort: '-title',
+        });
+    });
+
+    it('goes on from the address again when the visit is over', () => {
+        const result = twoFilters();
+        act(() => result.current.visit({ filters: { kind: 'bill' } }));
+        act(() => (asked().options as { onFinish?: () => void }).onFinish?.());
+        act(() => result.current.visit({ filters: { state: 'new' } }));
+
+        expect(asked().query).toEqual({
+            filter: { kind: 'report', state: 'new' },
+            sort: 'title',
+        });
+    });
+
+    it('a search keeps a filter that was chosen just before it', () => {
+        const data = papers(['p1']);
+        const { result } = renderHook(() =>
+            useListVisit('papers', TWO, data, { search: true }),
+        );
+        act(() => result.current.visit({ filters: { kind: 'bill' } }));
+        act(() => result.current.search(WORD));
+
+        expect(asked().query).toMatchObject({ filter: { kind: 'bill' } });
+        expect(asked().options.headers).toEqual({ 'X-Dorodi-Search': ENCODED });
+    });
+});

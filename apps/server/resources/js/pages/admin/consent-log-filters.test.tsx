@@ -85,7 +85,8 @@ describe('the filters of the consent log', () => {
         );
         expect(get).toHaveBeenLastCalledWith(
             HERE,
-            { filter: { to: '2026-12-31' } },
+            // No answer yet: the first day goes with the last one.
+            { filter: { from: '2026-12-01', to: '2026-12-31' } },
             expect.anything(),
         );
     });

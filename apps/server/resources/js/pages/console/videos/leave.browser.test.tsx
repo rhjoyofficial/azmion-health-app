@@ -294,6 +294,59 @@ describe('leaving while a press is not through', () => {
     });
 });
 
+describe('leaving with words that are typed and not saved', () => {
+    const title = () =>
+        screen.findByRole('textbox', {
+            name: like('en', 'videos_common.form.title'),
+        });
+    const TYPED = 'Sample: a better title';
+
+    it('asks, and staying keeps the words', async () => {
+        const server = await open();
+        await userEvent.fill(await title(), TYPED);
+        await leaveByLink();
+
+        expect(await question()).toHaveTextContent(word('leave.words'));
+        await inQuestion('leave.stay');
+        expect(await title()).toHaveValue(TYPED);
+        expect(server.asked).toHaveLength(0);
+    });
+
+    it('left all the same: the next page says nothing of a press, there was none', async () => {
+        await open();
+        await userEvent.fill(await title(), TYPED);
+        await leaveByLink();
+        await inQuestion('leave.go');
+
+        await expectList();
+        expect(screen.queryByText(word('form.not_sent_gone'))).toBeNull();
+        expect(screen.queryByText(word('form.left_unsure'))).toBeNull();
+    });
+
+    it('goes on by itself when the words are saved while the question stands, and asks no more', async () => {
+        const server = await open();
+        await userEvent.fill(await title(), TYPED);
+        await saveText();
+        await expect.poll(() => server.writes).toHaveLength(1);
+        await leaveByLink();
+        await question();
+        const saved = edit('W/"2"');
+        server.answer(
+            sent({
+                ...saved,
+                props: {
+                    ...saved.props,
+                    text: { ...myVideo().text, title: TYPED },
+                },
+            }),
+        );
+
+        await expectList();
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        expect(screen.queryByText(word('form.left_unsure'))).toBeNull();
+    });
+});
+
 describe('the page is loaded again or closed', () => {
     const isAsked = () => {
         const event = new Event('beforeunload', { cancelable: true });

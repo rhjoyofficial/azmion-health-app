@@ -9,11 +9,16 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
+import { useFocusOnHeading } from '@/lib/heading-focus';
 import { cn } from '@/lib/utils';
 
-/** The first stop of the Tab order: jumps over the menus to <main id="main">. */
+/**
+ * The first stop of the Tab order: jumps over the menus to <main id="main">. Every frame begins with it, so it also says where the
+ * focus of a new page is.
+ */
 export function SkipLink() {
     const { t } = useI18n();
+    useFocusOnHeading();
 
     return (
         <a

@@ -4,7 +4,7 @@
 import { http } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 import type { VisitOptions } from '@inertiajs/core';
-import { isSignInPage } from '@/lib/forget-history';
+import { isSignInPage, keepMyself } from '@/lib/forget-history';
 import { isBehindWrite } from '@/lib/who-asked';
 
 /** `session`: the session has ended, and the sign-in page was not put over this one (`staysAtSignIn`). */
@@ -34,6 +34,7 @@ export function useBookingVisit() {
 
         // Read before Inertia shows it: a visit that is stopped now changes nothing on the page. That the browser
         // forgets the earlier pages is done for every answer of the app (lib/forget-history.ts).
+        const letGo = staysAtSignIn ? keepMyself() : null;
         const unwatch = staysAtSignIn
             ? http.onResponse((response) => {
                   if (counts() && isSignInPage(response)) {
@@ -61,6 +62,7 @@ export function useBookingVisit() {
                 ),
             onNetworkError: () => failed('line'),
             onFinish: (visit) => {
+                letGo?.();
                 unwatch?.();
                 if (counts()) {
                     stop.current = null;

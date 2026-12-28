@@ -44,8 +44,6 @@ export type ConfirmDialogProps = {
     icon?: LucideIcon;
     confirmLabel: string;
     cancelLabel?: string;
-    /** Cancel stands first also on a phone, where the action stands above it otherwise. */
-    cancelFirst?: boolean;
     /** A second way on, when there are two and neither is a danger. Then Confirm stands first and has the focus. */
     other?: { label: string; onPress: () => void };
     /** Called with the trimmed reason when `reasonRequired` is set, else with undefined. */
@@ -65,7 +63,6 @@ export function ConfirmDialog({
     icon,
     confirmLabel,
     cancelLabel,
-    cancelFirst = false,
     other,
     onConfirm,
     busy = false,
@@ -260,7 +257,10 @@ export function ConfirmDialog({
                         <div
                             className={cn(
                                 'flex gap-3 sm:flex-row',
-                                cancelFirst ? 'flex-col' : 'flex-col-reverse',
+                                // On a phone too the way back stands before what cannot be undone.
+                                tone === 'danger'
+                                    ? 'flex-col'
+                                    : 'flex-col-reverse',
                             )}
                         >
                             {cancellation}

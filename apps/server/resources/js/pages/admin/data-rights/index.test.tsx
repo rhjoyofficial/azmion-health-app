@@ -158,7 +158,10 @@ describe('data rights queue', () => {
         await user.click(screen.getByRole('button', { name: 'Overdue' }));
         expect(get).toHaveBeenLastCalledWith(
             '/admin/data-requests',
-            expect.objectContaining({ filter: { overdue: '1' } }),
+            // No answer yet: it goes on from what was asked last.
+            expect.objectContaining({
+                filter: { type: 'correction', overdue: '1' },
+            }),
             expect.any(Object),
         );
 
@@ -167,7 +170,9 @@ describe('data rights queue', () => {
         );
         expect(get).toHaveBeenLastCalledWith(
             '/admin/data-requests',
-            expect.objectContaining({ filter: { mine: '1' } }),
+            expect.objectContaining({
+                filter: { type: 'correction', overdue: '1', mine: '1' },
+            }),
             expect.any(Object),
         );
     });

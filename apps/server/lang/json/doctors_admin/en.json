@@ -226,7 +226,7 @@
     "doctors_admin.status.unhide.body": "Patients can find and book this doctor again.",
     "doctors_admin.status.mark_left": "Mark as left",
     "doctors_admin.status.mark_left.title": "Has {name} left for good?",
-    "doctors_admin.status.mark_left.body": "This cannot be undone. The schedule, the coming shifts and the doctor's rights end. The documents, the photo, the bio, the contact phone, the payout account and the fee offers are deleted.",
+    "doctors_admin.status.mark_left.body": "This cannot be undone. The schedule, the coming shifts and the doctor's rights end. The documents, the photo, the bio, the contact phone, the payout account and the fee offers are deleted. Patients who have paid for a consult are told that the doctor cannot come. They stand under Bookings, \"To call\". A consult that nobody moves or cancels ends by itself when it should begin, and the whole fee goes back.",
     "doctors_admin.status.left": "This doctor has left. Nothing can be changed here.",
     "doctors_admin.status.supervises.title": "Supervisor of coming shifts",
     "doctors_admin.status.supervises.body": "Give these shifts another supervisor before the doctor can be marked as left.",

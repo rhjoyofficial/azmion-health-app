@@ -4,18 +4,7 @@
 import { usePage } from '@inertiajs/react';
 import type { VisitOptions } from '@inertiajs/core';
 import { useCallback } from 'react';
-
-function focusHeading(): void {
-    const heading = document.querySelector<HTMLElement>('h1');
-
-    // A page that put the focus somewhere itself (the first field of a sign-in) knows better.
-    if (heading === null || document.activeElement !== document.body) {
-        return;
-    }
-
-    heading.tabIndex = -1;
-    heading.focus({ preventScroll: true });
-}
+import { focusHeading } from './heading-focus';
 
 /** Gives a function that adds the place to the options of a visit. For every send whose answer may be another page. */
 export function useNextPage(): (options?: VisitOptions) => VisitOptions {
