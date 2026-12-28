@@ -71,5 +71,82 @@ On `wp/core-session-touch` alone: PHP of booking (danger), doctors (review), Cor
 - **The time on 4G (NFR-03) is not measured.** The journey for it ran with the rest, on a PC with other work, with the rule that a time over the limit is only a warning, and it did warn. It proves neither that the limit is met nor by how much it is missed. The timed run on a quiet PC is still to do.
 - The other browser files (the rest of the kit, the console, the admin, the vault and booking) ran on touch alone, not on the joined head.
 - Of the PHP suite only the four folders above ran on the joined head. Against touch the join adds one PHP file of the app, `EarlyFiles.php` from weight, and `EarlyFilesTest` ran.
-- `family_members.relationship` has no CHECK in the database, though the comment of the enum `Relationship` says so. It needs a migration.
-- Text fields that are off while a write is on its way lose the focus on Enter. The page of a video for the staff (`pages/admin/videos/show.tsx`) does not guard typed words as the page of the doctor does now.
+- The two points that stood open here, the CHECK on `family_members.relationship` and the typed words, are closed in the part below.
+
+# After the join: `wp/join-4-points`, on fe29bdbc
+
+| What | Commits (red, repair) | Proof |
+|---|---|---|
+| `family_members.relationship` holds only the words of the enum `Relationship`. The migration 2026_12_28_003100 names the rows that do not fit and stops; it changes no row | 7bc9e3bd, 2b4aacbc, e5fe77db | `FamilyRelationshipSchemaTest`, 20 tests; one compares the words of both tables with the enum |
+| A text field that is switched off while a write is on its way keeps the focus, and a second Enter sends nothing. One rule in the kit, `kit/forms/switched-off.ts` | c20abafa, e80fc9a2 | `hand-and-keyboard.browser.test.tsx` |
+| The page of a video for the staff asks before typed words are lost | 61c5645e, 6c8caa75 | `pages/admin/videos/leave.browser.test.tsx` |
+| The menu drawer of a phone is never wider than the screen | cb95328d, c1f32768 | `kit/navigation/drawer.browser.test.tsx` |
+| A test closes its savepoints | 69b906c7 | `ReleasesSavepointsTest`, 8 tests |
+| CR-44: the address of the trade licence | 3dabed61 | text only |
+
+**For a local database with old sample data:** rows seeded before be164a99 can hold "child" or "relative". There the migration stops. Run `sample:reset` first.
+
+## The menu drawer
+
+The width was 22.5 times the size of the text. At 130 % that is 468 px, so on a phone of 360 or 390 px "Close" and "Sign out" stood beside the screen, in the areas of the patient, the doctor and the office. The drawer is now `min(22.5rem, 100vw - 30px)`: a strip of 30 px stays free, and a press on it closes the drawer.
+
+- On a phone of 390 px at normal text nothing changes: the drawer was 360 px beside a strip of 30.
+- On a phone of 360 px at normal text the drawer was as wide as the screen, without a strip. It is 330 px now.
+- In the drawer long names wrap; before, they were cut. The bar of a wide screen still has one line for a name.
+
+The test opens the real menus of the three areas at 360 and 390 px, 100 and 130 %, bn and en, with every group open.
+
+## Savepoints in the tests
+
+A test runs in one outer transaction, so every `DB::transaction()` of the app is a savepoint there, and Laravel never releases one. PostgreSQL looks through all the open ones for every row. The base of the tests (`Tests\Support\ReleasesSavepoints`, called in `TestCase::setUp`) releases the savepoint when its level ends, committed or rolled back. In a request or a worker the outermost `DB::transaction()` ends with a real COMMIT, which closes everything in it, so nothing piles up there and this says nothing about the speed of the app.
+
+- Only a connection in the outer transaction of the test is touched. The race tests, with connections of their own, stay as they are.
+- In an aborted transaction PostgreSQL refuses the release (25P02) and nothing changes: the test meets its error at the same place as before.
+- The release goes straight to PDO, as Laravel's own SAVEPOINT does. `DB::listen` and the query log do not see it, and no counted number changed.
+- `DORODI_KEEP_SAVEPOINTS=1` switches it off for one run, to tell a red test apart. `ReleasesSavepointsTest` is then red in 3 of 8, which is right.
+
+| File | Savepoints open | Savepoints closed |
+|---|---|---|
+| `Sample/SampleDataTest` | not finished in 590 s | 36 passed, 404 s |
+| `Sample/WebsiteSampleTest` | not finished in 590 s | 9 passed, 207 s |
+| `Sample/Wp11SampleDoctorsTest` | 5 passed, 128 s | 5 passed, 100 s |
+| Six files that had shared a list with them | 152 passed, 141 s | 152 passed, 128 s |
+| `Core/Sample/SampleCommandsTest` | 7 passed, 5 s | 7 passed, 6 s |
+| 30 files with small tests (list `c2`) | 693 passed, 462 s | 693 passed, 519 s |
+
+The times are from a PC with other work. Long tests gain, small ones do not.
+
+## Checked on `wp/join-4-points`
+
+| Part | Code | Result | Log |
+|---|---|---|---|
+| Unit, all lists | the code of e80fc9a2 | 5,699 passed. 19 files failed on the full PC; alone, 322 passed. One of them was a real fault (a file not named in `site.css`), repaired before | `pt-u1` to `pt-u4`, `pt-again` |
+| Browser: the touched files and their neighbours | the code of e80fc9a2 | 314, 82, 453 and 7 passed | `pt-green23`, `pt-n1`, `pt-n2`, `pt-w` |
+| PHP: files that write or read a relationship | e80fc9a2 | 1,205 passed in 42 files; the ten others are in the table above | `pt-q05` to `pt-q13` |
+| PHP with savepoints closed: nested transactions, afterCommit, locks, counted statements, races, `Architecture`, 249 files | the code of 69b906c7 | 5,811 passed, 4 skipped (they run by hand) | `sp-c1r`, `sp-c1x`, `sp-c1y`, `sp-c2` to `sp-c8` |
+| Larastan and Pint | the code of 69b906c7 | no error | `sp-stan`, `pt-pint` |
+| The drawer | the code of c1f32768 | 52 passed; 42 of them were red before | `dr-red`, `dr-green` |
+| Unit tests of `kit/navigation`, `kit/layouts` and `site`, 18 files | the code of c1f32768 | 177 passed | `dr-unit` |
+| Browser: keyboard, layouts, link focus, message under the bar, end of the session, both weight files | the code of c1f32768 | 81 passed | `dr-near` |
+| Format, lint, types | c1f32768 | no error | `dr-static-head` |
+
+The first run of the list `c1` was killed (signal 9), at the same place with the savepoints open and closed: `Architecture/RulesTest` and the races that fork stood in one process. Its 27 files are green in three runs. The likely cause is the 2 GB of the container; that is not proven. Keep `RulesTest` and the forking races in different runs.
+
+Packed bytes on c1f32768. No ceiling was changed.
+
+| What | Now | Ceiling | Room |
+|---|---|---|---|
+| **Start of the website home** | 175,718 | 176,000 | **282** |
+| **Start of the doctors of the website** | 205,729 | 206,000 | **271** (was 665: the text fields) |
+| Start of patient/home | 240,034 | 248,032 | 7,998 |
+| Start of admin/home | 240,867 | 248,881 | 8,014 |
+| First view of the videos at 360 px | 493,220 | 495,000 | 1,780 |
+| The same with low data | 230,728 | 232,000 | 1,272 |
+| First view of a patient at 360 px | 576,914 | 590,000 | 13,086 |
+
+## Not proven after the join
+
+- The whole PHP suite did not run on this branch. It is to run where 13a and 15a are joined.
+- Two of the ten files never finished with the savepoints open, so for them there is no "before" to compare the result with. Of the 249 files, 57 ran both ways, with the same tests and results.
+- The time on 4G is still not measured.
+- Choices, switches and lists that are switched off during a write still lose the focus (noted in the README of the kit).
