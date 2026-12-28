@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 use App\Core\Ui\Words;
 use App\Models\User;
+use App\Modules\Booking\Actions\Booking\CancelBooking;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\Booking\Support\CancelBy;
 use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
 use App\Modules\Payments\Gateway\PracticeButton;
 use App\Modules\Payments\Gateway\PracticeRefund;
+use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\MoneyApproval;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
@@ -164,6 +167,43 @@ describe('a refund by hand', function (): void {
         'no payment' => ['checkout', 'x'], 'another reason' => ['reason', 'office_cancel'], 'a short why' => ['note', '  too short '], 'a long why' => ['note', str_repeat('a', 501)],
         'nothing' => ['taka', 0], 'less than nothing' => ['taka', -5], 'half a taka' => ['taka', '10.5'], 'more than money' => ['taka', 99999999999], 'who bears it' => ['we_alone', 'maybe'], 'no sum shown' => ['left', null],
     ]);
+});
+
+describe('more money back than the rule for a cancelled booking', function (): void {
+    beforeEach(function (): void {
+        $this->booking = Booking::query()->findOrFail(Checkout::query()->findOrFail(($this->paid)(2500)->checkout_id)->purpose_id);
+        // 1,000 are open: they are closed first, so the second person is shown 2,500.
+        Pay::pass($this->booking, 3500);
+        $this->clock->set('2027-01-16 17:00:00');
+        $office = OfficeFixtures::office(['OPS', 'FIN'], 'Cem Office');
+        app()->forgetScopedInstances();
+        app(CancelBooking::class)->handle($this->booking->id, CancelBy::office($office, true, null, 'The patient called.', MyBookingFixtures::version($this->booking->id)));
+        app()->forgetScopedInstances();
+        app(SettleBookingDebts::class)->handle($this->booking->id);
+        $this->shown = function (): array {
+            Back::signIn($this->ben);
+
+            return array_map(static fn (array $row): array => [$row['id'], $row['asks'], $row['amountTaka']], Back::page('/admin/money', 'admin/money/index')['waiting']['rows']);
+        };
+    });
+
+    it('is given with one yes', function (): void {
+        [[$id, $asks, $taka]] = ($this->shown)();
+        expect([$asks, $taka])->toBe(['office_cancel', 2500])->and(($this->said)(($this->press)("refunds/{$id}/approve", [], $this->ben), 'agreed'))->toBeTrue()
+            ->and(Pay::refunds())->toBe([['office_cancel', 'approved', 2500, 0, 2500]]);
+    });
+
+    it('is asked anew when the sum has grown: the page shows the new one, and only a yes to that one counts', function (): void {
+        [[$old]] = ($this->shown)();
+        Pay::paid($this->user, ($this->booked)('2027-01-18 09:00')->id, shown: 1500);
+        $books = Pay::balances();
+        expect(($this->refused)(($this->press)("refunds/{$old}/approve", [], $this->ben)))->toBe(Words::get('payment_errors.refund_changed', ['taka' => 3500]))->and(Pay::balances())->toBe($books);
+        [[$new, , $taka]] = $rows = ($this->shown)();
+        expect($rows)->toHaveCount(1)->and($new)->not->toBe($old)->and($taka)->toBe(3500);
+        // The button of before, pressed in another tab.
+        expect(($this->refused)(($this->press)("refunds/{$old}/approve", [], $this->ben)))->toBe(Words::get('payment_errors.nothing_waits'))->and(Pay::balances())->toBe($books)
+            ->and(($this->said)(($this->press)("refunds/{$new}/approve", [], $this->ben), 'agreed'))->toBeTrue()->and(Pay::balances()[2210])->toBe(3500)->and(($this->shown)())->toBe([]);
+    });
 });
 
 describe('a refund that stands still', function (): void {
