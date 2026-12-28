@@ -100,6 +100,7 @@ export const stepsPage: BookingStepsPage = {
         url: `${PAGE}/cancel`,
         shareBp: null,
         shareTaka: null,
+        dueTaka: 0,
         asksRefundTo: false,
     },
     timesUrl: '/app/people/p1/book/doctors/d1',

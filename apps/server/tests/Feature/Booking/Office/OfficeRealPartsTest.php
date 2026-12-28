@@ -46,7 +46,7 @@ it('cancels for the patient, gives the slot back, and says on the page what is o
 
     expect(BookingPagesContract::mismatchesFor('admin/bookings/show', $props))->toBe([])
         ->and($props['booking']['status'])->toBe('cancelled')
-        ->and($props['refund'])->toMatchArray(['taka' => 500, 'shareBp' => 10000, 'reason' => 'office_cancel'])
+        ->and($props['refund'])->toMatchArray(['state' => 'not_yet', 'taka' => null, 'reason' => 'office_cancel'])
         ->and([$props['cancelReason'], $props['cancel']])->toBe(['The patient asked us by phone.', null])
         ->and(array_column($props['steps'], 'to'))->toBe(['pending_payment', 'confirmed', 'cancelled'])
         ->and(last($props['steps'])['byStaffName'])->toBe('Nadia Office')

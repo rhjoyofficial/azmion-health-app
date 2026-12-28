@@ -151,6 +151,28 @@ describe('cancelling', () => {
         },
     );
 
+    it.each([
+        [460, 'If you cancel now, you get back 460৳ of 1,200৳.'],
+        [0, 'If you cancel now, no money comes back.'],
+    ])(
+        'names the open amount that is paid from the fee first, and the sum that is left (%i)',
+        (shareTaka, words) => {
+            renderKit(
+                <BookingShow
+                    {...show}
+                    own={{
+                        ...own,
+                        cancel: { ...own.cancel!, shareTaka, dueTaka: 40 },
+                    }}
+                />,
+            );
+
+            expect(screen.getByText(words, { exact: false })).toHaveTextContent(
+                '40৳ of the fee pays an open amount first.',
+            );
+        },
+    );
+
     it('says that it worked and puts the focus there, for the button is gone', async () => {
         const user = userEvent.setup();
         const { rerender } = renderKit(<BookingShow {...show} />);
