@@ -90,6 +90,8 @@ export type PaymentProblemFlash = {
 export type RefundTrack = {
     id: string;
     status: RefundStatus;
+    /** Why it comes back (`refunds.reason_code`); the word is `payments.reason.<value>`. */
+    reason: string;
     /** All that comes back: into the wallet and to the card or bKash. An open due that was netted is not in it. */
     backTaka: number;
     walletTaka: number;
@@ -124,20 +126,27 @@ export type PracticeBankPage = {
 
 /** Who: side. The quote is made anew at every visit; the total of the chosen one goes back with the press. */
 export type PayPage = {
+    /** The bar "acting for", from the person in the address; null for the own person. */
+    barName: string | null;
     /** Until when the time is kept. */
     payBy: string;
+    /** To the millisecond: the page counts the seconds from here, whatever the clock of the phone says. */
+    serverNow: string;
     walletTaka: number;
     /** What "use my wallet" switches between. Null: nothing in the wallet, so no switch. */
     withWallet: Quote | null;
     withoutWallet: Quote;
     /** Somebody else pays right now: the button reads "pay instead" and sends `instead`. */
     isPaidByAnother: boolean;
-    /** An own attempt is running at the bank: go on there. */
+    /** A payment that runs: an own one for this booking, or another one that holds an open due of the person (N11). Null: none, or it may not be named. */
+    running: 'this' | 'due' | null;
+    /** `this`: what became of it (the wait page). `due`: the pay page of that booking. */
     runningUrl: string | null;
     /** Ends the running payment, this one or the one that holds the due. */
     stopUrl: string | null;
     isPractice: boolean;
-    payUrl: string;
+    /** Null: paying is paused, for everybody. */
+    payUrl: string | null;
     bookingUrl: string;
 };
 
@@ -145,8 +154,12 @@ export type PayPage = {
 export type WaitPage = {
     state: PaymentStateAnswer;
     stateUrl: string;
-    bookingUrl: string;
+    /** Null when the viewer may not see the booking any more. */
+    bookingUrl: string | null;
+    /** Null: nothing is left to pay, or too late. */
     payAgainUrl: string | null;
+    /** The payment under "my payments": where the money is. */
+    paymentUrl: string;
 };
 
 /** The JSON of `stateUrl`, and of GET /api/v1/payments/{payment} inside `data`. */
@@ -156,11 +169,23 @@ export type PaymentStateAnswer = {
     ends: 'asking' | 'paid' | 'failed' | 'held' | 'unused' | 'over';
 };
 
+/** What became of the money of one basket; the word is `payments.basket.<value>`. `unused`: it came, bought nothing and goes back. */
+export type MyPaymentState =
+    | 'under_way'
+    | 'held'
+    | 'unused'
+    | 'not_paid'
+    | 'paid'
+    | 'free'
+    | 'partially_refunded'
+    | 'refunded';
+
 export type MyPaymentRow = {
     id: string;
-    status: CheckoutStatus;
+    state: MyPaymentState;
+    /** All the money that came for it, also what was paid twice; before any came, the sum that was asked for. */
     totalTaka: number;
-    /** All that was given back so far. */
+    /** All that is decided to go back, from `refunds`. */
     backTaka: number;
     at: string;
     url: string;
@@ -182,6 +207,8 @@ export type MyPaymentPage = {
     /** Null: nothing was paid, or a request is open. */
     askRefundUrl: string | null;
     isRefundAsked: boolean;
+    /** The sentence of the office to the last request, when it was no refund. */
+    refundAnswer: string | null;
     listUrl: string;
 };
 
