@@ -69,8 +69,14 @@ it('draws text in a frame, so that an empty one below means something', function
 });
 
 it('opens no file of its own machine', function (): void {
-    $answer = ($this->raw)('<iframe src="file:///etc/passwd"></iframe>');
+    // The page may read what came with it, so a file that opens is seen here.
+    $own = Http::timeout(20)->attach('files', '<!doctype html><html><body><iframe src="beside.html"></iframe></body></html>', 'index.html')
+        ->attach('files', '<!doctype html><html><body>hello</body></html>', 'beside.html')
+        ->post(config()->string('core.pdf.url').'/forms/chromium/convert/html');
+    expect($own->status())->toBe(200)->and(($this->hasText)($own))->toBeTrue();
 
+    // Two locks: our switch, and a rule of Gotenberg itself. Without the switch alone this stays green (tried 28 Dec 2026).
+    $answer = ($this->raw)('<iframe src="file:///etc/passwd"></iframe>');
     expect($answer->status())->toBe(200)->and(($this->hasText)($answer))->toBeFalse();
 });
 
