@@ -45,7 +45,7 @@ final class AnswerRequest
                 throw new PaymentProblem('nothing_waits');
             }
             $this->audit->audit('refund_request.answered', $request, ['status' => 'open'], ['status' => 'answered', 'checkout_id' => $request->checkout_id]);
-            DB::afterCommit(fn () => $this->notices->payer($request->checkout_id, MoneyNotices::REQUEST_ANSWERED));
+            DB::afterCommit(fn () => $this->notices->payer($request->checkout_id, MoneyNotices::REQUEST_ANSWERED, $request->id));
         }, 3);
     }
 }

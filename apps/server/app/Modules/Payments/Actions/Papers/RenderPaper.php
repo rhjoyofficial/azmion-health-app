@@ -49,7 +49,7 @@ final class RenderPaper
             return false;
         }
         if ($paper->kind === PaperKind::Receipt->value) {
-            $this->notices->payer($paper->checkout_id, MoneyNotices::RECEIPT_READY);
+            $this->notices->payer($paper->checkout_id, MoneyNotices::RECEIPT_READY, $paper->id);
         }
 
         return true;

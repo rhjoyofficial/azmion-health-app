@@ -40,8 +40,10 @@ final class NoticeAddresses
         ],
         'doctor_application' => ['admin' => '/admin/doctor-applications/{id}'],
         'doctor' => ['admin' => '/admin/doctors/{id}'],
-        // WP-13a brings the pages of the money.
-        'checkout' => [],
+        // To the payer, and to finance. The page of what is still to pay comes with WP-13b.
+        'checkout' => ['app' => '/app/payments/{id}'],
+        'payment' => ['admin' => '/admin/money/payments/{id}'],
+        'refund_request' => ['admin' => '/admin/money/refunds?request={id}'],
         'patient_due' => [],
     ];
 

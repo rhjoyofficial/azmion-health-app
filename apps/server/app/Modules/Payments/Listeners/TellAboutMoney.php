@@ -20,13 +20,13 @@ final class TellAboutMoney
 
     public function paid(CheckoutPaid $event): void
     {
-        $this->notices->payer($event->checkoutId, MoneyNotices::PAID);
+        $this->notices->payer($event->checkoutId, MoneyNotices::PAID, $event->checkoutId);
     }
 
     public function held(MoneyNeedsYou $event): void
     {
         $payment = Payment::query()->findOrFail($event->paymentId);
-        $this->notices->payer($payment->checkout_id, MoneyNotices::CHECKING);
+        $this->notices->payer($payment->checkout_id, MoneyNotices::CHECKING, $payment->id);
         $this->notices->finance('payments.held_payments.decide', MoneyNotices::FOR_FINANCE_HELD, new NotificationLink('payment', $payment->id));
     }
 
@@ -35,7 +35,7 @@ final class TellAboutMoney
     {
         $refund = Refund::query()->findOrFail($event->refundId);
         if ($refund->to_send_taka > 0) {
-            $this->notices->payer($refund->checkout_id, MoneyNotices::REFUND_ON_ITS_WAY);
+            $this->notices->payer($refund->checkout_id, MoneyNotices::REFUND_ON_ITS_WAY, $refund->id);
         }
     }
 
@@ -43,6 +43,6 @@ final class TellAboutMoney
     public function done(RefundDone $event): void
     {
         $refund = Refund::query()->findOrFail($event->refundId);
-        $this->notices->payer($refund->checkout_id, $refund->cash_taka > 0 ? MoneyNotices::REFUND_ARRIVED : MoneyNotices::REFUND_IN_WALLET);
+        $this->notices->payer($refund->checkout_id, $refund->cash_taka > 0 ? MoneyNotices::REFUND_ARRIVED : MoneyNotices::REFUND_IN_WALLET, $refund->id);
     }
 }

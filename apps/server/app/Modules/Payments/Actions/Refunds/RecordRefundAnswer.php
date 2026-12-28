@@ -88,11 +88,11 @@ final class RecordRefundAnswer
             if ($tries < $this->settings->int('refunds.retry_count')) {
                 $next->forceFill(['next_check_at' => $this->clock->now()->addDay()])->save();
             } else {
-                $this->tellFinance($refund);
+                $this->tellFinance($refund, $refund->id);
             }
             if ($refund->retry_of_id === null) {
-                $basketId = $refund->checkout_id;
-                DB::afterCommit(fn () => $this->notices->payer($basketId, MoneyNotices::REFUND_DELAYED));
+                [$basketId, $first] = [$refund->checkout_id, $refund->id];
+                DB::afterCommit(fn () => $this->notices->payer($basketId, MoneyNotices::REFUND_DELAYED, $first));
             }
         });
     }
@@ -112,9 +112,9 @@ final class RecordRefundAnswer
             }
             $open = MoneyDifference::query()->where('refund_id', $refund->id)->where('kind', DifferenceKind::RefundUnknown->value)->where('status', 'open');
             if ($open->update(['last_seen_at' => $now]) === 0) {
-                MoneyDifference::query()->create(['kind' => DifferenceKind::RefundUnknown->value, 'refund_id' => $refund->id, 'payment_id' => $refund->payment_id,
+                $found = MoneyDifference::query()->create(['kind' => DifferenceKind::RefundUnknown->value, 'refund_id' => $refund->id, 'payment_id' => $refund->payment_id,
                     'expected_paisa' => $refund->to_send_taka * 100, 'found_paisa' => null, 'found_at' => $now, 'last_seen_at' => $now]);
-                $this->tellFinance($refund);
+                $this->tellFinance($refund, $found->id);
             }
         });
     }
@@ -143,9 +143,10 @@ final class RecordRefundAnswer
         MoneyApproval::query()->where('kind', TellPanel::KIND)->where('subject_id', $refund->id)->where('status', 'pending')->update(['status' => 'expired']);
     }
 
-    private function tellFinance(Refund $refund): void
+    /** @param string $event the refund that failed, or the difference that was opened: a refund can come back to finance after somebody closed it */
+    private function tellFinance(Refund $refund, string $event): void
     {
         $link = new NotificationLink('payment', (string) $refund->payment_id);
-        DB::afterCommit(fn () => $this->notices->finance(MoneyRights::HAND_REFUND, MoneyNotices::FOR_FINANCE_REFUND_STUCK, $link));
+        DB::afterCommit(fn () => $this->notices->finance(MoneyRights::HAND_REFUND, MoneyNotices::FOR_FINANCE_REFUND_STUCK, $link, $event));
     }
 }

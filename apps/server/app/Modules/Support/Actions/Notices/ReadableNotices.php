@@ -10,6 +10,7 @@ use App\Modules\Accounts\Support\SeenPeople;
 use App\Modules\Booking\Support\NoticedBookings;
 use App\Modules\Support\Messages\LoginThatPaid;
 use App\Modules\Vault\Support\NoticedShares;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 /**
@@ -17,7 +18,7 @@ use Illuminate\Support\Str;
  * and link. Asked at every reading, by what the notice is ABOUT, with the rights of today:
  *
  * - `booking.*`: NoticedBookings;
- * - `payment.*`: the login that paid (LoginThatPaid);
+ * - `payment.*` and `money.*`: the login that paid (LoginThatPaid); `money.finance_*`: staff who may open its page today;
  * - the two notices about shared papers: NoticedShares;
  * - `accounts.*` about a person: whoever may still see that person, and for the news of the family itself also who lives in it (SeenPeople);
  * - `security.*`, `staff.*`, and `accounts.*`, `doctor.*` and `system.*` that name no person: the login itself.
@@ -30,6 +31,11 @@ final class ReadableNotices
     private const string SHARE_RECEIVED = 'vault.share.received';
 
     private const string SHARE_STARTED = 'vault.share.started';
+
+    private const string FOR_FINANCE = 'money.finance_';
+
+    /** The right behind the page that a notice for finance leads to. */
+    private const array FINANCE_RIGHTS = ['payment' => 'payments.ledger.read', 'refund_request' => 'payments.refunds.issue'];
 
     public function __construct(
         private readonly SeenPeople $people,
@@ -48,8 +54,11 @@ final class ReadableNotices
         $booked = [];
         $family = [];
         $shared = [];
+        $asked = [];
         foreach ($notices as $notice) {
-            if (self::area($notice) === 'booking') {
+            if (str_starts_with($notice->template_key, self::FOR_FINANCE)) {
+                $asked[$notice->data['type'] ?? ''] = true;
+            } elseif (self::area($notice) === 'booking') {
                 $booked[$notice->data['id'] ?? ''] = $notice->person_id;
             } elseif ($notice->person_id !== null && $notice->template_key === self::SHARE_RECEIVED) {
                 $shared[$notice->person_id] = $notice->person_id;
@@ -61,12 +70,15 @@ final class ReadableNotices
         $family = $this->people->inFamily($reader, array_values($family));
         $paid = $this->payer->paidBy($reader->id, self::paidThings($notices));
         $shared = $this->shares->received($reader, array_values($shared));
+        $finance = array_filter(array_intersect_key(self::FINANCE_RIGHTS, $asked), fn (string $right): bool => $reader->account_kind === 'staff' && Gate::forUser($reader)->allows($right));
 
         $readable = [];
         foreach ($notices as $notice) {
             $opens = match (self::area($notice)) {
                 'booking' => $booked[$notice->data['id'] ?? ''] ?? null,
-                'payment' => in_array($notice->data['id'] ?? null, $paid[$notice->data['type'] ?? ''] ?? [], true) ? true : null,
+                'payment', 'money' => (str_starts_with($notice->template_key, self::FOR_FINANCE)
+                    ? isset($finance[$notice->data['type'] ?? ''])
+                    : in_array($notice->data['id'] ?? null, $paid[$notice->data['type'] ?? ''] ?? [], true)) ? true : null,
                 'accounts' => $notice->person_id === null || $this->people->has($reader, $notice->person_id)
                     || (in_array($notice->person_id, $family, true) && in_array($notice->template_key, SeenPeople::FAMILY_NEWS, true)) ? true : null,
                 'vault' => $notice->person_id !== null && match ($notice->template_key) {
@@ -109,7 +121,7 @@ final class ReadableNotices
     {
         $things = [];
         foreach ($notices as $notice) {
-            if (self::area($notice) === 'payment' && isset($notice->data['type'], $notice->data['id'])) {
+            if (in_array(self::area($notice), ['payment', 'money'], true) && isset($notice->data['type'], $notice->data['id'])) {
                 $things[$notice->data['type']][] = $notice->data['id'];
             }
         }

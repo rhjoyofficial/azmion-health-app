@@ -30,7 +30,10 @@ final class NoticeRules
         'reminder_minutes' => ['booking.reminder_day', 'booking.reminder_hour', 'booking.reminder_soon'],
         'doctor_booking' => ['booking.doctor_new', 'booking.doctor_moved', 'booking.doctor_cancelled'],
         'complaint_answer' => ['complaint.answered'],
-        'payment' => [self::PAYMENT_WORDS],
+        'payment' => [
+            self::PAYMENT_WORDS, 'money.paid', 'money.checking', 'money.refund_on_its_way', 'money.refund_arrived', 'money.refund_in_wallet', 'money.refund_delayed',
+            'money.request_answered',
+        ],
         'support' => [self::SUPPORT_WORDS],
     ];
 
@@ -67,6 +70,11 @@ final class NoticeRules
             'booking.reminder_soon' => new NoticeRule('reminder_minutes', circle: Circle::Side, mark: 10),
             'booking.doctor_new', 'booking.doctor_moved', 'booking.doctor_cancelled' => new NoticeRule('doctor_booking'),
             'complaint.answered' => new NoticeRule('complaint_answer', night: NoticeNight::Held, words: self::SUPPORT_WORDS),
+            // Paid, decided, given back, needs you.
+            'money.paid', 'money.checking', 'money.refund_on_its_way', 'money.refund_arrived', 'money.refund_in_wallet', 'money.refund_delayed',
+            'money.request_answered' => new NoticeRule('payment', circle: Circle::Payer, night: NoticeNight::Held, words: self::PAYMENT_WORDS),
+            // In the app alone, on purpose: "paid" has told of this payment already, and the others are work for the desk of finance.
+            'money.receipt_ready', 'money.finance_held', 'money.finance_difference', 'money.finance_request', 'money.finance_refund_stuck' => null,
             // Neutral words that several notices share; the packages for money and for support name them in their own rows.
             self::PAYMENT_WORDS => new NoticeRule('payment', circle: Circle::Payer, night: NoticeNight::Held),
             self::SUPPORT_WORDS => new NoticeRule('support', night: NoticeNight::Held),

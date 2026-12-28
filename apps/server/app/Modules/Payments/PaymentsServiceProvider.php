@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Payments;
 
 use App\Core\DataRights\PersonDataRegistry;
+use App\Core\Notify\AskAgain;
+use App\Core\Notify\Contracts\StillTrue;
 use App\Core\Settings\Contracts\SecondPerson;
 use App\Modules\Booking\Contracts\MoneyBack;
 use App\Modules\Booking\Contracts\OwnMoney;
@@ -27,6 +29,7 @@ use App\Modules\Payments\Listeners\WatchRepeatedRefunds;
 use App\Modules\Payments\Models\DoctorFeeOffer;
 use App\Modules\Payments\Policies\DoctorFeeOfferPolicy;
 use App\Modules\Payments\Support\AskForPayerDoor;
+use App\Modules\Payments\Support\BasketStillSays;
 use App\Modules\Payments\Support\BookingMoneyBack;
 use App\Modules\Payments\Support\DatabaseFeeLookup;
 use App\Modules\Payments\Support\GatewayDoor;
@@ -55,6 +58,8 @@ final class PaymentsServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->tag(MoneySection::class, PersonDataRegistry::SECTIONS);
+        // plan-WP-15 decision 13. Who may hear it: only the login that paid (Support\Messages\LoginThatPaid).
+        $this->app->afterResolving(AskAgain::class, fn (AskAgain $ask) => $ask->about('checkout', fn (): StillTrue => new BasketStillSays));
     }
 
     public function boot(): void

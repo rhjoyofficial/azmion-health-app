@@ -25,7 +25,7 @@ final class SilentBank
         $isTold = in_array($basket->status, CheckoutStatus::BOUGHT, true) || Notification::query()->where('user_id', $basket->payer_user_id)
             ->where('created_at', '>=', $basket->created_at)->where('template_key', MoneyNotices::CHECKING)->where('data->id', $basket->id)->exists();
         if (! $isTold) {
-            $this->notices->payer($basket->id, MoneyNotices::CHECKING);
+            $this->notices->payer($basket->id, MoneyNotices::CHECKING, $payment->id);
         }
     }
 }
