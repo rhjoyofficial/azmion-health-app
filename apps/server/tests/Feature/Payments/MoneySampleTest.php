@@ -85,6 +85,7 @@ it('goes away after the pages were used, every balance is what it was, and it co
     $held = Payment::query()->where('hold_reason', 'risk')->sole();
     app()->forgetScopedInstances();
     app(DecideHeldPayment::class)->release(($this->login)('FIN'), $held->id, 'The bank said it is their own card.');
+    Pay::commitChecks();
     expect($held->refresh()->status)->toBe('paid')->and(($this->balances)())->not->toBe($before[0]);
 
     ($this->run)(SampleAction::Reset);
@@ -121,7 +122,8 @@ it('reverses every entry once and deletes none', function (): void {
 it('stops with the numbers of the bookings when the money went to the real bank, and takes nothing away', function (): void {
     ($this->run)(SampleAction::Seed);
     $payment = Payment::query()->where('status', 'paid')->whereNull('unused_reason')->orderBy('id')->firstOrFail();
-    DB::table('payments')->where('id', $payment->id)->update(['gateway' => 'sslcommerz']);
+    // One try at the real bank is enough, also one that failed.
+    Payment::factory()->create(['checkout_id' => $payment->checkout_id, 'status' => 'failed', 'gateway' => 'sslcommerz']);
     $number = (string) DB::table('bookings')->where('checkout_id', $payment->checkout_id)->value('number');
     $before = [($this->rows)(), ($this->balances)(), DB::table('bookings')->count()];
     $why = null;
