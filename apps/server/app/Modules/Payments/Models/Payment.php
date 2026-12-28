@@ -45,6 +45,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $unused_entry_id
  * @property CarbonImmutable|null $next_check_at
  * @property int $checks
+ * @property CarbonImmutable|null $compared_at
  */
 #[UseFactory(PaymentFactory::class)]
 final class Payment extends Model
@@ -67,6 +68,7 @@ final class Payment extends Model
             'page_address_enc' => 'encrypted',
             'checks' => 'integer',
             'next_check_at' => 'immutable_datetime',
+            'compared_at' => 'immutable_datetime',
             'paid_at' => 'immutable_datetime',
             'validated_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',

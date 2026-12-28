@@ -16,6 +16,8 @@ use Illuminate\Support\Facades\DB;
  * - `unused_reason` stands exactly on paid money that buys nothing (`late_after_hold`); `unused_entry_id` is its entry.
  * - One open attempt per basket; one money of the bank in one row per payment company.
  * - `page_address_enc`: the page of the bank for a second tap. It is gone when the attempt ends.
+ * - `compared_at`: when the bank last gave the night a readable answer about this paid payment. Everything a guard keeps still on a
+ *   paid row stays still; this column moves.
  */
 return new class extends Migration
 {
@@ -41,7 +43,8 @@ return new class extends Migration
                 ADD COLUMN unused_reason text NULL,
                 ADD COLUMN unused_entry_id uuid NULL,
                 ADD COLUMN next_check_at timestamptz(6) NULL,
-                ADD COLUMN checks smallint NOT NULL DEFAULT 0;
+                ADD COLUMN checks smallint NOT NULL DEFAULT 0,
+                ADD COLUMN compared_at timestamptz(6) NULL;
             UPDATE payments SET unused_reason = 'too_late' WHERE late_after_hold AND status IN ('paid','partially_refunded','refunded');
             SET CONSTRAINTS ALL IMMEDIATE;
 
@@ -75,6 +78,9 @@ return new class extends Migration
             CREATE INDEX payments_on_hold_index ON payments (created_at) WHERE status = 'on_hold';
             -- Q: paid payments of some days: to compare with the bank, and to find those without a receipt.
             CREATE INDEX payments_paid_at_index ON payments (paid_at) WHERE status IN ('paid','partially_refunded','refunded');
+            -- Q: paid and not compared with the bank yet. The night keeps its place as one id, and the ids stand in the order of time.
+            CREATE INDEX payments_not_compared_index ON payments (id) WHERE compared_at IS NULL AND session_key IS NOT NULL
+                AND status IN ('paid','partially_refunded','refunded');
 
             CREATE OR REPLACE FUNCTION payments_hold_guard() RETURNS trigger
             LANGUAGE plpgsql AS $$
@@ -125,13 +131,14 @@ return new class extends Migration
 
             DROP TRIGGER payments_hold_guard ON payments;
             DROP FUNCTION payments_hold_guard();
-            DROP INDEX payments_one_open_attempt_unique, payments_next_check_at_index, payments_on_hold_index, payments_paid_at_index;
+            DROP INDEX payments_one_open_attempt_unique, payments_next_check_at_index, payments_on_hold_index, payments_paid_at_index,
+                payments_not_compared_index;
             ALTER TABLE payments DROP CONSTRAINT payments_gateway_bank_tran_id_unique, DROP CONSTRAINT payments_on_hold_check,
                 DROP CONSTRAINT payments_confirmed_check, DROP CONSTRAINT payments_closed_check, DROP CONSTRAINT payments_unused_pair_check,
                 DROP CONSTRAINT payments_unused_entry_check, DROP CONSTRAINT payments_page_address_check,
                 DROP CONSTRAINT payments_status_check, DROP CONSTRAINT payments_gateway_check;
             ALTER TABLE payments DROP COLUMN hold_reason, DROP COLUMN confirmed_paisa, DROP COLUMN session_key, DROP COLUMN page_address_enc,
-                DROP COLUMN unused_reason, DROP COLUMN unused_entry_id, DROP COLUMN next_check_at, DROP COLUMN checks,
+                DROP COLUMN unused_reason, DROP COLUMN unused_entry_id, DROP COLUMN next_check_at, DROP COLUMN checks, DROP COLUMN compared_at,
                 ADD CONSTRAINT payments_gateway_check CHECK (gateway IN ('sslcommerz')),
                 ADD CONSTRAINT payments_status_check CHECK (status IN
                     ('initiated','pending','paid','failed','cancelled','expired','refunded','partially_refunded'));
