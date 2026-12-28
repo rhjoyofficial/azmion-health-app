@@ -43,10 +43,11 @@ final class AskRefund
     }
 
     /**
-     * A colleague writes down what the payer said on the phone. Never for the own side.
+     * A colleague writes down what the payer said on the phone. Never for the own side. While a request with other words is open their
+     * words would be kept nowhere, so it says no.
      *
      * @throws NotFoundHttpException no such payment
-     * @throws PaymentProblem own_money, nothing_to_give_back (409)
+     * @throws PaymentProblem own_money, nothing_to_give_back, asked_already (409)
      * @throws AuthorizationException
      */
     public function forPayer(User $colleague, string $checkoutId, string $reason): RefundRequest
@@ -59,7 +60,12 @@ final class AskRefund
         $basket = Checkout::query()->findOr($checkoutId, static fn () => throw new NotFoundHttpException);
         $this->people->assertNotOwn($colleague, $basket->payer_user_id, $basket->person_id);
 
-        return $this->write($colleague, $checkoutId, $reason);
+        $row = $this->write($colleague, $checkoutId, $reason);
+        if ($row->asked_by !== $colleague->id || $row->reason !== $reason) {
+            throw new PaymentProblem('asked_already');
+        }
+
+        return $row;
     }
 
     /** Whoever calls has asked whether $asker may. Row 9 of the lock order: two windows wait here for each other, so the second finds the row of the first. */

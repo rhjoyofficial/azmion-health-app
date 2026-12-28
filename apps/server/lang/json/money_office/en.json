@@ -214,5 +214,6 @@
     "money_office.ask.body": "Finance reads it and answers the patient. No money moves yet.",
     "money_office.ask.label": "Why the patient wants money back",
     "money_office.ask.hint": "No illness, no medicine: write only what is about the money.",
-    "money_office.ask.send": "Send to finance"
+    "money_office.ask.send": "Send to finance",
+    "money_office.ask.sent": "Written down and sent. Finance will answer the patient."
 }

@@ -23,5 +23,6 @@
     "payment_errors.only_we_alone": "The consult is not over yet. Until then only we can bear a refund.",
     "payment_errors.too_much": "At most {left_taka} taka can go back.",
     "payment_errors.not_released": "The bank has another amount than we asked for. This payment can only be sent back.",
-    "payment_errors.refund_not_parked": "This refund goes on by itself, or somebody has decided already. Load the page again."
+    "payment_errors.refund_not_parked": "This refund goes on by itself, or somebody has decided already. Load the page again.",
+    "payment_errors.asked_already": "A request for this payment is open already, and finance will answer the patient. What you wrote was not saved."
 }

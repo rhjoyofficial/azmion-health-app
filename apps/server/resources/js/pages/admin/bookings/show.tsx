@@ -17,7 +17,7 @@ import type {
     OfficeCancel,
     RefundLine,
 } from '@/types/booking-pages';
-import { AskRefund } from './ask-refund';
+import { ASK_FIELD, AskRefund } from './ask-refund';
 import {
     BookingMarks,
     CallNote,
@@ -50,7 +50,10 @@ export default function OfficeBooking({
     const { run, dialog } = useAdminRun();
     const [cancelling, setCancelling] = useState(false);
     const [busy, setBusy] = useState(false);
-    const problem = Object.values(usePage().props.errors ?? {}).find(Boolean);
+    // What was refused about money back is said where its button stood.
+    const problem = Object.entries(usePage().props.errors ?? {}).find(
+        ([field, words]) => field !== ASK_FIELD && Boolean(words),
+    )?.[1];
 
     return (
         <AdminPage
@@ -128,7 +131,7 @@ export default function OfficeBooking({
                 </Timeline>
             </AdminCard>
             {earlier.length === 0 ? null : <Earlier times={earlier} />}
-            {askRefundUrl === null ? null : <AskRefund url={askRefundUrl} />}
+            <AskRefund url={askRefundUrl} />
             {cancel === null ? null : (
                 <>
                     <Button
