@@ -22,6 +22,20 @@ final class NotificationTemplateSeeder extends Seeder
     /** The name as the first versions of some texts hold it. */
     private const array OUR_NAME = ['দরদী', 'Dorodi'];
 
+    /**
+     * New titles of texts whose first version names a child in the title. It is read alone by a parent who no longer sees the
+     * child (NoticeRules::valuesInTitle), so the name stands only in the text below. Five steps, told apart in a list.
+     *
+     * @var array<string, array{bn: string, en: string}>
+     */
+    private const array TITLES_WITHOUT_A_NAME = [
+        'accounts.own_account_offer' => ['bn' => 'পরিবারের একজন এখন নিজের অ্যাকাউন্ট খুলতে পারবেন', 'en' => 'Someone in your family can have an own account'],
+        'accounts.own_account_move_started' => ['bn' => 'রেকর্ড নিজের অ্যাকাউন্টে সরানো শুরু হয়েছে', 'en' => 'The move of a record to an own account has started'],
+        'accounts.own_account_move_refused' => ['bn' => 'রেকর্ড নিজের অ্যাকাউন্টে সরানো যায়নি', 'en' => 'A record was not moved to the own account'],
+        'accounts.own_account_move_stopped' => ['bn' => 'রেকর্ড নিজের অ্যাকাউন্টে সরানো থামানো হয়েছে', 'en' => 'The move of a record to an own account was stopped'],
+        'accounts.own_account_move_done' => ['bn' => 'রেকর্ড এখন নিজের অ্যাকাউন্টে আছে', 'en' => 'A record is in the own account now'],
+    ];
+
     /** @var array<string, array{0: string, 1: string, 2: string, 3: string}> key => [bn title, bn body, en title, en body] */
     public const array SECURITY = [
         'security.new_sign_in' => ['নতুন ডিভাইসে সাইন ইন', '{{device}} থেকে আপনার অ্যাকাউন্টে সাইন ইন হয়েছে। আপনি না হলে ডিভাইসটি সাইন আউট করুন।', 'New sign-in', 'Your account was signed in on {{device}}. If this was not you, sign that device out.'],
@@ -519,18 +533,19 @@ final class NotificationTemplateSeeder extends Seeder
             'created_at' => DB::raw('now()'),
             'updated_at' => DB::raw('now()'),
         ], $security));
-        $this->putTheNameIntoOldTexts();
+        $this->replaceOldTexts();
     }
 
     /**
-     * plan-WP-15 decision 5: no text holds our name as letters, so a new name is in every message at once. Where our own first
-     * version still stands with the name in it, the same words with `{{brand}}` become the next free version: somebody may
+     * plan-WP-15 decision 5: no text holds our name as letters, so a new name is in every message at once; and decision 16: no title
+     * names a person. Where our own first version still stands with one of them, the new words become the next free version: somebody may
      * have a draft with a newer number already, and it stays as it is. A text that somebody has changed since is left alone.
      */
-    private function putTheNameIntoOldTexts(): void
+    private function replaceOldTexts(): void
     {
         $old = DB::table('notification_templates')->where('version', 1)->where('status', 'published')->where('edited_by', NotificationTemplate::SEEDED_BY)
-            ->where(fn ($q) => $q->where('body', '~', implode('|', self::OUR_NAME))->orWhere('title', '~', implode('|', self::OUR_NAME)))->get();
+            ->where(fn ($q) => $q->where('body', '~', implode('|', self::OUR_NAME))->orWhere('title', '~', implode('|', self::OUR_NAME))
+                ->orWhere(fn ($title) => $title->where('channel', 'in_app')->whereIn('key', array_keys(self::TITLES_WITHOUT_A_NAME))))->get();
         foreach ($old as $row) {
             DB::transaction(function () use ($row): void {
                 // Somebody else may have published a newer text since the list was read: then there is nothing left to do.
@@ -541,7 +556,7 @@ final class NotificationTemplateSeeder extends Seeder
                 // A plain insert: when it is refused, the change above is undone with it and the old text stays published.
                 DB::table('notification_templates')->insert([
                     ...$text, 'version' => (int) DB::table('notification_templates')->where($text)->max('version') + 1, 'status' => 'published',
-                    'title' => $row->title === null ? null : str_replace(self::OUR_NAME, '{{brand}}', $row->title),
+                    'title' => self::TITLES_WITHOUT_A_NAME[$row->key][$row->locale] ?? ($row->title === null ? null : str_replace(self::OUR_NAME, '{{brand}}', $row->title)),
                     'body' => str_replace(self::OUR_NAME, '{{brand}}', $row->body),
                     'edited_by' => NotificationTemplate::SEEDED_BY, 'created_at' => DB::raw('now()'), 'updated_at' => DB::raw('now()'),
                 ]);
