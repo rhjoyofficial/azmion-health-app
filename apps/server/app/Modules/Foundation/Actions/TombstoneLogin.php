@@ -81,7 +81,7 @@ final class TombstoneLogin
 
             $ended = $this->messages->erased($run->personId, $user->id, is_string($phoneHash) ? $phoneHash : null);
             $deleted['message_logs'] = $ended['deleted'];
-            foreach ($ended['emptied'] as $id) {
+            foreach ([...$ended['emptied'], ...$ended['held']] as $id) {
                 $this->log($run, 'message_logs', $id, 'anonymised');
             }
 

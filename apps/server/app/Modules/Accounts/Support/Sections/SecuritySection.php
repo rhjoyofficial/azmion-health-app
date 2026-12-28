@@ -122,10 +122,13 @@ final class SecuritySection implements PersonDataSection
     {
         $done = $this->messages->erased($personId, $user?->id, is_string($user?->phone_hash) ? $user->phone_hash : null);
         ErasureLog::write($ctx, 'message_logs', $done['deleted'], 'deleted');
-        ErasureLog::write($ctx, 'message_logs', $done['emptied'], 'anonymised');
+        ErasureLog::write($ctx, 'message_logs', [...$done['emptied'], ...$done['held']], 'anonymised');
         $report->deleted('message_logs', count($done['deleted']));
         $report->anonymised('message_logs', count($done['emptied']), ['user_id', 'person_id', 'about_type', 'about_id', 'once_key', 'notification_id', 'body_enc', 'to_enc']);
         $report->kept('message_logs', $done['kept'], 'the keyed hash and the masked form of the number, retention.message_logs.days, plan-WP-08 decision 33 (R20)');
+        if ($done['held'] !== []) {
+            $report->kept('message_logs', count($done['held']), 'about somebody else who is under a legal hold: this login went out of them, person and text stay until the hold ends, plan-WP-15 decision 9');
+        }
     }
 
     /**

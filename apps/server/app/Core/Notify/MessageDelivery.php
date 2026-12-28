@@ -47,6 +47,7 @@ final class MessageDelivery
         private readonly MailSender $mail,
         private readonly Pots $pots,
         private readonly AskAgain $askAgain,
+        private readonly EndMessagesOf $endMessages,
         private readonly NoticeKeys $keys,
         private readonly QuietHours $quiet,
         private readonly SmsBrake $brake,
@@ -74,10 +75,8 @@ final class MessageDelivery
             if ($row === null || ! ($again ? $this->mayGoAgain($row) : in_array($row->status, ['queued', 'waiting'], true)) || $row->due_at?->greaterThan($this->clock->now())) {
                 return null;
             }
-            if ($this->isLate($row)) {
-                // Ended, it would keep the login and the text until its days are over.
-                MessageLog::query()->exactly($row->id, $row->createdAtText())->delete();
-
+            // Written while its login or its person was erased: it has ended by the rule of the erasure.
+            if (! $this->endMessages->mayStillLeave($row)) {
                 return null;
             }
 
@@ -196,15 +195,6 @@ final class MessageDelivery
     private function mayGoAgain(MessageLog $row): bool
     {
         return $row->status === MessageState::Unknown->value && $row->due_at !== null && $row->again_after_unknown === 0 && $this->potOf($row)->mayGoAgainAfterUnknown();
-    }
-
-    /**
-     * Written while its login was erased, and committed after it: an erasure takes the login out of every row it finds. The last word,
-     * "Your account is deleted", is written without a login, so it is never late (LateRows has the same question for every night).
-     */
-    private function isLate(MessageLog $row): bool
-    {
-        return $row->user_id !== null && DB::table('users')->where('id', $row->user_id)->where('status', 'erased')->exists();
     }
 
     /** The questions about the message and its receiver; the service and the pot come after them. */
@@ -386,10 +376,10 @@ final class MessageDelivery
         $this->close($row);
     }
 
-    /** Another try, unless an erasure has emptied the row while the service was asked: then this was the last one. */
+    /** Another try, unless an erasure took the text or the receiver out of the row while the service was asked: then this was the last one. */
     private function wait(MessageLog $row, int $seconds): void
     {
-        if ($this->isEmptied($row)) {
+        if ($this->isEmptied($row) || ($row->user_id === null && $row->to_enc === null)) {
             $this->fail($row, 'erased');
 
             return;

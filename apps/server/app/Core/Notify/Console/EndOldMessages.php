@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Notify\Console;
 
 use App\Core\Database\Partitions;
+use App\Core\Notify\LateRows;
 use App\Core\People\Contracts\HeldPeople;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
@@ -20,7 +21,8 @@ use LogicException;
 /**
  * Every night the old rows of the messages end (plan-WP-15 decision 40), a thousand at a time, each batch its own commit: a run that is
  * stopped has done what it did, and the next one goes on. What still waits to be sent or told is never old, and neither is what a
- * legal hold keeps. A month that is wholly over and empty leaves as a table.
+ * legal hold keeps. A month that is wholly over and empty leaves as a table. First goes what still names an erased login or
+ * child (LateRows), however young it is.
  */
 #[Signature('messages:end-old')]
 #[Description('Delete the messages, notices and planned reminders whose days are over')]
@@ -34,9 +36,15 @@ final class EndOldMessages extends Command
 
     private const string MOMENT = 'Y-m-d H:i:s.uP';
 
-    public function handle(Clock $clock, SettingsService $settings, Partitions $partitions): int
+    public function handle(Clock $clock, SettingsService $settings, Partitions $partitions, LateRows $lateRows): int
     {
         $now = $clock->now();
+        // Before the question about the holds: this must also run when nobody can answer it. What is held LateRows leaves in its row.
+        $late = $lateRows->end();
+        Log::info('messages:end-old late', $late);
+        foreach ($late as $table => $rows) {
+            $this->line("late {$table}: {$rows}");
+        }
         // Numbers and keyed hashes: they lead to nobody.
         $ended = ['notice_keys' => $this->endKeys($now), 'sms_day_pots' => DB::table('sms_day_pots')->where('day', '<', DhakaTime::date($now->subDays(self::POT_DAYS)))->delete()];
 

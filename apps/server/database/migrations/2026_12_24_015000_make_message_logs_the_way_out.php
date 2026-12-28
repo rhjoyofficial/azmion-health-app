@@ -83,7 +83,8 @@ return new class extends Migration
                 ADD CONSTRAINT message_logs_about_pair_check CHECK ((about_type IS NULL) = (about_id IS NULL)),
                 ADD CONSTRAINT message_logs_address_check CHECK (to_hash IS NOT NULL OR status IN ('queued','waiting','skipped')),
                 ADD CONSTRAINT message_logs_address_pair_check CHECK ((to_hash IS NULL) = (to_masked IS NULL)),
-                ADD CONSTRAINT message_logs_receiver_check CHECK (user_id IS NOT NULL OR to_hash IS NOT NULL),
+                -- Without a receiver stays only what has ended and is about a person: its reader was erased, the person is under a legal hold.
+                ADD CONSTRAINT message_logs_receiver_check CHECK (user_id IS NOT NULL OR to_hash IS NOT NULL OR (status = 'skipped' AND person_id IS NOT NULL)),
                 ADD CONSTRAINT message_logs_waiting_check CHECK (status <> 'waiting' OR due_at IS NOT NULL),
                 ADD CONSTRAINT message_logs_claimed_check CHECK (status NOT IN ('sending','unknown') OR claimed_at IS NOT NULL),
                 ADD CONSTRAINT message_logs_sent_check CHECK (status NOT IN ('sent','delivered') OR sent_at IS NOT NULL),
