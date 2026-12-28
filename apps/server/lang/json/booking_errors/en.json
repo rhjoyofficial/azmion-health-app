@@ -12,7 +12,6 @@
     "booking_errors.slot_taken": "This time is no longer free. Choose another one.",
     "booking_errors.price_changed": "The price has changed. Look at the new price and book again.",
     "booking_errors.consult_consent_due": "Give your consent to the consult first, then pay.",
-    "booking_errors.practice_failed": "The practice payment failed. Nothing changed; you can try again.",
     "booking_errors.too_late_to_move": "It is too late to move this booking.",
     "booking_errors.no_moves_left": "This booking has been moved as often as it can be.",
     "booking_errors.too_late_to_cancel": "The consult has started, so it cannot be cancelled here.",

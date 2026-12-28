@@ -40,7 +40,7 @@ The rows of 1 to 3 are WRITTEN without a change, not only locked: at REPEATABLE 
 - `Support/RefundRule` with `Support/RuleSnapshot`: what a cancel gives back, from the rules the booking was sold with, never from today's settings.
 - `Doctors/Support/CannotCome`: "the doctor cannot come" is decided by its cause, never by the mark of the reconcile.
 - `Support/YesBeforePaying`: who may say yes to the consult has said it before a payment starts. Every checkout asks it; `ConfirmBooking` never does.
-- `Contracts/PaymentDoor`: is anything for sale at all. `Defaults/PracticePayments` is open only on a developer's computer with sample mode on.
+- `Contracts/PaymentDoor`: is anything for sale at all. Payments binds `GatewayDoor`; the practice bank behind it is open only on a developer's computer with sample mode on.
 - `Support/BookingNotices`: who is told what; sent after the commit, to those who stand on the person's side at that moment.
 - `Http/Support/BookingParts`: the parts of a page that more than one page shows.
 - `Accounts/Support/WhoToCall`: whose number the office calls about a person.

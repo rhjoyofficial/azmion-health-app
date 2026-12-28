@@ -169,11 +169,11 @@ final class BookingSample extends SamplePart
         }
     }
 
-    /** A paid booking of a time to come: the danger question, the time and the payment, as on the pages. */
+    /** A booked time to come: the danger question and the time, as on the pages. No money: the sample money is MoneySample (plan-WP-13). */
     private function booked(User $booker, string $personId, int $doctor, int $inDays): Booking
     {
         $booking = $this->held($booker, $personId, $doctor, $inDays);
-        app(ConfirmBooking::class)->handle($booking->id, PaidBy::practice(), $booker);
+        app(ConfirmBooking::class)->handle($booking->id, PaidBy::free(), $booker);
 
         return $booking->refresh();
     }
