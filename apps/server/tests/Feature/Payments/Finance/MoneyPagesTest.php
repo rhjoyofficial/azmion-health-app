@@ -10,6 +10,7 @@ use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
 use App\Modules\Payments\Actions\Refunds\TellPanel;
 use App\Modules\Payments\Gateway\PracticeButton;
 use App\Modules\Payments\Gateway\PracticeRefund;
+use App\Modules\Payments\Http\Support\WaitingRows;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\MoneyApproval;
 use App\Modules\Payments\Models\MoneyDifference;
@@ -95,6 +96,12 @@ describe('the first page', function (): void {
         MoneyDifference::factory()->create();
         Back::signIn($this->ann);
         expect(($this->home)())->toMatchArray(['owedTaka' => 1000, 'heldCount' => 1, 'waitingCount' => 0, 'stuckCount' => 1, 'requestCount' => 1, 'differenceCount' => 1]);
+    });
+
+    it('shows no request whose sum it cannot find as one of 0 taka: it fails', function (): void {
+        // RefundByHand gives every request a cause. This row has none, so its sum is not among the sums.
+        Refund::factory()->create(['cause_ref' => null, 'requested_by' => $this->ann->id]);
+        expect(fn () => app(WaitingRows::class)->list($this->ben))->toThrow(LogicException::class);
     });
 
     it('shows a refund that needs a second person for as long as nobody answers, to the one who asked without a button', function (): void {

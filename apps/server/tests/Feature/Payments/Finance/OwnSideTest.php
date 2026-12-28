@@ -123,8 +123,9 @@ it('says what the rule says for every kind of tie, and for one that has ended', 
 
 it('finds the records shared with the reader by the index, not by reading every share there is', function (): void {
     DB::insert(<<<'SQL'
-        INSERT INTO access_grants (person_id, grantee_type, grantee_id, source, scope, item_type, item_id, valid_from, granted_by)
-        SELECT ?, 'user', gen_random_uuid(), 'family_share', 'vault_item', 'vault_item', gen_random_uuid(), now(), ? FROM generate_series(1, 2000)
+        INSERT INTO access_grants (person_id, grantee_type, grantee_id, source, scope, item_type, item_id, valid_from, valid_until, granted_by)
+        SELECT ?, kind, gen_random_uuid(), CASE kind WHEN 'doctor' THEN 'doctor_share' ELSE 'family_share' END, 'vault_item', 'vault_item', gen_random_uuid(), now(), now() + interval '7 days', ?
+        FROM generate_series(1, 2000) CROSS JOIN (VALUES ('user'), ('doctor')) AS kinds (kind)
         SQL, [$this->person->id, $this->user->id]);
     DB::flushQueryLog();
     DB::enableQueryLog();
