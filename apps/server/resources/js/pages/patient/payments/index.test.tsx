@@ -29,7 +29,7 @@ describe('MyPayments', () => {
                 ])}
             />,
         );
-        const row = screen.getByRole('listitem');
+        const row = within(screen.getByRole('main')).getByRole('listitem');
 
         expect(row).toHaveTextContent('550৳');
         expect(row).toHaveTextContent('250৳ goes back to you.');

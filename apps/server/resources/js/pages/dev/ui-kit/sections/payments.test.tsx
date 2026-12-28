@@ -16,8 +16,9 @@ it('shows a refund in every state', async () => {
         'succeeded',
         'failed',
     ]) {
+        // "Being checked" stands for two of them.
         expect(
-            screen.getByText(w('en', `payments.refund.${state}`)),
+            screen.getAllByText(w('en', `payments.refund.${state}`))[0],
         ).toBeVisible();
     }
     await expectNoAxeViolations(container);

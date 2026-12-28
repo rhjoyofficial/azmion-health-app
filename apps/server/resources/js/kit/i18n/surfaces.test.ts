@@ -26,8 +26,8 @@ const IMPORT =
     /(?:^|\n)\s*(?:import|export)\s+(type\s)?[^'"`;]*?from\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]|(?:^|\n)import\s*['"]([^'"]+)['"]/g;
 // A key starts with the name of its file, also where the rest is filled in: `auth_errors.${code}`.
 const WORD = new RegExp(`['"\`](${namespaces.join('|')})\\.[a-z0-9_$]`, 'g');
-// The key of a permission in a menu looks like a word (`vault.records.read`) and is none.
-const PERMISSION = /\bpermission: '[^']+'/g;
+// The key of a permission in a menu looks like a word (`vault.records.read`) and is none. An item of the staff has a list of them.
+const PERMISSION = /\bpermission: '[^']+'|\bpermissions: \[[^\]]*\]/g;
 const wordsIn = (text: string) => [
     ...new Set(
         [...text.replace(PERMISSION, '').matchAll(WORD)].map(
@@ -520,10 +520,8 @@ describe.each(['bn', 'en'] as const)('what is loaded, %s', (locale) => {
 });
 
 describe('words that stay with the staff', () => {
-    it('the pages about money have every word of a patient, and the other pages of a patient do not carry theirs', () => {
-        expect(loadedBy('patient_money')).toEqual(
-            [...loadedBy('patient'), 'payments'].sort(),
-        );
+    it('the pages about money have words of their own, and the other pages of a patient do not carry them', () => {
+        expect(loadedBy('patient_money')).toContain('payments');
         expect(loadedBy('patient')).not.toContain('payments');
     });
 

@@ -15,8 +15,8 @@ const files = (readdirSync(root, { recursive: true }) as string[])
             /\.tsx?$/.test(name) &&
             !/\.(test|d)\.tsx?$/.test(name) &&
             !GENERATED.test(name) &&
-            // The address the server would give.
-            name !== 'kit/booking/test-fixtures.ts',
+            // The addresses the server would give.
+            !/^kit\/(booking|money)\/test-fixtures\.ts$/.test(name),
     )
     .map((name) => ({
         name,

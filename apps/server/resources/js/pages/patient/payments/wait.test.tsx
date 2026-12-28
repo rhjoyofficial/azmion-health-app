@@ -47,12 +47,16 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
+/** What the page says; the frame around it has an empty line of its own. */
+const answerLine = () =>
+    screen.getByRole('heading', { level: 2 }).closest('[role="status"]');
+
 describe('while the bank has not answered', () => {
     it('says that we ask, and asks not to pay again', async () => {
         renderKit(<Wait {...waitPage} />);
 
-        expect(screen.getByRole('status')).toHaveTextContent(word('asking'));
-        expect(screen.getByRole('status')).toHaveTextContent('not pay again');
+        expect(answerLine()).toHaveTextContent(word('asking'));
+        expect(answerLine()).toHaveTextContent('not pay again');
         expect(document.body).not.toHaveTextContent(word('paid'));
         expect(screen.queryByRole('link', { name: word('again') })).toBeNull();
         vi.useRealTimers();
@@ -69,10 +73,8 @@ describe('while the bank has not answered', () => {
         expect(answer.mock.calls.length).toBeGreaterThan(35);
         expect(document.body).not.toHaveTextContent(word('late'));
         await pass(5_000);
-        expect(screen.getByRole('status')).toHaveTextContent(word('late'));
-        expect(screen.getByRole('status')).toHaveTextContent(
-            'We will tell you',
-        );
+        expect(answerLine()).toHaveTextContent(word('late'));
+        expect(answerLine()).toHaveTextContent('We will tell you');
 
         const before = answer.mock.calls.length;
         await pass(60_000);
@@ -130,7 +132,7 @@ describe('while the bank has not answered', () => {
         renderKit(<Wait {...waitPage} />);
         await pass(3_100);
         expect(screen.getByText(word('no_answer'))).toBeVisible();
-        expect(screen.getByRole('status')).toHaveTextContent(word('asking'));
+        expect(answerLine()).toHaveTextContent(word('asking'));
 
         says('asking');
         await pass(3_100);
@@ -164,7 +166,7 @@ describe('when the server knows', () => {
         says('paid', 'paid');
         await pass(3_100);
 
-        expect(screen.getByRole('status')).toHaveTextContent(word('paid'));
+        expect(answerLine()).toHaveTextContent(word('paid'));
         expect(reload).toHaveBeenCalledTimes(1);
         const before = answer.mock.calls.length;
         await pass(60_000);
@@ -180,8 +182,8 @@ describe('when the server knows', () => {
     ] as const)('%s has words of its own', async (ends, says) => {
         renderKit(<Wait {...waitPage} state={{ status: 'closed', ends }} />);
 
-        expect(screen.getByRole('status')).toHaveTextContent(word(ends));
-        expect(screen.getByRole('status')).toHaveTextContent(says);
+        expect(answerLine()).toHaveTextContent(word(ends));
+        expect(answerLine()).toHaveTextContent(says);
         expect(document.body).not.toHaveTextContent(word('asking'));
         expect(
             screen.getByRole('link', { name: word('money') }),
@@ -204,7 +206,7 @@ describe('when the server knows', () => {
         says('paid', 'paid');
         await pass(16_000);
 
-        expect(screen.getByRole('status')).toHaveTextContent(word('paid'));
+        expect(answerLine()).toHaveTextContent(word('paid'));
         // The address of the old state goes at once, also before the page came anew.
         expect(screen.queryByRole('link', { name: word('again') })).toBeNull();
     });
