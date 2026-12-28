@@ -78,6 +78,33 @@ final class PrivacyFilter
     }
 
     /**
+     * hides() for many at once, in one statement beside the facts of PersonAccess: for each entry of the list its answer.
+     *
+     * @param  list<array{0: User, 1: string, 2: string}>  $asked  viewer, person id and item id
+     * @return list<bool>
+     */
+    public function hidesMany(array $asked, string $itemType): array
+    {
+        $type = HiddenItemType::tryFrom($itemType);
+        $this->access->readAhead(array_map(fn (array $one): array => [$one[0]->id, $one[1]], $asked));
+        $hidden = [];
+        if ($type !== null && $asked !== []) {
+            foreach (self::rules($type)->whereIn('person_id', array_unique(array_column($asked, 1)))->whereIn('item_id', array_unique(array_column($asked, 2)))
+                ->toBase()->get(['person_id', 'item_id', 'hidden_from_user_id']) as $rule) {
+                $hidden[$rule->person_id.'|'.$rule->item_id.'|'.($rule->hidden_from_user_id ?? 'everybody')] = true;
+            }
+        }
+
+        return array_map(function (array $one) use ($type, $hidden): bool {
+            [$viewer, $personId, $itemId] = $one;
+            $basis = $this->access->anyBasis($viewer, $personId);
+            $item = strtolower("{$personId}|{$itemId}");
+
+            return $type === null || $basis === null || (! self::seesAll($basis) && (isset($hidden["{$item}|everybody"]) || isset($hidden["{$item}|{$viewer->id}"])));
+        }, $asked);
+    }
+
+    /**
      * The items somebody cannot see, for the mark beside them: only the person and the family managers learn it.
      *
      * @return list<string>
