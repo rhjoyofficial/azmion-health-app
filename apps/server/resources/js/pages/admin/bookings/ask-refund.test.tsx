@@ -17,7 +17,9 @@ const SAID = 'The line broke, and nobody called back.';
 const dialog = () => within(screen.getByRole('alertdialog'));
 const open = (locale: 'bn' | 'en' = 'en') =>
     userEvent.click(
-        screen.getByRole('button', { name: w(locale, 'money_office.ask.open') }),
+        screen.getByRole('button', {
+            name: w(locale, 'money_office.ask.open'),
+        }),
     );
 
 beforeEach(() => {
@@ -67,7 +69,9 @@ it('keeps the words when the line is dead, and says so', async () => {
     await open();
     await userEvent.type(dialog().getByRole('textbox'), SAID);
     await userEvent.click(
-        dialog().getByRole('button', { name: w('en', 'money_office.ask.send') }),
+        dialog().getByRole('button', {
+            name: w('en', 'money_office.ask.send'),
+        }),
     );
     const options = post.mock.lastCall?.[2] as unknown as {
         onNetworkError?: () => unknown;

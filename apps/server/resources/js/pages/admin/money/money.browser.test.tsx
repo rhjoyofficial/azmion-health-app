@@ -7,6 +7,8 @@ import { combinations, renderKitPage } from '@/kit/test/browser-pages';
 import { expectNoAxeViolationsAll } from '@/kit/test/browser-setup';
 import { expectFits, shoot } from '@/kit/test/browser-shots';
 import { w } from '@/kit/test/lang-words';
+import { onePage } from '../bookings/samples';
+import OfficeBooking from '../bookings/show';
 import MoneyHome from './index';
 import FinancePayment from './payment';
 import FinancePayments from './payments';
@@ -28,6 +30,14 @@ const props = {
         permissions: ['payments.ledger.read', 'payments.refunds.issue'],
     },
 };
+
+/** The page of one booking, with the button of support. */
+const booking = (
+    <OfficeBooking
+        {...onePage}
+        askRefundUrl="/admin/money/checkouts/c-1/refund-request"
+    />
+);
 
 const pages: Record<string, { url: string; node: ReactElement }> = {
     home: { url: '/admin/money', node: <MoneyHome {...home} /> },
@@ -57,6 +67,7 @@ const pages: Record<string, { url: string; node: ReactElement }> = {
         url: '/admin/money/refunds?request=q-1',
         node: <FinanceRefunds {...refunds} request={request} />,
     },
+    booking: { url: '/admin/bookings/b-2', node: booking },
 };
 
 /** Buttons, links and boxes of the page itself that are smaller than a finger. */
@@ -109,25 +120,39 @@ describe.each(Object.entries(pages))('%s', (name, { url, node }) => {
     );
 });
 
-it.each(combinations)(
-    'the question before money goes back, on a phone, $theme, $locale',
-    async ({ theme, locale }) => {
+const questions = [
+    {
+        what: 'ask',
+        node: <FinancePayment {...onePayment} />,
+        url: '/admin/money/payments/p-1',
+        word: 'money_office.hand.go',
+    },
+    {
+        what: 'ask-for-patient',
+        node: booking,
+        url: '/admin/bookings/b-2',
+        word: 'money_office.ask.open',
+    },
+] as const;
+
+it.each(
+    combinations.flatMap((look) =>
+        questions.map((question) => ({ ...look, ...question })),
+    ),
+)(
+    'the question on a phone, $what, $theme, $locale',
+    async ({ theme, locale, what, node, url, word }) => {
         await page.viewport(360, 800);
-        await renderKitPage(<FinancePayment {...onePayment} />, {
-            theme,
-            locale,
-            url: '/admin/money/payments/p-1',
-            props,
-        });
+        await renderKitPage(node, { theme, locale, url, props });
         await userEvent.click(
             page.getByRole('button', {
-                name: w(locale, 'money_office.hand.go'),
+                name: w(locale, word),
             }),
         );
 
         await expect.element(page.getByRole('alertdialog')).toBeInTheDocument();
         expectFits(360);
         await expectNoAxeViolationsAll();
-        await shoot(`W13-money-ask-360-${locale}-${theme}.png`, 360, 'wp-09');
+        await shoot(`W13-money-${what}-360-${locale}-${theme}.png`, 360, 'wp-09');
     },
 );
