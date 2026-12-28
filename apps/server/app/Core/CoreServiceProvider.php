@@ -45,6 +45,7 @@ use App\Core\Logging\FailedJobsWithoutValues;
 use App\Core\Logging\HorizonJobsWithoutValues;
 use App\Core\Notify\AskAgain;
 use App\Core\Notify\Console\RunMessages;
+use App\Core\Notify\Console\RunReminders;
 use App\Core\Notify\Contracts\PushSender;
 use App\Core\Notify\Contracts\StillTrue;
 use App\Core\Notify\FollowUps;
@@ -243,7 +244,7 @@ final class CoreServiceProvider extends ServiceProvider
 
         // Audit + Partitions commands
         if ($this->app->runningInConsole()) {
-            $this->commands([VerifyAuditSeals::class, PartitionsCommand::class, RunMessages::class]);
+            $this->commands([VerifyAuditSeals::class, PartitionsCommand::class, RunMessages::class, RunReminders::class]);
         }
 
         // SampleMode commands (artisan only, never HTTP: RT-07)

@@ -8,6 +8,8 @@ The two notification tables of M09 live elsewhere: `notification_templates` and 
 
 How a message leaves stands in `app/Core/Notify` (see `app/Core/README.md`). This module has the pages about it: the notice centre of patients, doctors and staff (`NoticeController`), the texts (AD-37, `support.templates.edit` and, for publishing, `support.templates.publish` with a fresh step-up) and the message log (`support.message_log.read`). The routes stand; the controllers answer 404 until their groups fill them. A number is searched for by POST, so it stands in no address. `Messages\LoginThatPaid` answers for the circle `payer`: only the login that paid hears about a payment.
 
+`Reminders\BookingReminders` tells the side of a person of a consult that begins, at the marks of `reminders.before_consult_minutes`. Which bookings, how they stand under a lock, who is told and who gets the one SMS comes from `Booking\Support\BookingsToRemind`. Why nobody hears it twice: one key in `notice_keys` for the booking, its time and the mark, and one for each login, in the same commit as the notice. A worker that dies leaves neither, and the next minute hands the booking out again, up to 15 minutes late.
+
 ## What the database already refuses
 
 - `complaint_events` and `support_messages` are append-only (UPDATE, DELETE, TRUNCATE refused). A complaint or thread that has history cannot be deleted.

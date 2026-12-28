@@ -62,6 +62,8 @@ Schedule::job(new PromoteScheduledCms)->everyMinute()->withoutOverlapping();
 
 // Messages (plan-WP-15 decision 2): what waits, what was lost, what has no answer.
 Schedule::command('messages:run')->everyMinute()->withoutOverlapping(5);
+// The reminders (plan-WP-15 decisions 12 and 15): what is due this minute goes to the queue.
+Schedule::command('reminders:run')->everyMinute()->withoutOverlapping(5);
 
 // Accounts (plan-WP-08 decision 15): tidy up passed invitations and caregiver links, and repair the FAD and CG roles.
 Schedule::job(new ExpireInvitationsJob)->hourly()->withoutOverlapping();
