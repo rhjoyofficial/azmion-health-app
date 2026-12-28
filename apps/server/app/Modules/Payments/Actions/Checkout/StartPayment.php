@@ -109,7 +109,7 @@ final class StartPayment
         $attempt = $basket === null ? null : $this->openAttempt($basket);
 
         // What an old attempt still holds is free again for the new one, so the wallet counts with it.
-        $held = $attempt === null || $basket === null ? 0 : $basket->wallet_used_taka;
+        $held = $attempt === null ? 0 : $basket->wallet_used_taka;
         $quote = $this->quote($gateway, $facts, $basket, $dues, $payer, $useWallet, $held);
         if ($quote->toPayTaka() !== $shownTaka) {
             throw PaymentProblem::priceChanged($quote);

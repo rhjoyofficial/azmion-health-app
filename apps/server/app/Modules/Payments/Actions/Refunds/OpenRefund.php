@@ -60,7 +60,7 @@ final class OpenRefund
 
     /**
      * @param  ConsultMoney  $money  read under the locks of this transaction, without $asked
-     * @param  Collection<string, Refund>|null  $asked  the rows of ask() that a second person agrees to now
+     * @param  Collection<int, Refund>|null  $asked  the rows of ask() that a second person agrees to now
      * @return list<Refund> empty: nothing but a due was closed, or only the doctor's part moved
      */
     public function forConsult(ConsultRefund $order, ConsultMoney $money, ?Collection $asked = null): array
