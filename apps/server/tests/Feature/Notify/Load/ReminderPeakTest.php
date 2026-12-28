@@ -9,10 +9,8 @@ use App\Core\Notify\OutgoingSms;
 use App\Core\Notify\Pot;
 use App\Core\Notify\Sms\SmsAnswer;
 use App\Core\Notify\Sms\SmsMessage;
-use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\FakeSmsGateway;
 use Tests\Support\MessageFixtures;
@@ -63,14 +61,6 @@ function peakFirstAndLast(array $statements): array
 
 beforeEach(function (): void {
     $this->clock = MessageFixtures::boot();
-    // The test runs inside one transaction, and Laravel never releases the savepoint of an inner commit: thousands of open ones
-    // make every statement slower. In the program these are real commits.
-    Event::listen(TransactionCommitted::class, function (TransactionCommitted $event): void {
-        $level = $event->connection->transactionLevel();
-        if ($level >= 1) {
-            $event->connection->getPdo()->exec('RELEASE SAVEPOINT trans'.($level + 1));
-        }
-    });
     Queue::fake();
     MessageFixtures::parts(['normal' => 2 * peakMessages()]);
     $this->sms = FakeSmsGateway::bind();

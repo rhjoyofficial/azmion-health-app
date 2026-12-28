@@ -7,9 +7,7 @@ use App\Modules\Booking\Support\BookingsToRemind;
 use App\Modules\Support\Reminders\BookingReminders;
 use App\Modules\Support\Reminders\RemindOfBookings;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
@@ -52,13 +50,6 @@ it('finds and tells the reminders of one minute', function (int $count): void {
     DB::listen(function () use (&$told): void {
         $told++;
     });
-    // No trick for a better number: a worker never has these savepoints, because each batch is a real transaction there and ends. In
-    // the one transaction of a test each batch is a savepoint that Laravel never closes, and PostgreSQL walks through all open ones
-    // for every row it looks at: the next look took 3.7 s, really committed 1.1 s. So they are closed after each job.
-    $open = 0;
-    Event::listen(TransactionBeginning::class, function () use (&$open): void {
-        $open += DB::transactionLevel() === 2 ? 1 : 0;
-    });
     while ($line !== []) {
         Queue::fake([SendMessage::class]);
         for ($left = 3 * 60_000.0; $left > 0 && $line !== [];) {
@@ -68,9 +59,6 @@ it('finds and tells the reminders of one minute', function (int $count): void {
             dispatch_sync($job);
             $took = (hrtime(true) - $began) / 1e6;
             [$left, $toldMs, $longest, $jobs] = [$left - $took, $toldMs + $took, max($longest, $took), $jobs + 1];
-            for (; $open > 0; $open--) {
-                DB::unprepared('RELEASE SAVEPOINT trans2');
-            }
         }
         $minutes++;
         if ($line !== []) {
