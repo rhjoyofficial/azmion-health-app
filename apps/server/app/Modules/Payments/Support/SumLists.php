@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Payments\Support;
 
-use App\Core\Ledger\Book;
-use App\Core\Ledger\ChartOfAccounts;
+use App\Core\Ledger\BooksAgainstList;
 use App\Core\Time\Clock;
 use Illuminate\Support\Facades\DB;
 
@@ -13,7 +12,7 @@ use Illuminate\Support\Facades\DB;
  * The lists that explain four accounts (plan-WP-13 decision 42), each held against its account in one statement: so both sides are read
  * at one moment, and a payment that comes meanwhile is on both or on none. What comes back is only what does not agree.
  *
- * @phpstan-type Wrong array{account_id: string|null, owner_id: string|null, listed: int, books: int}
+ * @phpstan-import-type Wrong from BooksAgainstList
  */
 final class SumLists
 {
@@ -29,24 +28,24 @@ final class SumLists
 
     private const int PAPER_DAYS = 8;
 
-    public function __construct(private readonly Clock $clock) {}
+    public function __construct(private readonly Clock $clock, private readonly BooksAgainstList $books) {}
 
     /** @return list<Wrong> what the patients owe, by the login that owes it */
     public function dues(): array
     {
-        return $this->byOwner(self::DUES, "SELECT payer_user_id AS owner_id, sum(owed_taka) AS taka FROM patient_dues WHERE status = 'open' GROUP BY 1");
+        return $this->books->byOwner(self::DUES, "SELECT payer_user_id AS owner_id, sum(owed_taka) AS taka FROM patient_dues WHERE status = 'open' GROUP BY 1");
     }
 
     /** @return list<Wrong> wallet money of the baskets that are at the bank */
     public function walletHeld(): array
     {
-        return $this->byOwner(self::WALLET_HELD, "SELECT payer_user_id AS owner_id, sum(wallet_used_taka) AS taka FROM checkouts WHERE status = 'awaiting_payment' GROUP BY 1");
+        return $this->books->byOwner(self::WALLET_HELD, "SELECT payer_user_id AS owner_id, sum(wallet_used_taka) AS taka FROM checkouts WHERE status = 'awaiting_payment' GROUP BY 1");
     }
 
     /** @return list<Wrong> the shares of the doctors that are not released */
     public function shares(): array
     {
-        return $this->byOwner(self::SHARES, 'SELECT doctor_id AS owner_id, sum(share_taka - clawed_back_taka) AS taka FROM doctor_earnings WHERE released_at IS NULL GROUP BY 1');
+        return $this->books->byOwner(self::SHARES, 'SELECT doctor_id AS owner_id, sum(share_taka - clawed_back_taka) AS taka FROM doctor_earnings WHERE released_at IS NULL GROUP BY 1');
     }
 
     /**
@@ -56,17 +55,12 @@ final class SumLists
      */
     public function owedBack(): array
     {
-        return self::wrong(DB::select(<<<'SQL'
-            SELECT x.* FROM (
-                SELECT a.id AS account_id, NULL AS owner_id, coalesce(b.balance, 0) AS books,
-                    (SELECT coalesce(sum(r.to_send_taka), 0) FROM refunds r WHERE r.status IN ('requested','approved','initiated'))
-                    + (SELECT coalesce(sum(p.amount_taka), 0) FROM payments p WHERE p.status = 'on_hold' AND p.hold_reason = 'risk')
-                    + (SELECT coalesce(sum(p.amount_taka), 0) FROM payments p WHERE p.unused_entry_id IS NOT NULL AND p.status = 'paid'
-                        AND NOT EXISTS (SELECT 1 FROM refunds r WHERE r.payment_id = p.id)) AS listed
-                FROM ledger_accounts a LEFT JOIN ledger_balances b ON b.account_id = a.id
-                WHERE a.book = ? AND a.code = ? AND a.owner_type IS NULL
-            ) x WHERE x.books <> x.listed
-            SQL, [Book::MoneyBdt->value, self::OWED_BACK]));
+        return $this->books->shared(self::OWED_BACK, <<<'SQL'
+            (SELECT coalesce(sum(r.to_send_taka), 0) FROM refunds r WHERE r.status IN ('requested','approved','initiated'))
+            + (SELECT coalesce(sum(p.amount_taka), 0) FROM payments p WHERE p.status = 'on_hold' AND p.hold_reason = 'risk')
+            + (SELECT coalesce(sum(p.amount_taka), 0) FROM payments p WHERE p.unused_entry_id IS NOT NULL AND p.status = 'paid'
+                AND NOT EXISTS (SELECT 1 FROM refunds r WHERE r.payment_id = p.id))
+            SQL);
     }
 
     /** @return array<string, int> payment id => taka: unused money without a refund row for too long */
@@ -98,35 +92,5 @@ final class SumLists
         }
 
         return $papers;
-    }
-
-    /**
-     * An account of its own for each owner. An owner who is on the list and has no account comes back too.
-     *
-     * @return list<Wrong>
-     */
-    private function byOwner(string $code, string $list): array
-    {
-        return self::wrong(DB::select(<<<SQL
-            SELECT a.id AS account_id, coalesce(a.owner_id, l.owner_id) AS owner_id, coalesce(a.balance, 0) AS books, coalesce(l.taka, 0) AS listed
-            FROM (SELECT a.id, a.owner_id, b.balance FROM ledger_accounts a LEFT JOIN ledger_balances b ON b.account_id = a.id WHERE a.book = ? AND a.code = ? AND a.owner_type = ?) a
-            FULL JOIN ({$list}) l ON l.owner_id = a.owner_id
-            WHERE coalesce(a.balance, 0) <> coalesce(l.taka, 0)
-            SQL, [Book::MoneyBdt->value, $code, ChartOfAccounts::ownerType($code)]));
-    }
-
-    /**
-     * @param  array<array-key, mixed>  $rows
-     * @return list<Wrong>
-     */
-    private static function wrong(array $rows): array
-    {
-        $wrong = [];
-        foreach ($rows as $row) {
-            /** @var object{account_id: string|null, owner_id: string|null, listed: int|string, books: int|string} $row */
-            $wrong[] = ['account_id' => $row->account_id, 'owner_id' => $row->owner_id, 'listed' => (int) $row->listed, 'books' => (int) $row->books];
-        }
-
-        return $wrong;
     }
 }
