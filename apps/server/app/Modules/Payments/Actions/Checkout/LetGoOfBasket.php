@@ -52,7 +52,7 @@ final class LetGoOfBasket
         if (! in_array($basket->status, CheckoutStatus::LIVING, true)) {
             return false;
         }
-        $timeIsOver = $basket->expires_at !== null && $basket->expires_at->lessThanOrEqualTo($this->clock->now());
+        $timeIsOver = $basket->expires_at->lessThanOrEqualTo($this->clock->now());
         if (! $timeIsOver && $this->purposes->of($basket->purpose_type)->facts($basket->purpose_id)->wanted) {
             return false;
         }
