@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use LogicException;
 
 /**
  * Everything that waits for a second person, oldest first (plan-WP-13 decision 44), for the finance pages: refunds that were asked for, and
@@ -102,7 +103,7 @@ final class WaitingRows
         foreach ($first as $refund) {
             $said = $refund->rule_snapshot;
             $rows[] = ['id' => $refund->id, 'asks' => $refund->reason_code === 'office_cancel' ? 'office_cancel' : 'refund',
-                'amountTaka' => (int) $sums->get("{$refund->booking_id}|{$refund->reason_code}|{$refund->cause_ref}"), 'setting' => null,
+                'amountTaka' => (int) ($sums->get("{$refund->booking_id}|{$refund->reason_code}|{$refund->cause_ref}") ?? throw new LogicException("refund {$refund->id} waits without a sum")), 'setting' => null,
                 'weAlone' => isset($said['we_alone']) ? (bool) $said['we_alone'] : null, 'by' => $refund->requested_by, 'note' => isset($said['note']) ? (string) $said['note'] : null,
                 'at' => $refund->created_at, 'endsAt' => null, 'paymentId' => $refund->payment_id, 'basket' => $refund->checkout, 'key' => MoneyRights::HAND_REFUND, 'isRefund' => true];
         }
