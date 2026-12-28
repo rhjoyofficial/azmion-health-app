@@ -7,11 +7,11 @@ namespace App\Modules\Payments\Listeners;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Modules\Foundation\Actions\RaiseFraudSignal;
-use App\Modules\Foundation\Models\FraudSignal;
 use App\Modules\Payments\Enums\RefundStatus;
 use App\Modules\Payments\Events\RefundDecided;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\Refund;
+use Illuminate\Support\Facades\DB;
 
 /**
  * One payer who gets refund after refund by hand, or cancels late again and again, stands on the fraud list for a person to look at
@@ -50,7 +50,7 @@ final class WatchRepeatedRefunds
             ->groupBy('refunds.reason_code')->selectRaw('refunds.reason_code AS why, count(DISTINCT refunds.cause_ref) AS times')->toBase()->pluck('times', 'why')
             ->map(static fn (mixed $times): int => (int) $times);
         if ($byReason->sum() < $this->settings->int('refunds.signal_count')
-            || FraudSignal::query()->where('signal', self::SIGNAL)->where('subject_type', 'user')->where('subject_id', $payerId)->where('status', 'open')->exists()) {
+            || DB::table('fraud_signals')->where('signal', self::SIGNAL)->where('subject_type', 'user')->where('subject_id', $payerId)->where('status', 'open')->exists()) {
             return;
         }
         $this->raise->handle(self::SIGNAL, 'user', $payerId, self::SCORE, ['days' => self::DAYS, 'late_cancels' => $byReason->get('patient_cancel', 0),

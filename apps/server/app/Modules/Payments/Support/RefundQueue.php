@@ -39,7 +39,7 @@ final readonly class RefundQueue
         }
 
         // Nothing writes an approved row but the decision itself, so its last change is that moment.
-        return $refund->next_check_at ?? $refund->updated_at?->addMinutes($this->settings->int('refunds.send_after_minutes'));
+        return $refund->next_check_at ?? $refund->updated_at->addMinutes($this->settings->int('refunds.send_after_minutes'));
     }
 
     public function mayLeaveNow(Refund $refund): bool
@@ -54,7 +54,7 @@ final readonly class RefundQueue
     {
         $now = $this->clock->now();
 
-        return $this->page(Refund::query()->where('status', RefundStatus::Approved->value)->where('to_send_taka', '>', 0)->where(static fn (Builder $query) => $query
+        return $this->page(Refund::query()->where('status', RefundStatus::Approved->value)->where('to_send_taka', '>', 0)->where(fn (Builder $query) => $query
             ->where('next_check_at', '<=', $now)
             ->orWhere(fn (Builder $new) => $new->whereNull('next_check_at')->whereNull('retry_of_id')
                 ->where('updated_at', '<=', $now->subMinutes($this->settings->int('refunds.send_after_minutes'))))), $limit, $after);

@@ -58,7 +58,7 @@ final class RecordRefundAnswer
     /** The money is with the patient (P7). $by and $note: a person read it in the panel, and a second one agreed. */
     public function arrived(string $refundId, ?User $by = null, ?string $note = null, ?string $bankRef = null): void
     {
-        $this->onItsWay($refundId, function (Refund $refund, Payment $payment) use ($by, $note, $bankRef): void {
+        $this->onItsWay($refundId, function (Refund $refund, Payment $payment) use ($refundId, $by, $note, $bankRef): void {
             $entryId = $this->postings->refundSent($refund->id, $this->gateways->for($payment->gateway)->clearingAccount(), $refund->to_send_taka);
             $refund->forceFill(['to_send_taka' => 0, 'next_check_at' => null, 'completed_at' => $this->clock->now(), 'journal_entry_id' => $entryId,
                 'gateway_refund_ref' => $refund->gateway_refund_ref ?? $bankRef]);

@@ -6,6 +6,7 @@ namespace App\Modules\Payments\Actions\Finance;
 
 use App\Core\Settings\SettingsService;
 use App\Models\User;
+use App\Modules\Accounts\Support\PatientDisplayNames;
 use App\Modules\Payments\Actions\Checkout\DecideHeldPayment;
 use App\Modules\Payments\Enums\CheckoutStatus;
 use App\Modules\Payments\Enums\HoldReason;
@@ -35,6 +36,7 @@ final readonly class ShowPayment
         private HandRefundDesk $desk,
         private TwoPeople $people,
         private SettingsService $settings,
+        private PatientDisplayNames $names,
     ) {}
 
     /**
@@ -53,7 +55,7 @@ final readonly class ShowPayment
         return [
             'payment' => FinanceRows::payment($payment),
             'bankNumber' => $payment->gateway_bank_tran_id,
-            'payerName' => DB::table('persons')->where('user_id', $basket->payer_user_id)->whereNull('erased_at')->value('display_name'),
+            'payerName' => $this->names->namesFor([$basket->payer_user_id])[$basket->payer_user_id] ?? null,
             'lines' => array_values(CheckoutLine::query()->where('checkout_id', $basket->id)->orderBy('id')->get()
                 ->map(static fn (CheckoutLine $line): array => ['kind' => $line->kind, 'taka' => $line->amount_taka])->all()),
             'refunds' => $this->rows->refunds($viewer, Refund::query()->where('checkout_id', $basket->id)->orderBy('id')->get()),

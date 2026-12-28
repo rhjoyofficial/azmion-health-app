@@ -6,7 +6,6 @@ namespace App\Modules\Payments\Actions\Finance;
 
 use App\Core\Http\InvalidListQuery;
 use App\Core\Http\ListQuery;
-use App\Core\Http\Paginated;
 use App\Models\User;
 use App\Modules\Payments\Enums\RefundStatus;
 use App\Modules\Payments\Http\Support\FinanceRows;
@@ -43,7 +42,7 @@ final readonly class ListRefunds
             'stuck' => ['rows' => $this->rows->refunds($viewer, $stuck->take(self::AT_ONCE)), 'hasMore' => $stuck->count() > self::AT_ONCE],
             'requests' => ['rows' => FinanceRows::requests($requests->take(self::AT_ONCE)), 'hasMore' => $requests->count() > self::AT_ONCE],
             'request' => $this->rows->openRequest($viewer, self::opened($request)),
-            'refunds' => new Paginated($this->rows->refunds($viewer, $page->data), $page->meta, $page->links),
+            'refunds' => ['data' => $this->rows->refunds($viewer, $page->data), 'meta' => $page->meta],
         ];
     }
 

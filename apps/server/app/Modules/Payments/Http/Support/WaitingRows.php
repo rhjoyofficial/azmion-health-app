@@ -97,6 +97,7 @@ final class WaitingRows
         $payments = Payment::query()->with('checkout')->whereKey($approvals->where('kind', DecideHeldPayment::KIND)->pluck('subject_id'))->get()->keyBy('id');
         $onTheirWay = Refund::query()->with('checkout')->whereKey($approvals->where('kind', TellPanel::KIND)->pluck('subject_id'))->get()->keyBy('id');
 
+        /** @var list<array<string, mixed>> $rows */
         $rows = [];
         foreach ($first as $refund) {
             $said = $refund->rule_snapshot;
@@ -112,7 +113,18 @@ final class WaitingRows
                 'paymentId' => $about instanceof Refund ? $about->payment_id : $about?->id, 'basket' => $about?->checkout, 'key' => MoneyRights::OF_KIND[$row->kind], 'isRefund' => false];
         }
 
-        return $this->finish($viewer, collect($rows)->sortBy([['at', 'asc'], ['id', 'asc']])->values());
+        return $this->finish($viewer, self::oldestFirst($rows));
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return Collection<int, array<string, mixed>>
+     */
+    private static function oldestFirst(array $rows): Collection
+    {
+        usort($rows, static fn (array $a, array $b): int => [$a['at'], $a['id']] <=> [$b['at'], $b['id']]);
+
+        return new Collection($rows);
     }
 
     /**
@@ -139,13 +151,21 @@ final class WaitingRows
                 $mine->contains($row['by']) => 'asked_yourself',
                 default => null,
             };
-            $url = static fn (string $what): ?string => $whyNot !== null ? null : ($row['isRefund'] ? MoneyAddress::refund($row['id'], $what) : MoneyAddress::approval($row['id'], $what));
 
             return ['id' => $row['id'], 'asks' => $row['asks'], 'amountTaka' => $row['amountTaka'], 'setting' => $row['setting'], 'weAlone' => $row['weAlone'],
                 'askedBy' => $names[$row['by']] ?? null, 'note' => $row['note'], 'askedAt' => $row['at']->toIso8601ZuluString(), 'endsAt' => $row['endsAt']?->toIso8601ZuluString(),
                 'paymentUrl' => $row['paymentId'] === null || ! $mayRead ? null : MoneyAddress::payment($row['paymentId']),
-                'approveUrl' => $url('approve'), 'refuseUrl' => $url('refuse'), 'whyNot' => $whyNot];
+                'approveUrl' => $whyNot === null ? self::address($row, 'approve') : null, 'refuseUrl' => $whyNot === null ? self::address($row, 'refuse') : null, 'whyNot' => $whyNot];
         })->all());
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  'approve'|'refuse'  $what
+     */
+    private static function address(array $row, string $what): string
+    {
+        return $row['isRefund'] ? MoneyAddress::refund($row['id'], $what) : MoneyAddress::approval($row['id'], $what);
     }
 
     private static function asks(MoneyApproval $row): string
