@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Database\Casts\Bytea;
 use App\Core\DataRights\ErasureRun;
+use App\Core\Notify\Models\MessageLog;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Foundation\Actions\IssueTicket;
@@ -121,6 +122,36 @@ it('sends no security notice to the erased account, not even one queued before t
 
     expect(DB::table('notifications')->where('user_id', $user->id)->count())->toBe(0)
         ->and(DB::table('message_logs')->count())->toBe(0);
+});
+
+it('leaves nothing of the person in the message log, whoever erases: login, person, thing, number and text go', function (): void {
+    $user = FactorsFixtures::user(['PAT']);
+    $number = (string) $user->phone_enc;
+    $theirs = ['user_id' => $user->id, 'template_key' => 'test.message', 'body_enc' => 'Rahima, your code', 'about_type' => 'test', 'about_id' => (string) Str::uuid7(), 'provider' => null, 'status' => 'queued', 'due_at' => now()];
+    $toLogin = MessageLog::factory()->create(['to_hash' => null, 'to_masked' => null] + $theirs);
+    $toNumber = MessageLog::factory()->create(['circle' => 'number', 'to_enc' => $number, 'to_hash' => $user->phone_hash, 'to_masked' => '01XXXXXX123'] + $theirs);
+    $run = tlRun();
+
+    DB::transaction(fn () => app(TombstoneLogin::class)->handle($user, $run));
+
+    $row = MessageLog::query()->whereKey($toNumber->id)->sole();
+    expect(MessageLog::query()->whereKey($toLogin->id)->exists())->toBeFalse()
+        ->and([$row->status, $row->reason, $row->user_id, $row->about_type, $row->about_id, $row->to_enc, $row->body_enc])->toBe(['skipped', 'erased', null, null, null, null, null])
+        ->and(DB::table('deletion_logs')->where('job_run_id', $run->jobRunId)->where('data_type', 'message_logs')->pluck('method', 'record_id')->all())
+        ->toEqual([$toLogin->id => 'deleted', $toNumber->id => 'anonymised']);
+});
+
+it('leaves a message to the same number alone while another login has that number', function (): void {
+    $user = FactorsFixtures::user([], kind: 'doctor');
+    $other = FactorsFixtures::user(['PAT']);
+    DB::update('UPDATE users SET phone_hash = (SELECT d.phone_hash FROM users d WHERE d.id = ?) WHERE id = ?', [$user->id, $other->id]);
+    $row = MessageLog::factory()->create(['circle' => 'number', 'to_enc' => (string) $user->phone_enc, 'to_hash' => $user->phone_hash, 'to_masked' => '01XXXXXX123',
+        'template_key' => 'test.message', 'user_id' => null, 'body_enc' => 'An invitation', 'provider' => null, 'status' => 'queued', 'due_at' => now()]);
+
+    DB::transaction(fn () => app(TombstoneLogin::class)->handle($user, tlRun()));
+
+    expect($row->refresh()->status)->toBe('queued')
+        ->and($row->body_enc)->toBe('An invitation');
 });
 
 it('empties a login that waited switched off as well, and keeps the moment it was closed (plan-WP-08 decision 51)', function (): void {
