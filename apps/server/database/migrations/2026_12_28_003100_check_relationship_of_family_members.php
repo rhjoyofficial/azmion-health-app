@@ -19,12 +19,12 @@ return new class extends Migration
 
     public function up(): void
     {
-        $wrong = DB::select('SELECT id, relationship FROM family_members WHERE relationship NOT IN '.self::WORDS.' ORDER BY id');
+        $wrong = array_column(DB::select("SELECT id || ' (' || relationship || ')' AS named FROM family_members WHERE relationship NOT IN ".self::WORDS.' ORDER BY id'), 'named');
         if ($wrong !== []) {
             throw new RuntimeException(sprintf(
                 '2026_12_28_003100 stops: a family member has a relationship the app does not know. %d row(s): %s. On a local database run sample:reset first.',
                 count($wrong),
-                implode(', ', array_map(fn (object $row): string => "{$row->id} ({$row->relationship})", $wrong)),
+                implode(', ', $wrong),
             ));
         }
 
