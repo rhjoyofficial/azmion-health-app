@@ -209,6 +209,47 @@ describe('marking as read', () => {
         expect(asked()).toHaveLength(0);
     });
 
+    it('says after 10 seconds that a marking on a line that hangs was not saved, and can be pressed again', async () => {
+        vi.useFakeTimers();
+        // As fetch() does it: no answer, until somebody ends the question.
+        send.mockImplementation(
+            (_url, init) =>
+                new Promise((_answer, end) => {
+                    init!.signal?.addEventListener('abort', () =>
+                        end(new DOMException('ended', 'AbortError')),
+                    );
+                }),
+        );
+        open(centre(rowsOf(9, 9)));
+        const later = (ms: number) =>
+            act(() => vi.advanceTimersByTimeAsync(ms));
+
+        fireEvent.click(screen.getByRole('button', { name: 'Mark as read' }));
+        await later(9_900);
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(within(card(9)).queryByText('New')).toBeNull();
+
+        await later(200);
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            'This was not saved.',
+        );
+        expect(within(card(9)).getByText('New')).toBeInTheDocument();
+        expect(asked()).toHaveLength(0);
+
+        // The first one may have arrived all the same: the server takes it twice (NoticeReadTest, "keeps the first time").
+        send.mockResolvedValue(new Response(null, { status: 204 }));
+        fireEvent.click(
+            screen.getByRole('button', { name: 'Mark all as read' }),
+        );
+        await later(0);
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(within(card(9)).queryByText('New')).toBeNull();
+        expect(asked()).toHaveLength(1);
+        // An answer that came in time is not ended afterwards.
+        await later(20_000);
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+
     it('stays read when an older answer of the server comes later', async () => {
         const { answer } = open(centre(rowsOf(9, 9)));
 
