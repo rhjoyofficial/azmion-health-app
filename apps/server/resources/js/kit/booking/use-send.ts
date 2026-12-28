@@ -61,6 +61,8 @@ export type Send = {
 const isSentAway = ({ status, headers }: HttpResponse) =>
     status === 409 && Boolean(headers['x-inertia-location']);
 
+const pathOf = (url: string) => new URL(url, window.location.origin).pathname;
+
 /** The page of Inertia in an answer, as the server wrote it. */
 function pageIn({ data }: HttpResponse): Page | null {
     try {
@@ -178,14 +180,7 @@ export function useSend(): Send {
                     : null;
             };
             // Read before Inertia shows it: a visit that is stopped now changes nothing on the page. The server has done its part.
-            const unwatch = http.onResponse((response) => {
-                if (isSentAway(response)) {
-                    isAnswered = true;
-                    onAway?.();
-
-                    return response;
-                }
-
+            const unwatchAnswers = http.onResponse((response) => {
                 const page = takingAway(response);
 
                 if (page !== null) {
@@ -204,6 +199,19 @@ export function useSend(): Send {
                 }
 
                 return response;
+            });
+
+            // The client gives a 409 to nobody who listens for answers: it is an error there (lib/forget-history.ts). The browser leaves
+            // after this, and the visit ends while this page still stands: that is no lost answer.
+            const unwatchErrors = http.onError((error) => {
+                if (
+                    'response' in error &&
+                    isSentAway(error.response) &&
+                    pathOf(error.url ?? '') === pathOf(url)
+                ) {
+                    isAnswered = true;
+                    onAway?.();
+                }
             });
 
             router.visit(
@@ -235,7 +243,8 @@ export function useSend(): Send {
                                 return false;
                             },
                             onFinish: () => {
-                                unwatch();
+                                unwatchAnswers();
+                                unwatchErrors();
                                 done();
 
                                 if (!isAnswered) {
