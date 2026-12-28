@@ -178,7 +178,8 @@ final class TwoPeople
                     'payload' => $payload, 'payload_hash' => Bytea::literal(self::hash($payload)), 'requested_by' => $by->id, 'status' => 'pending',
                     'expires_at' => $now->addDays(self::DAYS),
                 ]);
-                $this->audit->audit('money_approval.asked', $row, after: ['kind' => $kind, 'subject_id' => $subjectId, 'amount_taka' => $taka, 'status' => 'pending'], reason: $reason);
+                // Words about a payer stand in the row and nowhere else: from there they can go with the account.
+                $this->audit->audit('money_approval.asked', $row, after: ['kind' => $kind, 'subject_id' => $subjectId, 'amount_taka' => $taka, 'status' => 'pending'], reason: $beneficiaryId === null ? $reason : null);
 
                 return $row;
             });

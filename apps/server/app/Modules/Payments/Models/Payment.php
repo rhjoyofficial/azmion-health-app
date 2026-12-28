@@ -46,6 +46,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $next_check_at
  * @property int $checks
  * @property CarbonImmutable|null $compared_at
+ * @property string|null $hold_note
  */
 #[UseFactory(PaymentFactory::class)]
 final class Payment extends Model

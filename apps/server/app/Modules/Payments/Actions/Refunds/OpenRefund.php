@@ -138,8 +138,9 @@ final class OpenRefund
      * The next try for the same money. It carries what is still to send, never a wallet part that was given at once.
      *
      * @param  Refund  $old  `failed`, or `approved` and not sent yet: that one is rejected here
+     * @param  string|null  $note  what a person wrote about this try; null keeps what stood on the old one
      */
-    public function follow(Refund $old, bool $intoWallet): Refund
+    public function follow(Refund $old, bool $intoWallet, ?string $note = null): Refund
     {
         if ($old->status === RefundStatus::Approved->value) {
             $toSend = $old->to_send_taka;
@@ -152,7 +153,7 @@ final class OpenRefund
         }
         $copied = array_diff_key($old->getAttributes(), array_flip(['id', 'status', 'created_at', 'updated_at', 'completed_at', 'gateway_refund_no',
             'gateway_refund_ref', 'journal_entry_id', 'next_check_at', 'checks', 'to_send_taka', 'retry_of_id', 'rule_snapshot']));
-        $new = $this->row([...$copied, 'rule_snapshot' => $old->rule_snapshot, 'retry_of_id' => $old->id]);
+        $new = $this->row([...$copied, 'rule_snapshot' => $note === null ? $old->rule_snapshot : [...$old->rule_snapshot, 'note' => $note], 'retry_of_id' => $old->id]);
         if ($intoWallet) {
             $new->forceFill(['destination' => 'wallet', 'cash_taka' => 0, 'wallet_taka' => $new->amount_taka]);
         }
