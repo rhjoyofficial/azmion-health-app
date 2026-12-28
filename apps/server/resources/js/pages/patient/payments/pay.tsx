@@ -93,7 +93,7 @@ function PayDeskPage(props: PayPage) {
     const isBusy = desk.phase !== 'idle';
     const isThisRunning = props.running === 'this';
 
-    useCameBack(() => look(() => {}));
+    useCameBack(() => look(desk.settleIfOut));
 
     const send = (instead: boolean) =>
         desk.press({ use_wallet: useWallet, total, instead }, []);
@@ -240,7 +240,13 @@ function PayDeskPage(props: PayPage) {
                                         : 'primary'
                                 }
                                 loading={isBusy}
-                                disabled={isOver || !isSeen || looking}
+                                // As long as nobody knows what became of the last payment, the way on is to look.
+                                disabled={
+                                    isOver ||
+                                    !isSeen ||
+                                    looking ||
+                                    desk.doubt !== null
+                                }
                                 className={`${wrapButton} self-start`}
                                 onClick={press}
                             >

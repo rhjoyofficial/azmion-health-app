@@ -65,6 +65,13 @@ export function PayNews({
                         {t(`booking_steps.pay.${told}`)}
                     </p>
                 ) : null}
+                {told === 'opening' && desk.isLate ? (
+                    <LookButton
+                        desk={desk}
+                        parts={parts}
+                        label={t('booking_steps.failed.look')}
+                    />
+                ) : null}
                 {told === 'saving' ? (
                     <Button variant="secondary" onClick={desk.stop}>
                         {t('booking_steps.pay.stop')}

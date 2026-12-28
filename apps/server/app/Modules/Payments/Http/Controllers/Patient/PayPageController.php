@@ -29,6 +29,6 @@ final class PayPageController
             return redirect()->route('app.people.bookings.show', ['person' => $payFor->id, 'booking' => $booking], 303);
         }
 
-        return AuthPages::render('patient/payments/pay', $pages->pay($offer, $payFor, BindPerson::basis($request), $booking));
+        return AuthPages::render('patient/payments/pay', $pages->pay($offer, BindPerson::basis($request), $booking));
     }
 }

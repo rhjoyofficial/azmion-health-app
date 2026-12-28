@@ -7,8 +7,8 @@ namespace App\Modules\Payments\Http\Support;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
-use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\PersonBasis;
+use App\Modules\Accounts\Support\PersonNames;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Support\CheckoutOffer;
 use App\Modules\Payments\Support\OwnPayment;
@@ -23,15 +23,16 @@ final class PaymentPages
 {
     private const string LIST = '/app/payments';
 
-    public function __construct(private readonly OwnPayments $payments, private readonly Purposes $purposes, private readonly SettingsService $settings, private readonly Clock $clock) {}
+    public function __construct(private readonly OwnPayments $payments, private readonly Purposes $purposes, private readonly PersonNames $names, private readonly SettingsService $settings, private readonly Clock $clock) {}
 
     /** @return array<string, mixed> PayPage */
-    public function pay(CheckoutOffer $offer, Person $person, PersonBasis $basis, string $bookingId): array
+    public function pay(CheckoutOffer $offer, PersonBasis $basis, string $bookingId): array
     {
         $running = $offer->runs;
+        $personId = $offer->facts->personId;
 
         return [
-            'barName' => in_array($basis, [PersonBasis::FamilyManager, PersonBasis::Caregiver], true) ? $person->display_name : null,
+            'barName' => in_array($basis, [PersonBasis::FamilyManager, PersonBasis::Caregiver], true) ? $this->names->ofPerson($personId) : null,
             'payBy' => self::moment($offer->facts->payBy),
             'serverNow' => $this->clock->now()->format('Y-m-d\TH:i:s.v\Z'),
             'walletTaka' => $offer->walletTaka,
@@ -46,8 +47,8 @@ final class PaymentPages
             },
             'stopUrl' => $running === null ? null : self::address($running->id).'/stop',
             'isPractice' => $offer->isPractice,
-            'payUrl' => $offer->isOpen ? PayAddress::pay($person->id, $bookingId) : null,
-            'bookingUrl' => self::booking($person->id, $bookingId),
+            'payUrl' => $offer->isOpen ? PayAddress::pay($personId, $bookingId) : null,
+            'bookingUrl' => self::booking($personId, $bookingId),
         ];
     }
 
