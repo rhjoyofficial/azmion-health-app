@@ -87,10 +87,11 @@ it('asks about each refund on its way, after the payments, once a night, and nob
 
 it('leaves alone what has not left, what is over, and what left less than six hours ago', function (): void {
     ($this->sent)(1, 'approved');
-    ($this->sent)(1, 'failed');
+    $over = ($this->sent)(1, 'failed');
+    DB::table('refunds')->where('id', $over[0])->update(['checks' => 2]);
     $this->clock->set(CarbonImmutable::parse('2027-01-15 23:00', 'Asia/Dhaka'));
     $young = ($this->sent)(1);
-    expect(($this->night)())->toBe([0, 0, 0])->and(Refund::query()->findOrFail($young[0])->checks)->toBe(0);
+    expect(($this->night)())->toBe([0, 0, 0])->and(Refund::query()->findOrFail($young[0])->checks)->toBe(0)->and(($this->row)()->asked)->toBe(0);
 });
 
 it('asks no more than a job has time for, and goes on behind the last one', function (): void {

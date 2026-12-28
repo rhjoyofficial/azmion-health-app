@@ -109,9 +109,9 @@ it('lists one false row, once, and takes it off when it is right again', functio
     ($this->night)('2027-01-18');
     expect(array_column(($this->list)(), 3))->toBe(['gone']);
 })->with([
-    'a due is gone' => ['1200-patient-dues-receivable', "UPDATE patient_dues SET status = 'waived'", "UPDATE patient_dues SET status = 'open'", -120],
-    'a basket holds more of the wallet' => ['2220-patient-wallet-held', "UPDATE checkouts SET wallet_used_taka = wallet_used_taka + 5 WHERE wallet_used_taka > 0",
-        "UPDATE checkouts SET wallet_used_taka = wallet_used_taka - 5 WHERE wallet_used_taka > 0", 5],
+    'a due is gone' => ['1200-patient-dues-receivable', "UPDATE patient_dues SET status = 'waived', waived_by = payer_user_id, waive_reason = 'a false row'", "UPDATE patient_dues SET status = 'open'", -120],
+    'a basket holds more of the wallet' => ['2220-patient-wallet-held', "UPDATE checkouts SET wallet_used_taka = wallet_used_taka + 5, subtotal_taka = subtotal_taka + 5 WHERE wallet_used_taka > 0",
+        "UPDATE checkouts SET wallet_used_taka = wallet_used_taka - 5, subtotal_taka = subtotal_taka - 5 WHERE wallet_used_taka > 0", 5],
     'a share is higher' => ['2100-doctor-payable-pending', "UPDATE doctor_earnings SET share_taka = share_taka + 5 WHERE id = (SELECT id FROM doctor_earnings ORDER BY id LIMIT 1)",
         "UPDATE doctor_earnings SET share_taka = share_taka - 5 WHERE id = (SELECT id FROM doctor_earnings ORDER BY id LIMIT 1)", 5],
     'a refund sends less' => ['2210-refunds-owed', 'UPDATE refunds SET to_send_taka = to_send_taka - 5 WHERE to_send_taka > 0', 'UPDATE refunds SET to_send_taka = to_send_taka + 5 WHERE to_send_taka > 0', -5],
@@ -164,7 +164,7 @@ it('takes a row off only when both checks have found the account right in the sa
 
 it('opens a sum again that a person closed and that is still wrong', function (): void {
     ($this->everything)();
-    ($this->past)(static fn () => DB::statement("UPDATE patient_dues SET status = 'waived'"));
+    ($this->past)(static fn () => DB::statement("UPDATE patient_dues SET status = 'waived', waived_by = payer_user_id, waive_reason = 'a false row'"));
     ($this->night)();
     MoneyDifference::query()->where('kind', 'ledger')->update(['status' => 'solved', 'solved_by' => $this->user->id, 'solved_at' => $this->clock->now(), 'note' => 'I looked and it is right']);
     ($this->night)('2027-01-17');
