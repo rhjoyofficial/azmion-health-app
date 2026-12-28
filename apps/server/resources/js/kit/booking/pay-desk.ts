@@ -246,13 +246,15 @@ export function usePayDesk(
             }
 
             if (
-                isDouble &&
-                key === null &&
                 box !== null &&
-                box === last.box &&
                 pressed !== null &&
-                last.button !== null &&
-                pressed !== last.button
+                pressed !== last?.button &&
+                // The window has its answer and only fades away, or the hand fell twice between two of its buttons.
+                (box.getAttribute('data-state') === 'closed' ||
+                    (isDouble &&
+                        key === null &&
+                        box === last.box &&
+                        last.button !== null))
             ) {
                 // Two buttons of one window, faster than anybody decides. Which one was meant? Nobody knows, so nothing is paid and
                 // the second does nothing either (WALK-W12A-5, 2). A payment that is out stays out.
