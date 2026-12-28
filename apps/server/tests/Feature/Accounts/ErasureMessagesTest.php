@@ -6,14 +6,19 @@ use App\Core\Crypto\BlindIndex;
 use App\Core\Database\Casts\Bytea;
 use App\Core\DataRights\PersonDataMap;
 use App\Core\Notify\LateRows;
+use App\Core\Notify\MessageDelivery;
 use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\Models\ScheduledNotification;
+use App\Core\Notify\Sms\SmsAnswer;
+use App\Core\People\Contracts\HeldPeople;
 use App\Models\User;
 use App\Modules\Accounts\Models\LegalHold;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\AccessFixtures;
 use Tests\Support\ErasureFixtures;
+use Tests\Support\FakeSmsGateway;
+use Tests\Support\MessageFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\RightsFixtures;
 
@@ -195,6 +200,90 @@ it('leaves the messages of a login that had this number before', function (): vo
 
     expect(erasedState($id))->toEqual($was);
 });
+
+it('keeps person, thing and text of a message about somebody else who is under a legal hold, and takes the erased login out', function (bool $isAnswered, bool $isHeld): void {
+    [$user, $person] = PeopleFixtures::patient('Nasrin Akter');
+    [, $patient] = PeopleFixtures::patient('Kamal Hossain');
+    $phone = (string) $user->phone_enc;
+    $request = ErasureFixtures::due($this->clock, $person);
+    if ($isAnswered && $isHeld) {
+        LegalHold::factory()->create(['person_id' => $patient->id]);
+    } elseif (! $isAnswered) {
+        app()->offsetUnset(HeldPeople::class);
+    }
+    $about = ['user_id' => $user->id, 'person_id' => $patient->id, 'template_key' => 'accounts.dependant_deletion_last_notice'];
+    $rows = [
+        'waits, no number yet' => erasedMessage('queued', $about),
+        'waits, with a number' => erasedMessage('waiting', $about, $phone),
+        'to a number' => erasedMessage('queued', ['circle' => 'number', 'to_enc' => $phone] + $about, $phone),
+        'with the service' => erasedMessage('sending', $about, $phone),
+        'nobody knows' => erasedMessage('unknown', $about + ['pot' => 'urgent', 'must_arrive' => true], $phone),
+        'has left' => erasedMessage('sent', $about, $phone),
+        'never left' => erasedMessage('skipped', $about),
+    ];
+    $times = fn (): array => MessageLog::query()->whereKey(array_values($rows))->orderBy('id')->get()->map(fn (MessageLog $row): array => [$row->created_at->toIso8601String(), $row->sent_at?->toIso8601String()])->all();
+    $before = $times();
+    $own = erasedMessage('queued', ['user_id' => $user->id, 'person_id' => $person->id]);
+
+    ErasureFixtures::run($request);
+
+    $masked = ['masked' => '01XXXXXX'.substr($phone, -3)];
+    $kept = ['person' => $patient->id, 'about' => 'booking', 'text' => 'The text'];
+    $isKept = $isHeld || ! $isAnswered;
+    expect($request->refresh()->status)->toBe('done')
+        ->and(erasedState($own))->toBe(['gone' => true])
+        ->and(array_map(erasedState(...), $rows))->toEqual($isKept ? [
+            'waits, no number yet' => ['status' => 'skipped', 'reason' => 'erased'] + $kept,
+            'waits, with a number' => ['status' => 'skipped', 'reason' => 'erased'] + $kept + $masked,
+            'to a number' => ['status' => 'skipped', 'reason' => 'erased'] + $kept + $masked,
+            'with the service' => ['status' => 'sending'] + $kept + $masked,
+            'nobody knows' => ['status' => 'unknown'] + $kept + $masked,
+            'has left' => ['status' => 'sent'] + $kept + $masked,
+            'never left' => ['status' => 'skipped', 'reason' => 'no_number'] + $kept,
+        ] : [
+            'waits, no number yet' => ['gone' => true],
+            'waits, with a number' => ['status' => 'skipped', 'reason' => 'erased'] + $masked,
+            // Its own number and words that go in any case: as before, it still leaves.
+            'to a number' => ['status' => 'queued', 'text' => 'The text', 'number' => $phone] + $masked,
+            'with the service' => ['status' => 'sending'] + $masked,
+            'nobody knows' => ['status' => 'unknown'] + $masked,
+            'has left' => ['status' => 'sent'] + $masked,
+            'never left' => ['gone' => true],
+        ]);
+    $lines = implode("\n", ErasureFixtures::outcome($request)['message_logs']);
+    if ($isKept) {
+        expect($times())->toBe($before)
+            ->and($lines)->toContain('7 kept')->toContain('legal hold')
+            // The login went out of each: one line in the log of deletions.
+            ->and(DB::table('deletion_logs')->whereIn('record_id', array_values($rows))->pluck('method')->all())->toBe(array_fill(0, 7, 'anonymised'));
+    } else {
+        expect($lines)->not->toContain('legal hold');
+    }
+})->with(['held' => [true, true], 'not held' => [true, false], 'nobody says who is held' => [false, false]]);
+
+it('sends a held message to nobody after the erasure, whatever the service answers', function (string $answer): void {
+    [$user, $person] = PeopleFixtures::patient('Nasrin Akter');
+    [, $patient] = PeopleFixtures::patient('Kamal Hossain');
+    LegalHold::factory()->create(['person_id' => $patient->id]);
+    $request = ErasureFixtures::due($this->clock, $person);
+    $service = FakeSmsGateway::bind();
+    $id = erasedMessage('queued', ['user_id' => $user->id, 'person_id' => $patient->id, 'template_key' => 'security.new_sign_in', 'pot' => 'urgent', 'about_type' => null, 'about_id' => null]);
+    $taken = app(MessageDelivery::class)->take($id) ?? throw new LogicException('not taken');
+    ErasureFixtures::run($request);
+
+    app(MessageDelivery::class)->write($taken, ['later' => SmsAnswer::later(5), 'no' => SmsAnswer::refused('no_credit'), 'silence' => SmsAnswer::unknown()][$answer]);
+    $this->clock->advance('PT10M');
+    MessageFixtures::lookAfter($id);
+    MessageFixtures::minute();
+
+    $row = MessageLog::query()->whereKey($id)->sole();
+    // The one text that goes is that of the erasure itself, to the number it kept for it.
+    expect(array_filter($service->handed, fn ($message): bool => $message->reference === $id))->toBe([])
+        ->and($row->status)->toBe($answer === 'silence' ? 'unknown' : 'failed')
+        ->and($row->due_at)->toBeNull()
+        ->and($row->body_enc)->not->toBeNull()
+        ->and([$row->user_id, $row->person_id])->toBe([null, $patient->id]);
+})->with(['later', 'no', 'silence']);
 
 // The other way round, a hold on somebody who is erased already, is refused: DataRequestStepsTest and AccountsEraseRaceTest.
 it('erases no login under a legal hold, so the look for late rows never takes a message that is held', function (): void {

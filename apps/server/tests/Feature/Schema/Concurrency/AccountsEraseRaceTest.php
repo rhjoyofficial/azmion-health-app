@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 use App\Core\Auth\Contracts\StepUpGate;
 use App\Core\Crypto\BlindIndex;
+use App\Core\Notify\LateRows;
+use App\Core\Notify\MessageDelivery;
+use App\Core\Notify\Models\MessageLog;
+use App\Core\Notify\Models\ScheduledNotification;
 use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Accounts\Actions\Caregivers\EndCaregiverLink;
@@ -464,3 +468,35 @@ it('keep of a child against the run: a child kept in time is not erased, an eras
         ->and(eraseRaceEnd($this->a, $request))->toBe($goesFirst === 'run' ? [...ERASE_RACE_GONE, 'login' => null]
             : ['erased' => false, 'status' => 'cancelled', 'login' => null, 'logs' => 0]);
 })->with(['keep', 'run'])->with(ERASE_RACE_LEVELS)->skip(fn (): bool => ! eraseRaceKeepIsBuilt(KeepDependant::class), 'part F1 builds KeepDependant');
+
+it('what is written to a parent about a child while the child is erased goes afterwards, and the parent stays (plan-WP-15 decision 9)', function (bool $workerComes, string $isolation): void {
+    [$user, $holder] = eraseRacePatient('Karim Ali');
+    $group = eraseRaceFamily($holder, withChild: true);
+    $child = Person::on('erase_race')->findOrFail(FamilyMember::on('erase_race')->where('family_group_id', $group->id)->where('member_role', 'dependant')->value('person_id'));
+    $request = eraseRaceCommitted(fn (): DataRightsRequest => ErasureFixtures::due($this->clock, $child, $user));
+    [$message, $notice] = [(string) Str::uuid7(), (string) Str::uuid7()];
+    $write = function () use ($user, $child, $message, $notice): void {
+        DB::transaction(function () use ($user, $child, $message, $notice): void {
+            MessageLog::factory()->create(['id' => $message, 'user_id' => $user->id, 'person_id' => $child->id, 'template_key' => 'test.message', 'body_enc' => 'About Tuni.',
+                'to_hash' => null, 'to_masked' => null, 'provider' => null, 'status' => 'queued', 'due_at' => now()]);
+            DB::table('notifications')->insert(['id' => $notice, 'user_id' => $user->id, 'person_id' => $child->id, 'template_key' => 'test.message', 'template_version' => 1,
+                'channels' => '{in_app}', 'title' => 'Tuni', 'body_enc' => 'x', 'data' => '{}', 'created_at' => now()]);
+            ScheduledNotification::factory()->create(['user_id' => $user->id, 'person_id' => $child->id]);
+        });
+    };
+    $of = fn (string $table): int => (int) eraseRaceValue($this->a, "SELECT count(*) FROM {$table} WHERE person_id = ?", [$child->id]);
+
+    expect(eraseRaceInTurn($isolation, eraseRaceRun($request), $write))->toBe(['erased', 'ok'])
+        // The run had looked already: all three name the child.
+        ->and([$of('message_logs'), $of('notifications'), $of('scheduled_notifications')])->toBe([1, 1, 1]);
+
+    if ($workerComes) {
+        expect(eraseRaceCommitted(fn () => app(MessageDelivery::class)->take($message)))->toBeNull();
+    }
+    $night = eraseRaceCommitted(fn (): array => app(LateRows::class)->end());
+
+    expect($night)->toBe(['message_logs' => $workerComes ? 0 : 1, 'notifications' => 1, 'scheduled_notifications' => 1])
+        ->and([$of('message_logs'), $of('notifications'), $of('scheduled_notifications')])->toBe([0, 0, 0])
+        ->and(eraseRaceValue($this->a, 'SELECT body_enc FROM message_logs WHERE id = ?', [$message]))->toBeNull()
+        ->and(eraseRaceValue($this->a, 'SELECT user_id FROM message_logs WHERE id = ?', [$message]))->toBe($user->id);
+})->with(['a worker comes' => true, 'only the night comes' => false])->with(ERASE_RACE_LEVELS);

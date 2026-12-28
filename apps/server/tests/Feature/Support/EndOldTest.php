@@ -161,6 +161,19 @@ it('keeps every row of somebody under a legal hold, also one with their login al
     }, []],
 ]);
 
+it('keeps a message about a held person whose reader was erased until the hold ends, then it goes by its age', function (): void {
+    $hold = LegalHold::factory()->create(['person_id' => $this->person->id]);
+    $orphan = fn (int $days): string => oldMessage($days, ['user_id' => null, 'person_id' => $this->person->id, 'to_hash' => null, 'to_masked' => null, 'provider' => null, 'status' => 'skipped', 'reason' => 'erased']);
+    $rows = [$orphan(100), $young = $orphan(5)];
+    $this->artisan('messages:end-old')->assertSuccessful();
+    expect(stillThere('message_logs', $rows))->toBe($rows);
+
+    $hold->forceFill(['released_at' => now(), 'release_reason' => 'The order has ended', 'released_by' => User::factory()->kind('staff')->create()->id])->save();
+    $this->artisan('messages:end-old')->assertSuccessful();
+
+    expect(stillThere('message_logs', $rows))->toBe([$young]);
+});
+
 it('deletes nothing that leads to a person when nobody says who is held, reports it once and does not end green', function (): void {
     $rows = [oldMessage(100)];
     $planned = [ScheduledNotification::factory()->create(['fire_at' => now()->subDays(100), 'status' => 'sent'])->id];
