@@ -181,7 +181,7 @@ it('M6, the wallet is emptied by something that does not hold the login: the new
 it('paying waits for whoever holds the person, the time or the booking: each of the three is taken before the money', function (string $level, string $row): void {
     $holds = fn (): mixed => match ($row) {
         'person' => app(PersonGuard::class)->hold($this->personId),
-        'time' => app(SlotDesk::class)->lock($this->slot->id),
+        'time' => app(SlotDesk::class)->lock($this->slot),
         'booking' => DB::update('UPDATE bookings SET updated_at = updated_at WHERE id = ?', [$this->booking->id]),
     };
     $takes = function (): string {
