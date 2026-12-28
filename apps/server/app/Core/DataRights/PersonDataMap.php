@@ -19,6 +19,17 @@ final class PersonDataMap
      */
     private const array LET_GO = ['files.owner_person_id' => "deleted_at IS NOT NULL OR bucket = 'exports'"];
 
+    /**
+     * Free words in a table where not every row names a person: the column that finds the person they are about, on the same way as the
+     * erasure of these words. A decision without a beneficiary is about a limit of the office, a difference without a payment about the books.
+     */
+    private const array FOUND_THROUGH = [
+        'payments.hold_note' => 'checkouts.payer_user_id',
+        'refunds.rule_snapshot' => 'checkouts.payer_user_id',
+        'money_differences.note' => 'checkouts.payer_user_id',
+        'money_approvals.reason' => 'money_approvals.beneficiary_user_id',
+    ];
+
     /** @var array{rows: array<string, array{subject: string, export: string, erase: string, owner_wp: string, implemented: bool}>, actor_reference: list<string>, identifying_columns: list<string>}|null */
     private ?array $data = null;
 
@@ -34,6 +45,12 @@ final class PersonDataMap
     public function row(string $column): ?array
     {
         return $this->rows()[$column] ?? null;
+    }
+
+    /** @return string|null the column that finds the person these words are about; null when nobody said so */
+    public function foundThrough(string $words): ?string
+    {
+        return self::FOUND_THROUGH[$words] ?? null;
     }
 
     /** @return list<string> */

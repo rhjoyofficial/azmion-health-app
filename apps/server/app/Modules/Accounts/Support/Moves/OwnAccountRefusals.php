@@ -110,7 +110,8 @@ final class OwnAccountRefusals
      * (d) Anything in another work package: a row in any column of the person-data map that names the person or the login,
      * whether that package's section is built or not. A column that is no id, or that the database does not have, counts as used:
      * a merge cannot be undone. Only words are passed over, when a column beside them in the same table is asked here and so finds
-     * their row: one that is never empty and is by itself a foreign key to `persons` or `users`, as the database says.
+     * their row: one that is never empty and is by itself a foreign key to `persons` or `users`, as the database says. Or when the map
+     * names the column that finds their person (PersonDataMap::foundThrough) and that one is asked here.
      */
     private function isUsedElsewhere(string $personId, string $userId): bool
     {
@@ -132,7 +133,7 @@ final class OwnAccountRefusals
         foreach (array_diff($columns, $uuids) as $column) {
             [$table, $name] = explode('.', $column, 2);
             $isWords = in_array($column, $known, true) && $rows[$column]['erase'] === "anonymise:{$name}";
-            if (! $isWords || ! in_array($table, $asked, true)) {
+            if (! $isWords || ! (in_array($table, $asked, true) || in_array($this->map->foundThrough($column), $uuids, true))) {
                 return true;
             }
         }
