@@ -13,6 +13,7 @@ use App\Core\Notify\Models\NotificationTemplate;
 use App\Core\Notify\Notifier;
 use App\Core\Notify\NothingToAsk;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -28,6 +29,8 @@ use Tests\Support\MessageFixtures;
 /** A job that does what the test says. It goes through the queue `sync`, with the same events as at a worker. */
 final class WordsTestJob implements ShouldQueue
 {
+    use Queueable;
+
     public static ?Closure $work = null;
 
     public function handle(): void
