@@ -18,14 +18,14 @@ final class TellPlannedReminders implements ShouldQueue
 
     public int $timeout = 50;
 
-    /** @param  list<string>  $ids  of `scheduled_notifications` */
-    public function __construct(public readonly array $ids)
+    /** @param  list<string>  $reminderIds  of `scheduled_notifications` */
+    public function __construct(public readonly array $reminderIds)
     {
         $this->onQueue(QueueName::Messages);
     }
 
     public function handle(PlannedReminders $planned): void
     {
-        $planned->tell($this->ids);
+        $planned->tell($this->reminderIds);
     }
 }
