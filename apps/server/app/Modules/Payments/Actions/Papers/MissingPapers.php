@@ -54,7 +54,7 @@ final class MissingPapers
      */
     private static function ids(string $sql, array $bindings): array
     {
-        return array_values(array_map(static fn (object $row): string => (string) $row->id, DB::select($sql, $bindings)));
+        return array_map(strval(...), array_column(DB::select($sql, $bindings), 'id'));
     }
 
     /** The first uuidv7 of that moment. */
