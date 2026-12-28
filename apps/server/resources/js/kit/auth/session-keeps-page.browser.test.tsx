@@ -12,6 +12,7 @@ import {
 } from '@/kit/booking/test-fixtures';
 import { sendAction } from '@/kit/auth/step-up-dialog';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
+import { pressByHand } from '@/kit/test/browser-hand';
 import { w } from '@/kit/test/lang-words';
 import { playServer } from '@/kit/test/played-server';
 import type { Asked, PlayedAnswer } from '@/kit/test/played-server';
@@ -102,7 +103,7 @@ afterAll(() => {
 });
 
 const press = (name: string | RegExp) =>
-    userEvent.click(screen.getByRole('button', { name }));
+    pressByHand(browser.elementLocator(screen.getByRole('button', { name })));
 
 /** The window over the page, with the words of the page under it. */
 async function expectKept(url: string) {
@@ -131,7 +132,7 @@ it('the form before a consult: a save that comes after the end keeps the words, 
     );
 
     isSignedIn = false;
-    await press('Practice: the payment worked');
+    await press('Save what I wrote');
     await expectKept(STEPS);
     expect(screen.getByRole('dialog')).toHaveTextContent(
         w('en', 'auth.session.step_lost'),
@@ -145,7 +146,7 @@ it('the form before a consult: a save that comes after the end keeps the words, 
     expect(document.querySelector('textarea')).toHaveValue(WORDS);
     // The server takes it now, and the page goes on.
     answer = () => ({ page: pageOf('patient/other', '/app/other') });
-    await press('Practice: the payment worked');
+    await press('Save what I wrote');
     expect(await screen.findByText('The other page')).toBeVisible();
     expect(asked).toHaveLength(2);
 });
