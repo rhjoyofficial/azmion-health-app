@@ -3,7 +3,6 @@
 import { useMemo } from 'react';
 import { DataTable } from '@/kit/data/data-table';
 import type { Column } from '@/kit/data/data-table';
-import { StateBlock } from '@/kit/feedback/state-block';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminPage } from '@/kit/layouts/admin-page';
@@ -78,13 +77,10 @@ export default function FinancePapers({ papers }: FinancePapersPage) {
                 captionHidden
                 getRowId={(row) => row.number}
                 rowLabel={(row) => row.number}
-                empty={
-                    <StateBlock
-                        kind="empty"
-                        title={t('papers.page.empty')}
-                        message={t('papers.page.empty_text')}
-                    />
-                }
+                empty={{
+                    title: t('papers.page.empty'),
+                    message: t('papers.page.empty_text'),
+                }}
             />
         </AdminPage>
     );
