@@ -129,8 +129,14 @@ it('pays once after a double press, and never after another button', async () =>
         letGo();
         await act(() => wait(60));
     };
+    let hadWindow = false;
     /** Typed words, a recording when the question has to come, and the line is slow from here. */
     const opened = async (asks: boolean) => {
+        if (hadWindow) {
+            // Where the window of the round before stood, nothing hears a press for half a second. This is another hand.
+            await wait(550);
+        }
+        hadWindow = asks;
         await openPage(HOME);
         await openPage(STEPS);
         await userEvent.fill(document.querySelector('textarea')!, 'Fever');
@@ -227,8 +233,11 @@ it('pays once after a double press, and never after another button', async () =>
 
             await opened(true);
             const atOnceAgain = isSeen ? windowsTakeTime() : () => {};
-            const fellOn = await pressed(key, 'mouse', [isSeen ? 40 : 200], () =>
-                placeOf(other),
+            const fellOn = await pressed(
+                key,
+                'mouse',
+                [isSeen ? 40 : 200],
+                () => placeOf(other),
             );
             const theWindow = fellOn?.closest('[role="alertdialog"]') ?? null;
             atOnceAgain();
