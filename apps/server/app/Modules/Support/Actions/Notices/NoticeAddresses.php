@@ -44,6 +44,8 @@ final class NoticeAddresses
         'checkout' => ['app' => '/app/payments/{id}'],
         'payment' => ['admin' => '/admin/money/payments/{id}'],
         'refund_request' => ['admin' => '/admin/money/refunds?request={id}'],
+        // What the night found. The first page of finance counts it; the list with this one in it comes with WP-13b.
+        'money_difference' => ['admin' => '/admin/money'],
         'patient_due' => [],
     ];
 

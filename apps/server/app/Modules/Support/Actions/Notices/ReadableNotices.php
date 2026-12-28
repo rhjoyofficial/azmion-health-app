@@ -35,7 +35,9 @@ final class ReadableNotices
     private const string FOR_FINANCE = 'money.finance_';
 
     /** The right behind the page that a notice for finance leads to. */
-    private const array FINANCE_RIGHTS = ['payment' => 'payments.ledger.read', 'refund_request' => 'payments.refunds.issue'];
+    private const array FINANCE_RIGHTS = [
+        'payment' => 'payments.ledger.read', 'money_difference' => 'payments.ledger.read', 'refund_request' => 'payments.refunds.issue',
+    ];
 
     public function __construct(
         private readonly SeenPeople $people,
