@@ -207,9 +207,11 @@ describe('cancelling', () => {
             callbacks.onFinish?.();
         });
 
-        expect(screen.getByRole('alert')).toHaveTextContent(
-            'We do not know whether your change arrived.',
-        );
+        expect(
+            screen
+                .getByText(/We do not know whether your change arrived/)
+                .closest('[role="status"]'),
+        ).toHaveAttribute('data-tone', 'warning');
         expect(
             screen.queryByText('The consult is cancelled.'),
         ).not.toBeInTheDocument();
