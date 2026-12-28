@@ -2,12 +2,17 @@
 
 declare(strict_types=1);
 
+use App\Core\Ledger\EntryKind;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Booking\Models\Booking;
+use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\PatientDue;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
+use Database\Factories\Payments\PatientDueFactory;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -46,10 +51,10 @@ function mdoor_row(string $table, Checkout $checkout, Payment $payment): string
 
 function mdoor_earning(string $personId): string
 {
-    $bookingId = App\Modules\Booking\Models\Booking::factory()->create(['person_id' => $personId])->id;
+    $bookingId = Booking::factory()->create(['person_id' => $personId])->id;
 
-    return (string) DB::table('doctor_earnings')->insertGetId(['doctor_id' => App\Modules\Doctors\Models\Doctor::factory()->create()->id, 'kind' => 'consult', 'booking_id' => $bookingId, 'share_taka' => 400,
-        'earned_at' => now(), 'posted_entry_id' => Database\Factories\Payments\PatientDueFactory::sampleEntryId(App\Core\Ledger\EntryKind::FeeSplit)]);
+    return (string) DB::table('doctor_earnings')->insertGetId(['doctor_id' => Doctor::factory()->create()->id, 'kind' => 'consult', 'booking_id' => $bookingId, 'share_taka' => 400,
+        'earned_at' => now(), 'posted_entry_id' => PatientDueFactory::sampleEntryId(EntryKind::FeeSplit)]);
 }
 
 /** A request about money of this payer. $end null: it still waits. */
@@ -151,7 +156,7 @@ describe('the reset of sample data', function (): void {
         try {
             mdoor_open(fn (): bool => DB::statement("TRUNCATE {$table} CASCADE"));
             $answer = 'emptied';
-        } catch (Illuminate\Database\QueryException $e) {
+        } catch (QueryException $e) {
             $answer = $e->getMessage();
         }
         expect($answer)->toMatch('/TRUNCATE refused|never removed|never deleted/');
