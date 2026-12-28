@@ -296,7 +296,7 @@ it('starts once a night, also when it is started twice', function (): void {
     ($this->failed)(3);
     ($this->night)();
     ($this->night)();
-    expect(($this->asked)())->toHaveCount(4)->and(NightRun::query()->count())->toBe(2);
+    expect(($this->asked)())->toHaveCount(4)->and(NightRun::query()->pluck('part')->sort()->values()->all())->toBe(['paid', 'payments', 'refunds']);
 });
 
 it('ends quietly when another batch has taken the night meanwhile, and writes nothing about its last answer', function (): void {

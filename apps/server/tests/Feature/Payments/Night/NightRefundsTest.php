@@ -129,5 +129,6 @@ it('finds the refunds by their index', function (): void {
         $queries[] = [$query->sql, $query->bindings];
     });
     app(NightRows::class)->refunds(new NightRun(['part' => 'refunds', 'night' => '2027-01-16', 'started_at' => $this->clock->now()]), 100);
-    expect($queries)->toHaveCount(1)->and(IndexPlan::of(...$queries[0]))->toMatch('/refunds_queue_index|refunds_pkey/')->not->toContain('Seq Scan');
+    // The open ones, or by the id: two unique indexes begin with it.
+    expect($queries)->toHaveCount(1)->and(IndexPlan::of(...$queries[0]))->toMatch('/refunds_queue_index|refunds_pkey|refunds_id_cause_ref_unique/')->not->toContain('Seq Scan');
 });
