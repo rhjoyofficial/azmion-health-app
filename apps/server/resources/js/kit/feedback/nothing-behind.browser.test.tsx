@@ -79,7 +79,13 @@ const middleOf = (name: string): Place => {
 };
 
 /** False: something has taken away what the browser does by itself (the focus goes where the mouse goes down). */
-function send(type: string, [x, y]: Place, at: number, detail: number) {
+function send(
+    type: string,
+    [x, y]: Place,
+    at: number,
+    detail: number,
+    pointerType = 'mouse',
+) {
     const isMouse = type.startsWith('mouse');
     const all = {
         bubbles: true,
@@ -92,7 +98,7 @@ function send(type: string, [x, y]: Place, at: number, detail: number) {
     };
     const event = isMouse
         ? new MouseEvent(type, all)
-        : new PointerEvent(type, { ...all, pointerType: 'mouse' });
+        : new PointerEvent(type, { ...all, pointerType });
     Object.defineProperty(event, 'timeStamp', { value: at });
 
     return document.elementFromPoint(x, y)?.dispatchEvent(event);
@@ -110,6 +116,14 @@ const letGo = (place: Place, at: number) => {
 const press = (place: Place, at: number) => {
     goDown(place, at);
     letGo(place, at);
+};
+/** A browser tells of a finger first, and of the mouse that it plays for old pages only when the finger is up again. */
+const tap = (place: Place, at: number) => {
+    send('pointerdown', place, at, 0, 'touch');
+    send('pointerup', place, at, 0, 'touch');
+    send('mousedown', place, at, 1);
+    send('mouseup', place, at, 1);
+    send('click', place, at, 1, 'touch');
 };
 
 async function opened(kind: Kind, width = 360, leaves = false) {
@@ -146,6 +160,32 @@ describe.each(Object.keys(kinds) as Kind[])('%s', (kind) => {
             expect(behind).not.toHaveBeenCalled();
         },
     );
+
+    it('a finger is held back like the mouse, and heard again later', async () => {
+        await opened(kind);
+        const place = middleOf('Go back');
+        const at = performance.now();
+
+        tap(place, at);
+        await gone();
+        tap(place, at + 300);
+        expect(behind).not.toHaveBeenCalled();
+        tap(place, performance.now() + 501);
+        expect(behind).toHaveBeenCalledTimes(1);
+    });
+
+    it('the server answers more than half a second after the press, and the window closes: nothing is held back', async () => {
+        await opened(kind);
+        const place = middleOf('Go back');
+
+        // On the words of the window, which do nothing: the page closes it.
+        goDown(place, performance.now() - 501);
+        send('pointerup', place, performance.now() - 501, 0);
+        closeIt();
+        await gone();
+        press(place, performance.now());
+        expect(behind).toHaveBeenCalledTimes(1);
+    });
 
     it('also when the page takes the whole window away', async () => {
         const { place, at } = await closedByHand(kind, 360, true);
@@ -231,6 +271,72 @@ it('a press that is held back takes no focus, and its click does nothing however
     letGo(place, performance.now() + 1500);
     expect(behind).toHaveBeenCalledTimes(1);
 });
+
+it('a press that was held back and became a drag swallows itself only, not the next one', async () => {
+    const { place, at } = await closedByHand('Dialog');
+    const elsewhere = [place[0], place[1] - 60] as const;
+
+    // Down behind the window, and let go somewhere else: the browser makes no click of it.
+    goDown(place, at + 100);
+    send('pointerup', elsewhere, at + 150, 0);
+    send('mouseup', elsewhere, at + 150, 1);
+    press(elsewhere, at + 200);
+    expect(behind).toHaveBeenCalledTimes(1);
+
+    // The page was scrolled with it: the browser takes the press back.
+    goDown(place, at + 250);
+    send('pointercancel', place, at + 260, 0);
+    press(elsewhere, at + 300);
+    expect(behind).toHaveBeenCalledTimes(2);
+});
+
+/** A word, and one button of it opens a question at the same place. */
+function TwoWindows({ staysOpen }: { staysOpen: boolean }) {
+    const [asks, setAsks] = useState(false);
+
+    return (
+        <>
+            <Dialog
+                open={!asks || staysOpen}
+                onOpenChange={() => setAsks(true)}
+                title="A word"
+                closeLabel="Go back"
+            />
+            <ConfirmDialog
+                open={asks}
+                onOpenChange={() => {}}
+                title="Let it go?"
+                confirmLabel="Yes"
+                onConfirm={inside}
+            />
+        </>
+    );
+}
+
+it.each([true, false])(
+    'a question that a window opens hears its first press at once (the window stays: %s)',
+    async (staysOpen) => {
+        await page.viewport(360, 640);
+        await renderKitPage(<TwoWindows staysOpen={staysOpen} />);
+        await expect.poll(theWindow).not.toBeNull();
+        const at = performance.now();
+
+        press(middleOf('Go back'), at);
+        await expect
+            .poll(() => document.querySelector('[role="alertdialog"]'))
+            .not.toBeNull();
+        // Drawn in front of the other one, so that a press falls on it.
+        await expect
+            .poll(() =>
+                document
+                    .elementFromPoint(...middleOf('Yes'))
+                    ?.closest('[role="alertdialog"]'),
+            )
+            .toBeTruthy();
+        press(middleOf('Yes'), at + 40);
+        expect(inside).toHaveBeenCalledTimes(1);
+    },
+);
 
 it('a click without a finger or a mouse, and a key, are never held back', async () => {
     const { place, at } = await closedByHand('ConfirmDialog');
