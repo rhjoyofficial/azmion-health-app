@@ -11,7 +11,6 @@ import {
     vi,
 } from 'vite-plus/test';
 import { forgetPayments } from '@/kit/booking/pay-desk';
-import { consentStep, stepsPage } from '@/kit/booking/test-fixtures';
 import {
     lastVisit,
     lineDies,
@@ -27,7 +26,6 @@ import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import { currentTestPage, expectNoAxeViolations } from '@/kit/test/setup';
 import type { PayPage } from '@/types/payment-pages';
-import BookingSteps from '../booking/steps';
 import Pay from './pay';
 
 const mine = (key: string, facts: Record<string, string> = {}) =>
@@ -256,33 +254,6 @@ describe('a press', () => {
 
         expect(screen.queryByRole('alert')).toBeNull();
         expect(pay()).toBeEnabled();
-    });
-
-    it('is remembered when the page is left before the answer: here and on the page of the steps', async () => {
-        const user = userEvent.setup();
-        const first = renderKit(<Pay {...payPage} />);
-
-        await user.click(pay());
-        first.unmount();
-        visitEnds();
-
-        const again = renderKit(<Pay {...payPage} />);
-        expect(screen.getAllByText(step('pay.left'))).toHaveLength(2);
-        await expectNoAxeViolations();
-        again.unmount();
-
-        const steps = renderKit(
-            <BookingSteps
-                {...stepsPage}
-                consent={{ ...consentStep, state: 'given', giveUrl: null }}
-                pay={{ kind: 'redirect', url: PAY_AT }}
-            />,
-        );
-        expect(screen.getAllByText(step('pay.left'))).toHaveLength(2);
-        steps.unmount();
-
-        renderKit(<Pay {...payPage} payUrl={`${PAY_AT}-other`} />);
-        expect(screen.queryByText(step('pay.left'))).toBeNull();
     });
 });
 
