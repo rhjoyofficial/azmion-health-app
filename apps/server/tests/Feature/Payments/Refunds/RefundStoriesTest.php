@@ -32,6 +32,7 @@ use Tests\Support\MyBookingFixtures;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PayFixtures as Pay;
 use Tests\Support\RefundFixtures as Back;
+use Tests\Support\SumsFixtures as Sums;
 
 uses(RefreshDatabase::class);
 
@@ -228,6 +229,7 @@ final class Pay13RefundStory
         $this->same('never more than the basket cost, wallet and card together', [], DB::select("SELECT c.id FROM checkouts c JOIN refunds r ON r.checkout_id = c.id
             WHERE r.status IN ('requested','approved','initiated','succeeded') GROUP BY c.id HAVING sum(r.amount_taka) > c.subtotal_taka + c.dues_added_taka"));
         $this->same('nobody asked and agreed at once', 0, Refund::query()->whereNotNull('requested_by')->whereColumn('requested_by', 'approved_by')->where('amount_taka', '>', 2000)->count());
+        $this->same('the night finds nothing in our sums', Sums::nothing(), Sums::found());
         foreach (Payment::query()->whereNotNull('gateway_bank_tran_id')->get() as $payment) {
             $sent = Refund::query()->where('payment_id', $payment->id)->whereNotNull('gateway_refund_no')->distinct()->count('gateway_refund_no');
             $taken = app(PracticeGateway::class)->refundsTaken((string) $payment->gateway_bank_tran_id);

@@ -16,6 +16,7 @@ use App\Modules\Payments\Gateway\PracticeButton;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Support\PaymentProblem;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -26,6 +27,7 @@ use Tests\Support\CalendarFixtures;
 use Tests\Support\MyBookingFixtures;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PayFixtures as Pay;
+use Tests\Support\SumsFixtures as Sums;
 
 uses(RefreshDatabase::class);
 
@@ -230,6 +232,7 @@ final class Pay13Story
         $this->same('no due lies in a basket', 0, DB::table('patient_dues')->whereNotNull('in_checkout_id')->count());
         $this->same('the doctors and we have what the consults cost', $costs, ($balances[2100] ?? 0) + ($balances[4110] ?? 0) + ($balances[4100] ?? 0));
         $this->same('nothing was given away', 0, $balances[5150] ?? 0);
+        $this->same('no money waits for its refund', Sums::nothing(), Sums::found());
     }
 
     private function isRight(object $test): void
@@ -255,14 +258,21 @@ final class Pay13Story
         $this->same('all back means nothing for the doctor', 0, DB::table('doctor_earnings')->join('bookings', 'bookings.id', '=', 'doctor_earnings.booking_id')
             ->where('bookings.refund_bp', 10000)->whereNotNull('bookings.refund_settled_at')->whereRaw('share_taka > clawed_back_taka')->count());
         $this->same('nobody waits for a consult without having paid', 0, Booking::query()->where('status', 'confirmed')->whereNull('checkout_id')->count());
+        $this->same('the night finds nothing in our sums', Sums::nothing($this->lateMoney()->where('payments.paid_at', '<=', $test->clock->now()->subHour())->pluck('payments.id')->all()), Sums::found());
     }
 
     /** S8: the money is owed back, and the booking carries the debt until its refund is written. */
     private function lateMoneyOnABooking(): int
     {
-        return (int) Payment::query()->join('checkouts', 'checkouts.id', '=', 'payments.checkout_id')->join('bookings', 'bookings.id', '=', 'checkouts.purpose_id')
+        return (int) $this->lateMoney()->sum('payments.amount_taka');
+    }
+
+    /** @return Builder<Payment> */
+    private function lateMoney(): Builder
+    {
+        return Payment::query()->join('checkouts', 'checkouts.id', '=', 'payments.checkout_id')->join('bookings', 'bookings.id', '=', 'checkouts.purpose_id')
             ->where('payments.status', 'paid')->whereNotNull('payments.unused_reason')->whereNull('bookings.refund_settled_at')
-            ->whereNotExists(fn ($query) => $query->from('refunds')->whereColumn('refunds.payment_id', 'payments.id'))->sum('payments.amount_taka');
+            ->whereNotExists(fn ($query) => $query->from('refunds')->whereColumn('refunds.payment_id', 'payments.id'));
     }
 
     private function same(string $what, mixed $want, mixed $is): void
