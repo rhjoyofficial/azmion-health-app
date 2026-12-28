@@ -276,7 +276,7 @@ it('stands on the refusal, on the next button of the recorder, and the safe answ
         await browser.viewport(width, height);
         await press(word('pay.practice_paid'));
         await press(word('pay.unsent_send'));
-        await expect.poll(focused).toContain(word('pay.unsent_failed'));
+        await expect.poll(focused).toContain(word('pay.unsent_unknown'));
         await drawn();
         expect(inView(), `recording, ${width} x ${height}`).toBe(true);
     }
