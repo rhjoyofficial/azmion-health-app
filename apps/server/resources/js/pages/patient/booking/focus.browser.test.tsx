@@ -10,6 +10,7 @@ import {
     consentStep,
     stepsPage,
 } from '@/kit/booking/test-fixtures';
+import { pressByHand } from '@/kit/test/browser-hand';
 import { w } from '@/kit/test/lang-words';
 import { playServer } from '@/kit/test/played-server';
 import { drawn, openPage, serverPage, startApp } from '@/kit/test/real-app';
@@ -61,7 +62,7 @@ const times: BookingTimesPage = {
 const LIMIT = 'Try again in 12 minutes.';
 const word = (key: string) => w('en', `booking_steps.${key}`);
 const press = (name: string) =>
-    userEvent.click(browser.getByRole('button', { name, exact: true }));
+    pressByHand(browser.getByRole('button', { name, exact: true }));
 /** What has the focus. Not the whole page: that is where it stands when nothing has it. */
 const focused = () =>
     document.activeElement === document.body
@@ -201,7 +202,7 @@ it('stands on the refusal, on the next button of the recorder, and the safe answ
     window.scrollTo(0, document.documentElement.scrollHeight);
     isPaid = true;
     await press(word('let_go.button'));
-    await userEvent.click(
+    await pressByHand(
         browser
             .getByRole('alertdialog')
             .getByRole('button', { name: word('let_go.button') }),

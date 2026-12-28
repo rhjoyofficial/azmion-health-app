@@ -11,6 +11,7 @@ import {
     consentStep,
     stepsPage,
 } from '@/kit/booking/test-fixtures';
+import { pressByHand } from '@/kit/test/browser-hand';
 import { w } from '@/kit/test/lang-words';
 import { playServer } from '@/kit/test/played-server';
 import { openPage, serverPage, startApp } from '@/kit/test/real-app';
@@ -37,7 +38,7 @@ const focused = () =>
         : document.activeElement?.textContent;
 const button = (name: string) =>
     browser.getByRole('button', { name, exact: true });
-const press = (name: string) => userEvent.click(button(name));
+const press = (name: string) => pressByHand(button(name));
 /** The button of the page. The one of a question may have the same name. */
 const pressTwice = (name: string) => userEvent.dblClick(button(name));
 const settled = () => act(() => new Promise((done) => setTimeout(done, 250)));
