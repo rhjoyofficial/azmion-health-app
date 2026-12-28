@@ -27,7 +27,9 @@ it('opens a live line only for a login that is signed in on a live device', func
 
 it('nothing else on the server broadcasts: no event or notice implements a broadcast contract, nothing calls broadcast()', function (): void {
     $files = SourceScan::serverFiles(['app', 'routes', 'database']);
-    $hits = [...SourceScan::globalCalls($files, ['broadcast']), ...SourceScan::staticCalls($files, ['Broadcast'], ['channel', 'private', 'presence', 'on', 'event'])];
+    // The channels stand in routes/channels.php, and the test above names each of them.
+    $elsewhere = array_values(array_filter($files, fn (string $path): bool => ! Str::endsWith(str_replace('\\', '/', $path), 'routes/channels.php')));
+    $hits = [...SourceScan::globalCalls($files, ['broadcast']), ...SourceScan::staticCalls($files, ['Broadcast'], ['private', 'presence', 'on', 'event']), ...SourceScan::staticCalls($elsewhere, ['Broadcast'], ['channel'])];
     foreach ($files as $path) {
         if (preg_match('/ShouldBroadcast|broadcastOn|toBroadcast|InteractsWithSockets/', (string) file_get_contents($path)) === 1 && ! Str::endsWith(str_replace('\\', '/', $path), BROADCAST_EVENTS)) {
             $hits[] = $path;
