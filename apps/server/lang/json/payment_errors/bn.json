@@ -15,5 +15,6 @@
     "payment_errors.refund_sent": "এই রিফান্ড আগেই পাঠানো হয়েছে।",
     "payment_errors.second_person_needed": "দ্বিতীয় একজনকে সম্মতি দিতে হবে। বদলটি তাঁর অপেক্ষায় আছে।",
     "payment_errors.due_in_other_payment": "আগের একটি বাকি টাকা অন্য একটি চলমান পেমেন্টের মধ্যে আছে। সেই পেমেন্টটি শেষ করুন, অথবা সেটি বন্ধ করে এখানে টাকা দিন।",
-    "payment_errors.being_paid_by_another": "পরিবারের কেউ এখনই এটির টাকা দিচ্ছেন।"
+    "payment_errors.being_paid_by_another": "পরিবারের কেউ এখনই এটির টাকা দিচ্ছেন।",
+    "payment_errors.nothing_to_give_back": "এই পেমেন্ট থেকে আর কিছু ফেরত চাওয়ার নেই। কী ফেরত গেছে, তা এই পাতায় আছে।"
 }

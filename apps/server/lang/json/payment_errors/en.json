@@ -15,5 +15,6 @@
     "payment_errors.refund_sent": "This refund is on its way already.",
     "payment_errors.second_person_needed": "A second person must agree. The change waits for them.",
     "payment_errors.due_in_other_payment": "An open amount of before is part of another payment that is still running. Go on with that payment, or stop it and pay here.",
-    "payment_errors.being_paid_by_another": "Somebody of the family is paying for this right now."
+    "payment_errors.being_paid_by_another": "Somebody of the family is paying for this right now.",
+    "payment_errors.nothing_to_give_back": "Nothing of this payment can be asked back any more. This page shows what came back."
 }
