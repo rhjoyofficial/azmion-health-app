@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Notify;
 
 use App\Core\Crypto\BlindIndex;
+use App\Core\Database\Casts\PgArray;
 use App\Core\Time\Clock;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -39,6 +40,21 @@ final class NoticeKeys
         } while (! $isNew && DB::select('SELECT 1 FROM notice_keys WHERE key = ? FOR KEY SHARE', [$key]) === []);
 
         return $isNew ? $key : null;
+    }
+
+    /**
+     * Which of these were not told yet, in one statement, for a clock that asks about many each minute. It claims nothing: whoever
+     * writes the notice still asks claim().
+     *
+     * @param  list<string>  $onces
+     * @return list<string>
+     */
+    public function untold(array $onces): array
+    {
+        $keys = array_map(self::sealed(...), $onces);
+        $told = $keys === [] ? [] : array_column(DB::select('SELECT key FROM notice_keys WHERE key = ANY (?::text[])', [PgArray::literal($keys)]), 'key', 'key');
+
+        return array_values(array_filter($onces, fn (string $once, int $place): bool => ! isset($told[$keys[$place]]), ARRAY_FILTER_USE_BOTH));
     }
 
     /** Waits for every change that has just been told "told before"; who ends a message as not true any more asks again after it. */

@@ -196,4 +196,37 @@ final class Families
                 ->whereIn('family_group_id', FamilyMember::query()->select('family_group_id')->where('person_id', $person->id)->where('member_role', 'dependant')->whereNull('left_at'))))
             ->orderBy('id')->get()->all());
     }
+
+    /**
+     * managersOfId() for many people at once, in three statements, with the same answer for each: nobody for an erased person,
+     * and the managers of a removed or a switched-off one too, because PersonAccess says the no about them, scope by scope.
+     *
+     * @param  list<string>  $personIds
+     * @return array<string, list<User>> by person id, for every id asked
+     */
+    public function managersOfIds(array $personIds): array
+    {
+        $people = Person::query()->whereIn('id', $personIds)->whereNull('erased_at')->toBase()->pluck('user_id', 'id');
+        $userIds = $people->map(fn (?string $own): array => $own === null ? [] : [$own])->all();
+        $rows = DB::table('family_members as child')->join('family_members as adult', 'adult.family_group_id', '=', 'child.family_group_id')
+            ->join('persons as manager', 'manager.id', '=', 'adult.person_id')
+            ->whereIn('child.person_id', $people->filter(fn (?string $own): bool => $own === null)->keys())->where('child.member_role', 'dependant')->whereNull('child.left_at')
+            ->whereNull('adult.left_at')->whereIn('adult.member_role', ['holder', 'adult'])->where('adult.can_manage_dependants', true)
+            ->whereNotNull('manager.user_id')->get(['child.person_id', 'manager.user_id']);
+        foreach ($rows as $row) {
+            $userIds[$row->person_id][] = $row->user_id;
+        }
+        $users = User::query()->whereIn('id', array_unique(array_merge(...array_values($userIds))))->get()->keyBy('id');
+
+        $managers = [];
+        foreach ($personIds as $personId) {
+            $own = $people[strtolower($personId)] ?? null;
+            $ids = array_unique($userIds[strtolower($personId)] ?? []);
+            sort($ids, SORT_STRING);
+            $known = array_filter(array_map(fn (string $id): ?User => $users->get($id), $ids));
+            $managers[$personId] = array_values(array_filter($known, fn (User $user): bool => $own !== null || $user->status === 'active'));
+        }
+
+        return $managers;
+    }
 }

@@ -132,6 +132,22 @@ final class BookingAccess
     }
 
     /**
+     * isHiddenFrom() for many at once, for each entry of the list its answer (the reminders of one minute).
+     *
+     * @param  list<array{0: User, 1: Booking}>  $asked
+     * @return list<bool>
+     */
+    public function areHiddenFrom(array $asked): array
+    {
+        $consults = $this->consults->ofMany(array_values(array_unique(array_map(fn (array $one): string => $one[1]->id, $asked))));
+        $with = array_filter($asked, fn (array $one): bool => isset($consults[$one[1]->id]));
+        $hidden = array_combine(array_keys($with), $this->hidden->hidesMany(
+            array_map(fn (array $one): array => [$one[0], $one[1]->person_id, $consults[$one[1]->id]['id']], array_values($with)), HiddenItemType::Consult->value));
+
+        return array_map(fn (int $place): bool => $hidden[$place] ?? false, array_keys($asked));
+    }
+
+    /**
      * The upazila where the person lives, for the hospitals of the emergency page (decision 9): the side sees it, but a caregiver
      * only with the scope `act_for` (plan-WP-08 decision 48). Null: 999 and the helplines, and the picker stands open.
      */

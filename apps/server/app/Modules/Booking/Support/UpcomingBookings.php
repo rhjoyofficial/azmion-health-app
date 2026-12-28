@@ -93,12 +93,13 @@ final class UpcomingBookings
     /**
      * The confirmed consults that start in this time, soonest first (for the reminders of WP-15).
      *
+     * @param  list<string>  $columns  a clock that reads thousands of them each minute needs two
      * @return Collection<int, Booking>
      */
-    public function between(CarbonImmutable $from, CarbonImmutable $to): Collection
+    public function between(CarbonImmutable $from, CarbonImmutable $to, array $columns = ['*']): Collection
     {
         return Booking::query()->where('status', BookingStatus::Confirmed->value)
             ->where(fn (Builder $query) => $query->where('scheduled_start', '>=', $from)->where('scheduled_start', '<', $to))
-            ->orderBy('scheduled_start')->orderBy('id')->get();
+            ->orderBy('scheduled_start')->orderBy('id')->get($columns);
     }
 }

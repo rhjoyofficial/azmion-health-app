@@ -356,6 +356,8 @@ final class NotificationTemplateSeeder extends Seeder
         'booking.reminder_day' => ['আগামীকাল আপনার পরামর্শ', '{{doctor}}-এর সাথে {{date}} তারিখে {{time}}-এ। শুরুর আগের {{hours}} ঘণ্টার মধ্যে বাতিল করলে টাকা ফেরত নেই।', 'Your consult is tomorrow', 'With {{doctor}} on {{date}} at {{time}}. If you cancel in the last {{hours}} hours before it, no money comes back.'],
         'booking.reminder_hour' => ['এক ঘণ্টা পর আপনার পরামর্শ', '{{doctor}}-এর সাথে {{time}}-এ। একটু আগে অ্যাপ খুলে রাখুন।', 'Your consult is in an hour', 'With {{doctor}} at {{time}}. Open the app a little earlier.'],
         'booking.reminder_soon' => ['একটু পর আপনার পরামর্শ', '{{minutes}} মিনিট পর শুরু। এখনই অপেক্ষার ঘরে আসতে পারেন।', 'Your consult begins soon', 'It begins in {{minutes}} minutes. You can come to the waiting room now.'],
+        // A mark of the setting that is none of the three: no word about how long it still takes.
+        'booking.reminder' => ['আপনার পরামর্শ আছে', '{{doctor}}-এর সাথে {{date}} তারিখে {{time}}-এ।', 'You have a consult', 'With {{doctor}} on {{date}} at {{time}}.'],
     ];
 
     /** The mail to the doctor (plan-WP-15 decision 10): a date and a time, never a patient. key => as SECURITY. */
