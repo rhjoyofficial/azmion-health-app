@@ -541,16 +541,20 @@ export function casesOfTheBusyButton(width: number) {
         it.each(['finger', 'Enter', 'Space'] as const)(
             '%s goes down on it, and it is ready before it is let go: nothing is pressed',
             async (how) => {
-                await saving('pay.unsent_without');
                 fails = true;
+                await saving('pay.unsent_without');
                 const place = middleOf('pay.go');
-                // One call for a key: the driver lets it go between two calls.
+                // One call for a key: the driver lets it go between two calls. It goes out with `then`.
                 const pressed =
                     how === 'finger'
                         ? pointerAt('pointerdown', place)
-                        : userEvent.keyboard(
-                              how === 'Enter' ? '{Enter>2500/}' : '{ >2500/}',
-                          );
+                        : userEvent
+                              .keyboard(
+                                  how === 'Enter'
+                                      ? '{Enter>2500/}'
+                                      : '{ >2500/}',
+                              )
+                              .then(() => true);
                 await wait(100);
                 await answers();
                 await expect.poll(text).toContain(word('pay.form_not_saved'));
