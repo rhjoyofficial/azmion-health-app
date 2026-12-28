@@ -5,6 +5,7 @@ import { screen, within } from '@testing-library/react';
 import { afterAll, beforeAll, expect, it, vi } from 'vite-plus/test';
 import { page as browser, userEvent } from 'vite-plus/test/browser/context';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { pressByHand } from '@/kit/test/browser-hand';
 import { w } from '@/kit/test/lang-words';
 import { playServer } from '@/kit/test/played-server';
 import type { PlayedAnswer } from '@/kit/test/played-server';
@@ -52,10 +53,14 @@ const pageOf = (component: string, url: string, props: object = {}) =>
     }) as never;
 let next: PlayedAnswer = {};
 
+/** Each case presses where the window of the case before it has just stood. */
+const press = (element: HTMLElement) =>
+    pressByHand(browser.elementLocator(element));
+
 const button = (key: string) =>
     screen.getByRole('button', { name: w('en', key) });
 const inDialog = async (role: 'alertdialog' | 'dialog', key: string) =>
-    userEvent.click(
+    press(
         within(await screen.findByRole(role)).getByRole('button', {
             name: w('en', key),
         }),
@@ -145,9 +150,9 @@ async function askToShare() {
             ],
         })) as typeof fetch;
     await userEvent.type(screen.getByRole('searchbox'), 'Salma');
-    await userEvent.click(await screen.findByRole('button', { name: /Salma/ }));
-    await userEvent.click(screen.getAllByRole('radio')[0]);
-    await userEvent.click(button('vault_pages.share.next'));
+    await press(await screen.findByRole('button', { name: /Salma/ }));
+    await press(screen.getAllByRole('radio')[0]);
+    await press(button('vault_pages.share.next'));
     await screen.findByRole('alertdialog');
 }
 
@@ -157,7 +162,7 @@ const presses: [string, () => Promise<unknown>, boolean?][] = [
         'hide',
         async () => {
             await openItem();
-            await userEvent.click(button('vault_pages.action.hide'));
+            await press(button('vault_pages.action.hide'));
             loginEnds();
             await inDialog('alertdialog', 'vault_pages.hide.confirm');
         },
@@ -166,7 +171,7 @@ const presses: [string, () => Promise<unknown>, boolean?][] = [
         'save a change',
         async () => {
             await openItem();
-            await userEvent.click(button('vault_pages.action.edit'));
+            await press(button('vault_pages.action.edit'));
             loginEnds();
             await inDialog('dialog', 'vault_pages.edit.save');
         },
@@ -175,7 +180,7 @@ const presses: [string, () => Promise<unknown>, boolean?][] = [
         'delete',
         async () => {
             await openItem();
-            await userEvent.click(button('vault_pages.action.delete'));
+            await press(button('vault_pages.action.delete'));
             loginEnds();
             await inDialog('alertdialog', 'vault_pages.delete.confirm');
         },
@@ -189,7 +194,7 @@ const presses: [string, () => Promise<unknown>, boolean?][] = [
                 shares,
             );
             loginEnds();
-            await userEvent.click(
+            await press(
                 screen.getAllByRole('button', {
                     name: new RegExp(w('en', 'vault_pages.shares.stop')),
                 })[0],
@@ -216,7 +221,7 @@ const presses: [string, () => Promise<unknown>, boolean?][] = [
                 })
                 .toBeGreaterThan(0);
             loginEnds();
-            await userEvent.click(button('vault_pages.viewer.next'));
+            await press(button('vault_pages.viewer.next'));
         },
         false,
     ],
@@ -239,18 +244,18 @@ const presses: [string, () => Promise<unknown>, boolean?][] = [
 it.each(
     [360, 1280].flatMap((width) =>
         presses.map(
-            ([name, press, withFocus = true]) =>
-                [width, name, press, withFocus] as const,
+            ([name, act, withFocus = true]) =>
+                [width, name, act, withFocus] as const,
         ),
     ),
 )(
     '%i px: the sign-in page opens at its top after: %s',
-    async (width, _name, press, withFocus) => {
+    async (width, _name, act, withFocus) => {
         await browser.viewport(width, 740);
         const realFetch = window.fetch;
 
         try {
-            await press();
+            await act();
             await expectSignInAtItsTop(withFocus);
         } finally {
             window.fetch = realFetch;
@@ -300,7 +305,7 @@ it.each([360, 1280])(
                     shares,
                 ),
             };
-            await userEvent.click(button('vault_pages.share.next'));
+            await press(button('vault_pages.share.next'));
             await inDialog('alertdialog', 'vault_pages.share.confirm');
             await expect
                 .poll(() => window.location.pathname)
