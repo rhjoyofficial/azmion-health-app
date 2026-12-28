@@ -264,6 +264,23 @@ export type WaitingList = {
     hasMore: boolean;
 };
 
+/** How the last nightly check with the bank went (decision 42). Before the first one: no date, no end, nothing red. */
+export type NightCheck = {
+    /** The day in Dhaka, YYYY-MM-DD; null before the first run. */
+    lastNight: string | null;
+    /** Null while it runs, or when it was stopped. */
+    endedAt: string | null;
+    /** Null with `endedAt`. */
+    tookSeconds: number | null;
+    /** How many payments and refunds nobody asked the bank about. */
+    notAsked: number;
+    /** The limit of a day was the reason. */
+    isLimitReached: boolean;
+    isRed: boolean;
+    /** Why the bank cannot be asked: a finished sentence in the language of the reader. */
+    bankShut: string | null;
+};
+
 export type MoneyHomePage = {
     /** Owed to patients: the balance of 2210. */
     owedTaka: number;
@@ -276,6 +293,12 @@ export type MoneyHomePage = {
     requestCount: number;
     /** Open differences between us and the bank (group E finds them). A stuck refund is counted above, not here. */
     differenceCount: number;
+    /** When the oldest of them was found. */
+    differencesSince: string | null;
+    /** Of them, open for too long (group E sends it). */
+    redDifferenceCount?: number;
+    /** Group E sends it. */
+    night?: NightCheck;
     waiting: WaitingList;
     /** `refunds` is null without the right to give refunds. */
     urls: {

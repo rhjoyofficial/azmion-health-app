@@ -215,5 +215,21 @@
     "money_office.ask.label": "Why the patient wants money back",
     "money_office.ask.hint": "No illness, no medicine: write only what is about the money.",
     "money_office.ask.send": "Send to finance",
-    "money_office.ask.sent": "Written down and sent. Finance will answer the patient."
+    "money_office.ask.sent": "Written down and sent. Finance will answer the patient.",
+    "money_office.home.oldest": "The oldest since {date}",
+    "money_office.home.red": "{n} open too long",
+    "money_office.night.title": "Nightly check with the bank",
+    "money_office.night.in_order": "In order",
+    "money_office.night.red": "Needs somebody now",
+    "money_office.night.never": "Has not run yet",
+    "money_office.night.unfinished": "Not finished",
+    "money_office.night.of": "Night of",
+    "money_office.night.ended": "Finished at",
+    "money_office.night.no_end": "It has no end yet",
+    "money_office.night.took": "It took",
+    "money_office.night.seconds": "{n} sec",
+    "money_office.night.minutes": "{n} min",
+    "money_office.night.not_asked": "Not asked about",
+    "money_office.night.limit": "The daily limit of questions to the bank was reached.",
+    "money_office.night.shut": "The bank cannot be asked"
 }

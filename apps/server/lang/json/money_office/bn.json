@@ -215,5 +215,21 @@
     "money_office.ask.label": "রোগী কেন টাকা ফেরত চান",
     "money_office.ask.hint": "রোগ বা ওষুধের কথা নয়: শুধু টাকার ব্যাপারটুকু লিখুন।",
     "money_office.ask.send": "ফাইন্যান্সে পাঠান",
-    "money_office.ask.sent": "লিখে ফাইন্যান্সে পাঠানো হয়েছে। ফাইন্যান্স রোগীকে উত্তর দেবে।"
+    "money_office.ask.sent": "লিখে ফাইন্যান্সে পাঠানো হয়েছে। ফাইন্যান্স রোগীকে উত্তর দেবে।",
+    "money_office.home.oldest": "সবচেয়ে পুরোনোটি {date} থেকে",
+    "money_office.home.red": "{n}টি অনেক দিন ধরে খোলা",
+    "money_office.night.title": "ব্যাংকের সঙ্গে রাতের হিসাব মেলানো",
+    "money_office.night.in_order": "ঠিক আছে",
+    "money_office.night.red": "এখনই কাউকে দেখতে হবে",
+    "money_office.night.never": "এখনো চলেনি",
+    "money_office.night.unfinished": "শেষ হয়নি",
+    "money_office.night.of": "কোন রাতের",
+    "money_office.night.ended": "শেষ হয়েছে",
+    "money_office.night.no_end": "এখনো শেষ হয়নি",
+    "money_office.night.took": "সময় লেগেছে",
+    "money_office.night.seconds": "{n} সেকেন্ড",
+    "money_office.night.minutes": "{n} মিনিট",
+    "money_office.night.not_asked": "যেগুলোর খোঁজ নেওয়া হয়নি",
+    "money_office.night.limit": "ব্যাংকের কাছে দিনে যতবার খোঁজ নেওয়া যায়, তার সীমা শেষ হয়েছে।",
+    "money_office.night.shut": "ব্যাংকের কাছে খোঁজ নেওয়া যাচ্ছে না"
 }
