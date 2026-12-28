@@ -60,6 +60,7 @@ it('is a payment to the end: only a good answer of the bank confirms the booking
     'failed' => ['failed', 'failed', BookingStatus::PendingPayment->value],
     'risky' => ['risky', 'on_hold', BookingStatus::PendingPayment->value],
     'no answer' => ['says_nothing', 'pending', BookingStatus::PendingPayment->value],
+    'an answer after the kept time' => ['late', 'pending', BookingStatus::PendingPayment->value],
 ]);
 
 it('knows no other button', function (mixed $button): void {

@@ -55,13 +55,15 @@ it('tells the one who paid, not the whole family, and leads to the payment', fun
 });
 
 it('tells the payer that we are checking, and everybody of finance who may decide it', function (): void {
-    [$finance, $locked, $office] = [OfficeFixtures::office(['FIN'], 'Ann Office'), OfficeFixtures::office(['FIN'], 'Ben Office'), OfficeFixtures::office(['OPS'], 'Cem Office')];
+    [$finance, $locked, $office, $before] = [OfficeFixtures::office(['FIN'], 'Ann Office'), OfficeFixtures::office(['FIN'], 'Ben Office'), OfficeFixtures::office(['OPS'], 'Cem Office'), OfficeFixtures::office(['FIN'], 'Dan Office')];
     $locked->forceFill(['status' => 'locked'])->save();
+    DB::table('user_roles')->where('user_id', $before->id)->update(['revoked_at' => $this->clock->now()]);
     $started = Pay::start($this->user, $this->booking->id);
     app(SettlePayment::class)->handle((string) $started->paymentId, [new BankTry(BankState::Valid, 'B-1', 'V-1', 1)]);
 
     expect(Payment::query()->sole()->status)->toBe('on_hold')->and(($this->told)())->toBe([MoneyNotices::CHECKING])
-        ->and(($this->told)($finance))->toBe([MoneyNotices::FOR_FINANCE_HELD])->and(($this->told)($locked))->toBe([])->and(($this->told)($office))->toBe([]);
+        ->and(($this->told)($finance))->toBe([MoneyNotices::FOR_FINANCE_HELD])->and(($this->told)($locked))->toBe([])->and(($this->told)($office))->toBe([])
+        ->and(($this->told)($before))->toBe([]);
 });
 
 it('says once that money comes back: on its way to the card, or in the wallet already', function (): void {
