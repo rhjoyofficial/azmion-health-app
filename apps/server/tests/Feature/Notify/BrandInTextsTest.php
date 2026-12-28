@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Notify\Models\NotificationTemplate;
 use App\Core\Notify\NoticeRules;
 use App\Core\Notify\Pot;
 use App\Core\Notify\SmsLength;
@@ -42,6 +43,17 @@ it('leaves a text alone that somebody has changed since', function (): void {
     $this->seed(NotificationTemplateSeeder::class);
 
     expect(DB::table('notification_templates')->where('key', 'staff.invite')->where('channel', 'sms')->where('locale', 'en')->where('status', 'published')->value('body'))->toBe('Welcome to Dorodi.');
+});
+
+it('leaves a published text also where somebody has a newer draft, and does not touch the draft', function (): void {
+    $text = ['key' => 'test.old_text', 'channel' => 'sms', 'locale' => 'en'];
+    DB::table('notification_templates')->insert([...$text, 'version' => 1, 'status' => 'published', 'body' => 'Dorodi: hello.', 'edited_by' => NotificationTemplate::SEEDED_BY]);
+    DB::table('notification_templates')->insert([...$text, 'version' => 2, 'status' => 'draft', 'body' => 'Good morning.', 'edited_by' => MessageFixtures::login()->id]);
+    $this->seed(NotificationTemplateSeeder::class);
+    $this->seed(NotificationTemplateSeeder::class);
+
+    expect(DB::table('notification_templates')->where($text)->orderBy('version')->get()->map(fn (object $one): string => "{$one->version} {$one->status} {$one->body}")->all())
+        ->toBe(['1 retired Dorodi: hello.', '2 draft Good morning.', '3 published {{brand}}: hello.']);
 });
 
 it('carries the new name in the next message', function (): void {
