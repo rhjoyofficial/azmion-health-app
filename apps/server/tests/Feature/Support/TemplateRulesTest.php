@@ -175,6 +175,25 @@ it('needs one line as the title of a mail and of a notice, and has none for an S
     expect(NotificationTemplate::query()->where('status', 'draft')->sole()->title)->toBeNull();
 });
 
+it('lets a title name nothing but us, because it is seen alone', function (string $value): void {
+    foreach (['in_app', 'email'] as $channel) {
+        $text = TextFixtures::live('booking.doctor_new', $channel);
+        expect(rulesWrong($text, $text->body, "News for {{ {$value} }}"))->toBe(['title' => [Words::get('message_texts.error.title_value', ['list' => '{{'.$value.'}}'])]])
+            ->and(rulesWrong($text, $text->body, 'News from {{brand}}'))->toBe([])
+            ->and(app(TextRules::class)->titleValues($text))->toBe(['brand']);
+    }
+    // The own texts that name one in the words may go on doing so.
+    expect(app(TextRules::class)->titleValues(TextFixtures::live()))->toBe([]);
+
+    TextFixtures::admin();
+    $text = TextFixtures::live('booking.doctor_new', 'in_app');
+    TextFixtures::save($text, 'New: {{date}}.', ['title' => "News for {{{$value}}}"])->assertSessionHasErrors('title');
+    TextFixtures::save($text, 'New: {{date}}.', ['title' => 'News'])->assertSessionHasNoErrors();
+    NotificationTemplate::query()->where('status', 'draft')->sole()->forceFill(['title' => "News for {{{$value}}}"])->save();
+    TextFixtures::publish($text)->assertSessionHasErrors('title');
+    expect(TextFixtures::versions($text))->toBe(['1 published', '2 draft']);
+})->with(['name', 'family', 'caregiver', 'reason', 'date', 'doctor']);
+
 it('lets no title of a notice name the doctor, when saving and when publishing, and the words may', function (): void {
     TextFixtures::admin();
     $text = TextFixtures::live('booking.confirmed', 'in_app');

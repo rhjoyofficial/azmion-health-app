@@ -12,6 +12,7 @@ import { TextInput } from '@/kit/forms/text-input';
 import { Textarea } from '@/kit/forms/textarea';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard } from '@/kit/layouts/admin-page';
+import { OurNameTyped } from './our-name';
 import { Preview, WrittenBy } from './parts';
 import type {
     MessageLanguage,
@@ -306,20 +307,21 @@ function WordsForm({
     canSave: boolean;
 }) {
     const { t } = useI18n();
-    const { values, mustKeep } = page.texts[language];
+    const { values, titleValues, mustKeep } = page.texts[language];
     const hasTitle = page.channel !== 'sms';
     const body = useRef<HTMLTextAreaElement>(null);
+    const title = useRef<HTMLInputElement>(null);
 
     /** Where the cursor stands, or at the end. */
-    const insert = (value: string) => {
-        const field = body.current;
-        const from = field?.selectionStart ?? typed.body.length;
+    const insert = (name: keyof Words, value: string) => {
+        const field = name === 'body' ? body.current : title.current;
+        const from = field?.selectionStart ?? typed[name].length;
         const to = field?.selectionEnd ?? from;
         const word = `{{${value}}}`;
 
         onType((now) => ({
             ...now,
-            body: now.body.slice(0, from) + word + now.body.slice(to),
+            [name]: now[name].slice(0, from) + word + now[name].slice(to),
         }));
         // After React has put the new words in, or the cursor would jump to the end.
         requestAnimationFrame(() => {
@@ -349,17 +351,37 @@ function WordsForm({
                     {(control) => (
                         <TextInput
                             {...control}
+                            ref={title}
                             lang={language}
                             maxLength={LONGEST.title}
                             autoComplete="off"
                             value={typed.title}
                             onChange={(event) => {
-                                const title = event.target.value;
-                                onType((now) => ({ ...now, title }));
+                                const words = event.target.value;
+                                onType((now) => ({ ...now, title: words }));
                             }}
                         />
                     )}
                 </FormField>
+            ) : null}
+            {hasTitle ? (
+                <div className="flex flex-col gap-2">
+                    <OurNameTyped
+                        words={typed.title}
+                        field={t('message_texts.field.title')}
+                        onReplace={(words) =>
+                            onType((now) => ({ ...now, title: words }))
+                        }
+                    />
+                    <ValueButtons
+                        values={titleValues}
+                        field={t('message_texts.field.title')}
+                        onPress={(value) => insert('title', value)}
+                    />
+                    <p className="text-caption-regular text-text-secondary">
+                        {t('message_texts.values.in_title')}
+                    </p>
+                </div>
             ) : null}
             <FormField
                 label={t('message_texts.field.body')}
@@ -386,6 +408,11 @@ function WordsForm({
                     />
                 )}
             </FormField>
+            <OurNameTyped
+                words={typed.body}
+                field={t('message_texts.field.body')}
+                onReplace={(words) => onType((now) => ({ ...now, body: words }))}
+            />
             <div
                 role="group"
                 aria-label={t('message_texts.values.title')}
@@ -397,35 +424,11 @@ function WordsForm({
                 <p className="text-caption-regular text-text-secondary">
                     {t('message_texts.values.hint')}
                 </p>
-                <ul className="flex flex-wrap gap-2">
-                    {values.map((value) => {
-                        const name = t(`message_texts.value.${value}`);
-
-                        return (
-                            <li key={value}>
-                                <button
-                                    type="button"
-                                    aria-label={t(
-                                        'message_texts.values.insert',
-                                        { name },
-                                    )}
-                                    onClick={() => insert(value)}
-                                    className="inline-flex min-h-touch max-w-full flex-wrap items-center gap-x-2 rounded-md border border-border-default bg-surface-card px-3 text-label text-text-link"
-                                >
-                                    {name}
-                                    {mustKeep.includes(value) ? (
-                                        <span
-                                            aria-hidden
-                                            className="text-text-danger"
-                                        >
-                                            *
-                                        </span>
-                                    ) : null}
-                                </button>
-                            </li>
-                        );
-                    })}
-                </ul>
+                <ValueButtons
+                    values={values}
+                    mustKeep={mustKeep}
+                    onPress={(value) => insert('body', value)}
+                />
                 {mustKeep.length === 0 ? null : (
                     <p className="text-caption-regular text-text-secondary">
                         <span aria-hidden className="text-text-danger">
@@ -508,5 +511,48 @@ function EarlierWords({
                 </ul>
             )}
         </section>
+    );
+}
+
+/** What can be filled in, each with its plain name; a press puts it where the cursor stood. */
+function ValueButtons({
+    values,
+    mustKeep = [],
+    field,
+    onPress,
+}: {
+    values: string[];
+    mustKeep?: string[];
+    /** Said with the name of the button, when it is not the words that it goes into. */
+    field?: string;
+    onPress: (value: string) => void;
+}) {
+    const { t } = useI18n();
+
+    return (
+        <ul className="flex flex-wrap gap-2">
+            {values.map((value) => {
+                const name = t(`message_texts.value.${value}`);
+                const press = t('message_texts.values.insert', { name });
+
+                return (
+                    <li key={value}>
+                        <button
+                            type="button"
+                            aria-label={field ? `${press}, ${field}` : press}
+                            onClick={() => onPress(value)}
+                            className="inline-flex min-h-touch max-w-full flex-wrap items-center gap-x-2 rounded-md border border-border-default bg-surface-card px-3 text-label text-text-link"
+                        >
+                            {name}
+                            {mustKeep.includes(value) ? (
+                                <span aria-hidden className="text-text-danger">
+                                    *
+                                </span>
+                            ) : null}
+                        </button>
+                    </li>
+                );
+            })}
+        </ul>
     );
 }

@@ -48,6 +48,8 @@ export type MessageTextSide = {
     old: MessageTextOld[];
     /** The values it may name. */
     values: string[];
+    /** Those that its title may name too; empty for an SMS, which has none. */
+    titleValues: string[];
     /** Those that may not be taken out. */
     mustKeep: string[];
     saveUrl: string;

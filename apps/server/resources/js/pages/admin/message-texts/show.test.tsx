@@ -204,6 +204,58 @@ describe('a content editor', () => {
     });
 });
 
+describe('our name typed as letters', () => {
+    beforeEach(() => {
+        setAdminPage(URL, {
+            extra: { brand: { name_en: 'Sukhee', name_bn: 'সুখী' } },
+        });
+    });
+
+    it('is seen at once, and one press puts the value in its place', async () => {
+        renderKit(<MessageText {...textPage()} />);
+        const user = await type('SUKHEE: see সুখীর app, Sukheen.');
+
+        expect(
+            card('English').getByText('Our name is typed as letters.'),
+        ).toBeVisible();
+        await user.click(button('Put in {{brand}}, Words'));
+
+        expect(box()).toHaveValue('{{brand}}: see {{brand}}র app, Sukheen.');
+        expect(
+            card('English').queryByRole('button', { name: /^Put in \{\{brand/ }),
+        ).toBeNull();
+    });
+
+    it('is seen in a title too', async () => {
+        renderKit(<MessageText {...mailPage()} />);
+        const user = userEvent.setup();
+        const title = card('English').getByRole('textbox', { name: /^Title/ });
+        await user.clear(title);
+        await user.type(title, 'News from Sukhee');
+        await user.click(button('Put in {{brand}}, Title'));
+
+        expect(title).toHaveValue('News from {{brand}}');
+    });
+});
+
+it('offers only our name for a title, and puts it where the cursor stood', async () => {
+    const user = userEvent.setup();
+    renderKit(<MessageText {...mailPage()} />);
+    const title = card('English').getByRole('textbox', { name: /^Title/ });
+    await user.clear(title);
+    await user.type(title, 'News from ');
+
+    expect(
+        card('English')
+            .getAllByRole('button', { name: /, Title$/ })
+            .map((one) => one.textContent),
+    ).toEqual(['Our name']);
+    await user.click(button('Put in Our name, Title'));
+
+    expect(title).toHaveValue('News from {{brand}}');
+    expect(box()).toHaveValue('A patient booked your time on {{date}} at {{time}}.');
+});
+
 describe('two editors at once', () => {
     const others: MessageTextPage = textPage({ version: 'W/"en-2"', draft });
 

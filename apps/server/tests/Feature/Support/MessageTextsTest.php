@@ -352,6 +352,56 @@ it('has exactly one published text after every step, also after the seeder ran a
     expect(TextFixtures::live()->body)->toBe(TEXT_NEW.' Two.');
 });
 
+/** @return list<string> every key, channel and language that has not exactly one published text */
+function textsWithoutOne(): array
+{
+    return DB::table('notification_templates')->groupBy('key', 'channel', 'locale')->havingRaw("count(*) FILTER (WHERE status = 'published') <> 1")
+        ->selectRaw("key || ' ' || channel || ' ' || locale AS text")->pluck('text')->all();
+}
+
+// TextVersions::lock() hangs on this: the published row is what the second one waits for.
+it('leaves no text without its published one, by no way and at no fault', function (string $channel, string $locale): void {
+    TextFixtures::admin();
+    $text = TextFixtures::live($channel === 'email' ? 'booking.doctor_new' : 'booking.confirmed', $channel, $locale);
+    $words = ['title' => $channel === 'sms' ? null : 'News', 'accept_parts' => null];
+    $slots = DB::table('notification_templates')->distinct()->count(DB::raw("key || ' ' || channel || ' ' || locale"));
+    $new = fn (string $body): bool => TextFixtures::save($text, $body, $words)->isRedirect();
+    $back = fn () => TextFixtures::post($text, '/restore', ['version' => TextFixtures::shown($text)]);
+    $new('First new words, {{date}}.');
+    TextFixtures::publish($text)->assertSessionHasNoErrors();
+    $new('Second new words, {{date}}.');
+    $before = TextFixtures::versions($text);
+    expect($before)->toBe(['1 retired', '2 published', '3 draft'])->and(textsWithoutOne())->toBe([]);
+
+    // The work dies before the old one ends, between the two, and when the new one stands already.
+    $dies = null;
+    $die = fn (string $where): Closure => function (NotificationTemplate $row) use (&$dies, $where): void {
+        if ($dies === $where && $row->status->value === ($where === 'before' ? 'retired' : 'published')) {
+            throw new RuntimeException("dead {$where}");
+        }
+    };
+    NotificationTemplate::updating($die('before'));
+    NotificationTemplate::saving($die('between'));
+    NotificationTemplate::saved($die('after'));
+    $this->withoutExceptionHandling();
+    foreach (['before', 'between', 'after'] as $dies) {
+        foreach ([fn () => TextFixtures::publish($text), $back] as $way) {
+            expect($way)->toThrow(RuntimeException::class, "dead {$dies}")
+                ->and(TextFixtures::versions($text))->toBe($before)->and(textsWithoutOne())->toBe([]);
+        }
+    }
+    $dies = null;
+    $this->withExceptionHandling();
+
+    // Wrong words, an old page, nothing to publish, a way back, and the seeder once more.
+    foreach ([fn () => $new('{{nobody}}'), fn () => $new(''), fn () => $new('See bad.example'), fn () => TextFixtures::publish($text, ['version' => 'old']), $back, $back, fn () => TextFixtures::publish($text),
+        fn () => TextFixtures::publish($text), $back, fn () => MessageFixtures::boot()] as $number => $step) {
+        $step();
+        expect(textsWithoutOne())->toBe([], "after step {$number}");
+    }
+    expect(DB::table('notification_templates')->distinct()->count(DB::raw("key || ' ' || channel || ' ' || locale")))->toBe($slots);
+})->with(['sms', 'in_app', 'email'])->with(['bn', 'en']);
+
 it('refuses to publish nothing, or the words that are sent already, and to save what is unchanged', function (): void {
     TextFixtures::admin();
     $text = TextFixtures::live();

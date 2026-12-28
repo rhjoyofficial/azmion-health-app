@@ -44,6 +44,7 @@ export const side = (
     draft: null,
     old: [],
     values: ['brand', 'date', 'time'],
+    titleValues: [],
     mustKeep: [],
     saveUrl: '/admin/message-texts/v-1',
     publishUrl: null,
@@ -109,7 +110,7 @@ export const mailPage = (): MessageTextPage => {
     });
 
     return textPage(
-        { live: mail, mustKeep: ['link'], values: ['brand', 'date', 'link'] },
+        { live: mail, mustKeep: ['link'], values: ['brand', 'date', 'link'], titleValues: ['brand'] },
         { channel: 'email', pot: null, name: 'New booking' },
     );
 };

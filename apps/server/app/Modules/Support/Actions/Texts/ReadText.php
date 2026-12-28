@@ -51,6 +51,7 @@ final class ReadText
                     'restoreUrl' => $mayPublish ? self::url($one, '/restore') : null,
                 ])->values()->all(),
                 'values' => $this->rules->values($live),
+                'titleValues' => $this->rules->titleValues($live),
                 'mustKeep' => $this->rules->mustKeep($live),
                 'saveUrl' => self::url($live),
                 'publishUrl' => $mayPublish && $text->draft !== null ? self::url($live, '/publish') : null,

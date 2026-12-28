@@ -44,7 +44,7 @@ function reasonWords(t: Translate, reason: string, known: string[]): string {
 
     return own === reason
         ? words
-        : `${words}. ${t('message_texts.log.reason.after_unknown')}`;
+        : t('message_texts.log.reason.after_unknown', { why: words });
 }
 
 export default function MessageLog({

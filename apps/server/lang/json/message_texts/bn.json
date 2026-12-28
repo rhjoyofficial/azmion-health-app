@@ -78,6 +78,7 @@
     "message_texts.field.body": "লেখা",
     "message_texts.our_name.typed": "আমাদের নাম অক্ষরে লেখা আছে।",
     "message_texts.our_name.replace": "{place} বসিয়ে দিন",
+    "message_texts.values.in_title": "শিরোনামে শুধু এটি বসানো যায়। লেখাটি আর পড়তে পারেন না, এমন মানুষও শিরোনাম দেখেন।",
     "message_texts.values.title": "যে ঘরগুলো বসানো যায়",
     "message_texts.values.hint": "চাপ দিলে লেখায় বসে। পাঠানোর সময় আসল তথ্য বসে যায়।",
     "message_texts.values.must": "{name} রাখতেই হবে",
@@ -146,7 +147,7 @@
     "message_texts.error.bracket": "একটি ঘর ঠিকমতো লেখা হয়নি। তালিকা থেকে চাপ দিয়ে বসান।",
     "message_texts.error.address": "এখানে ওয়েব ঠিকানা লেখা যায় না, আমাদেরটিও না: তালিকায় {place} থাকলে সেটি বসান, না থাকলে ঠিকানাটি বাদ দিন। বিন্দুর পরে ফাঁকা জায়গা দিন।",
     "message_texts.error.our_name": "আমাদের নাম অক্ষরে লিখবেন না। তার জায়গায় {place} লিখুন, তাহলে নাম বদলালেও লেখা ঠিক থাকবে।",
-    "message_texts.error.title_value": "{list} শিরোনামে বসানো যায় না: যিনি পরামর্শটি আর দেখতে পারেন না, তিনিও শিরোনাম দেখেন। নিচের লেখায় বসান।",
+    "message_texts.error.title_value": "{list} শিরোনামে বসানো যায় না: লেখাটি আর পড়তে পারেন না, এমন মানুষও শিরোনাম দেখেন। নিচের লেখায় বসান।",
     "message_texts.error.fixed_word": "\"{word}\" এখানে লেখা যায় না, কারণ ফোনের পর্দায় অন্যরাও দেখে।",
     "message_texts.error.too_long": "লেখাটি অনেক লম্বা। সর্বোচ্চ {n}টি এসএমএস।",
     "message_texts.error.costs": "এই লেখায় প্রতিবার {n}টি এসএমএস লাগবে। জেনে নিয়ে টিক দিন।",
@@ -205,6 +206,6 @@
     "message_texts.log.reason.too_fast": "খুব দ্রুত অনেক বার্তা",
     "message_texts.log.reason.finished": "কাজটি আগেই শেষ",
     "message_texts.log.reason.not_recorded": "ফল লেখা যায়নি",
-    "message_texts.log.reason.after_unknown": "আগে একবার চেষ্টা হয়েছিল, উত্তর আসেনি",
+    "message_texts.log.reason.after_unknown": "{why}। আগে একবার চেষ্টা হয়েছিল, উত্তর আসেনি",
     "message_texts.log.reason.other": "সেবার উত্তর: {code}"
 }
