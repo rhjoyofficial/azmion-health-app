@@ -127,6 +127,12 @@ final class PayFixtures
         return array_values(Refund::query()->orderBy('id')->get()->map(static fn (Refund $one): array => [$one->reason_code, $one->status, $one->amount_taka, $one->wallet_taka, $one->to_send_taka])->all());
     }
 
+    /** The refund of this booking that waits for a second person, as their page shows it; some other id when none waits. */
+    public static function waitingRow(string $bookingId): string
+    {
+        return Refund::query()->where('booking_id', $bookingId)->where('status', 'requested')->orderBy('id')->value('id') ?? (string) Str::uuid7();
+    }
+
     /** Started, paid at the bank and settled. */
     public static function paid(User $user, string $bookingId, bool $useWallet = false, int $shown = BookingFixtures::FEE): Payment
     {

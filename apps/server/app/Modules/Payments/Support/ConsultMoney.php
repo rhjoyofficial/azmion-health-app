@@ -36,6 +36,12 @@ final readonly class ConsultMoney
         return (int) $this->dues->sum('owed_taka');
     }
 
+    /** What leaves us when $backTaka go back: an open due is closed first (decision 27). */
+    public function leavingTaka(int $backTaka): int
+    {
+        return max(0, $backTaka - $this->owedTaka());
+    }
+
     /** The share of the doctor without what was taken back. */
     public function shareLeftTaka(): int
     {

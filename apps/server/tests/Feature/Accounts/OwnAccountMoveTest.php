@@ -17,11 +17,15 @@ use App\Modules\Accounts\Models\PersonAllergy;
 use App\Modules\Accounts\Models\PersonCondition;
 use App\Modules\Accounts\Models\PersonIdentity;
 use App\Modules\Accounts\Models\PrivacyRule;
+use App\Modules\Accounts\Support\Moves\OwnAccountRefusals;
 use App\Modules\Accounts\Support\PeopleLists;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\Scope;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\Payments\Models\Checkout;
+use App\Modules\Payments\Models\RefundRequest;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -284,6 +288,8 @@ function oamObstacle(string $what, User $holder, Person $child, User $young, Per
         'a booking' => Booking::factory()->create(['person_id' => $signUp->id, 'status' => 'completed']),
         'a booking with words' => Booking::factory()->create(['person_id' => $signUp->id, 'status' => 'cancelled', 'cancel_reason' => 'They rang us']),
         'cancelled a booking' => Booking::factory()->create(['person_id' => $stranger()[1]->id, 'status' => 'cancelled', 'cancelled_by' => $young->id]),
+        // On the basket of somebody else: only the request names them.
+        'asked for money back' => RefundRequest::factory()->create(['checkout_id' => Checkout::factory(), 'asked_by' => $young->id, 'for_user_id' => $stranger()[0]->id]),
         'another birth date' => DB::table('persons')->where('id', $signUp->id)->update(['birth_date' => '2010-05-02']),
         'a hold on the child' => LegalHold::factory()->create(['person_id' => $child->id]),
         'a hold on the login' => LegalHold::factory()->create(['person_id' => $signUp->id]),
@@ -317,18 +323,23 @@ describe('the accept is refused, and changes nothing', function (): void {
         ['shares something', 'login_not_empty'], ['was given something', 'login_not_empty'],
         ['an old request', 'login_not_empty'], ['an export', 'login_not_empty'], ['invited a caregiver', 'login_not_empty'], ['login asked', 'login_not_empty'],
         ['a file', 'login_used_elsewhere'], ['a perk', 'login_used_elsewhere'],
-        ['a booking', 'login_used_elsewhere'], ['a booking with words', 'login_used_elsewhere'], ['cancelled a booking', 'login_used_elsewhere'],
+        ['a booking', 'login_used_elsewhere'], ['a booking with words', 'login_used_elsewhere'], ['cancelled a booking', 'login_used_elsewhere'], ['asked for money back', 'login_used_elsewhere'],
         ['a hold on the child', 'legal_hold'], ['a hold on the login', 'legal_hold'],
         ['child asked', 'deletion_open'], ['starter asked', 'deletion_open'],
         ['both too young', 'not_at_the_age'],
     ]);
 
-    it('passes over a column of words only beside the person_id that is asked in its place; every doubt is a no', function (array $columns, bool $isTheirs, ?string $reason): void {
+    it('passes over a column of words only beside a key to the person or the login that every row has and that is asked; every doubt is a no', function (array $columns, bool $isTheirs, ?string $reason): void {
+        // Before anybody is made: PostgreSQL makes no key to a table with checks still open.
+        DB::statement('CREATE UNIQUE INDEX oam_pair ON users (id, account_kind)');
+        DB::statement('CREATE TABLE oam_planted (id uuid PRIMARY KEY, person_id uuid NOT NULL REFERENCES persons (id), some_user_id uuid, booking_id uuid, words text,
+            login_id uuid NOT NULL REFERENCES users (id), maybe_id uuid REFERENCES users (id), loose_id uuid NOT NULL,
+            half_id uuid NOT NULL, half_kind text, FOREIGN KEY (half_id, half_kind) REFERENCES users (id, account_kind))');
         [$holder, , , $child] = OwnMoveFixtures::family();
         [$young, $signUp] = OwnMoveFixtures::young();
         $move = OwnMoveFixtures::started($holder, $child, $young);
-        DB::statement('CREATE TABLE oam_planted (id uuid PRIMARY KEY, person_id uuid, some_user_id uuid, booking_id uuid, words text)');
-        DB::table('oam_planted')->insert(['id' => (string) Str::uuid7(), 'person_id' => $child->id, 'some_user_id' => $isTheirs ? $young->id : $holder->id, 'words' => 'x']);
+        DB::table('oam_planted')->insert(['id' => (string) Str::uuid7(), 'person_id' => $child->id, 'some_user_id' => $isTheirs ? $young->id : $holder->id, 'words' => 'x',
+            'login_id' => $isTheirs ? $young->id : $holder->id, 'maybe_id' => $holder->id, 'loose_id' => $holder->id, 'half_id' => $holder->id]);
         $rows = [];
         foreach ($columns as $column => $row) {
             $rows["oam_planted.{$column}"] = ['subject' => 'person', 'export' => 'none: planted', 'erase' => 'delete', 'owner_wp' => 'WP-99', 'implemented' => false, ...$row];
@@ -349,8 +360,48 @@ describe('the accept is refused, and changes nothing', function (): void {
         'words beside a booking only' => [['booking_id' => [], 'words' => ['erase' => 'anonymise:words']], false, 'login_used_elsewhere'],
         'words beside a person who is not asked: WP-08' => [['person_id' => ['owner_wp' => 'WP-08'], 'words' => ['erase' => 'anonymise:words']], false, 'login_used_elsewhere'],
         'words beside a person who is not asked: a login' => [['person_id' => ['subject' => 'user'], 'words' => ['erase' => 'anonymise:words']], false, 'login_used_elsewhere'],
+        'words beside a login that every row has' => [['login_id' => [], 'words' => ['erase' => 'anonymise:words']], false, null],
+        'words beside their own login' => [['login_id' => [], 'words' => ['erase' => 'anonymise:words']], true, 'login_used_elsewhere'],
+        'words beside a login that a row may lack' => [['maybe_id' => [], 'words' => ['erase' => 'anonymise:words']], false, 'login_used_elsewhere'],
+        'words beside an id that is no key to a login' => [['loose_id' => [], 'words' => ['erase' => 'anonymise:words']], false, 'login_used_elsewhere'],
+        'words beside half of a key, which holds nothing while the other half is empty' => [['half_id' => [], 'words' => ['erase' => 'anonymise:words']], false, 'login_used_elsewhere'],
+        'words beside a login that is not asked: WP-08' => [['login_id' => ['owner_wp' => 'WP-08'], 'words' => ['erase' => 'anonymise:words']], false, 'login_used_elsewhere'],
         'words alone' => [['words' => ['erase' => 'anonymise:words']], false, 'login_used_elsewhere'],
     ]);
+
+    it('does not see a login in a column without a row in the map, and the test of the map names that column', function (): void {
+        // Before anybody is made: PostgreSQL makes no key to a table with checks still open.
+        DB::statement('CREATE TABLE oam_planted (id uuid PRIMARY KEY, login_id uuid NOT NULL REFERENCES users (id), second_id uuid NOT NULL REFERENCES users (id), words text)');
+        [$holder, , , $child] = OwnMoveFixtures::family();
+        [$young] = OwnMoveFixtures::young();
+        $move = OwnMoveFixtures::started($holder, $child, $young);
+        DB::table('oam_planted')->insert(['id' => (string) Str::uuid7(), 'login_id' => $holder->id, 'second_id' => $young->id, 'words' => 'x']);
+        $row = ['subject' => 'person', 'export' => 'none: planted', 'erase' => 'delete', 'owner_wp' => 'WP-99', 'implemented' => false];
+        oamMap(['oam_planted.login_id' => $row, 'oam_planted.words' => ['erase' => 'anonymise:words'] + $row]);
+
+        OwnMoveFixtures::accept($young, $move);
+
+        // The same question PersonDataMapTest asks of the real map, where the answer has to be none.
+        expect(OwnMoveFixtures::refusedFor())->toBeNull()
+            ->and(app(PersonDataMap::class)->unmappedForeignKeys())->toContain('oam_planted.second_id')->not->toContain('oam_planted.login_id');
+    });
+
+    it('asks the database about all tables at once, however many of them hold words', function (): void {
+        [$holder, , , $child] = OwnMoveFixtures::family();
+        [$young, $signUp] = OwnMoveFixtures::young();
+        $move = OwnMoveFixtures::started($holder, $child, $young);
+        $asked = [];
+        DB::listen(function (QueryExecuted $query) use (&$asked): void {
+            if (preg_match('/information_schema|pg_constraint|AS used/', $query->sql) === 1) {
+                $asked[] = $query->sql;
+            }
+        });
+
+        $reason = app(OwnAccountRefusals::class)->ofAccept($move, $child->refresh(), $signUp->refresh(), $young, Person::query()->where('user_id', $holder->id)->sole());
+
+        // What the columns are, at most one more for the keys, and the question itself. bookings and refund_requests hold words.
+        expect($reason)->toBeNull()->and(count($asked))->toBeGreaterThan(1)->toBeLessThanOrEqual(3);
+    });
 
     it('when a parent typed their own number: neither profile changes', function (): void {
         [$holder, , $group, $child] = OwnMoveFixtures::family();
