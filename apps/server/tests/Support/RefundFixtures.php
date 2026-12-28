@@ -23,7 +23,7 @@ use Illuminate\Testing\TestResponse;
 final class RefundFixtures
 {
     /** What the whole site gives to every page of the office. */
-    private const array SHARED = ['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices', 'stepUp', 'problem', 'pickedPerson'];
+    private const array SHARED = ['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices', 'stepUp', 'problem', 'pickedPerson', 'menuCounts', 'unreadNotices'];
 
     public static function send(string $refundId): Refund
     {
