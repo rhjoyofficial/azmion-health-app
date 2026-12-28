@@ -146,7 +146,7 @@ Every sentence found in the plans, one row each. "Here" says where this plan ans
 
 ## Database first
 
-### What is added (6 migrations, dated so that they sort after WP-12 and WP-13)
+### What is added (7 migrations, dated so that they sort after WP-12 and WP-13)
 
 The full draft stands in `H:/WORK/AZMION/wp08-scratch/p15/repair.sql`, the way back in `down.sql`. All times are `timestamptz(6)`.
 
@@ -162,6 +162,8 @@ The full draft stands in `H:/WORK/AZMION/wp08-scratch/p15/repair.sql`, the way b
 **015005, `notice_keys` and `sms_day_pots` (15a).** `notice_keys (key PK, created_at, keep_until)`: one row per thing that may happen once. `sms_day_pots (day, pot) PK, parts, messages, refused, told_at`.
 
 **015010, planned notices (15a).** The UNIQUE of `scheduled_notifications` takes `user_id` in; NEW `person_id` (FK, CASCADE).
+
+**015012, the erased logins (15a).** NEW `users_erased_index`, for Q19. No column, no row changes.
 
 **015020, support (15b).**
 
@@ -211,6 +213,7 @@ The full draft stands in `H:/WORK/AZMION/wp08-scratch/p15/repair.sql`, the way b
 | Q16 | Contact messages by time; how many from this phone today | NEW `(status, due_at)`; `(phone_hash, created_at DESC)` |
 | Q17 | Which consults were closed half an hour ago? ("How was your consult?") | NEW `consults_closed_at_index`, only closed ones |
 | Q18 | Which messages that must arrive ended without a task yet? (every minute, 7) | NEW `message_logs_follow_up_index`, only those rows |
+| Q19 | Which rows still name a login that is erased? (every night) | NEW `users_erased_index (id)`, only the erased ones; then the index on `user_id` of `message_logs`, `notifications` and `scheduled_notifications` |
 
 ### Tried on a real database
 
@@ -614,7 +617,7 @@ Web routes of patients carry the middleware of WP-08 and WP-12. "PIN" = step-up.
 
 ## Files that change (all NEW unless marked)
 
-- `database/migrations/2026_12_24_015000`, `015005`, `015010`, `015020`, `015025`, `015030`
+- `database/migrations/2026_12_24_015000`, `015005`, `015010`, `015012`, `015020`, `015025`, `015030`
 - Core: `app/Core/Settings/Checks/SmsByNotice.php`, `app/Core/Settings/Warnings/{BrandNameSmsParts,SmsByNoticeCost}.php`, `app/Core/Notify/{Outbox,NoticeRules,NoticeKeys,SmsLength,Pots,QuietHours}.php`, `Contracts/{MayStillHear,StillTrue,ReminderSource,PushSender}.php`, `Jobs/{SendMessage,LookAfterMessage}.php` (`SendMessage` takes the place of `DeliverNotification`, which stays as an empty shell for one release so that jobs on the queue end well), `Sms/{SmsGateway,SmsMessage,SmsAnswer,PracticeSmsGateway}.php`, `Console/{RunMessages,EndOldMessages,RunReminders}.php`; `Notifier.php`, `Channels/*`, `Sms/{SmsSender,SmsBinding,LogOnlySmsSender}.php`, `Database/Partitions.php`, `Queues/QueueName.php` MODIFIED
 - `app/Modules/Support/`
   - `Actions/Notices/{ListNotices,MarkRead}.php`, `Actions/Texts/{SaveText,PublishText,RestoreText}.php`
@@ -914,6 +917,9 @@ Numbers are decisions unless they say more.
 - **The words of a job.** While one job of the queue runs, the published texts, our name and the digits are read once (`NoticeWords`) and dropped at its end, also when it breaks: a new text counts from the next job. Outside a job nothing is kept. What stops a message is read for each one, `notifications.sms_by_notice` too. A further notice with an SMS costs 5 statements (the switch, two keys, two rows); it was 19.
 - **The live line** (`broadcasting/auth`) carries `consent-current` like every signed-in route; a patient with an open required text gets 403 `consent_required`, and the page goes on reading by itself.
 - **The peak in two sizes.** Every run takes 500 reminders and a service of 2 a second, a tenth of the whole, so the line is as long in seconds. The whole one, 5,000 and 20 a second, runs by hand and alone: `DORODI_PEAK_MESSAGES=5000`. The log says which size ran.
+- **Whoever erases a login ends its messages (repair, 28 Dec 2026).** The erasure of a doctor's application emptied the login and left its rows in `message_logs`, with login, number and text. `TombstoneLogin` now calls `EndMessagesOf` itself, for everybody who erases a login; `ErasedLoginsTest` names them and stops a second way. While another login has the same number (patient and doctor), only the rows that name the erased login go.
+- **Late rows.** A message, a notice or a planned reminder that is written while the login is erased is seen by no erasure; a foreign key does not make it wait. `MessageDelivery` deletes such a message instead of ending it; `LateRows::end()` takes the rest every night, first thing in `messages:end-old`. A row is late when it names a login whose status is `erased`: an erasure takes the login out of every row it finds, and "Your account is deleted" is written without one. These rows get no line in `deletion_logs`: they were never part of the run that erased.
+- **Known, not repaired: a late message to a parent about an erased child.** It names the parent, not the child's login, so nobody deletes it; from reading, not tried, it ends as `not_in_circle` and keeps its text until `retention.message_logs.days` is over.
 - **Known and accepted (N28): the notice of a booking is written in the transaction of the change.** A consult that is hidden later in the same transaction still has its notice. That is no leak: the notice centre asks for the rights at each reading, so the text is hidden there and only the title is shown, and the title names nobody.
 
 ## When we grow
