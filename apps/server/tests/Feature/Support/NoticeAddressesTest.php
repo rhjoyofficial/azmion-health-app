@@ -50,7 +50,14 @@ it('leads to a page that exists, on the website of the reader', function (string
     // No page for it on this website, or the offer is gone.
     ['app', 'phone_move', null],
     ['admin', 'doctor_fee_offer', null],
-    ['app', 'checkout', null],
+    // The money: the payer comes to what was paid, finance to the payment or to the request. A sum still to pay has no page before WP-13b.
+    ['app', 'checkout', '/app/payments/'.NOTICE_THING],
+    ['admin', 'checkout', null],
+    ['admin', 'payment', '/admin/money/payments/'.NOTICE_THING],
+    ['app', 'payment', null],
+    ['admin', 'refund_request', '/admin/money/refunds?request='.NOTICE_THING],
+    ['app', 'refund_request', null],
+    ['app', 'patient_due', null],
     ['app', 'something_new', null],
 ]);
 

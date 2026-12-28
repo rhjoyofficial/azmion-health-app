@@ -28,6 +28,8 @@ const SMS_TODAY = [
     'booking.doctor_new' => true, 'booking.doctor_moved' => true, 'booking.doctor_cancelled' => true,
     'complaint.answered' => true,
     'payment.news' => false,
+    'money.paid' => false, 'money.checking' => false, 'money.refund_on_its_way' => false, 'money.refund_arrived' => false,
+    'money.refund_in_wallet' => false, 'money.refund_delayed' => false, 'money.request_answered' => false,
     'support.news' => false,
 ];
 
@@ -84,7 +86,10 @@ it('switches each notice for itself', function (string $name, mixed $off, mixed 
     ['reminder_minutes', [], [60, 10], ['booking.reminder_hour', 'booking.reminder_soon']],
     ['doctor_booking', false, true, ['booking.doctor_new', 'booking.doctor_moved', 'booking.doctor_cancelled']],
     ['complaint_answer', false, true, ['complaint.answered']],
-    ['payment', false, true, ['payment.news']],
+    ['payment', false, true, [
+        'payment.news', 'money.paid', 'money.checking', 'money.refund_on_its_way', 'money.refund_arrived', 'money.refund_in_wallet', 'money.refund_delayed',
+        'money.request_answered',
+    ]],
     ['support', false, true, ['support.news']],
 ]);
 

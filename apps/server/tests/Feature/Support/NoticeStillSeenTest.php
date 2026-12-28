@@ -13,6 +13,8 @@ use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\PatientDue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Tests\Support\AccessFixtures;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
@@ -204,22 +206,46 @@ it('shows the office a booking only while the role reads the list', function (ar
     $reads ? wp15b_whole($staff, 'booking.office_doctor_out', "/admin/bookings/{$this->booking->id}") : wp15b_titleOnly($staff, 'booking.office_doctor_out');
 })->with(['operations' => [['OPS'], true], 'a role without the list' => [['CE'], false]]);
 
-it('shows money only to the login that paid, whoever else may see the person', function (string $type, Closure $make): void {
+it('shows money only to the login that paid, whoever else may see the person', function (string $area, string $type, ?string $page, Closure $make): void {
     $thing = $make($this->person->id, $this->user->id)->id;
     $caregiver = BookingFixtures::caregiver($this->person, ['bookings', 'payments']);
     foreach ([$this->user, $caregiver] as $each) {
-        NoticeFixtures::row($each, 'payment.news', ['type' => $type, 'id' => $thing, 'person' => $this->person->id]);
+        NoticeFixtures::row($each, "{$area}.news", ['type' => $type, 'id' => $thing, 'person' => $this->person->id]);
     }
-    NoticeFixtures::row($this->user, 'payment.of_nothing', ['type' => $type, 'person' => $this->person->id]);
+    NoticeFixtures::row($this->user, "{$area}.of_nothing", ['type' => $type, 'person' => $this->person->id]);
 
-    // The pages of the money come with WP-13a: until then there is no link.
-    wp15b_whole($this->user, 'payment.news', null);
-    wp15b_titleOnly($caregiver, 'payment.news');
-    wp15b_titleOnly($this->user, 'payment.of_nothing');
+    wp15b_whole($this->user, "{$area}.news", $page === null ? null : $page.$thing);
+    wp15b_titleOnly($caregiver, "{$area}.news");
+    wp15b_titleOnly($this->user, "{$area}.of_nothing");
 })->with([
-    'a payment' => ['checkout', fn (string $person, string $payer) => Checkout::factory()->create(['person_id' => $person, 'payer_user_id' => $payer])],
-    'a sum still to pay' => ['patient_due', fn (string $person, string $payer) => PatientDue::factory()->create(['person_id' => $person, 'payer_user_id' => $payer])],
+    'a payment' => ['money', 'checkout', '/app/payments/', fn (string $person, string $payer) => Checkout::factory()->create(['person_id' => $person, 'payer_user_id' => $payer])],
+    'a payment, by the shared words' => ['payment', 'checkout', '/app/payments/', fn (string $person, string $payer) => Checkout::factory()->create(['person_id' => $person, 'payer_user_id' => $payer])],
+    'a sum still to pay' => ['payment', 'patient_due', null, fn (string $person, string $payer) => PatientDue::factory()->create(['person_id' => $person, 'payer_user_id' => $payer])],
 ]);
+
+it('shows finance a notice about money only while the role may open the page', function (string $type, string $page, string $right): void {
+    $thing = (string) Str::uuid7();
+    [$finance, $before, $office] = [AccessFixtures::staff(['FIN']), AccessFixtures::staff(['FIN']), AccessFixtures::staff(['CE'])];
+    foreach ([$finance, $before, $office] as $each) {
+        NoticeFixtures::row($each, 'money.finance_request', ['type' => $type, 'id' => $thing]);
+    }
+    DB::table('user_roles')->where('user_id', $before->id)->update(['revoked_at' => now()]);
+    expect(Gate::forUser($finance)->allows($right))->toBeTrue();
+
+    wp15b_whole($finance, 'money.finance_request', $page.$thing);
+    wp15b_titleOnly($before, 'money.finance_request');
+    wp15b_titleOnly($office, 'money.finance_request');
+})->with([
+    'a payment' => ['payment', '/admin/money/payments/', 'payments.ledger.read'],
+    'a request' => ['refund_request', '/admin/money/refunds?request=', 'payments.refunds.issue'],
+]);
+
+it('opens no notice for finance to a patient, though the money is theirs', function (): void {
+    $basket = Checkout::factory()->create(['person_id' => $this->person->id, 'payer_user_id' => $this->user->id]);
+    NoticeFixtures::row($this->user, 'money.finance_held', ['type' => 'payment', 'id' => $basket->id]);
+
+    wp15b_titleOnly($this->user, 'money.finance_held');
+});
 
 /** A notice that papers were shared: to the doctor, or to those who answer for the person. */
 function wp15b_share(User $to, Person $person, string $key): void
