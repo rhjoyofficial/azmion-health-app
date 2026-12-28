@@ -4,18 +4,28 @@ declare(strict_types=1);
 
 namespace App\Modules\Payments\Http\Controllers\Admin;
 
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use App\Modules\Payments\Actions\Refunds\AnswerRequest;
+use App\Modules\Payments\Actions\Refunds\AskRefund;
+use App\Modules\Payments\Http\Requests\AskForPayerRequest;
+use App\Modules\Payments\Http\Requests\MoneyNoteRequest;
+use App\Modules\Payments\Http\Support\MoneyAddress;
+use App\Modules\Payments\Http\Support\MoneyToast;
+use Illuminate\Http\RedirectResponse;
 
-/** A patient asked for money back: written down by support, answered by finance. Not built yet: every address answers 404 until group C of WP-13a fills it. */
+/** A patient asked for money back: written down by support, answered by finance. */
 final class RefundRequestsController
 {
-    public function store(): never
+    public function store(AskForPayerRequest $request, string $checkout, AskRefund $ask): RedirectResponse
     {
-        throw new NotFoundHttpException;
+        $ask->forPayer(MoneyToast::staff($request), strtolower($checkout), $request->reason());
+
+        return MoneyToast::back('asked');
     }
 
-    public function answer(): never
+    public function answer(MoneyNoteRequest $request, string $id, AnswerRequest $answer): RedirectResponse
     {
-        throw new NotFoundHttpException;
+        $answer->handle(MoneyToast::staff($request), strtolower($id), $request->note());
+
+        return MoneyToast::back('answered', MoneyAddress::REFUNDS);
     }
 }

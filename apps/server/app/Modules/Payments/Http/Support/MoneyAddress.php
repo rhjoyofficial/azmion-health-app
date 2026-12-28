@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Payments\Http\Support;
+
+/** Every address of the finance pages, in one place. */
+final class MoneyAddress
+{
+    public const string HOME = '/admin/money';
+
+    public const string PAYMENTS = '/admin/money/payments';
+
+    public const string HELD = '/admin/money/payments?filter[status]=on_hold';
+
+    public const string REFUNDS = '/admin/money/refunds';
+
+    public const string PAPERS = '/admin/money/papers';
+
+    public static function payment(string $id): string
+    {
+        return self::PAYMENTS."/{$id}";
+    }
+
+    /** @param 'release'|'refuse' $what */
+    public static function held(string $paymentId, string $what): string
+    {
+        return self::payment($paymentId)."/{$what}";
+    }
+
+    /** @param 'approve'|'refuse'|'again'|'to-wallet'|'panel' $what */
+    public static function refund(string $id, string $what): string
+    {
+        return self::REFUNDS."/{$id}/{$what}";
+    }
+
+    /** @param 'approve'|'refuse' $what */
+    public static function approval(string $id, string $what): string
+    {
+        return self::HOME."/approvals/{$id}/{$what}";
+    }
+
+    public static function openRequest(string $id): string
+    {
+        return self::REFUNDS."?request={$id}";
+    }
+
+    public static function answerRequest(string $id): string
+    {
+        return self::HOME."/refund-requests/{$id}/answer";
+    }
+}
