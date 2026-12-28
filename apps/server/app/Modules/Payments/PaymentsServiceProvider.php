@@ -16,6 +16,7 @@ use App\Modules\Payments\Events\RefundDecided;
 use App\Modules\Payments\Events\RefundDone;
 use App\Modules\Payments\Gateway\GatewayBinding;
 use App\Modules\Payments\Listeners\LetGoOfEndedBooking;
+use App\Modules\Payments\Listeners\MakePapers;
 use App\Modules\Payments\Listeners\SettleDebtOfCancelledBooking;
 use App\Modules\Payments\Listeners\TellAboutMoney;
 use App\Modules\Payments\Models\DoctorFeeOffer;
@@ -51,6 +52,8 @@ final class PaymentsServiceProvider extends ServiceProvider
         Event::listen(MoneyNeedsYou::class, [TellAboutMoney::class, 'held']);
         Event::listen(RefundDecided::class, [TellAboutMoney::class, 'decided']);
         Event::listen(RefundDone::class, [TellAboutMoney::class, 'done']);
+        Event::listen(CheckoutPaid::class, [MakePapers::class, 'paid']);
+        Event::listen(RefundDecided::class, [MakePapers::class, 'decided']);
 
         if ($this->app->routesAreCached()) {
             return;

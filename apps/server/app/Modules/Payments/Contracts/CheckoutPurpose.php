@@ -28,6 +28,9 @@ interface CheckoutPurpose
     /** May this login pay for it? Only the right is asked; nothing is refused. */
     public function mayPay(User $payer, string $purposeId): bool;
 
+    /** The number the buyer knows it by, for a paper; null: it has none. */
+    public function number(string $purposeId): ?string;
+
     /**
      * Takes the rows 1 to 7 of the lock order (person, login, slot, seat, booking, queue entry, consult) that this purpose has.
      *
