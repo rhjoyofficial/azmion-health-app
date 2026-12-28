@@ -1,0 +1,18 @@
+{
+    "notices.title": "Notifications",
+    "notices.unread.one": "{count} not read yet",
+    "notices.unread.other": "{count} not read yet",
+    "notices.unread_many": "More than {count} not read yet",
+    "notices.none_unread": "You have read everything.",
+    "notices.mark_all": "Mark all as read",
+    "notices.mark": "Mark as read",
+    "notices.open": "Open",
+    "notices.new": "New",
+    "notices.no_title": "A message for you",
+    "notices.no_details": "The details of this message can no longer be shown.",
+    "notices.empty": "No notifications yet",
+    "notices.empty_hint": "When there is news for you, you will find it here.",
+    "notices.arrived.one": "{count} new notification",
+    "notices.arrived.other": "{count} new notifications",
+    "notices.not_saved": "This was not saved. Check your connection and try again."
+}

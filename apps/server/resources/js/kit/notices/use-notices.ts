@@ -1,0 +1,175 @@
+// The rows of the notice centre, kept fresh (plan-WP-15 decision 16): asked again when the live line says that there is news, every
+// minute while somebody can see the page, and at once when they come back to it. So the page needs the live line only to be quicker.
+import { router, usePage } from '@inertiajs/react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { requestJson } from '@/kit/admin/request-json';
+import { useOtherPageAtTop } from '@/lib/open-at-top';
+import { countFromNow } from '@/lib/time-gone';
+import type { NoticesPage } from '@/types/notices-pages';
+import { firstShown, withPage } from './merge';
+
+const EVERY_MS = 60_000;
+/** How often the page looks at its clock, and how long it waits for more news of one burst. */
+const LOOK_MS = 5_000;
+const BURST_MS = 400;
+
+const FRESH = ['list', 'unread', 'asOf', 'unreadNotices'];
+
+export function useNotices({ list, unread, asOf, readUrl }: NoticesPage) {
+    const page = usePage();
+    const openAtTop = useOtherPageAtTop();
+    const [view, setView] = useState({ source: list, ...firstShown(list) });
+    const [arrived, setArrived] = useState(0);
+    /** Marked here; the server may not have answered yet. */
+    const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
+    const [saving, setSaving] = useState(0);
+    const [saveFailed, setSaveFailed] = useState(false);
+    const [loadingMore, setLoadingMore] = useState(false);
+    const [moreFailed, setMoreFailed] = useState(false);
+
+    if (view.source !== list) {
+        const next = withPage(view, list);
+        const top = view.rows[0];
+        const above = top ? next.rows.findIndex((row) => row.id === top.id) : 0;
+
+        setView({ source: list, ...next });
+        // Not found: so many new ones that the old rows are gone from the screen.
+        setArrived(above === -1 ? next.rows.length : above);
+    }
+
+    const asking = useRef(false);
+    const askAgain = useRef(false);
+    const age = useRef(countFromNow());
+    const openAtTopNow = useRef(openAtTop);
+
+    useEffect(() => {
+        openAtTopNow.current = openAtTop;
+    });
+
+    const refresh = useCallback(() => {
+        if (asking.current) {
+            askAgain.current = true;
+
+            return;
+        }
+
+        asking.current = true;
+        age.current = countFromNow();
+        router.reload({
+            only: FRESH,
+            // The page asks, not the person: it is no activity and keeps nobody signed in (IdleTimeout).
+            headers: { 'X-Dorodi-Poll': '1' },
+            onSuccess: (answer) => openAtTopNow.current(answer),
+            // The next look asks again; the rows on the screen stay.
+            onHttpException: () => false,
+            onNetworkError: () => false,
+            onFinish: () => {
+                asking.current = false;
+
+                if (askAgain.current) {
+                    askAgain.current = false;
+                    refresh();
+                }
+            },
+        });
+    }, []);
+
+    useEffect(() => {
+        const look = () => {
+            if (!document.hidden && age.current() >= EVERY_MS) {
+                refresh();
+            }
+        };
+        const clock = window.setInterval(look, LOOK_MS);
+        document.addEventListener('visibilitychange', look);
+        // The history brings the old rows back without asking anybody.
+        const stop = router.on('navigate', ({ detail }) => {
+            if (detail.type === 'history') {
+                refresh();
+            }
+        });
+
+        return () => {
+            window.clearInterval(clock);
+            document.removeEventListener('visibilitychange', look);
+            stop();
+        };
+    }, [refresh]);
+
+    const burst = useRef<ReturnType<typeof setTimeout>>(undefined);
+    const news = useCallback(() => {
+        clearTimeout(burst.current);
+        burst.current = setTimeout(refresh, BURST_MS);
+    }, [refresh]);
+
+    useEffect(() => () => clearTimeout(burst.current), []);
+
+    const loadMore = () => {
+        if (view.next === null || loadingMore) {
+            return;
+        }
+
+        const failed = () => {
+            setMoreFailed(true);
+
+            return false as const;
+        };
+
+        router.reload({
+            data: { cursor: view.next },
+            only: ['list'],
+            preserveUrl: true,
+            onStart: () => {
+                setLoadingMore(true);
+                setMoreFailed(false);
+            },
+            onSuccess: openAtTop,
+            onHttpException: failed,
+            onNetworkError: failed,
+            onFinish: () => setLoadingMore(false),
+        });
+    };
+
+    const send = async (ids: string[], body: Record<string, unknown>) => {
+        setMarked((before) => new Set([...before, ...ids]));
+        setSaveFailed(false);
+        setSaving((count) => count + 1);
+        const answer = await requestJson(readUrl, { body });
+        setSaving((count) => count - 1);
+
+        if (answer.ok) {
+            refresh();
+
+            return;
+        }
+
+        setSaveFailed(true);
+        setMarked(
+            (before) => new Set([...before].filter((id) => !ids.includes(id))),
+        );
+    };
+
+    const rows = view.rows.map((row) =>
+        marked.has(row.id) ? { ...row, isRead: true } : row,
+    );
+
+    return {
+        rows,
+        unread,
+        arrived,
+        saving: saving > 0,
+        saveFailed,
+        markRead: (id: string) => void send([id], { ids: [id] }),
+        markAllRead: () =>
+            void send(
+                rows.filter((row) => !row.isRead).map((row) => row.id),
+                { all: true, up_to: asOf },
+            ),
+        hasMore: view.next !== null,
+        loadMore,
+        loadingMore,
+        moreFailed,
+        news,
+        userId: page.props.auth?.user?.id ?? null,
+    };
+}

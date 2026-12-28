@@ -79,3 +79,9 @@ export type SharedPickedPerson = {
  * The key is there only while something waits.
  */
 export type SharedMenuCounts = Record<string, number>;
+
+/**
+ * The shared prop `unreadNotices` (App\Modules\Support\Actions\Notices\BellCount): how many notices the login has not read, 100 at most.
+ * The key is there only on a signed-in page and while something is unread.
+ */
+export type SharedUnreadNotices = number;
