@@ -270,7 +270,10 @@ describe('the page of the bank', () => {
         });
     const isOpening = () => {
         expect(screen.getByText(step('pay.opening'))).toBeVisible();
-        expect(screen.queryByRole('button', { name: /550৳/ })).toBeDisabled();
+        // Shut as the busy button of the kit is: it keeps the focus.
+        expect(
+            screen.getByRole('button', { name: /550৳/ }),
+        ).toHaveAttribute('aria-disabled', 'true');
         expect(document.body).not.toHaveTextContent(step('failed.payment'));
         expect(document.body).not.toHaveTextContent(step('lost.payment'));
     };
