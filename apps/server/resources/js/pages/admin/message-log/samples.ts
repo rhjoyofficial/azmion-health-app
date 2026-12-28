@@ -49,7 +49,8 @@ export const logPage = (
     isSearchOver: false,
     statuses: ['queued', 'sent', 'delivered', 'failed', 'unknown', 'skipped'],
     templates: [{ key: 'booking.confirmed', name: 'Booking confirmed' }],
-    reasons: ['too_late', 'number_limit'],
+    // The last one has the longest words.
+    reasons: ['too_late', 'number_limit', 'nobody_to_ask'],
     searchUrl: '/admin/message-log/search',
     allUrl: '/admin/message-log',
     ...change,

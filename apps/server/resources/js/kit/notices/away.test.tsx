@@ -21,7 +21,7 @@ import { KitRoot, preloadMessages } from '@/kit/theme/kit-root';
 import type { NoticesPage } from '@/types/notices-pages';
 import { NoticesBell } from './bell';
 import { NoticeCentre } from './notice-centre';
-import { centre, notice } from './samples';
+import { centre, notice, pageOf } from './samples';
 
 vi.unmock('@inertiajs/react');
 
@@ -65,7 +65,9 @@ const shared = {
 const noticesPage = () =>
     serverPage('notices', NOTICES, {
         ...shared,
-        ...centre([notice(9, { href: FORM })]),
+        ...centre([notice(9, { href: FORM })], {
+            list: pageOf([notice(9, { href: FORM })], 'c9'),
+        }),
     });
 
 /** What the server plays now. */
@@ -74,6 +76,7 @@ const server = {
     asked: [] as Asked[],
     reading: undefined as Promise<void> | undefined,
     marking: undefined as Promise<void> | undefined,
+    older: undefined as Promise<void> | undefined,
 };
 const held = () => Promise.withResolvers<void>();
 const pause = (ms: number) =>
@@ -99,7 +102,12 @@ beforeAll(async () => {
             : path === NOTICES
               ? noticesPage()
               : serverPage('form', FORM, shared),
-        after: 'x-dorodi-poll' in headers ? server.reading : undefined,
+        after:
+            'x-dorodi-poll' in headers
+                ? server.reading
+                : headers['x-inertia-partial-data'] === 'list'
+                  ? server.older
+                  : undefined,
     }));
     vi.stubGlobal('fetch', async () => {
         await server.marking;
@@ -133,6 +141,7 @@ beforeEach(async () => {
         isTextOpen: false,
         reading: undefined,
         marking: undefined,
+        older: undefined,
     });
     router.visit(NOTICES);
     await screen.findByRole('article');
@@ -173,6 +182,33 @@ it('news that came while a reading was under way is not asked for on the next pa
     ]);
     const asked = server.asked.length;
     reading.resolve();
+
+    await expectTheFormStays(asked);
+});
+
+it('older notices that do not come end after 10 seconds, and what comes later takes nobody from the next page', async () => {
+    const older = held();
+    server.older = older.promise;
+    const before = server.asked.length;
+    vi.useFakeTimers();
+    screen.getByRole('button', { name: 'Load more' }).click();
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(server.asked).toHaveLength(before + 1);
+    expect(screen.queryByRole('alert')).toBeNull();
+    await vi.advanceTimersByTimeAsync(1_500);
+    vi.useRealTimers();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+        /Could not load more/,
+    );
+    expect(
+        screen.getByRole('button', { name: 'Load more' }),
+    ).not.toHaveAttribute('aria-disabled');
+
+    router.visit(FORM);
+    await userEvent.type(await field(), 'Rahim');
+    server.isTextOpen = true;
+    const asked = server.asked.length;
+    older.resolve();
 
     await expectTheFormStays(asked);
 });

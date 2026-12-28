@@ -466,6 +466,65 @@ describe('older notices', () => {
         await press('Load more');
         expect(asked()).toHaveLength(2);
     });
+
+    it('says after 10 seconds that a line that hangs did not bring them, and can be asked again', async () => {
+        vi.useFakeTimers();
+        open(centre([], { list: pageOf(rowsOf(9, 8), 'c8') }));
+        const later = (ms: number) =>
+            act(() => vi.advanceTimersByTimeAsync(ms));
+        const more = () => screen.getByRole('button', { name: 'Load more' });
+        /** As the client of Inertia: it starts, and an end by us it says itself. */
+        const start = () => {
+            const { onStart, onCancelToken, onCancel, onFinish } = last();
+            const cancel = vi.fn(() => {
+                onCancel?.();
+                onFinish?.();
+            });
+            act(() => {
+                onCancelToken?.({ cancel });
+                onStart?.();
+            });
+
+            return cancel;
+        };
+
+        fireEvent.click(more());
+        const cancel = start();
+        await later(9_900);
+        expect(cancel).not.toHaveBeenCalled();
+        expect(more()).toHaveAttribute('aria-busy', 'true');
+        expect(screen.queryByRole('alert')).toBeNull();
+
+        await later(200);
+        expect(cancel).toHaveBeenCalledTimes(1);
+        expect(screen.getByRole('alert')).toBeInTheDocument();
+        expect(cards()).toHaveLength(2);
+
+        fireEvent.click(more());
+        const second = start();
+        expect(asked()).toHaveLength(2);
+        expect(screen.queryByRole('alert')).toBeNull();
+        // An answer that came in time is not ended afterwards.
+        act(() => last().onFinish!());
+        await later(20_000);
+        expect(second).not.toHaveBeenCalled();
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('that Inertia itself stops asking for, because the page is left, are no failure', async () => {
+        vi.useFakeTimers();
+        open(centre([], { list: pageOf(rowsOf(9, 8), 'c8') }));
+
+        fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+        act(() => {
+            last().onStart!();
+            last().onCancel?.();
+            last().onFinish!();
+        });
+        await act(() => vi.advanceTimersByTimeAsync(20_000));
+
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
 });
 
 it('says kindly that there is nothing yet', () => {

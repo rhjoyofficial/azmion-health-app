@@ -60,6 +60,106 @@ function tooSmall(): string[] {
         .map((one) => `${one.tagName} "${one.textContent?.slice(0, 30)}"`);
 }
 
+/** Words of a list to choose from that its box has no room for once they are chosen: a box cuts them at its end and says nothing. */
+function cutChoices(): string[] {
+    const pen = document.createElement('canvas').getContext('2d')!;
+
+    return [
+        ...document.querySelectorAll<HTMLSelectElement>('main select'),
+    ].flatMap((box) => {
+        const look = getComputedStyle(box);
+        const sum = (...sides: string[]) =>
+            sides.reduce((all, side) => all + parseFloat(side), 0);
+        const wide = box.clientWidth - sum(look.paddingLeft, look.paddingRight);
+        const mayWrap = look.whiteSpace === 'normal';
+        const wideOf = (words: string) => pen.measureText(words).width;
+        pen.font = `${look.fontWeight} ${look.fontSize} ${look.fontFamily}`;
+
+        return [...box.options]
+            .filter((option) => {
+                option.selected = true;
+                const lines: string[] = [];
+
+                for (const word of mayWrap
+                    ? option.text.split(' ')
+                    : [option.text]) {
+                    const longer = `${lines.at(-1)} ${word}`;
+
+                    if (lines.length > 0 && wideOf(longer) <= wide) {
+                        lines[lines.length - 1] = longer;
+                    } else {
+                        lines.push(word);
+                    }
+                }
+
+                const high =
+                    box.clientHeight - sum(look.paddingTop, look.paddingBottom);
+
+                return (
+                    lines.some((line) => wideOf(line) > wide + 1) ||
+                    lines.length * parseFloat(look.lineHeight) > high + 1
+                );
+            })
+            .map(({ text }) => `"${text}" in ${Math.round(wide)}`);
+    });
+}
+
+/** How many lines the words of the page that say exactly this take, one number for each place. */
+function linesOf(words: string): number[] {
+    return [...document.querySelectorAll<HTMLElement>('main *')]
+        .filter(
+            (one) =>
+                one.childElementCount === 0 &&
+                one.textContent === words &&
+                one.getBoundingClientRect().width > 1,
+        )
+        .map((one) => {
+            const all = document.createRange();
+            all.selectNodeContents(one);
+
+            return new Set(
+                [...all.getClientRects()].map(({ top }) => Math.round(top)),
+            ).size;
+        });
+}
+
+it.each(['bn', 'en'] as const)(
+    'a masked number stays on one line on a phone with text of 130 %, %s',
+    async (locale) => {
+        await page.viewport(360, 800);
+        await renderKitPage(pages.log.node, {
+            locale,
+            url: pages.log.url,
+            props,
+            largeText: true,
+        });
+
+        expect(linesOf('01XXXXXX123')).toEqual([1, 1, 1]);
+        expectFits(360);
+    },
+);
+
+it.each(
+    (['texts', 'log'] as const).flatMap((name) =>
+        (['bn', 'en'] as const).flatMap((locale) =>
+            [true, false].map((largeText) => ({ name, locale, largeText })),
+        ),
+    ),
+)(
+    'cuts no words in the boxes to choose from on a phone, $name, $locale, large text $largeText',
+    async ({ name, locale, largeText }) => {
+        await page.viewport(360, 800);
+        await renderKitPage(pages[name].node, {
+            locale,
+            url: pages[name].url,
+            props,
+            largeText,
+        });
+
+        expect(cutChoices()).toEqual([]);
+    },
+);
+
 describe.each(Object.entries(pages))('%s', (name, { url, node }) => {
     it.each(
         combinations.flatMap((look) =>
