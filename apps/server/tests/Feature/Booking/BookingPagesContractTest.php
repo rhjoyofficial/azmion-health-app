@@ -259,6 +259,7 @@ const WP12A_FIELDS = [
         'refund' => 'RefundLine | null',
         'cancelReason' => 'string | null',
         'cancel' => 'OfficeCancel | null',
+        'askRefundUrl' => 'string | null',
         'listUrl' => 'string',
     ],
     'ApiFreeSlot' => ['id' => 'string', 'starts_at' => 'string', 'ends_at' => 'string', 'modes' => 'BookingMode[]'],
