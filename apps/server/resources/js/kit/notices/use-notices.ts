@@ -14,7 +14,7 @@ const EVERY_MS = 60_000;
 /** How often the page looks at its clock, and how long it waits for more news of one burst. */
 const LOOK_MS = 5_000;
 const BURST_MS = 400;
-/** A question or a marking on a dead line may hang for minutes. A marking that was ended may have arrived: a second one does no harm. */
+/** A question, older notices or a marking on a dead line may hang for minutes. A marking that was ended may have arrived: a second one does no harm. */
 const HANGS_MS = 10_000;
 
 const FRESH = ['list', 'unread', 'asOf', 'unreadNotices'];
@@ -151,16 +151,24 @@ export function useNotices({ list, unread, asOf, readUrl }: NoticesPage) {
         };
     }, []);
 
+    /** A second press can come before the page is drawn with `loadingMore`. */
+    const isAskingMore = useRef(false);
     const loadMore = () => {
-        if (view.next === null || loadingMore) {
+        if (view.next === null || isAskingMore.current) {
             return;
         }
 
+        isAskingMore.current = true;
+        let cancel = () => {};
         const failed = () => {
             setMoreFailed(true);
 
             return false as const;
         };
+        const limit = setTimeout(() => {
+            failed();
+            cancel();
+        }, HANGS_MS);
 
         router.reload({
             data: { cursor: view.next },
@@ -170,10 +178,17 @@ export function useNotices({ list, unread, asOf, readUrl }: NoticesPage) {
                 setLoadingMore(true);
                 setMoreFailed(false);
             },
+            onCancelToken: (token) => {
+                cancel = token.cancel;
+            },
             onSuccess: openAtTop,
             onHttpException: failed,
             onNetworkError: failed,
-            onFinish: () => setLoadingMore(false),
+            onFinish: () => {
+                clearTimeout(limit);
+                isAskingMore.current = false;
+                setLoadingMore(false);
+            },
         });
     };
 
