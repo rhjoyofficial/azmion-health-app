@@ -58,7 +58,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // All joined, counted from the list: 155.
 // plan-WP-13 step 1: seven of its eleven definitions wait for the groups; the model of money, who bears a discount and the threshold
 // of the second person are read now: 155 to 159.
-const SETTINGS_NOT_READ_YET_MAX = 159;
+// 13a group A: NoticeController reads payments.sslcommerz_ipn_ips (ForgedNoticeTest shows what a changed list does): 159 to 158.
+const SETTINGS_NOT_READ_YET_MAX = 158;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -85,7 +86,7 @@ const SETTINGS_NOT_READ_YET = [
     'notifications.lock_screen_detail', 'notifications.quiet_hours',
     'pass.decision_minutes',
     'payments.gateway_fee_on_refund',
-    'payments.sslcommerz_ipn_ips', 'payouts.bank_change_cooloff_hours', 'payouts.earnings_hold_days',
+    'payouts.bank_change_cooloff_hours', 'payouts.earnings_hold_days',
     'payouts.min_withdrawal_taka', 'payouts.run_weekday', 'payouts.schedule', 'perks.enabled',
     'quality.review_criteria', 'quality.sample_bp', 'queue.instant.accept_seconds', 'queue.instant.max_wait_minutes',
     'rate_limits.ai_helper', 'rate_limits.api', 'rate_limits.booking_write', 'rate_limits.exports',

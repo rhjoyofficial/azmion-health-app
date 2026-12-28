@@ -16,7 +16,8 @@ use Throwable;
  *   the two locks of the log-only SMS sender. Everything else, `off` and a wrong word included, is null: nothing new starts.
  * - for(): the one that stands on a payment of before. Its checks and refunds go on while nothing new starts.
  *
- * SSLCommerz is not built in this step (13a group A): its name answers with GatewayOff, so nothing can call the real company.
+ * SSLCommerz: SslCommerzAccount says whether our store may be used here, and at which of its two hosts. When not, its name answers with
+ * GatewayOff.
  */
 final class GatewayBinding
 {
@@ -31,19 +32,28 @@ final class GatewayBinding
 
     public const array PRACTICE_ENVIRONMENTS = ['local', 'testing'];
 
-    public function __construct(private readonly Application $app) {}
+    public function __construct(private readonly Application $app, private readonly SslCommerzAccount $sslcommerz) {}
 
     public function current(): ?PaymentGateway
     {
-        return match (config('payments.gateway')) {
-            self::PRACTICE => $this->practiceIsAllowed() ? $this->for(self::PRACTICE) : null,
-            default => null,
-        };
+        if (config('payments.gateway') === self::SSLCOMMERZ) {
+            $this->sslcommerz->reportShut();
+
+            return $this->sslcommerz->gateway();
+        }
+
+        return config('payments.gateway') === self::PRACTICE && $this->practiceIsAllowed() ? $this->for(self::PRACTICE) : null;
     }
 
     public function for(string $name): PaymentGateway
     {
-        return $name === self::PRACTICE && $this->practiceIsAllowed() ? $this->app->make(PracticeGateway::class) : new GatewayOff($name);
+        $gateway = match ($name) {
+            self::PRACTICE => $this->practiceIsAllowed() ? $this->app->make(PracticeGateway::class) : null,
+            self::SSLCOMMERZ => $this->sslcommerz->gateway(),
+            default => null,
+        };
+
+        return $gateway ?? new GatewayOff($name);
     }
 
     /** Fail closed: a sample-mode setting that cannot be read counts as off. */
