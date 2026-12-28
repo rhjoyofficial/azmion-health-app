@@ -29,7 +29,7 @@ final class GatewayBinding
 
     public const string CLEARING = '1100-gateway-clearing';
 
-    private const array PRACTICE_ENVIRONMENTS = ['local', 'testing'];
+    public const array PRACTICE_ENVIRONMENTS = ['local', 'testing'];
 
     public function __construct(private readonly Application $app) {}
 

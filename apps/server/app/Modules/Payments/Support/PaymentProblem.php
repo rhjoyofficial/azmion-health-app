@@ -8,15 +8,18 @@ use App\Core\Http\ProblemDetails;
 use App\Core\Ui\Words;
 use Illuminate\Contracts\Debug\ShouldntReport;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
  * A refusal of the checkout or of a refund, with its code and its words from `lang/json/payment_errors`. A JSON caller gets
- * problem+json with `code`; a form goes back (303) with the words on its field. $facts are sums, ids and times, nothing else.
+ * problem+json with `code`; a form goes back (303) with the words on its field and the code in the flash. $facts are sums, ids and times, nothing else.
  */
 final class PaymentProblem extends RuntimeException implements ShouldntReport
 {
+    public const string FLASH = 'payment_problem';
+
     /** @param array<string, mixed> $facts */
     public function __construct(
         public readonly string $problem,
@@ -41,6 +44,9 @@ final class PaymentProblem extends RuntimeException implements ShouldntReport
     public function render(Request $request): Response
     {
         if ($request->hasHeader('X-Inertia')) {
+            // A page that offers another button asks the code, never the words.
+            Inertia::flash(self::FLASH, ['code' => $this->problem, 'facts' => $this->facts]);
+
             return redirect()->back(303)->withErrors([$this->field => $this->words()]);
         }
 

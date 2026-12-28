@@ -927,10 +927,10 @@ paths:
                 '429': { $ref: '#/components/responses/Problem' }
     /bookings/{booking}/pay:
         post:
-            operationId: practicePay
-            summary: 'Practice payment, on test systems only.'
-            description: 'Until real payments exist. Problems: payments_not_open, consult_consent_due (whoever may consent to the consult does so before paying: POST /bookings/{booking}/consent) and practice_failed (409). A caregiver needs the scope payments as well.'
-            tags: [Bookings]
+            operationId: payBooking
+            summary: 'Pay a held booking: open the page of the bank.'
+            description: 'total is the sum the app showed, without the wallet part; another sum of now is price_changed (409) with the new lines in quote. Open address in a browser with a signed-in web session; the way back leads to the website. address is null when nothing was left to pay: the booking is confirmed. Problems: below_minimum (422), no_bank_page (503), and with 409 payments_not_open, consult_consent_due, nothing_to_pay, too_little_time, price_changed, attempt_replaced, due_in_other_payment (an open amount of before is part of a payment that still runs) and being_paid_by_another (send instead: true to pay in the place of somebody of the family). A caregiver needs the scope payments as well.'
+            tags: [Payments]
             security:
                 - bearer: []
             parameters:
@@ -943,14 +943,14 @@ paths:
                         schema:
                             type: object
                             additionalProperties: false
-                            required: [practice]
+                            required: [use_wallet, total]
                             properties:
-                                practice: { type: string, enum: [paid, failed] }
+                                use_wallet: { type: boolean }
+                                total: { type: integer, minimum: 0, maximum: 10000000 }
+                                instead: { type: boolean }
             responses:
-                '200':
-                    description: What the payment did.
-                    headers:
-                        ETag: { $ref: '#/components/headers/RowVersion' }
+                '201':
+                    description: The payment has started, or nothing was left to pay.
                     content:
                         application/json:
                             schema:
@@ -962,25 +962,13 @@ paths:
                                         {
                                             type: object,
                                             additionalProperties: false,
-                                            required: [answer, booking],
+                                            required: [checkout_id, payment_id, is_paid, address],
                                             properties:
                                                 {
-                                                    answer:
-                                                        {
-                                                            type: string,
-                                                            enum:
-                                                                [
-                                                                    confirmed,
-                                                                    already,
-                                                                    retaken,
-                                                                    too_late,
-                                                                    cancelled_before,
-                                                                ],
-                                                        },
-                                                    booking:
-                                                        {
-                                                            $ref: '#/components/schemas/HeldBooking',
-                                                        },
+                                                    checkout_id: { type: string, format: uuid },
+                                                    payment_id: { type: [string, 'null'], format: uuid },
+                                                    is_paid: { type: boolean },
+                                                    address: { type: [string, 'null'] },
                                                 },
                                         }
                 '400': { $ref: '#/components/responses/Problem' }
@@ -989,6 +977,44 @@ paths:
                 '404': { $ref: '#/components/responses/Problem' }
                 '409': { $ref: '#/components/responses/Problem' }
                 '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+                '503': { $ref: '#/components/responses/Problem' }
+    /me/payments/{checkout}/stop:
+        post:
+            operationId: stopPayment
+            summary: 'Stop a payment that is under way.'
+            description: 'The kept time stays. Money that was paid at the bank all the same is recorded and comes back. stopped is false when nothing was under way any more.'
+            tags: [Payments]
+            security:
+                - bearer: []
+            parameters:
+                - { name: checkout, in: path, required: true, schema: { type: string, format: uuid } }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            responses:
+                '200':
+                    description: Nothing is under way any more.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            type: object,
+                                            additionalProperties: false,
+                                            required: [stopped],
+                                            properties:
+                                                {
+                                                    stopped: { type: boolean },
+                                                },
+                                        }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
     /doctor/me/schedule:
         get:
