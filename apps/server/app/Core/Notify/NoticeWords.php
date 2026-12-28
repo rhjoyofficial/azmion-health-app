@@ -29,19 +29,19 @@ final class NoticeWords
     /** @return Collection<int, NotificationTemplate> the published texts of a key, of every channel and language */
     public function of(string $templateKey): Collection
     {
-        return $this->once("texts.{$templateKey}", fn (): Collection => NotificationTemplate::query()
+        return $this->kept("texts.{$templateKey}", fn (): Collection => NotificationTemplate::query()
             ->where('key', $templateKey)->where('status', TemplateStatus::Published->value)->get());
     }
 
     public function brand(string $locale): string
     {
-        return $this->once('brand', fn (): BrandTheme => BrandTheme::for(Request::create('/')))->name($locale);
+        return $this->kept('brand', fn (): BrandTheme => BrandTheme::for(Request::create('/')))->name($locale);
     }
 
     /** The digits of a login that has chosen none (BR-12). */
     public function digits(): DigitStyle
     {
-        return $this->once('digits', fn (): DigitStyle => DigitStyle::from($this->settings->enum('lang.digits')));
+        return $this->kept('digits', fn (): DigitStyle => DigitStyle::from($this->settings->enum('lang.digits')));
     }
 
     public function jobBegins(): void
@@ -60,7 +60,7 @@ final class NoticeWords
      * @param  Closure(): T  $read
      * @return T
      */
-    private function once(string $what, Closure $read): mixed
+    private function kept(string $what, Closure $read): mixed
     {
         $job = array_key_last($this->jobs);
         if ($job === null) {
