@@ -7,16 +7,21 @@ use App\Modules\Booking\Actions\Booking\CancelBooking;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Support\BookingProblem;
 use App\Modules\Booking\Support\CancelBy;
+use App\Modules\Payments\Actions\Refunds\OpenRefund;
 use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
+use App\Modules\Payments\Contracts\BookingDebts;
 use App\Modules\Payments\Events\RefundDecided;
 use App\Modules\Payments\Events\RefundDone;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
+use App\Modules\Payments\Support\ConsultMoneyReader;
+use App\Modules\Payments\Support\ConsultRefund;
 use App\Modules\Payments\Support\TwoPeople;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\MyBookingFixtures;
@@ -142,6 +147,27 @@ describe('the sum of one day', function (): void {
         ($this->cancel)($booking);
         expect(($this->settle)($booking))->toBeFalse();
     });
+
+    it('asks nobody when no money leaves, whatever the payer got before: an open due takes it all', function (int $left): void {
+        $booking = ($this->paid)(5000, '2027-01-17 09:00')->refresh();
+        ($this->late)();
+        // Given by hand before: all but $left. Then the consult goes to a dearer doctor, and 100 taka are open.
+        DB::transaction(function () use ($booking, $left): void {
+            $money = app(ConsultMoneyReader::class)->lock(app(BookingDebts::class)->lock($booking->id));
+            app(OpenRefund::class)->forConsult(new ConsultRefund($booking->id, 'refund_by_hand', $id = (string) Str::uuid7(), 'complaint', $id, 5000 - $left, 5000 - $left, 0,
+                weAlone: true, bp: 10000, toCard: true, requestedBy: $this->ann->id, approvedBy: $this->ben->id, needsSecond: true), $money);
+        });
+        $due = Pay::pass($booking, feeTaka: 5100);
+        ($this->cancel)($booking);
+        $byHand = ['complaint', 'approved', 5000 - $left, 0, 5000 - $left];
+
+        expect(app(TwoPeople::class)->needsSecond($this->user->id, 1))->toBeTrue()
+            ->and(($this->settle)($booking))->toBe($left === 0)
+            ->and(Pay::refunds())->toBe($left === 0 ? [$byHand] : [$byHand, ['office_cancel', 'requested', $left, 0, 0]])
+            ->and($due->refresh()->status)->toBe($left === 0 ? 'netted' : 'open')
+            ->and($booking->refresh()->refund_settled_at === null)->toBe($left !== 0)
+            ->and(app(TwoPeople::class)->needsSecond($this->user->id, 0))->toBeFalse();
+    })->with(['nothing leaves' => 0, 'one taka leaves' => 1]);
 
     it('does not count what the rule gives, a no, or the day before', function (string $case): void {
         [$first, $second] = [($this->paid)($case === 'a no' ? 5000 : 1900, '2027-01-17 09:00'), ($this->paid)(1900, '2027-01-17 09:30')];
