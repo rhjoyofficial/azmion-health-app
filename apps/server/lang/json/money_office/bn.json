@@ -208,5 +208,11 @@
     "money_office.toast.answered": "রোগী আপনার উত্তর পেয়েছেন।",
     "money_office.toast.asked": "আবেদনটি লিখে রাখা হয়েছে।",
     "money_office.server_failed": "এটি সেভ হয়েছে কি না, জানা যায়নি। আবার চাপার আগে পাতাটি লোড করে দেখে নিন।",
-    "money_office.line_dead": "ইন্টারনেট সংযোগ নেই। আবার চাপার আগে পাতাটি দেখে নিন।"
+    "money_office.line_dead": "ইন্টারনেট সংযোগ নেই। আবার চাপার আগে পাতাটি দেখে নিন।",
+    "money_office.ask.open": "রোগী টাকা ফেরত চান",
+    "money_office.ask.title": "রোগী কী বলেছেন, লিখে রাখুন",
+    "money_office.ask.body": "ফাইন্যান্স এটি পড়ে রোগীকে উত্তর দেবে। এখনই কোনো টাকা ফেরত যাচ্ছে না।",
+    "money_office.ask.label": "রোগী কেন টাকা ফেরত চান",
+    "money_office.ask.hint": "রোগ বা ওষুধের কথা নয়: শুধু টাকার ব্যাপারটুকু লিখুন।",
+    "money_office.ask.send": "ফাইন্যান্সে পাঠান"
 }

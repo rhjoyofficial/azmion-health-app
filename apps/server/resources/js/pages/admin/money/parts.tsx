@@ -31,9 +31,9 @@ const cardClass =
     'flex flex-col gap-3 rounded-lg border border-border-default bg-surface-card p-6 max-sm:p-4';
 
 const tabs = [
-    { key: 'home', href: '/admin/money', needs: 'payments.ledger.read' },
-    { key: 'payments', href: PAYMENTS, needs: 'payments.ledger.read' },
-    { key: 'refunds', href: REFUNDS, needs: 'payments.refunds.issue' },
+    { key: 'home', href: '/admin/money', permission: 'payments.ledger.read' },
+    { key: 'payments', href: PAYMENTS, permission: 'payments.ledger.read' },
+    { key: 'refunds', href: REFUNDS, permission: 'payments.refunds.issue' },
 ] as const;
 
 /** The pages about money, each only for whoever may open it. */
@@ -54,7 +54,7 @@ export function MoneyTabs({
             className="flex flex-wrap gap-2"
         >
             {tabs
-                .filter(({ needs }) => permissions.includes(needs))
+                .filter(({ permission }) => permissions.includes(permission))
                 .map(({ key, href }) => (
                     <Link
                         key={key}

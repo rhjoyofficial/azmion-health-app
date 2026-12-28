@@ -913,6 +913,8 @@ export type OfficeBookingPage = {
     cancelReason: string | null;
     /** Why: cancel; null when it is over or the viewer may not. Who: office with `booking.bookings.change`. Basis: D29. */
     cancel: OfficeCancel | null;
+    /** Why: where "the patient wants money back" is written down; null without the right, without money that could go back, with an open request, and for the own side. Who: office with `payments.refunds.request`. Basis: WP-13 D26. */
+    askRefundUrl: string | null;
     /** Why: back to the list. Who: office. Basis: route table. */
     listUrl: string;
 };

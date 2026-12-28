@@ -17,6 +17,7 @@ import type {
     OfficeCancel,
     RefundLine,
 } from '@/types/booking-pages';
+import { AskRefund } from './ask-refund';
 import {
     BookingMarks,
     CallNote,
@@ -38,6 +39,7 @@ export default function OfficeBooking({
     refund,
     cancelReason,
     cancel,
+    askRefundUrl,
     listUrl,
 }: OfficeBookingPage) {
     const { t } = useI18n();
@@ -126,6 +128,7 @@ export default function OfficeBooking({
                 </Timeline>
             </AdminCard>
             {earlier.length === 0 ? null : <Earlier times={earlier} />}
+            {askRefundUrl === null ? null : <AskRefund url={askRefundUrl} />}
             {cancel === null ? null : (
                 <>
                     <Button

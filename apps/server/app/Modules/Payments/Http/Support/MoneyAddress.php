@@ -45,6 +45,12 @@ final class MoneyAddress
         return self::REFUNDS."?request={$id}";
     }
 
+    /** Support writes down what the payer of this basket said. */
+    public static function askForPayer(string $checkoutId): string
+    {
+        return self::HOME."/checkouts/{$checkoutId}/refund-request";
+    }
+
     public static function answerRequest(string $id): string
     {
         return self::HOME."/refund-requests/{$id}/answer";

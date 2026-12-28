@@ -12,6 +12,7 @@ use App\Modules\Booking\Contracts\PaymentDoor;
 use App\Modules\Booking\Events\BookingCancelled;
 use App\Modules\Booking\Events\UnpaidBookingEnded;
 use App\Modules\Payments\Contracts\FeeLookup;
+use App\Modules\Payments\Contracts\RefundRequestDoor;
 use App\Modules\Payments\DataRights\MoneySection;
 use App\Modules\Payments\Events\CheckoutPaid;
 use App\Modules\Payments\Events\MoneyNeedsYou;
@@ -24,6 +25,7 @@ use App\Modules\Payments\Listeners\TellAboutMoney;
 use App\Modules\Payments\Listeners\WatchRepeatedRefunds;
 use App\Modules\Payments\Models\DoctorFeeOffer;
 use App\Modules\Payments\Policies\DoctorFeeOfferPolicy;
+use App\Modules\Payments\Support\AskForPayerDoor;
 use App\Modules\Payments\Support\BookingMoneyBack;
 use App\Modules\Payments\Support\DatabaseFeeLookup;
 use App\Modules\Payments\Support\GatewayDoor;
@@ -44,6 +46,7 @@ final class PaymentsServiceProvider extends ServiceProvider
         OwnMoney::class => OwnBookingMoney::class,
         MoneyBack::class => BookingMoneyBack::class,
         PaymentDoor::class => GatewayDoor::class,
+        RefundRequestDoor::class => AskForPayerDoor::class,
         FeeLookup::class => DatabaseFeeLookup::class,
         SecondPerson::class => SettingSecondPerson::class,
     ];

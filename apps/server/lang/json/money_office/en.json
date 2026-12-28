@@ -208,5 +208,11 @@
     "money_office.toast.answered": "The patient has your answer.",
     "money_office.toast.asked": "The request is written down.",
     "money_office.server_failed": "We do not know whether it was saved. Load the page again and look before you press once more.",
-    "money_office.line_dead": "No connection. Look at the page again before you press once more."
+    "money_office.line_dead": "No connection. Look at the page again before you press once more.",
+    "money_office.ask.open": "The patient wants money back",
+    "money_office.ask.title": "Write down what the patient said",
+    "money_office.ask.body": "Finance reads it and answers the patient. No money moves yet.",
+    "money_office.ask.label": "Why the patient wants money back",
+    "money_office.ask.hint": "No illness, no medicine: write only what is about the money.",
+    "money_office.ask.send": "Send to finance"
 }
