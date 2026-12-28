@@ -16,5 +16,11 @@
     "payment_errors.second_person_needed": "A second person must agree. The change waits for them.",
     "payment_errors.due_in_other_payment": "An open amount of before is part of another payment that is still running. Go on with that payment, or stop it and pay here.",
     "payment_errors.being_paid_by_another": "Somebody of the family is paying for this right now.",
-    "payment_errors.nothing_to_give_back": "Nothing of this payment can be asked back any more. This page shows what came back."
+    "payment_errors.nothing_to_give_back": "Nothing of this payment can be asked back any more. This page shows what came back.",
+    "payment_errors.left_changed": "What can still go back is another sum by now: {left_taka} taka. Look at the page again.",
+    "payment_errors.nothing_to_refund": "All the money of this payment has gone back already.",
+    "payment_errors.only_we_alone": "The consult is not over yet. Until then only we can bear a refund.",
+    "payment_errors.too_much": "At most {left_taka} taka can go back.",
+    "payment_errors.not_released": "The bank has another amount than we asked for. This payment can only be sent back.",
+    "payment_errors.refund_not_parked": "This refund goes on by itself, or somebody has decided already. Load the page again."
 }

@@ -13,7 +13,10 @@ use App\Modules\Payments\Models\RefundRequest;
 use App\Modules\Payments\Support\Baskets;
 use App\Modules\Payments\Support\MoneyNotices;
 use App\Modules\Payments\Support\PaymentProblem;
+use App\Modules\Payments\Support\TwoPeople;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -22,7 +25,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final class AskRefund
 {
-    public function __construct(private readonly Baskets $baskets, private readonly AuditLogger $audit, private readonly MoneyNotices $notices) {}
+    public function __construct(private readonly Baskets $baskets, private readonly AuditLogger $audit, private readonly MoneyNotices $notices, private readonly TwoPeople $people) {}
 
     /**
      * The login that paid asks. A second press gives the request that is open already.
@@ -37,6 +40,26 @@ final class AskRefund
         }
 
         return $this->write($asker, $checkoutId, $reason);
+    }
+
+    /**
+     * A colleague writes down what the payer said on the phone. Never for the own side.
+     *
+     * @throws NotFoundHttpException no such payment
+     * @throws PaymentProblem own_money, nothing_to_give_back (409)
+     * @throws AuthorizationException
+     */
+    public function forPayer(User $colleague, string $checkoutId, string $reason): RefundRequest
+    {
+        // A patient holds the same right, for themselves.
+        if ($colleague->account_kind !== 'staff') {
+            throw new AuthorizationException;
+        }
+        Gate::forUser($colleague)->authorize('payments.refunds.request');
+        $basket = Checkout::query()->findOr($checkoutId, static fn () => throw new NotFoundHttpException);
+        $this->people->assertNotOwn($colleague, $basket->payer_user_id, $basket->person_id);
+
+        return $this->write($colleague, $checkoutId, $reason);
     }
 
     /** Whoever calls has asked whether $asker may. Row 9 of the lock order: two windows wait here for each other, so the second finds the row of the first. */
