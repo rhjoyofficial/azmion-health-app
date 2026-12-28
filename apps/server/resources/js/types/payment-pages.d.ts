@@ -99,6 +99,8 @@ export type RefundTrack = {
     decidedAt: string;
     /** When the bank said that it has arrived; null: not yet. */
     doneAt: string | null;
+    /** Only beside `toWalletUrl`, and only while it is still to come: when the money is sent to the bank by itself. */
+    leavesAt: string | null;
     /** "Into my wallet instead"; null once it was sent, or when nothing goes to a card. */
     toWalletUrl: string | null;
 };

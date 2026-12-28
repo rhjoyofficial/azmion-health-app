@@ -1231,6 +1231,42 @@ paths:
                 '409': { $ref: '#/components/responses/Problem' }
                 '422': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
+    /me/refunds/{refund}/to-wallet:
+        post:
+            operationId: takeRefundIntoWallet
+            summary: 'Take money that goes back to the card or bKash into the wallet instead, at once.'
+            description: 'It cannot be taken back, so the app asks first. A second press changes nothing and gets the same answer. Problem: refund_sent (409), it is on its way already.'
+            tags: [Payments]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: refund,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            responses:
+                '200':
+                    description: The payment as it stands now. A new refund has taken the place of this one.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/MyPaymentDetail',
+                                        }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
     /me/payments/{checkout}/stop:
         post:
             operationId: stopPayment
@@ -6273,6 +6309,8 @@ components:
                     netted_taka,
                     decided_at,
                     done_at,
+                    leaves_at,
+                    may_take_wallet,
                 ]
             properties:
                 id: { type: string, format: uuid }
@@ -6309,6 +6347,17 @@ components:
                         type: [string, 'null'],
                         format: date-time,
                         description: 'When the bank said that it has arrived.',
+                    }
+                leaves_at:
+                    {
+                        type: [string, 'null'],
+                        format: date-time,
+                        description: 'Only while may_take_wallet: when it is sent to the bank by itself.',
+                    }
+                may_take_wallet:
+                    {
+                        type: boolean,
+                        description: 'It is not sent yet: POST /me/refunds/{refund}/to-wallet puts it into the wallet instead.',
                     }
         RefundRequest:
             type: object

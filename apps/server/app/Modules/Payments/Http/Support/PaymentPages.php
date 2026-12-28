@@ -9,10 +9,13 @@ use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Accounts\Support\PersonNames;
+use App\Modules\Payments\Actions\Refunds\RetryRefund;
 use App\Modules\Payments\Models\Payment;
+use App\Modules\Payments\Models\Refund;
 use App\Modules\Payments\Support\CheckoutOffer;
 use App\Modules\Payments\Support\OwnPayment;
 use App\Modules\Payments\Support\OwnPayments;
+use App\Modules\Payments\Support\PaperLinks;
 use App\Modules\Payments\Support\PayAddress;
 use App\Modules\Payments\Support\PaymentEnd;
 use App\Modules\Payments\Support\Purposes;
@@ -23,7 +26,7 @@ final class PaymentPages
 {
     private const string LIST = '/app/payments';
 
-    public function __construct(private readonly OwnPayments $payments, private readonly Purposes $purposes, private readonly PersonNames $names, private readonly SettingsService $settings, private readonly Clock $clock) {}
+    public function __construct(private readonly OwnPayments $payments, private readonly Purposes $purposes, private readonly PersonNames $names, private readonly RetryRefund $retry, private readonly PaperLinks $papers, private readonly SettingsService $settings, private readonly Clock $clock) {}
 
     /** @return array<string, mixed> PayPage */
     public function pay(CheckoutOffer $offer, PersonBasis $basis, string $bookingId): array
@@ -97,8 +100,9 @@ final class PaymentPages
         return [
             'payment' => self::row($payment),
             'lines' => self::lines($payment),
-            'refunds' => $this->refunds($payment),
-            ...self::papers($basket->id),
+            'refunds' => $this->refunds($payer, $payment),
+            'papers' => $this->papers->forPayer($basket->id),
+            'isPaperBeingMade' => $this->papers->isBeingMade($basket->id),
             'bookingUrl' => $this->purposes->of($basket->purpose_type)->mayPay($payer, $basket->purpose_id) ? self::booking($basket->person_id, $basket->purpose_id) : null,
             'askRefundUrl' => $payment->mayAsk() && ! $isAsked ? self::address($basket->id).'/refund-request' : null,
             'isRefundAsked' => $isAsked,
@@ -119,7 +123,7 @@ final class PaymentPages
     }
 
     /** @return list<array<string, mixed>> RefundTrack */
-    public function refunds(OwnPayment $payment): array
+    public function refunds(User $payer, OwnPayment $payment): array
     {
         $netted = $this->payments->netted($payment->refunds, $payment->basket->payer_user_id);
 
@@ -134,8 +138,7 @@ final class PaymentPages
                 'nettedTaka' => $netted[$one->id] ?? 0,
                 'decidedAt' => self::moment($one->created_at),
                 'doneAt' => $one->status === 'succeeded' ? self::moment($one->completed_at) : null,
-                // Group C owns the Action behind it; until it is joined nobody is offered the button.
-                'toWalletUrl' => null,
+                ...$this->intoWallet($payer, $one),
             ];
         }
 
@@ -143,13 +146,21 @@ final class PaymentPages
     }
 
     /**
-     * The one place that asks for the papers. Group D owns Support\PaperLinks (forPayer, isBeingMade); until it is joined there is none.
+     * The way into the wallet instead, and when that ends by itself. A moment that is over is not named: a worker is about to take it.
      *
-     * @return array{papers: list<array{kind: string, number: string, url: string}>, isPaperBeingMade: bool}
+     * @return array{leavesAt: ?string, toWalletUrl: ?string}
      */
-    private static function papers(string $checkoutId): array
+    private function intoWallet(User $payer, Refund $refund): array
     {
-        return ['papers' => [], 'isPaperBeingMade' => false];
+        if (! $this->retry->mayTakeWallet($payer, $refund)) {
+            return ['leavesAt' => null, 'toWalletUrl' => null];
+        }
+        $leavesAt = $this->retry->sentAt($refund);
+
+        return [
+            'leavesAt' => $leavesAt?->greaterThan($this->clock->now()) ? self::moment($leavesAt) : null,
+            'toWalletUrl' => "/app/refunds/{$refund->id}/to-wallet",
+        ];
     }
 
     /** Is there still time to begin a payment (StartPayment asks the same under its locks)? */

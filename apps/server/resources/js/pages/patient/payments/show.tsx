@@ -161,26 +161,62 @@ function Papers({
     );
 }
 
-/** "Into my wallet instead": only while the server offers it. */
+/** "Into my wallet instead": only while the server offers it, and it asks once, because nobody can take it back. */
 function ToWallet({ refund }: { refund: Track }) {
-    const { t } = useI18n();
-    const { busy, lost, errors, send } = useSend();
+    const { t, digits, grouping } = useI18n();
+    const [asks, setAsks] = useState(false);
+    const { busy, lost, errors, clear, send } = useSend();
     const { toWalletUrl } = refund;
 
-    return toWalletUrl === null ? null : (
-        <div className="mt-2 flex flex-col items-start gap-2">
+    // It left for the bank meanwhile: the button has gone, and the words of the server still say why.
+    if (toWalletUrl === null) {
+        return <OtherErrors errors={errors} fields={[]} />;
+    }
+
+    return (
+        <>
             <Button
                 variant="secondary"
-                loading={busy}
-                className={wrapButton}
-                onClick={() => send('post', toWalletUrl, {})}
+                className={`${wrapButton} mt-2`}
+                onClick={() => {
+                    clear();
+                    setAsks(true);
+                }}
             >
                 {t('payments.refund.into_wallet')}
             </Button>
-            <OtherErrors errors={errors} fields={[]} />
-            <LostLine lost={lost} what="try_again" />
-            <LimitLine sending={busy} />
-        </div>
+            {refund.leavesAt === null ? null : (
+                <p className="text-small text-text-secondary">
+                    {t('payments.refund.leaves_at')}{' '}
+                    <DateText value={refund.leavesAt} mode="datetime" />
+                </p>
+            )}
+            <ConfirmDialog
+                open={asks}
+                onOpenChange={setAsks}
+                title={t('payments.refund.into_wallet_title')}
+                description={t('payments.refund.into_wallet_body', {
+                    taka: formatMoney(refund.backTaka - refund.walletTaka, {
+                        digits,
+                        grouping,
+                    }),
+                })}
+                confirmLabel={t('payments.refund.into_wallet_yes')}
+                busy={busy}
+                onConfirm={() =>
+                    send(
+                        'post',
+                        toWalletUrl,
+                        {},
+                        { onDone: () => setAsks(false) },
+                    )
+                }
+            >
+                <OtherErrors errors={errors} fields={[]} />
+                <LostLine lost={lost} what="try_again" />
+                <LimitLine sending={busy} />
+            </ConfirmDialog>
+        </>
     );
 }
 

@@ -78,6 +78,8 @@ final class RetryRefund
     }
 
     /**
+     * A second press gets the refund of the first one: it is in the wallet, as was asked.
+     *
      * @throws PaymentProblem refund_sent (409): it is on its way or done
      * @throws NotFoundHttpException not the payer, or this refund goes to the card in any case
      */
@@ -86,6 +88,10 @@ final class RetryRefund
         return DB::transaction(function () use ($payer, $refundId): Refund {
             $seen = $this->ofPayer($payer, $refundId) ?? throw new NotFoundHttpException;
             $refund = $this->locked($seen);
+            $done = Refund::query()->where('retry_of_id', $refund->id)->where('destination', 'wallet')->first();
+            if ($done !== null) {
+                return $done;
+            }
             if (! $this->isOfChoice($refund)) {
                 throw new NotFoundHttpException;
             }

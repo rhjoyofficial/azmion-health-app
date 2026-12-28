@@ -6,9 +6,12 @@ namespace App\Modules\Payments\Http\Controllers\Api;
 
 use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Payments\Actions\Refunds\AskRefund;
+use App\Modules\Payments\Actions\Refunds\RetryRefund;
 use App\Modules\Payments\Http\Requests\ReasonRequest;
+use App\Modules\Payments\Http\Support\PaymentPages;
+use App\Modules\Payments\Support\OwnPayments;
 use Illuminate\Http\JsonResponse;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Illuminate\Http\Request;
 
 /** The app asks for money back, or for it in the wallet. */
 final class RefundsController
@@ -21,9 +24,11 @@ final class RefundsController
         return new JsonResponse(['data' => ['id' => $asked->id, 'status' => $asked->status, 'asked_at' => $asked->created_at->utc()->format('Y-m-d\TH:i:s\Z')]], $asked->wasRecentlyCreated ? 201 : 200);
     }
 
-    /** Group C of WP-13a owns the Action; until it is joined this address answers 404. */
-    public function toWallet(): never
+    /** The answer is the whole payment as it stands now: another refund has taken the place of this one. */
+    public function toWallet(Request $request, string $refund, RetryRefund $retry, OwnPayments $payments, PaymentPages $pages): JsonResponse
     {
-        throw new NotFoundHttpException;
+        $payer = AccountPages::user($request);
+
+        return PaymentsController::whole($payer, $retry->intoWalletByPayer($payer, $refund)->checkout_id, $payments, $pages);
     }
 }

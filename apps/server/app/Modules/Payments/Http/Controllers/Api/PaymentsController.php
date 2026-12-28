@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Payments\Http\Controllers\Api;
 
 use App\Core\Http\ListQuery;
+use App\Models\User;
 use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Payments\Actions\Checkout\QuoteCheckout;
 use App\Modules\Payments\Actions\Checkout\WatchPayment;
@@ -58,7 +59,12 @@ final class PaymentsController
 
     public function show(Request $request, string $checkout, OwnPayments $payments, PaymentPages $pages): JsonResponse
     {
-        $payer = AccountPages::user($request);
+        return self::whole(AccountPages::user($request), $checkout, $payments, $pages);
+    }
+
+    /** One payment with its lines and its refunds. */
+    public static function whole(User $payer, string $checkout, OwnPayments $payments, PaymentPages $pages): JsonResponse
+    {
         $payment = $payments->open($payer, $checkout);
         $page = $pages->show($payer, $payment);
 
@@ -66,7 +72,7 @@ final class PaymentsController
             ...self::row($payment),
             'booking_id' => $page['bookingUrl'] === null ? null : $payment->basket->purpose_id,
             'lines' => $page['lines'],
-            'refunds' => array_map(static fn (array $one): array => self::snake(array_diff_key($one, ['toWalletUrl' => true])), $page['refunds']),
+            'refunds' => array_map(static fn (array $one): array => self::snake([...array_diff_key($one, ['toWalletUrl' => true]), 'mayTakeWallet' => $one['toWalletUrl'] !== null]), $page['refunds']),
             'may_ask_refund' => $page['askRefundUrl'] !== null,
             'is_refund_asked' => $page['isRefundAsked'],
             'refund_answer' => $page['refundAnswer'],
