@@ -295,7 +295,9 @@ describe('support writes down that the patient wants money back', () => {
     /** Another tab, the patient in the app, or this press: the page comes back without the button. */
     const closed = <OfficeBooking {...onePage} askRefundUrl={null} />;
     const button = () =>
-        screen.queryByRole('button', { name: w('en', 'money_office.ask.open') });
+        screen.queryByRole('button', {
+            name: w('en', 'money_office.ask.open'),
+        });
     const press = async () => {
         await userEvent.click(button()!);
         const dialog = within(screen.getByRole('alertdialog'));
@@ -323,9 +325,10 @@ describe('support writes down that the patient wants money back', () => {
         // Once: the line at the top of the page is for the cancel.
         const words = await screen.findByText(NO);
         expect(words).toBeInTheDocument();
-        await waitFor(() =>
-            expect(document.activeElement?.contains(words)).toBe(true),
-        );
+        await waitFor(() => {
+            expect(document.activeElement).not.toBe(document.body);
+            expect(document.activeElement).toContainElement(words);
+        });
         // It is no word of the cancel.
         const cancel = await openCancel();
         expect(cancel.queryByText(NO)).toBeNull();
@@ -335,7 +338,7 @@ describe('support writes down that the patient wants money back', () => {
         const { rerender } = renderKit(opened);
         await press();
         act(() => {
-            sent().options.onSuccess?.({});
+            sent().options.onSuccess?.({ props: {} });
             sent().options.onFinish?.();
         });
         rerender(closed);
