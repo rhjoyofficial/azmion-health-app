@@ -56,7 +56,7 @@ it.each<[State, string]>([
 it('says when it ran and how long it took', () => {
     const block = show('went well');
 
-    expect(block.getByText('14 Jan 2027')).toBeInTheDocument();
+    expect(block.getByText('14/01/2027')).toBeInTheDocument();
     expect(block.getByText(night('minutes', { n: 11 }))).toBeInTheDocument();
     expect(block.queryByText(night('not_asked'))).toBeNull();
 });
@@ -129,7 +129,7 @@ describe('the differences', () => {
         expect(box.getByText('7')).toBeInTheDocument();
         expect(
             box.getByText(
-                w('en', 'money_office.home.oldest', { date: '4 Jan 2027' }),
+                w('en', 'money_office.home.oldest', { date: '04/01/2027' }),
             ),
         ).toBeInTheDocument();
         expect(
