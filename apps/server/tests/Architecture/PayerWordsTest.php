@@ -11,11 +11,11 @@ use Tests\Architecture\Support\AuditWordsScan;
  */
 
 const REASONS_ABOUT_NO_PAYER = [
-    // A doctor's fee: what the office and the doctor agreed.
-    'AnswerFeeOffer::accept', 'AnswerFeeOffer::counter', 'AnswerFeeOffer::decline', 'FeeRows::begin', 'ProposeFee::open', 'WithdrawFeeOffer::run', 'WithdrawFutureFee::handle',
-    'WithdrawFutureFee::unlink',
+    // A doctor's fee: what the office and the doctor agreed, and why an offer ended.
+    'AnswerFeeOffer::accept', 'AnswerFeeOffer::counter', 'AnswerFeeOffer::decline', 'CloseOpenOffer::handle', 'FeeRows::begin', 'ProposeFee::open',
     // Why a limit of the office was changed; where a payer is named it hands over nothing.
     'TwoPeople::ask',
+    'WithdrawFeeOffer::run', 'WithdrawFutureFee::handle', 'WithdrawFutureFee::unlink',
 ];
 
 /** @return list<string> */
