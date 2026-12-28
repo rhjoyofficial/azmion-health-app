@@ -7,8 +7,8 @@ import { renderKitPage } from '@/kit/test/browser-pages';
 import { kitCommands } from '@/kit/test/browser-setup';
 import Pay from './pay';
 
-/** Set from the first measured value: see the line of the commit. A later change that crosses it says why, or trims. */
-const CEILING = 0;
+/** Just over the first measured value: 549,237 on 28 Dec 2026. A later change that crosses it says why, or trims. */
+const CEILING = 552_000;
 
 it('weighs the first Bangla view of the page with the sum', async () => {
     await page.viewport(360, 780);
