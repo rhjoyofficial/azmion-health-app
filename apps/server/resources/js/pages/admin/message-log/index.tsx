@@ -85,6 +85,7 @@ export default function MessageLog({
             key: 'to',
             header: t('message_texts.log.column.to'),
             priority: 3,
+            ownLine: true,
             cell: (row) =>
                 row.to === null ? (
                     <span className="text-text-secondary">

@@ -47,6 +47,8 @@ export type Column<T> = {
     priority?: number;
     /** On a card the line of a row that has nothing here is left out. In the table the cell says it itself. */
     isEmpty?: (row: T) => boolean;
+    /** On a card the value stands under its header, over the whole width: for words that may not break, as a phone number. */
+    ownLine?: boolean;
 };
 
 export type DataTableSelection = {
@@ -396,10 +398,22 @@ export function DataTable<T>({
                                                         key={column.key}
                                                         className="contents"
                                                     >
-                                                        <dt className="text-text-secondary">
+                                                        <dt
+                                                            className={cn(
+                                                                'text-text-secondary',
+                                                                column.ownLine &&
+                                                                    'col-span-2',
+                                                            )}
+                                                        >
                                                             {column.header}
                                                         </dt>
-                                                        <dd className="text-text-primary">
+                                                        <dd
+                                                            className={cn(
+                                                                'text-text-primary',
+                                                                column.ownLine &&
+                                                                    'col-span-2',
+                                                            )}
+                                                        >
                                                             {column.cell(row)}
                                                         </dd>
                                                     </div>
