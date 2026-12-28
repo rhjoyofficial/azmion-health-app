@@ -126,7 +126,7 @@ it('stays while a cancelled booking has money to give back and no refund yet', f
 
     app()->forgetScopedInstances();
     expect(app(SettleBookingDebts::class)->handle($booking->id))->toBeTrue();
-    Refund::query()->sole()->update(['status' => 'initiated']);
+    Refund::query()->sole()->update(['status' => 'initiated', 'gateway_refund_no' => 'R1']);
     Refund::query()->sole()->update(['status' => 'succeeded', 'to_send_taka' => 0, 'completed_at' => $this->clock->now()]);
     expect(($this->words)())->toBe([[], []]);
 })->with(['person', 'payer']);
