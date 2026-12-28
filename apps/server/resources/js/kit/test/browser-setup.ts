@@ -122,7 +122,7 @@ export const kitCommands = commands as unknown as {
         locale: string;
         words: string[];
         js: Weight;
-        start: Weight & { holds: string[] };
+        start: Weight & { names: string[]; holds: string[] };
         css: Weight;
         fonts: Weight & { names: string[] };
         total: { raw: number; transfer: number };

@@ -94,3 +94,20 @@ it('starts no more script on a signed-in page than before', async () => {
         expect.soft(started[name]!.gzip, name).toBeLessThanOrEqual(ceiling);
     }
 });
+
+// The build puts the parts of the website into one file, "site", with everything they need and no group above has. One shared part
+// among them, and a signed-in page loads the whole file: 15.4 kB until 28 Dec 2026.
+it.each(['patient/home', 'console/home', 'admin/home'])(
+    'does not load the parts of the website on %s',
+    async (name) => {
+        const { start } = await kitCommands.pageWeight(name, 'bn', []);
+
+        expect(start.names).toEqual(
+            expect.arrayContaining(['app', 'start', 'frame', 'work-areas']),
+        );
+        expect(
+            start.names,
+            'what this page shares with the website belongs into the group "frame" of vite.config.ts',
+        ).not.toContain('site');
+    },
+);

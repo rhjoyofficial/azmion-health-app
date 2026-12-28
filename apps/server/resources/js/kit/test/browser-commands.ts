@@ -229,6 +229,10 @@ const pageWeight: BrowserCommand<
         js: weigh(at(js), true),
         start: {
             ...weigh(at(started), true),
+            // Without the mark of the build: "assets/site-3sG8DrD9.js" is "site".
+            names: started.map((file) =>
+                file.replace(/^.*\/|-[\w-]{8}\.js$/g, ''),
+            ),
             holds: marksIn(at(started)),
         },
         css: weigh(at(css), true),
