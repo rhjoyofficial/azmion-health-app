@@ -3,13 +3,14 @@
 import { createInertiaApp, router } from '@inertiajs/react';
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
-import { userEvent } from 'vite-plus/test/browser/context';
+import { page as browser, userEvent } from 'vite-plus/test/browser/context';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import {
     AccountPage,
     useAccountRun,
     usePlainRun,
 } from '@/kit/accounts/account-page';
+import { pressByHand } from '@/kit/test/browser-hand';
 import { w } from '@/kit/test/lang-words';
 import { playServer } from '@/kit/test/played-server';
 import { siteProps } from '@/kit/test/site-props';
@@ -17,6 +18,10 @@ import { vaultPageStates } from '@/kit/test/vault-pages';
 import { KitRoot, preloadMessages } from '@/kit/theme/kit-root';
 import PatientSecurity from '../settings/security';
 import VaultItem from './item';
+
+/** Where a window has just stood, a press within half a second is no press. */
+const clickByHand = (element: Element) =>
+    pressByHand(browser.elementLocator(element));
 
 vi.unmock('@inertiajs/react');
 
@@ -94,12 +99,12 @@ const places = [
             own: { ...item.own!, problem },
         }),
         press: async () => {
-            await userEvent.click(
+            await clickByHand(
                 screen.getByRole('button', {
                     name: w('en', 'vault_pages.action.delete'),
                 }),
             );
-            await userEvent.click(
+            await clickByHand(
                 within(await screen.findByRole('alertdialog')).getByRole(
                     'button',
                     { name: w('en', 'vault_pages.delete.confirm') },
@@ -113,7 +118,7 @@ const places = [
         url: '/app/account',
         props: (problem: Problem) => ({ problem }),
         press: () =>
-            userEvent.click(screen.getByRole('button', { name: 'Sensitive' })),
+            clickByHand(screen.getByRole('button', { name: 'Sensitive' })),
     },
     {
         name: 'the security page',
@@ -125,13 +130,13 @@ const places = [
 
             // The form stays open with what was typed while the dialog asks.
             if (field() === null) {
-                await userEvent.click(
+                await clickByHand(
                     screen.getByRole('button', { name: 'Change phone number' }),
                 );
                 await userEvent.type(field()!, '01712345679');
             }
 
-            await userEvent.click(
+            await clickByHand(
                 screen.getByRole('button', { name: 'Send code' }),
             );
         },
@@ -244,7 +249,7 @@ describe.each(places)('a wrong PIN on $name', (place) => {
             expect(window.scrollY).toBe(before);
         }
 
-        await userEvent.click(
+        await clickByHand(
             within(await dialog()).getByRole('button', {
                 name: w('en', 'common.actions.cancel'),
             }),
@@ -281,13 +286,13 @@ it('is told by the page when its own form was refused, also right after the same
     await waitFor(async () =>
         expect(await dialog()).toHaveTextContent(wrongWords),
     );
-    await userEvent.click(
+    await clickByHand(
         within(await dialog()).getByRole('button', {
             name: w('en', 'common.actions.cancel'),
         }),
     );
     await expect.poll(() => screen.queryByRole('alertdialog')).toBeNull();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Own form' }));
+    await clickByHand(screen.getByRole('button', { name: 'Own form' }));
     await expect.poll(saidByThePage).toBe(1);
 });
