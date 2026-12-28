@@ -34,29 +34,33 @@ beforeEach(function (): void {
     // The id of a payment under the name of another thing, and a thing that nobody pays.
     $this->things[] = new MessageAbout('patient_due', $this->things[0]->id);
     $this->things[] = new MessageAbout('booking', $this->things[0]->id);
+    $this->ids = [];
+    foreach ($this->things as $thing) {
+        $this->ids[$thing->type][] = $thing->id;
+    }
 });
 
 it('answers for many things as it answers for each', function (): void {
     foreach ([$this->payer, $this->other] as $login) {
-        $many = app(LoginThatPaid::class)->paidBy($login->id, $this->things);
+        $many = app(LoginThatPaid::class)->paidBy($login->id, $this->ids);
 
         foreach ($this->things as $thing) {
             expect(in_array($thing->id, $many[$thing->type] ?? [], true))->toBe(app(LoginThatPaid::class)->mayStillHear($login->id, null, $thing));
         }
     }
-    expect(app(LoginThatPaid::class)->paidBy($this->payer->id, $this->things))->toHaveCount(2)
-        ->and(app(LoginThatPaid::class)->paidBy($this->payer->id, $this->things)['checkout'])->toHaveCount(3);
+    expect(app(LoginThatPaid::class)->paidBy($this->payer->id, $this->ids))->toHaveCount(2)
+        ->and(app(LoginThatPaid::class)->paidBy($this->payer->id, $this->ids)['checkout'])->toHaveCount(3);
 });
 
 it('asks one statement for each kind of thing, and none for nothing', function (): void {
-    $asked = function (array $things): int {
+    $asked = function (array $ids): int {
         DB::enableQueryLog();
         DB::flushQueryLog();
-        app(LoginThatPaid::class)->paidBy($this->payer->id, $things);
+        app(LoginThatPaid::class)->paidBy($this->payer->id, $ids);
         DB::disableQueryLog();
 
         return count(DB::getQueryLog());
     };
 
-    expect($asked($this->things))->toBe(2)->and($asked([]))->toBe(0)->and($asked([new MessageAbout('booking', (string) Str::uuid7())]))->toBe(0);
+    expect($asked($this->ids))->toBe(2)->and($asked([]))->toBe(0)->and($asked(['booking' => [(string) Str::uuid7()]]))->toBe(0);
 });
