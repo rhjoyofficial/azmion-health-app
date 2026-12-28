@@ -218,6 +218,29 @@ it('writes the failure of a paper down once, not every five minutes', function (
     Exceptions::assertReportedCount(1);
 });
 
+it('says in one line that the maker is away, whichever papers it was asked for, and in another what is wrong with one paper', function (): void {
+    Exceptions::fake();
+    foreach (range(1, 10) as $ignored) {
+        ($this->paper)();
+    }
+    $this->maker->refusal = PdfNotMade::away('no answer');
+    foreach (range(1, 3) as $ignored) {
+        $this->clock->advance('5 minutes');
+        ($this->sweep)();
+    }
+    $asked = array_unique(array_map(static fn (PrintPage $page): string => $page->html, $this->maker->pages));
+    expect(count($asked))->toBeGreaterThan(2);
+    Exceptions::assertReportedCount(1);
+
+    $this->maker->refusal = null;
+    $this->clock->advance('5 minutes');
+    ($this->sweep)();
+    ($this->paper)();
+    $this->maker->refusal = PdfNotMade::wrong('2 pages instead of 1');
+    ($this->sweep)();
+    Exceptions::assertReportedCount(2);
+});
+
 it('says once a day, in one line, how many papers have waited for more than a day', function (): void {
     Exceptions::fake();
     $lines = [];
