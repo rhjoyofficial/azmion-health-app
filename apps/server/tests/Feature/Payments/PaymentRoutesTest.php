@@ -78,6 +78,10 @@ const PAY_BANK_ROUTES = [
 const PAY_WRITTEN = [
     'POST app/people/{person}/bookings/{booking}/pay', 'POST app/payments/{checkout}/stop', 'GET practice-bank/{payment}', 'POST practice-bank/{payment}',
     'POST api/v1/bookings/{booking}/pay', 'POST api/v1/me/payments/{checkout}/stop',
+    'GET app/people/{person}/bookings/{booking}/pay', 'GET app/payments', 'GET app/payments/{checkout}', 'GET app/payments/{payment}/wait', 'GET app/payments/{payment}/state',
+    'POST app/payments/{checkout}/refund-request',
+    'GET api/v1/bookings/{booking}/pay', 'GET api/v1/payments/{payment}', 'GET api/v1/me/payments', 'GET api/v1/me/payments/{checkout}',
+    'POST api/v1/me/payments/{checkout}/refund-requests',
 ];
 
 /** @return array<string, array<int, string>> */
