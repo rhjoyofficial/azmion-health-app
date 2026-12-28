@@ -6,6 +6,7 @@ use App\Core\Audit\AuditLogger;
 use App\Core\Http\StaleWrite;
 use App\Core\Notify\Models\NotificationTemplate;
 use App\Core\Notify\SmsTexts;
+use App\Core\Time\TestClock;
 use App\Core\Ui\Words;
 use App\Modules\Foundation\Support\AuthProblem;
 use App\Modules\Foundation\Support\CodePurpose;
@@ -161,7 +162,7 @@ it('goes back to an old text as a new version, and leaves a waiting draft alone'
     $now = TextFixtures::live();
 
     expect(TextFixtures::versions($first))->toBe(['1 retired', '2 retired', '3 draft', '4 published'])->and($now->body)->toBe($first->body)->and($now->edited_by)->toBe($admin->id)
-        ->and(textAudit('message_text.restored'))->toBe(['channel' => 'sms', 'key' => 'booking.confirmed', 'locale' => 'en', 'version' => 4]);
+        ->and(textAudit('message_text.restored'))->toEqual(['channel' => 'sms', 'key' => 'booking.confirmed', 'locale' => 'en', 'version' => 4]);
 });
 
 it('goes back only to a text that has ended, and not to the words that are sent now', function (): void {
@@ -249,6 +250,31 @@ it('refuses the save of a page that is no longer the latest with 409, and change
     foreach ([null, '*', 'W/"'.str_repeat('0', 32).'"'] as $bad) {
         TextFixtures::save($text, TEXT_NEW.' Mine.', ['version' => $bad])->assertStatus(409);
     }
+});
+
+it('gives every write another number, also when the clock stands or goes back', function (): void {
+    TextFixtures::admin();
+    $text = TextFixtures::live();
+    $numbers = [TextFixtures::shown($text)];
+    // The clock of the tests stands. Three saves, a publish, a save, a way back; then the clock goes back an hour.
+    foreach (['', ' One.', ' Two.'] as $more) {
+        TextFixtures::save($text, TEXT_NEW.$more)->assertStatus(303)->assertSessionHasNoErrors();
+        $numbers[] = TextFixtures::shown($text);
+    }
+    TextFixtures::publish($text)->assertStatus(303)->assertSessionHasNoErrors();
+    $numbers[] = TextFixtures::shown($text);
+    TextFixtures::save($text, TEXT_NEW.' Three.')->assertStatus(303)->assertSessionHasNoErrors();
+    $numbers[] = TextFixtures::shown($text);
+    TextFixtures::post($text, '/restore', ['version' => TextFixtures::shown($text)])->assertStatus(303)->assertSessionHasNoErrors();
+    $numbers[] = TextFixtures::shown($text);
+    $before = DB::table('notification_templates')->where('status', 'draft')->value('updated_at');
+    // The step-up stays fresh for the hour before it.
+    TestClock::install('2027-01-15 05:00:00');
+    TextFixtures::save($text, TEXT_NEW.' Four.')->assertStatus(303)->assertSessionHasNoErrors();
+    $numbers[] = TextFixtures::shown($text);
+
+    expect(array_unique($numbers))->toHaveCount(count($numbers))
+        ->and(DB::table('notification_templates')->where('status', 'draft')->value('updated_at'))->toBeGreaterThan($before);
 });
 
 it('publishes only the words that stood on the page of the admin', function (): void {
@@ -353,7 +379,7 @@ it('writes who did what to which text into the audit log, and never the words, n
     expect($lines->pluck('action')->all())->toBe(['message_text.saved', 'message_text.saved', 'message_text.published', 'message_text.restored'])
         ->and($lines->pluck('actor_user_id')->all())->toBe([$editor->id, $editor->id, $admin->id, $admin->id]);
     foreach ($lines as $number => $line) {
-        expect(json_decode((string) $line->after, true))->toBe(['channel' => 'email', 'key' => 'booking.doctor_new', 'locale' => 'en', 'version' => [2, 2, 2, 3][$number]]);
+        expect(json_decode((string) $line->after, true))->toEqual(['channel' => 'email', 'key' => 'booking.doctor_new', 'locale' => 'en', 'version' => [2, 2, 2, 3][$number]]);
         $all = TextFixtures::line($line);
         foreach (['Xylophone', 'xylophone', 'Marmalade', 'quartz', 'again', 'twice', (string) $text->title, 'hmac-sha256'] as $word) {
             expect($all)->not->toContain($word);

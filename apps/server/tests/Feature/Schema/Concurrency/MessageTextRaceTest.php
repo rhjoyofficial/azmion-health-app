@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Auth\Contracts\StepUpGate;
 use App\Core\Http\StaleWrite;
 use App\Core\Notify\Models\NotificationTemplate;
@@ -9,8 +10,8 @@ use App\Models\User;
 use App\Modules\Support\Actions\Texts\PublishText;
 use App\Modules\Support\Actions\Texts\RestoreText;
 use App\Modules\Support\Actions\Texts\SaveText;
+use App\Modules\Support\Support\SupportPermissions;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Tests\Support\RacePair;
 use Tests\Support\TextFixtures;
 
@@ -24,7 +25,10 @@ const TEXT_RACE_KEY = 'race.text';
 
 beforeEach(function (): void {
     $this->pair = new RacePair;
-    Gate::before(fn (): bool => true);
+    // The first answer on a permission comes from this lookup, and a later Gate::before cannot change it.
+    $may = Mockery::mock(PermissionLookup::class);
+    $may->shouldReceive('permissionsFor')->andReturn([SupportPermissions::TEXTS_EDIT, SupportPermissions::TEXTS_PUBLISH]);
+    app()->instance(PermissionLookup::class, $may);
     $gate = Mockery::mock(StepUpGate::class);
     $gate->shouldReceive('isFresh')->andReturnTrue();
     app()->instance(StepUpGate::class, $gate);

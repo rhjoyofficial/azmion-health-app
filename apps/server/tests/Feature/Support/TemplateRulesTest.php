@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 use App\Core\Notify\LongestText;
 use App\Core\Notify\Models\NotificationTemplate;
+use App\Core\Notify\SmsTexts;
+use App\Core\Settings\SettingScope;
+use App\Core\Settings\SettingsService;
 use App\Core\Ui\Words;
 use App\Modules\Doctors\Models\Speciality;
 use App\Modules\Prescriptions\Models\Medicine;
 use App\Modules\Support\Actions\Texts\TextRules;
 use Illuminate\Validation\ValidationException;
+use Tests\Support\MessageFixtures;
 use Tests\Support\TextFixtures;
 
 /*
@@ -99,6 +103,53 @@ it('refuses an address that somebody typed, in every channel, and our name as le
         expect(array_keys(rulesWrong(TextFixtures::live(channel: $channel), "See {$words} now.")))->toBe(['body']);
     }
 })->with(['https://bad.example/x', 'www.bad', 'bad.example', "bad\u{200B}.example", '{{brand}}.com', 'Dorodi', 'দরদীর', 'DORODI']);
+
+it('knows our name from the settings of now, in both languages, and shows the new one where {{brand}} stands', function (): void {
+    TextFixtures::admin();
+    $text = TextFixtures::live();
+    // Published while it was still allowed to: it goes on as it is.
+    $old = TextFixtures::live('booking.moved');
+    TextFixtures::save($text, 'Dorodi writes: see the app, {{date}}.')->assertSessionHasErrors('body');
+    MessageFixtures::setting('brand.name_en', 'Sukhee');
+    MessageFixtures::setting('brand.name_bn', 'সুখী');
+
+    foreach (['Sukhee: see the app.', 'SUKHEE', 'সুখীর অ্যাপ দেখুন।'] as $words) {
+        expect(rulesWrong($text, $words)['body'][0])->toContain('{{brand}}');
+    }
+    TextFixtures::save($text, 'Sukhee: see the app.')->assertSessionHasErrors('body');
+    // The old name is a word like another now.
+    expect(rulesWrong($text, 'A dorodi word, {{date}}.'))->toBe([])
+        ->and(TextFixtures::show($text)['texts']['en']['live']['preview']['body'])->toStartWith('Sukhee:')
+        ->and(TextFixtures::show($text)['texts']['bn']['live']['preview']['body'])->toStartWith('সুখী:')
+        ->and($old->refresh()->status->value)->toBe('published');
+
+    // A draft from before the change of the name is asked again when it is published.
+    TextFixtures::save($text, 'Happy: see the app.')->assertSessionHasNoErrors();
+    MessageFixtures::setting('brand.name_en', 'Happy');
+    TextFixtures::publish($text)->assertSessionHasErrors('body');
+    expect(TextFixtures::versions($text))->toBe(['1 published', '2 draft']);
+});
+
+it('sends a published text with our name as letters as it stands, and lets nobody go back to one after the name has changed', function (): void {
+    app(SettingsService::class)->asSystem()->set('brand.name_en', 'Sukhee', SettingScope::global(), 'Test');
+    TextFixtures::admin();
+    $letters = TextFixtures::live();
+    NotificationTemplate::query()->whereKey($letters->id)->toBase()->update(['status' => 'retired']);
+    tap((new NotificationTemplate)->forceFill(['key' => $letters->key, 'channel' => 'sms', 'locale' => 'en', 'version' => 2, 'title' => null,
+        'body' => 'Dorodi: see you on {{date}}.', 'status' => 'published', 'edited_by' => NotificationTemplate::SEEDED_BY]))->save();
+    expect((string) app(SmsTexts::class)->of($letters->key, 'en', ['date' => '01/02/2027', 'time' => '9:00 am'])?->body)->toBe('Dorodi: see you on 01/02/2027.');
+
+    $old = TextFixtures::live();
+    TextFixtures::save($old, '{{brand}}: see you on {{date}}.')->assertSessionHasNoErrors();
+    TextFixtures::publish($old)->assertSessionHasNoErrors();
+    TextFixtures::post($old, '/restore', ['version' => TextFixtures::shown($old)])->assertSessionHasErrors('body');
+    expect(TextFixtures::versions($old))->toBe(['1 retired', '2 retired', '3 published']);
+});
+
+it('says what to put in the place of a typed address and of our name', function (): void {
+    $text = TextFixtures::live();
+    expect(rulesWrong($text, 'See dorodi.com.')['body'][0])->toContain('{{link}}')->and(rulesWrong($text, 'Dorodi says')['body'][0])->toContain('{{brand}}');
+});
 
 it('keeps the code, the link and all of a security text', function (): void {
     $code = rulesCode();
