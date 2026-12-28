@@ -90,7 +90,7 @@ it('released after the time is gone: all the money goes back', function (): void
 it('refused: all the money goes back, and nothing is given', function (): void {
     $payment = ($this->risky)();
     expect(($this->do)('refuse', $payment))->toBeTrue()->and(Pay::refunds())->toBe([['held_refused', 'approved', 500, 0, 500]])->and($this->booking->refresh()->status)->toBe('pending_payment')
-        ->and(DB::table('audit_logs')->where('action', 'payment.refuse_decided')->value('reason'))->toBe('The bank said it is fine.');
+        ->and($payment->refresh()->hold_note)->toBe('The bank said it is fine.')->and(DB::table('audit_logs')->where('action', 'payment.refuse_decided')->sole()->reason)->toBeNull();
 });
 
 it('is decided once: whoever comes later is told', function (string $first, string $second): void {

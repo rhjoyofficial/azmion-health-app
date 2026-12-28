@@ -132,7 +132,8 @@ describe('finance, after our tries', function (): void {
         $row = ($this->parked)();
         app(RetryRefund::class)->intoWallet($this->ann, $row->id, 'The patient said yes on the phone.');
         expect(Pay::balances())->toBe([1100 => 500, 2200 => 500])->and(array_column(Pay::refunds(), 1))->toBe(['failed', 'rejected', 'succeeded'])
-            ->and(DB::table('audit_logs')->where('action', 'refund.into_wallet')->value('reason'))->toBe('The patient said yes on the phone.')
+            ->and(Refund::query()->where('status', 'succeeded')->sole()->rule_snapshot['note'])->toBe('The patient said yes on the phone.')
+            ->and(DB::table('audit_logs')->where('action', 'refund.into_wallet')->sole()->reason)->toBeNull()
             ->and(($this->word)(fn () => app(RetryRefund::class)->intoWallet($this->ann, $row->id, 'The patient said yes on the phone.')))->toBe('refund_not_parked');
     });
 
