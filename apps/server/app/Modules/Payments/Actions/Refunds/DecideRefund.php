@@ -49,7 +49,7 @@ final class DecideRefund
 
             return;
         }
-        DB::transaction(function () use ($by, $agrees, $seen, $bookingId): void {
+        $isDecided = DB::transaction(function () use ($by, $agrees, $seen, $bookingId): bool {
             [$debt, $money] = $this->desk->lock($bookingId, $this->waiting($seen)->modelKeys());
             $asked = $this->waiting($seen);
             // The yes belongs to the row that was pressed, and to the request it is a part of.
@@ -63,13 +63,19 @@ final class DecideRefund
             if (! $agrees) {
                 $this->refund->reject($asked);
 
-                return;
+                return true;
             }
             $this->people->assertAskerMayStill((string) $first->requested_by, MoneyRights::HAND_REFUND);
             $said = $first->rule_snapshot;
             // What leaves is never more than the rows that were asked for: an open due of then may be waived or paid by now, and closing it
             // takes nothing off the sum any more. Less may leave, when a new due came. Whoever wants to give more asks again.
             [$money, $mayLeave] = HandRefundDesk::askedFirst($money, $asked);
+            if ($mayLeave === 0) {
+                // It all went back another way. The rows end here, so that nobody is asked for ever, and the second person hears it below.
+                $this->refund->reject($asked);
+
+                return false;
+            }
             $taka = min((int) $said['back_taka'], $mayLeave + $money->owedTaka(), HandRefundDesk::leftTaka($money));
             $rows = $this->refund->forConsult(new ConsultRefund(
                 bookingId: $bookingId, sourceType: 'refund_by_hand', sourceId: (string) $first->cause_ref, reason: $first->reason_code, causeRef: (string) $first->cause_ref,
@@ -77,7 +83,13 @@ final class DecideRefund
                 bp: HandRefundDesk::shareOf($taka, $money->priceTaka), toCard: $first->destination === 'original_method', requestedBy: $first->requested_by, approvedBy: $by->id, needsSecond: true, snapshot: $said,
             ), $money, $asked);
             $this->desk->answerRequest((string) $said['checkout_id'], $rows);
+
+            return true;
         }, 3);
+        if (! $isDecided) {
+            // After the transaction: the end of the rows stays.
+            throw new PaymentProblem('nothing_waits');
+        }
     }
 
     /** @return Collection<int, Refund> the rows of the same request that still wait */
