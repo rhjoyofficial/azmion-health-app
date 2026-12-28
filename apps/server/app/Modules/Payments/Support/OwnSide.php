@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Which rows of a list are money of the reader's own side, so that the page shows no button there. TwoPeople::isOwn() is the rule and asks
  * several questions per row; here three queries for the whole list first find the few rows where the answer could be yes at all, and only
- * these are asked about. The sieve is wider than the rule (it looks at no date and no state of a link), never narrower.
+ * these are asked about. The sieve is wider than the rule (it looks at no date and no state of a family or a link), never narrower.
  *
  * It only hides buttons. Whoever presses is asked again by the Action.
  */
