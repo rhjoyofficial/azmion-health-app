@@ -113,7 +113,7 @@ export function NotificationsButton({
             {count > 0 ? (
                 <span
                     aria-hidden="true"
-                    className="absolute top-1.5 right-1.5 min-w-4 rounded-full bg-surface-danger px-1 text-center text-small text-text-on-primary"
+                    className="absolute top-1 left-1/2 min-w-4 rounded-full bg-surface-danger px-1 text-center text-small text-text-on-danger"
                 >
                     {shown}
                 </span>
