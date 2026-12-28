@@ -121,6 +121,9 @@ it('runs a whole deletion through on the real map, with messages in every state'
         ->and((int) $lines[2])->toBeGreaterThanOrEqual($before)
         ->and($lines[2])->toContain('plan-WP-08 decision 33')
         ->and(ErasureFixtures::log($person))->toMatchArray(['message_logs deleted' => 4])
+        // One line for each row, although the section and the login both look for messages (TombstoneLogin).
+        ->and(DB::table('deletion_logs')->where('data_type', 'message_logs')->count())->toBe(9)
+        ->and(DB::table('deletion_logs')->where('data_type', 'message_logs')->distinct()->count('record_id'))->toBe(9)
         ->and(DB::table('message_logs')->where('user_id', $user->id)->orWhere('person_id', $person->id)->count())->toBe(0);
 });
 
@@ -189,6 +192,19 @@ it('leaves the messages of a login that had this number before', function (): vo
     ErasureFixtures::run($request);
 
     expect(erasedState($id))->toEqual($was);
+});
+
+it('leaves an invitation to the number alone while a doctor login has the same number', function (): void {
+    [$user, $person] = PeopleFixtures::patient();
+    $doctor = User::factory()->create(['account_kind' => 'doctor']);
+    DB::update('UPDATE users SET phone_enc = p.phone_enc, phone_hash = p.phone_hash FROM users p WHERE p.id = ? AND users.id = ?', [$user->id, $doctor->id]);
+    $invitation = erasedMessage('queued', ['circle' => 'number', 'to_enc' => (string) $user->phone_enc, 'user_id' => null], (string) $user->phone_enc);
+    $mine = erasedMessage('waiting', ['user_id' => $user->id, 'person_id' => $person->id], (string) $user->phone_enc);
+
+    ErasureFixtures::run(ErasureFixtures::due($this->clock, $person));
+
+    expect(erasedState($invitation))->toMatchArray(['status' => 'queued', 'text' => 'The text', 'number' => (string) $user->phone_enc])
+        ->and(erasedState($mine))->toMatchArray(['status' => 'skipped', 'reason' => 'erased'])->not->toHaveKeys(['user', 'person', 'text']);
 });
 
 it('deletes the reminders that were planned for them or about them', function (): void {
