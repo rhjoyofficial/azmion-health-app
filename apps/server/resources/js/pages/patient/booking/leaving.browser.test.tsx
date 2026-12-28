@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from 'vite-plus/test';
 import { page as browser, userEvent } from 'vite-plus/test/browser/context';
 import { playMicrophone } from '@/kit/booking/played-microphone';
 import { PAGE as STEPS, stepsPage } from '@/kit/booking/test-fixtures';
+import { pressByHand } from '@/kit/test/browser-hand';
 import { w } from '@/kit/test/lang-words';
 import { playServer } from '@/kit/test/played-server';
 import { openPage, serverPage, startApp } from '@/kit/test/real-app';
@@ -43,9 +44,9 @@ const here = () => window.location.pathname;
 const heading = () => document.querySelector('h1')?.textContent;
 const words = () => document.querySelector('textarea');
 const press = (name: string) =>
-    userEvent.click(browser.getByRole('button', { name, exact: true }));
+    pressByHand(browser.getByRole('button', { name, exact: true }));
 const follow = (name: string) =>
-    userEvent.click(browser.getByRole('link', { name, exact: true }).first());
+    pressByHand(browser.getByRole('link', { name, exact: true }).first());
 /** Long enough for Inertia to read a page from the encrypted history and to draw it. */
 const settled = () => act(() => new Promise((done) => setTimeout(done, 250)));
 

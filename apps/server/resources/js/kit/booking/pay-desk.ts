@@ -52,10 +52,16 @@ type Fails = 'words' | 'recording';
 
 /**
  * What became of the last press. `stopped`: the person did something else. `by_page`: they did not, a window opened by itself.
- * `changed`: the booking does not wait for a payment any more. `words`, `recording`: these could not be saved. `not_paid`: the server
- * was asked just now.
+ * `changed`: the booking does not wait for a payment any more. `words`, `recording`: these could not be saved. `recording_lost`: no
+ * answer came, so nobody knows whether it arrived. `not_paid`: the server was asked just now.
  */
-export type Ended = 'stopped' | 'by_page' | 'changed' | 'not_paid' | Fails;
+export type Ended =
+    | 'stopped'
+    | 'by_page'
+    | 'changed'
+    | 'not_paid'
+    | 'recording_lost'
+    | Fails;
 
 /** `left`: the page was left while a payment was out, and here it is again. */
 export type Doubt = Lost | 'left';
@@ -64,7 +70,8 @@ export type Doubt = Lost | 'left';
 export type StepAnswer = {
     /** `isElsewhere`: the answer was another page, so this booking does not wait for a payment any more. */
     next: (isElsewhere: boolean) => void;
-    failed: () => void;
+    /** `isUnknown`: no answer came, so it may have arrived all the same. */
+    failed: (isUnknown?: boolean) => void;
     /** Another press took its place. */
     dropped: () => void;
 };
@@ -104,6 +111,11 @@ export type PayDesk = {
 
 const PRESSABLE =
     'a, button, summary, [role="button"], [role="link"], [role="menuitem"], [role="checkbox"], [role="radio"], [role="switch"]';
+
+/** A button of the kit that waits for an answer. A press on it is none: it ends no wish, and it does not become one when the button is ready. */
+const isBusy = (target: EventTarget | null) =>
+    target instanceof Element &&
+    target.closest(PRESSABLE)?.getAttribute('aria-disabled') === 'true';
 
 const OPEN_WINDOW =
     '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]';
@@ -213,6 +225,8 @@ export function usePayDesk(
 
     useEffect(() => {
         const stop = () => end('stopped');
+        /** The finger or the mouse went down on a busy button. */
+        let isDownOnBusy = false;
         /** It has done nothing yet. */
         const swallow = (event: Event) => {
             event.preventDefault();
@@ -228,6 +242,18 @@ export function usePayDesk(
                 // Still held, however long: one stroke presses once.
                 if (last !== null) {
                     last.at = timeStamp;
+                }
+
+                swallow(event);
+
+                return;
+            }
+
+            if (isBusy(target) || (event.detail > 0 && isDownOnBusy)) {
+                isDownOnBusy = false;
+
+                if (key !== null) {
+                    key.hasPressed = true;
                 }
 
                 swallow(event);
@@ -257,13 +283,15 @@ export function usePayDesk(
             }
 
             if (
-                isDouble &&
-                key === null &&
                 box !== null &&
-                box === last.box &&
                 pressed !== null &&
-                last.button !== null &&
-                pressed !== last.button
+                pressed !== last?.button &&
+                // The window has its answer and only fades away, or the hand fell twice between two of its buttons.
+                (box.getAttribute('data-state') === 'closed' ||
+                    (isDouble &&
+                        key === null &&
+                        box === last.box &&
+                        last.button !== null))
             ) {
                 // Two buttons of one window, faster than anybody decides. Which one was meant? Nobody knows, so nothing is paid and
                 // the second does nothing either (WALK-W12A-5, 2). A payment that is out stays out.
@@ -299,10 +327,14 @@ export function usePayDesk(
                 stop();
             }
         };
-        const onKey = ({ key, repeat, timeStamp }: KeyboardEvent) => {
+        const onKey = ({ key, repeat, target, timeStamp }: KeyboardEvent) => {
             if (PRESSING_KEYS.includes(key)) {
                 if (!repeat) {
-                    stroke.current = { key, at: timeStamp, hasPressed: false };
+                    stroke.current = {
+                        key,
+                        at: timeStamp,
+                        hasPressed: isBusy(target),
+                    };
                 } else if (stroke.current?.key !== key) {
                     // Held since before this page or this window had the keyboard.
                     stroke.current = { key, at: timeStamp, hasPressed: true };
@@ -335,6 +367,10 @@ export function usePayDesk(
         const forgetKey = () => {
             stroke.current = null;
         };
+        const onDown = ({ target }: PointerEvent) => {
+            forgetKey();
+            isDownOnBusy = isBusy(target);
+        };
         const onTyped = () => {
             stop();
             // "Press once more to pay without saving" was said about the words of that moment.
@@ -359,7 +395,7 @@ export function usePayDesk(
         document.addEventListener('click', onPress, { capture: true });
         document.addEventListener('keydown', onKey, { capture: true });
         document.addEventListener('keyup', onKeyUp, { capture: true });
-        document.addEventListener('pointerdown', forgetKey, { capture: true });
+        document.addEventListener('pointerdown', onDown, { capture: true });
         window.addEventListener('blur', forgetKey);
         document.addEventListener('input', onTyped, { capture: true });
         document.addEventListener('focusin', onFocus, { capture: true });
@@ -372,7 +408,7 @@ export function usePayDesk(
             document.removeEventListener('click', onPress, { capture: true });
             document.removeEventListener('keydown', onKey, { capture: true });
             document.removeEventListener('keyup', onKeyUp, { capture: true });
-            document.removeEventListener('pointerdown', forgetKey, {
+            document.removeEventListener('pointerdown', onDown, {
                 capture: true,
             });
             window.removeEventListener('blur', forgetKey);
@@ -543,7 +579,14 @@ export function usePayDesk(
                         go(wish, later);
                     }
                 }),
-            failed: () => once(() => end(step.fails)),
+            failed: (isUnknown = false) =>
+                once(() =>
+                    end(
+                        isUnknown && step.fails === 'recording'
+                            ? 'recording_lost'
+                            : step.fails,
+                    ),
+                ),
             dropped: () => once(() => end('by_page')),
         });
         isStarting.current = wasStarting;

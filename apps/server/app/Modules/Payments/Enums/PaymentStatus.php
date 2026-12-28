@@ -31,6 +31,9 @@ enum PaymentStatus: string
     /** The attempt runs. At most one per basket. */
     public const array ATTEMPT = ['initiated', 'pending'];
 
+    /** The money counts, whatever went back of it later. */
+    public const array PAID = ['paid', 'partially_refunded', 'refunded'];
+
     /** Money is recorded on it. */
     public const array HAS_MONEY = ['on_hold', 'closed', 'paid', 'partially_refunded', 'refunded'];
 }

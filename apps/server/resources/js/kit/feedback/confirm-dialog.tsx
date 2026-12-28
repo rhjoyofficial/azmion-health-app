@@ -76,11 +76,10 @@ export function ConfirmDialog({
     const remainingId = useId();
     const focus = useReturnFocus();
     const confirmButton = useRef<HTMLButtonElement>(null);
-    const card = useRef<HTMLDivElement>(null);
     const [reason, setReason] = useState('');
     const [wasOpen, setWasOpen] = useState(open);
 
-    useNothingBehind(open, card);
+    useNothingBehind(open);
 
     // A closed dialog forgets its reason (adjusting state on a prop change, during render).
     if (open !== wasOpen) {
@@ -153,7 +152,6 @@ export function ConfirmDialog({
                     className={scrimClass}
                 />
                 <AlertDialogPrimitive.Content
-                    ref={card}
                     data-fades=""
                     className={cn(modalCardClass, className)}
                     onOpenAutoFocus={(event) => {

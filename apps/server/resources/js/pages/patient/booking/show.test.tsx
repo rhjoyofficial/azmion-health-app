@@ -207,9 +207,11 @@ describe('cancelling', () => {
             callbacks.onFinish?.();
         });
 
-        expect(screen.getByRole('alert')).toHaveTextContent(
-            'We do not know whether your change arrived.',
-        );
+        expect(
+            screen
+                .getByText(/We do not know whether your change arrived/)
+                .closest('[role="status"]'),
+        ).toHaveAttribute('data-tone', 'warning');
         expect(
             screen.queryByText('The consult is cancelled.'),
         ).not.toBeInTheDocument();
@@ -265,9 +267,12 @@ describe('cancelling', () => {
         });
 
         expect(taken).toBe(false);
-        expect(screen.getByRole('alert')).toHaveTextContent(
-            w('en', 'booking_mine.lost.failed'),
-        );
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(
+            screen
+                .getByText(w('en', 'booking_mine.lost.failed'))
+                .closest('[role="status"]'),
+        ).toHaveAttribute('data-tone', 'warning');
         await user.click(
             screen.getByRole('button', { name: 'Look at the booking again' }),
         );

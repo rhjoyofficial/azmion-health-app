@@ -236,6 +236,9 @@ describe('what the server refuses', () => {
         expect(screen.getByRole('alert')).toHaveTextContent(
             t('times.failed_line'),
         );
+        expect(
+            screen.getByText(t('times.failed_line')).closest('[data-tone]'),
+        ).toHaveAttribute('data-tone', 'warning');
         expect(book()).toBeEnabled();
     });
 });

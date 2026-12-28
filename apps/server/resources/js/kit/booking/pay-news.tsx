@@ -33,7 +33,8 @@ export function PayNews({
     // Said only for as long as it is so.
     const isTrue =
         (ended !== 'words' || unsaved?.words) &&
-        (ended !== 'recording' || unsaved?.recording) &&
+        ((ended !== 'recording' && ended !== 'recording_lost') ||
+            unsaved?.recording) &&
         (ended !== 'not_paid' || canBePaid);
     const told =
         phase !== 'idle'
@@ -133,9 +134,16 @@ export function PayNews({
                         title={t('booking_steps.pay.unsent_failed')}
                     />
                 ) : null}
+                {told === 'recording_lost' ? (
+                    <Alert
+                        tone="warning"
+                        announce
+                        title={t('booking_steps.pay.unsent_unknown')}
+                    />
+                ) : null}
             </div>
             {phase === 'idle' ? (
-                <LostLine lost={desk.notOpened} what="try_again" />
+                <LostLine lost={desk.notOpened} what="next_page" />
             ) : null}
             {phase === 'idle' && doubt === 'left' ? (
                 // Said in full at the top. "Back" of the browser opens the page where it was left, and that is here.

@@ -63,11 +63,13 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-13 step 1: seven of its eleven definitions wait for the groups; the model of money, who bears a discount and the threshold
 // of the second person are read now: 155 to 159.
 // 13a group A: NoticeController reads payments.sslcommerz_ipn_ips (ForgedNoticeTest shows what a changed list does): 159 to 158.
+// WP-13a group C reads four of them, and refunds.on_its_way_days is read from its first day: four less.
 // plan-WP-13 group D: the papers read who issues them, the letters of their numbers and the purposes with an invoice,
 // and the grouping of long numbers by its name: four less.
-// WP-13a group C reads four of them, and refunds.on_its_way_days is read from its first day: four less.
-// 13a and 15a joined, counted from the list: 146.
-const SETTINGS_NOT_READ_YET_MAX = 146;
+// 13a and 15a joined: 146.
+// 13a group E: the night reads payments.nightly_check_limit (CompareBatch): one less.
+// 13a group E: the line on the page of finance reads reconciliation.red_after_days (NightLine): one less.
+const SETTINGS_NOT_READ_YET_MAX = 144;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -131,7 +133,6 @@ const SETTINGS_NOT_READ_YET = [
     'videos.source_keep_days', 'videos.unused_keep_days', 'retention.video_reports.years',
     'rate_limits.video_upload', 'rate_limits.video_play', 'rate_limits.video_reports',
     // plan-WP-13 decision 47: read by the groups of 13a (A to E).
-    'payments.nightly_check_limit', 'reconciliation.red_after_days',
 ];
 
 /**

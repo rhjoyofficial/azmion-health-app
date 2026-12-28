@@ -3,41 +3,53 @@
 // click that no finger and no mouse made (a screen reader) are never held back, nor is any press after a window that a key or the page
 // itself closed.
 import { useLayoutEffect } from 'react';
-import type { RefObject } from 'react';
 
 const SAME_HAND_MS = 500;
 const SAME_SPOT_PX = 24;
 const ANY_WINDOW = '[role="dialog"], [role="alertdialog"]';
 
+/** `box`: where the question stood that was pressed. Its buttons do something, so its whole place is kept, not only the spot. */
+type Press = { x: number; y: number; at: number; box: DOMRect | null };
+
 /** The last press of a finger or the mouse while a window was there; a key ends it. */
-let last: { x: number; y: number; at: number } | null = null;
-/** The window that this press closed. `box`: where it stood, when its whole place is kept. */
+let last: Press | null = null;
+/** The window that this press closed. */
 let closed: { at: number; box: DOMRect | null } | null = null;
 let isHeldBack = false;
 let howManyOpen = 0;
 let isListening = false;
 
-const isInside = ({ clientX, clientY }: MouseEvent, box: DOMRect | null) =>
+const isInside = (x: number, y: number, box: DOMRect | null) =>
     box !== null &&
-    clientX >= box.left &&
-    clientX <= box.right &&
-    clientY >= box.top &&
-    clientY <= box.bottom;
+    x >= box.left &&
+    x <= box.right &&
+    y >= box.top &&
+    y <= box.bottom;
 
 function onDown(event: PointerEvent) {
     const { target, clientX: x, clientY: y, timeStamp: at } = event;
-    const isOnWindow =
-        target instanceof Element && target.closest(ANY_WINDOW) !== null;
+    const pressed =
+        target instanceof Element ? target.closest(ANY_WINDOW) : null;
 
     isHeldBack =
-        !isOnWindow &&
+        // A press without a place comes from no hand: some screen readers and every test without a browser.
+        (x !== 0 || y !== 0) &&
+        pressed === null &&
         closed !== null &&
         at - closed.at < SAME_HAND_MS &&
-        (isInside(event, closed.box) ||
-            (last !== null && Math.hypot(x - last.x, y - last.y) < SAME_SPOT_PX));
+        (isInside(x, y, closed.box) ||
+            (last !== null &&
+                Math.hypot(x - last.x, y - last.y) < SAME_SPOT_PX));
 
-    if (isHeldBack || isOnWindow || howManyOpen > 0) {
-        last = { x, y, at };
+    if (isHeldBack || pressed !== null || howManyOpen > 0) {
+        const isQuestion = pressed?.getAttribute('role') === 'alertdialog';
+
+        last = {
+            x,
+            y,
+            at,
+            box: isQuestion ? pressed.getBoundingClientRect() : null,
+        };
     }
 
     if (isHeldBack) {
@@ -67,17 +79,21 @@ function listen() {
     isListening = true;
     // On the window, so before everything of the page, also before what listens on the document.
     window.addEventListener('pointerdown', onDown, true);
-    for (const type of ['mousedown', 'pointerup', 'mouseup', 'click'] as const) {
+
+    for (const type of [
+        'mousedown',
+        'pointerup',
+        'mouseup',
+        'click',
+    ] as const) {
         window.addEventListener(type, onRest, true);
     }
+
     window.addEventListener('keydown', () => (last = null), true);
 }
 
-/** `card`: the whole place of the window is kept, not only the spot of the press. For a question, whose buttons do something. */
-export function useNothingBehind(
-    open: boolean,
-    card?: RefObject<HTMLElement | null>,
-): void {
+/** Every window of the kit says when it is open. */
+export function useNothingBehind(open: boolean): void {
     useLayoutEffect(() => {
         if (!open) {
             return;
@@ -92,8 +108,8 @@ export function useNothingBehind(
             howManyOpen--;
             closed =
                 last !== null && at - last.at < SAME_HAND_MS
-                    ? { at, box: card?.current?.getBoundingClientRect() ?? null }
+                    ? { at, box: last.box }
                     : null;
         };
-    }, [open, card]);
+    }, [open]);
 }

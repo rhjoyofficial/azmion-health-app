@@ -35,10 +35,13 @@ use App\Modules\Payments\Jobs\AskOpenPaymentsJob;
 use App\Modules\Payments\Jobs\CountLatePapersJob;
 use App\Modules\Payments\Jobs\DueRefundsJob;
 use App\Modules\Payments\Jobs\IssueMissingPapersJob;
+use App\Modules\Payments\Jobs\NightlyCompareJob;
+use App\Modules\Payments\Jobs\NightlySumsJob;
 use App\Modules\Payments\Jobs\RefuseOldHeldPaymentsJob;
 use App\Modules\Payments\Jobs\RenderPaperJob;
 use App\Modules\Payments\Jobs\SettleBookingDebtsJob;
 use App\Modules\Payments\Jobs\SweepMoneyJob;
+use App\Modules\Payments\Support\NightRuns;
 use App\Modules\Vault\Jobs\ExpireUploadSessionsJob;
 use App\Modules\Vault\Jobs\PurgeDeletedVaultFilesJob;
 use App\Modules\Vault\Jobs\SweepVaultFilesJob;
@@ -125,6 +128,9 @@ Schedule::job(new DueRefundsJob)->everyFiveMinutes()->withoutOverlapping();
 Schedule::job(new RefuseOldHeldPaymentsJob)->everyFiveMinutes()->withoutOverlapping();
 // Decision 12: the bank is asked about every payment that has no answer yet, by the plan of the setting.
 Schedule::job(new AskOpenPaymentsJob)->everyMinute()->withoutOverlapping();
+// Decision 42: every night our payments are held against what the bank says.
+Schedule::job(new NightlyCompareJob)->dailyAt(NightRuns::START)->timezone('Asia/Dhaka');
+Schedule::job(new NightlySumsJob)->dailyAt(NightRuns::START)->timezone('Asia/Dhaka');
 // Decisions 34 and 36: papers that were never written, and papers whose file was never made.
 Schedule::job(new IssueMissingPapersJob)->everyFiveMinutes()->withoutOverlapping();
 Schedule::job(new RenderPaperJob)->everyFiveMinutes()->withoutOverlapping();

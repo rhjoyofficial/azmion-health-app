@@ -81,9 +81,12 @@ describe('IntakeSection', () => {
         lineDies();
 
         expect(problem()).toHaveValue('Fever');
-        expect(screen.getByRole('alert')).toHaveTextContent(
-            'What you typed is still here',
-        );
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(
+            screen
+                .getByText(/What you typed is still here/)
+                .closest('[role="status"]'),
+        ).toHaveAttribute('data-tone', 'warning');
         await user.click(save());
         expect(visit).toHaveBeenCalledTimes(2);
     });

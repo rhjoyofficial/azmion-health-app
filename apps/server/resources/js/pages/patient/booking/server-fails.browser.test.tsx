@@ -161,7 +161,7 @@ it('keeps the page, the words and the recording, whatever was sent', async () =>
     await reloaded();
     await press(word('pay.go'));
     await press(word('pay.unsent_send'));
-    await expect.poll(text).toContain(word('pay.unsent_failed'));
+    await expect.poll(text).toContain(word('pay.unsent_unknown'));
     keptAll();
     expect(asked.map(({ path }) => path)).not.toContain(`${STEPS}/pay`);
 

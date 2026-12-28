@@ -157,7 +157,9 @@ describe('AD-15, the rows', () => {
                 ).toBe(false);
                 options.onFinish?.();
             });
-            expect(screen.getByRole('alert')).toHaveTextContent(says);
+            expect(
+                screen.getByText(says).closest('[role="status"]'),
+            ).toHaveAttribute('data-tone', 'warning');
             expect(error).not.toHaveBeenCalled();
 
             await press();

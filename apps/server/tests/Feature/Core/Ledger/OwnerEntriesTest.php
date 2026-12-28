@@ -57,6 +57,23 @@ it('asks once for all entries, and not at all for none', function (): void {
         ->and(DB::getQueryLog())->toHaveCount(1);
 });
 
+it('reads everything that ever went in or out, oldest first, one line for each entry', function (): void {
+    $clearing = F::account('1100-gateway-clearing');
+    [$dues, $wallet, $theirs] = [F::account('1200-patient-dues-receivable', 'patient'), F::account('2200-patient-wallet', 'patient'), F::account('2200-patient-wallet', 'inviter')];
+    ($this->post)([JournalLine::debit($dues, 300), JournalLine::credit($wallet, 250), JournalLine::credit($wallet, 50)]);
+    TestClock::install('2027-01-16 06:00:00');
+    ($this->post)([JournalLine::debit($wallet, 100), JournalLine::credit($dues, 100)]);
+    ($this->post)([JournalLine::debit($clearing, 70), JournalLine::credit($theirs, 70)]);
+    $entries = app(OwnerEntries::class);
+    $all = $entries->all('2200-patient-wallet', $this->patient);
+
+    expect(array_column($all, 'taka'))->toBe([300, -100])->and(array_map(fn (array $one): string => substr($one['at'], 0, 10), $all))->toBe(['2027-01-15', '2027-01-16'])
+        // The other account grows with a debit.
+        ->and(array_column($entries->all('1200-patient-dues-receivable', $this->patient), 'taka'))->toBe([300, -100])
+        ->and($entries->all('2200-patient-wallet', (string) Str::uuid7()))->toBe([])
+        ->and(fn () => $entries->all('1100-gateway-clearing', $this->patient))->toThrow(InvalidArgumentException::class);
+});
+
 it('refuses an account that belongs to nobody in particular', function (): void {
     expect(fn () => app(OwnerEntries::class)->on('1100-gateway-clearing', $this->patient, [(string) Str::uuid7()]))->toThrow(InvalidArgumentException::class);
 });

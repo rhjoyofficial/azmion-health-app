@@ -268,6 +268,7 @@ describe.each(Object.entries(places))('a wish that waits %s', (_name, wait) => {
                 word('pay.stopped_by_page'),
                 word('pay.form_not_saved'),
                 word('pay.unsent_failed'),
+                word('pay.unsent_unknown'),
             ].some((line) => screen.queryByText(line) !== null),
         ).toBe(true);
         expect(button('pay.go')).toBeEnabled();

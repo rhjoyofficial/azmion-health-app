@@ -591,6 +591,8 @@ const ERASE_TYPED = [
     'users' => ['email', 'phone_enc'],
     // WP-13: the answer of the office beside it goes too (RefundRequestDataTest); its name is no name this search knows.
     'refund_requests' => ['reason'],
+    // What the office wrote about a payer (MoneyDataTest); the note of a refund lies inside its snapshot.
+    'money_approvals' => ['reason'], 'money_differences' => ['note'], 'patient_dues' => ['waive_reason'], 'payments' => ['hold_note'],
     // WP-18: the name of a file is emptied by the section of the vault, whichever module stored it.
     'files' => ['original_name_enc'],
 ];
@@ -602,6 +604,10 @@ const ERASE_SECRETS = [
     // WP-18: a word of the program; it goes with the upload.
     'upload_sessions' => ['refuse_reason'],
 ];
+// WP-13: words of the program in the records of the money, which stay. The page of the bank is empty when an attempt ends (a CHECK), and an open one blocks the deletion.
+const ERASE_NOBODY_WROTE = [
+    'ledger_accounts' => ['name'], 'payments' => ['hold_reason', 'page_address_enc', 'unused_reason'], 'refunds' => ['reason_code'],
+];
 
 it('goes red for a column of its own tables in which somebody can write and that has no rule here', function (): void {
     $tables = array_merge(...array_map(fn (PersonDataSection $section): array => $section->tables(), app(PersonDataRegistry::class)->sections()));
@@ -611,7 +617,7 @@ it('goes red for a column of its own tables in which somebody can write and that
         ORDER BY 1, 2", ['{'.implode(',', $tables).'}']));
 
     $ruled = [];
-    foreach ([ERASE_TYPED, ERASE_SECRETS] as $list) {
+    foreach ([ERASE_TYPED, ERASE_SECRETS, ERASE_NOBODY_WROTE] as $list) {
         foreach ($list as $table => $columns) {
             array_push($ruled, ...array_map(fn (string $column): string => "{$table}.{$column}", $columns));
         }

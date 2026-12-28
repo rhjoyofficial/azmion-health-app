@@ -91,9 +91,10 @@ it('gives every login that books each state to try', function (): void {
         // The other person CG looks after: that link was agreed to on the older text, so the form stays closed.
         ->and(wp12a_e_bookings('FAD'))->toBe(['confirmed'])
         ->and(DB::table('booking_moves')->count())->toBe(1)
-        // Time enough for a walk: the job that lets unpaid times go every minute leaves it for a day.
-        ->and(DB::table('bookings')->where('status', 'pending_payment')->where('pay_by', '>=', '2027-01-16 06:00:00+00')->count())->toBe(1)
-        ->and(DB::table('slots')->where('status', 'held')->where('hold_expires_at', '>=', '2027-01-16 06:00:00+00')->count())->toBe(1)
+        // Time enough for a walk: the job that lets unpaid times go every minute leaves it for a day. The two whose money is held at the
+        // bank (MoneySampleTest) wait too, and belong to others.
+        ->and(DB::table('bookings')->where('person_id', wp12a_e_person('PAT'))->where('status', 'pending_payment')->where('pay_by', '>=', '2027-01-16 06:00:00+00')->count())->toBe(1)
+        ->and(DB::table('slots as s')->join('bookings as b', 'b.slot_id', '=', 's.id')->where('b.person_id', wp12a_e_person('PAT'))->where('s.status', 'held')->where('s.hold_expires_at', '>=', '2027-01-16 06:00:00+00')->count())->toBe(1)
         // No sound: nobody's voice, and nothing that sounds like it.
         ->and(DB::table('voice_notes')->count())->toBe(0)
         // Every live booking has its time, and every booking its consult and its history.

@@ -62,7 +62,7 @@
     "booking_office.called.at": "Called: {at}",
     "booking_office.called.at_by": "Called: {at}, {name}",
     "booking_office.line_dead": "No answer came. Check your connection and press again. Pressing twice does no harm.",
-    "booking_office.server_failed": "This did not work. The fault is ours. Press again. Pressing twice does no harm.",
+    "booking_office.server_failed": "We do not know whether this arrived. The fault is ours. Press again. Pressing twice does no harm.",
     "booking_office.toast.called": "Written down that you called.",
     "booking_office.share_changed": "The amount the patient gets back has changed. Look at it again before you cancel.",
     "booking_office.toast.cancelled": "The booking is cancelled.",

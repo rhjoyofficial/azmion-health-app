@@ -49,7 +49,7 @@ export type IntakeHandle = {
 /** Who goes on after the words. True = another write follows at once (use-send.ts). */
 export type Waiting = {
     next: (isElsewhere: boolean) => boolean | void;
-    failed: () => boolean | void;
+    failed: (isUnknown?: boolean) => boolean | void;
     dropped: () => void;
 };
 

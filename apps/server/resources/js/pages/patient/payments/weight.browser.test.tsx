@@ -29,5 +29,7 @@ it('weighs the first Bangla view of the page with the sum', async () => {
     );
 
     expect(weight.words).toContain('payments');
+    // A signed-in page shares a few parts with the website; they stand in the frame, or the whole website would come along.
+    expect.soft(weight.start.names).not.toContain('site');
     expect(weight.total.transfer).toBeLessThanOrEqual(CEILING);
 });

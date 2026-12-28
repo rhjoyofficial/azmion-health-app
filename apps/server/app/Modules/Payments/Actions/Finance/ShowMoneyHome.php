@@ -14,6 +14,7 @@ use App\Modules\Payments\Models\MoneyDifference;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\RefundRequest;
 use App\Modules\Payments\Support\MoneyRights;
+use App\Modules\Payments\Support\NightLine;
 use App\Modules\Payments\Support\Postings;
 use App\Modules\Payments\Support\RefundQueue;
 use Illuminate\Support\Facades\Gate;
@@ -21,7 +22,7 @@ use Illuminate\Support\Facades\Gate;
 /** The first page of finance: what we owe, and what stands still until somebody does something (plan-WP-13, "Routes" and decision 44). */
 final readonly class ShowMoneyHome
 {
-    public function __construct(private SharedBalances $balances, private WaitingRows $waiting, private RefundQueue $queue) {}
+    public function __construct(private SharedBalances $balances, private WaitingRows $waiting, private RefundQueue $queue, private NightLine $night) {}
 
     /** @return array<string, mixed> MoneyHomePage */
     public function handle(User $viewer): array
@@ -38,6 +39,7 @@ final readonly class ShowMoneyHome
             'requestCount' => RefundRequest::query()->where('status', 'open')->count(),
             'differenceCount' => $differences->count(),
             'differencesSince' => $oldest?->found_at->toIso8601ZuluString(),
+            ...$this->night->handle(),
             'waiting' => $this->waiting->list($viewer),
             'urls' => ['payments' => MoneyAddress::PAYMENTS, 'held' => MoneyAddress::HELD, 'papers' => MoneyAddress::PAPERS,
                 'refunds' => Gate::forUser($viewer)->allows(MoneyRights::HAND_REFUND) ? MoneyAddress::REFUNDS : null],

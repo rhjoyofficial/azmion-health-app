@@ -141,7 +141,11 @@ final class DecideHeldPayment
     /** @param User|null $by null: the clock */
     private function do(Payment $payment, bool $lets, ?User $by, ?string $note): void
     {
-        $this->audit->audit($lets ? 'payment.release_decided' : 'payment.refuse_decided', $payment, after: ['amount_taka' => $payment->amount_taka, 'by_clock' => $by === null], reason: $note);
+        $this->audit->audit($lets ? 'payment.release_decided' : 'payment.refuse_decided', $payment, after: ['amount_taka' => $payment->amount_taka, 'by_clock' => $by === null]);
+        if ($by !== null) {
+            // Here and not in the audit log: from here it can go with the account of the payer.
+            $payment->forceFill(['hold_note' => $note])->save();
+        }
         $lets ? $this->settle->release($payment->id) : $this->settle->refuse($payment->id);
         // It is decided: what still waits for a second person has nothing to decide any more.
         MoneyApproval::query()->where('kind', self::KIND)->where('subject_id', $payment->id)->where('status', 'pending')->update(['status' => 'expired']);

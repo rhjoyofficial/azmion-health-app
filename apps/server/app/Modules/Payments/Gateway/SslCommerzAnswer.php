@@ -93,16 +93,20 @@ final class SslCommerzAnswer
     }
 
     /**
-     * One money is one try, also when both answers name it.
+     * One money is one try, also when both answers name it. Then the answer about the validation counts, the full one; a risk that only
+     * one of them names is a risk.
      *
      * @param  list<BankTry>  $tries
      * @return list<BankTry>
      */
     public static function with(BankTry $more, array $tries): array
     {
-        $isThere = array_any($tries, static fn (BankTry $try): bool => $try->state === BankState::Valid && $try->bankTranId === $more->bankTranId);
+        $isSame = static fn (BankTry $try): bool => $try->state === BankState::Valid && $try->bankTranId === $more->bankTranId;
+        $same = array_find($tries, $isSame);
+        $full = $same === null ? $more : new BankTry($more->state, $more->bankTranId, $more->valId, $more->paisa, $more->currency, $more->isRisky || $same->isRisky,
+            $more->cardBrand ?? $same->cardBrand, $more->feePaisa ?? $same->feePaisa, $more->at ?? $same->at);
 
-        return $isThere ? $tries : self::sorted([...$tries, $more]);
+        return self::sorted([...array_values(array_filter($tries, static fn (BankTry $try): bool => ! $isSame($try))), $full]);
     }
 
     /** @param array<array-key, mixed> $answer */
