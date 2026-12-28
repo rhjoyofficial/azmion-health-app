@@ -94,6 +94,18 @@ describe('in the copy of the data', function (): void {
         ]);
     });
 
+    it('stands the last try of a refund, as on the page of the payment: one that failed too, and none that was tried again', function (): void {
+        $payment = ($this->basket)($this->person, $this->user);
+        $try = fn (string $status, array $more = []): Refund => Refund::factory()->walkedTo($status)->create(['checkout_id' => $payment->checkout_id, 'payment_id' => $payment->id, 'amount_taka' => 200, 'cash_taka' => 200, 'wallet_taka' => 0, ...$more]);
+        $refunds = fn (): array => array_slice(($this->copy)($this->person), 1);
+        $try('rejected', ['cause_ref' => (string) Str::uuid7()]);
+        $first = $try('failed');
+        expect($refunds())->toBe(['money_refund: 2027-01-15 ৳200 [money_refund_to.original_method] [money_refund.failed]']);
+
+        $try('initiated', ['retry_of_id' => $first->id]);
+        expect($refunds())->toBe(['money_refund: 2027-01-15 ৳200 [money_refund_to.original_method] [money_refund.initiated]']);
+    });
+
     it('never stands what the office wrote about them', function (): void {
         $payment = ($this->basket)($this->person, $this->user, payment: ['hold_note' => MONEY_WORDS]);
         PatientDue::factory()->create(['person_id' => $this->person->id, 'payer_user_id' => $this->user->id, 'status' => 'waived', 'waived_by' => $this->mother->id, 'waive_reason' => MONEY_WORDS]);
@@ -105,7 +117,7 @@ describe('in the copy of the data', function (): void {
 
     it('has a word for everything that can stand there, in both languages, on the page somebody reads', function (): void {
         $labels = ['money_payment', 'money_refund', 'money_due', 'money_paper', 'money_wallet', 'money_wallet_held', 'money_wallet_move'];
-        $values = ['money_payment' => ['on_hold', 'closed', 'paid', 'partially_refunded', 'refunded'], 'money_refund' => ['requested', 'approved', 'initiated', 'succeeded'],
+        $values = ['money_payment' => ['on_hold', 'closed', 'paid', 'partially_refunded', 'refunded'], 'money_refund' => ['requested', 'approved', 'initiated', 'succeeded', 'failed'],
             'money_refund_to' => ['wallet', 'original_method'], 'money_due' => ['open', 'paid', 'waived', 'netted'], 'money_paper' => ['receipt', 'invoice', 'credit_note']];
         foreach (['en', 'bn'] as $locale) {
             $words = json_decode((string) file_get_contents(lang_path("json/accounts_export/{$locale}.json")), true);
