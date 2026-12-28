@@ -204,6 +204,22 @@ it('lists a paper whose lines are not its sum, and no paper that is right', func
         ->toBe([[$wrong->id, 50000, 49900, 'open'], [$empty->id, 6000, 0, 'open']]);
 });
 
+it('keeps a wrong paper on the list when it is older than the days that are read, until its lines add up', function (): void {
+    $line = static fn (string $paperId, int $taka, int $sort): bool => DB::table('invoice_lines')->insert(['invoice_id' => $paperId, 'description' => 'a line', 'amount_taka' => $taka, 'vat_class' => 'exempt', 'sort' => $sort]);
+    $wrong = Invoice::factory()->create(['total_taka' => 500]);
+    $line($wrong->id, 499, 1);
+    $state = static fn (): array => MoneyDifference::query()->where('kind', 'paper')->get()->map(static fn (MoneyDifference $one): array => [$one->invoice_id, $one->status])->all();
+    ($this->night)();
+    expect($state())->toBe([[$wrong->id, 'open']]);
+
+    ($this->night)('2027-01-30');
+    expect($state())->toBe([[$wrong->id, 'open']]);
+
+    $line($wrong->id, 1, 2);
+    ($this->night)('2027-01-31');
+    expect($state())->toBe([[$wrong->id, 'gone']]);
+});
+
 it('runs while the bank is silent, books nothing and asks nobody', function (): void {
     ($this->everything)();
     $this->bank->calls = [];
