@@ -74,11 +74,13 @@ describe('on the website', function (): void {
     });
 
     it('takes nothing but a sum in whole taka and yes or no', function (array $sent, string $field): void {
-        expect(PeopleFixtures::errors(($this->pay)($sent)))->toHaveKey($field)->and(Checkout::query()->count())->toBe(0);
+        // Refused as typed wrong, not as a price that has changed: that one stands on the same field.
+        expect(PeopleFixtures::errors(($this->pay)($sent)))->toHaveKey($field)->and(($this->flashed)())->toBeNull()->and(Checkout::query()->count())->toBe(0);
     })->with([
         'no sum' => [['total' => null], 'total'],
         'a sum below nothing' => [['total' => -1], 'total'],
-        'a sum with paisa' => [['total' => '499.50'], 'total'],
+        // Cut to whole taka this is the right sum, and a payment would start.
+        'a sum with paisa' => [['total' => '500.50'], 'total'],
         'a sum like no other' => [['total' => 100_000_000], 'total'],
         'words for the wallet' => [['use_wallet' => 'all of it'], 'use_wallet'],
         'nothing for the wallet' => [['use_wallet' => null], 'use_wallet'],
