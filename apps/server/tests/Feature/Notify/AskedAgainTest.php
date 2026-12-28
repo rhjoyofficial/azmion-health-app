@@ -246,11 +246,12 @@ it('has an answer for everything that a sender writes a message about', function
             continue;
         }
         $code = (string) file_get_contents($file->getPathname());
-        // The word stands in the code, so this test can read it; the two places that build one from a row are Core's own.
+        // The word stands in the code, so this test can read it; the places that build one from a row are Core's own.
         preg_match_all('/new MessageAbout\(\s*(?:\'([a-z_]+)\'|([^,]+)),/', $code, $found, PREG_SET_ORDER);
         foreach ($found as $one) {
             if ($one[1] === '') {
-                expect($file->getFilename())->toBe('MessageLog.php');
+                // A planned reminder names its ref_type; the package that plans it binds its answer (ReminderSources).
+                expect($file->getFilename())->toBeIn(['MessageLog.php', 'PlannedReminders.php']);
             } else {
                 $types[$one[1]] = $file->getFilename();
             }
