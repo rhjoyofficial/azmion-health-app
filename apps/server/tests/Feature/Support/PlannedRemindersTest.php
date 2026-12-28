@@ -93,6 +93,8 @@ it('tells a planned reminder in its minute and not before, once, and says so in 
 
 it('sends the SMS of a planned reminder when its package says whether it is still true, and not when it forgot to', function (bool $hasAnswer, string $status, ?string $reason): void {
     $sms = FakeSmsGateway::bind();
+    // A sample person is written down and never sent.
+    $this->person->forceFill(['is_sample' => false])->save();
     $this->source->values = ['doctor' => 'Dr. Calendar', 'date' => '17/01/2027', 'time' => '9:00 am'];
     if ($hasAnswer) {
         app(AskAgain::class)->about('test_medicine', fn (): StillTrue => new NothingToAsk);
