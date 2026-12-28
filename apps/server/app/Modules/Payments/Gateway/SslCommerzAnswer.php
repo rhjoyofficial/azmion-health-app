@@ -193,7 +193,7 @@ final class SslCommerzAnswer
             return null;
         }
         try {
-            return CarbonImmutable::createFromFormat('Y-m-d H:i:s', $text, self::ZONE)?->utc();
+            return CarbonImmutable::parse($text, self::ZONE)->utc();
         } catch (Throwable) {
             return null;
         }

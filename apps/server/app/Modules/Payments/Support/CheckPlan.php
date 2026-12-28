@@ -9,13 +9,15 @@ use App\Core\Time\Clock;
 use App\Modules\Payments\Enums\PaymentStatus;
 use App\Modules\Payments\Models\Payment;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
  * When the bank is asked about a payment by itself (plan-WP-13 decision 12), `payments.next_check_at`. All times count from the start of
  * the payment: the minutes of the setting, then every full hour, then once a night, then no more. While the bank gives no answer it is
- * asked on, a month at most.
+ * asked on, a month at most. The night is three hours long and each payment has its own minute in it, or all open ones would fall due at once.
  *
  * Before each question the next one is set already, a few minutes away, so a job that is lost or a worker that dies costs minutes and never
  * the payment. A payment that has its money is never touched: whoever settled it ended its plan.
@@ -32,24 +34,47 @@ final class CheckPlan
     /** Dhaka, when the bank and we have the least to do. */
     private const int NIGHT_HOUR = 3;
 
+    private const int NIGHT_MINUTES = 180;
+
+    private const int LATE_MINUTES = 15;
+
     private const int SILENCE_DAYS_MAX = 30;
 
     public function __construct(private readonly SettingsService $settings, private readonly Clock $clock) {}
 
     /**
-     * Takes what is due, the oldest first. Two runs at the same time take different ones.
+     * Takes what is due: first the payments in their first hours, somebody waits for those; then the others. Each part the longest due
+     * first. Two runs at the same time take different ones.
      *
      * @return list<string>
      */
     public function takeDue(int $most): array
     {
-        return DB::transaction(function () use ($most): array {
-            $ids = Payment::query()->where('next_check_at', '<=', self::text($this->clock->now()))->whereNotIn('status', PaymentStatus::HAS_MONEY)
-                ->orderBy('next_check_at')->limit($most)->lock('for update skip locked')->pluck('id')->all();
+        $early = self::text($this->clock->now()->subHours($this->plan()['hourly_hours']));
+
+        return DB::transaction(function () use ($most, $early): array {
+            $ids = $this->lockDue('>=', $early, $most);
+            if (count($ids) < $most) {
+                $ids = [...$ids, ...$this->lockDue('<', $early, $most - count($ids))];
+            }
             $this->set($ids, $this->clock->now()->addMinutes(self::HANDED_OUT_MINUTES));
 
-            return array_values($ids);
+            return $ids;
         });
+    }
+
+    public function isAnyDue(): bool
+    {
+        return $this->due($this->clock->now())->exists();
+    }
+
+    /** Questions wait longer than they should: no workers, a slow bank, or more payments than we get through. The office hears of it once an hour. */
+    public function tellIfLate(): void
+    {
+        $late = $this->due($this->clock->now()->subMinutes(self::LATE_MINUTES), '<')->count();
+        if ($late > 0 && Cache::add('payments:questions-are-late', true, 3600)) {
+            Log::error('payments.questions_are_late', ['count' => $late]);
+        }
     }
 
     /** Right before the question. */
@@ -62,18 +87,18 @@ final class CheckPlan
     public function next(string $paymentId, bool $hasAnswered): void
     {
         $payment = Payment::query()->findOrFail($paymentId, ['id', 'created_at']);
-        $next = $this->after($payment->created_at, $hasAnswered);
+        $next = $this->after($payment, $hasAnswered);
         $changed = $this->set([$paymentId], $next);
         if ($next === null && ! $hasAnswered && $changed > 0) {
             Log::error('payments.given_up_asking', ['payment_id' => $paymentId]);
         }
     }
 
-    private function after(CarbonImmutable $start, bool $hasAnswered): ?CarbonImmutable
+    private function after(Payment $payment, bool $hasAnswered): ?CarbonImmutable
     {
+        $start = $payment->created_at;
         $now = $this->clock->now();
-        /** @var array{minutes: list<int>, hourly_hours: int, nightly_days: int} $plan */
-        $plan = $this->settings->json('payments.check_plan');
+        $plan = $this->plan();
         $times = array_map(static fn (int $minutes): CarbonImmutable => $start->addMinutes($minutes), $plan['minutes']);
         $hour = max(1, (int) floor($start->diffInHours($now)) + 1);
         if ($hour <= $plan['hourly_hours']) {
@@ -85,18 +110,41 @@ final class CheckPlan
         }
 
         $hoursEnd = $start->addHours($plan['hourly_hours']);
-        $first = self::nightAfter($hoursEnd);
-        $next = self::nightAfter($now->max($hoursEnd));
+        $first = self::nightAfter($hoursEnd, $payment->id);
+        $next = self::nightAfter($now->max($hoursEnd), $payment->id);
         $isInPlan = $next->lessThan($first->addDays($plan['nightly_days']));
 
         return $isInPlan || (! $hasAnswered && $next->lessThan($start->addDays(self::SILENCE_DAYS_MAX))) ? $next : null;
     }
 
-    private static function nightAfter(CarbonImmutable $time): CarbonImmutable
+    /** The minute comes from the end of the id, which is random, so a payment keeps its own. */
+    private static function nightAfter(CarbonImmutable $time, string $paymentId): CarbonImmutable
     {
-        $night = $time->setTimezone('Asia/Dhaka')->setTime(self::NIGHT_HOUR, 0);
+        $night = $time->setTimezone('Asia/Dhaka')->setTime(self::NIGHT_HOUR, 0)->addMinutes((int) hexdec(substr($paymentId, -4)) % self::NIGHT_MINUTES);
 
         return ($night->greaterThan($time) ? $night : $night->addDay())->utc();
+    }
+
+    /** @return array{minutes: list<int>, hourly_hours: int, nightly_days: int} */
+    private function plan(): array
+    {
+        /** @var array{minutes: list<int>, hourly_hours: int, nightly_days: int} $plan */
+        $plan = $this->settings->json('payments.check_plan');
+
+        return $plan;
+    }
+
+    /** @return Builder<Payment> */
+    private function due(CarbonImmutable $when, string $than = '<='): Builder
+    {
+        return Payment::query()->where('next_check_at', $than, self::text($when))->whereNotIn('status', PaymentStatus::HAS_MONEY);
+    }
+
+    /** @return list<string> */
+    private function lockDue(string $than, string $startedAt, int $most): array
+    {
+        return array_values($this->due($this->clock->now())->where('created_at', $than, $startedAt)
+            ->orderBy('next_check_at')->limit($most)->lock('for update skip locked')->pluck('id')->all());
     }
 
     /**
