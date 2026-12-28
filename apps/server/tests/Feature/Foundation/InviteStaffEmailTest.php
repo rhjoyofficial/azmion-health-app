@@ -11,6 +11,7 @@ use Illuminate\Mail\Mailer;
 use Illuminate\Mail\Transport\ArrayTransport;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\Mime\Email;
 use Tests\Support\AccessFixtures;
 
@@ -114,19 +115,24 @@ it('writes no mail when the save rolls back: the mail goes after the commit only
         ->and(DB::table('notifications')->where('template_key', 'staff.invite')->count())->toBe(0);
 });
 
-it('keeps the address in the mail only: no audit row and no log line holds it', function (): void {
+it('keeps the address in the mail only: no audit row, no row of the message and no log line holds it', function (): void {
     /** @var list<string> $lines */
     $lines = [];
     Event::listen(MessageLogged::class, function (MessageLogged $event) use (&$lines): void {
         $lines[] = $event->message.' '.json_encode($event->context);
     });
 
+    Log::info('the test hears the log');
+
     $this->postJson('/admin/staff', inviteEmailBody())->assertStatus(303);
 
-    $audits = DB::table('audit_logs')->get()->map(fn (object $row): string => (string) json_encode($row))->all();
+    $rowsOf = fn (string $table): array => DB::table($table)->get()->map(fn (object $row): string => (string) json_encode($row))->all();
+    [$audits, $messages] = [$rowsOf('audit_logs'), $rowsOf('message_logs')];
     expect(inviteEmailSent())->toHaveCount(1)
-        ->and(implode("\n", $lines))->toContain('notify.email')
+        ->and(implode("\n", $lines))->toContain('the test hears the log')
         ->and(implode("\n", $lines))->not->toContain(INVITE_EMAIL_ADDRESS)
+        ->and(DB::table('message_logs')->where('channel', 'email')->count())->toBe(1)
+        ->and(implode("\n", $messages))->not->toContain(INVITE_EMAIL_ADDRESS)
         ->and($audits)->not->toBeEmpty()
         ->and(implode("\n", $audits))->not->toContain(INVITE_EMAIL_ADDRESS);
 });
