@@ -44,6 +44,8 @@ type Reload = {
     headers?: Record<string, string>;
     data?: Record<string, string>;
     onStart?: () => void;
+    onCancelToken?: (token: { cancel: () => void }) => void;
+    onCancel?: () => void;
     onSuccess?: (page: { component: string }) => void;
     onHttpException?: (answer: { status: number }) => boolean;
     onNetworkError?: () => boolean;
@@ -307,6 +309,81 @@ describe('staying fresh', () => {
         expect(cards()).toHaveLength(1);
 
         await later(65_000);
+        expect(asked()).toHaveLength(2);
+    });
+
+    /** As the client of Inertia ends a question: at once, and it says so. */
+    const hang = () => {
+        const { onCancelToken, onCancel, onFinish } = last();
+        const cancel = vi.fn(() => {
+            onCancel?.();
+            onFinish?.();
+        });
+        onCancelToken?.({ cancel });
+
+        return cancel;
+    };
+
+    it('ends a question that hangs after 10 seconds without a word, and asks again a minute later', async () => {
+        vi.useFakeTimers();
+        open(centre(rowsOf(9, 9)));
+        await later(60_000);
+        expect(asked()).toHaveLength(1);
+        const cancel = hang();
+
+        await later(9_000);
+        expect(cancel).not.toHaveBeenCalled();
+        await later(1_000);
+        expect(cancel).toHaveBeenCalledTimes(1);
+        expect(cards()).toHaveLength(1);
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(asked()).toHaveLength(1);
+
+        await later(50_000);
+        expect(asked()).toHaveLength(2);
+    });
+
+    it('asks at once for the news that came while a question hung', async () => {
+        open(centre(rowsOf(9, 9)));
+        await waitFor(() => expect(live.news).toBeDefined());
+        vi.useFakeTimers();
+        act(() => live.news!());
+        await later(1_000);
+        hang();
+        act(() => live.news!());
+        await later(5_000);
+        expect(asked()).toHaveLength(1);
+
+        await later(5_000);
+        expect(asked()).toHaveLength(2);
+    });
+
+    it('drops the question that hangs when somebody comes back, and asks anew', async () => {
+        vi.useFakeTimers();
+        open(centre(rowsOf(9, 9)));
+        await later(60_000);
+        const cancel = hang();
+        await later(2_000);
+        const hidden = vi.spyOn(document, 'hidden', 'get');
+        const turn = (away: boolean) => {
+            hidden.mockReturnValue(away);
+            act(
+                () =>
+                    void document.dispatchEvent(new Event('visibilitychange')),
+            );
+        };
+
+        turn(true);
+        expect(cancel).not.toHaveBeenCalled();
+        turn(false);
+        expect(cancel).toHaveBeenCalledTimes(1);
+        expect(asked()).toHaveLength(2);
+
+        // The new one is answered: its ten seconds end nothing.
+        const second = hang();
+        act(() => last().onFinish!());
+        await later(30_000);
+        expect(second).not.toHaveBeenCalled();
         expect(asked()).toHaveLength(2);
     });
 });
