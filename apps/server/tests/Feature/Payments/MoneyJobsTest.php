@@ -9,6 +9,7 @@ use App\Modules\Payments\Jobs\SettleBookingDebtsJob;
 use App\Modules\Payments\Jobs\SweepMoneyJob;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\Payment;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -39,13 +40,18 @@ it('lets go of a basket whose time is over, and of no other', function (): void 
     Pay::wallet($this->user->id, 100);
     $booking = ($this->book)('2027-01-17 09:00');
     Pay::start($this->user, $booking->id, useWallet: true, shown: 400);
+    $written = 0;
+    DB::listen(function (QueryExecuted $query) use (&$written): void {
+        $written += (int) str_starts_with($query->sql, 'update "checkouts"');
+    });
     ($this->run)(new SweepMoneyJob);
-    expect(Pay::basket()[0])->toBe('awaiting_payment');
+    // Not even written without a change: that would hold back somebody who is paying, every five minutes.
+    expect(Pay::basket()[0])->toBe('awaiting_payment')->and($written)->toBe(0);
 
     $this->clock->set($booking->pay_by);
     ($this->run)(new ReleaseUnpaidBookingsJob);
     ($this->run)(new SweepMoneyJob);
-    expect(Pay::basket()[0])->toBe('expired')->and(Pay::balances())->toBe([1000 => 100, 2200 => 100]);
+    expect(Pay::basket()[0])->toBe('expired')->and($written)->toBeGreaterThan(0)->and(Pay::balances())->toBe([1000 => 100, 2200 => 100]);
     ($this->run)(new SweepMoneyJob);
     expect(Pay::balances())->toBe([1000 => 100, 2200 => 100]);
 });
