@@ -14,6 +14,7 @@ import { forgetPayments } from '@/kit/booking/pay-desk';
 import {
     lastVisit,
     lineDies,
+    sentAway,
     serverAnswers,
     serverFails,
     serverRefuses,
@@ -207,6 +208,8 @@ describe('a press', () => {
 
             const alert = screen.getByRole('alert');
             expect(alert).toHaveTextContent(step(words));
+            // Nobody starts a second payment before the server has said what became of the first.
+            expect(pay()).toBeDisabled();
             await user.click(
                 within(alert).getByRole('button', {
                     name: step('failed.look'),
@@ -221,6 +224,7 @@ describe('a press', () => {
             ]);
             serverAnswers();
             expect(screen.getByText(step('failed.not_paid'))).toBeVisible();
+            expect(pay()).toBeEnabled();
             expect(posted()).toHaveLength(1);
         },
     );
@@ -253,6 +257,104 @@ describe('a press', () => {
         serverRefuses({ expired: '' });
 
         expect(screen.queryByRole('alert')).toBeNull();
+        expect(pay()).toBeEnabled();
+    });
+});
+
+describe('the page of the bank', () => {
+    const shown = () =>
+        act(() => {
+            window.dispatchEvent(
+                Object.assign(new Event('pageshow'), { persisted: true }),
+            );
+        });
+    const isOpening = () => {
+        expect(screen.getByText(step('pay.opening'))).toBeVisible();
+        expect(screen.queryByRole('button', { name: /550৳/ })).toBeDisabled();
+        expect(document.body).not.toHaveTextContent(step('failed.payment'));
+        expect(document.body).not.toHaveTextContent(step('lost.payment'));
+    };
+
+    it('opens: said until it is there, with the button shut, also on a slow line', async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        const user = userEvent.setup({
+            advanceTimers: (ms) => vi.advanceTimersByTime(ms),
+        });
+
+        renderKit(<Pay {...payPage} />);
+        await user.click(pay());
+        await sentAway();
+        isOpening();
+        expect(
+            screen.queryByRole('button', { name: step('failed.look') }),
+        ).toBeNull();
+
+        act(() => {
+            vi.advanceTimersByTime(60_000);
+        });
+        isOpening();
+        expect(posted()).toHaveLength(1);
+
+        // It does not come: the way on is to ask, not to pay again.
+        await user.click(button(step('failed.look')));
+        serverAnswers();
+        expect(screen.getByText(step('failed.not_paid'))).toBeVisible();
+        expect(pay()).toBeEnabled();
+        await expectNoAxeViolations();
+    });
+
+    it('was left with "Back": the server is asked at once, and until it has answered nothing can be paid', async () => {
+        const user = userEvent.setup();
+        const view = renderKit(<Pay {...payPage} />);
+
+        await user.click(pay());
+        await sentAway();
+        shown();
+
+        expect(lastVisit()).toMatchObject([
+            window.location.pathname,
+            { method: 'get', only: expect.arrayContaining(['running']) },
+        ]);
+        expect(document.body).not.toHaveTextContent(step('pay.opening'));
+        expect(pay()).toBeDisabled();
+
+        view.rerender(
+            <Pay
+                {...payPage}
+                running="this"
+                runningUrl="/app/payments/t1/wait"
+            />,
+        );
+        serverAnswers();
+        expect(screen.getByText(mine('running.title'))).toBeVisible();
+        expect(document.body).not.toHaveTextContent(step('pay.left'));
+        expect(document.body).not.toHaveTextContent(step('failed.not_paid'));
+        expect(posted()).toHaveLength(1);
+    });
+
+    it('was left with "Back" and the line is dead: the doubt stays, and the button stays shut', async () => {
+        const user = userEvent.setup();
+
+        renderKit(<Pay {...payPage} />);
+        await user.click(pay());
+        await sentAway();
+        shown();
+        lineDies();
+
+        expect(screen.getAllByText(step('pay.left'))).toHaveLength(2);
+        expect(pay()).toBeDisabled();
+        await user.click(button(step('failed.look')));
+        serverAnswers();
+        expect(screen.getByText(step('failed.not_paid'))).toBeVisible();
+        expect(pay()).toBeEnabled();
+    });
+
+    it('says nothing of a payment when "Back" comes from elsewhere', () => {
+        renderKit(<Pay {...payPage} />);
+        shown();
+        serverAnswers();
+
+        expect(document.body).not.toHaveTextContent(step('failed.not_paid'));
         expect(pay()).toBeEnabled();
     });
 });
