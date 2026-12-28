@@ -13,6 +13,7 @@ use App\Modules\Payments\Models\MoneyDifference;
 use App\Modules\Payments\Models\NightRun;
 use App\Modules\Payments\Models\PatientDue;
 use App\Modules\Payments\Models\Payment;
+use App\Modules\Payments\Models\Refund;
 use App\Modules\Payments\Support\SumLists;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
@@ -110,10 +111,10 @@ it('lists one false row, once, and takes it off when it is right again', functio
     expect(array_column(($this->list)(), 3))->toBe(['gone']);
 })->with([
     'a due is gone' => ['1200-patient-dues-receivable', "UPDATE patient_dues SET status = 'waived', waived_by = payer_user_id, waive_reason = 'a false row'", "UPDATE patient_dues SET status = 'open'", -120],
-    'a basket holds more of the wallet' => ['2220-patient-wallet-held', "UPDATE checkouts SET wallet_used_taka = wallet_used_taka + 5, subtotal_taka = subtotal_taka + 5 WHERE wallet_used_taka > 0",
-        "UPDATE checkouts SET wallet_used_taka = wallet_used_taka - 5, subtotal_taka = subtotal_taka - 5 WHERE wallet_used_taka > 0", 5],
-    'a share is higher' => ['2100-doctor-payable-pending', "UPDATE doctor_earnings SET share_taka = share_taka + 5 WHERE id = (SELECT id FROM doctor_earnings ORDER BY id LIMIT 1)",
-        "UPDATE doctor_earnings SET share_taka = share_taka - 5 WHERE id = (SELECT id FROM doctor_earnings ORDER BY id LIMIT 1)", 5],
+    'a basket holds more of the wallet' => ['2220-patient-wallet-held', 'UPDATE checkouts SET wallet_used_taka = wallet_used_taka + 5, subtotal_taka = subtotal_taka + 5 WHERE wallet_used_taka > 0',
+        'UPDATE checkouts SET wallet_used_taka = wallet_used_taka - 5, subtotal_taka = subtotal_taka - 5 WHERE wallet_used_taka > 0', 5],
+    'a share is higher' => ['2100-doctor-payable-pending', 'UPDATE doctor_earnings SET share_taka = share_taka + 5 WHERE id = (SELECT id FROM doctor_earnings ORDER BY id LIMIT 1)',
+        'UPDATE doctor_earnings SET share_taka = share_taka - 5 WHERE id = (SELECT id FROM doctor_earnings ORDER BY id LIMIT 1)', 5],
     'a refund sends less' => ['2210-refunds-owed', 'UPDATE refunds SET to_send_taka = to_send_taka - 5 WHERE to_send_taka > 0', 'UPDATE refunds SET to_send_taka = to_send_taka + 5 WHERE to_send_taka > 0', -5],
     'a held payment is forgotten' => ['2210-refunds-owed', "UPDATE payments SET status = 'expired' WHERE status = 'on_hold'", "UPDATE payments SET status = 'on_hold' WHERE hold_reason IS NOT NULL", -500],
     'a balance is not the sum of its lines' => ['2200-patient-wallet', "UPDATE ledger_balances SET balance = balance + 7 WHERE account_id = (SELECT id FROM ledger_accounts WHERE code = '2200-patient-wallet')",
@@ -224,15 +225,55 @@ it('runs once a night, on the queue of the long jobs', function (): void {
         ->and((new NightlySumsJob)->queue)->toBe(QueueName::Reports->value)->and((new NightlySumsJob)->timeout)->toBe(300);
 });
 
-it('reads each list by its index', function (string $list, string $index): void {
+it('reads only what is open, by an index, among thousands of old rows', function (string $list, array $indexes): void {
+    /** The old rows of years: copies of one that is over, past the guards. */
+    $old = static function (string $table, array $new): void {
+        $columns = implode(', ', DB::table('information_schema.columns')->where('table_schema', 'public')->where('table_name', $table)->where('is_generated', 'NEVER')->pluck('column_name')->all());
+        $ids = array_column(DB::select("SELECT DISTINCT a.attname AS name FROM pg_index i JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY (i.indkey)
+            WHERE i.indisunique AND i.indrelid = ?::regclass AND a.atttypid = 'uuid'::regtype AND a.attname <> 'id'", [$table]), 'name');
+        $fresh = implode(', ', ["'id', uuidv7(interval '-2 years' + n * interval '1 minute')", ...array_map(static fn (string $column): string => "'{$column}', CASE WHEN x.{$column} IS NOT NULL THEN uuidv7() END", $ids),
+            ...array_map(static fn (string $column, string $sql): string => "'{$column}', {$sql}", array_keys($new), $new)]);
+        DB::statement("INSERT INTO {$table} ({$columns}) SELECT {$columns} FROM (SELECT (jsonb_populate_record(NULL::{$table}, to_jsonb(x) || jsonb_build_object({$fresh}))).*
+            FROM (SELECT * FROM {$table} ORDER BY id LIMIT 1) x, generate_series(1, 4000) n) y");
+        DB::statement("ANALYZE {$table}");
+    };
+    $payment = ($this->pay)('2027-01-18 09:00');
+    PatientDue::factory()->create();
+    Refund::factory()->walkedTo('failed')->create(['checkout_id' => $payment->checkout_id, 'payment_id' => $payment->id, 'amount_taka' => 1, 'cash_taka' => 1, 'to_send_taka' => 0]);
+    Invoice::factory()->create();
+    ($this->past)(static function () use ($old): void {
+        DB::statement("UPDATE patient_dues SET status = 'waived', waived_by = payer_user_id, waive_reason = 'a false row'");
+        DB::statement("UPDATE checkouts SET status = 'paid'");
+        $old('patient_dues', ['payer_user_id' => 'uuidv7()', 'person_id' => 'uuidv7()']);
+        $old('checkouts', ['payer_user_id' => 'uuidv7()', 'person_id' => 'uuidv7()']);
+        $old('payments', ['tran_id' => "'OLD' || n", 'gateway_bank_tran_id' => "'BANK' || n", 'checkout_id' => 'uuidv7()', 'paid_at' => "now() - interval '2 years' + n * interval '1 minute'"]);
+        $old('refunds', ['gateway_refund_no' => "'NO' || n", 'payment_id' => 'uuidv7()']);
+        $old('invoices', ['number' => "'RCT-2020-' || lpad(n::text, 6, '0')"]);
+    });
     $queries = [];
     DB::listen(function ($query) use (&$queries): void {
         $queries[] = [$query->sql, $query->bindings];
     });
     app(SumLists::class)->{$list}();
-    expect($queries)->toHaveCount(1)->and(IndexPlan::of(...$queries[0]))->toContain($index);
+    expect($queries)->toHaveCount(1);
+    $plan = implode("\n", array_column(DB::select('EXPLAIN '.$queries[0][0], $queries[0][1]), 'QUERY PLAN'));
+    foreach ($indexes as $index) {
+        expect($plan)->toMatch("/{$index}/");
+    }
+    expect($plan)->not->toMatch('/Seq Scan on (patient_dues|checkouts|payments|refunds|invoices|doctor_earnings)/');
 })->with([
-    ['dues', 'patient_dues_open_index'], ['walletHeld', 'checkouts_expires_at_index'], ['shares', 'doctor_earnings_not_released_index'],
-    ['owedBack', 'refunds_queue_index'], ['owedBack', 'payments_on_hold_index'], ['owedBack', 'payments_unused_entry_id_unique'],
-    ['unusedWaits', 'payments_unused_entry_id_unique'], ['papers', 'invoices_pkey'],
+    'dues' => ['dues', ['patient_dues_(open|status)_index']],
+    'wallet money at the bank' => ['walletHeld', ['checkouts_expires_at_index']],
+    'owed back' => ['owedBack', ['refunds_queue_index', 'payments_on_hold_index', 'payments_unused_entry_id_unique']],
+    'unused money' => ['unusedWaits', ['payments_unused_entry_id_unique']],
+    'papers' => ['papers', ['invoices_pkey']],
 ]);
+
+it('reads the shares that are not released by their index', function (): void {
+    $queries = [];
+    DB::listen(function ($query) use (&$queries): void {
+        $queries[] = [$query->sql, $query->bindings];
+    });
+    app(SumLists::class)->shares();
+    expect($queries)->toHaveCount(1)->and(IndexPlan::of(...$queries[0]))->toContain('doctor_earnings_not_released_index');
+});
