@@ -175,6 +175,29 @@ it('needs one line as the title of a mail and of a notice, and has none for an S
     expect(NotificationTemplate::query()->where('status', 'draft')->sole()->title)->toBeNull();
 });
 
+it('refuses every mark that turns the direction of a line, in the title and in the words, and keeps the joiners of Bangla', function (): void {
+    TextFixtures::editor();
+    $mail = TextFixtures::live('booking.doctor_new', 'email');
+    $marks = ["\u{200E}", "\u{200F}", "\u{061C}", "\u{202A}", "\u{202B}", "\u{202C}", "\u{202D}", "\u{202E}", "\u{2066}", "\u{2067}", "\u{2068}", "\u{2069}"];
+    $taken = [];
+    foreach ($marks as $mark) {
+        $code = strtoupper(dechex(mb_ord($mark)));
+        session()->forget('errors');
+        TextFixtures::save($mail, 'New on {{date}}.', ['title' => "Turned{$mark}round"]);
+        if (! session()->has('errors')) {
+            $taken[] = "title {$code}";
+        }
+        session()->forget('errors');
+        TextFixtures::save($mail, "Turned{$mark}round.", ['title' => 'New']);
+        if (! session()->has('errors')) {
+            $taken[] = "body {$code}";
+        }
+    }
+    expect($taken)->toBe([]);
+
+    TextFixtures::save($mail, "ক্\u{200C}ষ র\u{200D}্যাব, {{date}}.", ['title' => 'New'])->assertSessionHasNoErrors();
+});
+
 it('lets a title name nothing but us, because it is seen alone', function (string $value): void {
     foreach (['in_app', 'email'] as $channel) {
         $text = TextFixtures::live('booking.doctor_new', $channel);

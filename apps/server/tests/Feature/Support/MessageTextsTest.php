@@ -375,10 +375,12 @@ it('leaves no text without its published one, by no way and at no fault', functi
 
     // The work dies before the old one ends, between the two, and when the new one stands already.
     $dies = null;
-    $die = fn (string $where): Closure => function (NotificationTemplate $row) use (&$dies, $where): void {
-        if ($dies === $where && $row->status->value === ($where === 'before' ? 'retired' : 'published')) {
-            throw new RuntimeException("dead {$where}");
-        }
+    $die = function (string $where) use (&$dies): Closure {
+        return function (NotificationTemplate $row) use (&$dies, $where): void {
+            if ($dies === $where && $row->status->value === ($where === 'before' ? 'retired' : 'published')) {
+                throw new RuntimeException("dead {$where}");
+            }
+        };
     };
     NotificationTemplate::updating($die('before'));
     NotificationTemplate::saving($die('between'));
