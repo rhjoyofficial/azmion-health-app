@@ -59,7 +59,7 @@ final class RefundByHand
                 throw new PaymentProblem('only_we_alone', field: 'we_alone');
             }
             // Only money that leaves counts, not the due that is closed with it.
-            $leaves = $taka - min($taka, $money->owedTaka());
+            $leaves = $money->leavingTaka($taka);
             $needsSecond = $leaves > 0 && collect($payers)->contains(fn (string $payerId): bool => $this->people->needsSecond($payerId, $leaves));
             $id = (string) Str::uuid7();
             $order = new ConsultRefund(
