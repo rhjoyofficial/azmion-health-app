@@ -74,6 +74,12 @@ final class MessageDelivery
             if ($row === null || ! ($again ? $this->mayGoAgain($row) : in_array($row->status, ['queued', 'waiting'], true)) || $row->due_at?->greaterThan($this->clock->now())) {
                 return null;
             }
+            if ($this->isLate($row)) {
+                // Ended, it would keep the login and the text until its days are over.
+                MessageLog::query()->exactly($row->id, $row->createdAtText())->delete();
+
+                return null;
+            }
 
             $gone = $this->reasonNotToSend($row);
             if ($gone === 'not_true_any_more' && $row->once_key !== null) {
@@ -190,6 +196,15 @@ final class MessageDelivery
     private function mayGoAgain(MessageLog $row): bool
     {
         return $row->status === MessageState::Unknown->value && $row->due_at !== null && $row->again_after_unknown === 0 && $this->potOf($row)->mayGoAgainAfterUnknown();
+    }
+
+    /**
+     * Written while its login was erased, and committed after it: an erasure takes the login out of every row it finds. The last word,
+     * "Your account is deleted", is written without a login, so it is never late (LateRows has the same question for every night).
+     */
+    private function isLate(MessageLog $row): bool
+    {
+        return $row->user_id !== null && DB::table('users')->where('id', $row->user_id)->where('status', 'erased')->exists();
     }
 
     /** The questions about the message and its receiver; the service and the pot come after them. */
