@@ -62,7 +62,7 @@
     "booking_office.called.at": "ফোন করা হয়েছে: {at}",
     "booking_office.called.at_by": "ফোন করা হয়েছে: {at}, {name}",
     "booking_office.line_dead": "কোনো উত্তর আসেনি। ইন্টারনেট দেখে আবার চাপুন। দুবার চাপলে ক্ষতি নেই।",
-    "booking_office.server_failed": "কাজটি হয়নি। সমস্যাটি আমাদের। আবার চাপুন। দুবার চাপলে ক্ষতি নেই।",
+    "booking_office.server_failed": "এটি পৌঁছেছে কি না জানি না। সমস্যাটি আমাদের। আবার চাপুন। দুবার চাপলে ক্ষতি নেই।",
     "booking_office.toast.called": "ফোন করার কথা লেখা হয়েছে।",
     "booking_office.share_changed": "রোগী কত টাকা ফেরত পাবেন, তা বদলেছে। বাতিলের আগে আবার দেখে নিন।",
     "booking_office.toast.cancelled": "বুকিং বাতিল হয়েছে।",

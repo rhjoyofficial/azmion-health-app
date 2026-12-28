@@ -123,7 +123,7 @@ export function useActedByWords(): (by: ActedBy) => string {
 
 export type OfficeFailure = 'server_failed' | 'line_dead';
 
-/** Why nothing happened, where the person pressed, until the next press (a message beside the page goes away by itself). */
+/** No answer came, and nobody knows whether it was done: said where the person pressed, until the next press. */
 export function FailureLine({ failure }: { failure: OfficeFailure | null }) {
     const { t } = useI18n();
     const box = useFocusOnNews(failure);
@@ -131,7 +131,7 @@ export function FailureLine({ failure }: { failure: OfficeFailure | null }) {
     return failure === null ? null : (
         <div ref={box} tabIndex={-1} className="outline-none">
             <Alert
-                tone="danger"
+                tone="warning"
                 announce
                 title={t(`booking_office.${failure}`)}
             />

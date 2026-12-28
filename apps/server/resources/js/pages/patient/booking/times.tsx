@@ -176,7 +176,11 @@ export default function BookingTimes({
                     ) : null}
                     {booking.failure === null ? null : (
                         <Alert
-                            tone="danger"
+                            tone={
+                                booking.failure === 'limit'
+                                    ? 'danger'
+                                    : 'warning'
+                            }
                             title={t(
                                 booking.failure === 'limit'
                                     ? 'booking_find.start.failed_limit'

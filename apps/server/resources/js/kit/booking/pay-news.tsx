@@ -135,7 +135,7 @@ export function PayNews({
                 ) : null}
             </div>
             {phase === 'idle' ? (
-                <LostLine lost={desk.notOpened} what="try_again" />
+                <LostLine lost={desk.notOpened} what="next_page" />
             ) : null}
             {phase === 'idle' && doubt === 'left' ? (
                 // Said in full at the top. "Back" of the browser opens the page where it was left, and that is here.
