@@ -1229,4 +1229,25 @@ return [
         'scope' => null,
         'reason' => 'plan-WP-15 decision 18: its own key; it never shows the text of a message',
     ],
+    [
+        'key' => 'payments.payout_account.change_own', 'module' => 'M08', 'touches_health_data' => false,
+        'spec_action' => null, 'description' => 'Change the own account that earnings are paid to',
+        'letters' => 'N N - N O O O N N N N N N N N',
+        'scope' => 'O: the own account, with the PIN and the second step; the next payout waits payouts.bank_change_cooloff_hours',
+        'reason' => 'plan-WP-13 decision 46: doctors.bank_details.read only shows it, and nobody else may change it',
+    ],
+    [
+        'key' => 'payments.held_payments.decide', 'module' => 'M08', 'touches_health_data' => false,
+        'spec_action' => null, 'description' => 'Release or refuse a payment that the bank or we hold back',
+        'letters' => 'N N - N N N N N N N R N N R N',
+        'scope' => 'R: a written reason and a fresh PIN, never a payment of the own family; a large one needs a second person',
+        'reason' => 'plan-WP-13 decision 46: to let a held payment count is not the same right as to give money back',
+    ],
+    [
+        'key' => 'payments.payout_holds.lift', 'module' => 'M08', 'touches_health_data' => false,
+        'spec_action' => null, 'description' => 'Stop the payouts of a doctor, or let them go on',
+        'letters' => 'N N - N N N N N N N R N N R N',
+        'scope' => 'R: a written reason and a fresh PIN, never the own payouts',
+        'reason' => 'plan-WP-13 decision 46: no row of spec/03 stops the payouts of one doctor',
+    ],
 ];

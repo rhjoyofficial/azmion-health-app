@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Settings\Checks;
 
 use App\Core\Settings\Models\SettingDefinition;
+use App\Core\Settings\SettingsService;
 use Carbon\CarbonImmutable;
 
 /**
@@ -12,6 +13,7 @@ use Carbon\CarbonImmutable;
  * look of every page with nobody watching the result, and a sample-mode switch-off saved for later would let a
  * single-person publish slip in before it (RT-14). set() and clear() call it directly (not a tagged cross check:
  * it looks at the effective time, not at the value).
+ * A setting that needs a second person (plan-WP-13 decision 47) counts from the moment that person agrees.
  */
 final class NotScheduled
 {
@@ -20,7 +22,8 @@ final class NotScheduled
 
     public static function problem(SettingDefinition $definition, CarbonImmutable $effectiveFrom, CarbonImmutable $now): ?string
     {
-        if (! in_array($definition->step_up_class, self::CLASSES, true) || ! $effectiveFrom->greaterThan($now)) {
+        $onlyNow = in_array($definition->step_up_class, self::CLASSES, true) || in_array($definition->key, SettingsService::SECOND_PERSON_KEYS, true);
+        if (! $onlyNow || ! $effectiveFrom->greaterThan($now)) {
             return null;
         }
 

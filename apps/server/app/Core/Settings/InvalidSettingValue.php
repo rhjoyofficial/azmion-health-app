@@ -12,17 +12,31 @@ use Illuminate\Database\QueryException;
  *
  * `problem` names the one kind a caller answers differently: `scope_target_gone` (WP-09 security review 19 Dec,
  * review-B item 2), when the scope target (a role, an area) was deleted after the check and before the write, so the
- * database guard `settings_scope_target_guard` refused the row. Null for every other refusal.
+ * database guard `settings_scope_target_guard` refused the row; `second_person` and `second_person_waits`. Null for every other
+ * refusal.
  */
 final class InvalidSettingValue extends DomainException
 {
     public const string SCOPE_TARGET_GONE = 'scope_target_gone';
+
+    /** Nothing was changed: a request was made, or one waits already (plan-WP-13 decision 47). */
+    public const string SECOND_PERSON = 'second_person';
+
+    public const string SECOND_PERSON_WAITS = 'second_person_waits';
 
     public ?string $problem = null;
 
     public static function because(string $key, string $problem): self
     {
         return new self("{$key} {$problem}");
+    }
+
+    public static function secondPerson(string $key, bool $asked): self
+    {
+        $waits = new self($asked ? "{$key}: a second person must agree" : "{$key}: a change waits for a second person already");
+        $waits->problem = $asked ? self::SECOND_PERSON : self::SECOND_PERSON_WAITS;
+
+        return $waits;
     }
 
     public static function scopeTargetGone(string $key, QueryException $refused): self

@@ -4,11 +4,37 @@ declare(strict_types=1);
 
 namespace App\Modules\Payments;
 
+use App\Core\DataRights\PersonDataRegistry;
+use App\Core\Settings\Contracts\SecondPerson;
+use App\Modules\Booking\Contracts\MoneyBack;
+use App\Modules\Booking\Contracts\OwnMoney;
+use App\Modules\Booking\Contracts\PaymentDoor;
+use App\Modules\Booking\Events\BookingCancelled;
+use App\Modules\Booking\Events\UnpaidBookingEnded;
 use App\Modules\Payments\Contracts\FeeLookup;
+use App\Modules\Payments\Contracts\RefundRequestDoor;
+use App\Modules\Payments\DataRights\MoneySection;
+use App\Modules\Payments\Events\CheckoutPaid;
+use App\Modules\Payments\Events\MoneyNeedsYou;
+use App\Modules\Payments\Events\RefundDecided;
+use App\Modules\Payments\Events\RefundDone;
+use App\Modules\Payments\Gateway\GatewayBinding;
+use App\Modules\Payments\Listeners\LetGoOfEndedBooking;
+use App\Modules\Payments\Listeners\MakePapers;
+use App\Modules\Payments\Listeners\SettleDebtOfCancelledBooking;
+use App\Modules\Payments\Listeners\TellAboutMoney;
+use App\Modules\Payments\Listeners\WatchRepeatedRefunds;
 use App\Modules\Payments\Models\DoctorFeeOffer;
 use App\Modules\Payments\Policies\DoctorFeeOfferPolicy;
+use App\Modules\Payments\Support\AskForPayerDoor;
+use App\Modules\Payments\Support\BookingMoneyBack;
 use App\Modules\Payments\Support\DatabaseFeeLookup;
+use App\Modules\Payments\Support\GatewayDoor;
+use App\Modules\Payments\Support\OwnBookingMoney;
+use App\Modules\Payments\Support\SettingSecondPerson;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -18,11 +44,42 @@ final class PaymentsServiceProvider extends ServiceProvider
 {
     /** @var array<class-string, class-string> */
     public array $bindings = [
+        OwnMoney::class => OwnBookingMoney::class,
+        MoneyBack::class => BookingMoneyBack::class,
+        PaymentDoor::class => GatewayDoor::class,
+        RefundRequestDoor::class => AskForPayerDoor::class,
         FeeLookup::class => DatabaseFeeLookup::class,
+        SecondPerson::class => SettingSecondPerson::class,
     ];
+
+    public function register(): void
+    {
+        $this->app->tag(MoneySection::class, PersonDataRegistry::SECTIONS);
+    }
 
     public function boot(): void
     {
         Gate::policy(DoctorFeeOffer::class, DoctorFeeOfferPolicy::class);
+        Event::listen(BookingCancelled::class, SettleDebtOfCancelledBooking::class);
+        Event::listen(UnpaidBookingEnded::class, LetGoOfEndedBooking::class);
+        Event::listen(CheckoutPaid::class, [TellAboutMoney::class, 'paid']);
+        Event::listen(MoneyNeedsYou::class, [TellAboutMoney::class, 'held']);
+        Event::listen(RefundDecided::class, [TellAboutMoney::class, 'decided']);
+        Event::listen(RefundDone::class, [TellAboutMoney::class, 'done']);
+        Event::listen(CheckoutPaid::class, [MakePapers::class, 'paid']);
+        Event::listen(RefundDecided::class, [MakePapers::class, 'decided']);
+        Event::listen(RefundDecided::class, [WatchRepeatedRefunds::class, 'handle']);
+
+        if ($this->app->routesAreCached()) {
+            return;
+        }
+        Route::middleware('web')->group(__DIR__.'/routes/web-pay.php');
+        Route::middleware('web')->group(__DIR__.'/routes/admin-money.php');
+        Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/api.php');
+        // Outside of `web`: no session and no form token.
+        Route::group([], __DIR__.'/routes/webhooks.php');
+        if ($this->app->environment(GatewayBinding::PRACTICE_ENVIRONMENTS)) {
+            Route::middleware('web')->group(__DIR__.'/routes/practice.php');
+        }
     }
 }

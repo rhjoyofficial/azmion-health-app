@@ -64,7 +64,7 @@ const cases: { name: string; props: BookingStepsPage }[] = [
             voice: null,
             formClosed: 'এই ফর্মের জন্য নতুন সম্মতি লাগবে।',
             consent: { ...consentStep, state: 'given', giveUrl: null },
-            pay: { kind: 'practice', url: null },
+            pay: { kind: 'redirect', url: null },
         },
     },
     {

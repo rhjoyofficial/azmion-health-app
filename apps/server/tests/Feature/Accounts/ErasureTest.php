@@ -473,7 +473,7 @@ it('writes in the audit that it happened, with ids and times and no name', funct
 const ERASE_ELSEWHERE = [
     // Rows of a parent that is mapped: while the parent's work package has not built its part, a person with a row there is not erased.
     'ai_chat_messages' => 'ai_chat_sessions', 'ai_draft_items' => 'ai_drafts', 'ai_live_prompts' => 'consults', 'complaint_events' => 'complaints', 'consult_notes' => 'consults',
-    'critical_alerts' => 'consults', 'incident_events' => 'incidents', 'intake_forms' => 'bookings', 'payment_events' => 'checkouts', 'prescription_tests' => 'prescriptions',
+    'critical_alerts' => 'consults', 'incident_events' => 'incidents', 'intake_forms' => 'bookings', 'payment_events' => 'checkouts', 'payments' => 'checkouts', 'prescription_tests' => 'prescriptions',
     'prescription_versions' => 'prescriptions', 'quality_reviews' => 'consults', 'referrals' => 'consults', 'service_order_events' => 'service_orders', 'transcript_segments' => 'consults',
     'bionic_customers' => 'bionic_links',
     // No patient: a text, a product, a company, a role of staff, or a queue of the framework.
@@ -547,7 +547,7 @@ it('says for every table it kept why, with the line of the plan that keeps it', 
     $kept = array_filter(array_merge(...array_values($outcome)), fn (string $line): bool => str_contains($line, ' kept'));
     expect(count($kept))->toBeGreaterThan(12);
     foreach ($kept as $line) {
-        expect($line)->toMatch('/plan-WP-(08|12|18) decisions? \d+/');
+        expect($line)->toMatch('/plan-WP-(08|12|13|18) decisions? \d+/');
     }
 });
 
@@ -589,6 +589,8 @@ const ERASE_TYPED = [
     'message_logs' => ['body_enc', 'reason', 'to_enc'], 'notifications' => ['body_enc'], 'person_allergies' => ['reaction_enc', 'substance', 'substance_generic'], 'person_conditions' => ['text_enc'],
     'person_identities' => ['address_enc', 'nid_number_enc'], 'persons' => ['display_name'], 'phone_change_requests' => ['check_note', 'new_phone_enc'],
     'users' => ['email', 'phone_enc'],
+    // WP-13: the answer of the office beside it goes too (RefundRequestDataTest); its name is no name this search knows.
+    'refund_requests' => ['reason'],
     // WP-18: the name of a file is emptied by the section of the vault, whichever module stored it.
     'files' => ['original_name_enc'],
 ];

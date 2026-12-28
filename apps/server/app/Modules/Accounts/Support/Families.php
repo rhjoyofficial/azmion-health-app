@@ -11,6 +11,7 @@ use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
 use Closure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -160,10 +161,29 @@ final class Families
      */
     public function managesInRows(User $user, string $personId): bool
     {
-        return FamilyMember::query()->whereNull('left_at')->whereIn('member_role', ['holder', 'adult'])->where('can_manage_dependants', true)
-            ->whereIn('person_id', Person::query()->select('id')->where('user_id', $user->id)->whereNull('deleted_at'))
-            ->whereIn('family_group_id', FamilyMember::query()->select('family_group_id')->where('person_id', $personId)->where('member_role', 'dependant')->whereNull('left_at'))
-            ->exists();
+        return $this->dependantsInRowsOf([$user->id])->where('person_id', $personId)->exists();
+    }
+
+    /**
+     * Everybody these logins manage, by the same rule.
+     *
+     * @param  array<int, string>  $userIds
+     * @return list<string> person ids
+     */
+    public function managedInRows(array $userIds): array
+    {
+        return array_values($this->dependantsInRowsOf($userIds)->distinct()->orderBy('person_id')->pluck('person_id')->all());
+    }
+
+    /**
+     * @param  array<int, string>  $userIds
+     * @return Builder<FamilyMember>
+     */
+    private function dependantsInRowsOf(array $userIds): Builder
+    {
+        return FamilyMember::query()->where('member_role', 'dependant')->whereNull('left_at')
+            ->whereIn('family_group_id', FamilyMember::query()->select('family_group_id')->whereNull('left_at')->whereIn('member_role', ['holder', 'adult'])->where('can_manage_dependants', true)
+                ->whereIn('person_id', Person::query()->select('id')->whereIn('user_id', $userIds)->whereNull('deleted_at')));
     }
 
     /**

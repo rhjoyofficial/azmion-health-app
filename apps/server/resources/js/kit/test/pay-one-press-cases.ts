@@ -122,7 +122,7 @@ async function opened(isSaved = false) {
     await userEvent.click(button('voice.stop'));
     // The next press is no second half of these.
     await wait(550);
-    focusOn('pay.practice_paid');
+    focusOn('pay.go');
     asked.length = 0;
     gate = new Promise((done) => {
         letGo = done;
@@ -163,7 +163,7 @@ function useApp(width: number) {
     beforeAll(async () => {
         playMicrophone();
         asked = playServer(({ method, path }) => ({
-            after: method === 'GET' ? undefined : gate,
+            after: method === 'GET' && path !== PAY ? undefined : gate,
             page:
                 path === PAY
                     ? serverPage('patient/booking/show', STEPS, show)
@@ -243,7 +243,7 @@ export function casesOfTheKey(width: number, key: Key) {
                 await wait(550);
                 await userEvent.click(button('pay.unsent_back'));
                 await wait(550);
-                focusOn('pay.practice_paid');
+                focusOn('pay.go');
                 await press(key);
                 await wait(100);
                 await hold(key);
@@ -287,7 +287,7 @@ export function casesOfTheKey(width: number, key: Key) {
                 await press(key);
                 await act(() => userEvent.keyboard('{Escape}'));
                 await expect.poll(question).toBeNull();
-                focusOn('pay.practice_paid');
+                focusOn('pay.go');
                 await press(key);
                 await stillAsks('Escape');
                 await leave();
@@ -299,9 +299,7 @@ export function casesOfTheKey(width: number, key: Key) {
             'a press of the mouse opened it: it still asks',
             async () => {
                 await opened();
-                const box = button('pay.practice_paid')
-                    .element()
-                    .getBoundingClientRect();
+                const box = button('pay.go').element().getBoundingClientRect();
                 act(() =>
                     clickAt([
                         box.left + box.width / 2,
@@ -407,10 +405,10 @@ export function casesOfTheWindow(width: number) {
                 await askedFor(true);
                 await pressEdges('pay.unsent_without', 'pay.unsent_back', 40);
                 expect(paid()).toBe(1);
-                expect(text()).toContain(word('pay.paying'));
+                expect(text()).toContain(word('pay.opening'));
                 expect(text()).not.toContain(word('pay.stopped'));
                 await answers();
-                await expect.poll(text).not.toContain(word('pay.paying'));
+                await expect.poll(text).not.toContain(word('pay.opening'));
                 expect(paid()).toBe(1);
             },
             LIMIT,

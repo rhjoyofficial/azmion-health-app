@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Ledger\Models;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $account_id
  * @property int $debit_amount
  * @property int $credit_amount
+ * @property CarbonImmutable $occurred_at the time of its entry (plan-WP-13, 013000)
  */
 final class JournalLine extends Model
 {
@@ -43,6 +45,7 @@ final class JournalLine extends Model
         return [
             'debit_amount' => 'integer',
             'credit_amount' => 'integer',
+            'occurred_at' => 'immutable_datetime',
         ];
     }
 }

@@ -106,6 +106,14 @@ return [
         'reencode_parallel' => (int) env('FILES_REENCODE_PARALLEL', 2),
     ],
 
+    // The container that makes a PDF of our own pages (plan-WP-13 decision 36, service `pdf` of infra/local/compose.yaml).
+    'pdf' => [
+        'url' => env('PDF_MAKER_URL', 'http://pdf:3000'),
+        'connect_seconds' => 2,
+        // Longer than the container works on one page (--api-timeout), shorter than the job that waits for it.
+        'total_seconds' => 20,
+    ],
+
     // The folder PHP and the film cutter share: `in`, `out` and `signs` (plan-WP-23 decision 6, infra/local/compose.yaml).
     'films' => [
         'folder' => env('FILM_FOLDER', '/var/films'),

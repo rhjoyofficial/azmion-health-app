@@ -117,7 +117,19 @@ arch('controllers stay thin: no direct database queries')
     ->expect('App\Http\Controllers')
     ->not->toUse('Illuminate\Support\Facades\DB');
 
-arch()->preset()->security();
+// The bank SSLCommerz signs its notices with md5 and with nothing else, so one class needs it. That signature is only a filter against noise,
+// never the proof of a payment. ignoring() takes the class out of the whole preset, so the two rules below close the door again beside it.
+arch()->preset()->security()->ignoring('App\Modules\Payments\Gateway\SslCommerzSign');
+
+arch('the class with md5 uses nothing else of the security preset')
+    ->expect('App\Modules\Payments\Gateway\SslCommerzSign')
+    ->not->toUse(['sha1', 'uniqid', 'rand', 'mt_rand', 'tempnam', 'str_shuffle', 'shuffle', 'array_rand', 'eval', 'exec', 'shell_exec', 'system',
+        'passthru', 'create_function', 'unserialize', 'extract', 'mb_parse_str', 'dl', 'assert']);
+
+arch('md5 stands in no other class')
+    ->expect('App')
+    ->not->toUse('md5')
+    ->ignoring('App\Modules\Payments\Gateway\SslCommerzSign');
 
 /*
  * Module model rules (WP-03, plan-WP-03 "Architecture rules"). Each was proven by a planted violation (verify-WP-03.md).

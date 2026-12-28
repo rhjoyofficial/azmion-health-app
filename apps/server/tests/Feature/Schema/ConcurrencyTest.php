@@ -476,8 +476,8 @@ function raceRefundSql(PDO $pdo, string $checkout, string $payment, int $cash): 
 {
     return sprintf("INSERT INTO refunds (checkout_id, payment_id, amount_taka, cash_taka, wallet_taka, fraction_bp,
         coupon_released_taka, token_released_taka, doctor_clawback_taka, platform_part_taka, destination, reason_code,
-        rule_snapshot, status) VALUES (%s, %s, %d, %d, 0, 2000, 0, 0, 0, 0, 'original_method', 'admin', '{}', 'requested')",
-        $pdo->quote($checkout), $pdo->quote($payment), $cash, $cash);
+        rule_snapshot, status, from_payment_taka, base_taka, to_send_taka, second_person_needed) VALUES (%s, %s, %d, %d, 0, 2000, 0, 0, 0, 0, 'original_method', 'admin', '{}', 'requested', %d, %d, 0, false)",
+        $pdo->quote($checkout), $pdo->quote($payment), $cash, $cash, $cash, $cash);
 }
 
 /**

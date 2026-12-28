@@ -21,8 +21,22 @@
     "dev.sections.data": "ডেটা ও প্রদর্শন",
     "dev.sections.booking_find": "বুকিংয়ের আগে",
     "dev.sections.booking_steps": "বুকিংয়ের ধাপগুলো",
+    "dev.sections.payments": "রোগীর টাকা",
     "dev.sections.doctors": "ডাক্তার ও তাঁদের নথি",
     "dev.sections.navigation": "নেভিগেশন",
     "dev.sections.schedule": "সময়সূচি",
-    "dev.sections.pending": "এই অংশটি এর দল পরে বানাবে।"
+    "dev.sections.pending": "এই অংশটি এর দল পরে বানাবে।",
+    "dev.bank.title": "অনুশীলন ব্যাংক",
+    "dev.bank.badge": "অনুশীলন, আসল টাকা নয়",
+    "dev.bank.warning_title": "এখানে কোনো টাকা লেনদেন হয় না",
+    "dev.bank.warning_body": "পেমেন্ট কোম্পানির পাতার জায়গায় এই পাতা। এটি শুধু ডেভেলপারের কম্পিউটারে আছে।",
+    "dev.bank.sum": "দিতে হবে: {amount}। সময়টি {time} পর্যন্ত রাখা আছে।",
+    "dev.bank.back": "টাকা না দিয়ে ফিরে যান",
+    "dev.bank.button.paid": "টাকা দিন",
+    "dev.bank.button.failed": "পেমেন্ট ব্যর্থ হবে",
+    "dev.bank.button.late": "টাকা দিন, কিন্তু ব্যাংক দেরিতে জানাবে",
+    "dev.bank.button.twice": "দুইবার টাকা দিন",
+    "dev.bank.button.risky": "টাকা দিন, ব্যাংক ঝুঁকি বলবে",
+    "dev.bank.button.wrong_amount": "এক টাকা কম দিন",
+    "dev.bank.button.says_nothing": "টাকা দিন, কিন্তু ব্যাংক উত্তর দেবে না"
 }

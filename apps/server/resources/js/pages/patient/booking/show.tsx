@@ -557,16 +557,23 @@ function CancelWords({
     if (feeTaka === 0) {
         return t('booking_mine.cancel.no_fee');
     }
+    // An open amount of before is taken off first, so the sum alone would not add up with the fee.
+    const due =
+        offer.dueTaka > 0
+            ? ` ${t('booking_mine.cancel.due', { taka: money(offer.dueTaka) })}`
+            : '';
     if (offer.shareTaka === 0) {
-        return t('booking_mine.cancel.none');
+        return t('booking_mine.cancel.none') + due;
     }
 
-    return offer.shareTaka >= feeTaka
-        ? t('booking_mine.cancel.all', { taka: money(offer.shareTaka) })
-        : t('booking_mine.cancel.part', {
-              taka: money(offer.shareTaka),
-              fee: money(feeTaka),
-          });
+    return (
+        (offer.shareTaka >= feeTaka
+            ? t('booking_mine.cancel.all', { taka: money(offer.shareTaka) })
+            : t('booking_mine.cancel.part', {
+                  taka: money(offer.shareTaka),
+                  fee: money(feeTaka),
+              })) + due
+    );
 }
 
 function CancelDialog({

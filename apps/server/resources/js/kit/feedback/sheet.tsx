@@ -11,6 +11,7 @@ import { Icon } from '@/kit/icons/icon';
 import { useI18n } from '@/kit/i18n/i18n';
 import { cn } from '@/lib/utils';
 import { FailedNote } from './failed';
+import { useNothingBehind } from './nothing-behind';
 import { OverlayBody, scrimClass, useReturnFocus } from './overlay-parts';
 
 export type SheetProps = {
@@ -38,6 +39,7 @@ export function Sheet({
     const { t } = useI18n();
     const titleId = useId();
     const focus = useReturnFocus();
+    useNothingBehind(open);
 
     return (
         <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>

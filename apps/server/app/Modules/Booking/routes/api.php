@@ -38,7 +38,6 @@ Route::prefix('bookings')->middleware(['auth:sanctum', 'token-fresh', CheckForAn
         Route::put('{booking}/intake', [IntakeController::class, 'update'])->middleware([$fill, 'throttle:api', 'if-match'])->name('intake.update');
         Route::post('{booking}/voice-notes', [VoiceNotesController::class, 'store'])->middleware([$fill, 'throttle:upload'])->name('voice-notes.store');
         Route::post('{booking}/consent', [BookingStepsController::class, 'consent'])->middleware(['can:'.BookingPermissions::CONSENT, 'throttle:api'])->name('consent');
-        Route::post('{booking}/pay', [BookingStepsController::class, 'pay'])->middleware(['can:'.BookingPermissions::PAY, 'throttle:booking_write', Idempotency::class])->name('pay');
     });
 
 // The patient's side and the doctor of the booking (decision 6): the token says whose rule is asked.

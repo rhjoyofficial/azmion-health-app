@@ -6,7 +6,13 @@ import siteWords from './site-words.json';
 
 export { wordSurfaceOf } from './area-of-page';
 
-export type WordSurface = 'site' | 'patient' | 'console' | 'admin' | 'all';
+export type WordSurface =
+    | 'site'
+    | 'patient'
+    | 'patient_money'
+    | 'console'
+    | 'admin'
+    | 'all';
 
 /** The folders of lang/json each area loads. */
 const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
@@ -28,6 +34,22 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'forms',
         'nav',
         'notices',
+        'vault_pages',
+    ],
+    // The pages about money. In the list above, their words would make every page of a patient heavier.
+    patient_money: [
+        'accounts',
+        'auth',
+        'auth_errors',
+        'booking_find',
+        'booking_steps',
+        'common',
+        'data',
+        'feedback',
+        'forms',
+        'nav',
+        'notices',
+        'payments',
         'vault_pages',
     ],
     // Doctors.
@@ -83,8 +105,10 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'fees',
         'forms',
         'message_texts',
+        'money_office',
         'nav',
         'notices',
+        'papers',
         'roster',
         'roster_swaps',
         'schedule',

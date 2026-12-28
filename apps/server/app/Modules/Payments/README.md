@@ -24,3 +24,22 @@ Prices, checkouts, gateway payments, refunds, patient dues, receipts and invoice
 - `Contracts/FeeLookup`: the price of a consult at one instant (the doctor's own, else the speciality's), as `FeeQuote`; null means no price, so the consult is not offered. Nothing is bound to it before group C. Other modules ask this and never read `fee_schedules`.
 - `Actions/Fees/CloseOpenOffer`: takes the open offer of an application back when that application is rejected; the rejection calls it inside its own transaction, and nothing else does.
 - `PaymentsServiceProvider` registers the policy of the offers.
+
+## Paying (WP-13a)
+
+The rules are in `sdlc/0001-health-app-build/plan-WP-13.md`. Here is the one place for each thing.
+
+- `Actions/Checkout/StartPayment`: a tap on "pay". `SettlePayment`: what the bank says becomes a state, an entry and a booking; the only way money comes in. `StopPayment`: the payer stops. `LetGoOfBasket`: the wallet part and the dues of a basket that is over are free again.
+- `Actions/Refunds/OpenRefund`: every new row in `refunds`. `SettleBookingDebts`: what a cancelled booking owes becomes refunds.
+- `Support/PriceLines`: how a price is made. `Support/RefundParts`: how a refund is divided. No page and no other class adds money up.
+- `Support/Postings`: the only class of this module that writes into the ledger. `Support/PaymentState::change()`: the only way a payment changes its state, with its audit line.
+- `Support/TwoPeople`: who asks, who agrees and who gets the money are three people. Never write a row that needs it past this class: the database knows logins and phone numbers, not families.
+- `Support/Baskets`: the locks, in the order of the plan (payments before refunds). It writes a row without a change, because a row that is only locked does not hold back a later transaction at REPEATABLE READ.
+- `Contracts/CheckoutPurpose`: something that can be paid. Booking implements it (`Booking/Support/BookingPurpose`); this module never reads a booking by itself.
+- `Gateway/GatewayBinding`: which payment company answers, asked at every call. `practice` is a bank of our own with a page of buttons, open only where APP_ENV is local or testing and sample mode is on. `Support/GatewayDoor`: may a new payment start at all. Checks and refunds of payments that exist never ask the door.
+- `Jobs/CheckPaymentJob`: asks the bank, then settles. No question to a bank stands inside a transaction, and no notice of a bank is believed.
+- `Support/MoneyNotices`: who is told about money, after the commit, without a sum and without a name.
+- `Support/PaymentProblem`: a refusal with its code. A page offers a button by the code in `flash.payment_problem`, never by the words.
+- `Actions/Papers/IssuePaper`: the only class that writes receipts, invoices and credit notes. Asked twice it gives the same paper. `Support/PaperNumbers`: numbers without gaps, the last lock of a transaction. `Actions/Papers/RenderPaper`: the file, made once, outside of every transaction; while the PDF maker is away the paper waits and nothing else does. Papers that fail each time are tried last, and once a day one error line says how many have waited for more than a day. A worker that dies between storing the file and naming it on the paper leaves an encrypted file that no row names: the paper gets a new one, and nothing takes the old one away yet (the sweep of the vault looks at vault files only).
+- `Support/PaperPage`: what stands on a paper. No patient, no doctor, no speciality and no reason. A new purpose needs its word `papers.purpose.*`, a new kind of basket line its word in `IssuePaper::WORDS`; without it no paper is made and the job says so.
+- `Support/PaperLinks`: the addresses of papers for a page that has asked the right already. The door behind them (`Http/Support/PaperFile`) asks it again.

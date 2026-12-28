@@ -109,7 +109,22 @@ const SPEC_COLUMN_DEPARTURES = [
         'cancel_reason' => 'WP-11 40', 'hourly_rate_taka' => 'WP-11 40',
     ],
     // plan-WP-04 review item R7: the cause a rule-made refund is for, so the same cause is never refunded twice.
-    'refunds' => ['cause_ref' => 'WP-04 R7'],
+    // plan-WP-13: the number the bank knows, the try before, the entry of the debt, the booking, where the money came from, the
+    // base, what is still to send, the second person, and when to ask the bank again (013010).
+    'refunds' => [
+        'cause_ref' => 'WP-04 R7', 'gateway_refund_no' => 'WP-13 24', 'retry_of_id' => 'WP-13 25', 'debt_entry_id' => 'WP-13 17',
+        'booking_id' => 'WP-13 22', 'from_payment_taka' => 'WP-13 G1', 'base_taka' => 'WP-13 20', 'to_send_taka' => 'WP-13 17',
+        'second_person_needed' => 'WP-13 44', 'next_check_at' => 'WP-13 24', 'checks' => 'WP-13 24',
+    ],
+    // plan-WP-13: why a payment is held and what the bank confirmed, how to ask again, why its money was not used (013005).
+    'payments' => [
+        'hold_reason' => 'WP-13 15', 'confirmed_paisa' => 'WP-13 15', 'session_key' => 'WP-13 6', 'page_address_enc' => 'WP-13 6',
+        'unused_reason' => 'WP-13 13', 'unused_entry_id' => 'WP-13 13', 'next_check_at' => 'WP-13 12', 'checks' => 'WP-13 12', 'compared_at' => 'WP-13 42',
+    ],
+    // WP-13a: which due a line asks for, so that a late payment finds the very dues it was for (013010).
+    'checkout_lines' => ['patient_due_id' => 'WP-13 13'],
+    // plan-WP-13: the basket that holds a due, the part a refund has eaten, the rest (013010).
+    'patient_dues' => ['in_checkout_id' => 'WP-13 31', 'netted_taka' => 'WP-13 27', 'owed_taka' => 'WP-13 27'],
     // plan-WP-05 departure 35 (R1): the expiring UPDATE stamps what the lot held, for the expiry debit check.
     'token_lots' => ['expired_tokens' => 'WP-05 35', 'expired_at' => 'WP-05 35'],
     // plan-WP-15, migrations 015000 and 015010: the row is the order, the state and the proof of a message (decisions 1, 2, 4, 6,

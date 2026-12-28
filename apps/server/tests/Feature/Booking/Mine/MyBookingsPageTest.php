@@ -5,8 +5,10 @@ declare(strict_types=1);
 use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\Payments\Jobs\SettleBookingDebtsJob;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\Support\BookingFixtures;
 use Tests\Support\BookingPagesContract;
@@ -218,7 +220,7 @@ it('names the person a helper acts for on both pages, and says why the form is c
 
 describe('the page of a booking', function (): void {
     it('shows the side everything the contract names, and the offers before their buttons', function (): void {
-        $booking = wp12a_b_paid('2027-01-17 09:00');
+        MyBookingFixtures::basket($booking = wp12a_b_paid('2027-01-17 09:00'));
         $free = BookingFixtures::slot($this->doctor, '2027-01-19 10:00');
         BookingFixtures::slot($this->doctor, '2027-01-19 11:00', modes: '{audio}');
         BookingFixtures::slot(CalendarFixtures::doctor(), '2027-01-19 12:00');
@@ -232,7 +234,7 @@ describe('the page of a booking', function (): void {
             ->and($own['version'])->toBe(MyBookingFixtures::version($booking->id))
             ->and($own['bookedBy'])->toBe(['who' => 'viewer', 'name' => null])
             ->and([$own['movedBy'], $own['cancelledBy'], $own['refund'], $own['bookAgainUrl']])->toBe([null, null, null, null])
-            ->and($own['cancel'])->toBe(['url' => "{$this->base}/{$booking->id}/cancel", 'shareBp' => 10_000, 'shareTaka' => 500, 'asksRefundTo' => true])
+            ->and($own['cancel'])->toBe(['url' => "{$this->base}/{$booking->id}/cancel", 'shareBp' => 10_000, 'shareTaka' => 500, 'dueTaka' => 0, 'asksRefundTo' => true])
             ->and($own['move']['url'])->toBe("{$this->base}/{$booking->id}/move")
             ->and($own['move']['movesLeft'])->toBe(2)
             ->and($own['move']['until'])->toBe('2027-01-16T21:00:00Z')
@@ -265,7 +267,7 @@ describe('the page of a booking', function (): void {
     });
 
     it('says less comes back and that it is too late to move, as the hours go by', function (string $now, int $share, int $taka, bool $asks, bool $moves): void {
-        $booking = wp12a_b_paid('2027-01-17 09:00');
+        MyBookingFixtures::basket($booking = wp12a_b_paid('2027-01-17 09:00'));
         BookingFixtures::slot($this->doctor, '2027-01-19 10:00');
         $this->clock->set($now);
         $own = wp12a_b_page($this->user, $booking)['own'];
@@ -293,11 +295,13 @@ describe('the page of a booking', function (): void {
     it('shows a cancelled booking with what comes back, who did it and the way to book again', function (): void {
         $booking = wp12a_b_paid('2027-01-17 09:00');
         $caregiver = BookingFixtures::caregiver($this->person, ['bookings']);
+        // The moment after the press: the job has not settled it yet.
+        Queue::fake([SettleBookingDebtsJob::class]);
         MyBookingFixtures::cancel($caregiver, $booking->id, 10_000, 'wallet');
         $props = wp12a_b_page($this->user, $booking);
 
         expect(BookingPagesContract::mismatchesFor('patient/booking/show', $props))->toBe([])
-            ->and($props['own']['refund'])->toBe(['taka' => 500, 'shareBp' => 10_000, 'reason' => 'patient_cancel', 'decidedAt' => '2027-01-15T06:00:00Z', 'to' => 'wallet'])
+            ->and($props['own']['refund'])->toBe(['state' => 'not_yet', 'taka' => null, 'walletTaka' => 0, 'nettedTaka' => 0, 'reason' => 'patient_cancel', 'decidedAt' => '2027-01-15T06:00:00Z'])
             ->and($props['own']['cancelledBy'])->toBe(['who' => 'helper', 'name' => 'Karim Uddin'])
             ->and([$props['own']['move'], $props['own']['cancel'], $props['own']['consent']])->toBe([null, null, null])
             ->and($props['own']['bookAgainUrl'])->toBe("/app/people/{$this->person->id}/book?doctor={$this->doctor}");

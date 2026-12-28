@@ -6,6 +6,7 @@ namespace App\Modules\Payments\Models;
 
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Factories\Payments\CheckoutFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -19,6 +20,32 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * (plan-WP-04 R6); once paid, the basket and the money paid are frozen; money paid never drops below live refunds (R1).
  * person_id points at Accounts; purpose_id is polymorphic; loyalty_tier_id points at a WP-05 table: uuid attributes.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property string $id
+ * @property string $person_id
+ * @property string $payer_user_id
+ * @property string $purpose_type
+ * @property string $purpose_id
+ * @property int $subtotal_taka
+ * @property int $perk_discount_taka
+ * @property int $coupon_discount_taka
+ * @property int $token_discount_taka
+ * @property int $wallet_used_taka
+ * @property int $entitlement_discount_taka
+ * @property int $loyalty_discount_taka
+ * @property int $dues_added_taka
+ * @property int $tokens_spent
+ * @property int|null $tokens_per_taka_snapshot
+ * @property string|null $loyalty_tier_id
+ * @property int $total_taka
+ * @property string $money_model
+ * @property string $discount_borne_by
+ * @property int $money_paid_taka
+ * @property int $refunded_taka
+ * @property string $status
+ * @property CarbonImmutable $expires_at
+ * @property CarbonImmutable $created_at
+ * @property CarbonImmutable $updated_at
  */
 #[UseFactory(CheckoutFactory::class)]
 final class Checkout extends Model

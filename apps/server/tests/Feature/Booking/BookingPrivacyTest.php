@@ -92,7 +92,7 @@ it('answers a hidden booking as one that does not exist, on every write that is 
     }
     expect($this->booking->refresh()->status)->toBe('pending_payment');
 })->with([
-    'pay' => ['pay', ['practice' => 'paid']],
+    'pay' => ['pay', ['use_wallet' => false, 'total' => 500]],
     'consent' => ['consent', ['consent' => true, 'version' => 1, 'shown_locale' => 'bn']],
 ]);
 

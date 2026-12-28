@@ -11,9 +11,11 @@ use App\Core\Settings\Checks\ClockTimes;
 use App\Core\Settings\Checks\ConfidenceBandsOrdered;
 use App\Core\Settings\Checks\ConsultWindowCoversFollowUp;
 use App\Core\Settings\Checks\DeviceAccountsCoverFamily;
+use App\Core\Settings\Checks\DocumentIssuer;
 use App\Core\Settings\Checks\DocumentNumberPrefixes;
 use App\Core\Settings\Checks\IpOrCidrList;
 use App\Core\Settings\Checks\MobileIdleWithinMaxDays;
+use App\Core\Settings\Checks\PaymentCheckPlan;
 use App\Core\Settings\Checks\PhoneFormat;
 use App\Core\Settings\Checks\QueueWaitAllowsThreeOffers;
 use App\Core\Settings\Checks\RateLimitShape;
@@ -92,7 +94,7 @@ it('registers the spec/08 section 4 checks and the format checks in the Core pro
         DeviceAccountsCoverFamily::class, TriageOnWhileHelpersOn::class, SampleModeNeedsPublishedRules::class,
         BrandColourTokenFormat::class, BrandColoursPassContrast::class, BrandNameBnLength::class, PhoneFormat::class,
         BilingualTextFilled::class, IpOrCidrList::class, ClockTimes::class, SemanticVersions::class,
-        DocumentNumberPrefixes::class, ConfidenceBandsOrdered::class, RateLimitShape::class,
+        DocumentNumberPrefixes::class, DocumentIssuer::class, PaymentCheckPlan::class, ConfidenceBandsOrdered::class, RateLimitShape::class,
         // plan-WP-15 decision 41: which notices go as SMS, and how many parts and messages.
         SmsByNotice::class, SmsAmounts::class,
         // AccountsServiceProvider (plan-WP-08 decision 47), then AIServiceProvider and EducationServiceProvider, after
@@ -347,6 +349,44 @@ it('checks document number prefixes are 2 to 6 capital letters', function (): vo
     crossCheckSave('documents.number_prefix', [...$good, 'receipt' => 'DRCPT']);
 
     expect($this->settings->json('documents.number_prefix')['receipt'])->toBe('DRCPT');
+});
+
+// plan-WP-13 decision 34: every number of a paper is unique, and each kind counts for itself.
+it('gives no two kinds of paper the same letters, now or later', function (): void {
+    $good = ['receipt' => 'RCT', 'invoice' => 'INV', 'credit_note' => 'CRN'];
+    crossCheckRefused('documents.number_prefix', [...$good, 'invoice' => 'RCT'], 'two kinds of paper must not have the same letters');
+
+    crossCheckSave('documents.number_prefix', [...$good, 'receipt' => 'DRC']);
+    crossCheckRefused('documents.number_prefix', ['receipt' => 'DRC', 'invoice' => 'RCT', 'credit_note' => 'CRN'], 'RCT was used for receipt before, so invoice cannot take it');
+    $this->clock->advance('1 minute');
+    crossCheckSave('documents.number_prefix', $good);
+    crossCheckRefused('documents.number_prefix', ['receipt' => 'RCT', 'invoice' => 'INV', 'credit_note' => 'DRC'], 'DRC was used for receipt before, so credit_note cannot take it');
+});
+
+// plan-WP-13 decision 35.
+it('keeps a name and an address on every receipt, each on one line', function (): void {
+    $good = ['name' => 'Dorodi', 'address' => 'Dhaka', 'phone' => '', 'bin' => ''];
+    crossCheckRefused('documents.issuer', [...$good, 'name' => ' '], 'name and address must not be empty');
+    crossCheckRefused('documents.issuer', [...$good, 'address' => ''], 'name and address must not be empty');
+    crossCheckRefused('documents.issuer', [...$good, 'address' => "Road 1\nDhaka"], 'address must be one line of at most 200 characters');
+    crossCheckRefused('documents.issuer', [...$good, 'bin' => str_repeat('1', 31)], 'bin must be one line of at most 30 characters');
+    crossCheckRefused('documents.issuer', [...$good, 'logo' => 'x'], 'holds the unknown field logo');
+    crossCheckSave('documents.issuer', [...$good, 'phone' => '09600-000000']);
+
+    expect($this->settings->json('documents.issuer')['phone'])->toBe('09600-000000');
+});
+
+// plan-WP-13 decision 12.
+it('takes a plan of asking the bank again only when its minutes rise', function (): void {
+    $good = ['minutes' => [2, 5, 15, 60], 'hourly_hours' => 24, 'nightly_days' => 7];
+    crossCheckRefused('payments.check_plan', [...$good, 'minutes' => []], 'minutes must be a list of 1 to 10 numbers');
+    crossCheckRefused('payments.check_plan', [...$good, 'minutes' => range(1, 11)], 'minutes must be a list of 1 to 10 numbers');
+    crossCheckRefused('payments.check_plan', [...$good, 'minutes' => [2, 2, 5]], 'minutes must rise from one number to the next');
+    crossCheckRefused('payments.check_plan', [...$good, 'minutes' => [5, 2]], 'minutes must rise from one number to the next');
+    crossCheckRefused('payments.check_plan', [...$good, 'hourly_hours' => [24]], 'hourly_hours and nightly_days must be numbers');
+    crossCheckSave('payments.check_plan', [...$good, 'minutes' => [1, 3]]);
+
+    expect($this->settings->json('payments.check_plan')['minutes'])->toBe([1, 3]);
 });
 
 it('checks the AI confidence bands: high above medium', function (): void {

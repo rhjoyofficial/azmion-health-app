@@ -10,7 +10,7 @@ use App\Modules\Booking\Http\Controllers\Web\VoiceNoteController;
 use App\Modules\Booking\Support\BookingPermissions;
 use Illuminate\Support\Facades\Route;
 
-// WP-12a groups B (list, one booking, move, cancel) and C (form, voice, consent, pay). `person:bookings` lets a reader in with
+// WP-12a groups B (list, one booking, move, cancel) and C (form, voice, consent). Paying is in Payments/routes/web-pay.php. `person:bookings` lets a reader in with
 // whom the bookings were shared; every write asks BookingAccess::side() again, which does not (decision 2).
 Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle', 'consent-current', 'auth-page'])
     ->name('app.')->whereUuid(['person', 'booking', 'file'])->group(function (): void {
@@ -28,9 +28,6 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
             Route::post('{booking}/voice-note', [VoiceNoteController::class, 'store'])->middleware([$fill, 'throttle:upload', 'person:bookings'])->name('voice-note.store');
             Route::delete('{booking}/voice-note', [VoiceNoteController::class, 'destroy'])->middleware([$fill, 'throttle:upload', 'person:bookings'])->name('voice-note.destroy');
             Route::post('{booking}/consent', [BookingStepController::class, 'consent'])->middleware(['can:'.BookingPermissions::CONSENT, 'throttle:api', 'person:bookings'])->name('consent');
-            // A caregiver needs both scopes: `person:a,b` would be one of them.
-            Route::post('{booking}/pay', [BookingStepController::class, 'pay'])
-                ->middleware(['can:'.BookingPermissions::PAY, 'throttle:booking_write', 'person:bookings', 'person:payments'])->name('pay');
             Route::post('{booking}/move', [BookingChangeController::class, 'move'])->middleware([$change, 'throttle:booking_write', 'person:bookings'])->name('move');
             // Never `booking_write`: whoever has used up that hour can still cancel.
             Route::post('{booking}/cancel', [BookingChangeController::class, 'cancel'])->middleware([$change, 'throttle:api', 'person:bookings'])->name('cancel');

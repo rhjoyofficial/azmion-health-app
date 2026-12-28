@@ -247,3 +247,14 @@ test('films have one worker of their own, on a connection that waits longer than
             ->and(config('queue.connections.redis-media.retry_after'))->toBe(960);
     }
 });
+
+// plan-WP-13 decision 12: the bank may keep each job waiting for 15 seconds, and nobody but the payments waits with it.
+test('the payment company has workers of its own: four on the website, one on a computer', function (): void {
+    foreach (['production' => 4, 'local' => 1] as $environment => $workers) {
+        $readers = array_filter(queuesSupervisors()[$environment], fn (SupervisorOptions $options): bool => in_array('payments', explode(',', $options->queue), true));
+
+        expect($readers)->toHaveCount(1, $environment);
+        $reader = array_values($readers)[0];
+        expect([$reader->queue, $reader->connection, $reader->maxProcesses, $reader->timeout])->toBe(['payments', 'redis', $workers, 60], $environment);
+    }
+});

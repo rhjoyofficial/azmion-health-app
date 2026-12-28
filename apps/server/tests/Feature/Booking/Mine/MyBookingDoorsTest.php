@@ -162,13 +162,14 @@ describe('in the app', function (): void {
         $child = BookingFixtures::child($this->person);
         PeopleFixtures::sync($this->person);
         $childs = MyBookingFixtures::paid($this->user, $child->id, BookingFixtures::slot($this->doctor, '2027-01-18 09:00'));
+        MyBookingFixtures::basket($this->booking);
         $own = wp12a_b_app($this->user, 'GET', '/bookings')->assertOk()->assertHeaderMissing('ETag');
         OpenApiAnswer::assertMatches('/bookings', 'get', $own);
         $row = $own->json('data.0');
 
         expect($own->json('data'))->toHaveCount(1)
             ->and(BookingPagesContract::typeMismatches('ApiBooking', $row))->toBe([])
-            ->and([$row['id'], $row['person_id'], $row['cancel_share_bp'], $row['refund_taka'], $row['doctor_cannot_come']])->toBe([$this->booking->id, $this->person->id, 10_000, null, false])
+            ->and([$row['id'], $row['person_id'], $row['cancel_share_bp'], $row['cancel_taka'], $row['refund_taka'], $row['refund_state'], $row['doctor_cannot_come']])->toBe([$this->booking->id, $this->person->id, 10_000, 500, null, null, false])
             ->and($row['scheduled_end'])->toBe('2027-01-17T03:30:00Z')
             ->and(wp12a_b_app($this->user, 'GET', "/bookings?filter[person_id]={$child->id}")->json('data.0.id'))->toBe($childs->id)
             ->and(wp12a_b_app($this->user, 'GET', '/bookings?filter[tab]=past')->assertOk()->json('data'))->toBe([]);
@@ -210,8 +211,8 @@ describe('in the app', function (): void {
         $reader = MyBookingFixtures::reader($this->person);
         $read = wp12a_b_app($reader, 'GET', "/bookings/{$this->booking->id}")->assertOk()->assertHeaderMissing('ETag');
         OpenApiAnswer::assertMatches('/bookings/{booking}', 'get', $read);
-        expect(array_intersect(['pay_by', 'cancel_share_bp', 'refund_taka'], array_keys($read->json('data'))))->toBe([])
-            ->and(array_diff_key($side->json('data'), $read->json('data')))->toHaveKeys(['pay_by', 'cancel_share_bp', 'refund_taka'])
+        expect(array_intersect(['pay_by', 'cancel_share_bp', 'cancel_taka', 'refund_taka', 'refund_state'], array_keys($read->json('data'))))->toBe([])
+            ->and(array_diff_key($side->json('data'), $read->json('data')))->toHaveKeys(['pay_by', 'cancel_share_bp', 'cancel_taka', 'refund_taka', 'refund_state'])
             ->and(DB::table('access_logs')->where('user_id', $reader->id)->where('subject_id', $this->booking->id)->value('basis'))->toBe('share')
             ->and(DB::table('access_logs')->where('user_id', $this->user->id)->count())->toBe(0);
     });

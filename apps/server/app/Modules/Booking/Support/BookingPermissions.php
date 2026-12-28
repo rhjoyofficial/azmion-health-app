@@ -23,6 +23,4 @@ final class BookingPermissions
     public const string INTAKE_READ = 'booking.intake.read';
 
     public const string CONSENT = 'calls.consult_consent.give';
-
-    public const string PAY = 'payments.checkout.pay';
 }

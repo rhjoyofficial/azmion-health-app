@@ -6,6 +6,7 @@ namespace App\Modules\Payments\Models;
 
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Factories\Payments\PatientDueFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -17,6 +18,24 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * CR-08). It is paid inside a later checkout of the same person (composite FK) or waived. person_id and booking_id
  * point at other modules, booking_intervention_id at a WP-05 table, the entries at the Core ledger: uuid attributes.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property string $id
+ * @property string $person_id
+ * @property string $payer_user_id
+ * @property string $booking_intervention_id
+ * @property string $booking_id
+ * @property int $amount_taka
+ * @property string $status
+ * @property string $raised_entry_id
+ * @property string|null $paid_checkout_id
+ * @property string|null $settled_entry_id
+ * @property string|null $waived_by
+ * @property string|null $waive_reason
+ * @property CarbonImmutable $created_at
+ * @property CarbonImmutable $updated_at
+ * @property string|null $in_checkout_id
+ * @property int $netted_taka
+ * @property int $owed_taka
  */
 #[UseFactory(PatientDueFactory::class)]
 final class PatientDue extends Model
@@ -33,6 +52,8 @@ final class PatientDue extends Model
     {
         return [
             'amount_taka' => 'integer',
+            'netted_taka' => 'integer',
+            'owed_taka' => 'integer',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];

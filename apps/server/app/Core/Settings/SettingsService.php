@@ -9,6 +9,7 @@ use App\Core\Auth\Contracts\StepUpGate;
 use App\Core\Http\Middleware\MarkHttpRequest;
 use App\Core\Ids\SystemActor;
 use App\Core\Settings\Checks\NotScheduled;
+use App\Core\Settings\Contracts\SecondPerson;
 use App\Core\Settings\Models\Setting;
 use App\Core\Settings\Models\SettingChange;
 use App\Core\Settings\Models\SettingDefinition;
@@ -73,6 +74,12 @@ final class SettingsService
     /** Part of every cache item key: changed whenever the cached snapshot changes shape (v2: changes carry their action). */
     private const string SNAPSHOT_FORMAT = 'v2';
 
+    /**
+     * Changed only when a second person agrees (plan-WP-13 decision 47): set() keeps a request and refuses, agreedByTwo() writes. The
+     * trigger setting_changes_second_person names the same keys.
+     */
+    public const array SECOND_PERSON_KEYS = ['money.two_person_threshold_taka'];
+
     private const string TIME_FORMAT = 'Y-m-d H:i:s.uP';
 
     /** The select expression of a change's effective time in whole microseconds (exact: extract() is numeric). */
@@ -82,6 +89,9 @@ final class SettingsService
 
     /** Set on the copy asSystem() returns: writes as the system actor, without the permission and step-up checks. */
     private bool $asSystem = false;
+
+    /** Set on the copy agreedByTwo() returns. */
+    private bool $agreedByTwo = false;
 
     public function __construct(
         private readonly Clock $clock,
@@ -207,6 +217,18 @@ final class SettingsService
     }
 
     /**
+     * The same service, for the transaction in which the second person has just agreed. It opens nothing by itself: the database looks
+     * for that agreement, with this key and this value, given in this transaction by the one who writes.
+     */
+    public function agreedByTwo(): self
+    {
+        $copy = clone $this;
+        $copy->agreedByTwo = true;
+
+        return $copy;
+    }
+
+    /**
      * Change a setting, as the signed-in user (or the system actor, see asSystem()), in one transaction: settings
      * (version + 1), a `set` row in setting_changes and an audit_logs row; SettingChanged is dispatched after the
      * commit. The user needs the definition's edit permission and, where the definition says so, a fresh step-up.
@@ -237,6 +259,9 @@ final class SettingsService
         $problem = $definition->type->problem($value, $definition->min_value, $definition->max_value, $definition->allowed);
         if ($problem !== null) {
             throw InvalidSettingValue::because($key, $problem);
+        }
+        if (! $this->agreedByTwo && in_array($key, self::SECOND_PERSON_KEYS, true)) {
+            throw InvalidSettingValue::secondPerson($key, $this->app->make(SecondPerson::class)->ask($key, $value, $actorId, $reason));
         }
 
         $this->scopeTargetGuarded($key, fn () => DB::transaction(function () use ($definition, $key, $value, $scope, $scopeType, $scopeId, $reason, $effectiveFrom, $now, $actorId, $expectedVersion): void {

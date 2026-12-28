@@ -60,7 +60,14 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // The quiet hours are read by Core/Notify/QuietHours: 155.
 // The check of notifications.sms_by_notice reads reminders.before_consult_minutes: 154. Its effect comes with the reminders (group A).
 // The reminders read the minutes of "remind me again", the nightly clean-up the days of the messages and the notices: 151.
-const SETTINGS_NOT_READ_YET_MAX = 151;
+// plan-WP-13 step 1: seven of its eleven definitions wait for the groups; the model of money, who bears a discount and the threshold
+// of the second person are read now: 155 to 159.
+// 13a group A: NoticeController reads payments.sslcommerz_ipn_ips (ForgedNoticeTest shows what a changed list does): 159 to 158.
+// plan-WP-13 group D: the papers read who issues them, the letters of their numbers and the purposes with an invoice,
+// and the grouping of long numbers by its name: four less.
+// WP-13a group C reads four of them, and refunds.on_its_way_days is read from its first day: four less.
+// 13a and 15a joined, counted from the list: 146.
+const SETTINGS_NOT_READ_YET_MAX = 146;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -75,19 +82,18 @@ const SETTINGS_NOT_READ_YET = [
     'consult.types', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
     'doctor_chat.fee_taka',
-    'documents.invoice_purposes', 'documents.number_prefix', 'dues.allowed', 'dues.max_open_taka',
+    'dues.allowed', 'dues.max_open_taka',
     'followup.report_window_days', 'fraud.max_accounts_per_device',
     'fraud.rewards_per_device_days', 'helper.doctor_finder', 'helper.general_info', 'helper.medicine_explainer',
     'helper.own_condition_to_duty_doctor', 'helper.report_reader', 'helper.triage', 'hw.assist_session_hours',
     'invite.reward_tokens', 'invite.reward_tokens_new_user',
-    'lang.number_grouping',
     'low_data.video_off_by_default', 'loyalty.enabled',
-    'loyalty.stack_with_perk', 'loyalty.window_days', 'money.two_person_threshold_taka',
+    'loyalty.stack_with_perk', 'loyalty.window_days',
     'noshow.doctor_flag_after_count',
     'notifications.lock_screen_detail',
-    'pass.decision_minutes', 'payments.discount_borne_by',
-    'payments.gateway_fee_on_refund', 'payments.money_model',
-    'payments.sslcommerz_ipn_ips', 'payouts.bank_change_cooloff_hours', 'payouts.earnings_hold_days',
+    'pass.decision_minutes',
+    'payments.gateway_fee_on_refund',
+    'payouts.bank_change_cooloff_hours', 'payouts.earnings_hold_days',
     'payouts.min_withdrawal_taka', 'payouts.run_weekday', 'payouts.schedule', 'perks.enabled',
     'quality.review_criteria', 'quality.sample_bp', 'queue.instant.accept_seconds', 'queue.instant.max_wait_minutes',
     'rate_limits.ai_helper', 'rate_limits.api', 'rate_limits.booking_write', 'rate_limits.exports',
@@ -124,6 +130,8 @@ const SETTINGS_NOT_READ_YET = [
     // plan-WP-23 decision 25.
     'videos.source_keep_days', 'videos.unused_keep_days', 'retention.video_reports.years',
     'rate_limits.video_upload', 'rate_limits.video_play', 'rate_limits.video_reports',
+    // plan-WP-13 decision 47: read by the groups of 13a (A to E).
+    'payments.nightly_check_limit', 'reconciliation.red_after_days',
 ];
 
 /**

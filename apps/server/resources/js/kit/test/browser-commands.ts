@@ -248,4 +248,20 @@ const pageWeight: BrowserCommand<
     };
 };
 
-export const browserCommands = { writeEvidence, pageWeight };
+/** "Reduce motion" of the phone or the PC, for every page of this browser until it is taken back. */
+const reduceMotion: BrowserCommand<[isOn: boolean]> = async (context, isOn) => {
+    // Playwright's page. Its types sit in a module pnpm keeps out of reach (as in browser-setup.ts).
+    const { page } = context as unknown as {
+        page: {
+            emulateMedia: (media: {
+                reducedMotion: 'reduce' | 'no-preference';
+            }) => Promise<void>;
+        };
+    };
+
+    await page.emulateMedia({
+        reducedMotion: isOn ? 'reduce' : 'no-preference',
+    });
+};
+
+export const browserCommands = { writeEvidence, pageWeight, reduceMotion };

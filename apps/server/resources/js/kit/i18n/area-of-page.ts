@@ -16,6 +16,7 @@ const AREA_OF_PAGE: Record<string, WordSurface> = {
 };
 
 const AREA_OF_FOLDER: Record<string, WordSurface> = {
+    'patient/payments': 'patient_money',
     website: 'site',
     patient: 'patient',
     console: 'console',
@@ -24,5 +25,12 @@ const AREA_OF_FOLDER: Record<string, WordSurface> = {
 
 /** The area of a page component, by its Inertia name ("website/home"); any other page loads every file. */
 export function wordSurfaceOf(page: string): WordSurface {
-    return AREA_OF_PAGE[page] ?? AREA_OF_FOLDER[page.split('/')[0]!] ?? 'all';
+    const [area = '', part = ''] = page.split('/');
+
+    return (
+        AREA_OF_PAGE[page] ??
+        AREA_OF_FOLDER[`${area}/${part}`] ??
+        AREA_OF_FOLDER[area] ??
+        'all'
+    );
 }

@@ -30,28 +30,59 @@ const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 type How = 'mouse' | 'touch' | 'keyboard';
 
-/** What a browser makes of a press. A finger counts from one again each time, a key has no place. */
-function pressAt(how: How, x: number, y: number, count: number) {
+/** What a browser makes of a press, and what it fell on. A finger counts from one again each time, a key has no place. */
+function pressAt(
+    how: How,
+    x: number,
+    y: number,
+    count: number,
+): Element | null {
     const target =
         how === 'keyboard'
             ? document.activeElement
             : document.elementFromPoint(x, y);
 
     if (target === null || target.matches(':disabled')) {
-        return;
+        return null;
+    }
+
+    const all = {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        clientX: how === 'keyboard' ? 0 : x,
+        clientY: how === 'keyboard' ? 0 : y,
+        pointerType: how === 'keyboard' ? '' : how,
+    };
+
+    // The window that goes away knows a press by its beginning (kit/feedback/nothing-behind.ts).
+    if (how !== 'keyboard') {
+        for (const type of ['pointerdown', 'pointerup']) {
+            target.dispatchEvent(new PointerEvent(type, all));
+        }
     }
 
     target.dispatchEvent(
         new PointerEvent('click', {
-            bubbles: true,
-            cancelable: true,
-            composed: true,
-            clientX: how === 'keyboard' ? 0 : x,
-            clientY: how === 'keyboard' ? 0 : y,
+            ...all,
             detail: how === 'mouse' ? count : how === 'touch' ? 1 : 0,
-            pointerType: how === 'keyboard' ? '' : how,
         }),
     );
+
+    return target;
+}
+
+/**
+ * In the browser tests no animation takes time, so a window that closes is gone with the next picture. A person sees it fade away and
+ * can still press on it. With this it takes its time here too, and longer than in the app: a PC may be busy.
+ */
+function windowsTakeTime(): () => void {
+    const style = document.createElement('style');
+    style.textContent =
+        '[role="alertdialog"][data-state="closed"] { animation-duration: 400ms !important; }';
+    document.head.append(style);
+
+    return () => style.remove();
 }
 
 const placeOf = (key: string) => {
@@ -71,7 +102,7 @@ it('pays once after a double press, and never after another button', async () =>
     let letGo = () => {};
     let gate: Promise<void> | undefined;
     const asked = playServer(({ method, path }) => ({
-        after: method === 'GET' ? undefined : gate,
+        after: method === 'GET' && !path.endsWith('/pay') ? undefined : gate,
         page: path.endsWith('/pay')
             ? serverPage('patient/booking/show', STEPS, show)
             : path === HOME
@@ -106,7 +137,7 @@ it('pays once after a double press, and never after another button', async () =>
         if (asks) {
             await userEvent.click(button('voice.start'));
             await userEvent.click(button('voice.stop'));
-            await userEvent.click(button('pay.practice_paid'));
+            await userEvent.click(button('pay.go'));
             await expect.element(button('pay.unsent_send')).toBeVisible();
             // The window has come to its place.
             await wait(250);
@@ -129,15 +160,21 @@ it('pays once after a double press, and never after another button', async () =>
         const first = placeOf(key);
         const then = next();
         let count = 1;
+        let fellOn: Element | null = null;
 
-        await act(async () => {
+        // Each in an `act` of its own: React draws what a press has changed at the end of one, so the window goes before the next press.
+        act(() => {
             pressAt(how, ...first, count);
-            for (const gap of gaps) {
-                await wait(gap);
-                count++;
-                pressAt(how, ...then, count);
-            }
         });
+        for (const gap of gaps) {
+            await act(() => wait(gap));
+            count++;
+            act(() => {
+                fellOn = pressAt(how, ...then, count);
+            });
+        }
+
+        return fellOn as Element | null;
     };
 
     await startApp(
@@ -152,11 +189,7 @@ it('pays once after a double press, and never after another button', async () =>
     for (const width of [360, 1280]) {
         await browser.viewport(width, width === 360 ? 780 : 900);
 
-        for (const key of [
-            'pay.practice_paid',
-            'pay.unsent_send',
-            'pay.unsent_without',
-        ]) {
+        for (const key of ['pay.go', 'pay.unsent_send', 'pay.unsent_without']) {
             for (const how of ['mouse', 'touch', 'keyboard'] as const) {
                 for (const gaps of [
                     [40],
@@ -168,7 +201,7 @@ it('pays once after a double press, and never after another button', async () =>
                 ]) {
                     const tried = `${width} px, ${key}, ${how}, ${gaps.join(' and ')} ms`;
 
-                    await opened(key !== 'pay.practice_paid');
+                    await opened(key !== 'pay.go');
                     await pressed(key, how, gaps);
                     expect(text(), tried).toContain(word('pay.saving'));
                     expect(text(), tried).not.toContain(word('leave.title'));
@@ -180,16 +213,47 @@ it('pays once after a double press, and never after another button', async () =>
             }
         }
 
-        // Another button of the window that goes away: whoever changes their mind is not paid for.
-        for (const [key, other] of [
-            ['pay.unsent_send', 'pay.unsent_without'],
-            ['pay.unsent_send', 'pay.unsent_back'],
-            ['pay.unsent_without', 'pay.unsent_send'],
-        ]) {
-            const tried = `${width} px, ${key}, then ${other}`;
+        // Another button of the window. While it can still be seen nobody knows which one was meant, so nothing is paid. Once it is
+        // gone, the second press falls on nothing and does nothing: the first one stands.
+        for (const [key, other, isSeen] of [
+            ['pay.unsent_send', 'pay.unsent_without', true],
+            ['pay.unsent_send', 'pay.unsent_back', true],
+            ['pay.unsent_without', 'pay.unsent_send', true],
+            ['pay.unsent_send', 'pay.unsent_without', false],
+            ['pay.unsent_send', 'pay.unsent_back', false],
+            ['pay.unsent_without', 'pay.unsent_send', false],
+        ] as const) {
+            const tried = `${width} px, ${key}, then ${other}, window ${isSeen ? 'seen' : 'gone'}`;
 
             await opened(true);
-            await pressed(key, 'mouse', [40], () => placeOf(other));
+            const atOnceAgain = isSeen ? windowsTakeTime() : () => {};
+            const fellOn = await pressed(key, 'mouse', [isSeen ? 40 : 200], () =>
+                placeOf(other),
+            );
+            const theWindow = fellOn?.closest('[role="alertdialog"]') ?? null;
+            atOnceAgain();
+
+            // Else this case says nothing about what it is called.
+            if (isSeen) {
+                expect(theWindow, tried).not.toBeNull();
+                expect(fellOn?.closest('button')?.textContent, tried).toBe(
+                    word(other),
+                );
+            } else {
+                expect(theWindow, tried).toBeNull();
+            }
+
+            if (!isSeen) {
+                expect(text(), tried).toContain(word('pay.saving'));
+                expect(text(), tried).not.toContain(word('pay.stopped'));
+                await answers();
+                await expect.poll(paid, { message: tried }).toBe(1);
+                await answers();
+                expect(paid(), tried).toBe(1);
+
+                continue;
+            }
+
             await expect
                 .poll(text, { message: tried })
                 .toContain(word('pay.stopped'));
