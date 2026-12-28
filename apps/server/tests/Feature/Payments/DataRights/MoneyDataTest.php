@@ -15,6 +15,7 @@ use App\Modules\Payments\Models\MoneyDifference;
 use App\Modules\Payments\Models\PatientDue;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
+use App\Modules\Payments\Support\Postings;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
 use Tests\Support\BookingFixtures;
@@ -84,11 +85,12 @@ describe('in the copy of the data', function (): void {
         Pay::wallet($this->user->id, 250);
         Pay::wallet($this->user->id, 50);
         Pay::wallet($this->mother->id, 999);
+        app(Postings::class)->walletHeld((string) Str::uuid7(), $this->user->id, 120);
 
         expect(array_slice(($this->copy)($this->person), 1))->toBe([
             'money_refund: 2027-01-15 ৳200 [money_refund_to.original_method] [money_refund.initiated]', 'money_due: 2027-01-15 ৳300 [money_due.open]',
             'money_paper: [money_paper.receipt] RCT-2027-000001 2027-01-15 ৳500',
-            'money_wallet_move: 2027-01-15 +৳250', 'money_wallet_move: 2027-01-15 +৳50', 'money_wallet: ৳300',
+            'money_wallet_move: 2027-01-15 +৳250', 'money_wallet_move: 2027-01-15 +৳50', 'money_wallet_move: 2027-01-15 -৳120', 'money_wallet: ৳180', 'money_wallet_held: ৳120',
         ]);
     });
 
