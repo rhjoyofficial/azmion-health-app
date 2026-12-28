@@ -339,11 +339,11 @@ final class NotificationTemplateSeeder extends Seeder
      * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
      */
     public const array REMINDERS = [
-        'booking.reminder_day' => ['আগামীকাল আপনার কনসাল্ট', '{{doctor}}-এর সাথে {{date}} তারিখে {{time}}-এ। শুরুর আগের {{hours}} ঘণ্টার মধ্যে বাতিল করলে টাকা ফেরত নেই।', 'Your consult is tomorrow', 'With {{doctor}} on {{date}} at {{time}}. If you cancel in the last {{hours}} hours before it, no money comes back.'],
-        'booking.reminder_hour' => ['এক ঘণ্টা পর আপনার কনসাল্ট', '{{doctor}}-এর সাথে {{time}}-এ। একটু আগে অ্যাপ খুলে রাখুন।', 'Your consult is in an hour', 'With {{doctor}} at {{time}}. Open the app a little earlier.'],
+        'booking.reminder_day' => ['আগামীকাল আপনার পরামর্শ', '{{doctor}}-এর সাথে {{date}} তারিখে {{time}}-এ। শুরুর আগের {{hours}} ঘণ্টার মধ্যে বাতিল করলে টাকা ফেরত নেই।', 'Your consult is tomorrow', 'With {{doctor}} on {{date}} at {{time}}. If you cancel in the last {{hours}} hours before it, no money comes back.'],
+        'booking.reminder_hour' => ['এক ঘণ্টা পর আপনার পরামর্শ', '{{doctor}}-এর সাথে {{time}}-এ। একটু আগে অ্যাপ খুলে রাখুন।', 'Your consult is in an hour', 'With {{doctor}} at {{time}}. Open the app a little earlier.'],
+        'booking.reminder_soon' => ['একটু পর আপনার পরামর্শ', '{{minutes}} মিনিট পর শুরু। এখনই অপেক্ষার ঘরে আসতে পারেন।', 'Your consult begins soon', 'It begins in {{minutes}} minutes. You can come to the waiting room now.'],
         // A mark of the setting that is none of the three: no word about how long it still takes.
         'booking.reminder' => ['আপনার পরামর্শ আছে', '{{doctor}}-এর সাথে {{date}} তারিখে {{time}}-এ।', 'You have a consult', 'With {{doctor}} on {{date}} at {{time}}.'],
-        'booking.reminder_soon' => ['একটু পর আপনার কনসাল্ট', '{{minutes}} মিনিট পর শুরু। এখনই অপেক্ষার ঘরে আসতে পারেন।', 'Your consult begins soon', 'It begins in {{minutes}} minutes. You can come to the waiting room now.'],
     ];
 
     /** The mail to the doctor (plan-WP-15 decision 10): a date and a time, never a patient. key => as SECURITY. */
@@ -361,13 +361,13 @@ final class NotificationTemplateSeeder extends Seeder
      * @var array<string, array{0: string, 1: string}>
      */
     public const array NOTICE_SMS = [
-        'booking.confirmed' => ['{{brand}}: কনসাল্ট ঠিক হয়েছে: {{date}}, {{time}}। অ্যাপে দেখুন।', '{{brand}}: your consult is booked for {{date}} at {{time}}. Open the app to see it.'],
-        'booking.moved' => ['{{brand}}: কনসাল্টের নতুন সময় {{date}}, {{time}}। অ্যাপে দেখুন।', '{{brand}}: your consult has a new time: {{date}} at {{time}}. Open the app to see it.'],
-        'booking.cancelled' => ['{{brand}}: {{date}}, {{time}}-এর কনসাল্ট বাতিল। অ্যাপে দেখুন।', '{{brand}}: your consult on {{date}} at {{time}} is cancelled. Open the app to see more.'],
+        'booking.confirmed' => ['{{brand}}: পরামর্শ ঠিক হয়েছে: {{date}}, {{time}}। অ্যাপে দেখুন।', '{{brand}}: your consult is booked for {{date}} at {{time}}. Open the app to see it.'],
+        'booking.moved' => ['{{brand}}: পরামর্শের নতুন সময় {{date}}, {{time}}। অ্যাপে দেখুন।', '{{brand}}: your consult has a new time: {{date}} at {{time}}. Open the app to see it.'],
+        'booking.cancelled' => ['{{brand}}: {{date}}, {{time}}-এর পরামর্শ বাতিল। অ্যাপে দেখুন।', '{{brand}}: your consult on {{date}} at {{time}} is cancelled. Open the app to see more.'],
         'booking.doctor_cannot_come' => ['{{brand}}: {{date}}, {{time}}-এ ডাক্তার নেই। অন্য সময় নিন।', '{{brand}}: the doctor cannot come on {{date}} at {{time}}. Choose another time in the app.'],
-        'booking.reminder_day' => ['{{brand}}: আপনার কনসাল্ট {{date}}, {{time}}। অ্যাপ খুলুন।', '{{brand}}: your consult is on {{date}} at {{time}}. Open the app.'],
-        'booking.reminder_hour' => ['{{brand}}: আপনার কনসাল্ট {{time}}-এ শুরু। অ্যাপ খুলুন।', '{{brand}}: your consult begins at {{time}}. Open the app.'],
-        'booking.reminder_soon' => ['{{brand}}: {{minutes}} মিনিট পর আপনার কনসাল্ট। অ্যাপ খুলুন।', '{{brand}}: your consult begins in {{minutes}} minutes. Open the app.'],
+        'booking.reminder_day' => ['{{brand}}: আপনার পরামর্শ {{date}}, {{time}}। অ্যাপ খুলুন।', '{{brand}}: your consult is on {{date}} at {{time}}. Open the app.'],
+        'booking.reminder_hour' => ['{{brand}}: আপনার পরামর্শ {{time}}-এ শুরু। অ্যাপ খুলুন।', '{{brand}}: your consult begins at {{time}}. Open the app.'],
+        'booking.reminder_soon' => ['{{brand}}: {{minutes}} মিনিট পর আপনার পরামর্শ। অ্যাপ খুলুন।', '{{brand}}: your consult begins in {{minutes}} minutes. Open the app.'],
         'booking.doctor_new' => ['{{brand}}: নতুন বুকিং {{date}}, {{time}}। অ্যাপে দেখুন।', '{{brand}}: a new booking on {{date}} at {{time}}. Open the app to see it.'],
         'booking.doctor_moved' => ['{{brand}}: একটি বুকিং সরে এখন {{date}}, {{time}}। অ্যাপে দেখুন।', '{{brand}}: a booking was moved to {{date}} at {{time}}. Open the app to see it.'],
         'booking.doctor_cancelled' => ['{{brand}}: {{date}}, {{time}}-এর বুকিং বাতিল। অ্যাপে দেখুন।', '{{brand}}: the booking on {{date}} at {{time}} is cancelled. Open the app to see more.'],

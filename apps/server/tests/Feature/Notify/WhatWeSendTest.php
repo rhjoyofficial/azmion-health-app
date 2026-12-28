@@ -46,6 +46,23 @@ it('keeps names, sums and counts out of the way where they do not belong', funct
     [NotifyChannel::Email, 'staff.late', 'count', true], [NotifyChannel::Email, 'support.news', 'count', false], [NotifyChannel::Sms, 'staff.late', 'count', false],
 ]);
 
+// The notice centre shows the title alone when the reader may no longer see the person or the consult (decision 16).
+it('names no doctor in a title inside the app', function (): void {
+    $titles = DB::table('notification_templates')->where('status', 'published')->where('channel', 'in_app')->orderBy('key')->get();
+    $wrong = $titles->filter(fn (object $text): bool => array_intersect(app(TemplateRenderer::class)->placeholders((string) $text->title), NoticeRules::neverInTitle()) !== [])
+        ->map(fn (object $text): string => "{$text->key} {$text->locale}: {$text->title}")->values()->all();
+
+    expect(NoticeRules::neverInTitle())->toContain('doctor')->and($titles->count())->toBeGreaterThan(100)->and($wrong)->toBe([]);
+});
+
+// kit/i18n/one-word.test.ts holds the pages to it (decided 25 Dec 2026); a notice and an SMS speak the same way.
+it('calls a consult by the one word of the pages in Bangla', function (): void {
+    $other = DB::table('notification_templates')->where('status', 'published')->where('locale', 'bn')->orderBy('key')->get()
+        ->filter(fn (object $text): bool => str_contains($text->title.' '.$text->body, 'কনসাল'))->map(fn (object $text): string => "{$text->key} {$text->channel}")->values()->all();
+
+    expect($other)->toBe([]);
+});
+
 it('says nothing about health, a complaint or a paper', function (): void {
     $words = '/test|result|pregnan|medicine|prescription|report|disease|doctor\b(?! cannot come)|speciali|complain|'
         .'পরীক্ষা|রিপোর্ট|গর্ভ|ওষুধ|প্রেসক্রিপশন|রোগ(?!ী)|বিশেষজ্ঞ|অভিযোগ/iu';

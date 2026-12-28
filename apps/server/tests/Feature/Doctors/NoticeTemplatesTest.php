@@ -21,11 +21,11 @@ const WP11W12_NUMBER = 'SAMPLE-MARKER-70707';
 
 const WP11W12_PHONE = '+8801700707070';
 
-/** key => the only values its words may hold. None is a name, a number of a person, a reason or an address. */
+/** key => the only values its words may hold. None is a name of somebody, a number of a person, a reason or an address; `brand` is our own name. */
 const WP11W12_NOTICES = [
-    'doctor.application_received' => [], 'doctor.application_changes_requested' => [], 'doctor.application_approved' => [], 'doctor.application_rejected' => [],
+    'doctor.application_received' => [], 'doctor.application_changes_requested' => [], 'doctor.application_approved' => ['brand'], 'doctor.application_rejected' => [],
     'doctor.credential_due' => ['date'], 'doctor.credential_expired' => ['date'], 'doctor.credential_renewal_verified' => [], 'doctor.credential_renewal_rejected' => [],
-    'doctor.status_suspended' => [], 'doctor.status_reinstated' => [], 'doctor.schedule_changed_by_staff' => [],
+    'doctor.status_suspended' => ['brand'], 'doctor.status_reinstated' => ['brand'], 'doctor.schedule_changed_by_staff' => ['brand'],
     'doctor.shift_published' => ['date', 'from', 'to'], 'doctor.shift_changed' => ['date', 'from', 'to'], 'doctor.shift_cancelled' => ['date', 'from', 'to'],
     'doctor.fee_offer_made' => ['day', 'fee'], 'doctor.fee_offer_countered' => ['day', 'fee'], 'doctor.fee_offer_accepted' => ['day', 'fee'],
     'doctor.fee_offer_declined' => ['fee'], 'doctor.fee_offer_withdrawn' => ['fee'], 'doctor.fee_future_withdrawn' => ['day', 'fee'],
@@ -36,7 +36,7 @@ const WP11W12_NOTICES = [
     'staff.doctor_application_not_erased' => [], 'staff.doctor_expiry_failed' => [],
     'security.doctor_approved' => [], 'security.doctor_recovery_paired' => [], 'security.own_second_step_reset' => [],
     // Of WP-07, sent by the change of a number and the reset of a PIN too. The link is the one that locks the account.
-    'security.phone_changed' => [], 'security.second_step_reset' => [], 'security.phone_change_not_me' => ['link'],
+    'security.phone_changed' => [], 'security.second_step_reset' => [], 'security.phone_change_not_me' => ['brand', 'link'],
 ];
 
 const WP11W12_VALUES = ['date' => '17 Jan 2027', 'day' => '1 Feb 2027', 'from' => '8:00 am', 'to' => '12:00 pm', 'time' => '8:00 am', 'fee' => '৳800', 'hours' => 24,
@@ -92,6 +92,8 @@ it('has words in Bangla and in English, with the same values and no other', func
             ->and(trim((string) $row->body))->not->toBe('')
             ->and(preg_match('/\p{Bengali}/u', (string) $row->title) === 1)->toBe($locale === 'bn')
             ->and(preg_match('/\p{Bengali}/u', (string) $row->body) === 1)->toBe($locale === 'bn')
+            // Our name only as {{brand}}, never as letters: a new name must be in every text at once.
+            ->and($words)->not->toMatch('/দরদী|Dorodi/iu')
             // No address stands in the words themselves, and no long dash.
             ->and($words)->not->toMatch('~https?:|/files/|/console/|/admin/|signature=|[\x{2013}\x{2014}]~u');
     }
@@ -102,11 +104,11 @@ it('has the two notices that also go by SMS in both languages, with the hours to
 
     expect($rows->keys()->sort()->values()->all())->toBe(['bn', 'en']);
     foreach ($rows as $body) {
-        expect(app(TemplateRenderer::class)->placeholders((string) $body))->toBe($values)->and($body)->not->toContain('http');
+        expect(app(TemplateRenderer::class)->placeholders((string) $body))->toBe($values)->and($body)->not->toContain('http')->not->toMatch('/দরদী|Dorodi/iu');
     }
 })->with([
-    'the new number' => ['security.phone_changed', []],
-    'the reset by an admin' => ['security.own_second_step_reset', ['hours']],
+    'the new number' => ['security.phone_changed', ['brand']],
+    'the reset by an admin' => ['security.own_second_step_reset', ['brand', 'hours']],
 ]);
 
 it('sends nothing that holds the registration number, a phone number or a link to a file', function (string $locale): void {

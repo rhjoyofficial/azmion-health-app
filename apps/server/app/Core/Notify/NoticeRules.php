@@ -113,6 +113,17 @@ final class NoticeRules
         };
     }
 
+    /**
+     * The values that no title may name, whatever valuesFor() allows for the text: the notice centre shows the title alone to
+     * somebody who may no longer see the person or the consult (plan-WP-15 decision 16).
+     *
+     * @return list<string>
+     */
+    public static function neverInTitle(): array
+    {
+        return ['doctor'];
+    }
+
     public static function goesInAnyCase(string $templateKey): bool
     {
         return str_starts_with($templateKey, 'security.') || in_array($templateKey, self::IN_ANY_CASE, true);
