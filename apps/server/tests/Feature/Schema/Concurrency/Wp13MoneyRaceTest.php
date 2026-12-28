@@ -15,6 +15,9 @@ use App\Modules\Payments\Actions\Checkout\LetGoOfBasket;
 use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
 use App\Modules\Payments\Gateway\PracticeButton;
 use App\Modules\Payments\Models\Payment;
+use App\Modules\Payments\Models\Refund;
+use App\Modules\Payments\Support\MoneyRights;
+use App\Modules\Payments\Support\PaymentProblem;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\BookingFixtures;
@@ -200,6 +203,53 @@ it('N13: two logins of one family tap at one moment: one attempt starts', functi
 
     expect($answer)->toBe(['waited' => true, 'value' => null, 'error' => 'being_paid_by_another'])->and(($this->end)()[0])->toBe(['pending']);
 })->with(RacePair::LEVELS);
+
+it('two second persons answer at one moment about a sum that has changed: it is asked again once, and nothing is paid or ended', function (string $level, bool $secondAgrees): void {
+    app()->bind(PermissionLookup::class, fn (): PermissionLookup => new class implements PermissionLookup
+    {
+        public function permissionsFor(User $user): array
+        {
+            return [AccountPermissions::ACTING_FOR, ...MoneyRights::OFFICE_CANCEL];
+        }
+    });
+    [$ann, $ben, $cem] = $this->pair->committed(fn (): array => [OfficeFixtures::office(), OfficeFixtures::office(), OfficeFixtures::office()]);
+    $this->pair->on(fn () => DB::table('bookings')->where('id', $this->booking->id)->update(['fee_taka' => 2500]));
+    $pay = function (Booking $booking, int $shown): void {
+        $id = ($this->start)($booking, false, $shown);
+        ($this->press)($id);
+        $this->pair->on(($this->settle)($id));
+    };
+    $pay($this->booking, 2500);
+    $this->pair->committed(fn () => Pay::pass($this->booking->refresh(), feeTaka: 3500));
+    $this->clock->set('2027-01-16 17:00:00');
+    $asked = $this->pair->on(function () use ($ann): string {
+        app()->forgetScopedInstances();
+        app(CancelBooking::class)->handle($this->booking->id, CancelBy::office($ann, true, null, 'The patient called.', MyBookingFixtures::version($this->booking->id)));
+        app()->forgetScopedInstances();
+        app(SettleBookingDebts::class)->handle($this->booking->id);
+
+        return Refund::query()->sole()->id;
+    });
+    // The due goes along with the other booking, so 3,500 would leave on a yes to 2,500.
+    $pay($this->pair->committed(fn (): Booking => Pay::booked($this->user, $this->personId, BookingFixtures::slot($this->doctor, '2027-01-18 09:00'))), 1500);
+    $books = ($this->end)()[2];
+    // The refusal is caught here: it must not take back what the transaction around it wrote.
+    $answers = fn (User $by, bool $agrees): Closure => function () use ($by, $agrees, $asked): string {
+        app()->forgetScopedInstances();
+        try {
+            app(SettleBookingDebts::class)->decide($this->booking->id, $by, $agrees, $asked);
+        } catch (PaymentProblem $e) {
+            return $e->problem.' '.$e->facts['taka'];
+        }
+
+        return 'taken';
+    };
+
+    $answer = $this->pair->raceThenAgain($level, $answers($ben, true), $answers($cem, $secondAgrees));
+
+    expect($answer)->toBe(['waited' => true, 'value' => 'refund_changed 3500', 'error' => null])
+        ->and(array_count_values(array_column($this->pair->on(fn (): array => Pay::refunds()), 1)))->toBe(['rejected' => 1, 'requested' => 2])->and(($this->end)()[2])->toBe($books);
+})->with(RacePair::LEVELS)->with(['the second says yes' => true, 'the second says no' => false]);
 
 it('M20: the office gives above the rule for two bookings of one payer at one moment: the second one waits for a second person', function (string $level): void {
     [$ann, $other] = $this->pair->committed(fn (): array => [OfficeFixtures::office(), Pay::booked($this->user, $this->personId, BookingFixtures::slot($this->doctor, '2027-01-17 09:30'))]);

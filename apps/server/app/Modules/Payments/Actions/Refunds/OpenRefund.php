@@ -62,17 +62,22 @@ final class OpenRefund
      * @param  ConsultMoney  $money  read under the locks of this transaction, without $asked
      * @param  Collection<int, Refund>|null  $asked  the rows of ask() that a second person agrees to now
      * @return list<Refund> empty: nothing but a due was closed, or only the doctor's part moved
+     *
+     * @throws LogicException more would leave than the rows of $asked say. The caller asks again; a yes never counts for more than was shown
      */
     public function forConsult(ConsultRefund $order, ConsultMoney $money, ?Collection $asked = null): array
     {
-        $netted = min($order->backTaka, $money->owedTaka());
-        $parts = RefundParts::overBaskets($order->backTaka - $netted, $order->toCard, $money->baskets);
+        $leaving = $money->leavingTaka($order->backTaka);
+        if ($asked !== null && $leaving > (int) $asked->sum('amount_taka')) {
+            throw new LogicException("{$leaving} taka would leave for {$order->bookingId}, a second person agreed to {$asked->sum('amount_taka')}");
+        }
+        $parts = RefundParts::overBaskets($leaving, $order->toCard, $money->baskets);
         $earning = $money->earning;
         $fromDoctor = $order->weAlone || $earning === null ? 0
             : RefundParts::doctorPart($earning->share_taka, $order->baseTaka, $money->priceTaka, $earning->clawed_back_taka);
 
         $leftToUs = $money->leftToUsTaka();
-        $dues = $this->net($money->dues, $netted);
+        $dues = $this->net($money->dues, $order->backTaka - $leaving);
         $wallets = [];
         foreach ($parts as $part) {
             $wallets[$part->payerId] = ($wallets[$part->payerId] ?? 0) + $part->walletTaka();
@@ -106,7 +111,7 @@ final class OpenRefund
      */
     public function ask(ConsultRefund $order, ConsultMoney $money): array
     {
-        $parts = RefundParts::overBaskets($order->backTaka - min($order->backTaka, $money->owedTaka()), $order->toCard, $money->baskets);
+        $parts = RefundParts::overBaskets($money->leavingTaka($order->backTaka), $order->toCard, $money->baskets);
 
         return array_map(function (RefundPart $part) use ($order): Refund {
             $row = $this->row([...$this->values($order, $part), 'doctor_clawback_taka' => 0, 'platform_part_taka' => $part->amountTaka, 'to_send_taka' => 0]);
