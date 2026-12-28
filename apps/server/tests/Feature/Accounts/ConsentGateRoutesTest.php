@@ -6,8 +6,11 @@ use App\Models\User;
 use App\Modules\Accounts\Actions\ConsentStatus;
 use App\Modules\Foundation\SignIn\Surface;
 use Illuminate\Routing\Route as RoutingRoute;
+use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Testing\TestResponse;
+use Tests\Support\AccessFixtures;
 use Tests\Support\AccountsFlowsFixtures;
 use Tests\Support\FlowsFixtures;
 
@@ -121,6 +124,16 @@ function consentGateDuePatient(string $side): array
     expect(app(ConsentStatus::class)->isCurrent($user->refresh()))->toBeFalse();
 
     return [$user, $token === null ? [] : ['Authorization' => "Bearer {$token}"], $version, $deviceId];
+}
+
+/** A page of $user asks for its live line, at the real driver: it signs the answer here and calls nobody. */
+function consentGateLiveLine(User $user): TestResponse
+{
+    config(['broadcasting.default' => 'reverb', 'broadcasting.connections.reverb.key' => 'test-key', 'broadcasting.connections.reverb.secret' => 'test-secret', 'broadcasting.connections.reverb.app_id' => 'test']);
+    Broadcast::purge('reverb');
+    require base_path('routes/channels.php');
+
+    return test()->post('/broadcasting/auth', ['channel_name' => 'private-users.'.$user->id, 'socket_id' => '1234.5678'], ['Accept' => 'application/json']);
 }
 
 beforeEach(function (): void {
@@ -239,6 +252,26 @@ it('accepting the new text opens the gated routes again', function (): void {
     $this->get('/app/settings/security')->assertOk();
     $this->get('/app')->assertOk();
 });
+
+it('refuses the live line in plain words, not with a page, until the new text is accepted; then the same login gets it', function (): void {
+    [$user, , $version] = consentGateDuePatient('web');
+
+    consentGateLiveLine($user)->assertStatus(403)->assertJsonPath('code', 'consent_required')->assertHeader('Content-Type', 'application/problem+json')->assertHeaderMissing('Location');
+
+    $this->post('/app/consent/renew', ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => $version], 'shownLocale' => 'bn'])->assertRedirect();
+    expect((string) consentGateLiveLine($user->refresh())->assertOk()->json('auth'))->toStartWith('test-key:');
+});
+
+it('gives staff and doctors their live line, whatever text waits for the patients', function (string $role, string $kind): void {
+    $user = AccessFixtures::staff([$role], null, $kind);
+    AccountsFlowsFixtures::publishNewVersion();
+    $user->forceFill(['consent_check_due' => true])->save();
+    AccessFixtures::signIn($user);
+
+    expect((string) consentGateLiveLine($user)->assertOk()->json('auth'))->toStartWith('test-key:');
+    // The line of somebody else stays shut.
+    $this->post('/broadcasting/auth', ['channel_name' => 'private-users.'.FlowsFixtures::patient()->id, 'socket_id' => '1234.5678'], ['Accept' => 'application/json'])->assertForbidden();
+})->with(['operations' => ['OPS', 'staff'], 'a doctor' => ['DOC', 'doctor']]);
 
 it('holds nobody else: a patient whose consent is current and a staff account pass', function (): void {
     $patient = FlowsFixtures::patient();

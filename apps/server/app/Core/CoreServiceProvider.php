@@ -52,6 +52,7 @@ use App\Core\Notify\Contracts\StillTrue;
 use App\Core\Notify\FollowUps;
 use App\Core\Notify\NoPush;
 use App\Core\Notify\NothingToAsk;
+use App\Core\Notify\NoticeWords;
 use App\Core\Notify\Notifier;
 use App\Core\Notify\ReminderSources;
 use App\Core\Notify\Sms\NoSmsGateway;
@@ -99,8 +100,11 @@ use App\Core\Time\Clock;
 use App\Core\Time\SystemClock;
 use App\Core\Ui\Contracts\AuditActorLabels;
 use Illuminate\Contracts\Database\ConcurrencyErrorDetector;
+use Illuminate\Queue\Events\JobAttempted;
+use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Queue\Failed\DatabaseUuidFailedJobProvider;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Horizon\Contracts\JobRepository;
 
@@ -228,6 +232,7 @@ final class CoreServiceProvider extends ServiceProvider
 
         // Scoped, because it reads settings through the scoped SettingsService. Push waits for the phone app (WP-30).
         $this->app->bindIf(PushSender::class, NoPush::class);
+        $this->app->scoped(NoticeWords::class);
         $this->app->scoped(Notifier::class);
 
         // FileStore: scoped like the SettingsService it reads; keeps one S3 client per bucket for the request or job.
@@ -240,6 +245,10 @@ final class CoreServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // The words of the notices are kept while a job runs, also when it breaks: JobAttempted comes in every case.
+        Event::listen(JobProcessing::class, fn () => $this->app->make(NoticeWords::class)->jobBegins());
+        Event::listen(JobAttempted::class, fn () => $this->app->make(NoticeWords::class)->jobEnds());
+
         // Route middleware of the kit (plan-WP-09 decision 46): `can_any:<k1>,<k2>` opens for any one of the keys.
         $this->app->make(Router::class)->aliasMiddleware('can_any', CanAny::class);
 
