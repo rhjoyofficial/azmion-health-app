@@ -110,6 +110,13 @@ return [
         'invoices.person_id' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => false],
         'patient_dues.person_id' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => false],
         'patient_dues.payer_user_id' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => false],
+        // Who gets the money that a second person agrees to. Whoever asked and whoever decided are actor references: the proof of the money.
+        'money_approvals.beneficiary_user_id' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => false],
+        // Free words of the payer, and of the office to the payer: a name may stand in them.
+        'refund_requests.asked_by' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => true],
+        'refund_requests.for_user_id' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => true],
+        'refund_requests.reason' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'anonymise:reason', 'owner_wp' => 'WP-13', 'implemented' => true],
+        'refund_requests.answer' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'anonymise:answer', 'owner_wp' => 'WP-13', 'implemented' => true],
         'coupon_redemptions.user_id' => ['subject' => 'person', 'export' => 'perks.perks', 'erase' => 'keep_until_retention:retention.perks.years', 'owner_wp' => 'WP-14', 'implemented' => false],
         'invite_codes.user_id' => ['subject' => 'person', 'export' => 'perks.perks', 'erase' => 'delete', 'owner_wp' => 'WP-14', 'implemented' => false],
         'invite_redemptions.invitee_user_id' => ['subject' => 'person', 'export' => 'perks.perks', 'erase' => 'keep_until_retention:retention.perks.years', 'owner_wp' => 'WP-14', 'implemented' => false],
@@ -177,7 +184,8 @@ return [
         'health_video_statements.user_id', 'health_video_uploads.user_id', 'health_videos.reviewed_by', 'health_videos.unpublished_by',
         'health_videos.uploaded_by', 'incident_events.by_user_id', 'incidents.investigator_id', 'incidents.reported_by',
         'intake_forms.submitted_by', 'journal_entries.created_by', 'legal_holds.placed_by', 'legal_holds.released_by',
-        'medication_reminders.paused_by', 'medicine_import_batches.imported_by', 'notification_templates.edited_by',
+        'medication_reminders.paused_by', 'medicine_import_batches.imported_by', 'money_approvals.decided_by',
+        'money_approvals.requested_by', 'money_differences.solved_by', 'notification_templates.edited_by',
         'observations.entered_by', 'patient_dues.waived_by', 'payout_runs.approved_by', 'payout_runs.created_by',
         'person_allergies.recorded_by', 'person_conditions.recorded_by', 'person_identities.verified_by',
         'persons.created_by', 'phone_change_requests.approved_by', 'phone_change_requests.checked_by',
@@ -199,5 +207,6 @@ return [
         'data_rights_requests.details_enc', 'data_rights_requests.outcome_enc', 'sessions.payload',
         'staff_approvals.new_phone_enc', 'message_logs.to_hash', 'message_logs.to_masked',
         'duty_shift_swap_requests.note', 'duty_shift_swap_requests.decided_reason', 'bookings.cancel_reason',
+        'refund_requests.reason', 'refund_requests.answer',
     ],
 ];
