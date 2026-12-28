@@ -55,6 +55,14 @@ it('names no doctor in a title inside the app', function (): void {
     expect(NoticeRules::neverInTitle())->toContain('doctor')->and($titles->count())->toBeGreaterThan(100)->and($wrong)->toBe([]);
 });
 
+// kit/i18n/one-word.test.ts holds the pages to it (decided 25 Dec 2026); a notice and an SMS speak the same way.
+it('calls a consult by the one word of the pages in Bangla', function (): void {
+    $other = DB::table('notification_templates')->where('status', 'published')->where('locale', 'bn')->orderBy('key')->get()
+        ->filter(fn (object $text): bool => str_contains($text->title.' '.$text->body, 'কনসাল'))->map(fn (object $text): string => "{$text->key} {$text->channel}")->values()->all();
+
+    expect($other)->toBe([]);
+});
+
 it('says nothing about health, a complaint or a paper', function (): void {
     $words = '/test|result|pregnan|medicine|prescription|report|disease|doctor\b(?! cannot come)|speciali|complain|'
         .'পরীক্ষা|রিপোর্ট|গর্ভ|ওষুধ|প্রেসক্রিপশন|রোগ(?!ী)|বিশেষজ্ঞ|অভিযোগ/iu';

@@ -150,6 +150,7 @@ it('texts the doctor only when it begins within a day, and mails always', functi
 });
 
 it('tells the same change once, and the same time again when they moved away and back', function (): void {
+    MessageFixtures::setting('booking.max_reschedules', 3);
     $booking = MyBookingFixtures::paid($this->user, $this->person->id, $this->slot);
     $notices = app(BookingNotices::class);
     $notices->patient($booking, BookingNotices::CONFIRMED);

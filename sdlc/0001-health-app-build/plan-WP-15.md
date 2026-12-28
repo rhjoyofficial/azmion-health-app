@@ -909,6 +909,8 @@ Numbers are decisions unless they say more.
 - **Known and accepted:** `message_logs` has no index on `person_id`; an erasure reads the 30 days.
 - **OPEN, WP-15 is not complete without it: the call list for a consult that changed and whose people were not reached.** Such a booking comes onto the list of the office only where a call is of use: the consult is still to come or was cancelled before its start, it was changed by somebody who is not of the patient's side (office, system, doctor), and nobody of that side was reached by SMS (switch off, failed, unknown, skipped). A patient who cancels for themself is not called. It is the same mechanism as "a message that could not be delivered puts the booking on that list" (7): both are built once, together, by the group that has decision 7. Until then the dialog of the switch says that the person sees it only in the app, and the row of `SmsByNoticeTest` about the call list stays open.
 - **No silent circle (addition to 8 and 9):** news about a person whose key has no rule, news of the side without a person, and news of a payment without the payment stay in the app; the fault is reported, no SMS and no mail leaves.
+- **The Bangla word for a consult** in the notices and the SMS is পরামর্শ, as on every page since 25 December, not the word in the table of decision 10 above. Same number of letters, so no SMS got longer.
+- **No title names a doctor** (addition to 16): the notice centre shows the title alone when the consult is hidden from the reader. `NoticeRules::neverInTitle()`; the editor refuses it too.
 
 ## When we grow
 

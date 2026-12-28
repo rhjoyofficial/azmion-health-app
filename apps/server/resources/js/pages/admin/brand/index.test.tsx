@@ -142,14 +142,16 @@ describe('brand page', () => {
         const user = userEvent.setup();
         renderKit(<BrandIndex {...props} />);
 
-        await user.type(screen.getByLabelText('Bangla name'), ' বাংলাদেশ');
+        await user.type(screen.getByLabelText(/^Bangla name/), ' বাংলাদেশ');
         expect(await screen.findByText(warning)).toBeInTheDocument();
         await user.click(screen.getByRole('button', { name: 'Save' }));
 
         const dialog = await screen.findByRole('alertdialog');
         expect(within(dialog).getByText(warning)).toBeInTheDocument();
         await user.type(within(dialog).getByRole('textbox'), 'New name');
-        await user.click(within(dialog).getByRole('button', { name: 'Save brand' }));
+        await user.click(
+            within(dialog).getByRole('button', { name: 'Save brand' }),
+        );
         expect(visit).toHaveBeenCalledTimes(1);
     });
 
