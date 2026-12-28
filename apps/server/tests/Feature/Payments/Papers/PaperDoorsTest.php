@@ -132,7 +132,7 @@ describe('finance', function (): void {
         $url = ($this->address)($this->basket, 'forFinance');
 
         ($this->isThePaper)(($this->visit)($this->finance, $url));
-        ($this->visit)(OfficeFixtures::office(['CNT'], 'Ben Office'), $url)->assertForbidden();
+        ($this->visit)(OfficeFixtures::office(['OPS'], 'Ben Office'), $url)->assertForbidden();
         ($this->visit)($this->finance, (string) strtok($url, '?'))->assertForbidden();
         // The address of the patient's side opens nothing here, and the other way round.
         PeopleFixtures::web($this->user);
@@ -180,7 +180,7 @@ describe('finance', function (): void {
         expect(IndexPlan::of('SELECT * FROM invoices ORDER BY id DESC LIMIT 21'))->toContain('invoices_pkey');
     });
 
-    it('is not a list for somebody without the right', fn () => ($this->visit)(OfficeFixtures::office(['CNT'], 'Ben Office'), '/admin/money/papers')->assertForbidden());
+    it('is not a list for somebody without the right', fn () => ($this->visit)(OfficeFixtures::office(['OPS'], 'Ben Office'), '/admin/money/papers')->assertForbidden());
 });
 
 it('writes neither a number nor a word about it into the log', function (): void {

@@ -56,7 +56,7 @@ it('says with one line in the audit log which paper was made', function (): void
     $paper = $this->issue->ofBasket(Pay::paid($user, $booking->id)->checkout_id)[0];
 
     $row = DB::table('audit_logs')->where('action', 'paper.issued')->sole();
-    expect($row->subject_id)->toBe($paper->id)->and(json_decode((string) $row->after, true))->toBe(['kind' => 'receipt', 'number' => 'RCT-2027-000001', 'total_taka' => 500]);
+    expect($row->subject_id)->toBe($paper->id)->and(json_decode((string) $row->after, true))->toBe(['kind' => 'receipt', 'total_taka' => 500]);
 });
 
 it('makes nothing new when it is asked again', function (): void {
@@ -110,7 +110,7 @@ it('makes no paper when the lines do not add up, and the number is not lost', fu
     'too little' => [[['doctor_service', 450, 'exempt']], 'add up to 450 taka, not to 500'],
     'too much' => [[['doctor_service', 500, 'exempt'], ['platform_fee', 1, 'taxable']], 'add up to 501 taka, not to 500'],
     'no lines' => [[], 'add up to 0 taka, not to 500'],
-    'a line without words' => [[['doctor_service', 600, 'exempt'], ['coupon', -100, 'none']], 'no words for a line of the kind coupon'],
+    'a line without words' => [[['doctor_service', 600, 'exempt'], ['coupon_discount', -100, 'none']], 'no words for a line of the kind coupon_discount'],
 ]);
 
 it('makes no paper about a basket that nobody paid', function (): void {
@@ -190,12 +190,12 @@ it('makes no credit note about money that a second person has not agreed to, or 
 
 it('counts by the year of Dhaka', function (): void {
     [$old, $new] = [Papers::bought(), Papers::bought()];
-    $this->clock->set('2027-12-31 17:59:59');
+    $this->clock->set('2026-12-31 17:59:59');
     $this->issue->ofBasket($old->id);
-    $this->clock->set('2027-12-31 18:00:00');
+    $this->clock->set('2026-12-31 18:00:00');
     $this->issue->ofBasket($new->id);
 
-    expect(array_column(Papers::papers(), 0))->toBe(['RCT-2027-000001', 'RCT-2028-000001'])->and(Papers::counters())->toBe(['receipt 2027' => 1, 'receipt 2028' => 1]);
+    expect(array_column(Papers::papers(), 0))->toBe(['RCT-2026-000001', 'RCT-2027-000001'])->and(Papers::counters())->toBe(['receipt 2026' => 1, 'receipt 2027' => 1]);
 });
 
 it('goes on after 999,999 with a longer number', function (): void {

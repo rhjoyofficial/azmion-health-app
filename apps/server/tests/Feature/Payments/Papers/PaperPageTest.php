@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Models\User;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Support\BookingPurpose;
 use App\Modules\Payments\Actions\Papers\IssuePaper;
@@ -9,7 +10,6 @@ use App\Modules\Payments\Contracts\CheckoutPurpose;
 use App\Modules\Payments\Contracts\PurposeAnswer;
 use App\Modules\Payments\Contracts\PurposeFacts;
 use App\Modules\Payments\Support\PaperPage;
-use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
