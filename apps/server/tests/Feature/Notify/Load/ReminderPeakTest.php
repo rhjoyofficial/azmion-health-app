@@ -9,8 +9,10 @@ use App\Core\Notify\OutgoingSms;
 use App\Core\Notify\Pot;
 use App\Core\Notify\Sms\SmsAnswer;
 use App\Core\Notify\Sms\SmsMessage;
+use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\FakeSmsGateway;
 use Tests\Support\MessageFixtures;
@@ -61,6 +63,14 @@ function peakFirstAndLast(array $statements): array
 
 beforeEach(function (): void {
     $this->clock = MessageFixtures::boot();
+    // The test runs inside one transaction, and Laravel never releases the savepoint of an inner commit: thousands of open ones
+    // make every statement slower. In the program these are real commits.
+    Event::listen(TransactionCommitted::class, function (TransactionCommitted $event): void {
+        $level = $event->connection->transactionLevel();
+        if ($level >= 1) {
+            $event->connection->getPdo()->exec('RELEASE SAVEPOINT trans'.($level + 1));
+        }
+    });
     Queue::fake();
     MessageFixtures::parts(['normal' => 2 * peakMessages()]);
     $this->sms = FakeSmsGateway::bind();
@@ -99,7 +109,7 @@ it('gets every reminder of one minute out once, and no code waits behind them', 
     });
 
     $began = hrtime(true);
-    [$seen, $later, $ready] = [0, [], []];
+    [$seen, $ran, $later, $ready, $fifths] = [0, 0, [], [], []];
     for ($second = 0; $second < 3600 && MessageLog::query()->whereIn('status', ['queued', 'waiting'])->exists(); $second++) {
         if ($second > 0 && $second % 60 === 0) {
             Artisan::call('messages:run');
@@ -119,8 +129,12 @@ it('gets every reminder of one minute out once, and no code waits behind them', 
         for ($hundredths = intdiv(PEAK_HUNDREDTHS_A_SECOND * $messages, PEAK_WHOLE); $hundredths > 0 && $ready !== [];) {
             [$calls, $got, $before] = [count($this->sms->handed), count($this->taken), $statements];
             app()->call([array_shift($ready), 'handle']);
+            $ran++;
             if (count($this->taken) > $got) {
                 $toSend[] = $statements - $before;
+                if (count($toSend) % intdiv($messages, 5) === 0) {
+                    $fifths[] = sprintf('%.1f s (%d jobs)', (hrtime(true) - $began) / 1e9, $ran);
+                }
             }
             $hundredths -= count($this->sms->handed) > $calls ? 10 : 1;
         }
@@ -129,8 +143,8 @@ it('gets every reminder of one minute out once, and no code waits behind them', 
 
     $states = MessageLog::query()->where('pot', 'normal')->groupBy('status')->selectRaw('status, count(*) AS n')->pluck('n', 'status')->all();
     [$write, $send] = [peakFirstAndLast($toWrite), peakFirstAndLast($toSend)];
-    fwrite(STDERR, sprintf("\nSIZE %d reminders, service %d a second, brake %d: the last one left after %d s of the test clock, %d calls of the service, at most %d in one second, %d jobs; statements to write one %d (last %d), to send one %d (last %d); the program itself took %.1f ms for each\n",
-        $messages, peakServiceASecond(), $brake, $second, count($this->sms->handed), max($this->asked), $seen, $write['first'], $write['last'], $send['first'], $send['last'], (hrtime(true) - $began) / 1e6 / $messages));
+    fwrite(STDERR, sprintf("\nSIZE %d reminders, service %d a second, brake %d: the last one left after %d s of the test clock, %d calls of the service, at most %d in one second, %d jobs; statements to write one %d (last %d), to send one %d (last %d); the program itself took %.1f ms for each; each fifth sent after %s\n",
+        $messages, peakServiceASecond(), $brake, $second, count($this->sms->handed), max($this->asked), $seen, $write['first'], $write['last'], $send['first'], $send['last'], (hrtime(true) - $began) / 1e6 / $messages, implode(', ', $fifths)));
 
     // Nobody is left out.
     expect($states)->toBe(['sent' => $messages])
