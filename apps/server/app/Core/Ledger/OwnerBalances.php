@@ -26,6 +26,6 @@ final class OwnerBalances
     /** @return list<string> the ids of the accounts this owner has, in every book */
     public function accounts(string $ownerType, string $ownerId): array
     {
-        return DB::table(self::TABLE)->where('owner_type', $ownerType)->where('owner_id', $ownerId)->orderBy('id')->pluck('id')->map(strval(...))->values()->all();
+        return array_values(DB::table(self::TABLE)->where('owner_type', $ownerType)->where('owner_id', $ownerId)->orderBy('id')->pluck('id')->map(strval(...))->all());
     }
 }
