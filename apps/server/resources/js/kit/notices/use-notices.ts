@@ -41,10 +41,7 @@ export function useNotices({ list, unread, asOf, readUrl }: NoticesPage) {
     const askAgain = useRef(false);
     const age = useRef(countFromNow());
     const openAtTopNow = useRef(openAtTop);
-
-    useEffect(() => {
-        openAtTopNow.current = openAtTop;
-    });
+    const refreshNow = useRef<() => void>(undefined);
 
     const refresh = useCallback(() => {
         if (asking.current) {
@@ -68,11 +65,16 @@ export function useNotices({ list, unread, asOf, readUrl }: NoticesPage) {
 
                 if (askAgain.current) {
                     askAgain.current = false;
-                    refresh();
+                    refreshNow.current?.();
                 }
             },
         });
     }, []);
+
+    useEffect(() => {
+        openAtTopNow.current = openAtTop;
+        refreshNow.current = refresh;
+    });
 
     useEffect(() => {
         const look = () => {
