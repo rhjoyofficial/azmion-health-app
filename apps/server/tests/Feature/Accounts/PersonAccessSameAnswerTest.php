@@ -307,8 +307,8 @@ it('asks one statement for all pairs, and none again for a person who is there; 
                 }
             }
         }))->toBe(0)
-        // Its two statements, as without reading ahead.
-        ->and(pasStatements(fn () => $access->basis($viewers['holder'], $people['removed']->id, Scope::RemovedRecord)))->toBe(2);
+        // Its two statements, as without reading ahead (a third would read the setting of the restore window).
+        ->and(pasStatements(fn () => $access->basis($viewers['holder'], $people['removed']->id, Scope::Bookings)))->toBe(2);
 });
 
 it('asks one statement for each 500 pairs, whoever stands twice in the list counts once', function (): void {
