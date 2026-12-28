@@ -360,7 +360,8 @@ function Recorder({
 
                     return took()?.next(isElsewhere);
                 },
-                onRefused: () => took()?.failed(),
+                onRefused: (why) =>
+                    took()?.failed(why === 'line' || why === 'server'),
                 onInterrupted: () => took()?.dropped(),
             },
         );

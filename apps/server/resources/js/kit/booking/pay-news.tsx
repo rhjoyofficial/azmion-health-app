@@ -33,7 +33,8 @@ export function PayNews({
     // Said only for as long as it is so.
     const isTrue =
         (ended !== 'words' || unsaved?.words) &&
-        (ended !== 'recording' || unsaved?.recording) &&
+        ((ended !== 'recording' && ended !== 'recording_lost') ||
+            unsaved?.recording) &&
         (ended !== 'not_paid' || canBePaid);
     const told =
         phase !== 'idle'
@@ -131,6 +132,13 @@ export function PayNews({
                         tone="danger"
                         announce
                         title={t('booking_steps.pay.unsent_failed')}
+                    />
+                ) : null}
+                {told === 'recording_lost' ? (
+                    <Alert
+                        tone="warning"
+                        announce
+                        title={t('booking_steps.pay.unsent_unknown')}
                     />
                 ) : null}
             </div>

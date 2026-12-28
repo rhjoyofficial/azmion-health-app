@@ -52,10 +52,16 @@ type Fails = 'words' | 'recording';
 
 /**
  * What became of the last press. `stopped`: the person did something else. `by_page`: they did not, a window opened by itself.
- * `changed`: the booking does not wait for a payment any more. `words`, `recording`: these could not be saved. `not_paid`: the server
- * was asked just now.
+ * `changed`: the booking does not wait for a payment any more. `words`, `recording`: these could not be saved. `recording_lost`: no
+ * answer came, so nobody knows whether it arrived. `not_paid`: the server was asked just now.
  */
-export type Ended = 'stopped' | 'by_page' | 'changed' | 'not_paid' | Fails;
+export type Ended =
+    | 'stopped'
+    | 'by_page'
+    | 'changed'
+    | 'not_paid'
+    | 'recording_lost'
+    | Fails;
 
 /** `left`: the page was left while a payment was out, and here it is again. */
 export type Doubt = Lost | 'left';
@@ -64,7 +70,8 @@ export type Doubt = Lost | 'left';
 export type StepAnswer = {
     /** `isElsewhere`: the answer was another page, so this booking does not wait for a payment any more. */
     next: (isElsewhere: boolean) => void;
-    failed: () => void;
+    /** `isUnknown`: no answer came, so it may have arrived all the same. */
+    failed: (isUnknown?: boolean) => void;
     /** Another press took its place. */
     dropped: () => void;
 };
@@ -572,7 +579,14 @@ export function usePayDesk(
                         go(wish, later);
                     }
                 }),
-            failed: () => once(() => end(step.fails)),
+            failed: (isUnknown = false) =>
+                once(() =>
+                    end(
+                        isUnknown && step.fails === 'recording'
+                            ? 'recording_lost'
+                            : step.fails,
+                    ),
+                ),
             dropped: () => once(() => end('by_page')),
         });
         isStarting.current = wasStarting;
