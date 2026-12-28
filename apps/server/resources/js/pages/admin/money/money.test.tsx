@@ -114,6 +114,41 @@ describe('what waits for a second person', () => {
         ).toBeInTheDocument();
     });
 
+    it.each([
+        [
+            'a new sum',
+            [{ ...asked, id: 'w-new', amountTaka: 2500, approveUrl: '/new' }],
+        ],
+        ['nothing any more', []],
+    ])(
+        'closes when the row that was pressed is gone, says why, and asks anew: %s',
+        async (_what, rows) => {
+            const { rerender } = renderKit(<MoneyHome {...home} />);
+            await press('Agree: Give money back, 3,000৳');
+            await press('Agree', dialog());
+            // The server said no, and the page has the rows of now.
+            const why = 'The sum has changed. Look at it again.';
+            setAdminPage('/admin/money', {
+                permissions: RIGHTS,
+                errors: { form: why },
+            });
+            act(() => sent().options.onFinish?.());
+            rerender(
+                <MoneyHome {...home} waiting={{ rows, hasMore: false }} />,
+            );
+
+            expect(screen.queryByRole('alertdialog')).toBeNull();
+            expect(screen.getByText(why)).toBeInTheDocument();
+            // The new sum needs a press of its own.
+            expect(post).toHaveBeenCalledTimes(1);
+            expect(
+                screen.queryAllByRole('button', {
+                    name: 'Agree: Give money back, 2,500৳',
+                }),
+            ).toHaveLength(rows.length);
+        },
+    );
+
     it('says in the dialog that the server failed, and keeps it open', async () => {
         renderKit(<MoneyHome {...home} />);
         await press('Agree: Give money back, 3,000৳');

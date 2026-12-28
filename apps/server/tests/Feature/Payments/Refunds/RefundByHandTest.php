@@ -11,11 +11,19 @@ use App\Modules\Payments\Actions\Refunds\RefundByHand;
 use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
 use App\Modules\Payments\Events\RefundDecided;
 use App\Modules\Payments\Models\Checkout;
+use App\Modules\Payments\Models\DoctorEarning;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
 use App\Modules\Payments\Models\RefundRequest;
+use App\Modules\Payments\Support\ConsultMoney;
 use App\Modules\Payments\Support\HandRefund;
+use App\Modules\Payments\Support\HandRefundDesk;
+use App\Modules\Payments\Support\PaidBasket;
+use App\Modules\Payments\Support\Postings;
+use App\Modules\Payments\Support\RefundPart;
+use App\Modules\Payments\Support\RefundParts;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -174,6 +182,58 @@ describe('the second person', function (): void {
         ($this->decide)(true);
         expect(Pay::refunds())->toBe([['complaint', 'approved', 2001, 0, 2001]])->and(Refund::query()->sole()->only(['requested_by', 'approved_by']))->toBe(['requested_by' => $this->ann->id, 'approved_by' => $this->ben->id])
             ->and(Pay::balances())->toBe([1100 => 5000, 2100 => 4000, 2210 => 2001, 5150 => 1001]);
+    });
+
+    it('lets go what they saw and never more, whatever became of the open due meanwhile', function (string $meanwhile, int $leaves, int $fromDoctor, array $books): void {
+        $booking = ($this->paid)(5000);
+        $due = Pay::pass($booking, 6000);
+        ($this->over)($booking);
+        // 3,500 go back: 1,000 of them close the due, so Ben sees 2,500.
+        expect(($this->give)($booking, 3500, left: 6000))->toBeFalse();
+        $asked = Refund::query()->sole();
+        expect($asked->amount_taka)->toBe(2500);
+        match ($meanwhile) {
+            'nothing' => null,
+            'it is waived' => DB::transaction(fn () => $due->forceFill(['status' => 'waived', 'waived_by' => $this->ben->id, 'waive_reason' => 'A gift of the house.',
+                'settled_entry_id' => app(Postings::class)->dueWaived($due->id, $due->payer_user_id, 1000, $this->ben->id)])->save()),
+            'it is paid with the next booking, by a caregiver' => (function (): void {
+                $caregiver = BookingFixtures::caregiver($this->person, ['bookings', 'payments', 'consult_on_behalf']);
+                Pay::paid($caregiver, Pay::booked($caregiver, $this->person->id, BookingFixtures::slot($this->doctor, '2027-01-18 09:00'))->id, shown: 1500);
+            })(),
+            'one more comes' => Pay::due($booking, 500),
+        };
+        if ($meanwhile === 'it is paid with the next booking, by a caregiver') {
+            expect($due->refresh()->status)->toBe('paid');
+        }
+
+        ($this->decide)(true);
+
+        $row = Refund::query()->sole();
+        $audited = DB::table('audit_logs')->where('subject_id', $row->id)->whereIn('action', ['refund.requested', 'refund.approved'])->orderBy('id')->get(['action', 'after']);
+        $sums = array_map(static fn (string $after): int => json_decode($after, true)['amount_taka'], array_combine($audited->pluck('action')->all(), $audited->pluck('after')->all()));
+        expect($row->only(['id', 'checkout_id', 'payment_id', 'amount_taka', 'to_send_taka', 'doctor_clawback_taka']))->toBe(['id' => $asked->id, 'checkout_id' => $asked->checkout_id,
+            'payment_id' => $asked->payment_id, 'amount_taka' => $leaves, 'to_send_taka' => $leaves, 'doctor_clawback_taka' => min($leaves, $fromDoctor)])
+            ->and(DoctorEarning::query()->where('booking_id', $booking->id)->whereNull('ended_at')->sole()->clawed_back_taka)->toBe($fromDoctor)
+            ->and(Checkout::query()->findOrFail($asked->checkout_id)->refunded_taka)->toBe($leaves)
+            ->and(Pay::balances())->toBe($books)
+            ->and($sums)->toBe(['refund.requested' => 2500, 'refund.approved' => $leaves])->and($leaves)->toBeLessThanOrEqual(2500);
+    })->with([
+        'nothing changed' => ['nothing', 2500, 2800, [1100 => 5000, 2100 => 2000, 2210 => 2500, 4110 => 500]],
+        'waived' => ['it is waived', 2500, 2000, [1100 => 5000, 2100 => 2800, 2210 => 2500, 4110 => 1000, 5120 => 1000, 5150 => 300]],
+        'paid in another basket' => ['it is paid with the next booking, by a caregiver', 2500, 2000, [1100 => 6500, 2100 => 3200, 2210 => 2500, 4110 => 800]],
+        'a new due' => ['one more comes', 2000, 2800, [1100 => 5000, 2100 => 2000, 2210 => 2000, 4110 => 1000]],
+    ]);
+
+    it('gives back over the baskets that were asked about, each up to its sum, before any other', function (): void {
+        $basket = static fn (string $id, int $room): PaidBasket => new PaidBasket($id, "payer of {$id}", $room, "payment of {$id}", $room);
+        $row = static fn (string $id, int $taka): Refund => new Refund(['checkout_id' => $id, 'amount_taka' => $taka]);
+        // B was paid first, but by somebody who was not asked about; C has more room than was asked.
+        $money = new ConsultMoney(9000, false, [$basket('b', 700), $basket('c', 3000), $basket('d', 500)], new Collection, null);
+        [$sorted, $may] = HandRefundDesk::askedFirst($money, new Collection([$row('c', 2000), $row('d', 500)]));
+        $parts = static fn (int $taka): array => array_map(static fn (RefundPart $part): array => [$part->checkoutId, $part->amountTaka], RefundParts::overBaskets($taka, true, $sorted->baskets));
+
+        expect($may)->toBe(2500)->and($sorted->paidNetTaka())->toBe($money->paidNetTaka())
+            ->and($parts(2500))->toBe([['c', 2000], ['d', 500]])->and($parts(600))->toBe([['c', 600]]);
     });
 
     it('is not needed at the sum itself', function (): void {
