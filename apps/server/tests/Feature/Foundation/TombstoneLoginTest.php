@@ -84,6 +84,8 @@ it('writes one deletion_logs row per row it deleted or tombstoned, with the run\
     expect($byType)->toBe([
         'auth_tickets' => ['deleted'],
         'device_sessions' => ['deleted'],
+        // The text of the code above, to this number.
+        'message_logs' => ['anonymised'],
         'otp_codes' => ['deleted'],
         'users' => ['tombstoned'],
     ])
