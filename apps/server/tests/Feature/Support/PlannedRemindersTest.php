@@ -2,9 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Core\Notify\AskAgain;
 use App\Core\Notify\Contracts\ReminderSource;
+use App\Core\Notify\Contracts\StillTrue;
+use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\Models\Notification;
 use App\Core\Notify\Models\ScheduledNotification;
+use App\Core\Notify\NothingToAsk;
 use App\Core\Notify\NotificationLink;
 use App\Core\Notify\PlannedReminders;
 use App\Core\Notify\ReminderSources;
@@ -16,6 +20,7 @@ use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\Support\DeletionFixtures;
+use Tests\Support\FakeSmsGateway;
 use Tests\Support\FlowsFixtures;
 use Tests\Support\IndexPlan;
 use Tests\Support\MessageFixtures;
@@ -28,7 +33,7 @@ use Tests\Support\ReminderFixtures;
 
 beforeEach(function (): void {
     $this->clock = FlowsFixtures::boot();
-    $this->user = User::factory()->create();
+    $this->user = User::factory()->withPhone()->create()->refresh();
     $this->person = Person::factory()->create(['user_id' => $this->user->id, 'created_by' => $this->user->id]);
     // Words that are published already; what they say does not matter here.
     $this->source = new class implements ReminderSource
@@ -85,6 +90,20 @@ it('tells a planned reminder in its minute and not before, once, and says so in 
     expect($row->refresh()->only(['status', 'notification_id']))->toBe(['status' => 'sent', 'notification_id' => $notice->id])
         ->and($notice->person_id)->toBe($this->person->id)->and($this->source->asked)->toBe([[$row->ref_id, $this->user->id]]);
 });
+
+it('sends the SMS of a planned reminder when its package says whether it is still true, and not when it forgot to', function (bool $hasAnswer, string $status, ?string $reason): void {
+    $sms = FakeSmsGateway::bind();
+    $this->source->values = ['doctor' => 'Dr. Calendar', 'date' => '17/01/2027', 'time' => '9:00 am'];
+    if ($hasAnswer) {
+        app(AskAgain::class)->about('test_medicine', fn (): StillTrue => new NothingToAsk);
+    }
+    // A text that has an SMS as the settings come.
+    $row = planned(['template_key' => ReminderFixtures::HOUR, 'fire_at' => now()]);
+    ReminderFixtures::minute();
+
+    expect($row->refresh()->status)->toBe('sent')->and(plannedNotices())->toBe(1)->and($sms->handed)->toHaveCount($hasAnswer ? 1 : 0)
+        ->and(MessageLog::query()->where('user_id', $this->user->id)->sole())->status->toBe($status)->reason->toBe($reason)->about_type->toBe('test_medicine')->about_id->toBe($row->ref_id);
+})->with(['it says so' => [true, 'sent', null], 'it forgot' => [false, 'skipped', 'nobody_to_ask']]);
 
 it('ends as cancelled what is not wanted any more, and tells nobody', function (Closure $change): void {
     $row = planned();
