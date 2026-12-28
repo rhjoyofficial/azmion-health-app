@@ -119,6 +119,20 @@ it('keeps a text and our name for one job, and the next job has the new ones', f
         ->and($this->sms->handed[2]->body)->toStartWith('Newname: ');
 });
 
+it('keeps the words of a job while another one runs inside it, which has its own', function (): void {
+    $seen = [];
+    WordsTestJob::run(function () use (&$seen): void {
+        $seen[] = wordsNotify()->title;
+        wordsPublish('A new title');
+        WordsTestJob::run(function () use (&$seen): void {
+            $seen[] = wordsNotify()->title;
+        });
+        $seen[] = wordsNotify()->title;
+    });
+
+    expect($seen)->toBe([$seen[0], 'A new title', $seen[0]])->and($seen[0])->not->toBe('A new title');
+});
+
 it('keeps nothing of a job that broke', function (): void {
     try {
         WordsTestJob::run(function (): void {
