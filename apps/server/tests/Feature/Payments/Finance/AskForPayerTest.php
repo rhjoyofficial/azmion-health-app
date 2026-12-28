@@ -49,10 +49,21 @@ it('stands for the payer, says who wrote it, and finance hears of it', function 
         ->and(Back::told($this->finance))->toContain(MoneyNotices::FOR_FINANCE_REQUEST)->and(Pay::refunds())->toBe([]);
 });
 
-it('is one request with that of the patient', function (): void {
+it('says no while another request is open: what the colleague wrote would be kept nowhere', function (string $whose): void {
     $payment = Pay::paid($this->user, $this->booking->id);
-    $first = app(AskRefund::class)->byPayer($this->user, $payment->checkout_id, 'I could not hear the doctor.');
-    expect(($this->ask)()->id)->toBe($first->id)->and(RefundRequest::query()->sole()->reason)->toBe('I could not hear the doctor.');
+    match ($whose) {
+        'of the patient' => app(AskRefund::class)->byPayer($this->user, $payment->checkout_id, 'I could not hear the doctor.'),
+        'of another colleague' => app(AskRefund::class)->forPayer(OfficeFixtures::office(['OPS'], 'Dora Office'), $payment->checkout_id, 'I could not hear the doctor.'),
+        'their own, with other words' => app(AskRefund::class)->forPayer($this->support, $payment->checkout_id, 'I could not hear the doctor.'),
+    };
+    $problem = Pay::problem($this->ask);
+    expect([$problem->problem, $problem->status])->toBe(['asked_already', 409])->and(RefundRequest::query()->sole()->reason)->toBe('I could not hear the doctor.')
+        ->and(Back::told($this->finance))->toBe([MoneyNotices::FOR_FINANCE_REQUEST]);
+})->with(['of the patient', 'of another colleague', 'their own, with other words']);
+
+it('is one request when the colleague presses twice', function (): void {
+    Pay::paid($this->user, $this->booking->id);
+    expect(($this->ask)()->id)->toBe(($this->ask)()->id)->and(RefundRequest::query()->count())->toBe(1)->and(Back::told($this->finance))->toBe([MoneyNotices::FOR_FINANCE_REQUEST]);
 });
 
 it('is not written by a patient or somebody without the right', function (): void {
@@ -83,4 +94,13 @@ it('comes in by its door without a PIN, and its words stay in the row', function
         ->and((string) json_encode(session()->all(), JSON_UNESCAPED_UNICODE))->toContain(Words::get('money_office.toast.asked'))->not->toContain('fever')
         ->and(Back::written())->toContain('refund_request.asked')->not->toContain('fever');
     Back::write('/admin/money/checkouts/'.Str::uuid7().'/refund-request', ['reason' => PAY13_CALLED])->assertNotFound();
+});
+
+it('says a no where the button stood, not among the words of the cancel', function (): void {
+    $payment = Pay::paid($this->user, $this->booking->id);
+    app(AskRefund::class)->byPayer($this->user, $payment->checkout_id, 'I could not hear the doctor.');
+    Back::signIn($this->support, stepUp: false);
+    $answer = Back::write("/admin/money/checkouts/{$payment->checkout_id}/refund-request", ['reason' => PAY13_CALLED], "/admin/bookings/{$this->booking->id}");
+    expect(PeopleFixtures::errors($answer))->toBe(['ask' => [Words::get('payment_errors.asked_already')]])->and(Words::get('payment_errors.asked_already'))->not->toContain('payment_errors')
+        ->and((string) json_encode(session()->all(), JSON_UNESCAPED_UNICODE))->not->toContain(Words::get('money_office.toast.asked'));
 });
