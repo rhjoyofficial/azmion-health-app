@@ -44,8 +44,10 @@ const sent = () => {
 
     return { url, data, options: options as unknown as Options };
 };
-const press = (name: string | RegExp, inside = screen) =>
-    userEvent.click(inside.getByRole('button', { name }));
+const press = (
+    name: string | RegExp,
+    inside: Pick<typeof screen, 'getByRole'> = screen,
+) => userEvent.click(inside.getByRole('button', { name }));
 const dialog = () => within(screen.getByRole('alertdialog'));
 const write = (text: string) =>
     userEvent.type(dialog().getByRole('textbox'), text);
@@ -119,6 +121,7 @@ describe('what waits for a second person', () => {
             'a new sum',
             [{ ...asked, id: 'w-new', amountTaka: 2500, approveUrl: '/new' }],
         ],
+        ['a new sum of the same row', [{ ...asked, amountTaka: 2500 }]],
         ['nothing any more', []],
     ])(
         'closes when the row that was pressed is gone, says why, and asks anew: %s',

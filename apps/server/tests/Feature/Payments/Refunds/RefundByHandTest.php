@@ -12,6 +12,7 @@ use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
 use App\Modules\Payments\Events\RefundDecided;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\DoctorEarning;
+use App\Modules\Payments\Models\PatientDue;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
 use App\Modules\Payments\Models\RefundRequest;
@@ -223,6 +224,73 @@ describe('the second person', function (): void {
         'paid in another basket' => ['it is paid with the next booking, by a caregiver', 2500, 2000, [1100 => 6500, 2100 => 3200, 2210 => 2500, 4110 => 800]],
         'a new due' => ['one more comes', 2000, 2800, [1100 => 5000, 2100 => 2000, 2210 => 2000, 4110 => 1000]],
     ]);
+
+    it('never lets go more than was asked for, when the rest could come out of another basket', function (): void {
+        $booking = ($this->paid)(5000);
+        $due = Pay::pass($booking, 6000);
+        ($this->over)($booking);
+        // Everything goes back: 1,000 close the due, so Ben sees the 5,000 of the first basket, which has no room for more.
+        expect(($this->give)($booking, 6000, left: 6000))->toBeFalse()->and(Refund::query()->sole()->amount_taka)->toBe(5000);
+        $caregiver = BookingFixtures::caregiver($this->person, ['bookings', 'payments', 'consult_on_behalf']);
+        Pay::paid($caregiver, Pay::booked($caregiver, $this->person->id, BookingFixtures::slot($this->doctor, '2027-01-18 09:00'))->id, shown: 1500);
+        expect($due->refresh()->status)->toBe('paid');
+
+        ($this->decide)(true);
+
+        // No rule of the database stops a second row for the caregiver: each basket by itself gives back less than it took in.
+        expect((int) Refund::query()->sum('amount_taka'))->toBe(5000)->and(Pay::refunds())->toBe([['complaint', 'approved', 5000, 0, 5000]])
+            ->and(Checkout::query()->where('payer_user_id', $caregiver->id)->sole()->refunded_taka)->toBe(0)
+            ->and(Pay::balances())->toBe([1100 => 6500, 2100 => 1200, 2210 => 5000, 4110 => 300]);
+    });
+
+    it('ends without money when a new due is larger than what goes back', function (): void {
+        $booking = ($this->paid)(5000);
+        Pay::pass($booking, 6000);
+        ($this->over)($booking);
+        ($this->give)($booking, 3500, left: 6000);
+        Pay::due($booking, 4000);
+        ($this->decide)(true);
+        expect(Pay::refunds())->toBe([['complaint', 'rejected', 2500, 0, 0]])->and((int) PatientDue::query()->where('status', 'open')->sole()->owed_taka)->toBe(1500)
+            ->and(Pay::balances())->toBe([1100 => 5000, 1200 => 1500, 2100 => 2000, 4110 => 4500]);
+    });
+
+    it('keeps its place while everything else goes back another way, and all of it together is what was paid', function (string $way): void {
+        $booking = ($this->paid)(5000);
+        ($this->give)($booking, 3000, left: 5000, weAlone: true);
+        if ($way === 'the patient cancels') {
+            MyBookingFixtures::cancel($this->user, $booking->id, 10000, 'original_method');
+            app(SettleBookingDebts::class)->handle($booking->id);
+        } else {
+            ($this->give)($booking, 2000, left: 2000, weAlone: true);
+        }
+        while (Refund::query()->where('status', 'requested')->exists()) {
+            ($this->decide)(true);
+        }
+        expect(array_map(static fn (array $row): array => [$row[1], $row[2]], Pay::refunds()))->toBe([['approved', 3000], ['approved', 2000]])->and(Pay::balances()[2210])->toBe(5000)
+            ->and(Checkout::query()->sole()->status)->toBe('refunded');
+    })->with(['the patient cancels', 'another one by hand']);
+
+    it('ends the request and says so when nothing is left to give, and tries no refund of 0 taka', function (): void {
+        // The basket of the second booking also paid a due of the first one, so its sum alone does not protect the money of the booking.
+        Pay::pass(($this->paid)(), 3500);
+        $booking = Pay::booked($this->user, $this->person->id, BookingFixtures::slot($this->doctor, '2027-01-18 09:00'));
+        DB::table('bookings')->where('id', $booking->id)->update(['fee_taka' => 5000]);
+        Pay::paid($this->user, $booking->id, shown: 8000);
+        ($this->give)($booking->refresh(), 3000, left: 5000, weAlone: true);
+        $asked = Refund::query()->sole();
+        // No Action does this: each one counts the rows that wait. Here all 5,000 went back past them.
+        Refund::factory()->walkedTo('approved')->create(['checkout_id' => $asked->checkout_id, 'payment_id' => $asked->payment_id, 'booking_id' => $booking->id,
+            'amount_taka' => 5000, 'cash_taka' => 5000, 'to_send_taka' => 5000]);
+        DB::table('checkouts')->where('id', $asked->checkout_id)->update(['refunded_taka' => 5000, 'status' => 'partially_refunded']);
+        $books = Pay::balances();
+
+        $problem = Pay::problem(fn () => ($this->decide)(true));
+
+        expect([$problem->problem, $problem->status])->toBe(['nothing_waits', 409])->and($asked->refresh()->status)->toBe('rejected')
+            ->and(Refund::query()->count())->toBe(2)->and(Pay::balances())->toBe($books)
+            ->and(DB::table('audit_logs')->where('subject_id', $asked->id)->where('action', 'refund.rejected')->count())->toBe(1)
+            ->and(($this->word)(fn () => app(DecideRefund::class)->handle($this->ben, $asked->id, true)))->toBe('nothing_waits');
+    });
 
     it('gives back over the baskets that were asked about, each up to its sum, before any other', function (): void {
         $basket = static fn (string $id, int $room): PaidBasket => new PaidBasket($id, "payer of {$id}", $room, "payment of {$id}", $room);
