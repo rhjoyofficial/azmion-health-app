@@ -1,5 +1,6 @@
 // The notice centre (plan-WP-15 decision 16): everything Dorodi told this login, newest first, for patients, doctors and staff. The
-// frame around it is the one of the website. A title may hold a name, so it stands in the page only: the tab says one fixed word.
+// frame around it is the one of the website. A title holds our name and no other value. A text may name a
+// person, so it stands in the page only: the tab says one fixed word.
 import { Link } from '@inertiajs/react';
 import { Suspense, lazy, useRef } from 'react';
 import { Button } from '@/kit/actions/button';
