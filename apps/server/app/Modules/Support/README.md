@@ -8,6 +8,12 @@ The two notification tables of M09 live elsewhere: `notification_templates` and 
 
 How a message leaves stands in `app/Core/Notify` (see `app/Core/README.md`). This module has the pages about it: the notice centre of patients, doctors and staff (`NoticeController`), the texts (AD-37, `support.templates.edit` and, for publishing, `support.templates.publish` with a fresh step-up) and the message log (`support.message_log.read`). The routes stand; the controllers answer 404 until their groups fill them. A number is searched for by POST, so it stands in no address. `Messages\LoginThatPaid` answers for the circle `payer`: only the login that paid hears about a payment.
 
+### The notice centre
+
+One list for patients, doctors and staff, newest first, on the website and in the app (`Actions/Notices`). Every reading asks `ReadableNotices` again whether this login may still read a notice whole, by what the notice is about and with the rights of today. If not, only its title and its time go out. A new kind of notice is closed until it has a line there. The address is made by `NoticeAddresses` from the type of the thing, for the website of the reader; no notice brings one along.
+
+The bell takes its number from the shared prop `unreadNotices` (`BellCount`): one statement by `notifications_unread_index`, which stops at a hundred. A count that fails is reported and costs no page.
+
 ## What the database already refuses
 
 - `complaint_events` and `support_messages` are append-only (UPDATE, DELETE, TRUNCATE refused). A complaint or thread that has history cannot be deleted.
