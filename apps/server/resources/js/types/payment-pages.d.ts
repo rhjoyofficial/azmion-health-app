@@ -90,6 +90,8 @@ export type PaymentProblemFlash = {
 export type RefundTrack = {
     id: string;
     status: RefundStatus;
+    /** Why it comes back (`refunds.reason_code`); the word is `payments.reason.<value>`. */
+    reason: string;
     /** All that comes back: into the wallet and to the card or bKash. An open due that was netted is not in it. */
     backTaka: number;
     walletTaka: number;
@@ -124,20 +126,27 @@ export type PracticeBankPage = {
 
 /** Who: side. The quote is made anew at every visit; the total of the chosen one goes back with the press. */
 export type PayPage = {
+    /** The bar "acting for", from the person in the address; null for the own person. */
+    barName: string | null;
     /** Until when the time is kept. */
     payBy: string;
+    /** To the millisecond: the page counts the seconds from here, whatever the clock of the phone says. */
+    serverNow: string;
     walletTaka: number;
     /** What "use my wallet" switches between. Null: nothing in the wallet, so no switch. */
     withWallet: Quote | null;
     withoutWallet: Quote;
     /** Somebody else pays right now: the button reads "pay instead" and sends `instead`. */
     isPaidByAnother: boolean;
-    /** An own attempt is running at the bank: go on there. */
+    /** A payment that runs: an own one for this booking, or another one that holds an open due of the person (N11). Null: none, or it may not be named. */
+    running: 'this' | 'due' | null;
+    /** `this`: what became of it (the wait page). `due`: the pay page of that booking. */
     runningUrl: string | null;
     /** Ends the running payment, this one or the one that holds the due. */
     stopUrl: string | null;
     isPractice: boolean;
-    payUrl: string;
+    /** Null: paying is paused, for everybody. */
+    payUrl: string | null;
     bookingUrl: string;
 };
 
@@ -145,8 +154,12 @@ export type PayPage = {
 export type WaitPage = {
     state: PaymentStateAnswer;
     stateUrl: string;
-    bookingUrl: string;
+    /** Null when the viewer may not see the booking any more. */
+    bookingUrl: string | null;
+    /** Null: nothing is left to pay, or too late. */
     payAgainUrl: string | null;
+    /** The payment under "my payments": where the money is. */
+    paymentUrl: string;
 };
 
 /** The JSON of `stateUrl`, and of GET /api/v1/payments/{payment} inside `data`. */
@@ -156,11 +169,23 @@ export type PaymentStateAnswer = {
     ends: 'asking' | 'paid' | 'failed' | 'held' | 'unused' | 'over';
 };
 
+/** What became of the money of one basket; the word is `payments.basket.<value>`. `unused`: it came, bought nothing and goes back. */
+export type MyPaymentState =
+    | 'under_way'
+    | 'held'
+    | 'unused'
+    | 'not_paid'
+    | 'paid'
+    | 'free'
+    | 'partially_refunded'
+    | 'refunded';
+
 export type MyPaymentRow = {
     id: string;
-    status: CheckoutStatus;
+    state: MyPaymentState;
+    /** All the money that came for it, also what was paid twice; before any came, the sum that was asked for. */
     totalTaka: number;
-    /** All that was given back so far. */
+    /** All that is decided to go back, from `refunds`. */
     backTaka: number;
     at: string;
     url: string;
@@ -176,27 +201,112 @@ export type MyPaymentPage = {
     payment: MyPaymentRow;
     lines: PriceLine[];
     refunds: RefundTrack[];
+    /** Only papers whose file is there. */
     papers: PaperLink[];
+    /** The receipt is being made: it may take some minutes. */
+    isPaperBeingMade: boolean;
     /** Null when the viewer may not see the booking any more. */
     bookingUrl: string | null;
     /** Null: nothing was paid, or a request is open. */
     askRefundUrl: string | null;
     isRefundAsked: boolean;
+    /** The sentence of the office to the last request, when it was no refund. */
+    refundAnswer: string | null;
     listUrl: string;
 };
 
 // ---------------------------------------------------------------- Finance (group C, papers: D)
 
+/** What somebody asked for and a second person has to answer; the word is `money_office.asks.<value>`. */
+export type WaitingAsk =
+    | 'refund'
+    | 'office_cancel'
+    | 'release'
+    | 'refuse'
+    | 'arrived'
+    | 'not_arrived'
+    | 'setting';
+
+/** Why this viewer has no button; the word is `money_office.why_not.<value>`. */
+export type WhyNot = 'own_side' | 'asked_yourself' | 'no_right';
+
+/**
+ * One thing that waits for a second person: a refund (all rows of one request together) or a row of `money_approvals`. The note is that
+ * of the colleague who asked, never the words of a patient.
+ */
+export type WaitingRow = {
+    /** Of the refund or of the approval: a key for the list, no address. */
+    id: string;
+    asks: WaitingAsk;
+    /** Null for a setting: no money moves. */
+    amountTaka: number | null;
+    /** The setting and its new value, in words; null for everything else. */
+    setting: string | null;
+    /** A refund by hand: true: we alone bear it; false: the doctor gives back their part. Null for everything else. */
+    weAlone: boolean | null;
+    /** The name of the colleague; null: nobody knows any more. */
+    askedBy: string | null;
+    note: string | null;
+    askedAt: string;
+    /** When the question runs out by itself; null: never. */
+    endsAt: string | null;
+    /** Null: no payment, or the viewer may not read payments. */
+    paymentUrl: string | null;
+    approveUrl: string | null;
+    refuseUrl: string | null;
+    /** Null when there are buttons. */
+    whyNot: WhyNot | null;
+};
+
+/** Oldest first. `hasMore`: these have to be answered before the next ones show. */
+export type WaitingList = {
+    rows: WaitingRow[];
+    hasMore: boolean;
+};
+
+/** How the last nightly check with the bank went (decision 42). Before the first one: no date, no end, nothing red. */
+export type NightCheck = {
+    /** The day in Dhaka, YYYY-MM-DD; null before the first run. */
+    lastNight: string | null;
+    /** Null while it runs, or when it was stopped. */
+    endedAt: string | null;
+    /** Null with `endedAt`. */
+    tookSeconds: number | null;
+    /** How many payments and refunds nobody asked the bank about. */
+    notAsked: number;
+    /** The limit of a day was the reason. */
+    isLimitReached: boolean;
+    isRed: boolean;
+    /** Why the bank cannot be asked: a finished sentence in the language of the reader. */
+    bankShut: string | null;
+};
+
 export type MoneyHomePage = {
     /** Owed to patients: the balance of 2210. */
     owedTaka: number;
     heldCount: number;
-    /** Refunds, office cancels and requests that wait for a second person. */
+    /** Everything that waits for a second person. */
     waitingCount: number;
+    /** Refunds that do not go on by themselves: our tries are over, or the bank says nothing clear. */
+    stuckCount: number;
+    /** Patients who asked for money back and have no answer. */
     requestCount: number;
-    /** Red differences of the last night (group E). */
+    /** Open differences between us and the bank (group E finds them). A stuck refund is counted above, not here. */
     differenceCount: number;
-    urls: { payments: string; refunds: string; papers: string };
+    /** When the oldest of them was found. */
+    differencesSince: string | null;
+    /** Of them, open for too long (group E sends it). */
+    redDifferenceCount?: number;
+    /** Group E sends it. */
+    night?: NightCheck;
+    waiting: WaitingList;
+    /** `refunds` is null without the right to give refunds. */
+    urls: {
+        payments: string;
+        held: string;
+        refunds: string | null;
+        papers: string;
+    };
 };
 
 export type FinancePaymentRow = {
@@ -221,53 +331,107 @@ export type FinancePaymentsPage = {
     payments: { data: FinancePaymentRow[]; meta: CursorMeta };
 };
 
+/** A payment that is held, and what this viewer can do about it. */
+export type HeldPayment = {
+    /** What the bank confirmed, in paisa: it may be no whole taka. Null for another currency; the panel of the bank says which. */
+    confirmedPaisa: number | null;
+    /** When it goes back by itself; null: never. */
+    goesBackAt: string | null;
+    /** Null: only a risky one can be let through, or the viewer may not decide, or it is the own side. */
+    releaseUrl: string | null;
+    refuseUrl: string | null;
+    /** It is only asked for: a second person has to agree. */
+    releaseNeedsSecond: boolean;
+    refuseNeedsSecond: boolean;
+    whyNot: 'own_side' | 'no_right' | null;
+};
+
+/** A refund by hand of the basket of this payment. */
+export type HandRefundForm = {
+    url: string;
+    checkoutId: string;
+    /** What can still go back, an open due included. It goes back with the press; another sum by now is a refusal. */
+    leftTaka: number;
+    /** The part of `leftTaka` that is an open due: it is closed first, and no money leaves for it. */
+    dueTaka: number;
+    /** The consult is over: the doctor can bear their part. Before, only we do. */
+    canBeShared: boolean;
+    /** Above this sum a second person has to agree, counted over 24 hours. */
+    aloneUpToTaka: number;
+};
+
 export type FinancePaymentPage = {
     payment: FinancePaymentRow;
+    /** The number of the bank for this payment: what somebody types in its panel. */
+    bankNumber: string | null;
     /** The name of the login, or null. No phone. */
     payerName: string | null;
     lines: PriceLine[];
     refunds: FinanceRefundRow[];
     papers: PaperLink[];
-    /** Null: not held, or the viewer may not decide, or it is the own side. */
-    releaseUrl: string | null;
-    refuseUrl: string | null;
-    /** A refund by hand of this payment. */
-    refundUrl: string | null;
+    waiting: WaitingRow[];
+    /** The open request of the patient, for whoever may give refunds. */
+    request: RefundRequestOpen | null;
+    /** Null: it is not held. */
+    held: HeldPayment | null;
+    /** Null: nothing is left, a due of it is at the bank right now, or not for this viewer. */
+    handRefund: HandRefundForm | null;
     listUrl: string;
 };
 
 export type FinanceRefundRow = {
     id: string;
     status: RefundStatus;
-    /** `refunds.reason_code`. */
+    /** `refunds.reason_code`; the word is `payments.reason.<value>`. */
     reason: string;
     amountTaka: number;
+    walletTaka: number;
     toSendTaka: number;
-    /** Who asked; null: the system. */
+    /** What we called it at the bank: what somebody looks for in its panel. Null: not sent. */
+    bankNumber: string | null;
+    /** Who asked; null: the system or the patient. */
     askedBy: string | null;
     createdAt: string;
-    paymentUrl: string;
+    /** Why a person has to look; null: it goes on by itself. `tries_over`: the bank refused it as often as we try. `unclear`: nobody knows. */
+    stuck: 'tries_over' | 'unclear' | null;
+    /** Null when only the wallet paid. */
+    paymentUrl: string | null;
     /** Each null when it is not possible now, or not for this viewer. */
-    approveUrl: string | null;
-    refuseUrl: string | null;
     againUrl: string | null;
     toWalletUrl: string | null;
     panelUrl: string | null;
 };
 
+/** Without the reason: that is shown for one opened request only. */
 export type RefundRequestRow = {
     id: string;
-    reason: string;
     askedAt: string;
     paidTaka: number;
-    paymentUrl: string;
+    /** A colleague wrote it down for the patient. */
+    byOffice: boolean;
+    openUrl: string;
+};
+
+/** One request, opened. */
+export type RefundRequestOpen = {
+    id: string;
+    askedAt: string;
+    paidTaka: number;
+    byOffice: boolean;
+    reason: string;
+    paymentUrl: string | null;
+    /** Null: the own side. */
     answerUrl: string | null;
 };
 
 /** What waits stands first: an asked refund never runs out by itself. */
 export type FinanceRefundsPage = {
-    waiting: FinanceRefundRow[];
-    requests: RefundRequestRow[];
+    waiting: WaitingList;
+    /** Oldest first; `hasMore` as in WaitingList. */
+    stuck: { rows: FinanceRefundRow[]; hasMore: boolean };
+    requests: { rows: RefundRequestRow[]; hasMore: boolean };
+    /** The one in the address (`?request=`). Null: none, or it is answered. */
+    request: RefundRequestOpen | null;
     refunds: { data: FinanceRefundRow[]; meta: CursorMeta };
 };
 

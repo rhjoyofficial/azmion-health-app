@@ -49,6 +49,8 @@ const ADMIN_NAV_LEAVES = [
     'medicine-rules' => ['clinical > medicine-rules', '/admin/rule-data/medicine-rules', ['admin.clinical_rules.read']],
     'danger-signs' => ['clinical > danger-signs', '/admin/rule-data/danger-signs', ['admin.clinical_rules.read']],
     'critical-values' => ['clinical > critical-values', '/admin/rule-data/critical-values', ['admin.clinical_rules.read']],
+    // WP-13: money, for finance.
+    'money' => ['finance > money', '/admin/money', ['payments.ledger.read']],
     // WP-13a: the receipts, invoices and credit notes.
     'money-papers' => ['finance > money-papers', '/admin/money/papers', ['payments.ledger.read']],
     'pages' => ['content > pages', '/admin/cms/pages', ['admin.web_pages.edit']],

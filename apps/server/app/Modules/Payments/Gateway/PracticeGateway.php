@@ -89,26 +89,79 @@ final class PracticeGateway implements PaymentGateway
         ), $known));
     }
 
+    /** What the bank does with every refund of this money from now on, and with those whose end nobody was told yet. */
+    public function playRefunds(string $bankTranId, PracticeRefund $how): void
+    {
+        $page = $this->pageOf($bankTranId) ?? throw new GatewayFailed('unknown number');
+        $page['refunds'] = $how->value;
+        foreach ($page['back'] as $number => $back) {
+            $page['back'][$number]['how'] = $back['told'] ? $back['how'] : $how->value;
+        }
+        $this->write($page['tran_id'], $page);
+    }
+
     public function refund(RefundOrder $order): BankRefund
     {
-        $page = $this->pageOf($order->bankTranId);
+        $page = $this->pageOf($order->bankTranId) ?? throw new GatewayFailed('unknown number');
+        $how = PracticeRefund::from($page['refunds'] ?? PracticeRefund::Refunded->value);
+        if ($how === PracticeRefund::Lost) {
+            throw new GatewayFailed('no answer');
+        }
         // One number, one refund: asked twice with the same number it says what it did.
-        if ($page !== null && ! isset($page['back'][$order->refundNo])) {
-            $paid = array_sum(array_map(fn (array $try): int => $try['number'] === $order->bankTranId ? $try['paisa'] : 0, $page['tries']));
-            $gone = array_sum(array_map(fn (array $back): int => $back['number'] === $order->bankTranId ? $back['paisa'] : 0, $page['back']));
-            if ($paid - $gone >= $order->amountTaka * 100) {
-                $page['back'][$order->refundNo] = ['number' => $order->bankTranId, 'paisa' => $order->amountTaka * 100];
-                $this->write($page['tran_id'], $page);
+        if (! isset($page['back'][$order->refundNo])) {
+            if ($how === PracticeRefund::Refused || $this->leftPaisa($page, $order->bankTranId) < $order->amountTaka * 100) {
+                return new BankRefund('refused');
             }
+            $page['back'][$order->refundNo] = ['number' => $order->bankTranId, 'paisa' => $order->amountTaka * 100, 'how' => $how->value, 'told' => false];
+            $this->write($page['tran_id'], $page);
+        }
+        if ($how === PracticeRefund::NoAnswer) {
+            throw new GatewayFailed('no answer');
         }
 
-        return $this->refundState($order);
+        return new BankRefund('processing', self::reference($order->refundNo));
     }
 
     public function refundState(RefundOrder $order): BankRefund
     {
-        return isset($this->pageOf($order->bankTranId)['back'][$order->refundNo])
-            ? new BankRefund('done', 'PRACTICE-'.$order->refundNo) : new BankRefund('refused');
+        $page = $this->pageOf($order->bankTranId) ?? throw new GatewayFailed('unknown number');
+        $back = $page['back'][$order->refundNo] ?? null;
+        if ($back === null) {
+            return new BankRefund('refused');
+        }
+        $how = PracticeRefund::from($back['how']);
+        if (in_array($how, [PracticeRefund::Refunded, PracticeRefund::Cancelled], true) && ! $back['told']) {
+            $page['back'][$order->refundNo]['told'] = true;
+            $this->write($page['tran_id'], $page);
+        }
+
+        return match ($how) {
+            PracticeRefund::Refunded => new BankRefund('done', self::reference($order->refundNo)),
+            PracticeRefund::OnItsWay => new BankRefund('processing', self::reference($order->refundNo)),
+            PracticeRefund::Cancelled => throw new GatewayFailed('refund_cancelled'),
+            default => throw new GatewayFailed('no answer'),
+        };
+    }
+
+    /** How many times this bank was asked to give this money back, under numbers of their own: more than one is money given twice. */
+    public function refundsTaken(string $bankTranId): int
+    {
+        return count($this->pageOf($bankTranId)['back'] ?? []);
+    }
+
+    /** @param array<string, mixed> $page */
+    private function leftPaisa(array $page, string $bankTranId): int
+    {
+        $paid = array_sum(array_map(fn (array $try): int => $try['number'] === $bankTranId ? $try['paisa'] : 0, $page['tries']));
+        // What was cancelled did not go out.
+        $gone = array_sum(array_map(fn (array $back): int => $back['number'] === $bankTranId && $back['how'] !== PracticeRefund::Cancelled->value ? $back['paisa'] : 0, $page['back']));
+
+        return $paid - $gone;
+    }
+
+    private static function reference(string $refundNo): string
+    {
+        return 'PRACTICE-'.$refundNo;
     }
 
     /** @return array<string, mixed>|null */

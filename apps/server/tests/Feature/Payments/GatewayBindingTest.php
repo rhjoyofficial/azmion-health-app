@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Payments\Contracts\BankRefund;
 use App\Modules\Payments\Contracts\BankState;
 use App\Modules\Payments\Contracts\GatewayFailed;
 use App\Modules\Payments\Contracts\PaymentOrder;
@@ -10,6 +11,7 @@ use App\Modules\Payments\Gateway\GatewayBinding;
 use App\Modules\Payments\Gateway\GatewayOff;
 use App\Modules\Payments\Gateway\PracticeButton;
 use App\Modules\Payments\Gateway\PracticeGateway;
+use App\Modules\Payments\Gateway\PracticeRefund;
 use App\Modules\Payments\Support\GatewayDoor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\PayFixtures as Pay;
@@ -100,7 +102,36 @@ it('gives back once under one number, and never more than was paid', function ()
     $bank->press('P1', PracticeButton::Paid);
     $number = $bank->ask('P1')[0]->bankTranId;
 
-    expect($bank->refund(new RefundOrder('R1', $number, 300))->state)->toBe('done')->and($bank->refund(new RefundOrder('R1', $number, 300))->state)->toBe('done')
-        ->and($bank->refund(new RefundOrder('R2', $number, 201))->state)->toBe('refused')->and($bank->refund(new RefundOrder('R3', $number, 200))->state)->toBe('done')
+    // "Taken" is not "done": the bank's own page says so of its first answer (decision 24).
+    expect($bank->refund(new RefundOrder('R1', $number, 300)))->toEqual(new BankRefund('processing', 'PRACTICE-R1'))->and($bank->refund(new RefundOrder('R1', $number, 300))->state)->toBe('processing')
+        ->and($bank->refund(new RefundOrder('R2', $number, 201))->state)->toBe('refused')->and($bank->refund(new RefundOrder('R3', $number, 200))->state)->toBe('processing')
+        ->and($bank->refundsTaken($number))->toBe(2)->and($bank->refundState(new RefundOrder('R1', $number, 300))->state)->toBe('done')
         ->and($bank->refundState(new RefundOrder('R4', $number, 1))->state)->toBe('refused');
 });
+
+it('plays every end of a refund: given back, cancelled, long on its way, no answer, lost, not taken', function (string $plays, string $taken, string $later, int $count): void {
+    $how = PracticeRefund::from($plays);
+    $bank = app(PracticeGateway::class);
+    $bank->open(new PaymentOrder('id', 'P1', 500, 'Rahima', null));
+    $bank->press('P1', PracticeButton::Paid);
+    $number = $bank->ask('P1')[0]->bankTranId;
+    $bank->playRefunds($number, $how);
+    $said = static function (Closure $ask): string {
+        try {
+            return $ask()->state;
+        } catch (GatewayFailed $e) {
+            return $e->why;
+        }
+    };
+
+    expect($said(fn () => $bank->refund(new RefundOrder('R1', $number, 500))))->toBe($taken)->and($said(fn () => $bank->refundState(new RefundOrder('R1', $number, 500))))->toBe($later)
+        ->and($bank->refundsTaken($number))->toBe($count);
+    // An end that was told stays; one that is open may still come.
+    $bank->playRefunds($number, PracticeRefund::Refunded);
+    expect($said(fn () => $bank->refundState(new RefundOrder('R1', $number, 500))))->toBe(match ($how) {
+        PracticeRefund::Cancelled => 'refund_cancelled', PracticeRefund::Lost, PracticeRefund::Refused => 'refused', default => 'done',
+    });
+})->with([
+    ['refunded', 'processing', 'done', 1], ['cancelled', 'processing', 'refund_cancelled', 1], ['on_its_way', 'processing', 'processing', 1],
+    ['no_answer', 'no answer', 'no answer', 1], ['lost', 'no answer', 'refused', 0], ['refused', 'refused', 'refused', 0],
+]);

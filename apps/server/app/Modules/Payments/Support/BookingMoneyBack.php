@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Payments\Support;
+
+use App\Modules\Booking\Contracts\BackSum;
+use App\Modules\Booking\Contracts\MoneyBack;
+use App\Modules\Payments\Enums\CheckoutStatus;
+use App\Modules\Payments\Enums\RefundStatus;
+use App\Modules\Payments\Models\PatientDue;
+use App\Modules\Payments\Models\Refund;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/** Reads the refunds and dues of bookings for the pages of the Booking module; no lock, and the same few questions for one or for a page of them. */
+final class BookingMoneyBack implements MoneyBack
+{
+    public function of(array $bookingIds): array
+    {
+        // Put in order here: a sort in the query would tempt the database away from the index of the booking.
+        $rows = Refund::query()->whereIn('booking_id', $bookingIds)->get()->sortBy('id');
+        $netted = PatientDue::query()->whereIn('booking_id', $bookingIds)->where('netted_taka', '>', 0)->groupBy('booking_id')
+            ->selectRaw('booking_id, sum(netted_taka) AS taka')->pluck('taka', 'booking_id');
+        // The last try of a chain says where the money is; a "no" promises nothing.
+        $live = $rows->whereNotIn('id', $rows->pluck('retry_of_id')->filter()->all())->where('status', '!=', RefundStatus::Rejected->value)->groupBy('booking_id');
+
+        $sums = [];
+        foreach ($live->keys()->merge($netted->keys())->unique() as $bookingId) {
+            $all = $live->get($bookingId) ?? new Collection;
+            $decided = $all->where('status', '!=', RefundStatus::Requested->value);
+            $sums[(string) $bookingId] = new BackSum(
+                backTaka: (int) $decided->sum('amount_taka'),
+                walletTaka: (int) $decided->sum('wallet_taka'),
+                nettedTaka: (int) ($netted[$bookingId] ?? 0),
+                isAsked: $decided->count() < $all->count(),
+                isGiven: $decided->isNotEmpty() && $decided->every(static fn (Refund $one): bool => $one->status === RefundStatus::Succeeded->value),
+                reason: $decided->first()?->reason_code,
+                decidedAt: $decided->first()?->created_at,
+            );
+        }
+
+        return $sums;
+    }
+
+    /** The same sum as SettleBookingDebts, read without its locks: paid and not given back yet, against the price that is left. */
+    public function offered(array $shares): array
+    {
+        if ($shares === []) {
+            return [];
+        }
+        $ids = array_keys($shares);
+        $baskets = DB::table('checkouts')->where('purpose_type', 'booking')->whereIn('purpose_id', $ids)->whereIn('status', CheckoutStatus::BOUGHT)
+            ->orderBy('id')->get(['id', 'purpose_id', 'subtotal_taka'])->groupBy('purpose_id');
+        $charges = DB::table('checkout_lines')->whereIn('checkout_id', $baskets->map(static fn (Collection $own) => $own->first()->id)->values()->all())
+            ->where('kind', 'platform_fee')->groupBy('checkout_id')->selectRaw('checkout_id, sum(amount_taka) AS taka')->pluck('taka', 'checkout_id');
+        $dues = PatientDue::query()->whereIn('booking_id', $ids)->whereIn('status', ['open', 'paid'])->get(['booking_id', 'status', 'owed_taka'])->groupBy('booking_id');
+        // Money that bought nothing goes back by itself and is no part of what was paid for the booking.
+        $given = Refund::query()->from('refunds as r')->leftJoin('payments as p', 'p.id', '=', 'r.payment_id')->whereIn('r.booking_id', $ids)
+            ->whereIn('r.status', RefundStatus::LIVE)->whereRaw('p.late_after_hold IS NOT TRUE')
+            ->groupBy('r.booking_id')->selectRaw('r.booking_id, sum(r.amount_taka) AS taka')->pluck('taka', 'booking_id');
+
+        $offers = [];
+        foreach ($shares as $id => ['feeTaka' => $fee, 'bp' => $bp]) {
+            $own = $baskets->get($id) ?? new Collection;
+            $ofBooking = $dues->get($id) ?? new Collection;
+            $owed = (int) $ofBooking->where('status', 'open')->sum('owed_taka');
+            $paid = (int) $own->sum('subtotal_taka') + (int) $ofBooking->where('status', 'paid')->sum('owed_taka') - (int) ($given[$id] ?? 0);
+            $back = RefundParts::ofRule($fee + (int) ($charges[$own->first()?->id] ?? 0), $bp, $paid, $owed)['back'];
+            $offers[$id] = ['backTaka' => $back - min($back, $owed), 'dueTaka' => min($back, $owed)];
+        }
+
+        return $offers;
+    }
+}

@@ -1,7 +1,7 @@
 // AD-15, one booking (plan-WP-12 decisions 28 to 31 and 46, group D): what stands there, and the cancel
 // for a patient: what it sends, that two presses are one, and that a refusal loses no word.
 import { router } from '@inertiajs/react';
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { toast } from '@/kit/feedback/toast';
@@ -78,28 +78,33 @@ describe('AD-15, what stands on the page', () => {
     });
 
     it.each([
-        ['en', 5000, '250৳ (50% of the price)'],
-        ['bn', 5000, '250৳ (ফির 50%)'],
-        ['en', 3350, '250৳ (33.50% of the price)'],
+        ['not_yet', null, 'How much goes back is not worked out yet'],
+        ['second_person', null, 'Waits for a second person'],
+        ['on_its_way', 250, 'On its way'],
+        ['given_back', 250, 'Given back'],
+        ['nothing', 0, 'Nothing goes back'],
     ] as const)(
-        'writes the share as a percent, %s %i',
-        (locale, shareBp, line) => {
+        'says where the money is, and a sum only when it is sure (%s)',
+        (state, taka, line) => {
             renderKit(
                 <OfficeBooking
                     {...onePage}
                     cancel={null}
                     refund={{
-                        taka: 250,
-                        shareBp,
+                        state,
+                        taka,
+                        walletTaka: 0,
+                        nettedTaka: 0,
                         reason: 'office_cancel',
                         decidedAt: '2027-01-16T06:00:00Z',
-                        to: 'original_method',
                     }}
                 />,
-                { locale },
             );
 
-            expect(screen.getByText(line)).toBeInTheDocument();
+            const said = screen.getByText(line);
+            expect(said).toBeInTheDocument();
+            const card = said.parentElement!;
+            expect(card.textContent?.includes('৳')).toBe(taka !== null);
         },
     );
 
@@ -110,16 +115,20 @@ describe('AD-15, what stands on the page', () => {
                 cancel={null}
                 cancelReason={REASON}
                 refund={{
+                    state: 'on_its_way',
                     taka: 500,
-                    shareBp: 10000,
+                    walletTaka: 200,
+                    nettedTaka: 40,
                     reason: 'office_cancel',
                     decidedAt: '2027-01-16T06:00:00Z',
-                    to: 'original_method',
                 }}
             />,
         );
 
-        expect(screen.getByText(/500.*100/)).toBeInTheDocument();
+        const said = screen.getByText('On its way').parentElement;
+        expect(said).toHaveTextContent('500');
+        expect(screen.getByText(/200.*into the wallet/)).toBeInTheDocument();
+        expect(screen.getByText(/40.*open amount/)).toBeInTheDocument();
         expect(screen.getByText(REASON)).toBeInTheDocument();
         expect(
             screen.queryByRole('button', { name: 'Cancel for the patient' }),
@@ -279,6 +288,79 @@ describe('AD-15, the cancel', () => {
 });
 
 // The frame says it, once and where the write was sent from (kit/feedback/failed-writes.ts).
+describe('support writes down that the patient wants money back', () => {
+    const URL = '/admin/money/checkouts/c-1/refund-request';
+    const NO = 'A request for this payment is open already.';
+    const opened = <OfficeBooking {...onePage} askRefundUrl={URL} />;
+    /** Another tab, the patient in the app, or this press: the page comes back without the button. */
+    const closed = <OfficeBooking {...onePage} askRefundUrl={null} />;
+    const button = () =>
+        screen.queryByRole('button', {
+            name: w('en', 'money_office.ask.open'),
+        });
+    const press = async () => {
+        await userEvent.click(button()!);
+        const dialog = within(screen.getByRole('alertdialog'));
+        await userEvent.type(dialog.getByRole('textbox'), REASON);
+        await userEvent.click(
+            dialog.getByRole('button', {
+                name: w('en', 'money_office.ask.send'),
+            }),
+        );
+        expect(sent().url).toBe(URL);
+    };
+
+    it('says on the page why nothing was written when somebody was quicker', async () => {
+        const { rerender } = renderKit(opened);
+        await press();
+        setAdminPage('/admin/bookings/b-2', { errors: { ask: NO } });
+        act(() => {
+            sent().options.onError?.({ ask: NO });
+            sent().options.onFinish?.();
+        });
+        rerender(closed);
+
+        expect(button()).toBeNull();
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        // Once: the line at the top of the page is for the cancel.
+        const words = await screen.findByText(NO);
+        expect(words).toBeInTheDocument();
+        await waitFor(() => {
+            expect(document.activeElement).not.toBe(document.body);
+            expect(document.activeElement).toContainElement(words);
+        });
+        // It is no word of the cancel.
+        const cancel = await openCancel();
+        expect(cancel.queryByText(NO)).toBeNull();
+    });
+
+    it('goes on saying that it was sent, where the button stood', async () => {
+        const { rerender } = renderKit(opened);
+        await press();
+        act(() => {
+            sent().options.onSuccess?.({ props: {} });
+            sent().options.onFinish?.();
+        });
+        rerender(closed);
+
+        expect(button()).toBeNull();
+        expect(
+            await screen.findByText(w('en', 'money_office.ask.sent')),
+        ).toBeInTheDocument();
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+    });
+
+    it('does not open the window again by itself when the button comes back', async () => {
+        const { rerender } = renderKit(opened);
+        await userEvent.click(button()!);
+        rerender(closed);
+        rerender(opened);
+
+        expect(button()).toBeInTheDocument();
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+    });
+});
+
 it('leaves a dead line to the frame of the page: no second message', () => {
     const error = vi.spyOn(toast, 'error').mockReturnValue('id');
     renderKit(<OfficeBooking {...onePage} />);

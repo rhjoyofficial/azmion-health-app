@@ -1,0 +1,192 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Payments\Http\Support;
+
+use App\Core\Time\Clock;
+use App\Core\Ui\Words;
+use App\Models\User;
+use App\Modules\Payments\Actions\Checkout\DecideHeldPayment;
+use App\Modules\Payments\Actions\Refunds\TellPanel;
+use App\Modules\Payments\Enums\RefundStatus;
+use App\Modules\Payments\Models\Checkout;
+use App\Modules\Payments\Models\MoneyApproval;
+use App\Modules\Payments\Models\Payment;
+use App\Modules\Payments\Models\Refund;
+use App\Modules\Payments\Support\MoneyRights;
+use App\Modules\Payments\Support\OwnSide;
+use App\Modules\Payments\Support\SettingSecondPerson;
+use App\Modules\Payments\Support\StaffNames;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use LogicException;
+
+/**
+ * Everything that waits for a second person, oldest first (plan-WP-13 decision 44), for the finance pages: refunds that were asked for, and
+ * the rows of `money_approvals` that DecideApproval can answer. Whoever cannot answer a row sees it all the same, and why.
+ */
+final class WaitingRows
+{
+    /** More rows than this wait behind the first ones. */
+    public const int AT_ONCE = 50;
+
+    /** Kinds about a payment. A change of a setting is shown only to whoever may change settings. */
+    private const array MONEY_KINDS = [DecideHeldPayment::KIND, TellPanel::KIND];
+
+    public function __construct(private readonly OwnSide $ownSide, private readonly Clock $clock) {}
+
+    public function count(User $viewer): int
+    {
+        return (int) DB::query()->fromSub($this->asked()->toBase(), 'asked')->count() + $this->approvals($viewer)->count();
+    }
+
+    /** @return array{rows: list<array<string, mixed>>, hasMore: bool} WaitingList */
+    public function list(User $viewer): array
+    {
+        $refunds = $this->asked()->limit(self::AT_ONCE + 1)->toBase()->pluck('first_id')->all();
+        $approvals = $this->approvals($viewer)->orderBy('created_at')->orderBy('id')->limit(self::AT_ONCE + 1)->get();
+        $rows = $this->rows($viewer, array_map(strval(...), $refunds), $approvals);
+
+        return ['rows' => array_slice($rows, 0, self::AT_ONCE), 'hasMore' => count($rows) > self::AT_ONCE];
+    }
+
+    /** @return list<array<string, mixed>> what waits about the basket of this payment */
+    public function ofPayment(User $viewer, Payment $payment): array
+    {
+        $refunds = $this->asked()->where('checkout_id', $payment->checkout_id)->toBase()->pluck('first_id')->all();
+        $approvals = $this->approvals($viewer)->where(static fn (Builder $query) => $query
+            ->where(static fn (Builder $held) => $held->where('kind', DecideHeldPayment::KIND)->where('subject_id', $payment->id))
+            ->orWhere(static fn (Builder $panel) => $panel->where('kind', TellPanel::KIND)->whereIn('subject_id', Refund::query()->select('id')->where('checkout_id', $payment->checkout_id))))
+            ->orderBy('created_at')->get();
+
+        return $this->rows($viewer, array_map(strval(...), $refunds), $approvals);
+    }
+
+    /**
+     * One line per request: a refund over two baskets is asked for once and answered once.
+     *
+     * @return Builder<Refund>
+     */
+    private function asked(): Builder
+    {
+        return Refund::query()->where('status', RefundStatus::Requested->value)->groupBy('booking_id', 'reason_code', 'cause_ref')
+            ->selectRaw('min(id::text) AS first_id, min(created_at) AS asked_at')->orderByRaw('min(created_at), min(id::text)');
+    }
+
+    /** @return Builder<MoneyApproval> */
+    private function approvals(User $viewer): Builder
+    {
+        $kinds = Gate::forUser($viewer)->allows(MoneyRights::OF_KIND[SettingSecondPerson::KIND]) ? [...self::MONEY_KINDS, SettingSecondPerson::KIND] : self::MONEY_KINDS;
+
+        return MoneyApproval::query()->where('status', 'pending')->where('expires_at', '>', $this->clock->now())->whereIn('kind', $kinds);
+    }
+
+    /**
+     * @param  array<int, string>  $refundIds  the first row of each request
+     * @param  Collection<int, MoneyApproval>  $approvals
+     * @return list<array<string, mixed>> of WaitingRow, oldest first
+     */
+    private function rows(User $viewer, array $refundIds, Collection $approvals): array
+    {
+        $first = Refund::query()->with('checkout')->whereKey($refundIds)->get();
+        // All rows of these requests: their sums belong together.
+        $sums = Refund::query()->where('status', RefundStatus::Requested->value)->whereIn('cause_ref', $first->pluck('cause_ref'))
+            ->groupBy('booking_id', 'reason_code', 'cause_ref')->selectRaw("concat_ws('|', booking_id, reason_code, cause_ref) AS request, sum(amount_taka) AS taka")->toBase()->pluck('taka', 'request');
+        $payments = Payment::query()->with('checkout')->whereKey($approvals->where('kind', DecideHeldPayment::KIND)->pluck('subject_id'))->get()->keyBy('id');
+        $onTheirWay = Refund::query()->with('checkout')->whereKey($approvals->where('kind', TellPanel::KIND)->pluck('subject_id'))->get()->keyBy('id');
+
+        /** @var list<array<string, mixed>> $rows */
+        $rows = [];
+        foreach ($first as $refund) {
+            $said = $refund->rule_snapshot;
+            $rows[] = ['id' => $refund->id, 'asks' => $refund->reason_code === 'office_cancel' ? 'office_cancel' : 'refund',
+                'amountTaka' => (int) ($sums->get("{$refund->booking_id}|{$refund->reason_code}|{$refund->cause_ref}") ?? throw new LogicException("refund {$refund->id} waits without a sum")), 'setting' => null,
+                'weAlone' => isset($said['we_alone']) ? (bool) $said['we_alone'] : null, 'by' => $refund->requested_by, 'note' => isset($said['note']) ? (string) $said['note'] : null,
+                'at' => $refund->created_at, 'endsAt' => null, 'paymentId' => $refund->payment_id, 'basket' => $refund->checkout, 'key' => MoneyRights::HAND_REFUND, 'isRefund' => true];
+        }
+        foreach ($approvals as $row) {
+            $about = $payments->get($row->subject_id) ?? $onTheirWay->get($row->subject_id);
+            $rows[] = ['id' => $row->id, 'asks' => self::asks($row), 'amountTaka' => $row->kind === SettingSecondPerson::KIND ? null : $row->amount_taka, 'setting' => self::setting($row),
+                'weAlone' => null, 'by' => $row->requested_by, 'note' => $row->reason, 'at' => $row->created_at, 'endsAt' => $row->expires_at,
+                'paymentId' => $about instanceof Refund ? $about->payment_id : $about?->id, 'basket' => $about?->checkout, 'key' => MoneyRights::OF_KIND[$row->kind], 'isRefund' => false];
+        }
+
+        return $this->finish($viewer, self::oldestFirst($rows));
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return Collection<int, array<string, mixed>>
+     */
+    private static function oldestFirst(array $rows): Collection
+    {
+        usort($rows, static fn (array $a, array $b): int => [$a['at'], $a['id']] <=> [$b['at'], $b['id']]);
+
+        return new Collection($rows);
+    }
+
+    /**
+     * Names, addresses, and whether this viewer may answer.
+     *
+     * @param  Collection<int, array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private function finish(User $viewer, Collection $rows): array
+    {
+        $names = StaffNames::of($rows->pluck('by'));
+        $mine = User::query()->whereKey($viewer->id)->orWhere(static fn ($query) => $query->whereNotNull('phone_hash')
+            ->whereRaw('phone_hash = (SELECT me.phone_hash FROM users me WHERE me.id = ?)', [$viewer->id]))->pluck('id');
+        $baskets = $rows->pluck('basket')->filter();
+        $own = $this->ownSide->of($viewer, $baskets->map(static fn (Checkout $basket): array => [$basket->payer_user_id, $basket->person_id])->values()->all());
+        $holds = $rows->pluck('key')->unique()->mapWithKeys(static fn (string $key): array => [$key => Gate::forUser($viewer)->allows($key)]);
+        $mayRead = Gate::forUser($viewer)->allows('payments.ledger.read');
+
+        return array_values($rows->map(static function (array $row) use ($names, $mine, $own, $holds, $mayRead): array {
+            $basket = $row['basket'];
+            $whyNot = match (true) {
+                ! $holds[$row['key']] => 'no_right',
+                $basket !== null && $own[OwnSide::key($basket->payer_user_id, $basket->person_id)] => 'own_side',
+                $mine->contains($row['by']) => 'asked_yourself',
+                default => null,
+            };
+
+            return ['id' => $row['id'], 'asks' => $row['asks'], 'amountTaka' => $row['amountTaka'], 'setting' => $row['setting'], 'weAlone' => $row['weAlone'],
+                'askedBy' => $names[$row['by']] ?? null, 'note' => $row['note'], 'askedAt' => $row['at']->toIso8601ZuluString(), 'endsAt' => $row['endsAt']?->toIso8601ZuluString(),
+                'paymentUrl' => $row['paymentId'] === null || ! $mayRead ? null : MoneyAddress::payment($row['paymentId']),
+                'approveUrl' => $whyNot === null ? self::address($row, 'approve') : null, 'refuseUrl' => $whyNot === null ? self::address($row, 'refuse') : null, 'whyNot' => $whyNot];
+        })->all());
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  'approve'|'refuse'  $what
+     */
+    private static function address(array $row, string $what): string
+    {
+        return $row['isRefund'] ? MoneyAddress::refund($row['id'], $what) : MoneyAddress::approval($row['id'], $what);
+    }
+
+    private static function asks(MoneyApproval $row): string
+    {
+        return match ($row->kind) {
+            DecideHeldPayment::KIND => ($row->payload['release'] ?? false) === true ? 'release' : 'refuse',
+            TellPanel::KIND => ($row->payload['arrived'] ?? false) === true ? 'arrived' : 'not_arrived',
+            default => 'setting',
+        };
+    }
+
+    /** "Second person from: 5000" */
+    private static function setting(MoneyApproval $row): ?string
+    {
+        if ($row->kind !== SettingSecondPerson::KIND) {
+            return null;
+        }
+        $value = $row->payload['value'] ?? null;
+
+        return Words::get('settings_catalogue.'.($row->payload['key'] ?? '').'.label').': '
+            .(is_string($value) ? $value : json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    }
+}

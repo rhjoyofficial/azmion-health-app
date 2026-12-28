@@ -143,6 +143,13 @@ export const adminNav: NavNode[] = [
         labelKey: 'admin_nav.finance',
         icon: Wallet,
         children: [
+            // WP-13: payments, refunds and what waits for a second person.
+            {
+                key: 'money',
+                labelKey: 'admin_nav.money',
+                href: '/admin/money',
+                permissions: ['payments.ledger.read'],
+            },
             // WP-13a: the receipts, invoices and credit notes.
             {
                 key: 'money-papers',

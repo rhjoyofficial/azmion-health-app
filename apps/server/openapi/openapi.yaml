@@ -926,6 +926,34 @@ paths:
                 '422': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
     /bookings/{booking}/pay:
+        get:
+            operationId: quotePayment
+            summary: 'What a held booking costs now, with and without the wallet.'
+            description: 'Asked anew at every look; nothing is held by it. Send the sum of the chosen way back as total. running says that a payment is under way: this = of this booking and this login, due = another one that holds an open amount of before; its ids are null when this login may not see it. is_paid_by_another = somebody of the family is paying right now (send instead: true to pay in their place). is_open is false while paying is paused. Problem: nothing_to_pay (409). A caregiver needs the scope payments as well.'
+            tags: [Payments]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/BookingId' }
+            responses:
+                '200':
+                    description: The sums of now.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/PaymentOffer',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
         post:
             operationId: payBooking
             summary: 'Pay a held booking: open the page of the bank.'
@@ -1009,6 +1037,39 @@ paths:
                 '422': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
                 '503': { $ref: '#/components/responses/Problem' }
+    /payments/{payment}:
+        get:
+            operationId: showPaymentState
+            summary: 'What the server knows about a payment, for the app that waits for the bank.'
+            description: 'Ask every 3 seconds for 2 minutes and then slowly. ends: asking = the bank has not answered, paid, failed, held = the bank wants us to look at it, unused = it came but bought nothing and goes back, over = it was ended here. Only the login that pays may ask.'
+            tags: [Payments]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: payment,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+            responses:
+                '200':
+                    description: The state of now.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/PaymentState',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
     /me/papers/{invoice}:
         get:
             operationId: downloadMyPaper
@@ -1033,6 +1094,142 @@ paths:
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /me/payments:
+        get:
+            operationId: listMyPayments
+            summary: 'What I have paid or wanted to pay, the newest first.'
+            tags: [Payments]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Limit' }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200':
+                    description: One page of them.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data, meta, links]
+                                properties:
+                                    data:
+                                        type: array
+                                        items:
+                                            {
+                                                $ref: '#/components/schemas/MyPayment',
+                                            }
+                                    meta:
+                                        {
+                                            $ref: '#/components/schemas/CursorMeta',
+                                        }
+                                    links:
+                                        {
+                                            $ref: '#/components/schemas/CursorLinks',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /me/payments/{checkout}:
+        get:
+            operationId: showMyPayment
+            summary: 'One payment of mine: its lines, and what comes back.'
+            description: 'booking_id is null when this login may not see the booking any more. A refund that waits for a second person is requested: its sums may still change.'
+            tags: [Payments]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: checkout,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+            responses:
+                '200':
+                    description: The payment.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/MyPaymentDetail',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /me/payments/{checkout}/refund-requests:
+        post:
+            operationId: askForMoneyBack
+            summary: 'Ask for money back. Somebody of the office answers.'
+            description: 'It moves no money. A second question gives the first one back (200) while that is open. Problem: nothing_to_give_back (409).'
+            tags: [Payments]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: checkout,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [reason]
+                            properties:
+                                reason:
+                                    {
+                                        type: string,
+                                        minLength: 1,
+                                        maxLength: 500,
+                                    }
+            responses:
+                '200':
+                    description: It was asked before and is still open.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/RefundRequest',
+                                        }
+                '201':
+                    description: It is asked.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/RefundRequest',
+                                        }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
     /me/payments/{checkout}/stop:
         post:
@@ -5250,7 +5447,7 @@ components:
         Booking:
             type: object
             additionalProperties: false
-            description: 'pay_by, cancel_share_bp and refund_taka are absent for somebody the bookings were only shared with.'
+            description: 'pay_by, cancel_share_bp, cancel_taka, refund_taka and refund_state are absent for somebody the bookings were only shared with. cancel_taka is what a cancel gives back now, an open amount of the booking taken off. refund_taka is what is decided to come back; it is null while refund_state is not_yet or second_person: promise no sum then.'
             required:
                 [
                     id,
@@ -5304,7 +5501,21 @@ components:
                 doctor_cannot_come: { type: boolean }
                 fee_taka: { type: integer }
                 cancel_share_bp: { type: [integer, 'null'] }
+                cancel_taka: { type: [integer, 'null'] }
                 refund_taka: { type: [integer, 'null'] }
+                refund_state:
+                    {
+                        type: [string, 'null'],
+                        enum:
+                            [
+                                not_yet,
+                                second_person,
+                                on_its_way,
+                                given_back,
+                                nothing,
+                                null,
+                            ],
+                    }
         DoctorBooking:
             type: object
             additionalProperties: false
@@ -5872,6 +6083,241 @@ components:
                     type: [string, 'null']
                 last:
                     type: string
+        PaymentLine:
+            type: object
+            additionalProperties: false
+            required: [kind, taka]
+            properties:
+                kind:
+                    {
+                        type: string,
+                        enum: [doctor_service, platform_fee, due, wallet],
+                    }
+                taka:
+                    {
+                        type: integer,
+                        description: 'Whole taka; below zero for the wallet part.',
+                    }
+        PaymentQuote:
+            type: object
+            additionalProperties: false
+            required: [lines, to_pay_taka]
+            properties:
+                lines:
+                    {
+                        type: array,
+                        items: { $ref: '#/components/schemas/PaymentLine' },
+                    }
+                to_pay_taka: { type: integer, minimum: 0 }
+        PaymentOffer:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    pay_by,
+                    is_open,
+                    wallet_taka,
+                    with_wallet,
+                    without_wallet,
+                    is_paid_by_another,
+                    running,
+                    running_checkout_id,
+                    running_payment_id,
+                    running_booking_id,
+                ]
+            properties:
+                pay_by: { type: [string, 'null'], format: date-time }
+                is_open: { type: boolean }
+                wallet_taka: { type: integer, minimum: 0 }
+                with_wallet:
+                    {
+                        oneOf:
+                            [
+                                { $ref: '#/components/schemas/PaymentQuote' },
+                                { type: 'null' },
+                            ],
+                    }
+                without_wallet: { $ref: '#/components/schemas/PaymentQuote' }
+                is_paid_by_another: { type: boolean }
+                running: { type: [string, 'null'], enum: [this, due, null] }
+                running_checkout_id: { type: [string, 'null'], format: uuid }
+                running_payment_id: { type: [string, 'null'], format: uuid }
+                running_booking_id: { type: [string, 'null'], format: uuid }
+        PaymentState:
+            type: object
+            additionalProperties: false
+            required: [status, ends, checkout_id]
+            properties:
+                status:
+                    {
+                        type: string,
+                        enum:
+                            [
+                                initiated,
+                                pending,
+                                on_hold,
+                                closed,
+                                paid,
+                                failed,
+                                cancelled,
+                                expired,
+                                refunded,
+                                partially_refunded,
+                            ],
+                    }
+                ends:
+                    {
+                        type: string,
+                        enum: [asking, paid, failed, held, unused, over],
+                    }
+                checkout_id: { type: string, format: uuid }
+        MyPayment:
+            type: object
+            additionalProperties: false
+            required: [id, state, total_taka, back_taka, at]
+            properties:
+                id: { type: string, format: uuid }
+                state:
+                    {
+                        type: string,
+                        enum:
+                            [
+                                under_way,
+                                held,
+                                unused,
+                                not_paid,
+                                paid,
+                                free,
+                                partially_refunded,
+                                refunded,
+                            ],
+                    }
+                total_taka: { type: integer, minimum: 0 }
+                back_taka:
+                    {
+                        type: integer,
+                        minimum: 0,
+                        description: 'What is decided to go back.',
+                    }
+                at: { type: string, format: date-time }
+        MyPaymentDetail:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    id,
+                    state,
+                    total_taka,
+                    back_taka,
+                    at,
+                    booking_id,
+                    lines,
+                    refunds,
+                    may_ask_refund,
+                    is_refund_asked,
+                    refund_answer,
+                ]
+            properties:
+                id: { type: string, format: uuid }
+                state:
+                    {
+                        type: string,
+                        enum:
+                            [
+                                under_way,
+                                held,
+                                unused,
+                                not_paid,
+                                paid,
+                                free,
+                                partially_refunded,
+                                refunded,
+                            ],
+                    }
+                total_taka: { type: integer, minimum: 0 }
+                back_taka:
+                    {
+                        type: integer,
+                        minimum: 0,
+                        description: 'What is decided to go back.',
+                    }
+                at: { type: string, format: date-time }
+                booking_id: { type: [string, 'null'], format: uuid }
+                lines:
+                    {
+                        type: array,
+                        items: { $ref: '#/components/schemas/PaymentLine' },
+                    }
+                refunds:
+                    {
+                        type: array,
+                        items: { $ref: '#/components/schemas/MyRefund' },
+                    }
+                may_ask_refund: { type: boolean }
+                is_refund_asked: { type: boolean }
+                refund_answer:
+                    {
+                        type: [string, 'null'],
+                        description: 'What the office answered to the last question, when it was no refund.',
+                    }
+        MyRefund:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    id,
+                    status,
+                    reason,
+                    back_taka,
+                    wallet_taka,
+                    netted_taka,
+                    decided_at,
+                    done_at,
+                ]
+            properties:
+                id: { type: string, format: uuid }
+                status:
+                    {
+                        type: string,
+                        enum:
+                            [
+                                requested,
+                                approved,
+                                initiated,
+                                succeeded,
+                                failed,
+                                rejected,
+                            ],
+                    }
+                reason: { type: string }
+                back_taka:
+                    {
+                        type: integer,
+                        minimum: 0,
+                        description: 'All that comes back, the wallet part with it.',
+                    }
+                wallet_taka: { type: integer, minimum: 0 }
+                netted_taka:
+                    {
+                        type: integer,
+                        minimum: 0,
+                        description: 'What paid an open amount of before; not in back_taka.',
+                    }
+                decided_at: { type: string, format: date-time }
+                done_at:
+                    {
+                        type: [string, 'null'],
+                        format: date-time,
+                        description: 'When the bank said that it has arrived.',
+                    }
+        RefundRequest:
+            type: object
+            additionalProperties: false
+            required: [id, status, asked_at]
+            properties:
+                id: { type: string, format: uuid }
+                status: { type: string, enum: [open, answered] }
+                asked_at: { type: string, format: date-time }
         CursorMeta:
             type: object
             additionalProperties: false

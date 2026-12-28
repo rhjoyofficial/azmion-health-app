@@ -6,11 +6,13 @@ namespace App\Modules\Payments;
 
 use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Settings\Contracts\SecondPerson;
+use App\Modules\Booking\Contracts\MoneyBack;
 use App\Modules\Booking\Contracts\OwnMoney;
 use App\Modules\Booking\Contracts\PaymentDoor;
 use App\Modules\Booking\Events\BookingCancelled;
 use App\Modules\Booking\Events\UnpaidBookingEnded;
 use App\Modules\Payments\Contracts\FeeLookup;
+use App\Modules\Payments\Contracts\RefundRequestDoor;
 use App\Modules\Payments\DataRights\MoneySection;
 use App\Modules\Payments\Events\CheckoutPaid;
 use App\Modules\Payments\Events\MoneyNeedsYou;
@@ -21,8 +23,11 @@ use App\Modules\Payments\Listeners\LetGoOfEndedBooking;
 use App\Modules\Payments\Listeners\MakePapers;
 use App\Modules\Payments\Listeners\SettleDebtOfCancelledBooking;
 use App\Modules\Payments\Listeners\TellAboutMoney;
+use App\Modules\Payments\Listeners\WatchRepeatedRefunds;
 use App\Modules\Payments\Models\DoctorFeeOffer;
 use App\Modules\Payments\Policies\DoctorFeeOfferPolicy;
+use App\Modules\Payments\Support\AskForPayerDoor;
+use App\Modules\Payments\Support\BookingMoneyBack;
 use App\Modules\Payments\Support\DatabaseFeeLookup;
 use App\Modules\Payments\Support\GatewayDoor;
 use App\Modules\Payments\Support\OwnBookingMoney;
@@ -40,7 +45,9 @@ final class PaymentsServiceProvider extends ServiceProvider
     /** @var array<class-string, class-string> */
     public array $bindings = [
         OwnMoney::class => OwnBookingMoney::class,
+        MoneyBack::class => BookingMoneyBack::class,
         PaymentDoor::class => GatewayDoor::class,
+        RefundRequestDoor::class => AskForPayerDoor::class,
         FeeLookup::class => DatabaseFeeLookup::class,
         SecondPerson::class => SettingSecondPerson::class,
     ];
@@ -61,6 +68,7 @@ final class PaymentsServiceProvider extends ServiceProvider
         Event::listen(RefundDone::class, [TellAboutMoney::class, 'done']);
         Event::listen(CheckoutPaid::class, [MakePapers::class, 'paid']);
         Event::listen(RefundDecided::class, [MakePapers::class, 'decided']);
+        Event::listen(RefundDecided::class, [WatchRepeatedRefunds::class, 'handle']);
 
         if ($this->app->routesAreCached()) {
             return;

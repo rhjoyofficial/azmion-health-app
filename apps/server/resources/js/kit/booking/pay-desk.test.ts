@@ -15,8 +15,8 @@ const files = (readdirSync(root, { recursive: true }) as string[])
             /\.tsx?$/.test(name) &&
             !/\.(test|d)\.tsx?$/.test(name) &&
             !GENERATED.test(name) &&
-            // The address the server would give.
-            name !== 'kit/booking/test-fixtures.ts',
+            // The addresses the server would give.
+            !/^kit\/(booking|money)\/test-fixtures\.ts$/.test(name),
     )
     .map((name) => ({
         name,
@@ -28,6 +28,8 @@ const files = (readdirSync(root, { recursive: true }) as string[])
 
 const DESK = 'kit/booking/pay-desk.ts';
 const STEPS = 'pages/patient/booking/steps.tsx';
+const PAY = 'pages/patient/payments/pay.tsx';
+const NEWS = 'kit/booking/pay-news.tsx';
 
 /** Every place of these words: the file, once for each. */
 const found = (words: RegExp) =>
@@ -41,6 +43,7 @@ describe('the way to the payment', () => {
     it('reads the real source', () => {
         expect(files.length).toBeGreaterThan(300);
         expect(textOf(STEPS)).toContain('usePayDesk(');
+        expect(textOf(PAY)).toContain('usePayDesk(');
     });
 
     it('is one function, called in one place, with the wish', () => {
@@ -49,10 +52,13 @@ describe('the way to the payment', () => {
             /const sendPayment = \(wish: PayWish\) => \{\s+if \(!isAlive\(wish\)/,
         );
         expect(textOf(DESK)).toContain('sendPayment(wish);');
-        // What it sends is written nowhere else, and it is the only send of its file.
-        expect(found(/\bpractice['"]?\s*:/)).toEqual([DESK]);
-        expect(textOf(DESK).match(/\bsend\(/g)).toHaveLength(1);
-        expect(textOf(DESK).match(/location\.assign\(/g)).toHaveLength(1);
+        // What it sends is written in two places: the type here, and the one press of the page with the sum.
+        expect(found(/\buse_wallet['"]?\s*:/)).toEqual([DESK, PAY]);
+        // One send opens the page with the sum, one pays. No other way leads to an address.
+        expect(textOf(DESK).match(/\bsend\(/g)).toHaveLength(2);
+        expect(textOf(DESK)).toMatch(/send\(\s*'get',\s*url,\s*\{\},/);
+        expect(textOf(DESK)).toMatch(/send\(\s*'post',\s*url,\s*wish\.how,/);
+        expect(textOf(DESK)).not.toMatch(/location\.(assign|replace|href)/);
     });
 
     it('begins with a press: only there a wish is made', () => {
@@ -61,11 +67,25 @@ describe('the way to the payment', () => {
         expect(textOf(DESK)).toMatch(
             /press: \(how, steps\) => \{[\s\S]*new PayWish\(how\)/,
         );
-        // One desk on one page. "Pay", and the answer to the question about the recording: those two press.
-        expect(found(/\busePayDesk\(/)).toEqual([DESK, STEPS]);
-        expect(found(/\bdesk\.press\(/)).toEqual([STEPS, STEPS]);
-        expect(found(/PayDesk\b/).filter((name) => name !== DESK)).toEqual(
-            found(/PayDesk\b/).filter((name) => name === STEPS),
+        // One desk on each of the two pages. The steps: "Pay", and the answer to the question about the recording. The page with the
+        // sum: one place, for "Pay" and for the answer to "pay instead".
+        expect(found(/\busePayDesk\(/)).toEqual([DESK, STEPS, PAY]);
+        expect(found(/\bdesk\.press\(/)).toEqual([STEPS, STEPS, PAY]);
+        expect(textOf(STEPS).match(/desk\.press\('go', /g)).toHaveLength(2);
+        expect(textOf(PAY)).not.toMatch(/desk\.press\(\s*'go'/);
+        expect(
+            [...new Set(found(/PayDesk\b/))].filter((name) => name !== DESK),
+        ).toEqual([NEWS, STEPS, PAY]);
+    });
+
+    it('sends the sum that stands on the button, and "instead" only after its question', () => {
+        expect(textOf(PAY)).toMatch(
+            /desk\.press\(\{ use_wallet: useWallet, total, instead \}, \[\]\)/,
+        );
+        // `true` once: in the answer to the question.
+        expect(textOf(PAY).match(/\bsend\(true\)/g)).toHaveLength(1);
+        expect(textOf(PAY)).toMatch(
+            /onConfirm=\{\(\) => \{\s+flushSync\(\(\) => setAsksInstead\(false\)\);\s+send\(true\);/,
         );
     });
 
@@ -84,7 +104,13 @@ describe('the way to the payment', () => {
         const uses = [...textOf(STEPS).matchAll(/\bpay\.url\b(.{0,9})/g)];
         expect(uses.map(([, after]) => after)).toEqual([' === null']);
         expect(found(/\bpay\.url\b/)).toEqual([STEPS]);
-        expect(found(/BookingStepsPage\['pay'\]/)).toEqual([DESK]);
+        // The page with the sum gives it to the desk, and asks whether there is one.
+        expect(
+            [...textOf(PAY).matchAll(/\bpayUrl\b(.{0,9})/g)].map(
+                ([, after]) => after,
+            ),
+        ).toEqual(["',", ' }, isOve', ' === null']);
+        expect(found(/\bprops\.payUrl\b/)).toEqual([PAY, PAY]);
         expect(found(/bookings[^'"`\n]*\/pay\b|\/pay['"`]/)).toEqual([]);
         expect(
             files

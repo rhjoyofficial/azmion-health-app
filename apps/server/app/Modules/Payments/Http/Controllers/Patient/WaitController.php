@@ -4,18 +4,26 @@ declare(strict_types=1);
 
 namespace App\Modules\Payments\Http\Controllers\Patient;
 
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use App\Modules\Accounts\Support\AccountPages;
+use App\Modules\Foundation\Http\AuthPages;
+use App\Modules\Payments\Actions\Checkout\WatchPayment;
+use App\Modules\Payments\Http\Support\PaymentPages;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Inertia\Response;
 
-/** "We are asking the bank", and the question whether the answer is there. Not built yet: every address answers 404 until group B of WP-13a fills it. */
+/** "We are asking the bank" (plan-WP-13 decision 10). The way back from the bank proves nothing: the page says what the server knows. */
 final class WaitController
 {
-    public function show(): never
+    public function show(Request $request, string $payment, WatchPayment $watch, PaymentPages $pages): Response
     {
-        throw new NotFoundHttpException;
+        $payer = AccountPages::user($request);
+
+        return AuthPages::render('patient/payments/wait', $pages->wait($payer, $watch->handle($payer, $payment)));
     }
 
-    public function state(): never
+    public function state(Request $request, string $payment, WatchPayment $watch): JsonResponse
     {
-        throw new NotFoundHttpException;
+        return new JsonResponse(PaymentPages::state($watch->handle(AccountPages::user($request), $payment)), headers: ['Cache-Control' => 'no-store, private']);
     }
 }
