@@ -6,7 +6,12 @@ The two notification tables of M09 live elsewhere: `notification_templates` and 
 
 ## Messages (WP-15a)
 
-How a message leaves stands in `app/Core/Notify` (see `app/Core/README.md`). This module has the pages about it: the notice centre of patients, doctors and staff (`NoticeController`), the texts (AD-37, `support.templates.edit` and, for publishing, `support.templates.publish` with a fresh step-up) and the message log (`support.message_log.read`). The routes stand; the controllers answer 404 until their groups fill them. A number is searched for by POST, so it stands in no address. `Messages\LoginThatPaid` answers for the circle `payer`: only the login that paid hears about a payment.
+How a message leaves stands in `app/Core/Notify` (see `app/Core/README.md`). This module has the pages about it: the notice centre of patients, doctors and staff (`NoticeController`), the texts (AD-37, `support.templates.edit` and, for publishing, `support.templates.publish` with a fresh step-up) and the message log (`support.message_log.read`). The routes stand; `NoticeController` answers 404 until its group fills it. `Messages\LoginThatPaid` answers for the circle `payer`: only the login that paid hears about a payment.
+
+- **A text** (`Actions/Texts`) is one key, channel and language. `TextVersions` locks it for every change and gives the one number of the page for the published words and the draft together: `SaveText`, `PublishText` and `RestoreText` refuse any other number with 409, so nobody writes over or publishes words they have not seen. A published row never changes: a change is a new version, and going back publishes the old words as a new version too.
+- **What a text may say** is asked in `TextRules` when it is saved and again when it is published: only values that the versions sent so far have named (a value nobody gives would stop the message), the code and the link stay, a text of `otp.` and `security.` keeps all its values, no typed address, our name only as `{{brand}}`, and in SMS, mail and push no word of `FixedWords` (specialities, generic names, a short list). An ordinary or critical SMS of more than one part needs a yes to that number.
+- **The message log** (`Actions/Log`) never reads the column with the words. A number is searched for by POST: `NumberSearches` keeps its blind index and its masked form in the session for as long as a step-up lasts, and only a random id stands in the address. The audit log says that somebody searched, not for whom.
+- A message without the title of a notice has its plain name in `lang/json/message_texts` (`message_texts.name.<key>`), for staff only.
 
 ## What the database already refuses
 
