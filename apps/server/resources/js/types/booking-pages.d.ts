@@ -91,7 +91,7 @@ export type QuestionType = 'text' | 'long_text' | 'choice';
 export type ConsentState = 'given' | 'due' | 'later';
 
 /** App\Modules\Booking\Contracts\PaymentStep. */
-export type PayKind = 'practice' | 'redirect';
+export type PayKind = 'redirect';
 
 export type BookingTab = 'upcoming' | 'past';
 
@@ -384,14 +384,12 @@ export type ConsentStep = {
 };
 
 /**
- * POST `url` with { practice: 'paid' | 'failed' }; goes back to the page of the booking (303) with a toast
- * `booking.paid.<answer>`. Built by the lead. Refusals in errors.form: `payments_not_open`, `consult_consent_due` (the page shows
- * the tick), `practice_failed`.
+ * GET `url`: the page with the sum (`patient/payments/pay`, types/payment-pages.d.ts). Nothing is paid from the steps.
  */
 export type PayStep = {
-    /** Why: the practice buttons, or a page of the payment service (WP-13). Who: side. Basis: D23. */
+    /** Why: how it is paid; one way today. Who: side. Basis: D23. */
     kind: PayKind;
-    /** Why: pays; null for a caregiver without the scope `payments`, who is told that the patient pays. Who: side. Basis: route table. */
+    /** Why: leads to paying; null for a caregiver without the scope `payments`, who is told that the patient pays. Who: side. Basis: route table. */
     url: string | null;
 };
 
@@ -938,7 +936,7 @@ export type OfficeBookingPage = {
 //   GET  /bookings/{id}/voice-notes/{note}       { data: ApiVoiceNote }                  side, doctor
 //   GET  /bookings/{id}/voice-notes/{note}/sound the sound itself, with the token       side, doctor
 //   POST /bookings/{id}/consent { consent, version, shown_locale }  201 { data: { consent_record_id } }                built
-//   POST /bookings/{id}/pay { practice }         { data: { answer, booking: ApiHeldBooking } }                          built
+//   GET and POST /bookings/{id}/pay: module Payments (types/payment-pages.d.ts, openapi.yaml)
 
 /** One free time (schema FreeSlot). */
 export type ApiFreeSlot = {

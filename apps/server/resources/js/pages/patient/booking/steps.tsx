@@ -13,6 +13,7 @@ import { AccountCard, wrapButton } from '@/kit/accounts/account-page';
 import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
+import { isDocumentOfBack, useCameBack } from '@/kit/booking/came-back';
 import { ConsentSection } from '@/kit/booking/consent-section';
 import { HelpInWindow } from '@/kit/booking/help-now';
 import { HoldClock, useHeldSeconds } from '@/kit/booking/hold-clock';
@@ -23,12 +24,11 @@ import type {
     Waiting,
 } from '@/kit/booking/intake-section';
 import { LeaveGuard, useLeaveGuard } from '@/kit/booking/leave-guard';
-import type { Unsaved } from '@/kit/booking/leave-guard';
 import { useLeaveWords } from '@/kit/booking/leave-words';
 import { LostLine } from '@/kit/booking/lost-line';
-import { useFocusOnNews } from '@/kit/booking/news-focus';
 import { usePayDesk } from '@/kit/booking/pay-desk';
 import type { PayDesk, PayStep } from '@/kit/booking/pay-desk';
+import { LeftWhilePaying, PayNews } from '@/kit/booking/pay-news';
 import { useLook } from '@/kit/booking/use-look';
 import { useSend } from '@/kit/booking/use-send';
 import { VoiceRecorder } from '@/kit/booking/voice-recorder';
@@ -69,8 +69,18 @@ function Steps(props: BookingStepsPage) {
     const [asksYes, setAsksYes] = useState(false);
     const hasRunOut = useHeldSeconds(props.payBy, props.serverNow) === 0;
     const desk = usePayDesk(props.pay, hasRunOut);
-    const isPaying = desk.phase === 'paying';
-    // Not while a payment is out, nor while nobody knows what became of one: then there is only to wait, or to look.
+    /** The page with the sum is on its way, and it takes this one away. */
+    const isPaying = desk.phase === 'opening';
+    const { look } = useLook();
+
+    // Back from the bank by way of the page with the sum: this window has never heard the time that stands in the history.
+    useCameBack(() => {
+        if (isDocumentOfBack()) {
+            look(() => {});
+        }
+    });
+
+    // Not while the next page is on its way, nor while nobody knows what became of one: then there is only to wait, or to look.
     const isOver = hasRunOut && !isPaying && desk.doubt === null;
 
     /** Leaves the page only when the typed words are safe, or when the person says so. */
@@ -118,7 +128,7 @@ function Steps(props: BookingStepsPage) {
                         {props.formClosed}
                     </Alert>
                 )}
-                {/* While the payment is on its way nothing else can be pressed or typed: the page that comes would take it away. */}
+                {/* While the page with the sum is on its way nothing else can be pressed or typed: the page that comes would take it away. */}
                 <fieldset disabled={isPaying} className="contents">
                     {props.intake === null ? null : (
                         <IntakeSection
@@ -378,10 +388,8 @@ function PayCard({
 }) {
     const { t } = useI18n();
     const { unsaved } = useLeaveGuard();
-    /** The button that was pressed while a recording is not sent. The question about it is open. */
-    const [asksAbout, setAsksAbout] = useState<
-        Parameters<PayDesk['press']>[0] | null
-    >(null);
+    /** "Pay" was pressed while a recording is not sent. The question about it is open. */
+    const [asks, setAsks] = useState(false);
     const busy = desk.phase !== 'idle';
     const isShut = hasRunOut || desk.ended === 'changed';
 
@@ -402,24 +410,22 @@ function PayCard({
     };
     const lastWords = desk.knowsWords ? [] : [words(false)];
 
-    const press = (how: Parameters<PayDesk['press']>[0]) => {
+    const press = () => {
         desk.clear();
 
         if (consent.state === 'due') {
             toConsent();
         } else if (voice.current?.hasUnsent()) {
-            setAsksAbout(how);
+            setAsks(true);
         } else {
-            desk.press(how, lastWords);
+            desk.press('go', lastWords);
         }
     };
 
     /** An answer to the question is a new press on "Pay". The window has to be gone: an open one ends every wish. */
     const answer = (steps: PayStep[]) => {
-        if (asksAbout !== null) {
-            flushSync(() => setAsksAbout(null));
-            desk.press(asksAbout, steps);
-        }
+        flushSync(() => setAsks(false));
+        desk.press('go', steps);
     };
 
     return (
@@ -434,44 +440,20 @@ function PayCard({
                 <p className="text-body text-text-primary">
                     {t('booking_steps.pay.patient_pays')}
                 </p>
-            ) : pay.kind === 'practice' ? (
-                <div className="flex flex-col gap-3">
-                    <p className="text-body text-text-secondary">
-                        {t('booking_steps.pay.practice')}
-                    </p>
-                    <div className="flex flex-wrap gap-3">
-                        <Button
-                            loading={busy}
-                            disabled={isShut}
-                            className={wrapButton}
-                            onClick={() => press('paid')}
-                        >
-                            {t('booking_steps.pay.practice_paid')}
-                        </Button>
-                        <Button
-                            variant="secondary"
-                            disabled={busy || isShut}
-                            className={wrapButton}
-                            onClick={() => press('failed')}
-                        >
-                            {t('booking_steps.pay.practice_failed')}
-                        </Button>
-                    </div>
-                </div>
             ) : (
                 <Button
                     loading={busy}
                     disabled={isShut}
                     className={`${wrapButton} self-start`}
-                    onClick={() => press('go')}
+                    onClick={press}
                 >
                     {t('booking_steps.pay.go')}
                 </Button>
             )}
             <PayNews desk={desk} unsaved={unsaved} />
             <ConfirmDialog
-                open={asksAbout !== null}
-                onOpenChange={() => setAsksAbout(null)}
+                open={asks}
+                onOpenChange={setAsks}
                 icon={Mic}
                 title={t('booking_steps.pay.unsent_title')}
                 description={t('booking_steps.pay.unsent_body')}
@@ -487,149 +469,6 @@ function PayCard({
                 }
             />
         </AccountCard>
-    );
-}
-
-/** What happens to the press on "Pay", beside its button. Below it, so that a double press does not fall on "Stop". */
-function PayNews({ desk, unsaved }: { desk: PayDesk; unsaved: Unsaved }) {
-    const { t } = useI18n();
-    const { phase, ended, doubt, errors } = desk;
-    // Said only for as long as it is so.
-    const isTrue =
-        (ended !== 'words' || unsaved.words) &&
-        (ended !== 'recording' || unsaved.recording);
-    const told =
-        phase !== 'idle'
-            ? phase
-            : ended !== null
-              ? isTrue
-                  ? ended
-                  : null
-              : Object.keys(errors).length > 0
-                ? 'refused'
-                : null;
-    const news = useFocusOnNews(told);
-
-    return (
-        <>
-            <div
-                ref={news}
-                tabIndex={-1}
-                // As high in every state: else "Let this time go" moves up under the second press of a double press on "Stop".
-                className="flex min-h-28 scroll-mt-24 scroll-mb-6 flex-col items-start gap-3 outline-none empty:hidden"
-            >
-                {told === 'saving' || told === 'paying' ? (
-                    <p
-                        role="status"
-                        className="text-body-strong text-text-primary"
-                    >
-                        {t(`booking_steps.pay.${told}`)}
-                    </p>
-                ) : null}
-                {told === 'saving' ? (
-                    <Button variant="secondary" onClick={desk.stop}>
-                        {t('booking_steps.pay.stop')}
-                    </Button>
-                ) : null}
-                {told === 'refused' ? (
-                    <OtherErrors errors={errors} fields={[]} />
-                ) : null}
-                {told === 'stopped' || told === 'by_page' ? (
-                    <Alert
-                        tone="info"
-                        announce
-                        title={t(
-                            told === 'stopped'
-                                ? 'booking_steps.pay.stopped'
-                                : 'booking_steps.pay.stopped_by_page',
-                        )}
-                    />
-                ) : null}
-                {told === 'changed' ? (
-                    <Alert
-                        tone="warning"
-                        announce
-                        title={t('booking_steps.pay.changed')}
-                    >
-                        <div className="flex flex-col items-start gap-3">
-                            <p>{t('booking_steps.pay.changed_body')}</p>
-                            <LookButton
-                                desk={desk}
-                                label={t('booking_steps.failed.look_let_go')}
-                            />
-                        </div>
-                    </Alert>
-                ) : null}
-                {told === 'not_paid' ? (
-                    <Alert
-                        tone="info"
-                        announce
-                        title={t('booking_steps.failed.not_paid')}
-                    />
-                ) : null}
-                {told === 'words' ? (
-                    <Alert
-                        tone="warning"
-                        announce
-                        title={t('booking_steps.pay.form_not_saved')}
-                    >
-                        {t('booking_steps.pay.form_not_saved_body')}
-                    </Alert>
-                ) : null}
-                {told === 'recording' ? (
-                    <Alert
-                        tone="danger"
-                        announce
-                        title={t('booking_steps.pay.unsent_failed')}
-                    />
-                ) : null}
-            </div>
-            {phase === 'idle' && doubt === 'left' ? (
-                // Said in full at the top. "Back" of the browser opens the page where it was left, and that is here.
-                <Alert tone="warning" title={t('booking_steps.pay.left')} />
-            ) : null}
-            {phase === 'idle' && doubt !== 'left' ? (
-                <LostLine lost={doubt} what="payment">
-                    <LookButton
-                        desk={desk}
-                        label={t('booking_steps.failed.look')}
-                    />
-                </LostLine>
-            ) : null}
-        </>
-    );
-}
-
-/** The way to find out what became of a payment: when it is paid or over, another page comes. */
-function LookButton({ desk, label }: { desk: PayDesk; label: string }) {
-    const { look, looking } = useLook();
-
-    return (
-        <Button
-            variant="secondary"
-            loading={looking}
-            className={wrapButton}
-            onClick={() => look(desk.settle)}
-        >
-            {label}
-        </Button>
-    );
-}
-
-/** The booking was opened again in the window that sent a payment and never saw its answer. At the top: whoever comes back reads it. */
-function LeftWhilePaying({ desk }: { desk: PayDesk }) {
-    const { t } = useI18n();
-
-    return (
-        <Alert tone="warning" title={t('booking_steps.pay.left')}>
-            <div className="flex flex-col items-start gap-3">
-                <p>{t('booking_steps.pay.left_body')}</p>
-                <LookButton
-                    desk={desk}
-                    label={t('booking_steps.failed.look')}
-                />
-            </div>
-        </Alert>
     );
 }
 

@@ -12,24 +12,35 @@ const SPOKEN_MINUTES = [1, 2, 5];
 
 type Start = { serverNow: string; date: number; ticks: number };
 
+/** When this window heard each time of the server first. "Back" draws a page with its old props, and its clock goes on, not anew. */
+const heard = new Map<string, Start>();
+
+const clocks = () => ({ date: Date.now(), ticks: performance.now() });
+
 function startAt(serverNow: string): Start {
-    return { serverNow, date: Date.now(), ticks: performance.now() };
+    const start = heard.get(serverNow) ?? { serverNow, ...clocks() };
+
+    heard.set(serverNow, start);
+
+    return start;
+}
+
+/** For tests, where one time stands for many pages. */
+export function forgetTimes(): void {
+    heard.clear();
 }
 
 /** Whole seconds until `payBy`, never below 0. */
 export function useHeldSeconds(payBy: string, serverNow: string): number {
     const [start, setStart] = useState(() => startAt(serverNow));
-    const [now, setNow] = useState(() => ({
-        date: start.date,
-        ticks: start.ticks,
-    }));
+    const [now, setNow] = useState(clocks);
 
     // Every answer of the server sets the clock again.
     if (start.serverNow !== serverNow) {
         const next = startAt(serverNow);
 
         setStart(next);
-        setNow({ date: next.date, ticks: next.ticks });
+        setNow(clocks());
     }
 
     // Two clocks: one stands still while the phone sleeps, the other jumps when somebody sets it. The later one counts.
@@ -44,8 +55,7 @@ export function useHeldSeconds(payBy: string, serverNow: string): number {
             return;
         }
 
-        const look = () =>
-            setNow({ date: Date.now(), ticks: performance.now() });
+        const look = () => setNow(clocks());
         const timer = window.setInterval(look, 500);
 
         // A phone that comes out of the pocket must not show the old time.
