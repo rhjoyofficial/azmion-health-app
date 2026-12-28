@@ -6,6 +6,8 @@ use App\Core\DataRights\PersonDataRegistry;
 use App\Modules\Accounts\Actions\DataRights\AcceptDeletion;
 use App\Modules\Accounts\Support\DeletionRefused;
 use App\Modules\Accounts\Support\StopReasons;
+use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
+use App\Modules\Payments\Gateway\GatewayBinding;
 use App\Modules\Payments\Gateway\PracticeButton;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\MoneyApproval;
@@ -14,11 +16,13 @@ use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
 use App\Modules\Payments\Support\Postings;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\Support\AccessFixtures;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\DeletionFixtures;
+use Tests\Support\MyBookingFixtures;
 use Tests\Support\PayFixtures as Pay;
 
 /* An account with money in it is not deleted, and whoever asks reads how to get to zero (plan-WP-13 decision 48). */
@@ -81,7 +85,51 @@ it('stays while a refund has no end', function (string $status, bool $stays, str
     Refund::factory()->walkedTo($status)->create(['checkout_id' => $basket->id, 'payment_id' => $payment->id, 'completed_at' => $status === 'succeeded' ? $this->clock->now() : null]);
 
     expect(($this->words)())->toBe([$stays ? ['money_under_way'] : [], []]);
-})->with([['requested', true], ['approved', true], ['initiated', true], ['succeeded', false], ['rejected', false]])->with(['person', 'payer']);
+})->with([['requested', true], ['approved', true], ['initiated', true], ['succeeded', false], ['rejected', false], ['failed', true]])->with(['person', 'payer']);
+
+it('stays while the last try of a refund failed, and not for one that was tried again and arrived', function (): void {
+    $basket = ($this->basket)('both');
+    $payment = Payment::factory()->paid()->create(['checkout_id' => $basket->id, 'amount_taka' => $basket->total_taka]);
+    $try = fn (string $status, array $more = []): Refund => Refund::factory()->walkedTo($status)->create(['checkout_id' => $basket->id, 'payment_id' => $payment->id, 'completed_at' => $status === 'succeeded' ? $this->clock->now() : null, ...$more]);
+    $first = $try('failed');
+    expect(($this->words)())->toBe([['money_under_way'], []]);
+
+    $second = $try('failed', ['retry_of_id' => $first->id]);
+    expect(($this->words)())->toBe([['money_under_way'], []]);
+    $try('succeeded', ['retry_of_id' => $second->id]);
+    expect(($this->words)())->toBe([[], []]);
+});
+
+it('stays while money that came for nothing has only a refund that will not come', function (string $status): void {
+    $basket = ($this->basket)('both');
+    $payment = Payment::factory()->paid()->create(['checkout_id' => $basket->id, 'amount_taka' => $basket->total_taka, 'late_after_hold' => true, 'unused_reason' => 'too_late']);
+    $payment->update(['unused_entry_id' => app(Postings::class)->moneyUnused($payment->id, app(GatewayBinding::class)->for($payment->gateway)->clearingAccount(), $basket->total_taka)]);
+    Refund::factory()->walkedTo($status)->create(['checkout_id' => $basket->id, 'payment_id' => $payment->id]);
+
+    expect(($this->words)())->toBe([['money_under_way'], []]);
+})->with(['rejected', 'failed']);
+
+// Between the cancel and SettleBookingDebts there is no refund yet. The same line holds the office's refund whose rows are rejected and
+// asked again: that is one transaction, and until somebody says yes or no the booking is not settled.
+it('stays while a cancelled booking has money to give back and no refund yet', function (string $as): void {
+    Pay::boot();
+    Queue::fake();
+    $booking = Pay::booked($this->user, $this->person->id, BookingFixtures::slot(CalendarFixtures::doctor(), '2027-01-18 09:00'));
+    $id = (string) Pay::start($this->user, $booking->id)->paymentId;
+    if ($as === 'payer') {
+        DB::table('checkouts')->update(['payer_user_id' => $this->other->id]);
+    }
+    Pay::press($id);
+    expect(Pay::check($id)->status)->toBe('paid');
+    MyBookingFixtures::cancel($this->user, $booking->id, 10000, 'original_method');
+    expect(Refund::query()->count())->toBe(0)->and(($this->words)())->toBe([['money_under_way'], $as === 'payer' ? ['money_under_way'] : []]);
+
+    app()->forgetScopedInstances();
+    expect(app(SettleBookingDebts::class)->handle($booking->id))->toBeTrue();
+    Refund::query()->sole()->update(['status' => 'initiated', 'gateway_refund_no' => 'R1']);
+    Refund::query()->sole()->update(['status' => 'succeeded', 'to_send_taka' => 0, 'completed_at' => $this->clock->now()]);
+    expect(($this->words)())->toBe([[], []]);
+})->with(['person', 'payer']);
 
 it('stays while a second person has to answer about their money', function (): void {
     $asked = MoneyApproval::factory()->create(['beneficiary_user_id' => $this->user->id]);
