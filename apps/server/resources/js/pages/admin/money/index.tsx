@@ -4,7 +4,7 @@
 import { Link } from '@inertiajs/react';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
-import { Badge } from '@/kit/display/badge';
+import { Alert } from '@/kit/feedback/alert';
 import { AdminPage } from '@/kit/layouts/admin-page';
 import type { MoneyHomePage } from '@/types/payment-pages';
 import { Night } from './night';
@@ -110,11 +110,12 @@ function Differences({
                 </p>
             )}
             {redCount === 0 ? null : (
-                <Badge tone="danger" className="self-start">
-                    {t('money_office.home.red', {
-                        n: format.number(redCount),
+                <Alert
+                    tone="danger"
+                    title={t('money_office.home.red_differences', {
+                        count: format.number(redCount),
                     })}
-                </Badge>
+                />
             )}
         </>
     );
