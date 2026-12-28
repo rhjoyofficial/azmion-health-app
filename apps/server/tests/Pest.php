@@ -4,6 +4,7 @@ use App\Http\Dev\DevRoutes;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
@@ -21,6 +22,9 @@ use Tests\TestCase;
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature');
+
+// No payment test reaches a bank: a call that nobody faked is an error (plan-WP-13, 13a group A).
+uses()->beforeEach(fn () => Http::preventStrayRequests())->in('Feature/Payments');
 
 // Core kit and module unit tests get the app container (config, Clock binding) but no database.
 pest()->extend(TestCase::class)

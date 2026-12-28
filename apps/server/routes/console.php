@@ -29,6 +29,7 @@ use App\Modules\Education\Jobs\RemoveShownFilmsJob;
 use App\Modules\Education\Jobs\StartFilmRunsJob;
 use App\Modules\Foundation\Jobs\PruneAuthRecords;
 use App\Modules\Foundation\Jobs\TwoStepRoleGuardJob;
+use App\Modules\Payments\Jobs\AskOpenPaymentsJob;
 use App\Modules\Payments\Jobs\DueRefundsJob;
 use App\Modules\Payments\Jobs\RefuseOldHeldPaymentsJob;
 use App\Modules\Payments\Jobs\SettleBookingDebtsJob;
@@ -109,6 +110,8 @@ Schedule::job(new SettleBookingDebtsJob)->everyFiveMinutes()->withoutOverlapping
 // Decisions 15 and 24: refunds that leave or are asked about, and held payments nobody decided about in time.
 Schedule::job(new DueRefundsJob)->everyFiveMinutes()->withoutOverlapping();
 Schedule::job(new RefuseOldHeldPaymentsJob)->everyFiveMinutes()->withoutOverlapping();
+// Decision 12: the bank is asked about every payment that has no answer yet, by the plan of the setting.
+Schedule::job(new AskOpenPaymentsJob)->everyMinute()->withoutOverlapping();
 
 // The duty roster (plan-WP-11 decision 44): starts and closes published shifts. Who is on duty is read by the clock, never from this.
 Schedule::job(new ShiftTickJob)->everyMinute()->withoutOverlapping();

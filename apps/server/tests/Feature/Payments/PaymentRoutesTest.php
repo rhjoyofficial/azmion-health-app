@@ -89,6 +89,7 @@ const PAY_WRITTEN = [
     'POST app/payments/{checkout}/refund-request',
     'GET api/v1/bookings/{booking}/pay', 'GET api/v1/payments/{payment}', 'GET api/v1/me/payments', 'GET api/v1/me/payments/{checkout}',
     'POST api/v1/me/payments/{checkout}/refund-requests',
+    'POST webhooks/sslcommerz/ipn', 'GET|POST payments/sslcommerz/return/{result}',
 ];
 
 /** @return array<string, array<int, string>> */
