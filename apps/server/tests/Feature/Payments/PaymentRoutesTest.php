@@ -78,6 +78,7 @@ const PAY_BANK_ROUTES = [
 const PAY_WRITTEN = [
     'POST app/people/{person}/bookings/{booking}/pay', 'POST app/payments/{checkout}/stop', 'GET practice-bank/{payment}', 'POST practice-bank/{payment}',
     'POST api/v1/bookings/{booking}/pay', 'POST api/v1/me/payments/{checkout}/stop',
+    'POST webhooks/sslcommerz/ipn', 'GET|POST payments/sslcommerz/return/{result}',
 ];
 
 /** @return array<string, array<int, string>> */
