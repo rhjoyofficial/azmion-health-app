@@ -6,6 +6,7 @@ import type {
     FinanceRefundRow,
     FinanceRefundsPage,
     MoneyHomePage,
+    NightCheck,
     RefundRequestOpen,
     WaitingRow,
 } from '@/types/payment-pages';
@@ -61,6 +62,48 @@ export const aSetting: WaitingRow = {
     paymentUrl: null,
 };
 
+/** The nightly check: went well. Its words come from the server only when the bank is shut. */
+const wentWell: NightCheck = {
+    lastNight: '2027-01-14',
+    endedAt: '2027-01-14T20:41:12Z',
+    tookSeconds: 672,
+    notAsked: 0,
+    isLimitReached: false,
+    isRed: false,
+    bankShut: null,
+};
+
+export const nights = {
+    'went well': wentWell,
+    'never ran': {
+        ...wentWell,
+        lastNight: null,
+        endedAt: null,
+        tookSeconds: null,
+    },
+    'not finished': {
+        ...wentWell,
+        endedAt: null,
+        tookSeconds: null,
+        notAsked: 1240,
+        isRed: true,
+    },
+    'limit reached': {
+        ...wentWell,
+        tookSeconds: 45,
+        notAsked: 310,
+        isLimitReached: true,
+        isRed: true,
+    },
+    'bank shut': {
+        ...wentWell,
+        notAsked: 58,
+        isRed: true,
+        bankShut:
+            'The password of the bank connection is missing. Tell the technical team.',
+    },
+} satisfies Record<string, NightCheck>;
+
 export const home: MoneyHomePage = {
     owedTaka: 123456,
     heldCount: 2,
@@ -68,6 +111,9 @@ export const home: MoneyHomePage = {
     stuckCount: 1,
     requestCount: 3,
     differenceCount: 0,
+    differencesSince: null,
+    redDifferenceCount: 0,
+    night: nights['went well'],
     waiting: { rows: [asked, ofMyOwn, toRelease, aSetting], hasMore: false },
     urls: {
         payments: `${HOME}/payments`,
