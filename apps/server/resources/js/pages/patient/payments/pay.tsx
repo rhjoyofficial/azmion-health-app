@@ -285,6 +285,8 @@ function PayDeskPage(props: PayPage) {
                         : t('payments.pay.button', { taka })
                 }
                 cancelLabel={t('payments.pay.another.wait')}
+                // The sum changed behind the open window: it stands there a moment before it can be pressed.
+                busy={!isSeen || looking}
                 onConfirm={() => {
                     // The window has to be gone: an open one ends every wish.
                     flushSync(() => setAsksInstead(false));

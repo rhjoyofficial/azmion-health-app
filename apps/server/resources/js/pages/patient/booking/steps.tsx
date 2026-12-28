@@ -141,6 +141,7 @@ function Steps(props: BookingStepsPage) {
                         <VoiceRecorder
                             ref={voice}
                             step={props.voice}
+                            isLeaving={isPaying}
                             // A form that is not complete stays as it is, and the recording goes all the same.
                             saveWords={(waiting) =>
                                 saveFirst(waiting, { isQuiet: true })

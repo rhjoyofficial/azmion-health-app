@@ -11,32 +11,42 @@ export type WordSurface =
     | 'admin'
     | 'all';
 
-/** The word files of every page of a patient. */
-const patientWords = [
-    'accounts',
-    'accounts_errors',
-    'auth',
-    'auth_errors',
-    'booking',
-    'booking_find',
-    'booking_mine',
-    'booking_steps',
-    'common',
-    'data',
-    'feedback',
-    'forms',
-    'nav',
-    'vault_pages',
-] as const;
-
 /** The folders of lang/json each area loads. */
 const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
     // The public website; the server's links name words of `nav` too.
     // In a file of its own: the server names the same files in the head of a page (Core\Ui\EarlyFiles).
     site: siteWords,
-    patient: patientWords,
-    // The pages about money: the words of the others would grow by theirs on every page of a patient.
-    patient_money: [...patientWords, 'payments'],
+    patient: [
+        'accounts',
+        'accounts_errors',
+        'auth',
+        'auth_errors',
+        'booking',
+        'booking_find',
+        'booking_mine',
+        'booking_steps',
+        'common',
+        'data',
+        'feedback',
+        'forms',
+        'nav',
+        'vault_pages',
+    ],
+    // The pages about money. In the list above, their words would make every page of a patient heavier.
+    patient_money: [
+        'accounts',
+        'auth',
+        'auth_errors',
+        'booking_find',
+        'booking_steps',
+        'common',
+        'data',
+        'feedback',
+        'forms',
+        'nav',
+        'payments',
+        'vault_pages',
+    ],
     // Doctors.
     console: [
         'accounts',
