@@ -167,7 +167,9 @@ describe('MyPayment', () => {
         );
 
         it('is there only when the server offers it, with the time it is sent', () => {
-            const view = renderKit(page({ ...refundTrack, status: 'approved' }));
+            const view = renderKit(
+                page({ ...refundTrack, status: 'approved' }),
+            );
             expect(none('refund.into_wallet')).toBeNull();
             expect(
                 screen.queryByText(word('refund.leaves_at'), { exact: false }),
@@ -189,7 +191,9 @@ describe('MyPayment', () => {
             // 250 come back, and 100 of it is in the wallet already.
             expect(screen.getByRole('alertdialog')).toHaveTextContent('150৳');
             await user.click(
-                screen.getByRole('button', { name: w('en', 'common.actions.cancel') }),
+                screen.getByRole('button', {
+                    name: w('en', 'common.actions.cancel'),
+                }),
             );
             expect(visit).not.toHaveBeenCalled();
 
