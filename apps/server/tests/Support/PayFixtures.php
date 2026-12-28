@@ -29,6 +29,7 @@ use App\Modules\Payments\Contracts\RefundOrder;
 use App\Modules\Payments\Gateway\GatewayBinding;
 use App\Modules\Payments\Gateway\PracticeButton;
 use App\Modules\Payments\Gateway\PracticeGateway;
+use App\Modules\Payments\Jobs\IssueMissingPapersJob;
 use App\Modules\Payments\Jobs\SettleBookingDebtsJob;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\DoctorEarning;
@@ -60,8 +61,9 @@ final class PayFixtures
         $clock = FlowsFixtures::boot();
         BookingFixtures::shop();
         self::books();
-        // Each test says itself when a debt is settled.
-        Queue::fake([SettleBookingDebtsJob::class]);
+        // Each test says itself when a debt is settled, and when a paper is written: otherwise each payment of each test would write one, with
+        // its audit row, its notice and a call to the PDF maker. PaperChainTest runs the whole way without this.
+        Queue::fake([SettleBookingDebtsJob::class, IssueMissingPapersJob::class]);
 
         return $clock;
     }

@@ -30,9 +30,12 @@ use App\Modules\Education\Jobs\StartFilmRunsJob;
 use App\Modules\Foundation\Jobs\PruneAuthRecords;
 use App\Modules\Foundation\Jobs\TwoStepRoleGuardJob;
 use App\Modules\Payments\Jobs\AskOpenPaymentsJob;
+use App\Modules\Payments\Jobs\CountLatePapersJob;
 use App\Modules\Payments\Jobs\DueRefundsJob;
+use App\Modules\Payments\Jobs\IssueMissingPapersJob;
 use App\Modules\Payments\Jobs\NightlyCompareJob;
 use App\Modules\Payments\Jobs\RefuseOldHeldPaymentsJob;
+use App\Modules\Payments\Jobs\RenderPaperJob;
 use App\Modules\Payments\Jobs\SettleBookingDebtsJob;
 use App\Modules\Payments\Jobs\SweepMoneyJob;
 use App\Modules\Payments\Support\NightRuns;
@@ -116,6 +119,10 @@ Schedule::job(new RefuseOldHeldPaymentsJob)->everyFiveMinutes()->withoutOverlapp
 Schedule::job(new AskOpenPaymentsJob)->everyMinute()->withoutOverlapping();
 // Decision 42: every night our payments are held against what the bank says.
 Schedule::job(new NightlyCompareJob)->dailyAt(NightRuns::START)->timezone('Asia/Dhaka');
+// Decisions 34 and 36: papers that were never written, and papers whose file was never made.
+Schedule::job(new IssueMissingPapersJob)->everyFiveMinutes()->withoutOverlapping();
+Schedule::job(new RenderPaperJob)->everyFiveMinutes()->withoutOverlapping();
+Schedule::job(new CountLatePapersJob)->dailyAt('08:15')->timezone('Asia/Dhaka')->withoutOverlapping();
 
 // The duty roster (plan-WP-11 decision 44): starts and closes published shifts. Who is on duty is read by the clock, never from this.
 Schedule::job(new ShiftTickJob)->everyMinute()->withoutOverlapping();

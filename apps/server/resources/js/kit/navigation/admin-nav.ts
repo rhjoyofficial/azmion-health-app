@@ -150,6 +150,13 @@ export const adminNav: NavNode[] = [
                 href: '/admin/money',
                 permissions: ['payments.ledger.read'],
             },
+            // WP-13a: the receipts, invoices and credit notes.
+            {
+                key: 'money-papers',
+                labelKey: 'admin_nav.money_papers',
+                href: '/admin/money/papers',
+                permissions: ['payments.ledger.read'],
+            },
         ],
     },
     {

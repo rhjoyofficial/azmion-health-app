@@ -51,6 +51,8 @@ const ADMIN_NAV_LEAVES = [
     'critical-values' => ['clinical > critical-values', '/admin/rule-data/critical-values', ['admin.clinical_rules.read']],
     // WP-13: money, for finance.
     'money' => ['finance > money', '/admin/money', ['payments.ledger.read']],
+    // WP-13a: the receipts, invoices and credit notes.
+    'money-papers' => ['finance > money-papers', '/admin/money/papers', ['payments.ledger.read']],
     'pages' => ['content > pages', '/admin/cms/pages', ['admin.web_pages.edit']],
     'blog' => ['content > blog', '/admin/cms/posts', ['admin.web_pages.edit']],
     // WP-10 (decision 22a): the topics of the blog.
