@@ -199,7 +199,7 @@ export default function BookingShow(props: BookingShowPage) {
                         )}
                         {lost === null ? null : (
                             <Alert
-                                tone="danger"
+                                tone="warning"
                                 announce
                                 title={t(
                                     lost === 'line'

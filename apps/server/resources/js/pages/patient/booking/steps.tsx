@@ -271,7 +271,7 @@ function TimeIsOver({
                     title={t('booking_steps.over.not_saved')}
                 />
             ) : null}
-            <LostLine lost={lost ? 'line' : null} what="try_again" />
+            <LostLine lost={lost ? 'line' : null} what="next_page" />
             <Button
                 loading={busy}
                 className={wrapButton}
