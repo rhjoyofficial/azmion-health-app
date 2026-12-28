@@ -8,9 +8,7 @@ use App\Modules\Payments\Support\MoneyRights;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Str;
 use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /*
  * The routes of payments as data (plan-WP-13, "Routes"): who may call each one, its limiter and its middleware, in the order they run. A
@@ -76,24 +74,6 @@ const PAY_BANK_ROUTES = [
     'GET|POST payments/sslcommerz/return/{result}' => ['throttle:public'],
 ];
 
-/** Written in step 1; every other one answers 404 until its group fills the controller, and then its line comes here. */
-const PAY_WRITTEN = [
-    'POST app/people/{person}/bookings/{booking}/pay', 'POST app/payments/{checkout}/stop', 'GET practice-bank/{payment}', 'POST practice-bank/{payment}',
-    'POST api/v1/bookings/{booking}/pay', 'POST api/v1/me/payments/{checkout}/stop',
-    // The finance pages (group C).
-    'GET admin/money', 'GET admin/money/payments', 'GET admin/money/payments/{payment}', 'POST admin/money/payments/{payment}/release', 'POST admin/money/payments/{payment}/refuse',
-    'GET admin/money/refunds', 'POST admin/money/refunds', 'POST admin/money/refunds/{refund}/approve', 'POST admin/money/refunds/{refund}/refuse', 'POST admin/money/refunds/{refund}/again',
-    'POST admin/money/refunds/{refund}/to-wallet', 'POST admin/money/refunds/{refund}/panel', 'POST admin/money/checkouts/{checkout}/refund-request', 'POST admin/money/refund-requests/{request}/answer',
-    'POST admin/money/approvals/{approval}/approve', 'POST admin/money/approvals/{approval}/refuse',
-    'GET app/people/{person}/bookings/{booking}/pay', 'GET app/payments', 'GET app/payments/{checkout}', 'GET app/payments/{payment}/wait', 'GET app/payments/{payment}/state',
-    'POST app/payments/{checkout}/refund-request',
-    'GET api/v1/bookings/{booking}/pay', 'GET api/v1/payments/{payment}', 'GET api/v1/me/payments', 'GET api/v1/me/payments/{checkout}',
-    'POST api/v1/me/payments/{checkout}/refund-requests',
-    'POST webhooks/sslcommerz/ipn', 'GET|POST payments/sslcommerz/return/{result}',
-    // Group D: the papers.
-    'GET app/payments/papers/{invoice}', 'GET admin/money/papers', 'GET admin/money/papers/{invoice}', 'GET api/v1/me/papers/{invoice}',
-];
-
 /** @return array<string, array<int, string>> */
 function pay13_wanted(): array
 {
@@ -143,18 +123,5 @@ it('takes ids only where an address holds one, and the three answers of the bank
             expect(preg_match($rule, $name === 'result' ? 'success' : '0194b3a0-0000-7000-8000-0000000000aa'))->toBe(1, "{$address} {$name}")
                 ->and(preg_match($rule, 'index.php'))->toBe(0, "{$address} {$name}");
         }
-    }
-});
-
-it('says 404 where the part of a group is not built yet', function (): void {
-    foreach (array_diff_key(pay13_routes(), array_flip(PAY_WRITTEN)) as $address => $route) {
-        $ids = array_map(static fn (): string => (string) Str::uuid7(), array_flip($route->parameterNames()));
-        try {
-            app()->call([app((string) $route->getControllerClass()), $route->getActionMethod()], $ids);
-            $answer = 'an answer';
-        } catch (NotFoundHttpException) {
-            $answer = '404';
-        }
-        expect($answer)->toBe('404', $address);
     }
 });

@@ -85,6 +85,7 @@ const cases: [string, ReactElement][] = [
                     status: 'approved',
                     walletTaka: 100,
                     nettedTaka: 50,
+                    leavesAt: refundTrack.decidedAt,
                     toWalletUrl: '/x',
                 },
                 {

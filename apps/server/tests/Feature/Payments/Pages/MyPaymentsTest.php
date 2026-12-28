@@ -117,10 +117,10 @@ it('follows money that goes back to the card: decided, sent, and only then given
     $refund = Refund::query()->sole();
     $track = ($this->one)()['refunds'][0];
     expect($track)->toBe(['id' => $refund->id, 'status' => 'approved', 'reason' => 'patient_cancel', 'backTaka' => $refund->amount_taka, 'walletTaka' => 0, 'nettedTaka' => 0,
-        'decidedAt' => '2027-01-15T06:00:00Z', 'doneAt' => null, 'toWalletUrl' => null]);
+        'decidedAt' => '2027-01-15T06:00:00Z', 'doneAt' => null, 'leavesAt' => '2027-01-15T06:10:00Z', 'toWalletUrl' => "/app/refunds/{$refund->id}/to-wallet"]);
 
     $refund->forceFill(['status' => 'initiated', 'gateway_refund_no' => 'R123'])->save();
-    expect(($this->one)()['refunds'][0])->toMatchArray(['status' => 'initiated', 'doneAt' => null]);
+    expect(($this->one)()['refunds'][0])->toMatchArray(['status' => 'initiated', 'doneAt' => null, 'leavesAt' => null, 'toWalletUrl' => null]);
     $refund->forceFill(['status' => 'succeeded', 'to_send_taka' => 0, 'completed_at' => $this->clock->now()->addDay()])->save();
     expect(($this->one)()['refunds'][0])->toMatchArray(['status' => 'succeeded', 'doneAt' => '2027-01-16T06:00:00Z']);
 });

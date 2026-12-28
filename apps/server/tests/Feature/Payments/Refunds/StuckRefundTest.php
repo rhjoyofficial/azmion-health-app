@@ -86,11 +86,13 @@ describe('the wallet instead of the card', function (): void {
     it('is a tap of the payer before it was sent, and the money is there at once', function (): void {
         expect(app(RetryRefund::class)->mayTakeWallet($this->user, $this->refund))->toBeTrue()
             ->and(app(RetryRefund::class)->sentAt($this->refund)?->equalTo($this->clock->now()->addMinutes(10)))->toBeTrue();
-        ($this->toWallet)();
-        expect(Pay::refunds())->toBe([['patient_cancel', 'rejected', 500, 0, 0], ['patient_cancel', 'succeeded', 500, 500, 0]])->and(Pay::balances())->toBe([1100 => 500, 2200 => 500]);
+        $into = ($this->toWallet)();
+        $after = [['patient_cancel', 'rejected', 500, 0, 0], ['patient_cancel', 'succeeded', 500, 500, 0]];
+        expect(Pay::refunds())->toBe($after)->and(Pay::balances())->toBe([1100 => 500, 2200 => 500]);
         $this->clock->advance('1 day');
         Back::due();
-        expect(Back::taken())->toBe(0)->and(($this->word)($this->toWallet))->toBe('refund_sent');
+        // Pressed again: it is done, and nothing is wrong.
+        expect(Back::taken())->toBe(0)->and(($this->toWallet)()->id)->toBe($into->id)->and(Pay::refunds())->toBe($after)->and(Pay::balances())->toBe([1100 => 500, 2200 => 500]);
     });
 
     it('is too late when it was sent', function (): void {

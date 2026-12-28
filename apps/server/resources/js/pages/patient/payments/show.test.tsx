@@ -149,30 +149,84 @@ describe('MyPayment', () => {
         expect(ask()).toBeEnabled();
     });
 
-    it('offers "into my wallet" only when the server does', async () => {
-        const user = userEvent.setup();
-        const name = word('refund.into_wallet');
-        const view = renderKit(
-            <MyPayment {...paymentPage} refunds={[refundTrack]} />,
+    describe('"into my wallet instead"', () => {
+        const ADDRESS = '/app/refunds/r1/to-wallet';
+        const offered = {
+            ...refundTrack,
+            status: 'approved' as const,
+            walletTaka: 100,
+            leavesAt: '2027-01-15T07:10:00Z',
+            toWalletUrl: ADDRESS,
+        };
+        const button = (key: string) =>
+            screen.getByRole('button', { name: word(key) });
+        const none = (key: string) =>
+            screen.queryByRole('button', { name: word(key) });
+        const page = (refund: typeof refundTrack) => (
+            <MyPayment {...paymentPage} refunds={[refund]} />
         );
-        expect(screen.queryByRole('button', { name })).toBeNull();
 
-        view.rerender(
-            <MyPayment
-                {...paymentPage}
-                refunds={[
-                    {
-                        ...refundTrack,
-                        status: 'approved',
-                        toWalletUrl: '/app/payments/refunds/r1/to-wallet',
-                    },
-                ]}
-            />,
-        );
-        await user.click(screen.getByRole('button', { name }));
-        expect(lastVisit()).toMatchObject([
-            '/app/payments/refunds/r1/to-wallet',
-            { method: 'post' },
-        ]);
+        it('is there only when the server offers it, with the time it is sent', () => {
+            const view = renderKit(page({ ...refundTrack, status: 'approved' }));
+            expect(none('refund.into_wallet')).toBeNull();
+            expect(
+                screen.queryByText(word('refund.leaves_at'), { exact: false }),
+            ).toBeNull();
+
+            view.rerender(page(offered));
+            expect(button('refund.into_wallet')).toBeEnabled();
+            expect(
+                screen.getByText(word('refund.leaves_at'), { exact: false }),
+            ).toBeVisible();
+        });
+
+        it('asks once, names the part that would go to the card, and only then sends', async () => {
+            const user = userEvent.setup();
+            renderKit(page(offered));
+
+            await user.click(button('refund.into_wallet'));
+            expect(visit).not.toHaveBeenCalled();
+            // 250 come back, and 100 of it is in the wallet already.
+            expect(screen.getByRole('alertdialog')).toHaveTextContent('150৳');
+            await user.click(
+                screen.getByRole('button', { name: w('en', 'common.actions.cancel') }),
+            );
+            expect(visit).not.toHaveBeenCalled();
+
+            await user.click(button('refund.into_wallet'));
+            await user.click(button('refund.into_wallet_yes'));
+            expect(visit).toHaveBeenCalledTimes(1);
+            expect(lastVisit()).toMatchObject([ADDRESS, { method: 'post' }]);
+        });
+
+        it('left for the bank meanwhile: the button goes, and the words of the server stay', async () => {
+            const user = userEvent.setup();
+            const view = renderKit(page(offered));
+            await user.click(button('refund.into_wallet'));
+            await user.click(button('refund.into_wallet_yes'));
+
+            serverRefuses({ form: 'This refund is on its way already.' });
+            view.rerender(page(refundTrack));
+            expect(screen.queryByRole('alertdialog')).toBeNull();
+            expect(none('refund.into_wallet')).toBeNull();
+            expect(
+                screen.getByText('This refund is on its way already.'),
+            ).toBeVisible();
+            expect(
+                screen.getByText(word('refund.initiated_body')),
+            ).toBeVisible();
+        });
+
+        it('a line that died: it says so in the window, and may be pressed again', async () => {
+            const user = userEvent.setup();
+            renderKit(page(offered));
+            await user.click(button('refund.into_wallet'));
+            await user.click(button('refund.into_wallet_yes'));
+
+            lineDies();
+            expect(button('refund.into_wallet_yes')).toBeEnabled();
+            await user.click(button('refund.into_wallet_yes'));
+            expect(visit).toHaveBeenCalledTimes(2);
+        });
     });
 });

@@ -67,6 +67,7 @@ export const refundTrack: RefundTrack = {
     nettedTaka: 0,
     decidedAt: '2027-01-15T07:00:00Z',
     doneAt: null,
+    leavesAt: null,
     toWalletUrl: null,
 };
 

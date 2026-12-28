@@ -160,6 +160,7 @@ const cases: [string, ReactElement][] = [
                 walletTaka: 100,
                 nettedTaka: 50,
                 doneAt: refundTrack.decidedAt,
+                leavesAt: refundTrack.decidedAt,
                 toWalletUrl: '/x',
             }))}
             papers={papers.map((kind) => ({ kind, number: 'N-1', url: '/x' }))}
