@@ -39,14 +39,20 @@ it('nothing else on the server broadcasts: no event or notice implements a broad
 
 // lib/echo.ts configures the Echo client for the modules that will need live updates and hands useEcho on. It is the one file that
 // may name it, and it subscribes to nothing itself; whoever takes useEcho from it is found here.
-it('nothing in the pages listens: no subscription and no channel name in resources/js', function (): void {
+it('only the notice centre listens, on the line of the own login, and nothing else names a channel in resources/js', function (): void {
     $hits = [];
     $client = resource_path('js/lib/echo.ts');
     expect((string) file_get_contents($client))->toContain('export { useEcho };')->not->toMatch('/useEcho\s*\(|\becho\(\)|\.private\(|\.listen\(/');
+    // WP-15a: this file alone, loaded by the notice centre when it stands (plan-WP-15 decision 16).
+    $centre = resource_path('js/kit/notices/live.tsx');
+    expect((string) file_get_contents($centre))->toContain('useEcho(`users.${userId}`, \'.notification.created\'')
+        ->and(substr_count((string) file_get_contents($centre), 'useEcho('))->toBe(1);
     $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(resource_path('js'), FilesystemIterator::SKIP_DOTS));
     /** @var SplFileInfo $file */
     foreach ($iterator as $file) {
-        if ($file->getPathname() !== $client && in_array($file->getExtension(), ['ts', 'tsx', 'js', 'jsx'], true)
+        // A test stands in for the line; it opens none.
+        if (! in_array(str_replace('\\', '/', $file->getPathname()), [str_replace('\\', '/', $client), str_replace('\\', '/', $centre)], true)
+            && in_array($file->getExtension(), ['ts', 'tsx', 'js', 'jsx'], true) && ! str_contains($file->getFilename(), '.test.')
             && preg_match('/useEcho|\becho\(\)|new Echo\b|window\.Echo|App\.Models\.User|\.private\(|\.listen\(/', (string) file_get_contents($file->getPathname())) === 1) {
             $hits[] = $file->getPathname();
         }
