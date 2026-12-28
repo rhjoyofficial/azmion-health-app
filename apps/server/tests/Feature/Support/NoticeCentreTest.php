@@ -19,6 +19,7 @@ use Tests\Support\CalendarFixtures;
 use Tests\Support\FlowsFixtures;
 use Tests\Support\NoticeFixtures;
 use Tests\Support\OfficeFixtures;
+use Tests\Support\OpenApiAnswer;
 use Tests\Support\PagesContract;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\SettingsFixtures;
@@ -195,6 +196,25 @@ it('gives the app the same rows, with the thing in place of an address, and the 
     ])->and(array_keys($answer->json('data.0')))->toBe(['id', 'at', 'title', 'body', 'link', 'is_read'])
         ->and($answer->json('data.1'))->toMatchArray(['link' => null, 'is_read' => true])
         ->and($answer->json('meta'))->toHaveKeys(['limit', 'has_more', 'next_cursor']);
+});
+
+it('answers the app as openapi.yaml says, the list, the marking and their refusals', function (): void {
+    $asked = fn (string $method, string $path) => tap($this->json($method, "/api/v1{$path}"), fn ($answer) => OpenApiAnswer::assertMatches($path, strtolower($method), $answer));
+    $asked('GET', '/me/notifications')->assertUnauthorized();
+    $asked('POST', '/me/notifications/read')->assertUnauthorized();
+
+    $user = $this->user;
+    $row = NoticeFixtures::row($user, 'accounts.invitation_accepted', ['type' => 'family_member', 'id' => '0194d2a0-0000-7000-8000-000000000001', 'person' => $this->person->id]);
+    NoticeFixtures::row($user, 'security.pin_changed');
+    $list = fn (string $path) => tap(NoticeFixtures::api($user, path: $path), fn ($answer) => OpenApiAnswer::assertMatches('/me/notifications', 'get', $answer));
+    $read = fn (array $data) => tap(NoticeFixtures::api($user, 'POST', '/read', $data), fn ($answer) => OpenApiAnswer::assertMatches('/me/notifications/read', 'post', $answer));
+
+    $first = $list('?limit=1')->assertOk();
+    $list('?limit=1&cursor='.$first->json('meta.next_cursor'))->assertOk()->assertJsonPath('data.0.link.type', 'family_member');
+    $list('?cursor=nonsense')->assertStatus(422);
+    $read(['ids' => [$row->id]])->assertNoContent();
+    $read(['all' => true, 'up_to' => '2027-01-15T06:00:00.000000Z'])->assertNoContent();
+    $read(['all' => true, 'ids' => [$row->id]])->assertStatus(422);
 });
 
 it('lets nobody in without a sign-in', function (): void {
