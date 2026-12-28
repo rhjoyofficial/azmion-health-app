@@ -6,6 +6,7 @@ use App\Core\DataRights\ExportBundle;
 use App\Core\DataRights\PersonDataRegistry;
 use App\Models\User;
 use App\Modules\Payments\Models\Checkout;
+use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\RefundRequest;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
@@ -25,8 +26,12 @@ beforeEach(function (): void {
     [$this->user, $this->person] = BookingFixtures::signedUp();
     DB::table('persons')->where('id', $this->person->id)->update(['preferred_language' => 'en']);
     $this->office = User::factory()->kind('staff')->create();
-    $this->ask = fn (User $by, User $payer, array $row): RefundRequest => RefundRequest::factory()->create(['checkout_id' => Checkout::factory()->paid()->create(['payer_user_id' => $payer->id]),
-        'asked_by' => $by->id, 'for_user_id' => $payer->id, ...$row]);
+    $this->ask = function (User $by, User $payer, array $row): RefundRequest {
+        $basket = Checkout::factory()->paid()->create(['payer_user_id' => $payer->id]);
+        Payment::factory()->paid()->create(['checkout_id' => $basket->id, 'amount_taka' => $basket->total_taka]);
+
+        return RefundRequest::factory()->create(['checkout_id' => $basket->id, 'asked_by' => $by->id, 'for_user_id' => $payer->id, ...$row]);
+    };
     ($this->ask)($this->user, $this->user, ['reason' => 'My neighbour Jamal saw that the line was dead']);
     ($this->ask)($this->user, $this->user, ['reason' => 'Paid twice by mistake', 'status' => 'answered', 'answer' => 'Dear Rahima, it went back on Monday']);
     ($this->ask)($this->office, $this->user, ['reason' => 'She rang, sounded upset', 'status' => 'answered', 'answer' => 'We rang you back']);
