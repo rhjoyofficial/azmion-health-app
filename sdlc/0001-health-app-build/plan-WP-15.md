@@ -157,6 +157,7 @@ The full draft stands in `H:/WORK/AZMION/wp08-scratch/p15/repair.sql`, the way b
 - NEW service `practice` for SMS. The channels stay `sms` and `email`; WP-30 adds `push`
 - States: `queued`, `waiting` (needs `due_at`), `sending` (needs `claimed_at`), `logged`, `sent`, `delivered` (with its time), `failed` and `skipped` (with a reason), `unknown`
 - `to_hash`, `to_masked` may be empty while a row waits (the number is read when it leaves); `body_enc` may be empty (codes, erased people)
+- CHANGED `message_logs_receiver_check`: a row needs a login or a number, except one that is `skipped` and has a person. That is a message about a held person whose reader was erased (decision 9); a page that lists messages must bear an empty receiver.
 - NEW trigger `message_logs_guard`: states move only as decision 2 says, also from `sending` back to `waiting` after "later" (the draft does not know this step yet); receiver, channel, key, circle and pot never change; address and text are fixed once the row was taken
 
 **015005, `notice_keys` and `sms_day_pots` (15a).** `notice_keys (key PK, created_at, keep_until)`: one row per thing that may happen once. `sms_day_pots (day, pot) PK, parts, messages, refused, told_at`.
