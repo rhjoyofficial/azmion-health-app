@@ -17,6 +17,9 @@ use Throwable;
  */
 final class EarlyFiles
 {
+    /** The list of the pages and words of every other area, a file of its own (resources/js/lib/other-areas.ts). */
+    private const string OTHER_AREAS = 'resources/js/work-areas.ts';
+
     /** The one list of the word files; kit/i18n/surfaces.ts reads it too. */
     private const string WORDS = 'js/kit/i18n/site-words.json';
 
@@ -67,6 +70,13 @@ final class EarlyFiles
         }, self::FONTS[$locale] ?? []);
 
         return array_values(array_filter($found));
+    }
+
+    /** The address of the list of the other areas for a page that is not of the website; '' when it needs none. */
+    public static function otherAreas(string $component): string
+    {
+        // The error page of every area needs the words of the website only (kit/i18n/surfaces.ts).
+        return $component === 'error' || Vite::isRunningHot() ? '' : self::address(self::OTHER_AREAS);
     }
 
     /** @return list<string> */

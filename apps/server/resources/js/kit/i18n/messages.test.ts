@@ -15,6 +15,15 @@ it('ships no word of the staff notices on an accepted deletion with the pages (C
     );
 });
 
+it('gives an area the words it shares with the website and its own', async () => {
+    const keys = Object.keys(await loadMessages('en', 'patient'));
+
+    // `common` comes from the list of the website, `accounts` from that of the other areas; `site` is for the website only.
+    expect(keys).toContain('common.actions.close');
+    expect(keys.some((key) => key.startsWith('accounts.'))).toBe(true);
+    expect(keys.some((key) => key.startsWith('site.'))).toBe(false);
+});
+
 function files(en: Loader, bn: Loader = en): Record<string, Loader> {
     return {
         '../../../../lang/json/common/en.json': en,

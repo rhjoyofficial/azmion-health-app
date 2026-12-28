@@ -52,6 +52,9 @@
             @foreach (\App\Core\Ui\EarlyFiles::fonts($ui['locale'], $ui['low_data']) as $font)
                 <link rel="preload" as="font" type="font/woff2" crossorigin fetchpriority="low" href="{{ $font }}"@if (Vite::cspNonce()) nonce="{{ Vite::cspNonce() }}"@endif>
             @endforeach
+        @elseif (($otherAreas = \App\Core\Ui\EarlyFiles::otherAreas($page['component'])) !== '')
+            {{-- What app.tsx asks for as soon as it runs on such a page: with its scripts, not after them. --}}
+            <link rel="modulepreload" as="script" href="{{ $otherAreas }}"@if (Vite::cspNonce()) nonce="{{ Vite::cspNonce() }}"@endif>
         @endisset
         <x-inertia::head>
             @isset($page['props']['seo'])

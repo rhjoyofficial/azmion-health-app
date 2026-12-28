@@ -426,6 +426,67 @@ async function notLoaded(page, site) {
     assert.equal(await seen(), null, 'seen while the scripts are on their way');
 }
 
+/**
+ * From the website into another area comes one more file, the list of the pages and words of those areas. When it does not arrive
+ * (no line, an error, an old name after a release), the page stays, says so, and the next press opens the area.
+ */
+async function otherArea(page, site) {
+    const LIST = '**/build/assets/work-areas-*.js';
+    const ways = {
+        '/bn': [
+            'এটি খোলা যায়নি। একটু পরে আবার চেষ্টা করুন।',
+            (route) => route.abort('internetdisconnected'),
+        ],
+        '/en': [
+            'This could not be opened. Please try again in a moment.',
+            (route) => route.fulfill({ status: 500, body: 'no' }),
+        ],
+        '/bn/faq': [
+            'এটি খোলা যায়নি। একটু পরে আবার চেষ্টা করুন।',
+            (route) => route.fulfill({ status: 404, body: 'gone' }),
+        ],
+    };
+
+    for (const [path, [message, fail]] of Object.entries(ways)) {
+        const visitor = await page
+            .context()
+            .browser()
+            .newContext({
+                viewport: { width: 1440, height: 900 },
+            });
+        const own = await visitor.newPage();
+        let asked = 0;
+        await own.route(LIST, (route) => {
+            asked++;
+            return fail(route);
+        });
+        await own.goto(site.origin + path);
+        await heading(own).waitFor();
+        const title = await heading(own).innerText();
+        await own.waitForLoadState('networkidle');
+        assert.equal(asked, 0, `${path}: a visitor does not load the list`);
+
+        const signIn = own.locator('header a[href^="/app"]').first();
+        await signIn.click();
+        await own.getByText(message).first().waitFor();
+        assert.ok(asked > 0, `${path}: the list was asked for`);
+        assert.equal(await heading(own).innerText(), title, 'the page stays');
+        assert.equal(own.url(), site.origin + path, 'and so does its address');
+
+        // The line is back: one press.
+        await own.unroute(LIST);
+        await signIn.click();
+        await own.waitForURL('**/app/sign-in');
+        await heading(own).waitFor();
+        assert.doesNotMatch(
+            await own.locator('body').innerText(),
+            /\b(?:auth|nav|common|feedback)\.[a-z_]+\.[a-z_]+/,
+            'a key in place of a word',
+        );
+        await visitor.close();
+    }
+}
+
 /** Each entry: what it proves, and the walk. `write(name, text)` puts a file into the evidence folder. */
 export const pageJourneys = [
     ['a chosen language holds, and the site can always change it', language],
@@ -438,4 +499,5 @@ export const pageJourneys = [
     ['a phone on 4G can use the page (NFR-03)', ready],
     ['a page that did not change is not sent again', unchanged],
     ['a page whose scripts never come says so', notLoaded],
+    ['a part of another area that does not come', otherArea],
 ];

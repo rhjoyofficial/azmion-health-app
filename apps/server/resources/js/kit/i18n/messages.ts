@@ -1,6 +1,7 @@
 // Loads the translation files of one language (plan-WP-06 decision 14): every namespace folder
 // lang/json/<namespace>/<locale>.json, merged. Vite splits them per file, so a page never ships the
 // other language, and the page of an area only the words of that area (surfaces.ts).
+import { loadOtherAreas } from '@/lib/other-areas';
 import type { Locale, Messages } from './i18n';
 import { surfaceLoads } from './surfaces';
 import type { WordSurface } from './surfaces';
@@ -72,22 +73,33 @@ export function createMessageLoader(
     };
 }
 
-export const loadMessages = createMessageLoader(
-    // Not `accounts_deletion`: words the server sends to staff as text (CR-28); no page looks them up.
-    import.meta.glob<{ default: Messages }>([
-        '../../../../lang/json/*/*.json',
-        '!../../../../lang/json/accounts_deletion/*.json',
-    ]),
-    // The built file URLs, for the retry only (a few short strings, no file is fetched up front).
-    import.meta.glob<string>(
-        [
-            '../../../../lang/json/*/*.json',
-            '!../../../../lang/json/accounts_deletion/*.json',
-        ],
-        {
-            query: '?url',
-            import: 'default',
-            eager: true,
-        },
+// The words of the website, and what other areas share with it. `{site-words.json}`: the build writes the names of that list here
+// (vite.config.ts), because a glob takes only text that stands in the file. A visitor does not carry the list of every area.
+const loadSiteMessages = createMessageLoader(
+    import.meta.glob<{ default: Messages }>(
+        '../../../../lang/json/{site-words.json}/*.json',
     ),
+    // The built file URLs, for the retry only (a few short strings, no file is fetched up front).
+    import.meta.glob<string>('../../../../lang/json/{site-words.json}/*.json', {
+        query: '?url',
+        import: 'default',
+        eager: true,
+    }),
 );
+
+export async function loadMessages(
+    locale: Locale,
+    surface: WordSurface = 'all',
+): Promise<Messages> {
+    const shared = loadSiteMessages(locale, surface);
+
+    if (surface === 'site') {
+        return shared;
+    }
+
+    const own = loadOtherAreas().then(({ loadWorkMessages }) =>
+        loadWorkMessages(locale, surface),
+    );
+
+    return Object.assign({}, ...(await Promise.all([shared, own])));
+}

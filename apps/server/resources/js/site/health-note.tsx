@@ -1,7 +1,7 @@
 // Under every health text (plan-WP-10 decision 22, Figma WB-08): the note of the setting
 // `site.health_note_text` and the emergency line, in one red box.
 import { Siren } from 'lucide-react';
-import { EMERGENCY_TEL } from '@/kit/feedback/emergency';
+import { EMERGENCY_TEL } from '@/kit/feedback/emergency-number';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 
