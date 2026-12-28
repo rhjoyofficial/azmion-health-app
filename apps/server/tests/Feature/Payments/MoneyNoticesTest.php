@@ -42,7 +42,8 @@ it('has a text in both languages for every notice, and no text names anything', 
         $texts = DB::table('notification_templates')->where('key', $key)->where('channel', 'in_app')->where('status', 'published')->get();
         expect($texts->pluck('locale')->sort()->values()->all())->toBe(['bn', 'en'], $key);
         foreach ($texts as $text) {
-            expect($text->title.$text->body)->not->toContain('{{')
+            // Our own name is the one value: the seeder puts {{brand}} for it (plan-WP-15 decision 10).
+            expect(str_replace('{{brand}}', '', $text->title.$text->body))->not->toContain('{{')
                 ->and(preg_match('/doctor|consult|health|ill|\x{09A1}\x{09BE}\x{0995}\x{09CD}\x{09A4}\x{09BE}\x{09B0}|\x{09B0}\x{09CB}\x{0997}/iu', str_replace(['still', 'will'], '', $text->title.' '.$text->body)))->toBe(0, "{$key} {$text->locale}");
         }
     }

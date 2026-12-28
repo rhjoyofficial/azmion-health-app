@@ -66,5 +66,7 @@ it('takes an id in an address as an id only, and asks the step-up of the admin s
 });
 
 it('opens no door for an SMS service before there is one', function (): void {
-    expect(collect(Route::getRoutes()->getRoutes())->filter(fn (RoutingRoute $route): bool => str_contains($route->uri(), 'webhooks'))->all())->toBe([]);
+    // The one that is there belongs to the bank (plan-WP-13 decision 11).
+    expect(collect(Route::getRoutes()->getRoutes())->map(fn (RoutingRoute $route): string => $route->uri())->filter(fn (string $uri): bool => str_contains($uri, 'webhooks'))->values()->all())
+        ->toBe(['webhooks/sslcommerz/ipn']);
 });
