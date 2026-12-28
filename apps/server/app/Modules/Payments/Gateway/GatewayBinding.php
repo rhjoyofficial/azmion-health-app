@@ -36,7 +36,7 @@ final class GatewayBinding
     public function current(): ?PaymentGateway
     {
         return match (config('payments.gateway')) {
-            self::PRACTICE => $this->practiceIsAllowed() ? $this->for(self::PRACTICE) : null,
+            self::PRACTICE => $this->practiceIsAllowed() ? $this->app->make(PracticeGateway::class) : null,
             default => null,
         };
     }
