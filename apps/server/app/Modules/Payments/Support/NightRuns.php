@@ -99,7 +99,7 @@ final class NightRuns
     /** What this night has used of its limit: the rows it asked about and those it had to leave. */
     public function used(NightRun $run): int
     {
-        return (int) NightRun::query()->where('night', $run->night->toDateString())->whereIn('part', NightPart::ASKING)->sum(DB::raw('asked + not_asked'));
+        return (int) NightRun::query()->where('night', $run->night->toDateString())->whereIn('part', NightPart::LIMITED)->sum(DB::raw('asked + not_asked'));
     }
 
     /** @return Builder<NightRun> */

@@ -40,17 +40,6 @@ final class Differences
     }
 
     /**
-     * It is still so, and nothing new: a row that is open stays, and none is opened.
-     *
-     * @param  array<string, string>  $about
-     */
-    public function seenAgain(DifferenceKind $kind, array $about): void
-    {
-        $now = $this->now();
-        MoneyDifference::query()->where('kind', $kind->value)->where($about)->where('status', 'open')->where('last_seen_at', '<', $now)->update(['last_seen_at' => $now]);
-    }
-
-    /**
      * Both sides are equal.
      *
      * @param  list<DifferenceKind>  $kinds

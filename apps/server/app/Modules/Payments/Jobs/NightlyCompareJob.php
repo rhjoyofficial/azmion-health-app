@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Payments\Jobs;
 
 use App\Core\Queues\QueueName;
+use App\Modules\Payments\Actions\Bank\AskRefundsBatch;
 use App\Modules\Payments\Actions\Bank\CompareBatch;
+use App\Modules\Payments\Enums\NightPart;
 use App\Modules\Payments\Support\NightRuns;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -37,14 +39,14 @@ final class NightlyCompareJob implements ShouldBeUniqueUntilProcessing, ShouldQu
         return $this->night ?? 'tonight';
     }
 
-    public function handle(NightRuns $runs, CompareBatch $batch): void
+    public function handle(NightRuns $runs, CompareBatch $payments, AskRefundsBatch $refunds): void
     {
         $night = $this->night ?? $runs->tonight();
         if ($night !== null) {
             $runs->begin($night);
         }
         $run = $runs->take();
-        if ($run !== null && $batch->handle($run)) {
+        if ($run !== null && ($run->part === NightPart::Refunds->value ? $refunds : $payments)->handle($run)) {
             self::dispatch($this->night);
         }
     }

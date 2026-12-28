@@ -73,9 +73,8 @@ final class ComparePayment
     {
         $about = ['payment_id' => $payment->id];
         $asked = $payment->amount_taka * 100;
-        $confirmed = $payment->confirmed_paisa ?? $asked;
         if ($own === null) {
-            $this->differences->see(DifferenceKind::OursOnly, $about, $confirmed, 0);
+            $this->differences->see(DifferenceKind::OursOnly, $about, $payment->confirmed_paisa ?? $asked, 0);
 
             return [DifferenceKind::OursOnly];
         }
@@ -83,8 +82,8 @@ final class ComparePayment
         if ($found === $asked) {
             return [];
         }
-        // What the bank said when it was settled is not news: that has its row since then, or a person closed it.
-        $found === $confirmed ? $this->differences->seenAgain(DifferenceKind::Amount, $about) : $this->differences->see(DifferenceKind::Amount, $about, $asked, $found);
+        // What the bank said when it was settled has its row since then, with the same two sums, or a person closed that one.
+        $this->differences->see(DifferenceKind::Amount, $about, $asked, $found);
 
         return [DifferenceKind::Amount];
     }

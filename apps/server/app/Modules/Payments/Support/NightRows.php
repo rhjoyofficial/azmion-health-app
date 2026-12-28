@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Payments\Support;
 
+use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Modules\Payments\Enums\NightPart;
 use App\Modules\Payments\Models\NightRun;
@@ -23,6 +24,8 @@ final class NightRows
     private const string DIFFERS = "WITH differs AS MATERIALIZED (SELECT d.payment_id FROM money_differences d
         WHERE d.status = 'open' AND d.kind IN ('bank_only','ours_only','amount','twice') ORDER BY d.found_at)";
 
+    public function __construct(private readonly Clock $clock) {}
+
     /** @return list<string> the next so many behind the place of the run */
     public function next(NightRun $run, int $most): array
     {
@@ -37,6 +40,17 @@ final class NightRows
         [$sql, $bindings] = $this->all($run);
 
         return (int) DB::scalar("SELECT count(*) FROM ({$sql}) AS rows", $bindings);
+    }
+
+    /**
+     * Refunds on their way. One that left less than six hours ago has its first question still to come (24).
+     *
+     * @return list<string> the next so many behind the place of the run
+     */
+    public function refunds(NightRun $run, int $most): array
+    {
+        return array_column(DB::select("SELECT id FROM refunds WHERE status = 'initiated' AND id > ? AND (checks > 0 OR next_check_at <= ?) ORDER BY id LIMIT {$most}",
+            [$run->last_id ?? self::NIL, $this->clock->now()->utc()->format('Y-m-d H:i:s.uP')]), 'id');
     }
 
     /** @return array{0: string, 1: list<string>} */

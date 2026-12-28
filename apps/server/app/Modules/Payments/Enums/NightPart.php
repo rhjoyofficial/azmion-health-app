@@ -13,6 +13,7 @@ enum NightPart: string
     /** The unpaid of seven days: the bank may have money we never heard of. */
     case Payments = 'payments';
 
+    /** The refunds on their way: has the money arrived? */
     case Refunds = 'refunds';
 
     case WalletPayouts = 'wallet_payouts';
@@ -20,5 +21,8 @@ enum NightPart: string
     case Sums = 'sums';
 
     /** The parts that ask the bank, one after the other. WP-13b adds the wallet money on its way to a card here. */
-    public const array ASKING = ['paid', 'payments'];
+    public const array ASKING = ['paid', 'payments', 'refunds'];
+
+    /** The parts that share `payments.nightly_check_limit`. */
+    public const array LIMITED = ['paid', 'payments'];
 }
