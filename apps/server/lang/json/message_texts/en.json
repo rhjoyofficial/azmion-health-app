@@ -167,6 +167,7 @@
     "message_texts.log.column.status": "Result",
     "message_texts.log.column.parts": "SMS count",
     "message_texts.log.to_none": "Not read yet",
+    "message_texts.log.to_erased": "Account deleted",
     "message_texts.log.empty.title": "No messages",
     "message_texts.log.empty.message": "There is no SMS or email for this choice.",
     "message_texts.log.filter.status": "Result",

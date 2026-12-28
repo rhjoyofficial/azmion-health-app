@@ -57,6 +57,8 @@ final class ListMessages
             'template' => $row->template_key,
             'name' => $names[$row->template_key],
             'to' => $row->to_masked,
+            // Kept for a patient under a legal hold, whose reader was erased (EndMessagesOf): nobody is named in it any more.
+            'is_receiver_erased' => $row->to_masked === null && $row->user_id === null,
             'status' => $row->status,
             'reason' => $row->reason,
             'parts' => $row->parts,
@@ -86,7 +88,7 @@ final class ListMessages
      */
     private static function rows(?string $numberHash): Builder
     {
-        $query = MessageLog::query()->select(['id', 'created_at', 'channel', 'template_key', 'to_masked', 'status', 'reason', 'parts']);
+        $query = MessageLog::query()->select(['id', 'created_at', 'channel', 'template_key', 'user_id', 'to_masked', 'status', 'reason', 'parts']);
         if ($numberHash === null) {
             return $query;
         }

@@ -167,6 +167,7 @@
     "message_texts.log.column.status": "কী হয়েছে",
     "message_texts.log.column.parts": "এসএমএস সংখ্যা",
     "message_texts.log.to_none": "এখনো ঠিক হয়নি",
+    "message_texts.log.to_erased": "অ্যাকাউন্ট মুছে ফেলা হয়েছে",
     "message_texts.log.empty.title": "কোনো বার্তা নেই",
     "message_texts.log.empty.message": "এই বাছাইয়ে কোনো এসএমএস বা ইমেইল নেই।",
     "message_texts.log.filter.status": "কী হয়েছে",

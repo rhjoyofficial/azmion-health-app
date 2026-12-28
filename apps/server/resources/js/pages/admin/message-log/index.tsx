@@ -89,7 +89,11 @@ export default function MessageLog({
             cell: (row) =>
                 row.to === null ? (
                     <span className="text-text-secondary">
-                        {t('message_texts.log.to_none')}
+                        {t(
+                            row.is_receiver_erased
+                                ? 'message_texts.log.to_erased'
+                                : 'message_texts.log.to_none',
+                        )}
                     </span>
                 ) : (
                     <span

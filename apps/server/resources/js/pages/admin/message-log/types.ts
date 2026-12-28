@@ -7,8 +7,9 @@ export type MessageLogRow = {
     channel: 'sms' | 'email';
     template: string;
     name: string;
-    /** Masked; null: it has not left, so its number is not read yet. */
+    /** Masked; null: it has not left, so its number is not read yet, or the account is deleted (the next line). */
     to: string | null;
+    is_receiver_erased: boolean;
     status: string;
     reason: string | null;
     parts: number | null;
