@@ -1,6 +1,12 @@
 // The notice centre (plan-WP-15 decision 16): reading, marking, staying fresh with and without the live line.
 import { router } from '@inertiajs/react';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import {
+    act,
+    fireEvent,
+    screen,
+    waitFor,
+    within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
     afterEach,
@@ -128,8 +134,14 @@ describe('a notice', () => {
             ]),
         );
 
-        await userEvent.click(within(card(9)).getByRole('link'));
-        await userEvent.click(within(card(8)).getByRole('link'));
+        // In a tab of its own: the page stays, and Inertia asks nobody.
+        for (const minute of [9, 8]) {
+            fireEvent.click(within(card(minute)).getByRole('link'), {
+                ctrlKey: true,
+            });
+        }
+
+        await waitFor(() => expect(asked()).toHaveLength(1));
 
         expect(bodies()).toEqual([{ ids: [notice(9).id] }]);
     });
