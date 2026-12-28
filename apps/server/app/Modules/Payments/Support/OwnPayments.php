@@ -6,6 +6,7 @@ namespace App\Modules\Payments\Support;
 
 use App\Core\Http\ListQuery;
 use App\Core\Http\Paginated;
+use App\Core\Ledger\OwnerEntries;
 use App\Models\User;
 use App\Modules\Payments\Enums\CheckoutStatus;
 use App\Modules\Payments\Enums\PaymentStatus;
@@ -16,7 +17,6 @@ use App\Modules\Payments\Models\Refund;
 use App\Modules\Payments\Models\RefundRequest;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -28,6 +28,8 @@ final class OwnPayments
 {
     /** The account of what a patient owes us. */
     private const string DUES = '1200-patient-dues-receivable';
+
+    public function __construct(private readonly OwnerEntries $entries) {}
 
     /** @return Paginated<OwnPayment> */
     public function page(User $payer, ListQuery $list): Paginated
@@ -57,10 +59,8 @@ final class OwnPayments
     {
         $first = $refunds->whereNotNull('debt_entry_id')->sortBy('id')->unique('debt_entry_id')->pluck('id', 'debt_entry_id')->all();
         $netted = [];
-        foreach (DB::table('journal_lines as l')->join('ledger_accounts as a', 'a.id', '=', 'l.account_id')->whereIn('l.entry_id', array_keys($first))
-            ->where('a.code', self::DUES)->where('a.owner_type', 'user')->where('a.owner_id', $payerId)->groupBy('l.entry_id')
-            ->selectRaw('l.entry_id, sum(l.credit_amount) - sum(l.debit_amount) AS taka')->get() as $line) {
-            $netted[$first[$line->entry_id]] = max(0, (int) $line->taka);
+        foreach ($this->entries->on(self::DUES, $payerId, array_keys($first)) as $entryId => $taka) {
+            $netted[$first[$entryId]] = max(0, -$taka);
         }
 
         return $netted;
