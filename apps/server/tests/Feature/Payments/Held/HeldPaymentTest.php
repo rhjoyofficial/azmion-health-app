@@ -172,6 +172,17 @@ it('counts the hours from the moment it was held, not from the tap', function ()
     expect(Payment::query()->findOrFail($id)->status)->toBe('on_hold');
 });
 
+// The job picks the old ones, and the row may have changed or the setting been raised since: the action looks again under its lock.
+it('is refused by the clock only when its own hours are over, whoever picked it', function (): void {
+    $payment = ($this->risky)();
+    $this->clock->advance('23 hours 59 minutes');
+    app(DecideHeldPayment::class)->refuseByClock($payment->id);
+    expect($payment->refresh()->status)->toBe('on_hold')->and(Pay::refunds())->toBe([]);
+    $this->clock->advance('1 minute');
+    app(DecideHeldPayment::class)->refuseByClock($payment->id);
+    expect($payment->refresh()->status)->toBe('paid')->and(Pay::refunds())->toHaveCount(1);
+});
+
 it('goes on with the next one when one cannot be refused', function (): void {
     Exceptions::fake();
     $first = ($this->risky)();
