@@ -38,8 +38,10 @@ final class ListTexts
 
         $names = $this->names->of(array_values(array_unique(array_map(fn (NotificationTemplate $row): string => $row->key, $page->data))));
 
+        $brand = ['bn' => TextRules::brand('bn'), 'en' => TextRules::brand('en')];
+
         /** @var Paginated<array<string, mixed>> $rows */
-        $rows = new Paginated(array_map(function (NotificationTemplate $row) use ($texts, $names): array {
+        $rows = new Paginated(array_map(function (NotificationTemplate $row) use ($texts, $names, $brand): array {
             $words = [];
             $parts = [];
             $waiting = [];
@@ -48,7 +50,7 @@ final class ListTexts
                 $live = $own?->firstWhere('status', TemplateStatus::Published);
                 $draft = $own?->firstWhere('status', TemplateStatus::Draft);
                 $words[$locale] = (string) ($live->title ?? $live?->body);
-                $parts[$locale] = $live === null ? null : $this->rules->parts($live, $live->body);
+                $parts[$locale] = $live === null ? null : $this->rules->parts($live, $live->body, $brand[$locale]);
                 if ($draft !== null && [$draft->title, $draft->body] !== [$live?->title, $live?->body]) {
                     $waiting[] = $locale;
                 }

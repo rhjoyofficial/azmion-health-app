@@ -11,6 +11,7 @@ use App\Core\Notify\NotifyChannel;
 use App\Core\Notify\Pot;
 use App\Core\Notify\TemplateRenderer;
 use App\Core\Notify\TemplateStatus;
+use App\Core\Settings\Models\SettingChange;
 use App\Core\Ui\BrandTheme;
 use App\Core\Ui\Words;
 use Illuminate\Http\Request;
@@ -26,9 +27,6 @@ final class TextRules
     /** The database takes ten parts; a longer name of ours must still find room. */
     public const int MOST_PARTS = 6;
 
-    /** The name that the first versions of our texts held as letters: whoever puts one of them back would send it. */
-    private const array EARLIER_NAMES = ['Dorodi', 'দরদী'];
-
     /** Without them the message is of no use: the code, or the way to say no. */
     private const array NEVER_LEFT_OUT = ['code', 'link'];
 
@@ -40,14 +38,19 @@ final class TextRules
         private readonly FixedWords $fixed,
     ) {}
 
-    /** @throws ValidationException every wrong field with its words */
-    public function check(NotificationTemplate $text, ?NotificationTemplate $live, ?string $title, string $body): void
+    /**
+     * @param  bool  $isOld  words of before are put back: then a name we had before is refused too
+     *
+     * @throws ValidationException every wrong field with its words
+     */
+    public function check(NotificationTemplate $text, ?NotificationTemplate $live, ?string $title, string $body, bool $isOld = false): void
     {
         $values = $this->values($text);
-        $wrong = ['body' => trim($body) === '' ? self::words('body_missing') : $this->wrongIn($text, $body, $values)];
+        $names = self::ourNames($isOld);
+        $wrong = ['body' => trim($body) === '' ? self::words('body_missing') : $this->wrongIn($text, $body, $values, $names)];
         if ($text->channel !== NotifyChannel::Sms) {
             $wrong['title'] = trim((string) $title) === '' ? self::words('title_missing')
-                : ($this->wrongInTitle((string) $title) ?? $this->wrongIn($text, (string) $title, $values));
+                : ($this->wrongInTitle((string) $title) ?? $this->wrongIn($text, (string) $title, $values, $names));
         }
 
         if ($wrong['body'] === null) {
@@ -79,10 +82,14 @@ final class TextRules
         }
     }
 
-    /** How many SMS it is with the longest values; null: no SMS. */
-    public function parts(NotificationTemplate $text, string $body): ?int
+    /**
+     * How many SMS it is with the longest values; null: no SMS.
+     *
+     * @param  string|null  $brand  our name in the language of the text, when the caller has read it already (a list)
+     */
+    public function parts(NotificationTemplate $text, string $body, ?string $brand = null): ?int
     {
-        return $text->channel === NotifyChannel::Sms ? $this->longest->parts($body, self::brand($text->locale)) : null;
+        return $text->channel === NotifyChannel::Sms ? $this->longest->parts($body, $brand ?? self::brand($text->locale)) : null;
     }
 
     /** The parts somebody has to say yes to; null: nobody is asked. */
@@ -136,8 +143,11 @@ final class TextRules
         return $shown === [] ? null : self::words('title_value', ['list' => self::listed(array_values($shown))]);
     }
 
-    /** @param  list<string>  $values */
-    private function wrongIn(NotificationTemplate $text, string $words, array $values): ?string
+    /**
+     * @param  list<string>  $values
+     * @param  list<string>  $names
+     */
+    private function wrongIn(NotificationTemplate $text, string $words, array $values, array $names): ?string
     {
         $foreign = array_values(array_diff($this->renderer->placeholders($words), $values));
         // What is filled in stands as one letter, so that "{{brand}}.com" is an address too.
@@ -147,8 +157,8 @@ final class TextRules
         return match (true) {
             $foreign !== [] => self::words('value_not_allowed', ['list' => self::listed($foreign)]),
             preg_match('/[{}]/', $rest) === 1 => self::words('bracket'),
-            self::hasAddress($rest) => self::words('address'),
-            self::hasOurName($rest) => self::words('our_name'),
+            self::hasAddress($rest) => self::words('address', ['place' => '{{link}}']),
+            self::holdsOneOf($names, $rest) => self::words('our_name', ['place' => '{{brand}}']),
             $word !== null => self::words('fixed_word', ['word' => $word]),
             default => null,
         };
@@ -162,9 +172,29 @@ final class TextRules
         return preg_match('~://|\bwww\.|[\p{L}\p{M}\p{N}]\.[\p{L}\p{M}]{2,}~iu', Normalizer::normalize($text, Normalizer::FORM_KC) ?: $text) === 1;
     }
 
-    private static function hasOurName(string $text): bool
+    /**
+     * Our name in both languages as the settings have it now. A version of before can hold a name of before as letters, so whoever
+     * puts one back is asked for those too; in new words such a name is a word like any other.
+     *
+     * @return list<string>
+     */
+    private static function ourNames(bool $withEarlier): array
     {
-        foreach (array_unique([...self::EARLIER_NAMES, self::brand('en'), self::brand('bn')]) as $name) {
+        $names = [self::brand('en'), self::brand('bn')];
+        if ($withEarlier) {
+            $names = [...$names, BrandTheme::DEFAULT_NAME_EN, BrandTheme::DEFAULT_NAME_BN];
+            foreach (SettingChange::query()->whereIn('key', ['brand.name_en', 'brand.name_bn'])->get(['old_value', 'new_value']) as $change) {
+                $names = [...$names, ...array_filter([$change->old_value, $change->new_value], is_string(...))];
+            }
+        }
+
+        return array_values(array_unique($names));
+    }
+
+    /** @param  list<string>  $names */
+    private static function holdsOneOf(array $names, string $text): bool
+    {
+        foreach ($names as $name) {
             $end = preg_match('/\p{Bengali}\z/u', $name) === 1 ? '' : '(?![\p{L}\p{M}\p{N}])';
             if (trim($name) !== '' && preg_match('/(?<![\p{L}\p{M}\p{N}])'.preg_quote(trim($name), '/').$end.'/iu', $text) === 1) {
                 return true;

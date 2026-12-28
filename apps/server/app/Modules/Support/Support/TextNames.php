@@ -27,13 +27,14 @@ final class TextNames
         $locale = app()->getLocale();
         $titles = NotificationTemplate::query()->where('status', 'published')->where('channel', NotifyChannel::InApp->value)->where('locale', $locale)
             ->whereIn('key', $keys)->pluck('title', 'key')->all();
+        $brand = TextRules::brand($locale);
         $names = [];
         foreach ($keys as $key) {
             $title = (string) ($titles[$key] ?? '');
             $isPlain = $title !== '' && array_diff($this->renderer->placeholders($title), ['brand']) === [];
             $word = "message_texts.name.{$key}";
             $names[$key] = match (true) {
-                $isPlain => $this->renderer->render($title, ['brand' => TextRules::brand($locale)]),
+                $isPlain => $this->renderer->render($title, ['brand' => $brand]),
                 ($ours = Words::get($word)) !== $word => $ours,
                 default => $key,
             };

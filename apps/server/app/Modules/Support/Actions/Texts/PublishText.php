@@ -6,7 +6,6 @@ namespace App\Modules\Support\Actions\Texts;
 
 use App\Core\Audit\AuditLogger;
 use App\Core\Auth\Contracts\StepUpGate;
-use App\Core\Http\ETag;
 use App\Core\Http\StaleWrite;
 use App\Core\Notify\Models\NotificationTemplate;
 use App\Core\Notify\TemplateStatus;
@@ -69,8 +68,9 @@ final class PublishText
     /** The old one first: the database lets no two published ones stand, not even inside this transaction. */
     public static function replace(?NotificationTemplate $live, NotificationTemplate $next): void
     {
-        $live?->forceFill(['status' => TemplateStatus::Retired])->save();
-        $next->forceFill(['status' => TemplateStatus::Published])->save();
-        ETag::touch('notification_templates', $next->id);
+        if ($live !== null) {
+            TextVersions::write($live->forceFill(['status' => TemplateStatus::Retired]));
+        }
+        TextVersions::write($next->forceFill(['status' => TemplateStatus::Published]));
     }
 }

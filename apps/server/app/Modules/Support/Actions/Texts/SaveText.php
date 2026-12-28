@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Modules\Support\Actions\Texts;
 
 use App\Core\Audit\AuditLogger;
-use App\Core\Http\ETag;
 use App\Core\Http\StaleWrite;
 use App\Core\Notify\Models\NotificationTemplate;
 use App\Core\Notify\NotifyChannel;
@@ -51,8 +50,7 @@ final class SaveText
                 $draft = $now->draft ?? (new NotificationTemplate)->forceFill([
                     ...TextVersions::of($any), 'version' => TextVersions::nextNumber($any), 'status' => TemplateStatus::Draft,
                 ]);
-                $draft->forceFill(['title' => $title, 'body' => $body, 'edited_by' => $writer->id])->save();
-                ETag::touch('notification_templates', $draft->id);
+                TextVersions::write($draft->forceFill(['title' => $title, 'body' => $body, 'edited_by' => $writer->id]));
                 // The words themselves stand in the row, never in the audit log.
                 $this->audit->audit('message_text.saved', $draft, after: [...TextVersions::of($draft), 'version' => $draft->version]);
             }, 2);

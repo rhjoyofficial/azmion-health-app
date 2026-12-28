@@ -61,6 +61,18 @@ final readonly class TextVersions
         return ETag::matches($sent, $now->shown) ? $now : throw new StaleWrite;
     }
 
+    /**
+     * Every write of a row goes through here, because the number of the page is made from `updated_at`. Eloquent would set that to the
+     * time of now, and with a clock that stands or goes back a second write would give the number of the first one again. So only
+     * ETag::touch() moves it, and always forward.
+     */
+    public static function write(NotificationTemplate $row): void
+    {
+        $row->timestamps = ! $row->exists;
+        $row->save();
+        ETag::touch('notification_templates', $row->id);
+    }
+
     public static function nextNumber(NotificationTemplate $any): int
     {
         return (int) NotificationTemplate::query()->where(self::of($any))->max('version') + 1;

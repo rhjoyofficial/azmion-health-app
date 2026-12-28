@@ -42,7 +42,7 @@ final class RestoreText
                 if ($now->live !== null && $now->live->title === $old->title && $now->live->body === $old->body) {
                     throw ValidationException::withMessages(['form' => Words::get('message_texts.error.same_words')]);
                 }
-                $this->rules->check($old, $now->live, $old->title, $old->body);
+                $this->rules->check($old, $now->live, $old->title, $old->body, isOld: true);
                 $this->rules->checkCost($old, $old->body, $acceptedParts);
 
                 $new = (new NotificationTemplate)->forceFill([
