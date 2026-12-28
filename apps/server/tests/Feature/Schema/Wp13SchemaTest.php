@@ -41,8 +41,12 @@ const WP13A_MIGRATIONS = [
     '2026_12_24_013015_create_earnings_and_differences',
 ];
 
+/** The doors in the guards came last and hold words of their own (MoneyDoorsTest), so they go first and come back last. */
+const WP13A_DOORS = '2026_12_24_013016_add_doors_to_money_guards';
+
 function wp13_down(): void
 {
+    (require database_path('migrations/'.WP13A_DOORS.'.php'))->down();
     foreach (array_reverse(WP13A_MIGRATIONS) as $name) {
         (require database_path("migrations/{$name}.php"))->down();
     }
@@ -53,6 +57,7 @@ function wp13_up(): void
     foreach (WP13A_MIGRATIONS as $name) {
         (require database_path("migrations/{$name}.php"))->up();
     }
+    (require database_path('migrations/'.WP13A_DOORS.'.php'))->up();
 }
 
 /** $write and then the checks of COMMIT; afterwards they are deferred again. */

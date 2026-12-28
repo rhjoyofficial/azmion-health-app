@@ -70,8 +70,8 @@ final class RetryRefund
         Gate::forUser($by)->authorize(MoneyRights::HAND_REFUND);
 
         return DB::transaction(function () use ($by, $refundId, $note): Refund {
-            $new = $this->refunds->follow($this->parked($by, $refundId), intoWallet: true);
-            $this->audit->audit('refund.into_wallet', $new, after: ['wallet_taka' => $new->wallet_taka], reason: $note);
+            $new = $this->refunds->follow($this->parked($by, $refundId), intoWallet: true, note: $note);
+            $this->audit->audit('refund.into_wallet', $new, after: ['wallet_taka' => $new->wallet_taka]);
 
             return $new;
         }, 3);

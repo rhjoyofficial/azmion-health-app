@@ -10,6 +10,7 @@ use App\Core\Health\Checks\RealtimeCheck;
 use App\Core\Health\Checks\StorageCheck;
 use App\Modules\Education\Support\FilmCutterCheck;
 use App\Modules\Education\Support\StorageRoomCheck;
+use App\Modules\Payments\Support\NightCheck;
 use App\Modules\Vault\Support\FileReferencesCheck;
 
 return [
@@ -27,6 +28,7 @@ return [
         FileReferencesCheck::class,
         StorageRoomCheck::class,
         FilmCutterCheck::class,
+        NightCheck::class,
     ],
 
     // Each network check gives up after this many seconds.

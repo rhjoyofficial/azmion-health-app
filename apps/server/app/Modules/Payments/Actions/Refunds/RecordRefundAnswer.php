@@ -137,7 +137,7 @@ final class RecordRefundAnswer
     private function end(Refund $refund, RefundStatus $status, ?User $by, ?string $note): void
     {
         $refund->forceFill(['status' => $status->value])->save();
-        $this->audit->audit('refund.'.$status->value, $refund, ['status' => RefundStatus::Initiated->value], ['status' => $status->value, 'cash_taka' => $refund->cash_taka], $note);
+        $this->audit->audit('refund.'.$status->value, $refund, ['status' => RefundStatus::Initiated->value], ['status' => $status->value, 'cash_taka' => $refund->cash_taka]);
         MoneyDifference::query()->where('refund_id', $refund->id)->where('kind', DifferenceKind::RefundUnknown->value)->where('status', 'open')
             ->update($by === null ? ['status' => 'gone'] : ['status' => 'solved', 'solved_by' => $by->id, 'solved_at' => $this->clock->now(), 'note' => $note]);
         MoneyApproval::query()->where('kind', TellPanel::KIND)->where('subject_id', $refund->id)->where('status', 'pending')->update(['status' => 'expired']);

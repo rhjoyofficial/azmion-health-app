@@ -210,7 +210,10 @@ final class LoginsSample extends SamplePart
         $authors = DB::table('cms_entry_versions')->whereIn('edited_by', $users)->distinct()->pluck('edited_by')
             ->merge(DB::table('setting_changes')->whereIn('changed_by', $users)->distinct()->pluck('changed_by'))
             ->merge(DB::table('settings')->whereIn('updated_by', $users)->distinct()->pluck('updated_by'))
-            ->merge(DB::table('rule_set_contributors')->whereIn('user_id', $users)->distinct()->pluck('user_id'));
+            ->merge(DB::table('rule_set_contributors')->whereIn('user_id', $users)->distinct()->pluck('user_id'))
+            // Who asked for another limit of the money and who agreed (plan-WP-13 decision 47); the other requests went with their payer.
+            ->merge(DB::table('money_approvals')->whereIn('requested_by', $users)->distinct()->pluck('requested_by'))
+            ->merge(DB::table('money_approvals')->whereIn('decided_by', $users)->distinct()->pluck('decided_by'));
         $kept = collect($kept)
             ->merge(DB::table('persons')->whereIn('id', $consented)->whereNotNull('user_id')->pluck('user_id'))
             ->merge(DB::table('consent_records')->whereIn('person_id', $persons)->pluck('given_by_user_id'))
