@@ -18,6 +18,7 @@ import {
     Stethoscope,
     TimerReset,
     UserRound,
+    Wallet,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -213,6 +214,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: CalendarDays,
             href: '/app/bookings',
         },
+        // WP-13: what this login paid; it stands alone and names no person.
+        {
+            key: 'payments',
+            labelKey: 'nav.patient.payments',
+            icon: Wallet,
+            href: '/app/payments',
+            permission: 'payments.payments.read_own',
+        },
         // WP-18: the own records; of the picked person once there is one (patientMenu below).
         {
             key: 'vault',
@@ -359,6 +368,7 @@ export function AuthWorkArea({
         | 'home'
         | 'book'
         | 'bookings'
+        | 'payments'
         | 'vault'
         | 'account'
         | 'shifts'

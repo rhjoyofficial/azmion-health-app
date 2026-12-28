@@ -3,29 +3,40 @@
 // that uses a word of a file its area does not load fails there, and the message names the line to add here.
 import siteWords from './site-words.json';
 
-export type WordSurface = 'site' | 'patient' | 'console' | 'admin' | 'all';
+export type WordSurface =
+    | 'site'
+    | 'patient'
+    | 'patient_money'
+    | 'console'
+    | 'admin'
+    | 'all';
+
+/** The word files of every page of a patient. */
+const patientWords = [
+    'accounts',
+    'accounts_errors',
+    'auth',
+    'auth_errors',
+    'booking',
+    'booking_find',
+    'booking_mine',
+    'booking_steps',
+    'common',
+    'data',
+    'feedback',
+    'forms',
+    'nav',
+    'vault_pages',
+] as const;
 
 /** The folders of lang/json each area loads. */
 const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
     // The public website; the server's links name words of `nav` too.
     // In a file of its own: the server names the same files in the head of a page (Core\Ui\EarlyFiles).
     site: siteWords,
-    patient: [
-        'accounts',
-        'accounts_errors',
-        'auth',
-        'auth_errors',
-        'booking',
-        'booking_find',
-        'booking_mine',
-        'booking_steps',
-        'common',
-        'data',
-        'feedback',
-        'forms',
-        'nav',
-        'vault_pages',
-    ],
+    patient: patientWords,
+    // The pages about money: the words of the others would grow by theirs on every page of a patient.
+    patient_money: [...patientWords, 'payments'],
     // Doctors.
     console: [
         'accounts',
@@ -96,6 +107,7 @@ const AREA_OF_PAGE: Record<string, WordSurface> = {
 };
 
 const AREA_OF_FOLDER: Record<string, WordSurface> = {
+    'patient/payments': 'patient_money',
     website: 'site',
     patient: 'patient',
     console: 'console',
@@ -104,7 +116,14 @@ const AREA_OF_FOLDER: Record<string, WordSurface> = {
 
 /** The area of a page component, by its Inertia name ("website/home"); any other page loads every file. */
 export function wordSurfaceOf(page: string): WordSurface {
-    return AREA_OF_PAGE[page] ?? AREA_OF_FOLDER[page.split('/')[0]!] ?? 'all';
+    const [area = '', part = ''] = page.split('/');
+
+    return (
+        AREA_OF_PAGE[page] ??
+        AREA_OF_FOLDER[`${area}/${part}`] ??
+        AREA_OF_FOLDER[area] ??
+        'all'
+    );
 }
 
 export function surfaceLoads(surface: WordSurface, wordFile: string): boolean {
