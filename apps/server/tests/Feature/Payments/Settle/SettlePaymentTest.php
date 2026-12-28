@@ -280,6 +280,30 @@ describe('money that bought nothing', function (): void {
             ->and(pay13_end(pay13_settles($new)))->toBe(['paid', 'paid_twice', true])->and(Pay::refunds())->toBe([['paid_twice', 'approved', 600, 0, 600]]);
     });
 
+    it('S6: the due was paid with another booking meanwhile, or lies in its basket: this one buys nothing', function (string $where): void {
+        $other = Pay::booked($this->user, $this->person->id, BookingFixtures::slot($this->doctor, '2027-01-18 09:00'));
+        $due = Pay::due($other, 100);
+        $old = Pay::start($this->user, $this->booking->id, shown: 600);
+        app(StopPayment::class)->handle($this->user, $old->checkoutId);
+        $where === 'paid' ? Pay::paid($this->user, $other->id, shown: 600) : Pay::start($this->user, $other->id, shown: 600);
+        $before = $due->refresh()->only(['status', 'in_checkout_id', 'paid_checkout_id']);
+        Pay::press((string) $old->paymentId);
+
+        expect(pay13_end(pay13_settles((string) $old->paymentId)))->toBe(['paid', 'basket_changed', true])->and(BookingFixtures::state($this->booking->id)[0])->toBe('pending_payment')
+            ->and(Pay::refunds())->toBe([['basket_changed', 'approved', 600, 0, 600]])->and($due->refresh()->only(['status', 'in_checkout_id', 'paid_checkout_id']))->toBe($before);
+    })->with(['paid', 'in the other basket']);
+
+    it('S7: the attempt of somebody else of the family ends, and what it put aside is free', function (): void {
+        $caregiver = BookingFixtures::caregiver($this->person, ['bookings', 'payments']);
+        Pay::wallet($caregiver->id, 100);
+        $old = (string) Pay::start($this->user, $this->booking->id)->paymentId;
+        $new = Pay::start($caregiver, $this->booking->id, useWallet: true, shown: 400, instead: true);
+        Pay::press($old);
+
+        expect(pay13_end(pay13_settles($old)))->toBe(['paid', null, false])->and(Payment::query()->findOrFail($new->paymentId)->status)->toBe('expired')
+            ->and(Pay::basket($new->checkoutId)[0])->toBe('expired')->and(Pay::balances())->toBe([1000 => 100, 1100 => 500, 2100 => 400, 2200 => 100, 4110 => 100]);
+    });
+
     it('S5: a second payment of a wrong amount is held, although a due is open', function (): void {
         $id = (string) Pay::start($this->user, $this->booking->id)->paymentId;
         Pay::due($this->booking, 40);
@@ -320,6 +344,17 @@ describe('money that bought nothing', function (): void {
 
         expect(pay13_end(pay13_settles($id)))->toBe(['paid', 'cancelled_before', true])->and(MyBookingFixtures::debt($this->booking->id)[1])->toBe('hold_expired_paid')
             ->and(Pay::balances())->toBe([1100 => 500, 2210 => 500]);
+    });
+
+    it('S9: what the attempt put aside is free again: the wallet part and the due', function (): void {
+        Pay::wallet($this->user->id, 120);
+        $due = Pay::due(Pay::booked($this->user, $this->person->id, BookingFixtures::slot($this->doctor, '2027-01-18 09:00')), 50);
+        $id = (string) Pay::start($this->user, $this->booking->id, useWallet: true, shown: 430)->paymentId;
+        app(ConfirmBooking::class)->handle($this->booking->id, PaidBy::checkout('another'), $this->user);
+        Pay::press($id);
+
+        expect(pay13_end(pay13_settles($id)))->toBe(['paid', 'paid_twice', true])->and($due->refresh()->only(['status', 'in_checkout_id']))->toBe(['status' => 'open', 'in_checkout_id' => null])
+            ->and(Pay::balances()[2200])->toBe(120)->and(Pay::balances())->not->toHaveKey(2220);
     });
 
     it('S9: the booking had its answer before', function (): void {
