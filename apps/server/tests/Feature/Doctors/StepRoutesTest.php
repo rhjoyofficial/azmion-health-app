@@ -20,6 +20,11 @@ const WP11W12_STEP_ROUTES = [
     'POST admin/doctors/{doctor}/fee-offers', 'POST admin/doctors/{doctor}/fee-offers/{offer}/answer', 'DELETE admin/doctors/{doctor}/fee-offers/{offer}',
     'PUT admin/doctors/{doctor}/duty-roles', 'POST admin/doctors/{doctor}/second-step/reset', 'POST admin/doctors/{doctor}/phone', 'POST admin/doctors/{doctor}/unlock',
     'POST admin/doctor-document-types', 'PATCH admin/doctor-document-types/{type}',
+    // The money (plan-WP-13): held payments, refunds and the second person. Their keys and limits stand in PaymentRoutesTest.
+    'POST admin/money/payments/{payment}/release', 'POST admin/money/payments/{payment}/refuse',
+    'POST admin/money/refunds', 'POST admin/money/refunds/{refund}/approve', 'POST admin/money/refunds/{refund}/refuse', 'POST admin/money/refunds/{refund}/again',
+    'POST admin/money/refunds/{refund}/to-wallet', 'POST admin/money/refunds/{refund}/panel', 'POST admin/money/refund-requests/{request}/answer',
+    'POST admin/money/approvals/{approval}/approve', 'POST admin/money/approvals/{approval}/refuse',
 ];
 
 /** @return array<string, RoutingRoute> "METHOD uri" => the route, those of the Doctors and the Payments module */
