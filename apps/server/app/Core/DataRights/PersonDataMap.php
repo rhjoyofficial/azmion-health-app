@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\DataRights;
 
+use App\Core\Ledger\OwnerBalances;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -27,7 +28,7 @@ final class PersonDataMap
         'payments.hold_note' => ['checkouts.payer_user_id'],
         'refunds.rule_snapshot' => ['checkouts.payer_user_id'],
         // Through its payment, refund, paper or bank line to the basket, or through the account of a wallet.
-        'money_differences.note' => ['checkouts.payer_user_id', 'ledger_accounts.owner_id'],
+        'money_differences.note' => ['checkouts.payer_user_id', OwnerBalances::TABLE.'.owner_id'],
         'money_approvals.reason' => ['money_approvals.beneficiary_user_id'],
     ];
 
