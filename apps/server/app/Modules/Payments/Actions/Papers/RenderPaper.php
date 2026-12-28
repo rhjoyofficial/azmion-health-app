@@ -54,4 +54,10 @@ final class RenderPaper
 
         return true;
     }
+
+    /** Writes down when it was tried: the papers that wait for their first try go before it (MissingPapers::files). */
+    public function failed(string $paperId): void
+    {
+        Invoice::query()->whereKey($paperId)->whereNull('pdf_file_id')->toBase()->update(['updated_at' => $this->clock->now()]);
+    }
 }

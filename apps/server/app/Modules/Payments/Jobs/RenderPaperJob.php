@@ -6,8 +6,10 @@ namespace App\Modules\Payments\Jobs;
 
 use App\Core\Documents\PdfNotMade;
 use App\Core\Queues\QueueName;
+use App\Core\Time\Clock;
 use App\Modules\Payments\Actions\Papers\MissingPapers;
 use App\Modules\Payments\Actions\Papers\RenderPaper;
+use App\Modules\Payments\Support\PaperTrouble;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Throwable;
@@ -34,20 +36,23 @@ final class RenderPaperJob implements ShouldQueue
         $this->onQueue(QueueName::Maintenance);
     }
 
-    public function handle(RenderPaper $render, MissingPapers $missing): void
+    public function handle(RenderPaper $render, MissingPapers $missing, Clock $clock): void
     {
-        $end = hrtime(true) + self::BUDGET_SECONDS * 1_000_000_000;
+        $end = $clock->now()->addSeconds(self::BUDGET_SECONDS);
         $away = 0;
         foreach ($this->paperId === null ? $missing->files() : [$this->paperId] as $paperId) {
-            if ($away >= self::AWAY || hrtime(true) >= $end) {
+            if ($away >= self::AWAY || $clock->now() >= $end) {
                 return;
             }
             try {
                 $render->handle($paperId);
                 $away = 0;
             } catch (Throwable $e) {
-                // The paper keeps waiting; the next round tries it again.
-                report($e);
+                // The paper keeps waiting behind the others. After a day CountLatePapersJob speaks for it.
+                $render->failed($paperId);
+                if (! $missing->isLate($paperId)) {
+                    PaperTrouble::report($paperId, $e);
+                }
                 $away = $e instanceof PdfNotMade && $e->isAway ? $away + 1 : 0;
             }
         }

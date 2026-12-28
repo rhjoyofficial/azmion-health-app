@@ -104,7 +104,7 @@ final class IssuePaper
         }
         $now = $this->clock->now();
         $paper = Invoice::query()->create(['number' => $this->numbers->next($kind, $now), 'kind' => $kind->value, 'checkout_id' => $basket->id,
-            'payment_id' => $paymentId, 'refund_id' => $refundId, 'person_id' => $basket->person_id, 'total_taka' => $total, 'issued_at' => $now]);
+            'payment_id' => $paymentId, 'refund_id' => $refundId, 'person_id' => $basket->person_id, 'total_taka' => $total, 'issued_at' => $now, 'updated_at' => $now]);
         foreach ($lines as $sort => [$word, $taka, $vat]) {
             InvoiceLine::query()->create(['invoice_id' => $paper->id, 'description' => $word, 'amount_taka' => $taka, 'vat_class' => $vat, 'sort' => $sort + 1]);
         }

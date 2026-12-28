@@ -7,6 +7,7 @@ namespace App\Modules\Payments\Jobs;
 use App\Core\Queues\QueueName;
 use App\Modules\Payments\Actions\Papers\IssuePaper;
 use App\Modules\Payments\Actions\Papers\MissingPapers;
+use App\Modules\Payments\Support\PaperTrouble;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Throwable;
@@ -57,7 +58,7 @@ final class IssueMissingPapersJob implements ShouldQueue
                     $write($id);
                 } catch (Throwable $e) {
                     // One that fails does not keep back the papers of the others.
-                    report($e);
+                    PaperTrouble::report($id, $e);
                 }
                 $after = $id;
             }
