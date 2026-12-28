@@ -6,6 +6,7 @@ import type { VisitOptions } from '@inertiajs/core';
 import { Alert } from '@/kit/feedback/alert';
 import { useI18n } from '@/kit/i18n/i18n';
 import { isSignInPage } from '@/lib/forget-history';
+import { keepMyself } from '@/lib/page-activity';
 
 export function SignedOutNote() {
     const { t } = useI18n();
@@ -35,7 +36,8 @@ export function stayAtSignIn(signedOut: () => void): {
     end: () => void;
 } {
     let stop: (() => void) | null = null;
-    const end = http.onResponse((response) => {
+    const letGo = keepMyself();
+    const unwatch = http.onResponse((response) => {
         if (isSignInPage(response)) {
             signedOut();
             stop?.();
@@ -50,6 +52,9 @@ export function stayAtSignIn(signedOut: () => void): {
                 stop = () => token.cancel();
             },
         },
-        end,
+        end: () => {
+            letGo();
+            unwatch();
+        },
     };
 }

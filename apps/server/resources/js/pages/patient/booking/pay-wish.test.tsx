@@ -207,7 +207,7 @@ describe.each(Object.entries(places))('a wish that waits %s', (_name, wait) => {
             screen.getByRole('button', {
                 name: new RegExp(word('pay.go')),
             }),
-        ).toBeDisabled();
+        ).toHaveAttribute('aria-disabled', 'true');
         await expectNoAxeViolations();
     });
 

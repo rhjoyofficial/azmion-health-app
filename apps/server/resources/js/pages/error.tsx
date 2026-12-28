@@ -10,10 +10,13 @@ import { useI18n } from '@/kit/i18n/i18n';
 export default function ErrorScreen({
     status,
     lastPage = null,
+    wrongArea,
 }: {
     status: ErrorStatus;
     /** After a write: the page it was sent from. The address of a write answers no GET, so it is not asked for again. */
     lastPage?: string | null;
+    /** The address is of another area than the login (EnsureSurface): the words of the server, and the own start page. */
+    wrongArea?: { title: string; message: string; homeUrl: string };
 }) {
     const { t } = useI18n();
 
@@ -30,13 +33,19 @@ export default function ErrorScreen({
 
     return (
         <>
-            <Head title={t(`feedback.error_page.${status}.title`)} />
+            <Head
+                title={
+                    wrongArea?.title ?? t(`feedback.error_page.${status}.title`)
+                }
+            />
             <main
                 id="main"
                 className="min-h-svh bg-surface-page px-4 pb-10 text-text-primary"
             >
                 <ErrorPage
                     status={status}
+                    words={wrongArea}
+                    homeHref={wrongArea?.homeUrl}
                     onReload={
                         lastPage === null
                             ? undefined

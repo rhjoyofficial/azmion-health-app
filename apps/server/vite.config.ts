@@ -7,6 +7,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
 import { defineConfig, lazyPlugins } from 'vite-plus';
+import type { Plugin } from 'vite-plus';
 import { playwright } from 'vite-plus/test/browser-playwright';
 import { browserCommands } from './resources/js/kit/test/browser-commands';
 import { answersOfOurServer } from './resources/js/kit/test/browser-server';
@@ -43,25 +44,32 @@ const ours = (names: string) =>
     new RegExp(
         `[\\\\/]resources[\\\\/]js[\\\\/](?:${names.replaceAll('/', '[\\\\/]')})\\.tsx$`,
     );
+/** The icons a page of the website shows; site/site-start.test.ts holds the list. */
+const siteIcons = JSON.parse(
+    readFileSync('resources/js/site/site-icons.json', 'utf8'),
+) as string[];
 const chunkGroups = [
-    // React, Inertia and the root of every page.
+    // React, Inertia, the root of every page, and the icons of the website, which every page wants a handful of.
     {
         name: 'start',
-        test: ours('kit/theme/kit-root'),
+        test: new RegExp(
+            `${ours('kit/theme/kit-root').source}|[\\\\/]lucide-react[\\\\/]dist[\\\\/]esm[\\\\/]icons[\\\\/](?:${siteIcons.join('|')})\\.js$`,
+        ),
         priority: 50,
     },
-    // The icons: 0.2 kB each, and every page wants another handful.
+    // The other icons: 0.2 kB each, and with every work package they grow.
     {
         name: 'icons',
         test: /[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/]/,
         minShareCount: 2,
         priority: 40,
     },
-    // What stands in the frame of every area: the sheet, the button, the banners.
+    // What stands in the frame of every area: the sheet, the button, the banners, the top bar with its switches. Whatever a signed-in
+    // page shares with the website belongs here: from the group "site" it would bring the whole website along (page-weight test).
     {
         name: 'frame',
         test: ours(
-            'components/ui/sheet|kit/actions/button|kit/layouts/slots|kit/navigation/bars',
+            'components/ui/sheet|hooks/use-mobile|kit/actions/button|kit/display/badge|kit/layouts/slots|kit/navigation/(?:bars|website-top-bar)',
         ),
         priority: 30,
     },
@@ -83,13 +91,41 @@ const chunkGroups = [
     },
 ];
 
+/**
+ * kit/i18n/site-words.json is the one list of the word files of the website (the server reads it too), and a glob takes only
+ * text that stands in the file: the names are written into it here.
+ */
+const siteWordFiles = (): Plugin => ({
+    name: 'site-word-files',
+    enforce: 'pre',
+    transform(code, id) {
+        if (
+            !/\/(?:kit\/i18n\/messages|work-areas)\.ts$/.test(id.split('?')[0]!)
+        ) {
+            return null;
+        }
+
+        const names = JSON.parse(
+            readFileSync('resources/js/kit/i18n/site-words.json', 'utf8'),
+        ) as string[];
+
+        return {
+            code: code.replaceAll(
+                'json/{site-words.json}/',
+                `json/{${names.join(',')}}/`,
+            ),
+            map: null,
+        };
+    },
+});
+
 // Component tests (vp test) need React only: no Laravel, Inertia page glob or Wayfinder run.
 const testing = process.env.VITEST !== undefined;
 
 export default defineConfig({
     plugins: lazyPlugins(() =>
         testing
-            ? [react({ compiler: true })]
+            ? [siteWordFiles(), react({ compiler: true })]
             : [
                   laravel({
                       input: [
@@ -100,6 +136,7 @@ export default defineConfig({
                       ],
                       refresh: true,
                   }),
+                  siteWordFiles(),
                   inertia(),
                   react({ compiler: true }),
                   tailwindcss(),

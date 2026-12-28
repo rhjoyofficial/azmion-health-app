@@ -85,7 +85,18 @@ async function expectSignInAtItsTop(withFocus: boolean) {
     }
 }
 
-const item = vaultPageStates['patient/vault/item'].full.props;
+/** Opens without a server. */
+const PICTURE =
+    'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const { props: fullItem } = vaultPageStates['patient/vault/item'].full;
+/**
+ * With pictures that open. One that does not makes the page ask for fresh links by itself (parts/viewer.tsx, didNotOpen), and when the
+ * login has ended by then, the sign-in page comes before anybody has pressed.
+ */
+const item = {
+    ...fullItem,
+    pages: fullItem.pages.map((page) => ({ ...page, url: PICTURE })),
+};
 const share = vaultPageStates['patient/vault/share-new'].full.props;
 const shares = vaultPageStates['patient/vault/shares'].full.props;
 const openItem = () =>
@@ -114,6 +125,31 @@ afterAll(() => {
     vi.unstubAllGlobals();
     window.history.replaceState(null, '', startUrl);
 });
+
+/** The form with a paper, a doctor and an end, and the question open. */
+async function askToShare() {
+    await open(
+        'patient/vault/share-new',
+        '/app/people/p1/vault/shares/new',
+        share,
+    );
+    window.fetch = (async () =>
+        Response.json({
+            data: [
+                {
+                    id: 'd1',
+                    name: 'Dr. Salma Karim',
+                    bmdcNumber: 'A-12345',
+                    specialities: [],
+                },
+            ],
+        })) as typeof fetch;
+    await userEvent.type(screen.getByRole('searchbox'), 'Salma');
+    await userEvent.click(await screen.findByRole('button', { name: /Salma/ }));
+    await userEvent.click(screen.getAllByRole('radio')[0]);
+    await userEvent.click(button('vault_pages.share.next'));
+    await screen.findByRole('alertdialog');
+}
 
 /** What was pressed, and whether the focus goes to the new heading: a page that only asks for its own props keeps to the place. */
 const presses: [string, () => Promise<unknown>, boolean?][] = [
@@ -145,35 +181,6 @@ const presses: [string, () => Promise<unknown>, boolean?][] = [
         },
     ],
     [
-        'share',
-        async () => {
-            await open(
-                'patient/vault/share-new',
-                '/app/people/p1/vault/shares/new',
-                share,
-            );
-            window.fetch = (async () =>
-                Response.json({
-                    data: [
-                        {
-                            id: 'd1',
-                            name: 'Dr. Salma Karim',
-                            bmdcNumber: 'A-12345',
-                            specialities: [],
-                        },
-                    ],
-                })) as typeof fetch;
-            await userEvent.type(screen.getByRole('searchbox'), 'Salma');
-            await userEvent.click(
-                await screen.findByRole('button', { name: /Salma/ }),
-            );
-            await userEvent.click(screen.getAllByRole('radio')[0]);
-            await userEvent.click(button('vault_pages.share.next'));
-            loginEnds();
-            await inDialog('alertdialog', 'vault_pages.share.confirm');
-        },
-    ],
-    [
         'stop a share',
         async () => {
             await open(
@@ -198,6 +205,16 @@ const presses: [string, () => Promise<unknown>, boolean?][] = [
                 // One minute before their end the links are not used: these are old at once.
                 { ...item, linkMinutes: 1 },
             );
+            // Shown: the page has nothing more to ask for by itself.
+            await expect
+                .poll(() => {
+                    const picture = document.querySelector(
+                        `img[src="${PICTURE}"]`,
+                    ) as HTMLImageElement | null;
+
+                    return picture?.complete === true && picture.naturalWidth;
+                })
+                .toBeGreaterThan(0);
             loginEnds();
             await userEvent.click(button('vault_pages.viewer.next'));
         },
@@ -235,6 +252,59 @@ it.each(
         try {
             await press();
             await expectSignInAtItsTop(withFocus);
+        } finally {
+            window.fetch = realFetch;
+        }
+    },
+);
+
+// Chosen papers, a doctor and an end live on this page only (verify-WP-18, "Known"): whoever signs in again must not choose anew.
+it.each([360, 1280])(
+    '%i px: "Yes, share" after the end of the login keeps the choice, and shares it after the sign-in in a new tab',
+    async (width) => {
+        await browser.viewport(width, 740);
+        const realFetch = window.fetch;
+
+        try {
+            await askToShare();
+            loginEnds();
+            await inDialog('alertdialog', 'vault_pages.share.confirm');
+
+            const alert = await screen.findByRole('alert');
+            expect(alert).toHaveTextContent(w('en', 'auth.signed_out'));
+            expect(alert).toHaveTextContent(
+                w('en', 'vault_pages.signed_out_hint'),
+            );
+            expect(within(alert).getByRole('link')).toHaveAttribute(
+                'target',
+                '_blank',
+            );
+            expect(screen.queryByRole('alertdialog')).toBeNull();
+            expect(window.location.pathname).toBe(
+                '/app/people/p1/vault/shares/new',
+            );
+            expect(
+                screen.getAllByRole('checkbox', { checked: true }),
+            ).toHaveLength(1);
+            expect(screen.getAllByRole('radio')[0]).toBeChecked();
+            expect(screen.getByText(/Dr. Salma Karim/)).toBeVisible();
+            // Where the reader goes on.
+            await expect
+                .poll(() => document.activeElement)
+                .toBe(button('vault_pages.share.next'));
+
+            next = {
+                page: pageOf(
+                    'patient/vault/shares',
+                    '/app/people/p1/vault/shares',
+                    shares,
+                ),
+            };
+            await userEvent.click(button('vault_pages.share.next'));
+            await inDialog('alertdialog', 'vault_pages.share.confirm');
+            await expect
+                .poll(() => window.location.pathname)
+                .toBe('/app/people/p1/vault/shares');
         } finally {
             window.fetch = realFetch;
         }

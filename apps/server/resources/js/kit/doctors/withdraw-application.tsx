@@ -13,6 +13,7 @@ import {
 import { unlessExpired } from '@/kit/data/stale-write';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { useI18n } from '@/kit/i18n/i18n';
+import { useNextPage } from '@/lib/next-page';
 
 const PIN_LENGTH = 6;
 
@@ -22,6 +23,8 @@ export function WithdrawApplication({ url }: { url: string }) {
     const [pin, setPin] = useState('');
     const [error, setError] = useState<string>();
     const [busy, setBusy] = useState(false);
+    // The server signs the browser out: the answer is another page.
+    const nextPage = useNextPage();
 
     const refuse = (words: string) => {
         setPin('');
@@ -39,8 +42,7 @@ export function WithdrawApplication({ url }: { url: string }) {
         router.post(
             url,
             { pin },
-            {
-                preserveScroll: true,
+            nextPage({
                 preserveState: true,
                 onStart: () => setBusy(true),
                 onFinish: () => setBusy(false),
@@ -57,7 +59,7 @@ export function WithdrawApplication({ url }: { url: string }) {
                             t('auth.problem.generic'),
                     ),
                 ),
-            },
+            }),
         );
     };
 

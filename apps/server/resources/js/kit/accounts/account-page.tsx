@@ -29,6 +29,7 @@ import { FailedNote } from '@/kit/feedback/failed';
 import type { FailedWrite } from '@/kit/feedback/failed';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
+import { useNextPage } from '@/lib/next-page';
 import { cn } from '@/lib/utils';
 import { ActingForPersonBar } from './acting-for-bar';
 import { useUnclaimedLimit } from './limit-line';
@@ -104,7 +105,7 @@ export function useAccountRun(stepUp: AccountStepUp, place?: PlaceOfAnswer) {
     return { run: useMemo(() => honest(run), [run]), dialog, open };
 }
 
-const plainRun = (place: PlaceOfAnswer = (options) => options): RunAction =>
+const plainRun = (place: PlaceOfAnswer): RunAction =>
     honest((action, options = {}) =>
         sendAction(
             action,
@@ -118,7 +119,10 @@ const plainRun = (place: PlaceOfAnswer = (options) => options): RunAction =>
 
 /** `run(action)` for a page with no step-up action: the write goes out as it is. */
 export function usePlainRun(place?: PlaceOfAnswer): RunAction {
-    return useMemo(() => plainRun(place), [place]);
+    const nextPage = useNextPage();
+    const placed = place ?? nextPage;
+
+    return useMemo(() => plainRun(placed), [placed]);
 }
 
 /**

@@ -102,6 +102,22 @@ describe('rule data list page', () => {
         );
     });
 
+    // The answer is the page of what was just made: it opens at its top.
+    it('another page that comes opens at its top', async () => {
+        const user = userEvent.setup();
+        renderKit(<RuleDataIndex {...indexProps()} />);
+        await user.click(screen.getByRole('button', { name: 'New draft' }));
+        await user.click(screen.getByRole('button', { name: 'Start draft' }));
+        const { preserveScroll } = post.mock.calls.at(-1)![2]!;
+
+        expect(
+            (preserveScroll as (page: object) => boolean)({
+                component: 'admin/rule-data/show',
+                props: {},
+            }),
+        ).toBe(false);
+    });
+
     it('an empty draft by default', async () => {
         const user = userEvent.setup();
         renderKit(<RuleDataIndex {...indexProps()} />);

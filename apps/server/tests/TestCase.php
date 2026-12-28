@@ -4,9 +4,12 @@ namespace Tests;
 
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Http\Request;
+use Tests\Support\ReleasesSavepoints;
 
 abstract class TestCase extends BaseTestCase
 {
+    use ReleasesSavepoints;
+
     /**
      * Symfony keeps the trusted host patterns in a static. The framework's TrustHosts middleware sets them only outside
      * `local` and the tests, so a test that switches to production and sends a request leaves them behind, and a later
@@ -18,6 +21,8 @@ abstract class TestCase extends BaseTestCase
         Request::setTrustedHosts([]);
 
         parent::setUp();
+
+        $this->releaseSavepoints();
     }
 
     /**

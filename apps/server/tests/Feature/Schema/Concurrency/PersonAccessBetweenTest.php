@@ -65,7 +65,7 @@ function pabChange(string $what, User $login, string $adultId, Person $child): v
         'the manager leaves' => DB::table('family_members')->where('person_id', $adultId)->update(['left_at' => $now]),
         'the manager comes back' => DB::table('family_members')->insert([
             'family_group_id' => DB::table('family_members')->where('person_id', $adultId)->value('family_group_id'), 'person_id' => $adultId,
-            'member_role' => 'adult', 'can_manage_dependants' => true, 'relationship' => 'wife', 'joined_at' => $now,
+            'member_role' => 'adult', 'can_manage_dependants' => true, 'relationship' => 'spouse', 'joined_at' => $now,
         ]),
         'the login is locked' => DB::table('users')->where('id', $login->id)->update(['status' => 'locked']),
     };

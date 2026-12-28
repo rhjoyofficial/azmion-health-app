@@ -300,7 +300,7 @@ FR-ACC-03, FR-ACC-16.
 | family_group_id | uuid | NOT NULL | FK family_groups CASCADE |
 | person_id | uuid | NOT NULL | FK persons RESTRICT |
 | member_role | text | NOT NULL | CHECK IN ('holder','adult','dependant') |
-| relationship | text | NULL | 'mother', 'son' ... (for the call checklist "adult present") |
+| relationship | text | NULL | CHECK IN ('son','daughter','father','mother','grandparent','grandchild','spouse','sibling','other'), the words of the enum `Relationship`; NULL for the holder (for the call checklist "adult present") |
 | can_manage_dependants | boolean | NOT NULL | adults true by default |
 | joined_at | timestamptz | NOT NULL | |
 | left_at | timestamptz | NULL | |

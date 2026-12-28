@@ -1,6 +1,6 @@
 // Website / Footer 55:1594: dark in both themes (night/900), brand and tagline, the emergency call
 // (BR-10: help first, "999" in Latin digits; the Figma pill here, the number from the one
-// EMERGENCY_TEL of kit/feedback/emergency), up to four link columns, copyright, photo note, language,
+// EMERGENCY_TEL of kit/feedback/emergency-number), up to four link columns, copyright, photo note, language,
 // low data and large text (plan-WP-10 decision 34, lead decision K2). The brand has a row of its own up to
 // the desktop width; on a phone each column folds (G5), the call to 999 never does. The photo note stands
 // only while sample data is in (G10).
@@ -9,7 +9,7 @@ import { ChevronDown, Siren } from 'lucide-react';
 import { useState } from 'react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useI18n } from '@/kit/i18n/i18n';
-import { EMERGENCY_TEL } from '@/kit/feedback/emergency';
+import { EMERGENCY_TEL } from '@/kit/feedback/emergency-number';
 import { Icon } from '@/kit/icons/icon';
 import { BrandLogo } from './brand-logo';
 import {

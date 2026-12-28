@@ -1,5 +1,5 @@
-// A browser takes the focus off a button that is shut while the page waits, and off one that is gone. The reading goes on at what the
-// page says then. Whoever has gone on to something else meanwhile stays there. Two parts of a page may have news from one press: the words
+// A browser takes the focus off a button that is shut while the page waits, and off one that is gone; a busy button keeps it for as long
+// as nothing is said (kit/actions/button.tsx). The reading goes on at what the page says then. Whoever has gone on to something else meanwhile stays there. Two parts of a page may have news from one press: the words
 // failed, and so nothing was paid. Then the last one has it: "Pay" stands below what it saves first.
 import { useEffect, useRef } from 'react';
 import type { RefObject } from 'react';
@@ -10,7 +10,7 @@ const CLOSING_WINDOW =
 /** The boxes that took the focus: nobody pressed or typed there. */
 const boxes = new WeakSet<Element>();
 
-/** For the box of the words (`tabIndex={-1}`): it takes the focus when `news` comes or changes and the focus stands nowhere. */
+/** For the box of the words (`tabIndex={-1}`): it takes the focus when `news` comes or changes and nobody has gone on to something else. */
 export function useFocusOnNews(
     news: string | null,
 ): RefObject<HTMLDivElement | null> {
@@ -23,7 +23,8 @@ export function useFocusOnNews(
             news !== null &&
             (active === null ||
                 active === document.body ||
-                active.matches(':disabled') ||
+                // The button whose answer this is: it is busy until the visit is over.
+                active.matches(':disabled, [aria-busy="true"]') ||
                 boxes.has(active) ||
                 // A window that is going away, and its button with it.
                 active.closest(CLOSING_WINDOW) !== null ||

@@ -159,7 +159,7 @@ describe('the form of a new hold', () => {
         await open(user);
         await fillAndPlace(user);
         expect(post).toHaveBeenCalledTimes(1);
-        expect(placeButton()).toBeDisabled();
+        expect(placeButton()).toHaveAttribute('aria-disabled', 'true');
 
         // Enter in the id box while the first one is on its way.
         await user.type(idBox(), '{Enter}');

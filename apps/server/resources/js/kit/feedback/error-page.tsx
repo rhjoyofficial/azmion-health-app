@@ -34,12 +34,15 @@ export function ErrorPage({
     status,
     compact = false,
     homeHref = '/',
+    words,
     onReload,
     className,
 }: {
     status: ErrorStatus;
     compact?: boolean;
     homeHref?: string;
+    /** Instead of the words of the status, when the server knows more. */
+    words?: { title: string; message: string };
     /** Default: reload the browser page. */
     onReload?: () => void;
     className?: string;
@@ -75,8 +78,10 @@ export function ErrorPage({
         <StateBlock
             kind="empty"
             icon={icons[status]}
-            title={t(`feedback.error_page.${status}.title`)}
-            message={t(`feedback.error_page.${status}.message`)}
+            title={words?.title ?? t(`feedback.error_page.${status}.title`)}
+            message={
+                words?.message ?? t(`feedback.error_page.${status}.message`)
+            }
             action={actions}
             className={compact ? className : undefined}
         />

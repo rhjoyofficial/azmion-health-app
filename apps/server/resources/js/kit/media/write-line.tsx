@@ -2,8 +2,8 @@
 // browser ends the first when the second leaves, and what is saved makes the version of the second one old, so somebody would read
 // "Someone else changed this" about a press of their own.
 //
-// The page asks before it is left while a press waits or is on its way. A visit of Inertia ends the write that is under way, so when
-// the page is left all the same, the next one says what became of the presses.
+// The page asks before it is left while a press waits or is on its way, and while words are typed that nobody saved. A visit of Inertia
+// ends the write that is under way, so when the page is left all the same, the next one says what became of the presses.
 //
 // `<WriteLine>` stands around the forms of a page; a form outside of one has a line for itself.
 import { router } from '@inertiajs/react';
@@ -400,13 +400,29 @@ function useMark(line: Line): void {
 }
 
 /** Below the guard, which it speaks to. */
-function OpenPress({ line, is }: { line: Line; is: boolean }) {
-    useUnsaved('press', is, line.isAllDone);
+function Open({
+    line,
+    isPressed,
+    hasTyping,
+}: {
+    line: Line;
+    isPressed: boolean;
+    hasTyping: boolean;
+}) {
+    useUnsaved('press', isPressed, line.isAllDone);
+    useUnsaved('words', hasTyping, line.isAllDone);
 
     return null;
 }
 
-export function WriteLine({ children }: { children: ReactNode }) {
+export function WriteLine({
+    hasTyping = false,
+    children,
+}: {
+    /** Words on the page that nobody has saved: it asks before it is left. */
+    hasTyping?: boolean;
+    children: ReactNode;
+}) {
     const { t } = useI18n();
     const [isPressed, setPressed] = useState(false);
     const line = useNewLine(setPressed);
@@ -419,10 +435,12 @@ export function WriteLine({ children }: { children: ReactNode }) {
                     title: t('videos_common.leave.title'),
                     stay: t('videos_common.leave.stay'),
                     go: t('videos_common.leave.go'),
-                    lost: () => t('videos_common.leave.press'),
+                    // Words that are on their way are typed too, and only the press may still save them.
+                    lost: ({ press }) =>
+                        t(`videos_common.leave.${press ? 'press' : 'words'}`),
                 }}
             >
-                <OpenPress line={line} is={isPressed} />
+                <Open line={line} isPressed={isPressed} hasTyping={hasTyping} />
                 {children}
             </LeaveGuard>
         </LineOfPage>

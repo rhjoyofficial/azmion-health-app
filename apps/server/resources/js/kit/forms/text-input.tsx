@@ -4,6 +4,7 @@ import type { ComponentProps } from 'react';
 import { Icon } from '@/kit/icons/icon';
 import { cn } from '@/lib/utils';
 import { fieldBox } from './field-styles';
+import { useSwitchedOff } from './switched-off';
 
 export type TextInputProps = Omit<ComponentProps<'input'>, 'type'> & {
     type?: 'text' | 'search' | 'email' | 'url' | 'password';
@@ -14,6 +15,8 @@ export function TextInput({
     className,
     ...props
 }: TextInputProps) {
+    const off = useSwitchedOff(props);
+
     if (type === 'search') {
         return (
             <span className="relative block">
@@ -27,6 +30,7 @@ export function TextInput({
                     type="search"
                     className={cn(fieldBox, 'min-h-touch pl-9', className)}
                     {...props}
+                    {...off}
                 />
             </span>
         );
@@ -37,6 +41,7 @@ export function TextInput({
             type={type}
             className={cn(fieldBox, 'min-h-touch', className)}
             {...props}
+            {...off}
         />
     );
 }

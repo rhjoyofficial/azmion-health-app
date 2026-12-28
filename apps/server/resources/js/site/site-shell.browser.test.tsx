@@ -312,6 +312,10 @@ describe('from the keyboard', () => {
             name: 'বাংলা',
         });
 
+        // From the top of the page: one that follows another page has the focus on its heading (lib/heading-focus.ts).
+        document.body.tabIndex = -1;
+        document.body.focus();
+        document.body.removeAttribute('tabindex');
         for (let press = 0; press < 15; press++) {
             await userEvent.keyboard('{Tab}');
             if (document.activeElement === link) {

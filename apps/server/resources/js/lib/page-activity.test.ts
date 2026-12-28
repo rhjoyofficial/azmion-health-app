@@ -9,7 +9,13 @@ import {
     it,
     vi,
 } from 'vite-plus/test';
-import { ACTIVITY_EVENT, workWithoutVisit } from './page-activity';
+import {
+    ACTIVITY_EVENT,
+    hasUnsaved,
+    holdUnsaved,
+    onFieldWork,
+    workWithoutVisit,
+} from './page-activity';
 
 const said = vi.fn();
 
@@ -75,4 +81,65 @@ describe('workWithoutVisit', () => {
             box.remove();
         },
     );
+});
+
+describe('what is typed or chosen on a page', () => {
+    const add = (html: string) => {
+        document.body.innerHTML = html;
+
+        return document.body.firstElementChild!;
+    };
+
+    // Each time a page on which nothing was typed yet.
+    let opened = 0;
+
+    beforeEach(() => {
+        opened += 1;
+        window.history.replaceState(null, '', `/page/fresh/${opened}`);
+    });
+    afterEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    it.each([
+        ['a letter', '<textarea></textarea>', 'input'],
+        ['a file', '<input type="file" />', 'change'],
+        ['a tick', '<button role="checkbox"></button>', 'click'],
+        ['a choice', '<button role="radio"></button>', 'click'],
+        ['a switch', '<button role="switch"></button>', 'click'],
+        ['a line of a list', '<div role="option"></div>', 'click'],
+    ] as const)('%s is work, and may be lost', (_what, html, event) => {
+        const heard = vi.fn();
+        const stop = onFieldWork(heard);
+        const field = add(html);
+        expect(hasUnsaved()).toBe(false);
+
+        fireEvent[event](field);
+        expect(heard).toHaveBeenCalledTimes(1);
+        expect(hasUnsaved()).toBe(true);
+
+        stop();
+        fireEvent[event](field);
+        expect(heard).toHaveBeenCalledTimes(1);
+        // Another page: nothing of the one before is on it.
+        window.history.replaceState(null, '', '/page/next');
+        expect(hasUnsaved()).toBe(false);
+    });
+
+    it('a plain button is no field', () => {
+        fireEvent.click(add('<button>Next</button>'));
+
+        expect(hasUnsaved()).toBe(false);
+    });
+
+    it('a page can say itself that something is nowhere else, a recording for example', () => {
+        const one = holdUnsaved();
+        const two = holdUnsaved();
+
+        one();
+        one();
+        expect(hasUnsaved()).toBe(true);
+        two();
+        expect(hasUnsaved()).toBe(false);
+    });
 });

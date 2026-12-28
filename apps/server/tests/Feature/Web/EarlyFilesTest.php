@@ -24,6 +24,9 @@ function earlyFilesBuild(string $mark, string ...$without): void
     $manifest = json_decode((string) file_get_contents($path), true);
     $signIn = 'resources/js/pages/patient/auth/sign-in.tsx';
     $manifest[$signIn] = ['file' => 'assets/sign-in.js', 'src' => $signIn, 'isEntry' => true];
+    if (! in_array('work-areas', $without, true)) {
+        $manifest['resources/js/work-areas.ts'] = ['file' => 'assets/work-areas.js', 'isDynamicEntry' => true];
+    }
     foreach (glob(lang_path('json/*/*.json')) ?: [] as $file) {
         [$name, $locale] = [basename(dirname($file)), basename($file, '.json')];
         if (! in_array($name, $without, true)) {
@@ -161,4 +164,21 @@ it('does not read the list of the build again: Vite holds it', function (): void
     file_put_contents(public_path('build/manifest.json'), '{}');
 
     expect($first)->toHaveCount(5)->and(EarlyFiles::fonts('bn', false))->toHaveCount(5);
+});
+
+it('names the list of the other areas on their pages, so that it comes with the scripts, and never on the website', function (): void {
+    $link = '<link rel="modulepreload" as="script" href="/build/assets/work-areas.js">';
+    earlyFilesBuild('early-lists');
+
+    expect(substr_count((string) $this->get('/app/sign-in')->assertOk()->getContent(), $link))->toBe(1);
+    foreach (['/bn', '/en', '/bn/doctors', '/en/faq'] as $address) {
+        expect((string) $this->get($address)->assertOk()->getContent())->not->toContain('work-areas');
+    }
+    expect((string) $this->get('/bn/no-such-page')->assertNotFound()->getContent())->not->toContain('work-areas');
+});
+
+it('opens a page of another area when the build does not name the list', function (): void {
+    earlyFilesBuild('early-no-lists', 'work-areas');
+
+    expect((string) $this->get('/app/sign-in')->assertOk()->getContent())->not->toContain('work-areas');
 });

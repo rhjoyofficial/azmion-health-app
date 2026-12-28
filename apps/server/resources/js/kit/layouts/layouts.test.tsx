@@ -1,7 +1,7 @@
 // The five layouts (plan-WP-06 decision 22): each has the skip link as the first Tab stop, a
 // <header>, a labelled <nav>, <main id="main"> holding the page, the banner slot; the work areas
 // carry the CR-15 sidebar, the admin the SAMPLE DATA ribbon, the lite layout at most 6 links.
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { CalendarDays, House, Wallet } from 'lucide-react';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
@@ -114,6 +114,8 @@ describe.each(Object.entries(layouts))('%s layout', (_name, Layout) => {
             </TooltipProvider>,
         );
 
+        // From the beginning: a page that follows another one has the focus on its heading (lib/heading-focus.ts).
+        act(() => (document.activeElement as HTMLElement).blur());
         await tester.tab();
         expect(
             screen.getByRole('link', { name: 'Skip to main content' }),

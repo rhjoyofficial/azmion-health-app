@@ -16,8 +16,9 @@
 @source '../js/kit/content/safe-href.ts';
 @source '../js/kit/display/{avatar,badge,disclosure,doctor-card,draft-mark,text}.tsx';
 @source '../js/kit/feedback/{alert,banner,emergency,overlay-parts,skeleton,spinner,state-block,toast,toast-region}.tsx';
+@source '../js/kit/feedback/emergency-number.ts';
 @source '../js/kit/forms/{calendar,date-input,error-summary,filter-chip,form-field,money-input,otp-input,phone-input,radio-group,segmented-control,select,text-input}.tsx';
-@source '../js/kit/forms/{field-styles,parse,parsed-field}.ts';
+@source '../js/kit/forms/{field-styles,parse,parsed-field,switched-off}.ts';
 @source '../js/kit/i18n/i18n.tsx';
 @source '../js/kit/i18n/{format,hooks,messages,surfaces}.ts';
 @source '../js/kit/icons/icon.tsx';
@@ -28,7 +29,8 @@
 @source '../js/kit/navigation/website-links.ts';
 @source '../js/kit/theme/{brand-theme,kit-root}.tsx';
 @source '../js/kit/theme/switch-cookies.ts';
-@source '../js/lib/{area-styles,back-button,forget-history,next-page,utils,who-asked}.ts';
+@source '../js/lib/{area-styles,back-button,forget-history,heading-focus,next-page,other-areas,utils,who-asked}.ts';
 @source '../js/pages/website/{blog,cms-page,doctor,doctors,error,faq,freeze,home,legal-consent,legal-index,legal-page,number-move-object,post,services,video,videos}.tsx';
 @source '../js/site/{content-page,doctor-filters,doctor-strip,emergency-strip,health-note,legal-sheet,more-link,post-card,print-button,question-list,section,share-button,site-photo,site-shell,store-buttons,topic-links,video-card,video-filters,video-grid,video-more,videos-entry}.tsx';
 @source '../js/site/{language-label,list-focus,server-head}.ts';
+@source '../js/work-areas.ts';

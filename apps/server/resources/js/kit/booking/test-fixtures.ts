@@ -7,6 +7,7 @@ import type {
 } from '@/types/booking-pages';
 
 export const PAGE = '/app/people/p1/bookings/b1';
+export const PAY = `${PAGE}/pay`;
 
 export const intakeStep: IntakeStep = {
     questions: [
@@ -95,7 +96,7 @@ export const stepsPage: BookingStepsPage = {
         maxMoves: 2,
     },
     consent: consentStep,
-    pay: { kind: 'redirect', url: `${PAGE}/pay` },
+    pay: { kind: 'redirect', url: PAY },
     cancel: {
         url: `${PAGE}/cancel`,
         shareBp: null,

@@ -7,6 +7,7 @@ import type { ComponentProps } from 'react';
 import { useI18n } from '@/kit/i18n/i18n';
 import { cn } from '@/lib/utils';
 import { fieldBox } from './field-styles';
+import { useSwitchedOff } from './switched-off';
 import { formatPhoneNational, parsePhone } from './parse';
 import { useParsedField } from './parsed-field';
 import type { FieldResult } from './parsed-field';
@@ -53,6 +54,14 @@ export function PhoneInput({
                 : t('forms.phone.invalid'),
         onValueChange,
     });
+    const off = useSwitchedOff<HTMLInputElement>({
+        ...props,
+        disabled,
+        onBlur: (event) => {
+            field.tidy();
+            onBlur?.(event);
+        },
+    });
 
     return (
         <span className="relative block">
@@ -75,18 +84,14 @@ export function PhoneInput({
                 autoComplete="tel-national"
                 placeholder="1XXX-XXXXXX"
                 required={required}
-                disabled={disabled}
                 value={field.text}
                 aria-describedby={[prefixId, describedBy]
                     .filter(Boolean)
                     .join(' ')}
                 onChange={(event) => field.change(event.target.value)}
-                onBlur={(event) => {
-                    field.tidy();
-                    onBlur?.(event);
-                }}
                 className={cn(fieldBox, 'min-h-touch pl-17', className)}
                 {...props}
+                {...off}
             />
             <span id={prefixId} className="sr-only">
                 {t('forms.phone.prefix')}

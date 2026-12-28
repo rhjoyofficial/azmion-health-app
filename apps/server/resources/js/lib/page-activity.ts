@@ -31,6 +31,92 @@ if (typeof window !== 'undefined') {
     }
 }
 
+const workers = new Set<() => void>();
+/** The page on which something was typed or chosen last. */
+let changedOn: string | null = null;
+let holding = 0;
+
+/** What is chosen without a field of the browser: the ticks, choices and lists of the kit are buttons. */
+const CHOICES =
+    '[role="checkbox"], [role="radio"], [role="switch"], [role="option"]';
+
+function fieldWork() {
+    changedOn = window.location.pathname;
+    workers.forEach((worker) => worker());
+}
+
+if (typeof window !== 'undefined') {
+    for (const change of ['input', 'change']) {
+        window.addEventListener(change, fieldWork, {
+            capture: true,
+            passive: true,
+        });
+    }
+
+    window.addEventListener(
+        'click',
+        ({ target }) => {
+            if (target instanceof Element && target.closest(CHOICES)) {
+                fieldWork();
+            }
+        },
+        { capture: true, passive: true },
+    );
+}
+
+/** Hears every letter, tick, choice and file. The answer stops it. */
+export function onFieldWork(worker: () => void): () => void {
+    workers.add(worker);
+
+    return () => {
+        workers.delete(worker);
+    };
+}
+
+/** A page is opened, or opened anew: what was typed at this address before is not on it. */
+export function openedAnew(): void {
+    changedOn = null;
+}
+
+/** For a page that knows of something that is nowhere else and is no field, a recording for example. The answer ends it. */
+export function holdUnsaved(): () => void {
+    let isHeld = true;
+    holding += 1;
+
+    return () => {
+        holding -= isHeld ? 1 : 0;
+        isHeld = false;
+    };
+}
+
+/**
+ * Whether this page may hold something that is nowhere else. It says yes also after a save, and for a word in a search box: whoever
+ * asks may only do what does no harm then (it keeps the page and offers the sign-in in a new tab).
+ */
+export const hasUnsaved = (): boolean =>
+    holding > 0 || changedOn === window.location.pathname;
+
+/** The pages that keep themselves when the sign-in page comes, and say so in their own place. */
+let keepers = 0;
+
+export const keepsItself = (): boolean => keepers > 0;
+
+/** For one visit of such a page. The answer ends it. */
+export function keepMyself(): () => void {
+    keepers += 1;
+
+    return () => {
+        keepers -= 1;
+    };
+}
+
+/** Where the person of this page signs in. */
+export function signInAddress(): string {
+    const [, area = ''] = window.location.pathname.split('/');
+
+    return `/${['console', 'admin'].includes(area) ? area : 'app'}/sign-in`;
+}
+
 /**
  * Asked once before each call of such work: `headers` go with the call, `taken()` is said when the server has answered that it
  * took it. What the server was told holds here too, also when somebody touches the page in between.

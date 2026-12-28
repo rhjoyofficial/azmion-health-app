@@ -46,7 +46,7 @@ function pasMember(FamilyGroup $group, Person $person, string $role, array $row 
     FamilyMember::factory()->create([
         'family_group_id' => $group->id, 'person_id' => $person->id, 'member_role' => $role, 'can_manage_dependants' => $role !== 'dependant',
         'relationship' => match ($role) {
-            'holder' => 'self', 'adult' => 'wife', default => 'son'
+            'holder' => null, 'adult' => 'spouse', default => 'son'
         },
         'joined_at' => CarbonImmutable::now()->subDays(100), ...$row,
     ]);

@@ -9,8 +9,9 @@ import { Button } from '@/kit/actions/button';
 import { Icon } from '@/kit/icons/icon';
 import { useI18n } from '@/kit/i18n/i18n';
 import { cn } from '@/lib/utils';
+import { EMERGENCY_TEL } from './emergency-number';
 
-export const EMERGENCY_TEL = 'tel:999';
+export { EMERGENCY_TEL };
 
 export function EmergencyButton({
     block = false,

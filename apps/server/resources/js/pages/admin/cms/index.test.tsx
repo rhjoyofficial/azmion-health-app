@@ -195,6 +195,26 @@ describe('cms list', () => {
         );
     });
 
+    // The answer is the page of what was just made: it opens at its top.
+    it('another page that comes opens at its top', async () => {
+        const user = userEvent.setup();
+        renderKit(<CmsIndex {...props} />);
+        await user.click(screen.getByRole('button', { name: 'New page' }));
+        await user.selectOptions(screen.getByLabelText(/^Kind/), 'service');
+        await user.type(screen.getByLabelText(/^Web address/), 'home-visits');
+        await user.type(screen.getByLabelText(/^Title in Bangla/), 'সেবা');
+        await user.type(screen.getByLabelText(/^Title in English/), 'Visits');
+        await user.click(screen.getByRole('button', { name: 'Create' }));
+        const { preserveScroll } = post.mock.calls.at(-1)![2]!;
+
+        expect(
+            (preserveScroll as (page: object) => boolean)({
+                component: 'admin/cms/edit',
+                props: {},
+            }),
+        ).toBe(false);
+    });
+
     it('refuses a web address outside the pattern and says the meaningful words', async () => {
         const user = userEvent.setup();
         renderKit(<CmsIndex {...props} />);

@@ -135,6 +135,10 @@ const NEVER_STARTED: Readonly<Record<string, string>> = {
     sonner: 'data-sonner-toaster',
     'admin kit': 'admin_nav.home',
     'React for developers': 'Rules of Hooks',
+    'pages of the other areas': './pages/patient/',
+    'words of the other areas': 'lang/json/admin_settings/',
+    'icons of the other areas': 'FolderHeart',
+    'the blocks around 999': 'feedback.emergency.other_language',
 };
 
 function marksIn(files: readonly string[]): string[] {
@@ -173,6 +177,10 @@ const pageWeight: BrowserCommand<
 
     visit('resources/js/app.tsx');
     visit(pageKey);
+    // The page of another area needs their list of pages and words as well (views/app.blade.php names it).
+    if (wordSurfaceOf(wordsOf) !== 'site') {
+        visit('resources/js/work-areas.ts');
+    }
     // What starts with the page, before its words: the script a phone reads before anything shows (NFR-03).
     const started = [...js];
     // From the folders, not from the manifest: a word file the build lost must fail, not weigh nothing.
@@ -221,6 +229,10 @@ const pageWeight: BrowserCommand<
         js: weigh(at(js), true),
         start: {
             ...weigh(at(started), true),
+            // Without the mark of the build: "assets/site-3sG8DrD9.js" is "site".
+            names: started.map((file) =>
+                file.replace(/^.*\/|-[\w-]{8}\.js$/g, ''),
+            ),
             holds: marksIn(at(started)),
         },
         css: weigh(at(css), true),
