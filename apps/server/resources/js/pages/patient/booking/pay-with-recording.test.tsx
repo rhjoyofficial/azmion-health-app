@@ -106,10 +106,20 @@ describe('paying with a recording that is not sent', () => {
     });
 
     it.each([
-        ['the line dies', () => lineDies()],
-        ['the server fails', () => serverFails()],
-        ['the server refuses', () => serverRefuses({ recording: 'No.' })],
-    ])('pays nothing when %s, and says so', async (_when, answer) => {
+        // Without an answer nobody knows whether it arrived. That nothing was paid is known.
+        ['the line dies', () => lineDies(), 'pay.unsent_unknown'],
+        ['the server fails', () => serverFails(), 'pay.unsent_unknown'],
+        [
+            'the server refuses',
+            () => serverRefuses({ recording: 'No.' }),
+            'pay.unsent_failed',
+        ],
+        [
+            'it was turned away at the door',
+            () => serverFails(429),
+            'pay.unsent_failed',
+        ],
+    ])('pays nothing when %s, and says so', async (_when, answer, says) => {
         const user = await recorded();
 
         await user.click(button('pay.go'));
@@ -118,7 +128,17 @@ describe('paying with a recording that is not sent', () => {
 
         expect(sentTo()).toEqual([`${PAGE}/voice-note`]);
         expect(question()).toBeNull();
-        expect(screen.getByText(word('pay.unsent_failed'))).toBeVisible();
+        expect(
+            screen.getByText(word(says)).closest('[data-tone]'),
+        ).toHaveAttribute(
+            'data-tone',
+            says === 'pay.unsent_unknown' ? 'warning' : 'danger',
+        );
+        expect(
+            ['pay.unsent_failed', 'pay.unsent_unknown'].filter(
+                (key) => screen.queryByText(word(key)) !== null,
+            ),
+        ).toEqual([says]);
         expect(
             screen.getByLabelText(word('voice.listen_taken')),
         ).toBeInTheDocument();
