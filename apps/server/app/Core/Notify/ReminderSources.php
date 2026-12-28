@@ -22,6 +22,12 @@ final class ReminderSources
         $this->sources[$refType] = $source;
     }
 
+    /** @return list<string> every `ref_type` that is bound; AskedAgainTest demands an answer in AskAgain for each */
+    public function types(): array
+    {
+        return array_keys($this->sources);
+    }
+
     /** Null: nobody answers for it, so it is not told; the caller says so in the log. */
     public function of(string $refType): ?ReminderSource
     {
