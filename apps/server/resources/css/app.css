@@ -332,7 +332,8 @@ noscript:has(p) ~ #not-loaded {
     }
 
     @media (prefers-reduced-motion: reduce) {
-        *,
+        /* A window of the kit still fades away in its own time; nothing in it moves (kit/feedback). */
+        *:not([data-fades][data-state='closed']),
         ::before,
         ::after {
             animation-duration: 0.01ms !important;

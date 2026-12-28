@@ -17,6 +17,7 @@ import { Textarea } from '@/kit/forms/textarea';
 import { useI18n } from '@/kit/i18n/i18n';
 import { cn } from '@/lib/utils';
 import { FailedNote } from './failed';
+import { useNothingBehind } from './nothing-behind';
 import {
     IconBadge,
     OverlayBody,
@@ -75,8 +76,11 @@ export function ConfirmDialog({
     const remainingId = useId();
     const focus = useReturnFocus();
     const confirmButton = useRef<HTMLButtonElement>(null);
+    const card = useRef<HTMLDivElement>(null);
     const [reason, setReason] = useState('');
     const [wasOpen, setWasOpen] = useState(open);
+
+    useNothingBehind(open, card);
 
     // A closed dialog forgets its reason (adjusting state on a prop change, during render).
     if (open !== wasOpen) {
@@ -144,8 +148,13 @@ export function ConfirmDialog({
     return (
         <AlertDialogPrimitive.Root open={open} onOpenChange={changeOpen}>
             <AlertDialogPrimitive.Portal>
-                <AlertDialogPrimitive.Overlay className={scrimClass} />
+                <AlertDialogPrimitive.Overlay
+                    data-fades=""
+                    className={scrimClass}
+                />
                 <AlertDialogPrimitive.Content
+                    ref={card}
+                    data-fades=""
                     className={cn(modalCardClass, className)}
                     onOpenAutoFocus={(event) => {
                         focus.onOpenAutoFocus();
