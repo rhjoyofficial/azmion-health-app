@@ -112,7 +112,8 @@ return [
         'patient_dues.payer_user_id' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => false],
         // Who gets the money that a second person agrees to. Whoever asked and whoever decided are actor references: the proof of the money.
         'money_approvals.beneficiary_user_id' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => false],
-        // Free words of the payer, and of the office to the payer: a name may stand in them.
+        // Free words of the payer, and of the office to the payer: a name may stand in them. They go with the account of the payer
+        // (for_user_id). asked_by may be a colleague who wrote for them: that is office work and stays with the request.
         'refund_requests.asked_by' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => true],
         'refund_requests.for_user_id' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => true],
         'refund_requests.reason' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'anonymise:reason', 'owner_wp' => 'WP-13', 'implemented' => true],
