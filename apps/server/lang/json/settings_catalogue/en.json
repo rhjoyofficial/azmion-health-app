@@ -656,6 +656,8 @@
     "settings_catalogue.refunds.signal_count.description": "Refunds by hand and late cancels of one payer in 30 days that raise a fraud signal. It blocks nothing.",
     "settings_catalogue.refunds.send_after_minutes.label": "Wait before a refund is sent",
     "settings_catalogue.refunds.send_after_minutes.description": "A refund of our own making waits this many minutes before it is sent, so that the patient can choose the wallet instead.",
+    "settings_catalogue.refunds.on_its_way_days.label": "Days until finance looks at a refund on its way",
+    "settings_catalogue.refunds.on_its_way_days.description": "A refund that was sent this many days ago and has not arrived is shown to finance. The bank is still asked every day.",
     "settings_catalogue.documents.issuer.label": "Who issues the papers",
     "settings_catalogue.documents.issuer.description": "Name, address, telephone and BIN on receipts and credit notes. Telephone and BIN may be empty.",
     "settings_catalogue.reconciliation.red_after_days.label": "Days until a difference turns red",

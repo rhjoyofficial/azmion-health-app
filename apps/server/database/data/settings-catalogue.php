@@ -2501,6 +2501,14 @@ return [
         'description' => 'A refund of our own making waits this many minutes before it is sent, so that the patient can choose the wallet instead.',
     ],
     [
+        'key' => 'refunds.on_its_way_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 10,
+        'min' => 1, 'max' => 60, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'A refund that was sent this many days ago and has not arrived is shown to finance. The bank is still asked every day.',
+    ],
+    [
         'key' => 'documents.issuer', 'spec_row' => null, 'type' => 'json',
         'default' => ['address' => 'Dhaka', 'bin' => '', 'name' => 'Dorodi', 'phone' => ''],
         'min' => null, 'max' => null, 'allowed' => ['required_keys' => ['name', 'address', 'phone', 'bin']],

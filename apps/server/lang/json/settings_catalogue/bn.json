@@ -656,6 +656,8 @@
     "settings_catalogue.refunds.signal_count.description": "৩০ দিনে একজনের হাতে দেওয়া রিফান্ড আর দেরিতে বাতিল এতগুলো হলে সতর্কসংকেত ওঠে। এতে কিছু আটকায় না।",
     "settings_catalogue.refunds.send_after_minutes.label": "রিফান্ড পাঠানোর আগে অপেক্ষা",
     "settings_catalogue.refunds.send_after_minutes.description": "আমরা নিজে থেকে দেওয়া রিফান্ড পাঠানোর আগে এত মিনিট অপেক্ষা করে, যাতে রোগী চাইলে ওয়ালেট বেছে নিতে পারেন।",
+    "settings_catalogue.refunds.on_its_way_days.label": "পাঠানো রিফান্ড কত দিন পর ফাইন্যান্স দেখবে",
+    "settings_catalogue.refunds.on_its_way_days.description": "পাঠানোর এত দিন পরও রিফান্ড না পৌঁছালে ফাইন্যান্সকে দেখানো হয়। ব্যাংককে তবু প্রতিদিন জিজ্ঞেস করা হয়।",
     "settings_catalogue.documents.issuer.label": "কাগজে কার নাম থাকে",
     "settings_catalogue.documents.issuer.description": "রসিদ আর ক্রেডিট নোটে লেখা নাম, ঠিকানা, টেলিফোন ও বিআইএন। টেলিফোন ও বিআইএন খালি থাকতে পারে।",
     "settings_catalogue.reconciliation.red_after_days.label": "কত দিনে অমিল লাল হয়",
