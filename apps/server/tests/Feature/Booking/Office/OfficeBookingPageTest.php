@@ -14,6 +14,7 @@ use Tests\Support\BookingFixtures;
 use Tests\Support\BookingPagesContract;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\FlowsFixtures;
+use Tests\Support\MyBookingFixtures;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PeopleFixtures;
 
@@ -32,6 +33,7 @@ beforeEach(function (): void {
     $this->staff = OfficeFixtures::office();
     OfficeFixtures::signIn($this->staff);
     $this->booking = OfficeFixtures::confirmed($this->user, $this->person->id, $this->doctor, '2027-01-17 09:00');
+    MyBookingFixtures::basket($this->booking);
     $this->url = "/admin/bookings/{$this->booking->id}";
     $this->show = fn (): array => OfficeFixtures::props($this->url);
     $this->send = fn (array $data = []): array => ['gives' => 'rule', 'share_bp' => 10000, 'reason' => 'The patient asked us by phone.', 'version' => ETag::forModel($this->booking->refresh()), ...$data];
@@ -90,7 +92,7 @@ it('tells the end of a booking the office cancelled: who, why, what is owed, and
 
     expect(BookingPagesContract::mismatchesFor('admin/bookings/show', $props))->toBe([])
         ->and($props['cancelReason'])->toBe('The patient asked us by phone.')
-        ->and($props['refund'])->toMatchArray(['taka' => 500, 'reason' => 'office_cancel'])
+        ->and($props['refund'])->toMatchArray(['state' => 'not_yet', 'taka' => null, 'reason' => 'office_cancel'])
         ->and(end($props['steps']))->toMatchArray(['to' => 'cancelled', 'byStaffName' => 'Nadia Office'])
         ->and($props['earlier'][0]['doctorCouldNotCome'])->toBeTrue()
         ->and($props['cancel'])->toBeNull();

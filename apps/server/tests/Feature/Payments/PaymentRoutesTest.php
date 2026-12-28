@@ -85,6 +85,10 @@ const PAY_WRITTEN = [
     'GET admin/money/refunds', 'POST admin/money/refunds', 'POST admin/money/refunds/{refund}/approve', 'POST admin/money/refunds/{refund}/refuse', 'POST admin/money/refunds/{refund}/again',
     'POST admin/money/refunds/{refund}/to-wallet', 'POST admin/money/refunds/{refund}/panel', 'POST admin/money/checkouts/{checkout}/refund-request', 'POST admin/money/refund-requests/{request}/answer',
     'POST admin/money/approvals/{approval}/approve', 'POST admin/money/approvals/{approval}/refuse',
+    'GET app/people/{person}/bookings/{booking}/pay', 'GET app/payments', 'GET app/payments/{checkout}', 'GET app/payments/{payment}/wait', 'GET app/payments/{payment}/state',
+    'POST app/payments/{checkout}/refund-request',
+    'GET api/v1/bookings/{booking}/pay', 'GET api/v1/payments/{payment}', 'GET api/v1/me/payments', 'GET api/v1/me/payments/{checkout}',
+    'POST api/v1/me/payments/{checkout}/refund-requests',
 ];
 
 /** @return array<string, array<int, string>> */

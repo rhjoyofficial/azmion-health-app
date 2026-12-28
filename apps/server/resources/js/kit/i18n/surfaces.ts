@@ -3,7 +3,13 @@
 // that uses a word of a file its area does not load fails there, and the message names the line to add here.
 import siteWords from './site-words.json';
 
-export type WordSurface = 'site' | 'patient' | 'console' | 'admin' | 'all';
+export type WordSurface =
+    | 'site'
+    | 'patient'
+    | 'patient_money'
+    | 'console'
+    | 'admin'
+    | 'all';
 
 /** The folders of lang/json each area loads. */
 const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
@@ -24,6 +30,21 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'feedback',
         'forms',
         'nav',
+        'vault_pages',
+    ],
+    // The pages about money. In the list above, their words would make every page of a patient heavier.
+    patient_money: [
+        'accounts',
+        'auth',
+        'auth_errors',
+        'booking_find',
+        'booking_steps',
+        'common',
+        'data',
+        'feedback',
+        'forms',
+        'nav',
+        'payments',
         'vault_pages',
     ],
     // Doctors.
@@ -97,6 +118,7 @@ const AREA_OF_PAGE: Record<string, WordSurface> = {
 };
 
 const AREA_OF_FOLDER: Record<string, WordSurface> = {
+    'patient/payments': 'patient_money',
     website: 'site',
     patient: 'patient',
     console: 'console',
@@ -105,7 +127,14 @@ const AREA_OF_FOLDER: Record<string, WordSurface> = {
 
 /** The area of a page component, by its Inertia name ("website/home"); any other page loads every file. */
 export function wordSurfaceOf(page: string): WordSurface {
-    return AREA_OF_PAGE[page] ?? AREA_OF_FOLDER[page.split('/')[0]!] ?? 'all';
+    const [area = '', part = ''] = page.split('/');
+
+    return (
+        AREA_OF_PAGE[page] ??
+        AREA_OF_FOLDER[`${area}/${part}`] ??
+        AREA_OF_FOLDER[area] ??
+        'all'
+    );
 }
 
 export function surfaceLoads(surface: WordSurface, wordFile: string): boolean {

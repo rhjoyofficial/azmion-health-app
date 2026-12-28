@@ -6,6 +6,7 @@ namespace App\Modules\Payments;
 
 use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Settings\Contracts\SecondPerson;
+use App\Modules\Booking\Contracts\MoneyBack;
 use App\Modules\Booking\Contracts\OwnMoney;
 use App\Modules\Booking\Contracts\PaymentDoor;
 use App\Modules\Booking\Events\BookingCancelled;
@@ -23,6 +24,7 @@ use App\Modules\Payments\Listeners\TellAboutMoney;
 use App\Modules\Payments\Listeners\WatchRepeatedRefunds;
 use App\Modules\Payments\Models\DoctorFeeOffer;
 use App\Modules\Payments\Policies\DoctorFeeOfferPolicy;
+use App\Modules\Payments\Support\BookingMoneyBack;
 use App\Modules\Payments\Support\DatabaseFeeLookup;
 use App\Modules\Payments\Support\GatewayDoor;
 use App\Modules\Payments\Support\OwnBookingMoney;
@@ -40,6 +42,7 @@ final class PaymentsServiceProvider extends ServiceProvider
     /** @var array<class-string, class-string> */
     public array $bindings = [
         OwnMoney::class => OwnBookingMoney::class,
+        MoneyBack::class => BookingMoneyBack::class,
         PaymentDoor::class => GatewayDoor::class,
         FeeLookup::class => DatabaseFeeLookup::class,
         SecondPerson::class => SettingSecondPerson::class,

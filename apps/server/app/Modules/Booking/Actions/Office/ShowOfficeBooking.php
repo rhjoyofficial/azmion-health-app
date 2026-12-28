@@ -70,6 +70,6 @@ final class ShowOfficeBooking
         $share = $booking->status === 'confirmed' && $booking->scheduled_start !== null
             ? RefundRule::patientCancels($booking, $booking->moves()->get(), $this->clock->now(), $this->parts->doctorCannotCome($booking)) : null;
 
-        return ['url' => "/admin/bookings/{$booking->id}/cancel", 'ruleBp' => $share?->bp, 'ruleTaka' => $share?->taka($booking)];
+        return ['url' => "/admin/bookings/{$booking->id}/cancel", 'ruleBp' => $share?->bp, 'ruleTaka' => $this->parts->offeredBack($booking, $share)['backTaka']];
     }
 }

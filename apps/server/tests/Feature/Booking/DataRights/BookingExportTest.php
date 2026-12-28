@@ -8,6 +8,8 @@ use App\Models\User;
 use App\Modules\Accounts\Models\CaregiverLink;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Booking\Actions\Intake\SaveVoiceNote;
+use App\Modules\Booking\Contracts\BackSum;
+use App\Modules\Booking\Contracts\MoneyBack;
 use App\Modules\Booking\DataRights\BookingSection;
 use App\Modules\Booking\Enums\BookingStatus;
 use App\Modules\Booking\Enums\RefundReason;
@@ -112,9 +114,40 @@ it('says in which order the time changed, who cancelled and what comes back, and
         'Time changed: 2027-01-16 08:00 · to · 2027-01-17 10:00 · me',
         'Time changed: 2027-01-17 10:00 · to · 2027-01-18 09:00 · me · the doctor could not come',
     ])->and($lines)->toContain('Cancelled: 2027-01-15 12:00 · me')
-        ->toContain('Money back: ৳250 · cancelled by the patient · to the wallet of the account')
+        ->toContain('Money back: we are still checking how much comes back · cancelled by the patient')
         ->toContain("Questions about danger signs: 2027-01-15 12:00 · a danger sign was ticked, 999 was shown · {$label}")
         ->and(wp12a_e_only($resources, 'Appointment')[0]['status'])->toBe('cancelled');
+});
+
+it('says the sum that was decided and where it is, not the share that was promised', function (): void {
+    $cancelled = fn (string $hour, array $values): string => Booking::factory()->create(['person_id' => $this->person->id, 'slot_id' => BookingFixtures::slot($this->doctor, "2027-01-18 {$hour}:00"),
+        'status' => 'cancelled', 'cancelled_at' => now(), 'refund_bp' => 10000, 'refund_reason' => 'office_cancel', 'refund_decided_at' => now(), 'refund_settled_at' => now(), ...$values])->id;
+    $sent = $cancelled('09', []);
+    $cancelled('10', ['refund_bp' => 0, 'refund_reason' => 'patient_cancel']);
+    $wallet = $cancelled('11', []);
+    app()->instance(MoneyBack::class, new class([$sent => new BackSum(250, 100, 40, false, false, 'office_cancel', now()->toImmutable()), $wallet => new BackSum(500, 500, 0, false, true, 'office_cancel', now()->toImmutable())]) implements MoneyBack
+    {
+        /** @param  array<string, BackSum>  $sums */
+        public function __construct(private readonly array $sums) {}
+
+        public function of(array $bookingIds): array
+        {
+            return array_intersect_key($this->sums, array_flip($bookingIds));
+        }
+
+        public function offered(array $shares): array
+        {
+            return [];
+        }
+    });
+
+    [, $lines] = wp12a_e_copy($this->user, $this->person);
+
+    expect(array_values(array_filter($lines, fn (string $line): bool => str_starts_with($line, 'Money back'))))->toEqualCanonicalizing([
+        'Money back: ৳250 · on its way · cancelled by our office · to the wallet of the account · ৳100 · an open amount from before was paid · ৳40',
+        'Money back: ৳0 · nothing comes back · cancelled by the patient',
+        'Money back: ৳500 · given back · cancelled by our office · to the wallet of the account',
+    ]);
 });
 
 it('names somebody only while they care for the person, and never a colleague of ours or what the office typed', function (): void {
@@ -188,7 +221,8 @@ it('has a word in both languages for every state, reason and kind it can meet', 
     $words = [
         ...array_map(fn (BookingStatus $one): string => "booking_status.{$one->value}", BookingStatus::cases()),
         ...array_map(fn (RefundReason $one): string => "booking_refund.{$one->value}", RefundReason::cases()),
-        'booking_refund_to.original_method', 'booking_refund_to.wallet', 'booking_mode.video', 'booking_mode.audio',
+        ...array_map(fn (string $one): string => "booking_refund_state.{$one}", ['not_yet', 'second_person', 'on_its_way', 'given_back', 'nothing']),
+        'booking_refund_to.original_method', 'booking_refund_to.wallet', 'booking_refund_netted', 'booking_mode.video', 'booking_mode.audio',
         'booking_label.first', 'booking_label.follow_up', 'booking_label.bmdc_follow_up', 'booking_danger.clear', 'booking_danger.emergency_shown',
         'booking_by.office', 'booking_by.system', 'booking_by.helper', 'booking_to', 'booking_seconds', 'booking_recording_on_page',
     ];

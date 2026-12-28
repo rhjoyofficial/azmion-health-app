@@ -78,28 +78,33 @@ describe('AD-15, what stands on the page', () => {
     });
 
     it.each([
-        ['en', 5000, '250৳ (50% of the price)'],
-        ['bn', 5000, '250৳ (ফির 50%)'],
-        ['en', 3350, '250৳ (33.50% of the price)'],
+        ['not_yet', null, 'How much goes back is not worked out yet'],
+        ['second_person', null, 'Waits for a second person'],
+        ['on_its_way', 250, 'On its way'],
+        ['given_back', 250, 'Given back'],
+        ['nothing', 0, 'Nothing goes back'],
     ] as const)(
-        'writes the share as a percent, %s %i',
-        (locale, shareBp, line) => {
+        'says where the money is, and a sum only when it is sure (%s)',
+        (state, taka, line) => {
             renderKit(
                 <OfficeBooking
                     {...onePage}
                     cancel={null}
                     refund={{
-                        taka: 250,
-                        shareBp,
+                        state,
+                        taka,
+                        walletTaka: 0,
+                        nettedTaka: 0,
                         reason: 'office_cancel',
                         decidedAt: '2027-01-16T06:00:00Z',
-                        to: 'original_method',
                     }}
                 />,
-                { locale },
             );
 
-            expect(screen.getByText(line)).toBeInTheDocument();
+            const said = screen.getByText(line);
+            expect(said).toBeInTheDocument();
+            const card = said.parentElement!;
+            expect(card.textContent?.includes('৳')).toBe(taka !== null);
         },
     );
 
@@ -110,16 +115,20 @@ describe('AD-15, what stands on the page', () => {
                 cancel={null}
                 cancelReason={REASON}
                 refund={{
+                    state: 'on_its_way',
                     taka: 500,
-                    shareBp: 10000,
+                    walletTaka: 200,
+                    nettedTaka: 40,
                     reason: 'office_cancel',
                     decidedAt: '2027-01-16T06:00:00Z',
-                    to: 'original_method',
                 }}
             />,
         );
 
-        expect(screen.getByText(/500.*100/)).toBeInTheDocument();
+        const said = screen.getByText('On its way').parentElement;
+        expect(said).toHaveTextContent('500');
+        expect(screen.getByText(/200.*into the wallet/)).toBeInTheDocument();
+        expect(screen.getByText(/40.*open amount/)).toBeInTheDocument();
         expect(screen.getByText(REASON)).toBeInTheDocument();
         expect(
             screen.queryByRole('button', { name: 'Cancel for the patient' }),

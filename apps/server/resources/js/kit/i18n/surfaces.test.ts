@@ -15,7 +15,7 @@ const langRoot = resolve('lang/json');
 const namespaces = readdirSync(langRoot).filter(
     (name) => name !== 'accounts_deletion',
 );
-const AREAS = ['site', 'patient', 'console', 'admin'] as const;
+const AREAS = ['site', 'patient', 'patient_money', 'console', 'admin'] as const;
 
 const loadedBy = (surface: WordSurface) =>
     namespaces.filter((name) => surfaceLoads(surface, name));
@@ -26,8 +26,8 @@ const IMPORT =
     /(?:^|\n)\s*(?:import|export)\s+(type\s)?[^'"`;]*?from\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]|(?:^|\n)import\s*['"]([^'"]+)['"]/g;
 // A key starts with the name of its file, also where the rest is filled in: `auth_errors.${code}`.
 const WORD = new RegExp(`['"\`](${namespaces.join('|')})\\.[a-z0-9_$]`, 'g');
-// The key of a permission in a menu looks like a word (`vault.records.read`) and is none.
-const PERMISSION = /\bpermission: '[^']+'/g;
+// The key of a permission in a menu looks like a word (`vault.records.read`) and is none. An item of the staff has a list of them.
+const PERMISSION = /\bpermission: '[^']+'|\bpermissions: \[[^\]]*\]/g;
 const wordsIn = (text: string) => [
     ...new Set(
         [...text.replace(PERMISSION, '').matchAll(WORD)].map(
@@ -44,6 +44,7 @@ const MENUS = 'kit/auth/session-timeout-dialog.tsx';
 const ACCOUNT_PAGE = 'kit/accounts/account-page.tsx';
 const MENU_OF: Partial<Record<WordSurface, string>> = {
     patient: 'patient_web',
+    patient_money: 'patient_web',
     console: 'console',
     admin: 'admin',
 };
@@ -184,6 +185,10 @@ describe('the area of a page', () => {
         ['website/number-move-object', 'patient'],
         ['patient/home', 'patient'],
         ['patient/auth/sign-in', 'patient'],
+        ['patient/booking/steps', 'patient'],
+        // The pages about money have the words of a patient and their own.
+        ['patient/payments/pay', 'patient_money'],
+        ['patient/payments/index', 'patient_money'],
         ['console/home', 'console'],
         ['console/auth/sign-in', 'console'],
         ['admin/home', 'admin'],
@@ -259,23 +264,24 @@ describe('what the reading rests on', () => {
                     /<AuthWorkArea\b[^>]*?\bsurface=("[^"]*"|\{[^}]*\})|<AccountPage\b/g,
                 ),
             ].map((match) => match[1] ?? '"patient_web"');
-        const wrong = (['patient', 'console', 'admin'] as const).flatMap(
-            (area) =>
-                pagesOf(area).flatMap((page) =>
-                    reachedBy(page)
-                        .filter((file) => nameOf(file) !== ACCOUNT_PAGE)
-                        .flatMap(framesOf)
-                        .filter(
-                            (surface) =>
-                                surface !== `"${MENU_OF[area]}"` &&
-                                // SecurityController: the page and the surface come from one route.
-                                !(
-                                    surface === '{props.surface}' &&
-                                    page === `${area}/settings/security`
-                                ),
-                        )
-                        .map((surface) => `${page}: ${surface}`),
-                ),
+        const wrong = (
+            ['patient', 'patient_money', 'console', 'admin'] as const
+        ).flatMap((area) =>
+            pagesOf(area).flatMap((page) =>
+                reachedBy(page)
+                    .filter((file) => nameOf(file) !== ACCOUNT_PAGE)
+                    .flatMap(framesOf)
+                    .filter(
+                        (surface) =>
+                            surface !== `"${MENU_OF[area]}"` &&
+                            // SecurityController: the page and the surface come from one route.
+                            !(
+                                surface === '{props.surface}' &&
+                                page === `${area}/settings/security`
+                            ),
+                    )
+                    .map((surface) => `${page}: ${surface}`),
+            ),
         );
 
         expect(wrong).toEqual([]);
@@ -514,7 +520,12 @@ describe.each(['bn', 'en'] as const)('what is loaded, %s', (locale) => {
 });
 
 describe('words that stay with the staff', () => {
-    it.each(['site', 'patient'] as const)(
+    it('the pages about money have words of their own, and the other pages of a patient do not carry them', () => {
+        expect(loadedBy('patient_money')).toContain('payments');
+        expect(loadedBy('patient')).not.toContain('payments');
+    });
+
+    it.each(['site', 'patient', 'patient_money'] as const)(
         '%s: no word of the staff',
         (area) => {
             expect(

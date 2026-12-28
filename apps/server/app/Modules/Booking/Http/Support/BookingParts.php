@@ -14,10 +14,12 @@ use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Accounts\Support\PersonNames;
 use App\Modules\Accounts\Support\PersonSide;
 use App\Modules\Accounts\Support\Scope;
+use App\Modules\Booking\Contracts\MoneyBack;
 use App\Modules\Booking\Contracts\PaymentDoor;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\BookingMove;
 use App\Modules\Booking\Support\BookingAccess;
+use App\Modules\Booking\Support\BookingRefunds;
 use App\Modules\Booking\Support\RefundRule;
 use App\Modules\Booking\Support\RefundShare;
 use App\Modules\Booking\Support\RuleSnapshot;
@@ -48,6 +50,8 @@ final class BookingParts
         private readonly PersonNames $names,
         private readonly BookingAccess $access,
         private readonly PaymentDoor $payments,
+        private readonly MoneyBack $money,
+        private readonly BookingRefunds $refunds,
         private readonly SettingsService $settings,
         private readonly Clock $clock,
     ) {}
@@ -104,17 +108,16 @@ final class BookingParts
     /** @return array<string, mixed>|null RefundLine, for the side (in `own`) and the office. Never for a reader */
     public function refund(Booking $booking): ?array
     {
-        if ($booking->refund_bp === null || $booking->refund_reason === null || $booking->refund_decided_at === null) {
-            return null;
-        }
+        return $this->refundsOf([$booking])[$booking->id];
+    }
 
-        return [
-            'taka' => RefundShare::takaOf($booking->fee_taka, $booking->refund_bp),
-            'shareBp' => $booking->refund_bp,
-            'reason' => $booking->refund_reason,
-            'decidedAt' => $booking->refund_decided_at->toIso8601ZuluString(),
-            'to' => $booking->refund_to,
-        ];
+    /**
+     * @param  list<Booking>  $bookings  one page of a list: the same questions for all of them
+     * @return array<string, array<string, mixed>|null> RefundLine by booking id
+     */
+    public function refundsOf(array $bookings): array
+    {
+        return $this->refunds->of($bookings);
     }
 
     /** @return list<array{from: string, to: string, movedAt: string, doctorCouldNotCome: bool}> EarlierTime, oldest first */
@@ -129,10 +132,11 @@ final class BookingParts
     }
 
     /**
-     * What the patient's side gets back when it cancels now, said before the button (decisions 29 and 30).
+     * What the patient's side gets back when it cancels now, said before the button (decisions 29 and 30). An open due of the booking is
+     * taken off already, so what is shown is what comes.
      *
-     * @return array{url: string, shareBp: int|null, shareTaka: int|null, asksRefundTo: bool}|null CancelOffer; null once it has
-     *                                                                                             started or is over
+     * @return array{url: string, shareBp: int|null, shareTaka: int|null, dueTaka: int, asksRefundTo: bool}|null CancelOffer; null once
+     *                                                                                                           it has started or is over
      */
     public function cancelOffer(Booking $booking): ?array
     {
@@ -144,12 +148,38 @@ final class BookingParts
         $share = $booking->status === 'confirmed'
             ? RefundRule::patientCancels($booking, $booking->moves()->get(), $now, $this->doctorCannotCome($booking)) : null;
 
+        $offer = $this->offeredBack($booking, $share);
+
         return [
             'url' => self::address('cancel', $booking),
             'shareBp' => $share?->bp,
-            'shareTaka' => $share?->taka($booking),
-            'asksRefundTo' => ($share?->taka($booking) ?? 0) > 0 && $this->settings->enum('refunds.destination') === 'patient_choice',
+            'shareTaka' => $offer['backTaka'],
+            'dueTaka' => $offer['dueTaka'],
+            'asksRefundTo' => $offer['backTaka'] > 0 && $this->settings->enum('refunds.destination') === 'patient_choice',
         ];
+    }
+
+    /** @return array{backTaka: int|null, dueTaka: int} what this share comes to in money now; null for an unpaid booking */
+    public function offeredBack(Booking $booking, ?RefundShare $share): array
+    {
+        return $this->offeredBackOf([$booking], [$booking->id => $share?->bp])[$booking->id] ?? ['backTaka' => null, 'dueTaka' => 0];
+    }
+
+    /**
+     * @param  list<Booking>  $bookings
+     * @param  array<string, int|null>  $shares  basis points by booking id; null: nothing was paid
+     * @return array<string, array{backTaka: int, dueTaka: int}> by booking id, for those with a share
+     */
+    public function offeredBackOf(array $bookings, array $shares): array
+    {
+        $asked = [];
+        foreach ($bookings as $booking) {
+            if (($shares[$booking->id] ?? null) !== null) {
+                $asked[$booking->id] = ['feeTaka' => $booking->fee_taka, 'bp' => $shares[$booking->id]];
+            }
+        }
+
+        return $this->money->offered($asked);
     }
 
     /** @return array{state: string, text: array{version: int, locale: string, title: string, body: string}|null, giveUrl: string|null} ConsentStep */
