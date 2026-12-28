@@ -30,6 +30,7 @@ use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
 use App\Modules\Payments\Models\RefundRequest;
 use App\Modules\Payments\Support\HandRefund;
+use App\Modules\Payments\Support\MoneyRights;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\BookingFixtures;
@@ -49,7 +50,7 @@ beforeEach(function (): void {
     $this->clock = TestClock::install('2027-01-15 06:00:00');
     Queue::fake();
     // Rights are not what is raced, and this database holds no roles.
-    $all = PermissionKeys::all();
+    $all = [...PermissionKeys::all(), ...array_values(MoneyRights::OF_KIND), MoneyRights::HAND_REFUND, ...MoneyRights::OFFICE_CANCEL];
     app()->bind(PermissionLookup::class, fn (): PermissionLookup => new class($all) implements PermissionLookup
     {
         /** @param list<string> $all */
