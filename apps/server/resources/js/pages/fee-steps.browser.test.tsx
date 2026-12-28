@@ -20,10 +20,15 @@ import {
     talk,
     waitingFee,
 } from '@/kit/test/fee-fixtures';
+import { pressByHand } from '@/kit/test/browser-hand';
 import { like, w } from '@/kit/test/lang-words';
 import FeesTab from '@/pages/admin/doctors/tabs/fees';
 import FeeOffers from '@/pages/console/fee-offers/index';
 import type { Locale } from '@/types/ui-kit';
+
+/** Where a window has just stood, a press within half a second is no press. */
+const clickByHand = (element: Element) =>
+    pressByHand(page.elementLocator(element));
 
 // A vi.fn() of the test setup: no `this` to lose.
 // oxlint-disable-next-line typescript/unbound-method
@@ -72,7 +77,7 @@ describe.each(looks)('$width wide, $locale', ({ width, locale }) => {
     const field = (key: string) => page.getByLabelText(like(locale, key));
 
     const press = async (key: string, values = {}) =>
-        userEvent.click(
+        pressByHand(
             page.getByRole('button', {
                 name: w(locale, key, values),
                 exact: true,
@@ -168,7 +173,7 @@ describe.each(looks)('$width wide, $locale', ({ width, locale }) => {
         await press('fees.offers.decline');
         const question = await screen.findByRole('alertdialog');
         await expectSound('alertdialog', w(locale, 'fees.offers.decline'));
-        await userEvent.click(
+        await clickByHand(
             within(question).getByRole('button', {
                 name: w(locale, 'fees.offers.decline'),
             }),
