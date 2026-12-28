@@ -116,6 +116,7 @@ const CATALOGUE_DEPARTURES = [
     'refunds.retry_count' => 'plan-WP-13 decisions 25 and 47: tries of one refund',
     'refunds.signal_count' => 'plan-WP-13 decisions 45 and 47: repeated refunds',
     'refunds.send_after_minutes' => 'plan-WP-13 decisions 23 and 47: the wait before a refund leaves',
+    'refunds.on_its_way_days' => 'plan-WP-13 decision 24, changed on 28 Dec 2026: when finance looks at a refund that has not arrived',
     'documents.issuer' => 'plan-WP-13 decisions 35 and 47: who stands on a receipt',
     'reconciliation.red_after_days' => 'plan-WP-13 decisions 41 and 47: when an open difference turns red',
 ];
@@ -246,7 +247,7 @@ const CATALOGUE_STEP_UP_MONEY = [
     'payments.fee.min_taka', 'payments.fee.max_taka', // plan-WP-11 decision 28: the bounds of every fee (departure rows)
     // plan-WP-13 decision 47: "changing one needs the PIN, as every money setting does".
     'payments.enabled', 'payments.min_minutes_left', 'payments.check_plan', 'payments.unknown_after_minutes', 'payments.held_hours',
-    'payments.nightly_check_limit', 'refunds.retry_count', 'refunds.signal_count', 'refunds.send_after_minutes', 'documents.issuer',
+    'payments.nightly_check_limit', 'refunds.retry_count', 'refunds.signal_count', 'refunds.send_after_minutes', 'refunds.on_its_way_days', 'documents.issuer',
     'reconciliation.red_after_days',
 ];
 
@@ -412,7 +413,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 297 definitions with unique keys and every field', function (): void {
+it('holds 298 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -431,8 +432,8 @@ it('holds 297 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(297)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(297)
+    expect($rows)->toHaveCount(298)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(298)
         ->and($problems)->toBe([]);
 });
 
@@ -559,7 +560,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(297)
+        ->and(count(catalogueRows()))->toBe(298)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
@@ -605,7 +606,7 @@ it('sweeps the whole catalogue for money and role settings: each needs step-up o
     }
 
     expect($problems)->toBe([])
-        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(102); // plan-WP-13 decision 47: eleven; plan-WP-11 decision 53: four; plan-WP-10: the two store addresses; CR-33: accounts.phone_move_wait_hours; CR-28: data_rights.deletion_wait_days; decision 38: accounts.own_account_wait_days
+        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(103); // plan-WP-13 decision 24: refunds.on_its_way_days, decision 47: eleven; plan-WP-11 decision 53: four; plan-WP-10: the two store addresses; CR-33: accounts.phone_move_wait_hours; CR-28: data_rights.deletion_wait_days; decision 38: accounts.own_account_wait_days
 });
 
 it('keeps the departure rows as decided (J1)', function (): void {
@@ -755,7 +756,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 297 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 298 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -804,7 +805,7 @@ it('seeds exactly the 297 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(297)
+    expect($stored)->toHaveCount(298)
         ->and($problems)->toBe([]);
 });
 
