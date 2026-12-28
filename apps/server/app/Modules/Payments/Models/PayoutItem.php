@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Payments\Models;
 
 use App\Core\Database\ModuleRecord;
+use Carbon\CarbonImmutable;
 use Database\Factories\Payments\PayoutItemFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,6 +17,18 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * (composite FK), is created only for an approved request in a draft run, and is paid only once its run is approved
  * (plan-WP-04 R2). doctor_id and journal_entry_id: uuid attributes.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property string $id
+ * @property string $payout_run_id
+ * @property string $withdrawal_request_id
+ * @property string $doctor_id
+ * @property int $amount_taka
+ * @property string $method
+ * @property string|null $reference
+ * @property string $status
+ * @property string|null $journal_entry_id
+ * @property CarbonImmutable $created_at
+ * @property CarbonImmutable $updated_at
  */
 #[UseFactory(PayoutItemFactory::class)]
 final class PayoutItem extends Model

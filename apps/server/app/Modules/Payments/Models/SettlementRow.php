@@ -6,6 +6,7 @@ namespace App\Modules\Payments\Models;
 
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Factories\Payments\SettlementRowFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,6 +17,20 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * One line of a settlement file and how it matched (spec/02 settlement_rows, RT-28). A payment is matched by at
  * most one row (plan-WP-04 R5). journal_entry_id: a uuid attribute.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property string $id
+ * @property string $import_id
+ * @property string $tran_id
+ * @property int $amount_taka
+ * @property int $fee_taka
+ * @property CarbonImmutable|null $settled_on
+ * @property string|null $payment_id
+ * @property string|null $journal_entry_id
+ * @property string $match_status
+ * @property string|null $resolved_by
+ * @property string|null $resolution_note
+ * @property CarbonImmutable $created_at
+ * @property CarbonImmutable $updated_at
  */
 #[UseFactory(SettlementRowFactory::class)]
 final class SettlementRow extends Model

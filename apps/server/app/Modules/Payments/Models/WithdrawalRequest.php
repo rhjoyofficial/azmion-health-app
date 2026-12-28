@@ -6,6 +6,7 @@ namespace App\Modules\Payments\Models;
 
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Factories\Payments\WithdrawalRequestFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -17,6 +18,20 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * paid. One open request per doctor; an approved request carries its decider and approval entry (plan-WP-04 R2); it
  * names only the payout item that pays it (composite FK). doctor_id and approval_entry_id: uuid attributes.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property string $id
+ * @property string $doctor_id
+ * @property int $amount_taka
+ * @property int $available_at_request_taka
+ * @property int $minimum_taka_snapshot
+ * @property string $status
+ * @property string|null $decided_by
+ * @property CarbonImmutable|null $decided_at
+ * @property string|null $reject_reason
+ * @property string|null $approval_entry_id
+ * @property string|null $payout_item_id
+ * @property CarbonImmutable $created_at
+ * @property CarbonImmutable $updated_at
  */
 #[UseFactory(WithdrawalRequestFactory::class)]
 final class WithdrawalRequest extends Model
