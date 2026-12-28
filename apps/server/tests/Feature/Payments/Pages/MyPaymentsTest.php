@@ -176,6 +176,17 @@ describe('please give me my money back', function (): void {
         expect([$page['isRefundAsked'], $page['askRefundUrl'], $page['payment']['state'], $page['payment']['backTaka']])->toBe([true, null, 'paid', 0])->and(RefundRequest::query()->count())->toBe(1);
     });
 
+    it('is asked for a consult that the wallet alone has paid', function (): void {
+        Pay::wallet($this->user->id, 500);
+        $booking = Pay::booked($this->user, $this->person->id, BookingFixtures::slot($this->doctor, '2027-01-18 09:00'));
+        Pay::start($this->user, $booking->id, useWallet: true, shown: 0);
+        $id = Checkout::query()->where('purpose_id', $booking->id)->sole()->id;
+        expect(($this->one)($id)['askRefundUrl'])->toBe("/app/payments/{$id}/refund-request");
+
+        ($this->ask)(id: $id)->assertSessionHasNoErrors()->assertStatus(303);
+        expect(RefundRequest::query()->sole()->checkout_id)->toBe($id)->and(($this->one)($id)['isRefundAsked'])->toBeTrue();
+    });
+
     it('shows the sentence of the office, and may be asked again', function (): void {
         ($this->ask)();
         RefundRequest::query()->sole()->forceFill(['status' => 'answered', 'answer' => 'The consult took place.'])->save();

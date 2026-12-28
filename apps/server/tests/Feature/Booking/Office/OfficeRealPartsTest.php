@@ -9,9 +9,11 @@ use App\Modules\Booking\Models\IntakeForm;
 use App\Modules\Booking\Models\IntakeFormTemplate;
 use App\Modules\Booking\Models\VoiceNote;
 use App\Modules\Foundation\SignIn\Surface;
+use App\Modules\Payments\Jobs\SettleBookingDebtsJob;
 use Database\Seeders\Booking\IntakeTemplateSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\Support\BookingFixtures;
 use Tests\Support\BookingPagesContract;
@@ -41,6 +43,8 @@ beforeEach(function (): void {
 });
 
 it('cancels for the patient, gives the slot back, and says on the page what is owed and why', function (): void {
+    // The moment after the press: the job has not settled it yet.
+    Queue::fake([SettleBookingDebtsJob::class]);
     ($this->cancel)()->assertStatus(303)->assertSessionHasNoErrors();
     $props = OfficeFixtures::props($this->url);
 
