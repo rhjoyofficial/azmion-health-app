@@ -212,30 +212,30 @@ describe('the office gives more than the rule', function (): void {
         expect($this->settle->handle($this->booking->id))->toBeFalse()->and($this->settle->handle($this->booking->id))->toBeFalse()
             ->and(Pay::refunds())->toBe([['office_cancel', 'requested', 5000, 0, 0]])->and(Pay::balances())->toBe($before);
 
-        expect(Pay::problem(fn () => $this->settle->decide($this->booking->id, $this->ann, true))->problem)->toBe('second_person_same')
-            ->and(Pay::problem(fn () => $this->settle->decide($this->booking->id, $this->user, true))->problem)->toBe('own_money');
+        expect(Pay::problem(fn () => $this->settle->decide($this->booking->id, $this->ann, true, Pay::waitingRow($this->booking->id)))->problem)->toBe('second_person_same')
+            ->and(Pay::problem(fn () => $this->settle->decide($this->booking->id, $this->user, true, Pay::waitingRow($this->booking->id)))->problem)->toBe('own_money');
 
-        $this->settle->decide($this->booking->id, $this->ben, true);
+        $this->settle->decide($this->booking->id, $this->ben, true, Pay::waitingRow($this->booking->id));
         expect(Pay::refunds())->toBe([['office_cancel', 'approved', 5000, 0, 5000]])->and(Pay::balances())->toBe([1100 => 5000, 2210 => 5000])
             ->and(Refund::query()->sole()->only(['requested_by', 'approved_by']))->toBe(['requested_by' => $this->ann->id, 'approved_by' => $this->ben->id])
-            ->and(Pay::problem(fn () => $this->settle->decide($this->booking->id, $this->ben, true))->problem)->toBe('nothing_waits');
+            ->and(Pay::problem(fn () => $this->settle->decide($this->booking->id, $this->ben, true, Pay::waitingRow($this->booking->id)))->problem)->toBe('nothing_waits');
     });
 
     it('more, by somebody of the office who was locked since: nobody can agree to it, the no still counts', function (): void {
         ($this->cancel)(true);
         $this->settle->handle($this->booking->id);
         DB::table('users')->where('id', $this->ann->id)->update(['status' => 'locked']);
-        expect(Pay::problem(fn () => $this->settle->decide($this->booking->id, $this->ben, true))->problem)->toBe('asker_may_not')
+        expect(Pay::problem(fn () => $this->settle->decide($this->booking->id, $this->ben, true, Pay::waitingRow($this->booking->id)))->problem)->toBe('asker_may_not')
             ->and(Pay::refunds())->toBe([['office_cancel', 'requested', 5000, 0, 0]]);
 
-        $this->settle->decide($this->booking->id, $this->ben, false);
+        $this->settle->decide($this->booking->id, $this->ben, false, Pay::waitingRow($this->booking->id));
         expect(Pay::refunds())->toBe([['office_cancel', 'rejected', 5000, 0, 0], ['office_cancel', 'approved', 2500, 0, 2500]]);
     });
 
     it('the second person says no: the patient still gets what the rule gives', function (): void {
         ($this->cancel)(true);
         $this->settle->handle($this->booking->id);
-        $this->settle->decide($this->booking->id, $this->ben, false);
+        $this->settle->decide($this->booking->id, $this->ben, false, Pay::waitingRow($this->booking->id));
 
         expect(Pay::refunds())->toBe([['office_cancel', 'rejected', 5000, 0, 0], ['office_cancel', 'approved', 2500, 0, 2500]])
             ->and(Pay::balances())->toBe([1100 => 5000, 2100 => 2000, 2210 => 2500, 4110 => 500]);

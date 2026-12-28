@@ -73,7 +73,7 @@ final class SettleBookingDebts
                 if ($this->isOwn($debt, $payers)) {
                     $this->bookings->cut($bookingId, $debt->ruleBp, 'own_money');
                     $order = $this->order($debt, $money, $debt->ruleBp);
-                } elseif ($this->needsSecond($payers, max(0, $order->backTaka - $money->owedTaka()))) {
+                } elseif ($this->needsSecond($payers, $money->leavingTaka($order->backTaka))) {
                     $this->refund->ask($this->order($debt, $money, $debt->refundBp, needsSecond: true), $money);
 
                     return false;
@@ -87,17 +87,29 @@ final class SettleBookingDebts
     }
 
     /**
-     * The second person has answered. The caller has asked for the right and for the PIN.
+     * The second person has answered. The caller has asked for the right and for the PIN, and holds no transaction open: refund_changed is
+     * thrown after the new rows were committed.
      *
-     * @throws PaymentProblem own_money, second_person_same, asker_may_not, nothing_waits (409), due_in_basket (409): a due of the booking is being paid
+     * A yes counts for the sum of the rows it was given to. When more would leave by now, because an open due was paid meanwhile, nothing
+     * is paid: the rows are rejected, new ones ask for the sum of now, and the next yes counts for those. A no to a row that waits is
+     * always taken.
+     *
+     * @param  string  $rowId  the row that was pressed. A second tap, or a second person, on a row of before answers a sum they have not seen: refused
+     *
+     * @throws PaymentProblem refund_changed (409, with the `taka` of now), own_money, second_person_same, asker_may_not, nothing_waits (409),
+     *                        due_in_basket (409): a due of the booking is being paid
      */
-    public function decide(string $bookingId, User $by, bool $agrees): void
+    public function decide(string $bookingId, User $by, bool $agrees, string $rowId): void
     {
-        DB::transaction(function () use ($bookingId, $by, $agrees): void {
+        $changedTo = DB::transaction(function () use ($bookingId, $by, $agrees, $rowId): ?int {
             $debt = $this->bookings->lock($bookingId);
             $asked = $debt === null || $debt->isSettled ? new Collection : $this->asked($debt);
             if ($debt === null || $debt->refundBp === null || $asked->isEmpty()) {
                 throw new PaymentProblem('nothing_waits');
+            }
+            $askedTaka = (int) $asked->sum('amount_taka');
+            if (! $asked->contains('id', $rowId)) {
+                return $askedTaka;
             }
             $money = $this->reader->lock($debt, $asked->modelKeys()) ?? throw new PaymentProblem('due_in_basket');
             foreach ($money->baskets as $basket) {
@@ -108,13 +120,26 @@ final class SettleBookingDebts
             }
             if ($agrees) {
                 $this->people->assertAskerMayStill((string) $debt->decidedBy, ...MoneyRights::OFFICE_CANCEL);
-                $this->refund->forConsult($this->order($debt, $money, $debt->refundBp, $by->id, needsSecond: true), $money, $asked);
+                $order = $this->order($debt, $money, $debt->refundBp, $by->id, needsSecond: true);
+                $leaving = $money->leavingTaka($order->backTaka);
+                if ($leaving > $askedTaka) {
+                    $this->refund->reject($asked);
+                    $this->refund->ask($this->order($debt, $money, $debt->refundBp, needsSecond: true), $money);
+
+                    return $leaving;
+                }
+                $this->refund->forConsult($order, $money, $asked);
             } else {
                 $this->refund->reject($asked);
                 $this->refund->forConsult($this->order($debt, $money, $debt->ruleBp ?? $debt->refundBp), $money);
             }
             $this->bookings->settled($bookingId);
+
+            return null;
         }, 3);
+        if ($changedTo !== null) {
+            throw new PaymentProblem('refund_changed', facts: ['taka' => $changedTo]);
+        }
     }
 
     /** S8: the money came for a booking that was over. It goes back whole; the entry stands since the payment came. */

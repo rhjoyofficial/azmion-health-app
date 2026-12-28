@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\Payments;
 
+use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Settings\Contracts\SecondPerson;
 use App\Modules\Booking\Contracts\OwnMoney;
 use App\Modules\Booking\Contracts\PaymentDoor;
 use App\Modules\Booking\Events\BookingCancelled;
 use App\Modules\Booking\Events\UnpaidBookingEnded;
 use App\Modules\Payments\Contracts\FeeLookup;
+use App\Modules\Payments\DataRights\MoneySection;
 use App\Modules\Payments\Events\CheckoutPaid;
 use App\Modules\Payments\Events\MoneyNeedsYou;
 use App\Modules\Payments\Events\RefundDecided;
@@ -42,6 +44,11 @@ final class PaymentsServiceProvider extends ServiceProvider
         FeeLookup::class => DatabaseFeeLookup::class,
         SecondPerson::class => SettingSecondPerson::class,
     ];
+
+    public function register(): void
+    {
+        $this->app->tag(MoneySection::class, PersonDataRegistry::SECTIONS);
+    }
 
     public function boot(): void
     {

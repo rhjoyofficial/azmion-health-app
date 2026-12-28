@@ -13,10 +13,12 @@ use App\Modules\Payments\Contracts\BookingDebts;
 use App\Modules\Payments\Events\RefundDecided;
 use App\Modules\Payments\Events\RefundDone;
 use App\Modules\Payments\Models\Checkout;
+use App\Modules\Payments\Models\DoctorEarning;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
 use App\Modules\Payments\Support\ConsultMoneyReader;
 use App\Modules\Payments\Support\ConsultRefund;
+use App\Modules\Payments\Support\Postings;
 use App\Modules\Payments\Support\TwoPeople;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -54,7 +56,7 @@ beforeEach(function (): void {
         app()->forgetScopedInstances();
     };
     $this->settle = fn (Booking $booking): bool => app(SettleBookingDebts::class)->handle($booking->id);
-    $this->decide = fn (Booking $booking, bool $agrees, ?User $by = null) => app(SettleBookingDebts::class)->decide($booking->id, $by ?? $this->ben, $agrees);
+    $this->decide = fn (Booking $booking, bool $agrees, ?User $by = null) => app(SettleBookingDebts::class)->decide($booking->id, $by ?? $this->ben, $agrees, Pay::waitingRow($booking->id));
     $this->late = fn () => $this->clock->set('2027-01-16 17:00:00');
 });
 
@@ -212,6 +214,102 @@ describe('a no', function (): void {
         expect(Pay::problem(fn () => ($this->decide)($this->booking, true))->problem)->toBe('asker_may_not');
         ($this->decide)($this->booking, false);
         expect(Pay::refunds())->toBe($this->ruled);
+    });
+});
+
+describe('a yes', function (): void {
+    beforeEach(function (): void {
+        // 2,500 were paid, then the consult went to a dearer doctor and 1,000 are open. The due is closed first, so the yes is asked for 2,500.
+        $this->booking = ($this->paid)(2500, '2027-01-17 09:00')->refresh();
+        $this->due = Pay::pass($this->booking, feeTaka: 3500);
+        ($this->late)();
+        ($this->cancel)($this->booking);
+        expect(($this->settle)($this->booking))->toBeFalse()->and(Pay::refunds())->toBe([['office_cancel', 'requested', 2500, 0, 0]])
+            ->and(Pay::balances())->toBe([1100 => 2500, 1200 => 1000, 2100 => 2800, 4110 => 700]);
+        $this->asked = Refund::query()->sole()->id;
+        /** The open due goes along with another booking of the same patient. */
+        $this->payDue = function (User $payer): void {
+            $other = Pay::booked($this->user, $this->person->id, BookingFixtures::slot($this->doctor, '2027-01-18 09:00'));
+            Pay::paid($payer, $other->id, shown: 1500);
+            expect($this->due->refresh()->status)->toBe('paid')->and(Pay::balances())->toBe([1100 => 4000, 2100 => 3200, 4110 => 800]);
+        };
+        $this->answer = fn (bool $agrees, ?string $row = null) => app(SettleBookingDebts::class)->decide($this->booking->id, $this->ben, $agrees, $row ?? Pay::waitingRow($this->booking->id));
+        $this->yes = fn (?string $row = null) => ($this->answer)(true, $row);
+        /** @return array<string, int> what the doctor of now gave back, and of which base */
+        $this->doctorGave = fn (): array => DoctorEarning::query()->where('booking_id', $this->booking->id)->whereNull('ended_at')->sole()->only(['clawed_back_taka', 'base_taka']);
+        $this->isSettled = fn (): bool => $this->booking->refresh()->refund_settled_at !== null;
+        $this->renewed = [['office_cancel', 'rejected', 2500, 0, 0], ['office_cancel', 'requested', 1000, 0, 0], ['office_cancel', 'requested', 2500, 0, 0]];
+        $this->rows = fn (): array => collect(Pay::refunds())->sort()->values()->all();
+    });
+
+    it('pays what was asked for while nothing has changed', function (): void {
+        ($this->yes)($this->asked);
+
+        expect(Pay::refunds())->toBe([['office_cancel', 'approved', 2500, 0, 2500]])->and($this->due->refresh()->status)->toBe('netted')
+            ->and(Pay::balances())->toBe([1100 => 2500, 2210 => 2500])->and(($this->doctorGave)())->toBe(['clawed_back_taka' => 2800, 'base_taka' => 3500])
+            ->and(($this->isSettled)())->toBeTrue();
+    });
+
+    it('pays what was asked for also when the due was waived meanwhile: we bear it', function (): void {
+        $entry = app(Postings::class)->dueWaived($this->due->id, $this->due->payer_user_id, 1000, $this->ann->id);
+        $this->due->forceFill(['status' => 'waived', 'waived_by' => $this->ann->id, 'waive_reason' => 'Goodwill', 'settled_entry_id' => $entry])->save();
+        ($this->yes)($this->asked);
+
+        expect(Pay::refunds())->toBe([['office_cancel', 'approved', 2500, 0, 2500]])->and(($this->doctorGave)())->toBe(['clawed_back_taka' => 2800, 'base_taka' => 3500])
+            ->and(Pay::balances())->toBe([1100 => 2500, 2210 => 2500, 4110 => 1000, 5120 => 1000])->and(($this->isSettled)())->toBeTrue();
+    });
+
+    it('does not count for more than was asked: the due was paid meanwhile, so it is asked again with the sum of now', function (bool $byAnother): void {
+        ($this->payDue)($byAnother ? BookingFixtures::caregiver($this->person, ['bookings', 'payments']) : $this->user);
+        $books = Pay::balances();
+        $problem = Pay::problem(fn () => ($this->yes)());
+
+        expect([$problem->problem, $problem->status, $problem->facts])->toBe(['refund_changed', 409, ['taka' => 3500]])
+            ->and($problem->words())->toContain('3500')->not->toContain('{')->not->toContain('payment_errors.')
+            ->and(($this->rows)())->toEqualCanonicalizing($this->renewed)->and(Pay::balances())->toBe($books)
+            ->and(($this->doctorGave)())->toBe(['clawed_back_taka' => 0, 'base_taka' => 0])->and(($this->isSettled)())->toBeFalse()
+            ->and(Refund::query()->where('status', 'requested')->get()->map->only(['requested_by', 'approved_by'])->unique()->all())->toBe([['requested_by' => $this->ann->id, 'approved_by' => null]]);
+        // Nobody but the second person moves it on, and the next yes counts.
+        expect(($this->settle)($this->booking))->toBeFalse()->and(($this->rows)())->toEqualCanonicalizing($this->renewed);
+        ($this->yes)();
+
+        expect(($this->rows)())->toEqualCanonicalizing([['office_cancel', 'rejected', 2500, 0, 0], ['office_cancel', 'approved', 1000, 0, 1000], ['office_cancel', 'approved', 2500, 0, 2500]])
+            ->and(Pay::balances())->toBe([1100 => 4000, 2100 => 400, 2210 => 3500, 4110 => 100])->and(($this->doctorGave)())->toBe(['clawed_back_taka' => 2800, 'base_taka' => 3500])
+            ->and(($this->isSettled)())->toBeTrue()->and(Pay::problem(fn () => ($this->yes)())->problem)->toBe('nothing_waits');
+    })->with(['by the same login' => false, 'by another login of the family' => true]);
+
+    it('to a row of before does not count for the new one, nor does a no: a second tap pays nothing and ends nothing', function (bool $agrees): void {
+        ($this->payDue)($this->user);
+        $books = Pay::balances();
+        foreach (['the first tap' => true, 'the second' => $agrees] as $tap => $answer) {
+            $problem = Pay::problem(fn () => ($this->answer)($answer, $this->asked));
+            expect([$problem->problem, $problem->facts])->toBe(['refund_changed', ['taka' => 3500]], $tap);
+        }
+        expect(($this->rows)())->toEqualCanonicalizing($this->renewed)->and(Pay::balances())->toBe($books);
+
+        ($this->yes)();
+        expect(Pay::balances()[2210])->toBe(3500)->and(($this->isSettled)())->toBeTrue();
+    })->with(['a second yes' => true, 'a no after it' => false]);
+
+    it('is not needed for a no: the rule gives half of the new price', function (): void {
+        ($this->payDue)($this->user);
+        ($this->decide)($this->booking, false);
+
+        expect(($this->rows)())->toEqualCanonicalizing([['office_cancel', 'rejected', 2500, 0, 0], ['office_cancel', 'approved', 1750, 0, 1750]])
+            ->and(Pay::balances())->toBe([1100 => 4000, 2100 => 1800, 2210 => 1750, 4110 => 450])->and(($this->doctorGave)())->toBe(['clawed_back_taka' => 1400, 'base_taka' => 1750]);
+    });
+
+    it('cannot be stretched by any caller: more than the rows say is a fault of ours, and nothing is booked', function (): void {
+        ($this->payDue)($this->user);
+        $books = Pay::balances();
+        $asked = Refund::query()->where('status', 'requested')->get();
+        $pays = fn () => DB::transaction(function () use ($asked): void {
+            $money = app(ConsultMoneyReader::class)->lock(app(BookingDebts::class)->lock($this->booking->id), $asked->modelKeys());
+            app(OpenRefund::class)->forConsult(new ConsultRefund($this->booking->id, 'booking', $this->booking->id, 'office_cancel', $this->booking->id, 2501, 2501, 2501,
+                weAlone: false, bp: 10000, toCard: true, requestedBy: $this->ann->id, approvedBy: $this->ben->id, needsSecond: true), $money, $asked);
+        });
+
+        expect($pays)->toThrow(LogicException::class, 'agreed')->and(Pay::refunds())->toBe([['office_cancel', 'requested', 2500, 0, 0]])->and(Pay::balances())->toBe($books);
     });
 });
 
