@@ -7,10 +7,13 @@ use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountPermissions;
+use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Booking\Actions\Booking\CancelBooking;
 use App\Modules\Booking\Jobs\ReleaseUnpaidBookingsJob;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\Booking\Support\BookingPurpose;
 use App\Modules\Booking\Support\CancelBy;
+use App\Modules\Doctors\Support\SlotDesk;
 use App\Modules\Payments\Actions\Checkout\LetGoOfBasket;
 use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
 use App\Modules\Payments\Gateway\PracticeButton;
@@ -18,8 +21,10 @@ use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
 use App\Modules\Payments\Support\MoneyRights;
 use App\Modules\Payments\Support\PaymentProblem;
+use App\Modules\Payments\Support\Postings;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\MyBookingFixtures;
@@ -114,6 +119,18 @@ it('M3: the money comes while the kept time ends: the consult is theirs, and the
         ->and(($this->end)())->toBe([['paid'], 'confirmed', [1000 => 120, 1100 => 380, 2100 => 400, 4110 => 100]]);
 })->with(RacePair::LEVELS)->with(['the money first' => true, 'the end first' => false]);
 
+it('M3, the sweep alone: it holds nothing but the basket, and a basket whose money comes at that moment stays paid', function (string $level): void {
+    $id = ($this->start)($this->booking);
+    ($this->press)($id);
+    $basketId = $this->pair->on(fn (): string => Payment::query()->findOrFail($id)->checkout_id);
+    $this->clock->set($this->booking->pay_by->addSecond());
+
+    $answer = $this->pair->raceThenAgain($level, ($this->settle)($id), fn (): bool => app(LetGoOfBasket::class)->handle($basketId));
+
+    expect($answer)->toBe(['waited' => true, 'value' => false, 'error' => null])
+        ->and($this->pair->on(fn (): string => Pay::basket($basketId)[0]))->toBe('paid')->and(($this->end)()[1])->toBe('confirmed');
+})->with(RacePair::LEVELS);
+
 it('M4: the money comes while the patient lets the time go: a consult, or a debt with the money in the books', function (string $level, bool $moneyFirst): void {
     $id = ($this->start)($this->booking);
     ($this->press)($id);
@@ -150,6 +167,31 @@ it('M6: two baskets want the same 100 taka of one wallet: one has them', functio
 
     expect($answer['waited'])->toBeTrue()->and($answer['error'])->toBe('price_changed')->and(($this->end)()[0])->toBe(['pending'])->and(($this->end)()[2])->toBe([1000 => 100, 2220 => 100]);
 })->with(RacePair::LEVELS);
+
+it('M6, the wallet is emptied by something that does not hold the login: the new sum is shown, not an error', function (string $level): void {
+    $this->pair->committed(fn () => Pay::wallet($this->user->id, 100));
+    $empties = fn (): string => app(Postings::class)->walletHeld((string) Str::uuid7(), $this->user->id, 100);
+
+    $answer = $this->pair->raceThenAgain($level, $empties, fn (): ?string => Pay::start($this->user, $this->booking->id, true, 400)->paymentId);
+
+    expect($answer)->toBe(['waited' => true, 'value' => null, 'error' => 'price_changed'])
+        ->and(($this->end)())->toBe([[], 'pending_payment', [1000 => 100, 2220 => 100]]);
+})->with(RacePair::LEVELS);
+
+it('paying waits for whoever holds the person, the time or the booking: each of the three is taken before the money', function (string $level, string $row): void {
+    $holds = fn (): mixed => match ($row) {
+        'person' => app(PersonGuard::class)->hold($this->personId),
+        'time' => app(SlotDesk::class)->lock($this->slot),
+        'booking' => DB::update('UPDATE bookings SET updated_at = updated_at WHERE id = ?', [$this->booking->id]),
+    };
+    $takes = function (): string {
+        app(BookingPurpose::class)->lock($this->booking->id);
+
+        return 'taken';
+    };
+
+    expect($this->pair->raceThenAgain($level, $holds, $takes))->toBe(['waited' => true, 'value' => 'taken', 'error' => null]);
+})->with(RacePair::LEVELS)->with(['person', 'time', 'booking']);
 
 it('M7: two workers settle one debt: one refund', function (string $level): void {
     $id = ($this->start)($this->booking);
