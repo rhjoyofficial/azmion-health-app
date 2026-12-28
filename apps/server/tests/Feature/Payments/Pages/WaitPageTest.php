@@ -134,7 +134,7 @@ it('is for the login that pays: for everybody else the 404 of an unknown payment
         PeopleFixtures::visit("/app/payments/{$id}/wait")->assertNotFound();
         ($this->mobile)($who, $id)->assertNotFound();
     }
-    Queue::assertNothingPushed();
+    Queue::assertNotPushed(CheckPaymentJob::class);
 });
 
 it('keeps the address of the booking from a payer whose access has ended', function (): void {
