@@ -13,6 +13,7 @@ use App\Modules\Payments\Models\PatientDue;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
 use App\Modules\Payments\Support\Postings;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\AccessFixtures;
 use Tests\Support\BookingFixtures;
@@ -27,6 +28,8 @@ beforeEach(function (): void {
     Pay::books();
     [$this->user, $this->person] = BookingFixtures::signedUp();
     [$this->other, $this->otherPerson] = BookingFixtures::signedUp();
+    /** The booking a due of the factory hangs on is over, so it holds nobody back. */
+    $this->over = fn (): int => DB::table('bookings')->where('status', 'pending_payment')->update(['status' => 'expired', 'pay_by' => null]);
     /** The words for the person themselves, and for somebody else. */
     $this->words = fn (): array => array_map(fn (string $id): array => app(PersonDataRegistry::class)->blockersFor($id), [$this->person->id, $this->otherPerson->id]);
     /** @param 'person'|'payer'|'both' $as the part the person has in this basket; the other part is a stranger's */
@@ -43,6 +46,7 @@ it('stays while money is in the wallet, free or put aside for a payment', functi
 
 it('stays while something is to be paid, for them or by them', function (string $as): void {
     $due = PatientDue::factory()->create([...($as === 'payer' ? [] : ['person_id' => $this->person->id]), 'payer_user_id' => $as === 'person' ? $this->other->id : $this->user->id]);
+    ($this->over)();
     expect(($this->words)())->toBe([['open_due'], $as === 'person' ? ['open_due'] : []]);
 
     $due->update(['status' => 'waived', 'waived_by' => $this->other->id, 'waive_reason' => 'It was our mistake']);
@@ -90,6 +94,7 @@ it('is refused with a sentence that says how to get to zero, and taken at zero',
     DeletionFixtures::everythingIsBuilt();
     $admin = AccessFixtures::staff(['ADM'], 'Admin One');
     $due = PatientDue::factory()->create(['person_id' => $this->person->id, 'payer_user_id' => $this->user->id]);
+    ($this->over)();
     $request = DeletionFixtures::asked($this->person, $this->user);
     $accept = function () use ($admin, $request): DeletionRefused|string {
         app()->forgetScopedInstances();

@@ -132,6 +132,8 @@ describe('at a deletion', function (): void {
             $refund = Refund::factory()->walkedTo('succeeded')->create(['checkout_id' => $payment->checkout_id, 'payment_id' => $payment->id, 'amount_taka' => 200, 'cash_taka' => 200, 'wallet_taka' => 0, 'completed_at' => $this->clock->now(),
                 'rule_snapshot' => ['rule_bp' => 10000, 'note' => MONEY_WORDS, 'sent_at' => '2027-01-15T06:00:00Z']]);
             $due = PatientDue::factory()->create(['person_id' => $for->id, 'payer_user_id' => $payer->id, 'status' => 'waived', 'waived_by' => $this->office->id, 'waive_reason' => MONEY_WORDS]);
+            // The booking of the due is over, so it holds nobody back.
+            DB::table('bookings')->where('status', 'pending_payment')->update(['status' => 'expired', 'pay_by' => null]);
             $approval = MoneyApproval::factory()->create(['beneficiary_user_id' => $payer->id, 'reason' => MONEY_WORDS]);
             $approval->update(['status' => 'refused', 'decided_by' => User::factory()->kind('staff')->create()->id, 'decided_at' => $this->clock->now()]);
             $solved = ['status' => 'solved', 'solved_by' => $this->office->id, 'solved_at' => $this->clock->now(), 'note' => MONEY_WORDS];
@@ -151,7 +153,7 @@ describe('at a deletion', function (): void {
         $others = ($this->words)($this->motherPerson, $this->mother);
         $request = ErasureFixtures::run(ErasureFixtures::due($this->clock, $this->person));
 
-        expect($request->status)->toBe('completed')->and($own())->toEqual($this->empty)->and($others())->toEqual($this->full);
+        expect($request->status)->toBe('done')->and($own())->toEqual($this->empty)->and($others())->toEqual($this->full);
         $outcome = ErasureFixtures::outcome($request);
         foreach (['payments' => 'hold_note', 'refunds' => 'rule_snapshot', 'patient_dues' => 'waive_reason', 'money_approvals' => 'reason'] as $table => $column) {
             expect($outcome[$table])->toBe(["1 anonymised ({$column})", '1 kept (part of the money records, retention.finance.years, plan-WP-13 decision 48)']);
