@@ -176,6 +176,30 @@ it('deletes nothing that leads to a person when nobody says who is held, reports
     Exceptions::assertReportedCount(1);
 });
 
+it('takes what still names an erased login, however young it is, also when nobody says who is held', function (bool $isSomebodyBound): void {
+    $erased = User::factory()->create();
+    DB::statement("UPDATE users SET phone_enc = NULL, phone_hash = NULL, email = NULL, pin_hash = NULL, status = 'erased', erased_at = now() WHERE id = ?", [$erased->id]);
+    $rows = fn (User $user): array => [
+        'message_logs' => oldMessage(0, ['user_id' => $user->id, 'template_key' => 'test.message', 'status' => 'skipped', 'reason' => 'no_number', 'provider' => null, 'to_hash' => null, 'to_masked' => null]),
+        'notifications' => oldNotice(0, ['user_id' => $user->id]),
+        'scheduled_notifications' => ScheduledNotification::factory()->create(['user_id' => $user->id])->id,
+    ];
+    [$late, $theirs] = [$rows($erased), $rows($this->user)];
+    if (! $isSomebodyBound) {
+        app()->offsetUnset(HeldPeople::class);
+        Exceptions::fake();
+    }
+
+    $run = $this->artisan('messages:end-old')->expectsOutputToContain('late message_logs: 1')
+        ->expectsOutputToContain('late notifications: 1')->expectsOutputToContain('late scheduled_notifications: 1');
+    $isSomebodyBound ? $run->assertSuccessful() : $run->assertFailed();
+    $run->run();
+
+    foreach ($late as $table => $id) {
+        expect(stillThere($table, [$id, $theirs[$table]]))->toBe([$theirs[$table]], $table);
+    }
+})->with(['somebody answers for the holds' => true, 'nobody does' => false]);
+
 it('ends the keys whose days are over and the counts of the SMS after 400 days', function (): void {
     foreach (['b' => now()->subSecond(), 'c' => now()->addSecond()] as $letter => $until) {
         DB::table('notice_keys')->insert(['key' => 'test.key:'.str_repeat($letter, 64), 'created_at' => now()->subDays(40), 'keep_until' => $until->format('Y-m-d H:i:s.uP')]);
