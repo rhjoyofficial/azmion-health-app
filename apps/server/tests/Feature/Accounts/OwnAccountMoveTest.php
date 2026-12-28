@@ -23,6 +23,8 @@ use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\Scope;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Payments\Models\Checkout;
+use App\Modules\Payments\Models\MoneyApproval;
+use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\RefundRequest;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
@@ -290,6 +292,8 @@ function oamObstacle(string $what, User $holder, Person $child, User $young, Per
         'cancelled a booking' => Booking::factory()->create(['person_id' => $stranger()[1]->id, 'status' => 'cancelled', 'cancelled_by' => $young->id]),
         // On the basket of somebody else: only the request names them.
         'asked for money back' => RefundRequest::factory()->create(['checkout_id' => Checkout::factory(), 'asked_by' => $young->id, 'for_user_id' => $stranger()[0]->id]),
+        'paid for somebody, with a note of the office' => Payment::factory()->create(['checkout_id' => Checkout::factory()->create(['person_id' => $stranger()[1]->id, 'payer_user_id' => $young->id])->id, 'hold_note' => 'They rang us']),
+        'a decision about their money' => MoneyApproval::factory()->create(['beneficiary_user_id' => $young->id]),
         'another birth date' => DB::table('persons')->where('id', $signUp->id)->update(['birth_date' => '2010-05-02']),
         'a hold on the child' => LegalHold::factory()->create(['person_id' => $child->id]),
         'a hold on the login' => LegalHold::factory()->create(['person_id' => $signUp->id]),
@@ -324,6 +328,7 @@ describe('the accept is refused, and changes nothing', function (): void {
         ['an old request', 'login_not_empty'], ['an export', 'login_not_empty'], ['invited a caregiver', 'login_not_empty'], ['login asked', 'login_not_empty'],
         ['a file', 'login_used_elsewhere'], ['a perk', 'login_used_elsewhere'],
         ['a booking', 'login_used_elsewhere'], ['a booking with words', 'login_used_elsewhere'], ['cancelled a booking', 'login_used_elsewhere'], ['asked for money back', 'login_used_elsewhere'],
+        ['paid for somebody, with a note of the office', 'login_used_elsewhere'], ['a decision about their money', 'login_used_elsewhere'],
         ['a hold on the child', 'legal_hold'], ['a hold on the login', 'legal_hold'],
         ['child asked', 'deletion_open'], ['starter asked', 'deletion_open'],
         ['both too young', 'not_at_the_age'],
@@ -387,6 +392,31 @@ describe('the accept is refused, and changes nothing', function (): void {
         expect(OwnMoveFixtures::refusedFor())->toBeNull()
             ->and(app(PersonDataMap::class)->unmappedForeignKeys())->toContain('oam_planted.second_id')->not->toContain('oam_planted.login_id');
     });
+
+    it('passes over the words of the office about a payer only when the column that finds the payer is asked', function (array $columns, ?string $reason): void {
+        [$holder, , , $child] = OwnMoveFixtures::family();
+        [$young] = OwnMoveFixtures::young();
+        $move = OwnMoveFixtures::started($holder, $child, $young);
+        $real = (new PersonDataMap)->rows();
+        $rows = [];
+        foreach ($columns as $column => $row) {
+            $rows[$column] = [...$real[$column], ...$row];
+        }
+        oamMap($rows);
+
+        OwnMoveFixtures::accept($young, $move);
+
+        expect(OwnMoveFixtures::refusedFor())->toBe($reason);
+    })->with([
+        'a payment beside its basket' => [['payments.hold_note' => [], 'checkouts.payer_user_id' => []], null],
+        'a payment alone' => [['payments.hold_note' => []], 'login_used_elsewhere'],
+        'a payment beside its basket, which is not asked' => [['payments.hold_note' => [], 'checkouts.payer_user_id' => ['owner_wp' => 'WP-08']], 'login_used_elsewhere'],
+        'a refund beside the one it was for only' => [['refunds.rule_snapshot' => [], 'checkouts.person_id' => []], 'login_used_elsewhere'],
+        'a decision beside whom it is about' => [['money_approvals.reason' => [], 'money_approvals.beneficiary_user_id' => []], null],
+        'a decision alone' => [['money_approvals.reason' => []], 'login_used_elsewhere'],
+        'a difference beside the basket' => [['money_differences.note' => [], 'checkouts.payer_user_id' => []], null],
+        'a difference with another rule' => [['money_differences.note' => ['erase' => 'delete'], 'checkouts.payer_user_id' => []], 'login_used_elsewhere'],
+    ]);
 
     it('asks the database about all tables at once, however many of them hold words', function (): void {
         [$holder, , , $child] = OwnMoveFixtures::family();

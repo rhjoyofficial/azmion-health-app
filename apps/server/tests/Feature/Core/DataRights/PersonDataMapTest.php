@@ -108,6 +108,29 @@ it('gives every row exactly the five fields, each in its shape', function (): vo
     expect($problems)->toBe([]);
 });
 
+it('knows for words without a person beside them which column finds the person, and the keys of the database lead there', function (): void {
+    $map = app(PersonDataMap::class);
+    $led = array_filter(array_map(fn (string $column): ?string => $map->foundThrough($column), array_combine(array_keys($map->rows()), array_keys($map->rows()))));
+    $keys = [];
+    foreach (DB::select("SELECT k.conrelid::regclass::text AS of, k.confrelid::regclass::text AS to FROM pg_constraint k WHERE k.contype = 'f' AND k.connamespace = current_schema()::regnamespace") as $key) {
+        $keys[(string) data_get($key, 'of')][] = (string) data_get($key, 'to');
+    }
+    $problems = [];
+    foreach ($led as $words => $person) {
+        [$from, $name] = explode('.', $words, 2);
+        $goal = explode('.', $person, 2)[0];
+        // One key or two: a difference hangs on its payment, the payment on its basket.
+        $near = [$from, ...($keys[$from] ?? [])];
+        $far = array_merge($near, ...array_map(fn (string $table): array => $keys[$table] ?? [], $near));
+        if ($map->row($words)['erase'] !== "anonymise:{$name}" || ($map->row($person)['subject'] ?? null) !== 'person' || ! in_array($person, $map->foreignKeys(), true) || ! in_array($goal, $far, true)) {
+            $problems[] = $words;
+        }
+    }
+
+    expect($problems)->toBe([])->and(array_keys($led))->toEqualCanonicalizing(['payments.hold_note', 'refunds.rule_snapshot', 'money_approvals.reason', 'money_differences.note'])
+        ->and($map->foundThrough('bookings.cancel_reason'))->toBeNull();
+});
+
 it('hands every M01 and M02 row and the Core logs to WP-08, and writes every WP-08 row as subject person', function (): void {
     $wrong = [];
     foreach (app(PersonDataMap::class)->rows() as $column => $row) {
