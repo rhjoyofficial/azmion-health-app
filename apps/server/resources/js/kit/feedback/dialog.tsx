@@ -50,10 +50,7 @@ export function Dialog({
     return (
         <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
             <DialogPrimitive.Portal>
-                <DialogPrimitive.Overlay
-                    data-fades=""
-                    className={scrimClass}
-                />
+                <DialogPrimitive.Overlay data-fades="" className={scrimClass} />
                 <DialogPrimitive.Content
                     data-fades=""
                     className={cn(modalCardClass, className)}
