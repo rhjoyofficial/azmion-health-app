@@ -11,6 +11,8 @@ export type PlayedAnswer = {
     type?: string;
     /** A stale save (App\Core\Http\StaleWrite): 409, and the client opens this page anew with the options of the write. */
     staleOn?: string;
+    /** `Inertia::location()`: 409, and the client gives the browser this address, outside of our pages. */
+    sentTo?: string;
     /** The write itself went through or was refused, and the page the browser was sent on to failed: the answer is about that GET. */
     isAfterRedirect?: boolean;
     /** A slow line: the answer comes when this is done. "dies" = then the line is dead. */
@@ -63,7 +65,10 @@ export function playServer(
             all.push(this.asked);
             const {
                 staleOn,
-                status = staleOn === undefined ? 200 : 409,
+                sentTo,
+                status = staleOn === undefined && sentTo === undefined
+                    ? 200
+                    : 409,
                 page,
                 body = '',
                 type = 'text/html',
@@ -88,7 +93,9 @@ export function playServer(
                     ? 'x-inertia: true'
                     : staleOn !== undefined
                       ? `x-inertia-redirect: ${staleOn}`
-                      : `content-type: ${type}`,
+                      : sentTo !== undefined
+                        ? `x-inertia-location: ${sentTo}`
+                        : `content-type: ${type}`,
                 // App\Http\Middleware\SayWhatFailed. The web server in front does not say it.
                 ...(status >= 400 && ![502, 504].includes(status)
                     ? [

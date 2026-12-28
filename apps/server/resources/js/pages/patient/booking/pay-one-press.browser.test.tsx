@@ -97,7 +97,7 @@ it('never answers a question with the press that opened it, and pays nothing whe
     let letGo = () => {};
     let gate: Promise<void> | undefined;
     const asked = playServer(({ method, path }) => ({
-        after: method === 'GET' ? undefined : gate,
+        after: method === 'GET' && !path.endsWith('/pay') ? undefined : gate,
         page: path.endsWith('/pay')
             ? serverPage('patient/booking/show', STEPS, show)
             : path === HOME
@@ -135,7 +135,7 @@ it('never answers a question with the press that opened it, and pays nothing whe
         await userEvent.click(button('voice.stop'));
         // The next press is no second half of these.
         await wait(550);
-        focusOn('pay.practice_paid');
+        focusOn('pay.go');
         asked.length = 0;
         gate = new Promise((done) => {
             letGo = done;
@@ -205,7 +205,7 @@ it('never answers a question with the press that opened it, and pays nothing whe
             await wait(550);
             await userEvent.click(button('pay.unsent_back'));
             await wait(550);
-            focusOn('pay.practice_paid');
+            focusOn('pay.go');
             await press(key);
             await wait(100);
             await hold(key);
@@ -243,16 +243,14 @@ it('never answers a question with the press that opened it, and pays nothing whe
             await press(key);
             await act(() => userEvent.keyboard('{Escape}'));
             await expect.poll(question).toBeNull();
-            focusOn('pay.practice_paid');
+            focusOn('pay.go');
             await press(key);
             await stillAsks(`${width} px, Escape and ${key}`);
             await leave();
 
             // A press of the mouse opened it.
             await opened();
-            const box = button('pay.practice_paid')
-                .element()
-                .getBoundingClientRect();
+            const box = button('pay.go').element().getBoundingClientRect();
             act(() =>
                 clickAt([box.left + box.width / 2, box.top + box.height / 2]),
             );
@@ -328,10 +326,10 @@ it('never answers a question with the press that opened it, and pays nothing whe
         await askedFor(true);
         await pressEdges('pay.unsent_without', 'pay.unsent_back', 40);
         expect(paid(), `${width} px, out already`).toBe(1);
-        expect(text()).toContain(word('pay.paying'));
+        expect(text()).toContain(word('pay.opening'));
         expect(text()).not.toContain(word('pay.stopped'));
         await answers();
-        await expect.poll(text).not.toContain(word('pay.paying'));
+        await expect.poll(text).not.toContain(word('pay.opening'));
         expect(paid()).toBe(1);
     }
 }, 280_000);

@@ -219,16 +219,14 @@ it('stands on the refusal, on the next button of the recorder, and the safe answ
     await openPage(STEPS);
 
     isBroken = true;
-    await press(word('pay.practice_paid'));
-    await expect.poll(focused).toContain(word('failed.payment'));
+    await press(word('pay.go'));
+    await expect.poll(focused).toContain(word('failed.try_again'));
     isBroken = false;
-    await press(word('failed.look'));
-    await expect.poll(focused).toContain(word('failed.not_paid'));
 
     // "Pay" was turned away at the door: the line at the button has the focus, also the second time. The toast goes away by itself.
     isLimited = true;
     for (let time = 0; time < 2; time++) {
-        await press(word('pay.practice_paid'));
+        await press(word('pay.go'));
         await expect.poll(focused).toContain(LIMIT);
         await drawn();
         const box = document.activeElement!.getBoundingClientRect();
@@ -260,7 +258,7 @@ it('stands on the refusal, on the next button of the recorder, and the safe answ
             document.querySelector('textarea')!,
             `Fever ${width} ${height}`,
         );
-        await press(word('pay.practice_paid'));
+        await press(word('pay.go'));
         await expect.poll(focused).toContain(word('pay.form_not_saved'));
         await drawn();
         expect(inView(), `words, ${width} x ${height}`).toBe(true);
@@ -274,7 +272,7 @@ it('stands on the refusal, on the next button of the recorder, and the safe answ
         [1280, 600],
     ]) {
         await browser.viewport(width, height);
-        await press(word('pay.practice_paid'));
+        await press(word('pay.go'));
         await press(word('pay.unsent_send'));
         await expect.poll(focused).toContain(word('pay.unsent_failed'));
         await drawn();

@@ -144,7 +144,7 @@ it('keeps the typed words and shows nothing of the patient on a step back after 
 
     ended = true;
     await userEvent.click(
-        screen.getByRole('button', { name: 'Practice: the payment worked' }),
+        screen.getByRole('button', { name: 'Go to payment' }),
     );
     await expect.poll(() => asked.length).toBe(before + 1);
     // The words go to the server before the payment, and it is the save that meets the end of the session.

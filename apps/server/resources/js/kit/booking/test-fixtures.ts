@@ -95,7 +95,7 @@ export const stepsPage: BookingStepsPage = {
         maxMoves: 2,
     },
     consent: consentStep,
-    pay: { kind: 'practice', url: `${PAGE}/pay` },
+    pay: { kind: 'redirect', url: `${PAGE}/pay` },
     cancel: {
         url: `${PAGE}/cancel`,
         shareBp: null,

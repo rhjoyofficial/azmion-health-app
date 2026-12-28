@@ -159,62 +159,32 @@ it('keeps the page, the words and the recording, whatever was sent', async () =>
     // "Send it, then pay": the sentence of the walk that nobody ever saw.
     steps = given;
     await reloaded();
-    await press(word('pay.practice_paid'));
+    await press(word('pay.go'));
     await press(word('pay.unsent_send'));
     await expect.poll(text).toContain(word('pay.unsent_failed'));
     keptAll();
     expect(asked.map(({ path }) => path)).not.toContain(`${STEPS}/pay`);
 
-    // "Pay" itself: nobody knows, and the page of the booking tells it.
-    await press(word('pay.practice_paid'));
+    // "Pay" opens the page with the sum. It fails, nothing was sent, and nothing here is lost.
+    await press(word('pay.go'));
     await press(word('pay.unsent_without'));
     await expect.poll(text).toContain(word('pay.form_not_saved'));
-    await press(word('pay.practice_paid'));
-    await press(word('pay.unsent_without'));
-    await expect.poll(text).toContain(word('failed.payment'));
-    expect(text()).not.toContain(word('pay.unsent_failed'));
-    keptAll();
-    isSaidOnce();
-    // The payment went through, and the page behind it failed or was refused: over a limit, gone, not allowed.
-    for (const behind of [500, 429, 404, 403]) {
-        await press(word('failed.look'));
-        await expect.poll(text).toContain(word('failed.not_paid'));
-        isAfterRedirect = true;
+    for (const behind of [500, 503, 502, 504]) {
         status = behind;
-        await press(word('pay.practice_paid'));
+        isReadable = false;
+        await press(word('pay.go'));
         await press(word('pay.unsent_without'));
-        await expect.poll(text).toContain(word('failed.payment'));
-        expect(text()).not.toContain(LIMIT);
+        await expect.poll(text).toContain(word('failed.try_again'));
+        expect(text()).not.toContain(word('failed.payment'));
         keptAll();
         isSaidOnce();
-        isAfterRedirect = false;
-        status = 500;
     }
-    // It still fails when the person looks: nothing is lost by looking.
-    isReadable = false;
-    const before = asked.length;
-    await press(word('failed.look'));
-    await expect.poll(() => asked.length).toBe(before + 1);
-    await expect.poll(text).toContain(word('failed.payment'));
-    keptAll();
+    status = 500;
     isReadable = true;
-    await press(word('failed.look'));
-    await expect.poll(text).toContain(word('failed.not_paid'));
-    keptAll();
-    await press(word('pay.practice_paid'));
-    await press(word('pay.unsent_without'));
-    await expect.poll(text).toContain(word('failed.payment'));
     paid = true;
-    // It is paid now, and the words and the recording are still nowhere else: the page asks before it goes (WALK-W12A-3, 5).
-    await press(word('failed.look'));
-    await expect.poll(question).not.toBeNull();
-    expect(question()).toHaveTextContent(word('leave.both'));
-    await press(word('leave.stay'));
-    await expect.poll(question).toBeNull();
-    keptAll();
-    await press(word('failed.look'));
-    await expect.poll(question).not.toBeNull();
-    await press(word('leave.go'));
+    // Somebody of the family has paid meanwhile. The person has said "without it", so the page of the booking comes at once.
+    await press(word('pay.go'));
+    await press(word('pay.unsent_without'));
     await expect.poll(heading).toBe(w('en', 'booking_mine.show.title'));
 
     // A cancel of a paid consult, with words that are not saved.
