@@ -5,8 +5,10 @@ declare(strict_types=1);
 use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\Payments\Jobs\SettleBookingDebtsJob;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\Support\BookingFixtures;
 use Tests\Support\BookingPagesContract;
@@ -293,6 +295,8 @@ describe('the page of a booking', function (): void {
     it('shows a cancelled booking with what comes back, who did it and the way to book again', function (): void {
         $booking = wp12a_b_paid('2027-01-17 09:00');
         $caregiver = BookingFixtures::caregiver($this->person, ['bookings']);
+        // The moment after the press: the job has not settled it yet.
+        Queue::fake([SettleBookingDebtsJob::class]);
         MyBookingFixtures::cancel($caregiver, $booking->id, 10_000, 'wallet');
         $props = wp12a_b_page($this->user, $booking);
 
