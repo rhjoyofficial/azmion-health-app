@@ -10,16 +10,21 @@ use App\Core\Files\Encryption;
 use App\Core\Files\FileStore;
 use App\Core\Files\Models\StoredFile;
 use App\Core\Notify\Models\Notification;
+use App\Core\Time\TestClock;
 use App\Modules\Payments\Actions\Papers\IssuePaper;
 use App\Modules\Payments\Actions\Papers\MissingPapers;
 use App\Modules\Payments\Actions\Papers\RenderPaper;
+use App\Modules\Payments\Jobs\CountLatePapersJob;
 use App\Modules\Payments\Jobs\RenderPaperJob;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\Invoice;
 use App\Modules\Payments\Support\MoneyNotices;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Tests\Support\IndexPlan;
 use Tests\Support\PaperFixtures as Papers;
 use Tests\Support\PayFixtures as Pay;
@@ -157,6 +162,83 @@ it('goes on behind a paper that can not be made', function (): void {
 
     expect($wrong->refresh()->pdf_file_id)->toBeNull()->and($right->refresh()->pdf_file_id)->not->toBeNull();
     Exceptions::assertReported(PdfNotMade::class);
+});
+
+it('reaches a good paper behind forty broken ones within two rounds', function (): void {
+    Exceptions::fake();
+    $broken = array_map(fn (): string => ($this->paper)()->number, range(1, 40));
+    $good = ($this->paper)();
+    // A page takes a second, and forty do not fit into one round.
+    app()->instance(PdfMaker::class, $maker = new class($broken, $this->clock) implements PdfMaker
+    {
+        public int $asked = 0;
+
+        /** @param  list<string>  $broken */
+        public function __construct(private readonly array $broken, private readonly TestClock $clock) {}
+
+        public function make(PrintPage $page): string
+        {
+            $this->asked++;
+            $this->clock->advance('1 second');
+
+            return Str::contains($page->html, $this->broken) ? throw PdfNotMade::wrong('2 pages instead of 1') : Papers::pdf('right');
+        }
+    });
+
+    ($this->sweep)();
+    expect($maker->asked)->toBeLessThan(40)->and($good->refresh()->pdf_file_id)->toBeNull();
+    $this->clock->advance('5 minutes');
+    ($this->sweep)();
+    expect($good->refresh()->pdf_file_id)->not->toBeNull();
+});
+
+it('asks for a paper that nobody has tried before one that failed', function (): void {
+    Exceptions::fake();
+    $failed = ($this->paper)();
+    $this->maker->refusal = PdfNotMade::wrong('2 pages instead of 1');
+    $this->clock->advance('1 minute');
+    ($this->sweep)();
+    $this->clock->advance('1 minute');
+    $new = ($this->paper)();
+
+    expect(app(MissingPapers::class)->files())->toBe([$new->id, $failed->id]);
+});
+
+it('writes the failure of a paper down once, not every five minutes', function (): void {
+    Exceptions::fake();
+    ($this->paper)();
+    $this->maker->refusal = PdfNotMade::wrong('2 pages instead of 1');
+
+    foreach (range(1, 3) as $ignored) {
+        $this->clock->advance('5 minutes');
+        ($this->sweep)();
+    }
+
+    expect($this->maker->pages)->toHaveCount(3);
+    Exceptions::assertReportedCount(1);
+});
+
+it('says once a day, in one line, how many papers have waited for more than a day', function (): void {
+    Exceptions::fake();
+    $lines = [];
+    Event::listen(MessageLogged::class, static function (MessageLogged $line) use (&$lines): void {
+        $lines[] = [$line->level, $line->message, $line->context];
+    });
+    $papers = [($this->paper)(), ($this->paper)(), ($this->paper)()];
+    ($this->render)($papers[0]->id);
+    app()->call([new CountLatePapersJob, 'handle']);
+    expect($lines)->toBe([]);
+
+    $this->clock->advance('25 hours');
+    ($this->paper)();
+    app()->call([new CountLatePapersJob, 'handle']);
+    expect($lines)->toBe([['error', 'payments: papers have waited for their file for more than a day', ['count' => 2]]]);
+
+    // The count speaks for them: the round of every five minutes tries them and says nothing more.
+    $this->maker->refusal = PdfNotMade::wrong('2 pages instead of 1');
+    ($this->sweep)();
+    expect($this->maker->pages)->toHaveCount(4);
+    Exceptions::assertReportedCount(1);
 });
 
 it('a failed job of one paper is written down and does not end the worker', function (): void {

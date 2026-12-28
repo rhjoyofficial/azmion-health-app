@@ -16,6 +16,7 @@ use App\Modules\Payments\Support\TranId;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\IndexPlan;
@@ -104,6 +105,17 @@ it('goes on behind a basket that no paper can be made of', function (): void {
     Exceptions::assertReported(LogicException::class);
 });
 
+it('writes a basket that no paper can be made of down once, not every five minutes', function (): void {
+    Exceptions::fake();
+    Papers::bought(500, 0, [['doctor_service', 499, 'exempt']]);
+
+    foreach (range(1, 3) as $ignored) {
+        ($this->sweep)();
+    }
+
+    Exceptions::assertReportedCount(1);
+});
+
 it('takes the next ones behind the last, so the front never holds back the rest', function (): void {
     $ids = [Papers::bought()->id, Papers::bought()->id, Papers::bought()->id];
     sort($ids);
@@ -112,7 +124,28 @@ it('takes the next ones behind the last, so the front never holds back the rest'
     expect($missing->baskets(2))->toBe([$ids[0], $ids[1]])->and($missing->baskets(2, $ids[1]))->toBe([$ids[2]]);
 });
 
-it('looks at the baskets and refunds of the last weeks by their key, and reads no table whole', function (): void {
+it('finds a refund by the day it was decided, however long ago it was asked for', function (): void {
+    $basket = Papers::bought();
+    $refund = Papers::back($basket->id, 500, ['id' => (string) Str::uuid7(now()->subDays(300))]);
+
+    expect(app(MissingPapers::class)->refunds())->toBe([$refund->id]);
+    ($this->sweep)();
+
+    expect(array_column(Papers::papers(), 1))->toBe(['receipt', 'credit_note'])->and(app(MissingPapers::class)->refunds())->toBe([]);
+});
+
+it('loses no refund at the edge of a page, also when one decision stands behind several', function (): void {
+    $first = Papers::back(Papers::bought()->id);
+    $ofOneDecision = [Papers::back(Papers::bought()->id, 500, ['debt_entry_id' => $first->debt_entry_id])->id, $first->id];
+    sort($ofOneDecision);
+    $later = Papers::back(Papers::bought()->id, 500, ['id' => (string) Str::uuid7(now()->subDays(300))]);
+    $missing = app(MissingPapers::class);
+
+    expect($missing->refunds(1))->toBe([$ofOneDecision[0]])->and($missing->refunds(1, $ofOneDecision[0]))->toBe([$ofOneDecision[1]])
+        ->and($missing->refunds(1, $ofOneDecision[1]))->toBe([$later->id])->and($missing->refunds(1, $later->id))->toBe([]);
+});
+
+it('looks at the baskets by their key and at the refunds by their decision, and reads no table whole', function (): void {
     $plans = [];
     DB::listen(function ($query) use (&$plans): void {
         $plans[] = [$query->sql, $query->bindings];
@@ -121,6 +154,7 @@ it('looks at the baskets and refunds of the last weeks by their key, and reads n
     app(MissingPapers::class)->refunds();
     [$baskets, $refunds] = array_map(static fn (array $one): string => IndexPlan::of(...$one), array_slice($plans, 0, 2));
 
-    // The key stands in two indexes of each table; what counts is that the id is the range.
-    expect($baskets)->toContain('Index Cond: (id > ')->not->toContain('Seq Scan')->and($refunds)->toContain('Index Cond: (id > ')->not->toContain('Seq Scan');
+    // The key stands in two indexes of baskets; what counts is that the id is the range.
+    expect($baskets)->toContain('Index Cond: (id > ')->not->toContain('Seq Scan')
+        ->and($refunds)->toContain('refunds_debt_entry_id_index')->toContain('Index Cond: (debt_entry_id >')->not->toContain('Seq Scan');
 });

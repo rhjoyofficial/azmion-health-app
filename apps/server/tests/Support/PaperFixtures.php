@@ -46,11 +46,15 @@ final class PaperFixtures
         return $paid->refresh();
     }
 
-    /** Money of this basket goes back, decided and booked. */
-    public static function back(string $basketId, int $taka = 500): Refund
+    /**
+     * Money of this basket goes back, decided and booked.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    public static function back(string $basketId, int $taka = 500, array $values = []): Refund
     {
         $refund = Refund::factory()->create(['checkout_id' => $basketId, 'payment_id' => Payment::query()->where('checkout_id', $basketId)->sole()->id,
-            'amount_taka' => $taka, 'cash_taka' => $taka, 'debt_entry_id' => PatientDueFactory::sampleEntryId(EntryKind::Refund)]);
+            'amount_taka' => $taka, 'cash_taka' => $taka, 'debt_entry_id' => $values['debt_entry_id'] ?? PatientDueFactory::sampleEntryId(EntryKind::Refund), ...$values]);
         $refund->forceFill(['status' => 'approved'])->save();
 
         return $refund->refresh();
