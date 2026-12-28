@@ -10,9 +10,11 @@ use App\Modules\Payments\Jobs\AskOpenPaymentsJob;
 use App\Modules\Payments\Jobs\CheckPaymentJob;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\PaymentEvent;
+use App\Modules\Payments\Support\CheckPlan;
 use App\Modules\Payments\Support\MoneyNotices;
 use Illuminate\Bus\UniqueLock;
 use Illuminate\Contracts\Cache\Repository;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -106,7 +108,7 @@ it('counts from the start of the payment, so a question from a notice or a page 
 });
 
 it('asks on about a payment that failed, was cancelled or ran out here', function (string $status): void {
-    $this->payment->forceFill(['status' => $status])->save();
+    $this->payment->forceFill(['status' => $status, 'page_address_enc' => null])->save();
     $this->clock->advance('2 minutes');
     expect(($this->ask)())->toBe([$this->payment->id])->and(($this->check)()->next_check_at->equalTo($this->begin->addMinutes(5)))->toBeTrue();
 })->with(['initiated', 'pending', 'failed', 'cancelled', 'expired']);
@@ -157,24 +159,35 @@ it('asks again soon when a job was lost or a worker died: before the question, o
     $this->clock->set($last);
     expect(($this->ask)())->toContain($this->payment->id);
     if ($where !== 'the job was lost') {
-        $this->bank->meanwhile = $where === 'before the question' ? static fn () => throw new Error('killed') : null;
+        // What a worker leaves that dies while the bank is asked; the test below shows that this stands before the question.
+        if ($where === 'before the question') {
+            app(CheckPlan::class)->begin($this->payment->id);
+        }
         if ($where === 'before the write') {
             DB::statement("CREATE FUNCTION pg_temp.killed() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''killed''; END'");
             DB::statement("CREATE TRIGGER killed BEFORE UPDATE OF status ON payments FOR EACH ROW WHEN (NEW.status = 'paid') EXECUTE FUNCTION pg_temp.killed()");
         }
-        try {
-            ($this->check)();
-        } catch (Throwable) {
+        if ($where === 'before the write') {
+            expect(fn () => ($this->check)())->toThrow(QueryException::class);
         }
         expect($this->payment->refresh()->status)->toBe('pending');
     }
     if ($where === 'before the write') {
         DB::statement('DROP TRIGGER killed ON payments');
     }
-    $this->bank->meanwhile = null;
     $this->clock->advance('15 minutes');
     expect(($this->ask)())->toContain($this->payment->id)->and(($this->check)()->status)->toBe('paid');
 })->with(['the job was lost', 'before the question', 'before the write']);
+
+it('has set the time of the next question before it asks, and holds nothing else', function (): void {
+    $seen = null;
+    $this->bank->meanwhile = function () use (&$seen): void {
+        $seen = [$this->payment->refresh()->next_check_at->equalTo($this->clock->now()->addMinutes(5)), $this->payment->checks];
+    };
+    $this->clock->advance('2 minutes');
+    ($this->check)();
+    expect($seen)->toBe([true, 1])->and($this->payment->refresh()->next_check_at->equalTo($this->begin->addMinutes(5)))->toBeTrue();
+});
 
 it('takes the first of three questions of a page at once and the last one ten seconds later, never more', function (): void {
     CheckPaymentJob::soon($this->payment->id);

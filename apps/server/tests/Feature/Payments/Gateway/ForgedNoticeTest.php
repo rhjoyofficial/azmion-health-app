@@ -127,8 +127,7 @@ it('says 200 to a number that is not ours, and writes no row', function (mixed $
 })->with(['PSOMEBODYELSE', '', [['a' => 'b']], str_repeat('x', 5000), "P' OR 1=1 --", "\0", '0194b3a0-0000-7000-8000-0000000000aa']);
 
 it('does not mix up the companies: a number of the practice bank is not known here', function (): void {
-    DB::table('payments')->where('id', $this->payment->id)->update(['gateway' => 'practice']);
-    ($this->tell)(Bank::notice($this->payment->tran_id))->assertOk();
+    ($this->tell)(Bank::notice(Bank::payment(['gateway' => 'practice'])->tran_id))->assertOk();
     expect(PaymentEvent::query()->count())->toBe(0);
     Queue::assertNothingPushed();
 });
@@ -139,18 +138,14 @@ it('takes no more than 16 KB and no thousand fields', function (): void {
     expect(PaymentEvent::query()->count())->toBe(0);
 });
 
-it('listens only to the senders on the list, if there is one', function (): void {
-    Pay::set('payments.sslcommerz_ipn_ips', ['103.26.139.0/24']);
+it('listens only to the senders on the list, if there is one', function (array $senders, int $status, int $rows): void {
+    Pay::set('payments.sslcommerz_ipn_ips', $senders);
     app()->forgetScopedInstances();
-    ($this->tell)(Bank::notice($this->payment->tran_id))->assertForbidden();
-    expect(PaymentEvent::query()->count())->toBe(0);
-    Queue::assertNothingPushed();
-
-    Pay::set('payments.sslcommerz_ipn_ips', ['103.26.139.0/24', '127.0.0.1']);
-    app()->forgetScopedInstances();
-    ($this->tell)(Bank::notice($this->payment->tran_id))->assertOk();
-    expect(PaymentEvent::query()->count())->toBe(1);
-});
+    ($this->tell)(Bank::notice($this->payment->tran_id))->assertStatus($status);
+    expect(PaymentEvent::query()->count())->toBe($rows)->and(Queue::pushed(CheckPaymentJob::class))->toHaveCount($rows);
+})->with([
+    'no list' => [[], 200, 1], 'somebody else' => [['103.26.139.0/24'], 403, 0], 'the sender' => [['103.26.139.0/24', '127.0.0.1'], 200, 1], 'the network of the sender' => [['127.0.0.0/8'], 200, 1],
+]);
 
 it('is heard while no new payment may start: nobody loses money because we closed the door', function (): void {
     Pay::set('payments.enabled', false);

@@ -19,15 +19,15 @@ it('takes what the bank signed, whatever signs stand in a value', function (arra
 it('takes nothing else', function (Closure $spoil): void {
     expect(SslCommerzSign::isRight($spoil(Bank::notice(SSLC_SIGNED)), Bank::PASSWORD))->toBeFalse();
 })->with([
-    'another password' => [fn () => fn (): array => Bank::notice(SSLC_SIGNED, [], 'another')],
-    'another state' => [fn () => fn (array $body): array => [...$body, 'status' => 'FAILED']],
-    'another number' => [fn () => fn (array $body): array => [...$body, 'tran_id' => 'PANOTHER']],
-    'no signature' => [fn () => fn (array $body): array => array_diff_key($body, ['verify_sign' => 1])],
-    'no list of fields' => [fn () => fn (array $body): array => array_diff_key($body, ['verify_key' => 1])],
-    'an empty signature' => [fn () => fn (array $body): array => [...$body, 'verify_sign' => '']],
-    'a signature that PHP takes for a number' => [fn () => fn (array $body): array => [...$body, 'verify_sign' => '0']],
-    'a field is missing' => [fn () => fn (array $body): array => array_diff_key($body, ['amount' => 1])],
-    'nothing at all' => [fn () => fn (): array => []],
+    'another password' => [fn (): array => Bank::notice(SSLC_SIGNED, [], 'another')],
+    'another state' => [fn (array $body): array => [...$body, 'status' => 'FAILED']],
+    'another number' => [fn (array $body): array => [...$body, 'tran_id' => 'PANOTHER']],
+    'no signature' => [fn (array $body): array => array_diff_key($body, ['verify_sign' => 1])],
+    'no list of fields' => [fn (array $body): array => array_diff_key($body, ['verify_key' => 1])],
+    'an empty signature' => [fn (array $body): array => [...$body, 'verify_sign' => '']],
+    'a signature that PHP takes for a number' => [fn (array $body): array => [...$body, 'verify_sign' => '0']],
+    'a field is missing' => [fn (array $body): array => array_diff_key($body, ['amount' => 1])],
+    'nothing at all' => [fn (): array => []],
 ]);
 
 it('takes no signature that leaves out what we read: our number, the state, the id of the validation', function (string $field): void {
