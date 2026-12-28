@@ -23,9 +23,9 @@ final class OwnerBalances
             ->value('ledger_balances.balance');
     }
 
-    /** How many accounts this owner has, in every book. */
-    public function accounts(string $ownerType, string $ownerId): int
+    /** @return list<string> the ids of the accounts this owner has, in every book */
+    public function accounts(string $ownerType, string $ownerId): array
     {
-        return DB::table(self::TABLE)->where('owner_type', $ownerType)->where('owner_id', $ownerId)->count();
+        return DB::table(self::TABLE)->where('owner_type', $ownerType)->where('owner_id', $ownerId)->orderBy('id')->pluck('id')->map(strval(...))->values()->all();
     }
 }

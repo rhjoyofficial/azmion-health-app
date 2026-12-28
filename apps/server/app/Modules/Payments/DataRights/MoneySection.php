@@ -70,7 +70,7 @@ final class MoneySection implements PersonDataSection
             'invoices' => DB::table('invoices')->whereIn('checkout_id', $baskets()),
         ];
         if ($login !== null) {
-            $report->kept(OwnerBalances::TABLE, $this->balances->accounts('user', $login), self::RECORD);
+            $report->kept(OwnerBalances::TABLE, count($this->balances->accounts('user', $login)), self::RECORD);
             $kept['money_approvals'] = DB::table('money_approvals')->where('beneficiary_user_id', $login);
             $kept['refund_requests'] = DB::table('refund_requests')->where(static fn (Builder $query) => $query->where('asked_by', $login)->orWhere('for_user_id', $login));
         }
@@ -104,11 +104,16 @@ final class MoneySection implements PersonDataSection
         self::empty($report, $ctx, 'patient_dues', ['waive_reason'], <<<'SQL'
             UPDATE patient_dues SET waive_reason = ? WHERE payer_user_id = ? AND waive_reason <> ? RETURNING id
             SQL, [self::ERASED, $payer, self::ERASED]);
+        // A difference names a payment, a refund, a paper, a line of the bank or an account, mostly one of them alone (CompareSums).
         self::empty($report, $ctx, 'money_differences', ['note'], <<<'SQL'
+            WITH paid AS (SELECT p.id FROM payments p JOIN checkouts c ON c.id = p.checkout_id WHERE c.payer_user_id = ?)
             UPDATE money_differences SET note = ?
-            WHERE note <> ? AND (payment_id IN (SELECT p.id FROM payments p JOIN checkouts c ON c.id = p.checkout_id WHERE c.payer_user_id = ?)
-                OR refund_id IN (SELECT r.id FROM refunds r JOIN checkouts c ON c.id = r.checkout_id WHERE c.payer_user_id = ?)) RETURNING id
-            SQL, [self::ERASED_REASON, self::ERASED_REASON, $payer, $payer]);
+            WHERE note <> ? AND (payment_id IN (SELECT id FROM paid)
+                OR settlement_row_id IN (SELECT s.id FROM settlement_rows s JOIN paid ON paid.id = s.payment_id)
+                OR refund_id IN (SELECT r.id FROM refunds r JOIN checkouts c ON c.id = r.checkout_id WHERE c.payer_user_id = ?)
+                OR invoice_id IN (SELECT i.id FROM invoices i JOIN checkouts c ON c.id = i.checkout_id WHERE c.payer_user_id = ?)
+                OR ledger_account_id = ANY (?::uuid[])) RETURNING id
+            SQL, [$payer, self::ERASED_REASON, self::ERASED_REASON, $payer, $payer, '{'.implode(',', $this->balances->accounts('user', $payer)).'}']);
     }
 
     /**
