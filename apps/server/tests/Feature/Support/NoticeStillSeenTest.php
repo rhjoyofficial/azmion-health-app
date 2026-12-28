@@ -232,12 +232,13 @@ it('shows finance a notice about money only while the role may open the page', f
     DB::table('user_roles')->where('user_id', $before->id)->where('role_id', DB::table('roles')->where('code', 'FIN')->value('id'))->update(['revoked_at' => now()]);
     expect(Gate::forUser($finance)->allows($right))->toBeTrue();
 
-    wp15b_whole($finance, 'money.finance_request', $page.$thing);
+    wp15b_whole($finance, 'money.finance_request', str_replace('ID', $thing, $page));
     wp15b_titleOnly($before, 'money.finance_request');
     wp15b_titleOnly($office, 'money.finance_request');
 })->with([
-    'a payment' => ['payment', '/admin/money/payments/', 'payments.ledger.read'],
-    'a request' => ['refund_request', '/admin/money/refunds?request=', 'payments.refunds.issue'],
+    'a payment' => ['payment', '/admin/money/payments/ID', 'payments.ledger.read'],
+    'a request' => ['refund_request', '/admin/money/refunds?request=ID', 'payments.refunds.issue'],
+    'what the night found' => ['money_difference', '/admin/money', 'payments.ledger.read'],
 ]);
 
 it('opens no notice for finance to a patient, though the money is theirs', function (): void {
