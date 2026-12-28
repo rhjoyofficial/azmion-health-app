@@ -125,7 +125,8 @@ describe('AD-15, what stands on the page', () => {
             />,
         );
 
-        expect(screen.getByText(/^৳?500৳?$/)).toBeInTheDocument();
+        const said = screen.getByText('On its way').parentElement;
+        expect(said).toHaveTextContent('500');
         expect(screen.getByText(/200.*into the wallet/)).toBeInTheDocument();
         expect(screen.getByText(/40.*open amount/)).toBeInTheDocument();
         expect(screen.getByText(REASON)).toBeInTheDocument();

@@ -68,7 +68,7 @@ describe('cancelling', () => {
         const dialog = screen.getByRole('alertdialog');
         expect(dialog).toHaveTextContent('you get 600৳ of 1,200৳ back');
         await user.click(
-            within(dialog).getByRole('radio', { name: /To the wallet/ }),
+            within(dialog).getByRole('radio', { name: /Into your wallet/ }),
         );
         await user.click(
             within(dialog).getByRole('button', { name: 'Yes, cancel it' }),
@@ -152,7 +152,7 @@ describe('cancelling', () => {
     );
 
     it.each([
-        [460, 'If you cancel now, you get back 460৳ of 1,200৳.'],
+        [460, 'If you cancel now, you get 460৳ of 1,200৳ back.'],
         [0, 'If you cancel now, no money comes back.'],
     ])(
         'names the open amount that is paid from the fee first, and the sum that is left (%i)',

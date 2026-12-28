@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Core\DataRights\ExportBundle;
 use App\Modules\Booking\Actions\Booking\CancelBooking;
 use App\Modules\Booking\Contracts\MoneyBack;
+use App\Modules\Booking\DataRights\BookingSection;
 use App\Modules\Booking\Http\Support\BookingParts;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Support\CancelBy;
@@ -63,6 +65,12 @@ beforeEach(function (): void {
             ->and([$app['refund_taka'], $app['refund_state']])->toBe([$own['taka'], $own['state']])
             ->and($payment['payment']['backTaka'])->toBe($own['taka'] ?? 0)
             ->and(array_sum(array_column($payment['refunds'], 'nettedTaka')))->toBe($own['nettedTaka']);
+        // The copy of the data says it too.
+        $bundle = new ExportBundle;
+        app(BookingSection::class)->export($this->person->id, $bundle);
+        $copy = collect($bundle->sections()[BookingSection::KEY]['lines'])->firstWhere('label', 'booking_refund')['parts'];
+        $state = ['word' => "booking_refund_state.{$own['state']}"];
+        expect(array_slice($copy, 0, $own['taka'] === null ? 1 : 2))->toBe($own['taka'] === null ? [$state] : ["৳{$own['taka']}", $state]);
 
         return array_intersect_key($own, ['state' => 1, 'taka' => 1, 'walletTaka' => 1, 'nettedTaka' => 1]);
     };
