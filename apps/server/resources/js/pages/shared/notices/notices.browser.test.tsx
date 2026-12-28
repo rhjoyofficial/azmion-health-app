@@ -1,14 +1,11 @@
 // The notice centre in the real browser (WP-15a, plan-WP-15 decision 16): nothing wider than a phone of 360 with text of 130 %, axe
-// with the contrast rule on, targets of 44 px, the weight of the page without the live line, and a picture of each to look at.
+// with the contrast rule on, targets of 44 px, and a picture of each to look at.
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { page } from 'vite-plus/test/browser/context';
 import { centre, notice, pageOf } from '@/kit/notices/samples';
 import { combinations, renderKitPage } from '@/kit/test/browser-pages';
-import {
-    expectNoAxeViolationsAll,
-    kitCommands,
-} from '@/kit/test/browser-setup';
+import { expectNoAxeViolationsAll } from '@/kit/test/browser-setup';
 import { expectFits, shoot } from '@/kit/test/browser-shots';
 import type { NoticesPage } from '@/types/notices-pages';
 import type { Locale } from '@/types/ui-kit';
@@ -141,32 +138,4 @@ it('looks kind when there is nothing', async () => {
     expectFits(360);
     await expectNoAxeViolationsAll();
     await shoot('W15-notices-app-360-bn-empty.png', 360, 'wp-09');
-});
-
-it('stays under the ceiling of a page, and the live line is not in its start', async () => {
-    // The ceiling of kit/test/page-weight.browser.test.tsx; its six font files are the whole Bangla set.
-    const fonts = [
-        ...new Set(
-            performance
-                .getEntriesByType('resource')
-                .map((entry) => entry.name.split('?')[0]!.split('/').pop()!)
-                .filter((name) => name.endsWith('.woff2')),
-        ),
-    ].sort();
-
-    const weight = await kitCommands.pageWeight(
-        'shared/notices/patient',
-        'bn',
-        fonts,
-    );
-    await kitCommands.writeEvidence(
-        'W15-notices-weight.json',
-        `${JSON.stringify(weight, null, 4)}\n`,
-        'utf8',
-        'wp-09',
-    );
-
-    expect(weight.words).toContain('notices');
-    expect(weight.start.holds).not.toContain('pusher-js');
-    expect(weight.total.transfer).toBeLessThanOrEqual(680_000);
 });

@@ -8,13 +8,13 @@ import { NotificationsButton } from './top-bars';
 
 it.each([
     [0, 'Notifications', '', 'নোটিফিকেশন', ''],
-    [1, 'Notifications, 1 unread', '1', 'নোটিফিকেশন, ১টি', '১'],
-    [99, 'Notifications, 99 unread', '99', 'নোটিফিকেশন, ৯৯টি', '৯৯'],
+    [1, 'Notifications, 1 unread', '1', 'নোটিফিকেশন, পড়া হয়নি: ১', '১'],
+    [99, 'Notifications, 99 unread', '99', 'নোটিফিকেশন, পড়া হয়নি: ৯৯', '৯৯'],
     [
         100,
         'Notifications, more than 99 unread',
         '99+',
-        'নোটিফিকেশন, ৯৯টির বেশি',
+        'নোটিফিকেশন, পড়া হয়নি: ৯৯ এর বেশি',
         '৯৯+',
     ],
 ])(
@@ -45,9 +45,8 @@ it.each([
             digits: 'bangla',
         });
         const link = screen.getByRole('link');
-        expect(link.getAttribute('aria-label')).toMatch(
-            new RegExp(`^${bn.normalize('NFC')}${count === 0 ? '$' : ' '}`),
-        );
+        // The number is a word of its own, as it stands on the bell (WCAG 2.5.3, label in name).
+        expect(link.getAttribute('aria-label')).toBe(bn.normalize('NFC'));
         expect(link.textContent).toBe(digits);
     },
 );
