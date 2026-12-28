@@ -279,7 +279,9 @@ describe('SignInScreen: code step', () => {
         unmount();
 
         renderKit(<SignInScreen {...codeProps()} manyAskForCodes />);
-        expect(screen.getByText(words)).toHaveTextContent('In danger call 999.');
+        expect(screen.getByText(words)).toHaveTextContent(
+            'In danger call 999.',
+        );
     });
 
     it('posts the 6 digits to actions.verifyCode when the boxes are full', async () => {

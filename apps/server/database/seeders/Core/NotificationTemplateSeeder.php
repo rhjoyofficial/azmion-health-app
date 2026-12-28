@@ -524,8 +524,8 @@ final class NotificationTemplateSeeder extends Seeder
 
     /**
      * plan-WP-15 decision 5: no text holds our name as letters, so a new name is in every message at once. Where our own first
-     * version still stands with the name in it, the same words with `{{brand}}` become version 2. A text that somebody has
-     * changed since is left alone.
+     * version still stands with the name in it, the same words with `{{brand}}` become the next free version: somebody may
+     * have a draft with a newer number already, and it stays as it is. A text that somebody has changed since is left alone.
      */
     private function putTheNameIntoOldTexts(): void
     {
@@ -533,9 +533,14 @@ final class NotificationTemplateSeeder extends Seeder
             ->where(fn ($q) => $q->where('body', '~', implode('|', self::OUR_NAME))->orWhere('title', '~', implode('|', self::OUR_NAME)))->get();
         foreach ($old as $row) {
             DB::transaction(function () use ($row): void {
-                DB::table('notification_templates')->where('id', $row->id)->update(['status' => 'retired', 'updated_at' => DB::raw('now()')]);
-                DB::table('notification_templates')->insertOrIgnore([
-                    'key' => $row->key, 'channel' => $row->channel, 'locale' => $row->locale, 'version' => 2, 'status' => 'published',
+                // Somebody else may have published a newer text since the list was read: then there is nothing left to do.
+                if (DB::table('notification_templates')->where('id', $row->id)->where('status', 'published')->update(['status' => 'retired', 'updated_at' => DB::raw('now()')]) === 0) {
+                    return;
+                }
+                $text = ['key' => $row->key, 'channel' => $row->channel, 'locale' => $row->locale];
+                // A plain insert: when it is refused, the change above is undone with it and the old text stays published.
+                DB::table('notification_templates')->insert([
+                    ...$text, 'version' => (int) DB::table('notification_templates')->where($text)->max('version') + 1, 'status' => 'published',
                     'title' => $row->title === null ? null : str_replace(self::OUR_NAME, '{{brand}}', $row->title),
                     'body' => str_replace(self::OUR_NAME, '{{brand}}', $row->body),
                     'edited_by' => NotificationTemplate::SEEDED_BY, 'created_at' => DB::raw('now()'), 'updated_at' => DB::raw('now()'),
