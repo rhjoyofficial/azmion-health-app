@@ -119,7 +119,7 @@ const SPEC_COLUMN_DEPARTURES = [
     // plan-WP-13: why a payment is held and what the bank confirmed, how to ask again, why its money was not used (013005).
     'payments' => [
         'hold_reason' => 'WP-13 15', 'confirmed_paisa' => 'WP-13 15', 'session_key' => 'WP-13 6', 'page_address_enc' => 'WP-13 6',
-        'unused_reason' => 'WP-13 13', 'unused_entry_id' => 'WP-13 13', 'next_check_at' => 'WP-13 12', 'checks' => 'WP-13 12',
+        'unused_reason' => 'WP-13 13', 'unused_entry_id' => 'WP-13 13', 'next_check_at' => 'WP-13 12', 'checks' => 'WP-13 12', 'compared_at' => 'WP-13 42',
     ],
     // WP-13a: which due a line asks for, so that a late payment finds the very dues it was for (013010).
     'checkout_lines' => ['patient_due_id' => 'WP-13 13'],

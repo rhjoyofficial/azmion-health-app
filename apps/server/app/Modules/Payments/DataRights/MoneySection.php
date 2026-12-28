@@ -19,7 +19,8 @@ use Illuminate\Support\Facades\DB;
  * the last group of 13a; until then their rows in the person-data map are not `implemented`, and an account with money is not deleted.
  *
  * The words of a request go into the copy of whoever wrote them, our answer into the copy of the payer. What a colleague noted for a
- * payer is not in it, as with the other requests (RequestsSection). A deletion takes the words and leaves the row with the money.
+ * payer is not in it, as with the other requests (RequestsSection). Both texts go with the account of the payer, and the row stays with
+ * the money. What a colleague wrote for a payer is office work: it stays with the payer's request when the colleague is deleted.
  */
 final class MoneySection implements PersonDataSection
 {
@@ -59,8 +60,8 @@ final class MoneySection implements PersonDataSection
         }
         $emptied = ErasureLog::anonymise($ctx, 'refund_requests', <<<'SQL'
             UPDATE refund_requests SET reason = ?, answer = CASE WHEN answer IS NULL THEN NULL ELSE ? END
-            WHERE (asked_by = ? OR for_user_id = ?) AND (reason <> ? OR answer <> ?) RETURNING id
-            SQL, [self::ERASED, self::ERASED, $ctx->userId, $ctx->userId, self::ERASED, self::ERASED]);
+            WHERE for_user_id = ? AND (reason <> ? OR answer <> ?) RETURNING id
+            SQL, [self::ERASED, self::ERASED, $ctx->userId, self::ERASED, self::ERASED]);
 
         return (new ErasureReport)
             ->anonymised('refund_requests', $emptied, ['reason', 'answer'])

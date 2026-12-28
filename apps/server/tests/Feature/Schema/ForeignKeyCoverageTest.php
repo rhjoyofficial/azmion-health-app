@@ -50,6 +50,7 @@ const FK_COVERAGE_EXCEPTIONS = [
     'setting_changes.scope_id' => 'polymorphic setting scope',
     'money_approvals.subject_id' => 'polymorphic (plan-WP-13 decision 44)',
     'night_runs.last_id' => 'the kept place in payments, refunds or wallet_payouts (plan-WP-13 decision 42)',
+    'night_runs.stopped_at_id' => 'the row it stopped at, a payment or a refund (plan-WP-13 decision 42)',
     'journal_entries.source_id' => 'polymorphic ledger source',
     'ledger_accounts.owner_id' => 'polymorphic ledger owner',
     'ai_jobs.subject_id' => 'polymorphic (decision 4)',

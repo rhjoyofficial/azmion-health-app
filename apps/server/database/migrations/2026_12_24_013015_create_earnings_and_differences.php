@@ -11,7 +11,9 @@ use Illuminate\Support\Facades\DB;
  * - `doctor_earnings`: one row per paid consult and doctor, one per paid duty shift. The share never changes; what a refund takes
  *   back and the base of it only grow. `ended_at`: the booking went to another doctor. 2100 is the sum of the rows not released.
  * - `money_differences`: one list of what the bank, our rows and the books do not agree about. One open row per kind and subject.
- * - `night_runs`: the place of a nightly run, so that a stopped night goes on where it stood.
+ *   `paper`: the lines of a paper do not add up; a receipt paid by the wallet alone names neither a payment nor a refund.
+ * - `night_runs`: the place of a nightly run, so that a stopped night goes on where it stood. `busy_until`: somebody works on it until
+ *   then. `not_asked`: how many the bank gave no answer about.
  */
 return new class extends Migration
 {
@@ -57,6 +59,8 @@ return new class extends Migration
             CREATE INDEX doctor_earnings_release_index ON doctor_earnings (release_at) WHERE released_at IS NULL AND release_at IS NOT NULL;
             -- Q: earnings of a doctor, newest first.
             CREATE INDEX doctor_earnings_doctor_index ON doctor_earnings (doctor_id, earned_at DESC, id DESC);
+            -- Q: what is not released yet, per doctor: compared with 2100 every night.
+            CREATE INDEX doctor_earnings_not_released_index ON doctor_earnings (doctor_id) WHERE released_at IS NULL;
             CREATE INDEX doctor_earnings_posted_entry_id_index ON doctor_earnings (posted_entry_id) WHERE posted_entry_id IS NOT NULL;
             CREATE INDEX doctor_earnings_released_entry_id_index ON doctor_earnings (released_entry_id) WHERE released_entry_id IS NOT NULL;
 
@@ -102,6 +106,7 @@ return new class extends Migration
                 refund_id uuid NULL,
                 settlement_row_id uuid NULL,
                 ledger_account_id uuid NULL,
+                invoice_id uuid NULL,
                 expected_paisa bigint NULL,
                 found_paisa bigint NULL,
                 found_at timestamptz(6) NOT NULL,
@@ -116,24 +121,26 @@ return new class extends Migration
                 CONSTRAINT money_differences_refund_id_foreign FOREIGN KEY (refund_id) REFERENCES refunds (id) ON DELETE RESTRICT,
                 CONSTRAINT money_differences_settlement_row_id_foreign FOREIGN KEY (settlement_row_id) REFERENCES settlement_rows (id) ON DELETE RESTRICT,
                 CONSTRAINT money_differences_ledger_account_id_foreign FOREIGN KEY (ledger_account_id) REFERENCES ledger_accounts (id) ON DELETE RESTRICT,
+                CONSTRAINT money_differences_invoice_id_foreign FOREIGN KEY (invoice_id) REFERENCES invoices (id) ON DELETE RESTRICT,
                 CONSTRAINT money_differences_solved_by_foreign FOREIGN KEY (solved_by) REFERENCES users (id) ON DELETE RESTRICT,
                 CONSTRAINT money_differences_kind_check CHECK (kind IN ('bank_only','ours_only','amount','twice','refund_unknown',
-                    'unused_waits','refund_amount','ledger')),
+                    'unused_waits','refund_amount','ledger','paper')),
                 CONSTRAINT money_differences_status_check CHECK (status IN ('open','solved','gone')),
-                CONSTRAINT money_differences_subject_check CHECK (num_nonnulls(payment_id, refund_id, settlement_row_id, ledger_account_id) >= 1),
+                CONSTRAINT money_differences_subject_check CHECK (num_nonnulls(payment_id, refund_id, settlement_row_id, ledger_account_id, invoice_id) >= 1),
                 CONSTRAINT money_differences_solved_check CHECK (
                     (status <> 'solved' AND solved_by IS NULL)
                     OR (status = 'solved' AND solved_by IS NOT NULL AND solved_at IS NOT NULL AND coalesce(char_length(btrim(note)), 0) >= 10)),
                 CONSTRAINT money_differences_seen_check CHECK (last_seen_at >= found_at)
             );
             CREATE UNIQUE INDEX money_differences_one_open_unique
-                ON money_differences (kind, payment_id, refund_id, settlement_row_id, ledger_account_id) NULLS NOT DISTINCT WHERE status = 'open';
+                ON money_differences (kind, payment_id, refund_id, settlement_row_id, ledger_account_id, invoice_id) NULLS NOT DISTINCT WHERE status = 'open';
             -- Q: open differences, oldest first.
             CREATE INDEX money_differences_open_index ON money_differences (found_at) WHERE status = 'open';
             CREATE INDEX money_differences_payment_id_index ON money_differences (payment_id) WHERE payment_id IS NOT NULL;
             CREATE INDEX money_differences_refund_id_index ON money_differences (refund_id) WHERE refund_id IS NOT NULL;
             CREATE INDEX money_differences_settlement_row_id_index ON money_differences (settlement_row_id) WHERE settlement_row_id IS NOT NULL;
             CREATE INDEX money_differences_ledger_account_id_index ON money_differences (ledger_account_id) WHERE ledger_account_id IS NOT NULL;
+            CREATE INDEX money_differences_invoice_id_index ON money_differences (invoice_id) WHERE invoice_id IS NOT NULL;
             CREATE INDEX money_differences_solved_by_index ON money_differences (solved_by) WHERE solved_by IS NOT NULL;
 
             CREATE TABLE night_runs (
@@ -141,15 +148,20 @@ return new class extends Migration
                 night date NOT NULL,
                 part text NOT NULL,
                 last_id uuid NULL,
+                -- A payment or a refund, whichever this part goes through: no foreign key.
+                stopped_at_id uuid NULL,
                 asked integer NOT NULL DEFAULT 0,
+                not_asked integer NOT NULL DEFAULT 0,
+                busy_until timestamptz(6) NULL,
                 started_at timestamptz(6) NOT NULL,
                 moved_at timestamptz(6) NOT NULL,
                 finished_at timestamptz(6) NULL,
                 created_at timestamptz(6) NOT NULL DEFAULT now(),
                 updated_at timestamptz(6) NOT NULL DEFAULT now(),
                 CONSTRAINT night_runs_night_part_unique UNIQUE (night, part),
-                CONSTRAINT night_runs_part_check CHECK (part IN ('payments','refunds','wallet_payouts','sums')),
-                CONSTRAINT night_runs_asked_check CHECK (asked >= 0)
+                CONSTRAINT night_runs_part_check CHECK (part IN ('paid','payments','refunds','wallet_payouts','sums')),
+                CONSTRAINT night_runs_asked_check CHECK (asked >= 0),
+                CONSTRAINT night_runs_not_asked_check CHECK (not_asked >= 0)
             );
             SQL);
     }

@@ -11,9 +11,11 @@ use App\Core\Ledger\LedgerPoster;
 use App\Models\User;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Payments\Enums\DifferenceKind;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\Invoice;
 use App\Modules\Payments\Models\InvoiceLine;
+use App\Modules\Payments\Models\NightRun;
 use App\Modules\Payments\Models\PatientDue;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
@@ -394,6 +396,23 @@ describe('payments', function (): void {
         schemaRefuses(fn () => Payment::factory()->create(['unused_entry_id' => $entry()]), 'payments_unused_entry_check');
     });
 
+    it('writes down on a paid payment when the bank last answered, and changes nothing else with it', function (string $status): void {
+        [$checkout] = wp13_paid();
+        $payment = Payment::factory()->paid()->create(['checkout_id' => $checkout->id, 'amount_taka' => 400, 'late_after_hold' => true, 'confirmed_paisa' => 40000]);
+        $write = fn (array $values): Closure => fn () => DB::table('payments')->where('id', $payment->id)->update($values);
+        foreach (['paid' => [], 'partially_refunded' => ['partially_refunded'], 'refunded' => ['partially_refunded', 'refunded']][$status] as $step) {
+            $write(['status' => $step])();
+        }
+
+        schemaAccepts($write(['compared_at' => '2027-01-15 02:00+06']));
+        schemaAccepts($write(['compared_at' => '2027-01-16 02:00+06']));
+        expect(Payment::query()->findOrFail($payment->id)->compared_at?->toIso8601ZuluString())->toBe('2027-01-15T20:00:00Z');
+        foreach ([['amount_taka' => 399], ['late_after_hold' => false], ['status' => 'failed'], ['tran_id' => 'TRN-OTHER'], ['confirmed_paisa' => 39999],
+            ['unused_reason' => 'paid_twice'], ['gateway' => 'practice']] as $frozen) {
+            schemaRefuses($write(['compared_at' => now(), ...$frozen]), "payment {$payment->id}");
+        }
+    })->with(['paid', 'partially_refunded', 'refunded']);
+
     it('has one open attempt per basket', function (): void {
         [$checkout, $payment] = wp13_at_bank();
 
@@ -697,12 +716,50 @@ describe('earnings, differences, nights', function (): void {
         schemaAccepts(fn () => $open());
     });
 
+    it('has a place for a paper whose lines do not add up, also one that names no payment', function (): void {
+        [$paper, $other] = Invoice::factory()->count(2)->create()->all();
+        $open = fn (array $more = []): string => wp13_row('money_differences', ['kind' => 'paper', 'invoice_id' => $paper->id, 'found_at' => now(), 'last_seen_at' => now(), ...$more]);
+        $id = $open();
+
+        schemaRefuses(fn () => $open(), 'money_differences_one_open_unique');
+        schemaAccepts(fn () => $open(['invoice_id' => $other->id]));
+        schemaRefuses(fn () => $open(['invoice_id' => null]), 'money_differences_subject_check');
+        schemaRefuses(fn () => $open(['invoice_id' => (string) Str::uuid7()]), 'money_differences_invoice_id_foreign');
+        DB::table('money_differences')->where('id', $id)->update(['status' => 'gone']);
+        schemaAccepts(fn () => $open());
+    });
+
+    it('knows every kind of difference of the code', function (): void {
+        $payment = Payment::factory()->create();
+        foreach (DifferenceKind::cases() as $kind) {
+            schemaAccepts(fn () => wp13_row('money_differences', ['kind' => $kind->value, 'payment_id' => $payment->id, 'found_at' => now(), 'last_seen_at' => now()]));
+        }
+        expect(array_column(DifferenceKind::cases(), 'value'))->toContain('paper');
+    });
+
     it('has one row per night and part', function (): void {
         $night = ['night' => '2027-01-15', 'part' => 'payments', 'started_at' => now(), 'moved_at' => now()];
         wp13_row('night_runs', $night);
 
         schemaRefuses(fn () => wp13_row('night_runs', $night), 'night_runs_night_part_unique');
         schemaRefuses(fn () => wp13_row('night_runs', [...$night, 'part' => 'all']), 'night_runs_part_check');
+        // The two halves of the payments, paid and not paid, each keep their own place.
+        foreach (['paid', 'refunds', 'wallet_payouts', 'sums'] as $part) {
+            schemaAccepts(fn () => wp13_row('night_runs', [...$night, 'part' => $part]));
+        }
+    });
+
+    it('says who works on a night, where it stopped and how many the bank was not asked about', function (): void {
+        $id = wp13_row('night_runs', ['night' => '2027-01-15', 'part' => 'payments', 'started_at' => now(), 'moved_at' => now()]);
+        $row = fn (): object => DB::table('night_runs')->where('id', $id)->sole();
+        $write = fn (array $values): Closure => fn () => DB::table('night_runs')->where('id', $id)->update($values);
+
+        expect([$row()->busy_until, $row()->stopped_at_id, $row()->not_asked])->toBe([null, null, 0]);
+        // A payment or a refund, whichever this part goes through, so no foreign key.
+        schemaAccepts($write(['busy_until' => '2027-01-15 02:15+06', 'stopped_at_id' => (string) Str::uuid7(), 'not_asked' => 3]));
+        schemaRefuses($write(['not_asked' => -1]), 'night_runs_not_asked_check');
+        expect(NightRun::query()->findOrFail($id)->busy_until?->toIso8601ZuluString())->toBe('2027-01-14T20:15:00Z')
+            ->and(NightRun::query()->findOrFail($id)->not_asked)->toBe(3);
     });
 });
 
@@ -731,6 +788,7 @@ describe('the way back', function (): void {
         $lines = DB::table('journal_lines')->count();
         wp13_down();
         expect(Schema::hasColumn('payments', 'hold_reason'))->toBeFalse()
+            ->and(Schema::hasColumn('payments', 'compared_at'))->toBeFalse()
             ->and(Schema::hasColumn('refunds', 'to_send_taka'))->toBeFalse()
             ->and(Schema::hasColumn('journal_lines', 'occurred_at'))->toBeFalse()
             ->and(Schema::hasTable('doctor_earnings'))->toBeFalse();
