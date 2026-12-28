@@ -39,6 +39,8 @@ use App\Core\Directory\EverybodyIsTheDoctor;
 use App\Core\Directory\NoVideoDoctors;
 use App\Core\Directory\PublicDoctorDirectory;
 use App\Core\Directory\VideoDoctors;
+use App\Core\Documents\GotenbergPdfMaker;
+use App\Core\Documents\PdfMaker;
 use App\Core\Files\FileStore;
 use App\Core\Http\Middleware\CanAny;
 use App\Core\Logging\FailedJobsWithoutValues;
@@ -121,6 +123,9 @@ final class CoreServiceProvider extends ServiceProvider
             return $failer instanceof DatabaseUuidFailedJobProvider && is_string($table)
                 ? new FailedJobsWithoutValues($this->app->make('db'), config()->string('queue.failed.database'), $table) : $failer;
         });
+
+        // Documents: our own pages as PDFs (plan-WP-13 decision 36).
+        $this->app->bind(PdfMaker::class, GotenbergPdfMaker::class);
 
         // Audit + access log: one context per request or job (scoped, so a queue worker never reuses the last job's).
         $this->app->scoped(AuditContext::class);
