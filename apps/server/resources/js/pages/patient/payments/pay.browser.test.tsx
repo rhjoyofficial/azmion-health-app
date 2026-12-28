@@ -4,6 +4,7 @@
 import { act } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 import { page as browser, userEvent } from 'vite-plus/test/browser/context';
+import { forgetPayments } from '@/kit/booking/pay-desk';
 import { BOOKING_AT, PAY_AT, payPage } from '@/kit/money/test-fixtures';
 import { w } from '@/kit/test/lang-words';
 import { playServer } from '@/kit/test/played-server';
@@ -124,6 +125,8 @@ it('goes to the bank once, asks again after "Back", and claims nothing about an 
 
     for (const width of [360, 1280]) {
         await browser.viewport(width, 780);
+        // A new window: at the end of the round before, a payment was still out.
+        forgetPayments();
         how = 'bank';
         sum = {};
         await openPage(HOME);
@@ -138,6 +141,22 @@ it('goes to the bank once, asks again after "Back", and claims nothing about an 
         expect(asksToLeave()).toBe(false);
         expect(text()).toContain(step('pay.opening'));
         expect(text()).not.toContain(step('failed.payment'));
+
+        // The page of the bank is long in coming. The words stay, the button stays shut, and there is a way to ask.
+        if (width === 360) {
+            await wait(15_500);
+            expect(text()).toContain(step('pay.opening'));
+            expect(text()).not.toContain(step('failed.payment'));
+            await expect
+                .element(browser.getByRole('button', { name: /550৳/ }))
+                .toBeDisabled();
+            await expect
+                .element(
+                    browser.getByRole('button', { name: step('failed.look') }),
+                )
+                .toBeEnabled();
+            expect(paid()).toBe(1);
+        }
 
         // "Back" from the bank: the browser kept the page alive. It asks the server, which knows of the payment by now.
         sum = { running: 'this', runningUrl: '/app/payments/t1/wait' };
