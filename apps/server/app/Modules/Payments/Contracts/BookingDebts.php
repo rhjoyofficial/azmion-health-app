@@ -14,6 +14,13 @@ interface BookingDebts
      */
     public function waiting(int $limit, ?string $after = null): array;
 
+    /**
+     * Is a debt of one of these decided, for more than nothing, and not settled? Read without a lock.
+     *
+     * @param  list<string>  $bookingIds
+     */
+    public function isAnyWaiting(array $bookingIds): bool;
+
     /** Locks the booking (row 5 of the lock order) and reads its debt again. Null: no such booking. */
     public function lock(string $bookingId): ?BookingDebt;
 

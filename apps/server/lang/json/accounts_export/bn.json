@@ -135,6 +135,7 @@
     "accounts_export.value.money_payment.partially_refunded": "পরিশোধ হয়েছে, কিছু টাকা ফেরত দেওয়া হয়েছে",
     "accounts_export.value.money_payment.refunded": "পরিশোধ হয়েছে, পুরো টাকা ফেরত দেওয়া হয়েছে",
     "accounts_export.value.money_refund.approved": "সিদ্ধান্ত হয়েছে, এখনও পাঠানো হয়নি",
+    "accounts_export.value.money_refund.failed": "ব্যাংক এটি নেয়নি, আমরা আবার চেষ্টা করছি",
     "accounts_export.value.money_refund.initiated": "পাঠানো হয়েছে, পথে আছে",
     "accounts_export.value.money_refund.requested": "আমাদের সিদ্ধান্তের অপেক্ষায়",
     "accounts_export.value.money_refund.succeeded": "পৌঁছে গেছে",

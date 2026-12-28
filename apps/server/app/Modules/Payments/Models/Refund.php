@@ -6,12 +6,15 @@ namespace App\Modules\Payments\Models;
 
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use App\Modules\Payments\Enums\RefundStatus;
 use Carbon\CarbonImmutable;
 use Database\Factories\Payments\RefundFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 
 /**
  * Money given back on a checkout (spec/02 refunds, FR-PAY-03, RT-02; plan-WP-04 decision 8, R1, R7). The database
@@ -65,6 +68,17 @@ final class Refund extends Model
     protected $table = 'refunds';
 
     protected $guarded = [];
+
+    /**
+     * The last try of each refund, without a "no": where the money is now. What of these did not succeed is owed to the patient.
+     *
+     * @return Builder<self>
+     */
+    public static function lastTries(): Builder
+    {
+        return self::query()->where('refunds.status', '!=', RefundStatus::Rejected->value)
+            ->whereNotExists(static fn (QueryBuilder $next) => $next->from('refunds as next_try')->whereColumn('next_try.retry_of_id', 'refunds.id'));
+    }
 
     /** @return array<string, string> */
     protected function casts(): array

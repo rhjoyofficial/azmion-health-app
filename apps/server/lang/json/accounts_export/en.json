@@ -135,6 +135,7 @@
     "accounts_export.value.money_payment.partially_refunded": "paid, a part given back",
     "accounts_export.value.money_payment.refunded": "paid, all given back",
     "accounts_export.value.money_refund.approved": "decided, not sent yet",
+    "accounts_export.value.money_refund.failed": "the bank did not take it, we try again",
     "accounts_export.value.money_refund.initiated": "on its way",
     "accounts_export.value.money_refund.requested": "waiting for our decision",
     "accounts_export.value.money_refund.succeeded": "arrived",

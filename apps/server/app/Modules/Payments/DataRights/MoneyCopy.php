@@ -8,7 +8,6 @@ use App\Core\DataRights\ExportBundle;
 use App\Core\Ledger\OwnerEntries;
 use App\Modules\Accounts\Support\Sections\SectionPart;
 use App\Modules\Payments\Enums\PaymentStatus;
-use App\Modules\Payments\Enums\RefundStatus;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\Invoice;
 use App\Modules\Payments\Models\PatientDue;
@@ -42,7 +41,7 @@ final class MoneyCopy
         foreach (Payment::query()->whereIn('checkout_id', $baskets)->whereIn('status', PaymentStatus::HAS_MONEY)->orderBy('created_at')->orderBy('id')->get() as $one) {
             $part->line('money_payment', $one->tran_id, SectionPart::day($one->validated_at ?? $one->created_at), self::taka($one->amount_taka), SectionPart::word("money_payment.{$one->status}"));
         }
-        foreach (Refund::query()->whereIn('checkout_id', $baskets)->whereIn('status', RefundStatus::LIVE)->orderBy('created_at')->orderBy('id')->get() as $one) {
+        foreach (Refund::lastTries()->whereIn('checkout_id', $baskets)->orderBy('created_at')->orderBy('id')->get() as $one) {
             $part->line('money_refund', SectionPart::day($one->created_at), self::taka($one->amount_taka), SectionPart::word("money_refund_to.{$one->destination}"), SectionPart::word("money_refund.{$one->status}"));
         }
         foreach (PatientDue::query()->where(static fn (Builder $query) => $query->where('person_id', $personId)->when($login !== null, static fn (Builder $also) => $also->orWhere('payer_user_id', $login)))

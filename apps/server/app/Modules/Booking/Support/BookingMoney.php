@@ -56,6 +56,11 @@ final class BookingMoney implements BookingDebts, RefundDoor
             ->when($after !== null, static fn ($query) => $query->where('id', '>', $after))->orderBy('id')->limit($limit)->pluck('id')->map(strval(...))->all());
     }
 
+    public function isAnyWaiting(array $bookingIds): bool
+    {
+        return Booking::query()->whereKey($bookingIds)->where('refund_bp', '>', 0)->whereNotNull('refund_decided_at')->whereNull('refund_settled_at')->exists();
+    }
+
     public function lock(string $bookingId): ?BookingDebt
     {
         $booking = $this->write($bookingId);
