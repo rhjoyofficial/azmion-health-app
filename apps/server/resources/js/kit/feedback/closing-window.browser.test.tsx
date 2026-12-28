@@ -96,4 +96,42 @@ for (const kind of ['ConfirmDialog', 'Dialog'] as const) {
             await expect.poll(theWindow).toBeNull();
         },
     );
+
+    it(`${kind}: with reduced motion only the window and the shade behind it take their time, and only while they go away`, async () => {
+        await page.viewport(360, 640);
+        await kitCommands.reduceMotion(true);
+        await renderKitPage(
+            <>
+                <button className="transition-colors">Behind</button>
+                <Page kind={kind} />
+            </>,
+        );
+        await expect.poll(theWindow).not.toBeNull();
+        /** What takes longer than a hundredth of a millisecond, though it says it moves. */
+        const slow = () =>
+            [...document.body.querySelectorAll('*')].filter((one) => {
+                const { animationName, animationDuration, transitionDuration } =
+                    getComputedStyle(one);
+
+                return (
+                    (animationName !== 'none' &&
+                        parseFloat(animationDuration) > 0.0001) ||
+                    parseFloat(transitionDuration) > 0.0001
+                );
+            });
+        expect(slow()).toEqual([]);
+
+        flushSync(closeIt);
+        const card = theWindow()!;
+        const shade = card.previousElementSibling ?? document.body;
+        expect(shade.className).toContain('bg-surface-overlay');
+        expect(slow()).toEqual([shade, card]);
+        expect(card.getAnimations({ subtree: true })).toEqual(
+            card.getAnimations(),
+        );
+        expect([...looksOf(shade), ...looksOf(card)]).toEqual([
+            { duration: 150, moves: false, fades: true },
+            { duration: 150, moves: false, fades: true },
+        ]);
+    });
 }
