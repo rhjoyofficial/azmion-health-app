@@ -274,7 +274,7 @@ it('seeds the chart twice without duplicates and keeps finance switches', functi
 
     F::seedChart();
 
-    expect(LedgerAccount::query()->count())->toBe(16)
+    expect(LedgerAccount::query()->count())->toBe(19)
         ->and(LedgerAccount::query()->where('book', 'reward_tokens')->pluck('code')->sort()->values()->all())
         ->toBe(['T1000-tokens-issued', 'T3000-tokens-redeemed', 'T3100-tokens-expired'])
         ->and(LedgerAccount::query()->where('is_active', false)->pluck('code')->sort()->values()->all())

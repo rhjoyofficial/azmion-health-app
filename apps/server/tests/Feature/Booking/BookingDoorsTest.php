@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\User;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\Payments\Models\Payment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Route as RouteOf;
 use Illuminate\Support\Facades\DB;
@@ -75,7 +76,6 @@ it('has a key and a limiter before every route of the module, and the person whe
         'api.bookings.index' => 'can:booking.bookings.change throttle:api',
         'api.bookings.intake.show' => 'can:booking.intake.read throttle:api',
         'api.bookings.intake.update' => 'can:booking.intake.fill throttle:api if-match',
-        'api.bookings.pay' => 'can:payments.checkout.pay throttle:booking_write',
         'api.bookings.reschedule' => 'can:booking.bookings.change throttle:booking_write if-match',
         'api.bookings.show' => 'can:booking.intake.read throttle:api',
         'api.bookings.store' => 'can:booking.consults.book throttle:booking_write',
@@ -98,7 +98,6 @@ it('has a key and a limiter before every route of the module, and the person whe
         'app.people.bookings.index' => 'can:booking.bookings.change throttle:api person:bookings',
         'app.people.bookings.intake' => 'can:booking.intake.fill throttle:api person:bookings',
         'app.people.bookings.move' => 'can:booking.bookings.change throttle:booking_write person:bookings',
-        'app.people.bookings.pay' => 'can:payments.checkout.pay throttle:booking_write person:bookings person:payments',
         'app.people.bookings.show' => 'can:booking.bookings.change throttle:api person:bookings',
         'app.people.bookings.store' => 'can:booking.consults.book throttle:booking_write person:bookings',
         'app.people.bookings.voice-note.destroy' => 'can:booking.intake.fill throttle:upload person:bookings',
@@ -113,7 +112,7 @@ it('has a key and a limiter before every route of the module, and the person whe
 });
 
 describe('on the website', function (): void {
-    it('books, takes the yes and the practice payment, and says it on the page', function (): void {
+    it('books, takes the yes, and leads to the page of the bank', function (): void {
         PeopleFixtures::web($this->user);
         PeopleFixtures::form('post', $this->base, wp12a_sent($this->slot))->assertSessionHasNoErrors()->assertStatus(303);
         $booking = Booking::query()->sole();
@@ -123,12 +122,9 @@ describe('on the website', function (): void {
         expect(DB::table('consults')->where('booking_id', $booking->id)->value('consent_record_id'))->not->toBeNull()
             ->and(DB::table('consent_records')->where('context', 'consult')->sole()->given_by_user_id)->toBe($this->user->id);
 
-        PeopleFixtures::form('post', "{$here}/pay", ['practice' => 'failed'], $here)->assertStatus(303);
-        expect(PeopleFixtures::errors(PeopleFixtures::form('post', "{$here}/pay", ['practice' => 'failed'], $here)))->toHaveKey('form')
-            ->and($booking->refresh()->status)->toBe('pending_payment');
-
-        PeopleFixtures::form('post', "{$here}/pay", ['practice' => 'paid'], $here)->assertSessionHasNoErrors()->assertRedirect($here);
-        expect($booking->refresh()->status)->toBe('confirmed');
+        PeopleFixtures::form('post', "{$here}/pay", ['use_wallet' => false, 'total' => 500], $here)->assertSessionHasNoErrors()->assertStatus(409)
+            ->assertHeader('X-Inertia-Location', '/practice-bank/'.Payment::query()->sole()->id);
+        expect($booking->refresh()->status)->toBe('pending_payment');
     });
 
     it('goes back with the words on the field when the time is gone', function (): void {
@@ -160,11 +156,11 @@ describe('on the website', function (): void {
 
         PeopleFixtures::web($stranger);
         PeopleFixtures::form('post', $this->base, wp12a_sent($this->slot))->assertNotFound();
-        PeopleFixtures::form('post', "{$this->base}/{$booking->id}/pay", ['practice' => 'paid'])->assertNotFound();
-        PeopleFixtures::form('post', "/app/people/{$other->id}/bookings/{$booking->id}/pay", ['practice' => 'paid'])->assertNotFound();
+        PeopleFixtures::form('post', "{$this->base}/{$booking->id}/pay", ['use_wallet' => false, 'total' => 500])->assertNotFound();
+        PeopleFixtures::form('post', "/app/people/{$other->id}/bookings/{$booking->id}/pay", ['use_wallet' => false, 'total' => 500])->assertNotFound();
 
         PeopleFixtures::web($this->user);
-        PeopleFixtures::form('post', "/app/people/{$child->id}/bookings/{$booking->id}/pay", ['practice' => 'paid'])->assertNotFound();
+        PeopleFixtures::form('post', "/app/people/{$child->id}/bookings/{$booking->id}/pay", ['use_wallet' => false, 'total' => 500])->assertNotFound();
         expect($booking->refresh()->status)->toBe('pending_payment');
     });
 
@@ -173,14 +169,13 @@ describe('on the website', function (): void {
         $here = "{$this->base}/{$booking->id}";
         $yes = ['consent' => true, 'version' => 1, 'shown_locale' => 'bn'];
         PeopleFixtures::web(BookingFixtures::caregiver($this->person, ['bookings']));
-        PeopleFixtures::form('post', "{$here}/pay", ['practice' => 'paid'])->assertNotFound();
+        PeopleFixtures::form('post', "{$here}/pay", ['use_wallet' => false, 'total' => 500])->assertNotFound();
         PeopleFixtures::form('post', "{$here}/consent", $yes)->assertNotFound();
 
         PeopleFixtures::web(BookingFixtures::caregiver($this->person, ['bookings', 'payments', 'consult_on_behalf']));
         PeopleFixtures::form('post', "{$here}/consent", $yes)->assertSessionHasNoErrors()->assertStatus(303);
-        PeopleFixtures::form('post', "{$here}/pay", ['practice' => 'paid'])->assertSessionHasNoErrors()->assertStatus(303);
-        expect(DB::table('consent_records')->where('context', 'consult')->sole()->method)->toBe('caregiver_on_behalf')
-            ->and($booking->refresh()->status)->toBe('confirmed');
+        PeopleFixtures::form('post', "{$here}/pay", ['use_wallet' => false, 'total' => 500])->assertSessionHasNoErrors()->assertStatus(409)->assertHeader('X-Inertia-Location');
+        expect(DB::table('consent_records')->where('context', 'consult')->sole()->method)->toBe('caregiver_on_behalf');
     });
 
     it('asks for the new text when the one that was shown is not the published one', function (): void {
@@ -200,9 +195,6 @@ describe('in the app', function (): void {
         expect($answer->json('data.person_id'))->toBe($this->person->id)->and($answer->json('data.status'))->toBe('pending_payment');
 
         OpenApiAnswer::assertMatches('/bookings/{booking}/consent', 'post', wp12a_app($this->user, 'POST', "/bookings/{$id}/consent", ['consent' => true, 'version' => 1, 'shown_locale' => 'en'])->assertCreated());
-        $paid = wp12a_app($this->user, 'POST', "/bookings/{$id}/pay", ['practice' => 'paid'])->assertOk();
-        OpenApiAnswer::assertMatches('/bookings/{booking}/pay', 'post', $paid);
-        expect($paid->json('data.answer'))->toBe('confirmed')->and($paid->json('data.booking.status'))->toBe('confirmed');
     });
 
     it('gives the other free times of the day when the time is taken', function (): void {
@@ -227,8 +219,8 @@ describe('in the app', function (): void {
     it('is the same 404 for the booking of somebody else and for one that does not exist', function (): void {
         $booking = BookingFixtures::held($this->user, $this->person->id, $this->slot);
         [$stranger] = BookingFixtures::signedUp();
-        $theirs = wp12a_app($stranger, 'POST', "/bookings/{$booking->id}/pay", ['practice' => 'paid'])->assertNotFound();
-        $none = wp12a_app($stranger, 'POST', '/bookings/'.Str::uuid7().'/pay', ['practice' => 'paid'])->assertNotFound();
+        $theirs = wp12a_app($stranger, 'POST', "/bookings/{$booking->id}/pay", ['use_wallet' => false, 'total' => 500])->assertNotFound();
+        $none = wp12a_app($stranger, 'POST', '/bookings/'.Str::uuid7().'/pay', ['use_wallet' => false, 'total' => 500])->assertNotFound();
 
         expect(array_diff_key($theirs->json(), array_flip(['instance', 'request_id'])))->toBe(array_diff_key($none->json(), array_flip(['instance', 'request_id'])));
     });

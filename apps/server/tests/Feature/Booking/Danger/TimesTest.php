@@ -156,7 +156,7 @@ describe('the page', function (): void {
 
             public function next(string $bookingId): PaymentStep
             {
-                return PaymentStep::practice();
+                return PaymentStep::redirect('/not-asked');
             }
         })],
     ]);

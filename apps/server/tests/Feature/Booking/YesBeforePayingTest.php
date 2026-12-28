@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 use App\Models\User;
 use App\Modules\Booking\Actions\Booking\ConfirmBooking;
-use App\Modules\Booking\Actions\Booking\PayByPractice;
 use App\Modules\Booking\Enums\ConfirmAnswer;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Support\BookingProblem;
 use App\Modules\Booking\Support\PaidBy;
+use App\Modules\Payments\Actions\Checkout\StartPayment;
+use App\Modules\Payments\Support\PaymentProblem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\DB;
@@ -33,13 +34,13 @@ beforeEach(function (): void {
     $this->slot = BookingFixtures::slot(CalendarFixtures::doctor(), '2027-01-17 09:00');
 });
 
-/** Pays with the practice buttons in a request of its own: the answer, or the word of the refusal. */
-function wp12a_yes_pay(User $payer, Booking $booking, bool $paid = true): string
+/** A tap on "pay" in a request of its own: 'the bank' when its page opens, or the word of the refusal. */
+function wp12a_yes_pay(User $payer, Booking $booking): string
 {
     app()->forgetScopedInstances();
     try {
-        return app(PayByPractice::class)->handle($payer, $booking->person_id, $booking->id, $paid)->value;
-    } catch (BookingProblem $no) {
+        return app(StartPayment::class)->handle($payer, 'booking', $booking->id, false, BookingFixtures::FEE)->isPaid() ? 'paid' : 'the bank';
+    } catch (BookingProblem|PaymentProblem $no) {
         expect([$no->status, $no->field])->toBe([409, 'form']);
 
         return $no->problem;
@@ -61,26 +62,24 @@ it('starts no payment before the yes of whoever may give it, and starts it after
     $payer = $who === 'a caregiver who may say yes' ? BookingFixtures::caregiver($this->person, ['bookings', 'payments', 'consult_on_behalf']) : $this->user;
 
     expect(wp12a_yes_pay($payer, $booking))->toBe('consult_consent_due')
-        ->and(wp12a_yes_pay($payer, $booking, paid: false))->toBe('consult_consent_due')
         ->and(BookingFixtures::state($booking->id))->toBe(['pending_payment', null, 'pending_payment']);
 
     wp12a_yes_give($payer, $booking);
-    expect(wp12a_yes_pay($payer, $booking, paid: false))->toBe('practice_failed')
-        ->and(wp12a_yes_pay($payer, $booking))->toBe('confirmed');
+    expect(wp12a_yes_pay($payer, $booking))->toBe('the bank');
 })->with(['the person', 'a parent for a child', 'a caregiver who may say yes']);
 
 it('lets a caregiver who may not say yes pay as before: the patient is asked at the start of the call', function (): void {
     $booking = BookingFixtures::held($this->user, $this->person->id, $this->slot);
 
-    expect(wp12a_yes_pay(BookingFixtures::caregiver($this->person, ['bookings', 'payments']), $booking))->toBe('confirmed')
+    expect(wp12a_yes_pay(BookingFixtures::caregiver($this->person, ['bookings', 'payments']), $booking))->toBe('the bank')
         ->and(DB::table('consults')->where('booking_id', $booking->id)->value('consent_record_id'))->toBeNull();
 });
 
-it('never refuses a booking whose money has come in, and says "already" to the next press', function (): void {
+it('never refuses a booking whose money has come in, and there is nothing left to pay then', function (): void {
     $booking = BookingFixtures::held($this->user, $this->person->id, $this->slot);
 
-    expect(app(ConfirmBooking::class)->handle($booking->id, PaidBy::practice(), $this->user))->toBe(ConfirmAnswer::Confirmed)
-        ->and(wp12a_yes_pay($this->user, $booking))->toBe('already');
+    expect(app(ConfirmBooking::class)->handle($booking->id, PaidBy::free(), $this->user))->toBe(ConfirmAnswer::Confirmed)
+        ->and(wp12a_yes_pay($this->user, $booking))->toBe('nothing_to_pay');
 });
 
 it('does not start a payment without the yes for a time that has run out either', function (): void {
@@ -95,7 +94,7 @@ it('goes back to the page with the words, and the page shows the tick', function
     $booking = BookingFixtures::held($this->user, $this->person->id, $this->slot);
     $here = "/app/people/{$this->person->id}/bookings/{$booking->id}";
     PeopleFixtures::web($this->user);
-    $answer = PeopleFixtures::form('post', "{$here}/pay", ['practice' => 'paid'], $here)->assertStatus(303)->assertRedirect($here);
+    $answer = PeopleFixtures::form('post', "{$here}/pay", ['use_wallet' => false, 'total' => 500], $here)->assertStatus(303)->assertRedirect($here);
 
     expect(PeopleFixtures::errors($answer)['form'] ?? null)->toBe(__('booking_errors.consult_consent_due'));
     [$component, $props] = PeopleFixtures::page($here);
@@ -104,7 +103,7 @@ it('goes back to the page with the words, and the page shows the tick', function
 
 it('tells the app the same', function (): void {
     $booking = BookingFixtures::held($this->user, $this->person->id, $this->slot);
-    $answer = PeopleFixtures::api('post', "/api/v1/bookings/{$booking->id}/pay", ['practice' => 'paid'], [...PeopleFixtures::app($this->user), 'Idempotency-Key' => (string) Str::uuid7()])->assertStatus(409);
+    $answer = PeopleFixtures::api('post', "/api/v1/bookings/{$booking->id}/pay", ['use_wallet' => false, 'total' => 500], [...PeopleFixtures::app($this->user), 'Idempotency-Key' => (string) Str::uuid7()])->assertStatus(409);
 
     OpenApiAnswer::assertMatches('/bookings/{booking}/pay', 'post', $answer);
     expect($answer->json('code'))->toBe('consult_consent_due')->and($booking->refresh()->status)->toBe('pending_payment');

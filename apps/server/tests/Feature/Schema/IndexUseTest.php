@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\Speciality;
+use App\Modules\Payments\Models\Payment;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\IndexPlan;
 
@@ -21,6 +22,10 @@ it('serves each hot query with its own index', function (string $sql, array $bin
         // Consents of other people. On an empty table whose indexes still have pages (a race test wrote rows and took them away)
         // every index costs the same, and one that only filters can win the draw (26 Dec 2026).
         ConsentRecord::factory()->count(40)->create();
+    }
+    if ($index === 'payments_timeout_index') {
+        // Since plan-WP-13 a second index has the same condition (one open attempt per basket). With rows the right one is cheaper.
+        Payment::factory()->count(40)->create();
     }
     $plan = IndexPlan::of($sql, $bindings);
 
@@ -47,6 +52,41 @@ it('serves each hot query with its own index', function (string $sql, array $bin
     ],
     'WP-12: what is owed back and not settled' => [
         'SELECT id FROM bookings WHERE refund_decided_at IS NOT NULL AND refund_settled_at IS NULL ORDER BY refund_decided_at LIMIT 200', [], 'bookings_refund_due_index',
+    ],
+    // plan-WP-13, "Every real query and its index".
+    'WP-13 Q2: payments to ask the bank about' => [
+        'SELECT id FROM payments WHERE next_check_at <= now() ORDER BY next_check_at LIMIT 100', [], 'payments_next_check_at_index',
+    ],
+    'WP-13 Q2: refunds to ask the bank about' => [
+        'SELECT id FROM refunds WHERE next_check_at <= now() ORDER BY next_check_at LIMIT 100', [], 'refunds_next_check_at_index',
+    ],
+    'WP-13 Q3: the open attempt of a basket' => [
+        "SELECT * FROM payments WHERE checkout_id = ? AND status IN ('initiated','pending')", [INDEX_USE_ID],
+        ['payments_one_open_attempt_unique', 'payments_checkout_id_index'],
+    ],
+    'WP-13 Q6: my payments, newest first' => [
+        'SELECT * FROM checkouts WHERE payer_user_id = ? ORDER BY created_at DESC, id DESC LIMIT 21', [INDEX_USE_ID], 'checkouts_payer_created_index',
+    ],
+    'WP-13 Q9: held payments' => [
+        "SELECT * FROM payments WHERE status = 'on_hold' ORDER BY created_at LIMIT 51", [], 'payments_on_hold_index',
+    ],
+    'WP-13 Q10: earnings to release' => [
+        'SELECT id FROM doctor_earnings WHERE released_at IS NULL AND release_at <= now() ORDER BY release_at LIMIT 200', [], 'doctor_earnings_release_index',
+    ],
+    'WP-13 Q11: earnings of a doctor' => [
+        'SELECT * FROM doctor_earnings WHERE doctor_id = ? ORDER BY earned_at DESC, id DESC LIMIT 21', [INDEX_USE_ID], 'doctor_earnings_doctor_index',
+    ],
+    'WP-13 Q12: paid payments of some days' => [
+        "SELECT id FROM payments WHERE status IN ('paid','partially_refunded','refunded') AND paid_at >= now() - interval '1 day' ORDER BY paid_at", [], 'payments_paid_at_index',
+    ],
+    'WP-13 Q13: papers without a PDF' => [
+        'SELECT id FROM invoices WHERE pdf_file_id IS NULL AND issued_at < now() ORDER BY issued_at LIMIT 100', [], 'invoices_without_pdf_index',
+    ],
+    'WP-13 Q14: open differences' => [
+        "SELECT * FROM money_differences WHERE status = 'open' ORDER BY found_at LIMIT 51", [], 'money_differences_open_index',
+    ],
+    'WP-13 Q15: baskets past their end' => [
+        "SELECT id FROM checkouts WHERE status IN ('open','awaiting_payment') AND expires_at < now() ORDER BY expires_at LIMIT 200", [], 'checkouts_expires_at_index',
     ],
     'latest OTP code to verify (FR-FND-05)' => [
         "SELECT * FROM otp_codes WHERE phone_hash = '\\x00'::bytea AND purpose = 'login' ORDER BY created_at DESC LIMIT 1",

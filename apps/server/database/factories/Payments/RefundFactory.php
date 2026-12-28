@@ -8,6 +8,7 @@ use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Str;
 
 /**
  * Default: a requested 100 taka cash refund (reason 'admin', so no cause_ref) of a fresh paid 500 taka checkout, back
@@ -45,6 +46,13 @@ final class RefundFactory extends Factory
             'status' => 'requested',
             'requested_by' => null,
             'approved_by' => null,
+            // plan-WP-13, 013010. Money for the wallet that names a payment came from that payment, all of it.
+            'from_payment_taka' => fn (array $attributes): int => $attributes['destination'] === 'wallet' && $attributes['payment_id'] !== null
+                ? $attributes['amount_taka'] : $attributes['cash_taka'],
+            'base_taka' => fn (array $attributes): int => $attributes['amount_taka'],
+            'to_send_taka' => 0,
+            'second_person_needed' => false,
+            'gateway_refund_no' => fn (): string => 'R'.Str::random(25),
         ];
     }
 

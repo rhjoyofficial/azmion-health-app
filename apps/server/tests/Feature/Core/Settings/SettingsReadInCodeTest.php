@@ -56,7 +56,9 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-23 decision 25: its ten definitions join, videos.min_free_gb is read at once (Education FilmRoom), and the groups A to C
 // read the upload, the film cutter and the pages of the videos.
 // All joined, counted from the list: 155.
-const SETTINGS_NOT_READ_YET_MAX = 155;
+// plan-WP-13 step 1: seven of its eleven definitions wait for the groups; the model of money, who bears a discount and the threshold
+// of the second person are read now: 155 to 159.
+const SETTINGS_NOT_READ_YET_MAX = 159;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -78,11 +80,11 @@ const SETTINGS_NOT_READ_YET = [
     'invite.reward_tokens', 'invite.reward_tokens_new_user',
     'lang.number_grouping',
     'low_data.video_off_by_default', 'loyalty.enabled',
-    'loyalty.stack_with_perk', 'loyalty.window_days', 'money.two_person_threshold_taka',
+    'loyalty.stack_with_perk', 'loyalty.window_days',
     'noshow.doctor_flag_after_count',
     'notifications.lock_screen_detail', 'notifications.quiet_hours',
-    'pass.decision_minutes', 'payments.discount_borne_by',
-    'payments.gateway_fee_on_refund', 'payments.money_model',
+    'pass.decision_minutes',
+    'payments.gateway_fee_on_refund',
     'payments.sslcommerz_ipn_ips', 'payouts.bank_change_cooloff_hours', 'payouts.earnings_hold_days',
     'payouts.min_withdrawal_taka', 'payouts.run_weekday', 'payouts.schedule', 'perks.enabled',
     'quality.review_criteria', 'quality.sample_bp', 'queue.instant.accept_seconds', 'queue.instant.max_wait_minutes',
@@ -120,6 +122,9 @@ const SETTINGS_NOT_READ_YET = [
     // plan-WP-23 decision 25.
     'videos.source_keep_days', 'videos.unused_keep_days', 'retention.video_reports.years',
     'rate_limits.video_upload', 'rate_limits.video_play', 'rate_limits.video_reports',
+    // plan-WP-13 decision 47: read by the groups of 13a (A to E).
+    'payments.held_hours', 'payments.nightly_check_limit', 'refunds.retry_count', 'refunds.signal_count', 'refunds.send_after_minutes',
+    'documents.issuer', 'reconciliation.red_after_days',
 ];
 
 /**

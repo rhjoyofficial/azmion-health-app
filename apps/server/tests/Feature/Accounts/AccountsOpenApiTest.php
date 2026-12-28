@@ -44,6 +44,13 @@ afterEach(function (): void {
     ContentFixtures::removeObjects();
 });
 
+/**
+ * Routes of WP-13a that answer 404 until their group writes them (PaymentRoutesTest proves the 404): a client must not be made for them. The
+ * list is exact. Whoever fills one describes it in the file and takes its line away here; at the end of WP-13a it is empty and goes.
+ */
+const OAP_NOT_YET = ['GET /bookings/{}/pay', 'GET /payments/{}', 'GET /me/payments', 'GET /me/payments/{}', 'POST /me/payments/{}/refund-requests', 'GET /me/papers/{}',
+    'POST /me/refunds/{}/to-wallet'];
+
 /** @return array<string, mixed> the parsed file */
 function oapFile(): array
 {
@@ -114,7 +121,7 @@ it('names every route of /api/v1 and no other', function (): void {
         }
     }
 
-    expect(array_values(array_diff($routes, array_keys(oapOperations()))))->toBe([])
+    expect(array_values(array_diff($routes, array_keys(oapOperations()))))->toBe(OAP_NOT_YET)
         ->and(array_values(array_diff(array_keys(oapOperations()), $routes)))->toBe([]);
 });
 

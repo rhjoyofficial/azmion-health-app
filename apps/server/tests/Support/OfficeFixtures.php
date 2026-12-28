@@ -34,7 +34,7 @@ final class OfficeFixtures
         // Who books for a child holds the role of the family first.
         PeopleFixtures::sync(Person::query()->where('user_id', $booker->id)->firstOrFail());
         $booking = BookingFixtures::held($booker, $personId, BookingFixtures::slot($doctorId, $start));
-        app(ConfirmBooking::class)->handle($booking->id, PaidBy::practice(), $booker);
+        app(ConfirmBooking::class)->handle($booking->id, PaidBy::free(), $booker);
 
         return $booking->refresh();
     }
