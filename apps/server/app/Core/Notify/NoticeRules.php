@@ -114,14 +114,14 @@ final class NoticeRules
     }
 
     /**
-     * The values that no title may name, whatever valuesFor() allows for the text: the notice centre shows the title alone to
-     * somebody who may no longer see the person or the consult (plan-WP-15 decision 16).
+     * The only values a title or the subject of a mail may name, whatever valuesFor() allows for the text below it: the notice
+     * centre shows the title alone to somebody who may no longer see the person or the consult (plan-WP-15 decision 16).
      *
      * @return list<string>
      */
-    public static function neverInTitle(): array
+    public static function valuesInTitle(): array
     {
-        return ['doctor'];
+        return ['brand'];
     }
 
     public static function goesInAnyCase(string $templateKey): bool
