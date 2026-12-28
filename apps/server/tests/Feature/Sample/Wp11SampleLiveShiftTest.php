@@ -29,6 +29,9 @@ beforeEach(function (): void {
     Storage::fake('local');
     $this->seed(DatabaseSeeder::class);
     app(SampleRunner::class)->run(SampleAction::Seed);
+    // The COMMIT of the seed: its checks run while its rows stand, and the reset is a transaction of its own, as in a real run.
+    DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+    DB::statement('SET CONSTRAINTS ALL DEFERRED');
     $sample = fn (string $code): string => (string) DB::table('doctors')->where('user_id', User::query()->where('email', strtolower($code).'@sample.dorodi.invalid')->value('id'))->value('id');
     $this->boss = $sample('SUP');
     $this->real = CalendarFixtures::doctor();
