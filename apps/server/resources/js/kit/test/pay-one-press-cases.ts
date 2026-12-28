@@ -299,9 +299,7 @@ export function casesOfTheKey(width: number, key: Key) {
             'a press of the mouse opened it: it still asks',
             async () => {
                 await opened();
-                const box = button('pay.go')
-                    .element()
-                    .getBoundingClientRect();
+                const box = button('pay.go').element().getBoundingClientRect();
                 act(() =>
                     clickAt([
                         box.left + box.width / 2,
