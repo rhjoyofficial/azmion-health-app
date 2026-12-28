@@ -42,7 +42,7 @@ final class GatewayBinding
             return $this->sslcommerz->gateway();
         }
 
-        return config('payments.gateway') === self::PRACTICE && $this->practiceIsAllowed() ? $this->for(self::PRACTICE) : null;
+        return config('payments.gateway') === self::PRACTICE && $this->practiceIsAllowed() ? $this->app->make(PracticeGateway::class) : null;
     }
 
     public function for(string $name): PaymentGateway

@@ -24,7 +24,7 @@ uses(RefreshDatabase::class);
  * text published in that time makes the consent due, and the AI may not listen. Handing the first answer on saved these two
  * statements once and turned that no into a yes (Wp12BookingWaitTest). Do not save them.
  */
-const BOOKING_STATEMENTS = 32;
+const BOOKING_STATEMENTS = 33;
 
 it('asks exactly as many statements as it needs, and only the consent twice, before and after the wait for the slot', function (): void {
     FlowsFixtures::boot();
@@ -49,8 +49,9 @@ it('asks exactly as many statements as it needs, and only the consent twice, bef
     $settings = array_filter($asked, fn (string $one): bool => str_contains($one, 'setting_'));
 
     expect($twice)->toBe(['consent_current' => 2, 'consent_documents' => 2])
-        // Sample mode before the transaction (from the cache on a server), the two times the booking names what it needs, and the share
-        // of the platform, which FeeLookup reads for itself with fresh() because it is money.
-        ->and($settings)->toHaveCount(4)
+        // Before the transaction, both from the cache on a server: has the office paused paying (WP-13a), and sample mode. Then the two
+        // times the booking names what it needs, and the share of the platform, which FeeLookup reads for itself with fresh() because
+        // it is money.
+        ->and($settings)->toHaveCount(5)
         ->and($asked)->toHaveCount(BOOKING_STATEMENTS);
 });

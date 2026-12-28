@@ -333,12 +333,13 @@ describe('the accept is refused, and changes nothing', function (): void {
         // Before anybody is made: PostgreSQL makes no key to a table with checks still open.
         DB::statement('CREATE UNIQUE INDEX oam_pair ON users (id, account_kind)');
         DB::statement('CREATE TABLE oam_planted (id uuid PRIMARY KEY, person_id uuid NOT NULL REFERENCES persons (id), some_user_id uuid, booking_id uuid, words text,
-            login_id uuid NOT NULL REFERENCES users (id), maybe_id uuid REFERENCES users (id), loose_id uuid NOT NULL,
+            login_id uuid NOT NULL REFERENCES users (id), maybe_id uuid REFERENCES users (id), loose_id uuid NOT NULL, first_id uuid NOT NULL REFERENCES oam_planted (id),
             half_id uuid NOT NULL, half_kind text, FOREIGN KEY (half_id, half_kind) REFERENCES users (id, account_kind))');
         [$holder, , , $child] = OwnMoveFixtures::family();
         [$young, $signUp] = OwnMoveFixtures::young();
         $move = OwnMoveFixtures::started($holder, $child, $young);
-        DB::table('oam_planted')->insert(['id' => (string) Str::uuid7(), 'person_id' => $child->id, 'some_user_id' => $isTheirs ? $young->id : $holder->id, 'words' => 'x',
+        $id = (string) Str::uuid7();
+        DB::table('oam_planted')->insert(['id' => $id, 'first_id' => $id, 'person_id' => $child->id, 'some_user_id' => $isTheirs ? $young->id : $holder->id, 'words' => 'x',
             'login_id' => $isTheirs ? $young->id : $holder->id, 'maybe_id' => $holder->id, 'loose_id' => $holder->id, 'half_id' => $holder->id]);
         $rows = [];
         foreach ($columns as $column => $row) {
@@ -364,6 +365,7 @@ describe('the accept is refused, and changes nothing', function (): void {
         'words beside their own login' => [['login_id' => [], 'words' => ['erase' => 'anonymise:words']], true, 'login_used_elsewhere'],
         'words beside a login that a row may lack' => [['maybe_id' => [], 'words' => ['erase' => 'anonymise:words']], false, 'login_used_elsewhere'],
         'words beside an id that is no key to a login' => [['loose_id' => [], 'words' => ['erase' => 'anonymise:words']], false, 'login_used_elsewhere'],
+        'words beside a key that every row has, but to another table' => [['first_id' => [], 'words' => ['erase' => 'anonymise:words']], false, 'login_used_elsewhere'],
         'words beside half of a key, which holds nothing while the other half is empty' => [['half_id' => [], 'words' => ['erase' => 'anonymise:words']], false, 'login_used_elsewhere'],
         'words beside a login that is not asked: WP-08' => [['login_id' => ['owner_wp' => 'WP-08'], 'words' => ['erase' => 'anonymise:words']], false, 'login_used_elsewhere'],
         'words alone' => [['words' => ['erase' => 'anonymise:words']], false, 'login_used_elsewhere'],

@@ -42,12 +42,16 @@ beforeEach(function (): void {
 afterEach(fn () => RightsFixtures::cleanFiles());
 
 it('stands in the copy: what the payer wrote and what we answered, not what a colleague noted, and nothing of others', function (): void {
+    // They wrote one for somebody else: their words are in it, our answer about the money of the other is not.
+    [$payer] = BookingFixtures::signedUp();
+    ($this->ask)($this->user, $payer, ['reason' => 'I asked this for my aunt', 'status' => 'answered', 'answer' => 'Dear Karima, it is on its way']);
+
     [, $job] = RightsFixtures::export($this->user, $this->person);
     expect($job->status)->toBe('ready');
     $page = html_entity_decode(RightsFixtures::zip((string) $job->file_id)['summary.html'], ENT_QUOTES | ENT_HTML5);
 
     expect($page)->toContain('My neighbour Jamal saw that the line was dead')->toContain('Paid twice by mistake')->toContain('Dear Rahima, it went back on Monday')->toContain('We rang you back')
-        ->toContain('Money asked back')->toContain('Our answer')->not->toContain('sounded upset')->not->toContain('Words of a stranger')->not->toContain('accounts_export.');
+        ->toContain('Money asked back')->toContain('Our answer')->toContain('I asked this for my aunt')->not->toContain('Karima')->not->toContain('sounded upset')->not->toContain('Words of a stranger')->not->toContain('accounts_export.');
 });
 
 it('loses its words at a deletion and keeps the rest with the money', function (): void {

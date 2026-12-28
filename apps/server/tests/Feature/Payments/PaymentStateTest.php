@@ -8,6 +8,7 @@ use App\Modules\Payments\Actions\Checkout\StopPayment;
 use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
 use App\Modules\Payments\Contracts\GatewayFailed;
 use App\Modules\Payments\Gateway\PracticeButton;
+use App\Modules\Payments\Support\Purposes;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -93,6 +94,17 @@ it('does not stop a payment for somebody whose right ended before the lock, or w
     }
     expect(fn () => $stop->handle($caregiver, $started->checkoutId))->toThrow(NotFoundHttpException::class)->and(Pay::basket()[0])->toBe('awaiting_payment');
 })->with(['before', 'while']);
+
+it('asks anew who may pay, also when it was answered a moment ago and nobody took a lock in between', function (): void {
+    $caregiver = BookingFixtures::caregiver($this->person, ['bookings', 'payments']);
+    app()->forgetScopedInstances();
+    $purpose = app(Purposes::class)->of('booking');
+    expect($purpose->mayPay($caregiver, $this->booking->id))->toBeTrue();
+
+    DB::table('caregiver_links')->where('caregiver_user_id', $caregiver->id)->update(['status' => 'revoked', 'revoked_at' => now(), 'ended_by' => $this->user->id]);
+
+    expect($purpose->mayPay($caregiver, $this->booking->id))->toBeFalse();
+});
 
 it('takes payments before refunds, as every other write does', function (): void {
     $id = (string) Pay::start($this->user, $this->booking->id)->paymentId;
