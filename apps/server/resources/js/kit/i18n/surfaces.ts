@@ -77,6 +77,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'feedback',
         'fees',
         'forms',
+        'money_office',
         'nav',
         'roster',
         'roster_swaps',
