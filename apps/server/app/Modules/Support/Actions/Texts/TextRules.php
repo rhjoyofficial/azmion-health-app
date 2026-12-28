@@ -30,9 +30,6 @@ final class TextRules
     /** Without them the message is of no use: the code, or the way to say no. */
     private const array NEVER_LEFT_OUT = ['code', 'link'];
 
-    /** Until NoticeRules has its method for it. */
-    private const array IN_A_TITLE = ['brand'];
-
     private const string PLACEHOLDER = '/\{\{\s*[a-z][a-z0-9_]*\s*\}\}/';
 
     public function __construct(
@@ -126,7 +123,7 @@ final class TextRules
     /** @return list<string> of these, what its title may name: a title is seen alone, also by somebody who may no longer read the text */
     public function titleValues(NotificationTemplate $text): array
     {
-        return $text->channel === NotifyChannel::Sms ? [] : array_values(array_intersect($this->values($text), self::IN_A_TITLE));
+        return $text->channel === NotifyChannel::Sms ? [] : array_values(array_intersect($this->values($text), NoticeRules::valuesInTitle()));
     }
 
     /** @return list<string> what the published text holds and the next one must hold too */
@@ -147,7 +144,7 @@ final class TextRules
 
     private function wrongInTitle(string $title): ?string
     {
-        $shown = array_diff($this->renderer->placeholders($title), self::IN_A_TITLE);
+        $shown = array_diff($this->renderer->placeholders($title), NoticeRules::valuesInTitle());
 
         return $shown === [] ? null : self::words('title_value', ['list' => self::listed(array_values($shown))]);
     }
