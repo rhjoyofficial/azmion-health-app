@@ -33,7 +33,7 @@ export function serverAnswers(
  * answers, changes the address, and ends the visit while this page still stands (seen in pay.browser.test.tsx).
  */
 export async function sentAway(
-    address = 'https://bank.example/pay',
+    address = 'https://bank.example/door',
 ): Promise<void> {
     const [url, options] = lastVisit();
 
