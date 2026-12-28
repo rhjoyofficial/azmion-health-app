@@ -161,6 +161,19 @@ it('keeps every row of somebody under a legal hold, also one with their login al
     }, []],
 ]);
 
+it('keeps a message about a held person whose reader was erased until the hold ends, then it goes by its age', function (): void {
+    $hold = LegalHold::factory()->create(['person_id' => $this->person->id]);
+    $orphan = fn (int $days): string => oldMessage($days, ['user_id' => null, 'person_id' => $this->person->id, 'to_hash' => null, 'to_masked' => null, 'provider' => null, 'status' => 'skipped', 'reason' => 'erased']);
+    $rows = [$orphan(100), $young = $orphan(5)];
+    $this->artisan('messages:end-old')->assertSuccessful();
+    expect(stillThere('message_logs', $rows))->toBe($rows);
+
+    $hold->forceFill(['released_at' => now(), 'release_reason' => 'The order has ended', 'released_by' => User::factory()->kind('staff')->create()->id])->save();
+    $this->artisan('messages:end-old')->assertSuccessful();
+
+    expect(stillThere('message_logs', $rows))->toBe([$young]);
+});
+
 it('deletes nothing that leads to a person when nobody says who is held, reports it once and does not end green', function (): void {
     $rows = [oldMessage(100)];
     $planned = [ScheduledNotification::factory()->create(['fire_at' => now()->subDays(100), 'status' => 'sent'])->id];
@@ -175,6 +188,30 @@ it('deletes nothing that leads to a person when nobody says who is held, reports
         ->and(DB::table('notice_keys')->where('key', 'like', 'test.key:%')->count())->toBe(0);
     Exceptions::assertReportedCount(1);
 });
+
+it('takes what still names an erased login, however young it is, also when nobody says who is held', function (bool $isSomebodyBound): void {
+    $erased = User::factory()->create();
+    DB::statement("UPDATE users SET phone_enc = NULL, phone_hash = NULL, email = NULL, pin_hash = NULL, status = 'erased', erased_at = now() WHERE id = ?", [$erased->id]);
+    $rows = fn (User $user): array => [
+        'message_logs' => oldMessage(0, ['user_id' => $user->id, 'template_key' => 'test.message', 'status' => 'skipped', 'reason' => 'no_number', 'provider' => null, 'to_hash' => null, 'to_masked' => null]),
+        'notifications' => oldNotice(0, ['user_id' => $user->id]),
+        'scheduled_notifications' => ScheduledNotification::factory()->create(['user_id' => $user->id])->id,
+    ];
+    [$late, $theirs] = [$rows($erased), $rows($this->user)];
+    if (! $isSomebodyBound) {
+        app()->offsetUnset(HeldPeople::class);
+        Exceptions::fake();
+    }
+
+    $run = $this->artisan('messages:end-old')->expectsOutputToContain('late message_logs: 1')
+        ->expectsOutputToContain('late notifications: 1')->expectsOutputToContain('late scheduled_notifications: 1');
+    $isSomebodyBound ? $run->assertSuccessful() : $run->assertFailed();
+    $run->run();
+
+    foreach ($late as $table => $id) {
+        expect(stillThere($table, [$id, $theirs[$table]]))->toBe([$theirs[$table]], $table);
+    }
+})->with(['somebody answers for the holds' => true, 'nobody does' => false]);
 
 it('ends the keys whose days are over and the counts of the SMS after 400 days', function (): void {
     foreach (['b' => now()->subSecond(), 'c' => now()->addSecond()] as $letter => $until) {

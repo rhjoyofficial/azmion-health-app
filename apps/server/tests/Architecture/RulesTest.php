@@ -504,6 +504,8 @@ const ARCH_ERASED_FILTERS = [
     'app/Modules/Accounts/Support/FamiliesSinceMove.php' => 'takes back what a taken number did, whatever the account is now',
     'app/Modules/Accounts/Support/DataRightsLists.php' => 'the data rights page shows switched-off people with their date (F1)',
     'app/Modules/Accounts/Support/Sections/FamilySection.php' => 'the names of the family in an export',
+    'app/Core/Notify/EndMessagesOf.php' => 'was the person of this message erased while it was written? It looks for erased people on purpose, and shows nobody',
+    'app/Core/Notify/LateRows.php' => 'the rows that still name an erased person: it looks for erased people on purpose, and shows nobody',
     'app/Modules/Payments/Support/FeeRows.php' => 'doctors.erased_at, the fee list of the doctors: no person is read',
 ];
 

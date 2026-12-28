@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Database\Casts\Bytea;
 use App\Core\Files\Models\StoredFile;
+use App\Core\Notify\Models\MessageLog;
 use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Doctors\Actions\Review\EraseDoctorApplication;
 use App\Modules\Doctors\Enums\ErasureOutcome;
@@ -64,6 +65,20 @@ it('names a real applicant without the mark of a sample', function (): void {
     Erasing::erase($doctor);
 
     expect($doctor->refresh()->bmdc_number)->toBe("ERASED-{$doctor->id}");
+});
+
+it('leaves no text, no login and no open message of the applicant in the message log', function (): void {
+    ['doctor' => $doctor] = Erasing::everywhere();
+    $theirs = ['user_id' => $doctor->user_id, 'template_key' => 'test.message', 'body_enc' => 'Your application', 'provider' => null, 'status' => 'queued', 'due_at' => now()];
+    MessageLog::factory()->create(['to_hash' => null, 'to_masked' => null] + $theirs);
+    $kept = MessageLog::factory()->create(['circle' => 'number', 'to_enc' => (string) $doctor->user->phone_enc, 'to_hash' => $doctor->user->phone_hash, 'to_masked' => '01XXXXXX123'] + $theirs);
+
+    Erasing::erase($doctor);
+
+    expect(MessageLog::query()->where('user_id', $doctor->user_id)->count())->toBe(0)
+        ->and(MessageLog::query()->whereNotNull('body_enc')->count())->toBe(0)
+        ->and(MessageLog::query()->whereNotNull('to_enc')->count())->toBe(0)
+        ->and($kept->refresh()->status)->toBe('skipped');
 });
 
 it('keeps the evidence, which holds ids and no name', function (): void {

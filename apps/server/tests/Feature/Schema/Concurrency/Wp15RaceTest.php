@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 use App\Core\Crypto\BlindIndex;
 use App\Core\Database\Casts\Bytea;
+use App\Core\DataRights\ErasureRun;
 use App\Core\Notify\AskAgain;
 use App\Core\Notify\BesideTheChange;
 use App\Core\Notify\Contracts\StillTrue;
 use App\Core\Notify\EndMessagesOf;
+use App\Core\Notify\LateRows;
 use App\Core\Notify\MessageAbout;
 use App\Core\Notify\MessageDelivery;
 use App\Core\Notify\Models\MessageLog;
+use App\Core\Notify\Models\ScheduledNotification;
 use App\Core\Notify\Outbox;
 use App\Core\Notify\OutgoingSms;
 use App\Core\Notify\Pot;
@@ -21,6 +24,7 @@ use App\Models\User;
 use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\InvitationTexts;
+use App\Modules\Foundation\Actions\TombstoneLogin;
 use Carbon\CarbonImmutable;
 use Database\Seeders\Core\NotificationTemplateSeeder;
 use Illuminate\Support\Facades\DB;
@@ -296,3 +300,61 @@ it('an erasure while a worker asks the service: the answer stands, and nothing o
         ->and($row->status)->toBe($order === 'taken, then erased' ? 'sending' : 'sent')
         ->and([$row->user_id, $row->about_id, $row->body_enc, $row->to_enc])->toBe([null, null, null, null]);
 })->with(RacePair::LEVELS)->with(['taken, then erased', 'erased, then answered', 'answered, then erased']);
+
+/** @return Closure(): string the whole erasure of a login without a person */
+function wp15EraseLogin(User $user): Closure
+{
+    return function () use ($user): string {
+        app()->forgetScopedInstances();
+        app(TombstoneLogin::class)->handle($user, new ErasureRun('data_rights', 'data_rights.deletion_request', 'race', (string) Str::uuid7()));
+
+        return 'erased';
+    };
+}
+
+/** @return array{messages: int, notices: int, planned: int} what still names this login */
+function wp15RowsOf(RacePair $pair, User $user): array
+{
+    return $pair->on(fn (): array => [
+        'messages' => MessageLog::query()->where('user_id', $user->id)->count(),
+        'notices' => DB::table('notifications')->where('user_id', $user->id)->count(),
+        'planned' => ScheduledNotification::query()->where('user_id', $user->id)->count(),
+    ]);
+}
+
+it('a message written before the erasure and committed after it: nothing of the person stays, also when no worker comes', function (string $level, bool $workerComes): void {
+    $user = $this->pair->committed(fn (): User => User::factory()->withPhone(WP15_NUMBER)->create());
+    $id = '';
+    $answer = $this->pair->race($level, function () use ($user, &$id): void {
+        $id = MessageFixtures::rowOnly(MessageFixtures::to($user));
+        DB::table('notifications')->insert(['id' => (string) Str::uuid7(), 'user_id' => $user->id, 'template_key' => 'test.message', 'template_version' => 1,
+            'channels' => '{in_app}', 'title' => 'Rahima', 'body_enc' => 'x', 'data' => '{}', 'created_at' => now()]);
+    }, wp15EraseLogin($user));
+
+    // The erasure waited for nobody and could not see the rows: they are there after it.
+    expect($answer)->toBe(['waited' => false, 'value' => 'erased', 'error' => null])
+        ->and(wp15RowsOf($this->pair, $user))->toBe(['messages' => 1, 'notices' => 1, 'planned' => 0]);
+
+    if ($workerComes) {
+        expect($this->pair->committed(fn () => app(MessageDelivery::class)->take($id)))->toBeNull()
+            ->and($this->pair->on(fn (): bool => MessageLog::query()->whereKey($id)->exists()))->toBeFalse();
+    }
+    expect($this->pair->on(fn (): array => app(LateRows::class)->end()))->toBe(['message_logs' => $workerComes ? 0 : 1, 'notifications' => 1, 'scheduled_notifications' => 0])
+        ->and($this->pair->on(fn (): bool => MessageLog::query()->whereKey($id)->exists()))->toBeFalse()
+        ->and(wp15RowsOf($this->pair, $user))->toBe(['messages' => 0, 'notices' => 0, 'planned' => 0]);
+})->with(RacePair::LEVELS)->with(['a worker comes' => true, 'only the night comes' => false]);
+
+it('a planned reminder that is written while the erasure runs goes in the night', function (string $level): void {
+    $user = $this->pair->committed(fn (): User => User::factory()->withPhone(WP15_NUMBER)->create());
+    $answer = $this->pair->raceThenAgain($level, wp15EraseLogin($user), function () use ($user): string {
+        ScheduledNotification::factory()->create(['user_id' => $user->id]);
+
+        return 'planned';
+    });
+
+    // The foreign key does not make it wait: the erasure changes no column of a whole unique index of `users`.
+    expect($answer)->toBe(['waited' => false, 'value' => 'planned', 'error' => null])
+        ->and(wp15RowsOf($this->pair, $user)['planned'])->toBe(1)
+        ->and($this->pair->on(fn (): array => app(LateRows::class)->end()))->toBe(['message_logs' => 0, 'notifications' => 0, 'scheduled_notifications' => 1])
+        ->and(wp15RowsOf($this->pair, $user))->toBe(['messages' => 0, 'notices' => 0, 'planned' => 0]);
+})->with(RacePair::LEVELS);
