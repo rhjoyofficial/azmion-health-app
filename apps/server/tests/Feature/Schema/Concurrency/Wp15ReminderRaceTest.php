@@ -46,7 +46,7 @@ beforeEach(function (): void {
     // A day before: nine o'clock in Dhaka.
     $this->clock->set('2027-01-17 03:00:00');
     $this->version = $this->pair->on(fn (): string => MyBookingFixtures::version($this->booking->id));
-    $this->told = fn (): int => $this->pair->on(fn (): int => Notification::query()->where('user_id', $this->user->id)->where('template_key', 'booking.reminder_day')->count());
+    $this->told = fn (): int => $this->pair->on(fn (): int => Notification::query()->where('user_id', $this->user->id)->where('template_key', 'like', 'booking.reminder%')->count());
 });
 
 afterEach(function (): void {
@@ -55,19 +55,22 @@ afterEach(function (): void {
     $this->pair->down();
 });
 
-function wp15aRemind(): string
+function wp15aRemind(int $mark = 1440): string
 {
     app()->forgetScopedInstances();
-    app(BookingReminders::class)->tell(1440, [test()->booking->id]);
+    app(BookingReminders::class)->tell($mark, [test()->booking->id]);
 
     return 'done';
 }
 
 it('two clocks at one moment: everybody hears it once, and one SMS is written', function (string $level): void {
-    $answer = $this->pair->raceThenAgain($level, wp15aRemind(...), wp15aRemind(...));
+    // The hour before: as the settings come, that is the one with an SMS.
+    $this->clock->set('2027-01-18 02:00:00');
+    $remind = fn (): string => wp15aRemind(60);
+    $answer = $this->pair->raceThenAgain($level, $remind, $remind);
 
     expect($answer)->toBe(['waited' => true, 'value' => 'done', 'error' => null])->and(($this->told)())->toBe(1)
-        ->and($this->pair->on(fn (): int => MessageLog::query()->where('user_id', $this->user->id)->where('template_key', 'booking.reminder_day')->count()))->toBe(1);
+        ->and($this->pair->on(fn (): int => MessageLog::query()->where('user_id', $this->user->id)->where('template_key', 'booking.reminder_hour')->count()))->toBe(1);
 })->with(RacePair::LEVELS);
 
 it('a reminder and a change of the booking at one moment: told before it, or not at all', function (string $level, string $change, bool $isReminderFirst): void {

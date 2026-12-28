@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Notify\Contracts\ReminderRound;
 use App\Core\Notify\Models\Notification;
+use App\Core\Notify\SmsByNotice;
 use App\Models\User;
 use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Models\Person;
@@ -45,6 +46,12 @@ function remBooking(): Booking
     return MyBookingFixtures::paid(test()->user, test()->person->id, test()->slot);
 }
 
+/** The office has switched on the SMS of all three; as it comes, only the hour has one. */
+function remSmsForAll(): void
+{
+    MessageFixtures::setting(SmsByNotice::KEY, ['reminder_minutes' => [1440, 60, 10]]);
+}
+
 /** @return array{0: array{0: User, 1: Person}, 1: array{0: User, 1: Person}, 2: Person} mother, father and their child */
 function remFamily(): array
 {
@@ -57,6 +64,7 @@ function remFamily(): array
 }
 
 it('tells a day, an hour and ten minutes before, each once, and nothing in between or afterwards', function (): void {
+    remSmsForAll();
     remBooking();
     foreach (['2027-01-16 08:59' => [], '2027-01-16 09:00' => [ReminderFixtures::DAY], '2027-01-16 09:01' => [], '2027-01-16 09:14' => [], '2027-01-17 07:59' => [],
         '2027-01-17 08:00' => [ReminderFixtures::HOUR], '2027-01-17 08:01' => [], '2027-01-17 08:49' => [], '2027-01-17 08:50' => [ReminderFixtures::SOON], '2027-01-17 08:51' => [],
@@ -69,6 +77,16 @@ it('tells a day, an hour and ten minutes before, each once, and nothing in betwe
     foreach ([ReminderFixtures::DAY, ReminderFixtures::HOUR, ReminderFixtures::SOON] as $key) {
         expect(ReminderFixtures::texted($key))->toBe([$this->user->id], $key);
     }
+});
+
+it('sends an SMS only for the marks the office switched on: as it comes, the hour', function (): void {
+    remBooking();
+    foreach (['2027-01-16 09:00', '2027-01-17 08:00', '2027-01-17 08:50'] as $at) {
+        ReminderFixtures::at($at);
+    }
+
+    expect(ReminderFixtures::told($this->user))->toHaveCount(3)
+        ->and(array_map(ReminderFixtures::texted(...), [ReminderFixtures::DAY, ReminderFixtures::HOUR, ReminderFixtures::SOON]))->toBe([[], [$this->user->id], []]);
 });
 
 it('says the doctor, the date and the time in Dhaka, the hours of the booking and the minutes that are left, and leads to the booking', function (): void {
@@ -118,7 +136,9 @@ it('does not tell again when another doctor takes the consult at the same time, 
     ReminderFixtures::at('2027-01-16 09:00');
     $other = CalendarFixtures::doctor();
     DB::table('doctors')->where('id', $other)->update(['full_name' => 'Dr. Second']);
-    DB::table('bookings')->where('id', $booking->id)->update(['doctor_id' => $other]);
+    $slot = BookingFixtures::slot($other, '2027-01-17 09:00');
+    DB::table('slots')->where('id', $booking->slot_id)->update(['booking_id' => null]);
+    DB::table('bookings')->where('id', $booking->id)->update(['doctor_id' => $other, 'slot_id' => $slot]);
     ReminderFixtures::at('2027-01-16 09:01');
     expect(ReminderFixtures::told($this->user))->toBe([ReminderFixtures::DAY]);
     ReminderFixtures::at('2027-01-17 08:00');
@@ -127,6 +147,7 @@ it('does not tell again when another doctor takes the consult at the same time, 
 });
 
 it('gives a consult that went away and came back before its mark the reminder it would have had', function (): void {
+    remSmsForAll();
     $booking = remBooking();
     ReminderFixtures::move($this->user, $booking, BookingFixtures::slot($this->doctor, '2027-01-20 09:00'));
     ReminderFixtures::move($this->user, $booking->refresh(), $this->slot);
@@ -311,10 +332,10 @@ it('asks the bookings with as many statements for sixty as for one, and hands ou
     Queue::fake();
     $hold = fn (array $ids): int => ReminderFixtures::statements(fn () => DB::transaction(fn () => app(BookingsToRemind::class)->hold($ids)));
     $handOut = fn (): int => ReminderFixtures::statements(fn () => app(BookingReminders::class)->handOut());
+    // The settings are read before anything is counted.
     app(BookingReminders::class)->handOut();
     [$one, $oneHeld] = [$handOut(), $hold([$booking->id])];
     $ids = [$booking->id, ...ReminderFixtures::many($booking, 59, '2027-01-17 09:00')];
-    app()->forgetScopedInstances();
 
     expect($handOut())->toBe($one)->and($hold($ids))->toBe($oneHeld)->toBeLessThanOrEqual(18);
     Queue::fake();
@@ -343,7 +364,7 @@ it('finds the bookings of a minute, their history and the keys by an index', fun
     };
 
     expect($booking->id)->toBeString()
-        ->and($plan('order by "scheduled_start" asc'))->toContain('bookings_noshow_index')
+        ->and($plan('order by "scheduled_start" asc'))->toContain('Index Cond: ((scheduled_start >= ')
         ->and($plan('min(step.changed_at)'))->toContain('booking_status_history_')->toContain('booking_moves_')
         ->and($plan('FROM notice_keys WHERE key = ANY'))->toContain('notice_keys_pkey');
 });
