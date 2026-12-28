@@ -46,8 +46,10 @@ final class BookingReminders implements ReminderRound
     /** So many minutes of a standstill are made good, and never more than half of the time the mark leaves. */
     private const int LATE_MINUTES = 15;
 
-    /** The bookings of one transaction: a patient who cancels one of them waits until all are told, which must stay under a second. */
-    private const int AT_ONCE = 25;
+    /** The bookings of one transaction: a patient who cancels one of them waits until all are told, about 35 ms for each. */
+    private const int AT_ONCE = 10;
+
+    private const int JOB_SIZE = 50;
 
     public function __construct(
         private readonly Clock $clock,
@@ -71,7 +73,7 @@ final class BookingReminders implements ReminderRound
                 }
             }
             $open = array_map(fn (string $once): string => $due[$once], $this->keys->untold(array_keys($due)));
-            foreach (array_chunk($open, self::AT_ONCE) as $some) {
+            foreach (array_chunk($open, self::JOB_SIZE) as $some) {
                 RemindOfBookings::dispatch($mark, $some);
             }
         }
