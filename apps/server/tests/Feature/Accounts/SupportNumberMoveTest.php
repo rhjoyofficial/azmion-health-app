@@ -314,7 +314,7 @@ it('tells operations that a request waits, with no name and no number', function
         ->and(AccessFixtures::notices($user, 'accounts.phone_move_received'))->toBe(0);
 });
 
-it('sends the warning again when the job runs again after the request was written, and opens nothing twice', function (): void {
+it('opens nothing twice and writes no second warning when the job runs again: the first is on its way or was handed over', function (): void {
     [$user] = PeopleFixtures::patient();
     Queue::fake([OpenSupportNumberMoveJob::class]);
     supportMoveSubmit('api', MoveFixtures::form($user))->assertStatus(202);
@@ -324,7 +324,7 @@ it('sends the warning again when the job runs again after the request was writte
     app()->call([$job, 'handle']);
 
     expect(supportMoveRequests())->toHaveCount(1)
-        ->and(AccessFixtures::texts((string) $user->phone_enc, 'accounts.phone_move_requested'))->toHaveCount(2);
+        ->and(AccessFixtures::texts((string) $user->phone_enc, 'accounts.phone_move_requested'))->toHaveCount(1);
 });
 
 it('opens nothing when the account moved to another number before the job ran', function (): void {
