@@ -82,7 +82,7 @@ export type Quote = {
 /** `flash.payment_problem`, once, after a refusal. `code` is a word of `payment_errors`. */
 export type PaymentProblemFlash = {
     code: string;
-    /** `price_changed`: `quote`. `below_minimum`: `minimum`. `due_in_other_payment`: `checkout_id`, only for whoever may see that payment. */
+    /** `price_changed`: `quote`. `below_minimum`: `minimum`. `refund_changed`: `taka`. `due_in_other_payment`: `checkout_id`, only for whoever may see that payment. */
     facts: Record<string, unknown>;
 };
 
