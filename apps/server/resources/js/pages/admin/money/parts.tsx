@@ -345,7 +345,9 @@ function useWhat(): (row: WaitingRow) => string {
     return (row) =>
         [
             t(`money_office.asks.${row.asks}`),
-            row.amountTaka === null ? row.setting : format.money(row.amountTaka),
+            row.amountTaka === null
+                ? row.setting
+                : format.money(row.amountTaka),
         ]
             .filter(Boolean)
             .join(', ');

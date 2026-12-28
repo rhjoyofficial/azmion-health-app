@@ -120,16 +120,14 @@ it.each(combinations)(
             props,
         });
         await userEvent.click(
-            page.getByRole('button', { name: w(locale, 'money_office.hand.go') }),
+            page.getByRole('button', {
+                name: w(locale, 'money_office.hand.go'),
+            }),
         );
 
         await expect.element(page.getByRole('alertdialog')).toBeInTheDocument();
         expectFits(360);
         await expectNoAxeViolationsAll();
-        await shoot(
-            `W13-money-ask-360-${locale}-${theme}.png`,
-            360,
-            'wp-09',
-        );
+        await shoot(`W13-money-ask-360-${locale}-${theme}.png`, 360, 'wp-09');
     },
 );

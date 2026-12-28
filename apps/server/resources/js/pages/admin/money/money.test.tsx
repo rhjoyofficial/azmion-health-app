@@ -170,9 +170,7 @@ describe('the first page', () => {
         expect(
             screen.getByRole('link', { name: 'Open: Held payments' }),
         ).toHaveAttribute('href', home.urls.held);
-        expect(
-            screen.queryByRole('link', { name: /Differences/ }),
-        ).toBeNull();
+        expect(screen.queryByRole('link', { name: /Differences/ })).toBeNull();
     });
 
     it('shows no way to the refunds without the right', () => {

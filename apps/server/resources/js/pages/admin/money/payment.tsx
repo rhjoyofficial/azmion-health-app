@@ -73,16 +73,13 @@ export default function FinancePayment({
                         {payment.tranId}
                     </Fact>
                     <Fact label={t('money_office.payment.bank_number')}>
-                        {bankNumber ??
-                            t('money_office.payment.no_bank_number')}
+                        {bankNumber ?? t('money_office.payment.no_bank_number')}
                     </Fact>
                 </dl>
                 {payment.unusedReason === null ? null : (
                     <Alert
                         tone="info"
-                        title={t(
-                            `money_office.unused.${payment.unusedReason}`,
-                        )}
+                        title={t(`money_office.unused.${payment.unusedReason}`)}
                     />
                 )}
             </AdminCard>
