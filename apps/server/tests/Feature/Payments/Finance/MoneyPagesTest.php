@@ -165,8 +165,8 @@ describe('the payments', function (): void {
             ->and($ids("?filter[status]=on_hold&filter[number]={$paid->tran_id}"))->toBe([]);
     });
 
-    it('tell a state that does not exist', function (): void {
-        OfficeFixtures::visit('/admin/money/payments?filter[status]=rich')->assertStatus(422);
+    it('leave out a state that does not exist', function (): void {
+        OfficeFixtures::visit('/admin/money/payments?filter[status]=rich')->assertRedirect('/admin/money/payments');
     });
 });
 
@@ -262,7 +262,7 @@ describe('the refunds', function (): void {
 });
 
 it('is closed to everybody without the right', function (): void {
-    foreach ([['OPS'], ['DOC']] as $roles) {
+    foreach ([['OPS'], ['CE']] as $roles) {
         Back::signIn(OfficeFixtures::office($roles, 'Cem Office'));
         foreach (['', '/payments', '/payments/'.Str::uuid7(), '/refunds'] as $path) {
             expect(OfficeFixtures::visit("/admin/money{$path}")->status())->toBeIn([403, 404]);

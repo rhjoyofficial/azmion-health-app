@@ -82,7 +82,7 @@ it('released: it counts as paid, and the consult is given', function (): void {
 it('released after the time is gone: all the money goes back', function (): void {
     $payment = ($this->risky)();
     Pay::runOut($this->clock, $this->booking);
-    DB::table('slots')->where('id', $this->booking->slot_id)->update(['starts_at' => $this->clock->now()->addMinute(), 'ends_at' => $this->clock->now()->addMinutes(20)]);
+    $this->clock->set('2027-01-17 10:00:00');
     ($this->do)('release', $payment);
     expect($payment->refresh()->status)->toBe('paid')->and($payment->unused_reason)->not->toBeNull()->and(Pay::balances())->toBe([1100 => 500, 2210 => 500]);
 });

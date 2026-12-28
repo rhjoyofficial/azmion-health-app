@@ -198,8 +198,7 @@ describe('the answer to a patient', function (): void {
         expect(($this->said)(($this->press)("refund-requests/{$request->id}/answer", ['note' => '  We called you, all is well now.  ']), 'answered'))->toBeTrue()
             ->and($request->refresh()->only(['status', 'answer', 'refund_id']))->toBe(['status' => 'answered', 'answer' => 'We called you, all is well now.', 'refund_id' => null])
             ->and(Back::told($this->user))->toContain(MoneyNotices::REQUEST_ANSWERED);
-        $lines = (string) json_encode([DB::table('audit_logs')->get(), DB::table('notifications')->get()]);
-        expect($lines)->toContain('refund_request.answered')->not->toContain('all is well')->not->toContain('fever');
+        expect(Back::written())->toContain('refund_request.answered')->not->toContain('all is well')->not->toContain('fever');
     });
 
     it('is given once: the later one is told, also when the refund was the answer', function (): void {

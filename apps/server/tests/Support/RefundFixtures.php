@@ -16,12 +16,15 @@ use App\Modules\Payments\Jobs\DueRefundsJob;
 use App\Modules\Payments\Models\MoneyDifference;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
-use Inertia\Inertia;
 
 /** Refunds on their way to the practice bank, for the tests of WP-13a. Every step is a request, or a job, of its own. */
 final class RefundFixtures
 {
+    /** What the whole site gives to every page of the office. */
+    private const array SHARED = ['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices', 'stepUp', 'problem', 'pickedPerson'];
+
     public static function send(string $refundId): Refund
     {
         app()->forgetScopedInstances();
@@ -80,7 +83,7 @@ final class RefundFixtures
     public static function page(string $url, string $component): array
     {
         $page = json_decode((string) json_encode(OfficeFixtures::visit($url)->assertOk()->viewData('page')), true);
-        $props = array_diff_key($page['props'], Inertia::getShared());
+        $props = array_diff_key($page['props'], array_flip(self::SHARED));
         expect($page['component'])->toBe($component)->and(PaymentPagesContract::mismatches($component, $props))->toBe([]);
 
         return $props;
@@ -100,6 +103,12 @@ final class RefundFixtures
         PayFixtures::commitChecks();
 
         return $answer;
+    }
+
+    /** Every word of the audit log and of the notices, for "it stands nowhere there". */
+    public static function written(): string
+    {
+        return implode(' ', array_map(static fn (string $table): string => (string) DB::table($table)->selectRaw("string_agg({$table}::text, ' ') AS words")->value('words'), ['audit_logs', 'notifications']));
     }
 
     private static function number(?Payment $payment): string

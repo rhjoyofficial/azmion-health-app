@@ -11,7 +11,6 @@ use App\Modules\Payments\Models\RefundRequest;
 use App\Modules\Payments\Support\MoneyNotices;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\BookingFixtures;
@@ -59,7 +58,7 @@ it('is one request with that of the patient', function (): void {
 it('is not written by a patient or somebody without the right', function (): void {
     Pay::paid($this->user, $this->booking->id);
     expect(fn () => ($this->ask)($this->user))->toThrow(AuthorizationException::class)
-        ->and(fn () => ($this->ask)(OfficeFixtures::office(['CNT'], 'Dora Office')))->toThrow(AuthorizationException::class)
+        ->and(fn () => ($this->ask)(OfficeFixtures::office(['CE'], 'Dora Office')))->toThrow(AuthorizationException::class)
         ->and(fn () => ($this->ask)(id: (string) Str::uuid7()))->toThrow(NotFoundHttpException::class);
     expect(RefundRequest::query()->count())->toBe(0);
 });
@@ -82,6 +81,6 @@ it('comes in by its door without a PIN, and its words stay in the row', function
     Back::write($url, ['reason' => PAY13_CALLED])->assertStatus(303)->assertSessionHasNoErrors();
     expect(RefundRequest::query()->sole()->reason)->toBe(PAY13_CALLED)
         ->and((string) json_encode(session()->all(), JSON_UNESCAPED_UNICODE))->toContain(Words::get('money_office.toast.asked'))->not->toContain('fever')
-        ->and((string) json_encode([DB::table('audit_logs')->get(), DB::table('notifications')->get()]))->not->toContain('fever');
+        ->and(Back::written())->toContain('refund_request.asked')->not->toContain('fever');
     Back::write('/admin/money/checkouts/'.Str::uuid7().'/refund-request', ['reason' => PAY13_CALLED])->assertNotFound();
 });

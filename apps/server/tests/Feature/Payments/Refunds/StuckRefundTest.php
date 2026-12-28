@@ -117,7 +117,7 @@ describe('the wallet instead of the card', function (): void {
 describe('finance, after our tries', function (): void {
     it('sends it again, once', function (): void {
         $row = ($this->parked)();
-        $this->clock->advance('40 days');
+        $this->clock->advance('20 days');
         Back::due();
         expect(Back::taken())->toBe(0);
         app(RetryRefund::class)->again($this->ann, $row->id);

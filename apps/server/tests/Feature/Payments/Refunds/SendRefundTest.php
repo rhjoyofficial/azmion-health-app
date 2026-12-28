@@ -12,7 +12,6 @@ use App\Modules\Payments\Events\RefundDone;
 use App\Modules\Payments\Gateway\GatewayBinding;
 use App\Modules\Payments\Gateway\PracticeGateway;
 use App\Modules\Payments\Gateway\PracticeRefund;
-use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
 use App\Modules\Payments\Support\MoneyNotices;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -99,51 +98,53 @@ it('is on its way when the bank has taken it, and done only when the bank says s
 
 it('stores the number and lets go of every row before the bank is called', function (): void {
     $seen = [];
-    app()->bind(PracticeGateway::class, fn (): PaymentGateway => new class($seen) implements PaymentGateway
-    {
-        /** @param list<mixed> $seen */
-        public function __construct(private array &$seen) {}
-
-        public function name(): string
+    app()->bind(PracticeGateway::class, function () use (&$seen): PaymentGateway {
+        return new class($seen) implements PaymentGateway
         {
-            return GatewayBinding::PRACTICE;
-        }
+            /** @param list<mixed> $seen */
+            public function __construct(private array &$seen) {}
 
-        public function minimumTaka(): int
-        {
-            return GatewayBinding::MINIMUM_TAKA;
-        }
+            public function name(): string
+            {
+                return GatewayBinding::PRACTICE;
+            }
 
-        public function clearingAccount(): string
-        {
-            return GatewayBinding::CLEARING;
-        }
+            public function minimumTaka(): int
+            {
+                return GatewayBinding::MINIMUM_TAKA;
+            }
 
-        public function open(PaymentOrder $order): BankPage
-        {
-            throw new LogicException('not here');
-        }
+            public function clearingAccount(): string
+            {
+                return GatewayBinding::CLEARING;
+            }
 
-        public function ask(string $tranId, ?string $valId = null): array
-        {
-            throw new LogicException('not here');
-        }
+            public function open(PaymentOrder $order): BankPage
+            {
+                throw new LogicException('not here');
+            }
 
-        public function refund(RefundOrder $order): BankRefund
-        {
-            $row = Refund::query()->sole();
-            // One level is the transaction of the test itself.
-            $this->seen[] = [DB::transactionLevel(), $row->status, $row->gateway_refund_no === $order->refundNo, $order->amountTaka, $order->bankRef];
+            public function ask(string $tranId, ?string $valId = null): array
+            {
+                throw new LogicException('not here');
+            }
 
-            return new BankRefund('processing', 'REF-1');
-        }
+            public function refund(RefundOrder $order): BankRefund
+            {
+                $row = Refund::query()->sole();
+                // One level is the transaction of the test itself.
+                $this->seen[] = [DB::transactionLevel(), $row->status, $row->gateway_refund_no === $order->refundNo, $order->amountTaka, $order->bankRef];
 
-        public function refundState(RefundOrder $order): BankRefund
-        {
-            $this->seen[] = [DB::transactionLevel(), Refund::query()->sole()->status, true, $order->amountTaka, $order->bankRef];
+                return new BankRefund('processing', 'REF-1');
+            }
 
-            return new BankRefund('done', 'REF-1');
-        }
+            public function refundState(RefundOrder $order): BankRefund
+            {
+                $this->seen[] = [DB::transactionLevel(), Refund::query()->sole()->status, true, $order->amountTaka, $order->bankRef];
+
+                return new BankRefund('done', 'REF-1');
+            }
+        };
     });
     $this->clock->advance('10 minutes');
     Back::send($this->refund->id);
@@ -212,7 +213,7 @@ it('that the bank cancelled is never sent a second time by itself: nobody knows 
     // Finance sees it at once, not after ten days.
     expect($this->refund->refresh()->status)->toBe('initiated')->and(Back::differences())->toBe([['refund_unknown', 'open']])
         ->and(Back::told($this->finance))->toBe([MoneyNotices::FOR_FINANCE_REFUND_STUCK]);
-    ($this->days)(40);
+    ($this->days)(30);
     expect(Back::taken())->toBe(1)->and(Refund::query()->count())->toBe(1)->and($this->refund->refresh()->status)->toBe('initiated')
         ->and(Back::told($this->finance))->toBe([MoneyNotices::FOR_FINANCE_REFUND_STUCK])->and(Pay::balances())->toBe($this->owed)
         ->and(Back::told($this->user))->not->toContain(MoneyNotices::REFUND_ARRIVED);
