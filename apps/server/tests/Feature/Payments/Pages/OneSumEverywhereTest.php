@@ -11,10 +11,15 @@ use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Support\CancelBy;
 use App\Modules\Payments\Actions\Refunds\OpenRefund;
 use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
+use App\Modules\Payments\Contracts\BookingDebts;
+use App\Modules\Payments\Gateway\PracticeButton;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\Refund;
+use App\Modules\Payments\Support\ConsultMoneyReader;
+use App\Modules\Payments\Support\ConsultRefund;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Support\BookingFixtures;
 use Tests\Support\BookingPagesContract;
 use Tests\Support\CalendarFixtures;
@@ -53,6 +58,25 @@ beforeEach(function (): void {
         app(CancelBooking::class)->handle($booking->id, CancelBy::office($this->ann, true, null, 'The patient called.', MyBookingFixtures::version($booking->id)));
         app()->forgetScopedInstances();
     };
+    /** Given by hand while the consult still stands; the doctor keeps their part. */
+    $this->byHand = function (Booking $booking, int $taka): void {
+        DB::transaction(function () use ($booking, $taka): void {
+            $money = app(ConsultMoneyReader::class)->lock(app(BookingDebts::class)->lock($booking->id));
+            app(OpenRefund::class)->forConsult(new ConsultRefund($booking->id, 'refund_by_hand', $id = (string) Str::uuid7(), 'complaint', $id, $taka, $taka, 0,
+                weAlone: true, bp: 10_000, toCard: true, requestedBy: $this->ann->id, approvedBy: $this->ben->id, needsSecond: true), $money);
+        });
+    };
+    $this->twice = function (): Booking {
+        $booking = Pay::booked($this->user, $this->person->id, BookingFixtures::slot($this->doctor, '2027-01-17 09:00'));
+        $id = (string) Pay::start($this->user, $booking->id)->paymentId;
+        Pay::press($id, PracticeButton::Twice);
+        Pay::check($id);
+
+        return $booking->refresh();
+    };
+    /** @return array{0: int, 1: int} what `refunds` gives back for this booking, and what closed a due of it */
+    $this->given = fn (Booking $booking): array => [(int) Refund::query()->where('booking_id', $booking->id)->whereIn('status', ['approved', 'succeeded'])->sum('amount_taka'),
+        (int) DB::table('patient_dues')->where('booking_id', $booking->id)->sum('netted_taka')];
     /** What the four places say. @return array<string, mixed> */
     $this->said = function (Booking $booking): array {
         PeopleFixtures::web($this->user);
@@ -224,6 +248,88 @@ it('shows before the button exactly what comes after it', function (Closure $bef
     'a due above what comes back' => [fn (Booking $booking) => Pay::due($booking, 600), 5000, '2027-01-16 17:00:00'],
 ]);
 
+it('offers what the cancel then gives, whatever was paid and given back before', function (Closure $story, int $shareBp, int $back, int $due): void {
+    $booking = $story->call($this)->refresh();
+    if ($shareBp === 5000) {
+        $this->clock->set('2027-01-16 17:00:00');
+    }
+    app()->forgetScopedInstances();
+    $before = ($this->given)($booking);
+    $offer = app(BookingParts::class)->cancelOffer($booking);
+    expect([$offer['shareBp'], $offer['shareTaka'], $offer['dueTaka']])->toBe([$shareBp, $back, $due]);
+
+    ($this->cancel)($booking, $shareBp, $offer['asksRefundTo'] ? 'original_method' : null);
+    expect(($this->settle)($booking))->toBeTrue();
+    $after = ($this->given)($booking);
+    expect([$after[0] - $before[0], $after[1] - $before[1]])->toBe([$back, $due]);
+})->with([
+    'half of an odd fee: half up' => [fn (): Booking => ($this->sold)(333), 5000, 167, 0],
+    'paid by the wallet alone' => [function (): Booking {
+        Pay::wallet($this->user->id, 500);
+        $booking = Pay::booked($this->user, $this->person->id, BookingFixtures::slot($this->doctor, '2027-01-17 09:00'));
+        Pay::start($this->user, $booking->id, useWallet: true, shown: 0);
+
+        return $booking;
+    }, 5000, 250, 0],
+    'our charge lies in the basket' => [function (): Booking {
+        Pay::set('payments.money_model', 'pass_through');
+        $booking = Pay::booked($this->user, $this->person->id, BookingFixtures::slot($this->doctor, '2027-01-17 09:00'));
+        Pay::paid($this->user, $booking->id, shown: 600);
+
+        return $booking;
+    }, 5000, 300, 0],
+    'our charge, and an open due' => [function (): Booking {
+        Pay::set('payments.money_model', 'pass_through');
+        $booking = Pay::booked($this->user, $this->person->id, BookingFixtures::slot($this->doctor, '2027-01-17 09:00'));
+        Pay::paid($this->user, $booking->id, shown: 600);
+        Pay::due($booking, 40);
+
+        return $booking;
+    }, 5000, 300, 40],
+    'a dearer doctor, the difference still open' => [function (): Booking {
+        Pay::pass($booking = ($this->sold)(), feeTaka: 600);
+
+        return $booking;
+    }, 5000, 200, 100],
+    'a dearer doctor, the difference paid in a second basket' => [function (): Booking {
+        Pay::pass($booking = ($this->sold)(), feeTaka: 600);
+        Pay::paid($this->user, Pay::booked($this->user, $this->person->id, BookingFixtures::slot($this->doctor, '2027-01-18 09:00'))->id, shown: 600);
+
+        return $booking;
+    }, 5000, 300, 0],
+    'a part was given back by hand before' => [function (): Booking {
+        $booking = ($this->sold)();
+        ($this->byHand)($booking, 100);
+
+        return $booking;
+    }, 5000, 150, 0],
+    'nearly all was given back by hand before' => [function (): Booking {
+        $booking = ($this->sold)();
+        ($this->byHand)($booking, 400);
+
+        return $booking;
+    }, 5000, 0, 0],
+    'a part by hand, and then all of it' => [function (): Booking {
+        $booking = ($this->sold)();
+        ($this->byHand)($booking, 100);
+
+        return $booking;
+    }, 10_000, 400, 0],
+    'the bank took it twice' => [fn (): Booking => ($this->twice)(), 5000, 250, 0],
+]);
+
+it('keeps money that came twice out of the booking: it goes back by itself, and the page of the payment names it', function (): void {
+    $booking = ($this->twice)();
+    expect(Pay::refunds())->toBe([['paid_twice', 'approved', 500, 0, 500]])->and(Refund::query()->sole()->booking_id)->toBeNull()
+        ->and(app(MoneyBack::class)->of([$booking->id]))->toBe([]);
+
+    PeopleFixtures::web($this->user);
+    expect(PeopleFixtures::page("/app/people/{$this->person->id}/bookings/{$booking->id}")[1]['own']['refund'])->toBeNull()
+        ->and(array_column(PeopleFixtures::page('/app/payments/'.Checkout::query()->sole()->id)[1]['refunds'], 'backTaka', 'reason'))->toBe(['paid_twice' => 500]);
+    OfficeFixtures::signIn($this->ann);
+    expect(OfficeFixtures::props("/admin/bookings/{$booking->id}")['refund'])->toBeNull();
+});
+
 it('asks as much for a page of bookings as for one, and reads from the index', function (): void {
     $money = app(MoneyBack::class);
     $ids = [($this->sold)()->id];
@@ -238,6 +344,7 @@ it('asks as much for a page of bookings as for one, and reads from the index', f
     $shares = static fn (array $of): array => array_fill_keys($of, ['feeTaka' => 500, 'bp' => 5000]);
     $of = $count(fn () => $money->of($ids));
     $offered = $count(fn () => $money->offered($shares($ids)));
+    Pay::set('booking.max_unpaid', 3);
     foreach (['10:00', '11:00', '12:00'] as $hour) {
         $ids[] = Pay::booked($this->user, $this->person->id, BookingFixtures::slot(CalendarFixtures::doctor(), "2027-01-17 {$hour}"))->id;
     }
@@ -245,7 +352,8 @@ it('asks as much for a page of bookings as for one, and reads from the index', f
 
     DB::enableQueryLog();
     DB::flushQueryLog();
-    $money->of($ids);
+    // Of one booking: in a table of a few rows a list of them is not worth an index.
+    $money->of([$ids[0]]);
     $asked = DB::getQueryLog();
     DB::disableQueryLog();
     expect(IndexPlan::of($asked[0]['query'], $asked[0]['bindings']))->toContain('refunds_booking_id_index')
