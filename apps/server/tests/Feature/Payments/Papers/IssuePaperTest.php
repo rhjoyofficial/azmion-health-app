@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Payments\Actions\Papers\IssuePaper;
+use App\Modules\Payments\Actions\Papers\MissingPapers;
 use App\Modules\Payments\Actions\Refunds\OpenRefund;
 use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
 use App\Modules\Payments\Enums\PaperKind;
@@ -117,8 +118,11 @@ it('makes no paper about a basket that nobody paid', function (): void {
     $open = Checkout::factory()->create();
     CheckoutLine::factory()->create(['checkout_id' => $open->id]);
     $free = Checkout::factory()->create(['status' => 'free', 'subtotal_taka' => 0, 'total_taka' => 0]);
+    // The database allows a sum on a basket that is not bought; the state decides, not the sum.
+    $notBought = Checkout::factory()->create(['subtotal_taka' => 500, 'total_taka' => 500, 'money_paid_taka' => 500]);
+    CheckoutLine::factory()->create(['checkout_id' => $notBought->id, 'kind' => 'doctor_service', 'amount_taka' => 500]);
 
-    expect($this->issue->ofBasket($open->id))->toBe([])->and($this->issue->ofBasket($free->id))->toBe([])->and(Papers::papers())->toBe([])->and(Papers::counters())->toBe([]);
+    expect($this->issue->ofBasket($open->id))->toBe([])->and($this->issue->ofBasket($free->id))->toBe([])->and($this->issue->ofBasket($notBought->id))->toBe([])->and(Papers::papers())->toBe([])->and(Papers::counters())->toBe([]);
 });
 
 it('gives money that bought nothing no paper, neither when it came nor when it goes back', function (): void {
@@ -135,7 +139,7 @@ it('gives money that bought nothing no paper, neither when it came nor when it g
     $this->issue->ofBasket($second->checkout_id);
 
     expect($refund->reason_code)->toBe('paid_twice')->and($this->issue->ofRefund($refund->id))->toBeNull()
-        ->and(Papers::papers())->toBe([['RCT-2027-000001', 'receipt', 500, [['consult', 500, 'exempt']]]])->and(Invoice::query()->sole()->payment_id)->toBe($second->id);
+        ->and(app(MissingPapers::class)->refunds())->toBe([])->and(Papers::papers())->toBe([['RCT-2027-000001', 'receipt', 500, [['consult', 500, 'exempt']]]])->and(Invoice::query()->sole()->payment_id)->toBe($second->id);
 });
 
 it('gives a refund one credit note with a series of its own', function (): void {
@@ -207,7 +211,7 @@ it('goes on after 999,999 with a longer number', function (): void {
 it('gives no number outside of a transaction, where it could not go back', function (): void {
     DB::shouldReceive('transactionLevel')->andReturn(0);
     app(PaperNumbers::class)->next(PaperKind::Receipt, $this->clock->now());
-})->throws(LogicException::class);
+})->throws(LogicException::class, 'a number of a paper needs the transaction of its paper');
 
 it('adds an invoice for the purposes of the setting, with the same lines, once', function (): void {
     Pay::set('documents.invoice_purposes', ['package', 'booking']);
