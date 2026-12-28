@@ -152,7 +152,7 @@ final class SettlePayment
             BankState::Cancelled => PaymentStatus::Cancelled,
             BankState::Expired => PaymentStatus::Expired,
             // The page stands open; the patient may still pay there until the kept time is over.
-            BankState::Unattempted => $basket->expires_at !== null && $basket->expires_at->lessThanOrEqualTo($now) ? PaymentStatus::Expired : null,
+            BankState::Unattempted => $basket->expires_at->lessThanOrEqualTo($now) ? PaymentStatus::Expired : null,
             BankState::Unknown => $payment->created_at->addMinutes($this->settings->int('payments.unknown_after_minutes'))->lessThanOrEqualTo($now) ? PaymentStatus::Expired : null,
             BankState::Valid => throw new LogicException('a valid try is money'),
         };
