@@ -69,11 +69,17 @@ it('loses its words at a deletion and keeps the rest with the money', function (
     expect(json_encode($copy->sections()))->not->toContain('Jamal')->not->toContain('twice')->not->toContain('Monday');
 });
 
-it('loses the words of somebody who asked for another payer too, when the one who wrote them is deleted', function (): void {
+it('keeps the words with the request of the payer when the colleague who wrote them is deleted', function (): void {
     [$payer] = BookingFixtures::signedUp();
-    $row = ($this->ask)($this->user, $payer, ['reason' => 'My mother cannot type this']);
+    $open = ($this->ask)($this->user, $payer, ['reason' => 'She cannot type this']);
+    $answered = ($this->ask)($this->user, $payer, ['reason' => 'He rang twice', 'status' => 'answered', 'answer' => 'It went back on Monday']);
 
-    ErasureFixtures::run(ErasureFixtures::due($this->clock, $this->person));
+    $request = ErasureFixtures::run(ErasureFixtures::due($this->clock, $this->person));
 
-    expect($row->refresh()->only(['reason', 'for_user_id']))->toBe(['reason' => '(erased)', 'for_user_id' => $payer->id]);
+    // Office work: finance still answers the open one, and the payer keeps our answer. Their own three are emptied, all five are named.
+    expect($open->refresh()->only(['reason', 'answer', 'status', 'asked_by', 'for_user_id']))
+        ->toBe(['reason' => 'She cannot type this', 'answer' => null, 'status' => 'open', 'asked_by' => $this->user->id, 'for_user_id' => $payer->id])
+        ->and($answered->refresh()->only(['reason', 'answer']))->toBe(['reason' => 'He rang twice', 'answer' => 'It went back on Monday'])
+        ->and(ErasureFixtures::outcome($request)['refund_requests'][0])->toBe('3 anonymised (reason,answer)')
+        ->and(ErasureFixtures::outcome($request)['refund_requests'][1])->toStartWith('5 kept');
 });
