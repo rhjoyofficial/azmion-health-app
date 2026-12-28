@@ -95,7 +95,7 @@ final class BookingFixtures
         foreach ($scopes as $scope) {
             AccessGrant::factory()->create([
                 'person_id' => $person->id, 'grantee_type' => 'user', 'grantee_id' => $user->id, 'scope' => $scope, 'source' => 'caregiver_link',
-                'caregiver_link_id' => $link->id, 'valid_from' => now()->subMinute(), 'granted_by' => $person->user_id,
+                'caregiver_link_id' => $link->id, 'valid_from' => now()->subMinute(), 'granted_by' => $link->invited_by,
             ]);
         }
         if ($text !== null) {
