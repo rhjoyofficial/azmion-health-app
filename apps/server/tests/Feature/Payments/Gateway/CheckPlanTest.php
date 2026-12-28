@@ -12,13 +12,22 @@ use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\PaymentEvent;
 use App\Modules\Payments\Support\CheckPlan;
 use App\Modules\Payments\Support\MoneyNotices;
+use App\Modules\Payments\Support\TranId;
+use Carbon\CarbonInterval;
 use Illuminate\Bus\UniqueLock;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Cache\Repository;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
+use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Sleep;
+use Illuminate\Support\Str;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\IndexPlan;
@@ -56,6 +65,41 @@ beforeEach(function (): void {
 
         return Queue::pushed(CheckPaymentJob::class)->map(static fn (CheckPaymentJob $job): string => $job->paymentId)->all();
     };
+    Sleep::fake();
+    /** This many payments that failed here, all in one basket, as old and as long due as it is said. */
+    $this->many = function (int $count, string $age, string $due): array {
+        $like = DB::table('payments')->where('id', Bank::payment(['status' => 'failed'])->id)->first();
+        $rows = array_map(fn (int $i): array => [...(array) $like, 'id' => (string) Str::uuid7(), 'tran_id' => TranId::next('P'),
+            'created_at' => $this->clock->now()->sub($age)->format('Y-m-d H:i:sP'), 'next_check_at' => $this->clock->now()->sub($due)->format('Y-m-d H:i:sP')], range(1, $count));
+        foreach (array_chunk($rows, 250) as $chunk) {
+            DB::table('payments')->insert($chunk);
+        }
+
+        return array_column($rows, 'id');
+    };
+    /** One run while the workers empty the queue in every pause. [who was handed out, the most that waited at once] */
+    $this->runWithFastBank = function (): array {
+        $given = [];
+        $most = 0;
+        $empty = function () use (&$given, &$most): void {
+            $waiting = Queue::pushed(CheckPaymentJob::class);
+            $most = max($most, $waiting->count());
+            array_push($given, ...$waiting->map(static fn (CheckPaymentJob $job): string => $job->paymentId)->all());
+            Queue::fake();
+        };
+        Queue::fake();
+        Sleep::fake();
+        Sleep::whenFakingSleep(function (CarbonInterval $pause) use ($empty): void {
+            $this->clock->advance($pause);
+            $empty();
+        });
+        app()->forgetScopedInstances();
+        app()->call([new AskOpenPaymentsJob, 'handle']);
+        $empty();
+        Sleep::fake();
+
+        return [$given, $most];
+    };
     /** A worker takes the job: from now on another one may wait. */
     $this->taken = fn () => (new UniqueLock(app(Repository::class)))->release(new CheckPaymentJob($this->payment->id));
     /** Minutes since the start at which the bank is asked, for this many days, when it says the same every time. */
@@ -73,15 +117,18 @@ beforeEach(function (): void {
 
 it('asks after 2, 5, 15 and 60 minutes, every hour for a day, once a night for 7 days, and then no more', function (): void {
     $times = ($this->times)(60);
-    // It is noon in Dhaka: the first night after the day of hours begins 39 hours later, at three.
+    $first = $times[27];
+    // It is noon in Dhaka: the first night after the day of hours is 39 to 42 hours away, between three and six.
     expect(array_slice($times, 0, 27))->toBe([2, 5, 15, ...array_map(fn (int $hour): int => $hour * 60, range(1, 24))])
-        ->and(array_slice($times, 27))->toBe(array_map(fn (int $night): int => (15 + 24 * $night) * 60, range(1, 7)))
+        ->and($first)->toBeGreaterThanOrEqual(39 * 60)->toBeLessThan(42 * 60)
+        ->and(array_slice($times, 27))->toBe(array_map(fn (int $night): int => $first + 1440 * $night, range(0, 6)))
         ->and($this->payment->next_check_at)->toBeNull()->and($this->payment->checks)->toBe(count($times));
 });
 
 it('follows the setting: another plan, other times', function (): void {
     Pay::set('payments.check_plan', ['minutes' => [3, 30], 'hourly_hours' => 2, 'nightly_days' => 1]);
-    expect(($this->times)(60))->toBe([2, 3, 30, 60, 120, 15 * 60]);
+    $times = ($this->times)(60);
+    expect(array_slice($times, 0, 5))->toBe([2, 3, 30, 60, 120])->and($times)->toHaveCount(6)->and(intdiv($times[5], 180))->toBe(5);
 });
 
 it('goes on after the last night while the bank has not answered, a month at most, and says so at the end', function (): void {
@@ -140,6 +187,97 @@ it('gives out what is due, oldest first, each once, and only so many that a slow
     Bank::payment(['next_check_at' => $this->begin->addMinute()]);
 
     expect(($this->ask)())->toBe(array_slice($ids, 0, 40))->and(($this->ask)())->toBe(array_slice($ids, 40))->and(($this->ask)())->toBe([]);
+});
+
+it('spreads the night over three hours, so that not every open payment falls due at once', function (): void {
+    $minutes = array_map(function (string $id): string {
+        app(CheckPlan::class)->next($id, true);
+
+        return Payment::query()->findOrFail($id)->next_check_at->setTimezone('Asia/Dhaka')->format('H:i');
+    }, ($this->many)(40, '2 days', '1 minute'));
+    expect(count(array_unique($minutes)))->toBeGreaterThan(20)->and(min($minutes) >= '03:00')->toBeTrue()->and(max($minutes) < '06:00')->toBeTrue();
+});
+
+it('hands out a thousand in one run while the workers get through, and never lets more than forty wait', function (): void {
+    DB::table('payments')->where('id', $this->payment->id)->update(['next_check_at' => null]);
+    $ids = ($this->many)(1000, '3 days', '1 minute');
+    $begin = $this->clock->now();
+    [$given, $most] = ($this->runWithFastBank)();
+    sort($given);
+    sort($ids);
+    expect($given)->toBe($ids)->and($most)->toBe(40)->and($begin->diffInSeconds($this->clock->now()))->toBeLessThan(50);
+});
+
+it('ends in time when there is more than one run can hand out', function (): void {
+    ($this->many)(1000, '3 days', '1 minute');
+    $begin = $this->clock->now();
+    Queue::fake();
+    Sleep::whenFakingSleep(function () use ($begin): void {
+        // Each look takes five seconds here: a slow database.
+        $this->clock->advance('5 seconds');
+        Queue::fake();
+    });
+    app()->call([new AskOpenPaymentsJob, 'handle']);
+    expect($begin->diffInSeconds($this->clock->now()))->toBeLessThanOrEqual(50);
+});
+
+it('stops soon when the bank is slow: forty wait, and no more are taken', function (): void {
+    ($this->many)(100, '3 days', '1 minute');
+    expect(($this->ask)())->toHaveCount(40)->and(Payment::query()->where('next_check_at', '<=', $this->clock->now())->count())->toBe(60);
+    Sleep::assertSleptTimes(21);
+});
+
+it('asks about a payment in its first hours before all of the night', function (): void {
+    ($this->many)(500, '3 days', '2 hours');
+    $this->clock->advance('2 minutes');
+    $given = ($this->ask)();
+    expect($given[0])->toBe($this->payment->id)->and($given)->toHaveCount(40);
+});
+
+it('says once an hour that questions are late', function (): void {
+    $lines = [];
+    Event::listen(MessageLogged::class, function (MessageLogged $line) use (&$lines): void {
+        $lines[] = [$line->level, $line->message, $line->context];
+    });
+    $this->clock->set($this->payment->next_check_at->addMinutes(15));
+    ($this->ask)();
+    expect($lines)->toBe([]);
+
+    ($this->many)(3, '3 days', '16 minutes');
+    ($this->ask)();
+    ($this->many)(2, '3 days', '16 minutes');
+    ($this->ask)();
+    expect($lines)->toBe([['error', 'payments.questions_are_late', ['count' => 3]]]);
+    $this->clock->advance('61 minutes');
+    ($this->many)(2, '3 days', '16 minutes');
+    ($this->ask)();
+    expect($lines)->toHaveCount(2);
+});
+
+it('ends at once when nothing is due, also while the queue is full', function (): void {
+    expect(($this->ask)())->toBe([]);
+    foreach (range(1, 40) as $i) {
+        CheckPaymentJob::dispatch("waiting {$i}");
+    }
+    app()->call([new AskOpenPaymentsJob, 'handle']);
+    Sleep::assertNeverSlept();
+});
+
+it('is in the queue or at work once, also when the scheduler gives it out again, and a dead worker stops it for two minutes at most', function (): void {
+    $schedule = array_values(array_filter(app(Schedule::class)->events(), static fn ($event): bool => $event->description === AskOpenPaymentsJob::class));
+    expect($schedule)->toHaveCount(1)->and($schedule[0]->expression)->toBe('* * * * *');
+    $waiting = fn (): int => Queue::pushed(AskOpenPaymentsJob::class)->count();
+    foreach (range(1, 3) as $ignored) {
+        $schedule[0]->run(app());
+    }
+    expect($waiting())->toBe(1);
+    // Its worker died and never gave the lock back.
+    $this->clock->advance('121 seconds');
+    $schedule[0]->run(app());
+    expect($waiting())->toBe(2)
+        // Not only until a worker takes it, but until it is done; longer than it may run. And no worker of the payments is lost to it.
+        ->and(new AskOpenPaymentsJob)->toBeInstanceOf(ShouldBeUnique::class)->not->toBeInstanceOf(ShouldBeUniqueUntilProcessing::class)
+        ->and((new AskOpenPaymentsJob)->uniqueFor)->toBeGreaterThan((new AskOpenPaymentsJob)->timeout)->and((new AskOpenPaymentsJob)->queue)->toBeNull();
 });
 
 it('gives out nothing while the queue is full', function (): void {
@@ -304,8 +442,12 @@ it('uses an index for what it asks the database', function (): void {
     });
     $this->clock->advance('2 minutes');
     ($this->ask)();
-    $due = collect($queries)->first(fn (array $one): bool => str_contains($one[0], 'next_check_at') && str_contains($one[0], 'limit'));
-    expect(IndexPlan::of(...$due))->toContain('payments_next_check_at_index');
+    $due = array_values(array_filter($queries, fn (array $one): bool => str_starts_with($one[0], 'select') && str_contains($one[0], 'next_check_at')));
+    // What is late, the early ones, the others.
+    expect($due)->toHaveCount(3);
+    foreach ($due as $query) {
+        expect(IndexPlan::of(...$query))->toContain('payments_next_check_at_index');
+    }
 
     $queries = [];
     app(PaymentDiary::class)->validationId($this->payment);

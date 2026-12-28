@@ -177,4 +177,9 @@ it('is limited: the 301st call of a minute is refused', function (): void {
         $status = ($this->tell)(['tran_id' => 'PNOBODY'])->getStatusCode();
     }
     expect($status)->toBe(200)->and(($this->tell)(Bank::notice($this->payment->tran_id))->getStatusCode())->toBe(429)->and(PaymentEvent::query()->count())->toBe(0);
+
+    // Counted for each sender: a stranger who uses up the minute does not shut out the bank.
+    $this->withServerVariables(['REMOTE_ADDR' => '103.26.139.87']);
+    ($this->tell)(Bank::notice($this->payment->tran_id))->assertOk();
+    expect(PaymentEvent::query()->sole()->signature_ok)->toBeTrue();
 });
