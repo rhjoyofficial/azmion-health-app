@@ -132,7 +132,7 @@ final class ReadableNotices
     {
         $about = array_filter($notices, fn (Notification $notice): bool => self::area($notice) === 'consult' && ($notice->data['type'] ?? null) === 'consult');
 
-        return array_values(array_unique(array_map(fn (Notification $notice): string => $notice->data['id'], $about)));
+        return array_values(array_unique(array_filter(array_map(fn (Notification $notice): string => $notice->data['id'] ?? '', $about))));
     }
 
     /**

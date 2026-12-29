@@ -83,10 +83,10 @@ final class PairCheck
     /** "2 tablets for 5 days, then 1": the lines of one course follow each other and are no double. */
     private function isOneCourse(CheckedCase $case, CheckedLine $a, CheckedLine $b): bool
     {
-        return $this->root($case, $a) === $this->root($case, $b);
+        return $this->firstOf($case, $a) === $this->firstOf($case, $b);
     }
 
-    private function root(CheckedCase $case, CheckedLine $line): string
+    private function firstOf(CheckedCase $case, CheckedLine $line): string
     {
         $before = array_column($case->lines, null, 'id');
         for ($steps = 0; $line->continues !== null && isset($before[$line->continues]) && $steps < count($before); $steps++) {

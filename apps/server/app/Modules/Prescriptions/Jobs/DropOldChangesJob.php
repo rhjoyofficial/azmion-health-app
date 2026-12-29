@@ -27,7 +27,7 @@ final class DropOldChangesJob implements ShouldQueue
 
     private const int AT_ONCE = 500;
 
-    public int $timeout = 300;
+    public int $timeout = 80;
 
     public function __construct()
     {

@@ -36,12 +36,12 @@ final class IngredientFactory extends Factory
      */
     public static function named(string $names): array
     {
-        return array_values(array_map(static function (string $name): string {
+        return array_map(static function (string $name): string {
             $name = trim((string) preg_replace('/\s+/', ' ', mb_strtolower($name)));
             $known = Ingredient::query()->where('name', $name)->value('id')
                 ?? DB::table('ingredient_names')->where('name', $name)->value('ingredient_id');
 
             return is_string($known) ? $known : Ingredient::factory()->create(['name' => $name])->id;
-        }, preg_split('/[+\/,]|\sand\s/i', $names) ?: []));
+        }, preg_split('/[+\/,]|\sand\s/i', $names) ?: []);
     }
 }
