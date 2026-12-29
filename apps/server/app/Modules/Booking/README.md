@@ -18,14 +18,17 @@ Whoever writes takes the rows in this order and leaves out what it does not need
 
 The rows of 1 to 3 are WRITTEN without a change, not only locked: at REPEATABLE READ a row that was only locked lets the later transaction go on with what it read before. Everything stands in `DB::transaction(..., 3)`, what was read before the locks is read again under them, and nothing leaves the house before the commit.
 
-| Action                                  | Takes            |
-| --------------------------------------- | ---------------- |
-| `BookConsult`                           | 1, 2, 3, 8       |
-| `ConfirmBooking`                        | 1, 3, 5, 7       |
-| `ReleaseUnpaidBookingsJob`              | 3, 5             |
-| `CancelBooking`                         | 2, 3, 5, 7       |
-| `MoveBooking`                           | 1, 2, 3 twice, 5 |
-| `GiveBookingConsent` (through Accounts) | 1, the text, 7   |
+| Action                                  | Takes                                              |
+| --------------------------------------- | -------------------------------------------------- |
+| `BookConsult`                           | 1, 2, 3, 8                                         |
+| `ConfirmBooking`                        | 1, 3, 5, 7                                         |
+| `ReleaseUnpaidBookingsJob`              | 3, 5                                               |
+| `CancelBooking`                         | 2, 3, 5, 7                                         |
+| `MoveBooking`                           | 1, 2, 3 twice, 5                                   |
+| `GiveBookingConsent` (through Accounts) | 1, the text, 7                                     |
+| `ActForDoctor`                          | 1, 2, the calendar of the doctor, 3 twice, 5, 7, 8 |
+| `AnswerPass` (through `PassDesk`)       | 1, 2, 3, 5, 7, the held time of the new doctor     |
+| `AgreeToNewTime`                        | 1, 2, 5                                            |
 
 ## The one place for each thing
 
@@ -38,6 +41,12 @@ The rows of 1 to 3 are WRITTEN without a change, not only locked: at REPEATABLE 
 - `Http/Support/ChosenPerson`: whom an address without a person means (the two menu entries, the button of the website).
 - `Support/DangerGate`: does a clear danger check count now. A sign ticked later for the person, by any login, ends it, and also closes the way that is open while no list is published. A page asks `isDue()`.
 - `Support/RefundRule` with `Support/RuleSnapshot`: what a cancel gives back, from the rules the booking was sold with, never from today's settings.
+- `Actions/DoctorOut/ActForDoctor`: the only door for a doctor who cannot come (WP-19b): cancel, another doctor at the same moment, another own time. One tap has one key; the second tap gets the answer of the first. `BookingPolicy::actForDoctor()` says who may: the doctor of the booking, a supervisor whose shift runs, the office.
+- `Actions/DoctorOut/AnswerPass`: every answer of the patient to a dearer doctor, and the end of the time to answer. The time of the new doctor stays held until `Support/OpenOffer::end()`, the only place that lets it go.
+- `Support/PassDesk`: what Payments may ask about a pass (`Payments/Contracts/PassDeals`). Payments calls the money, Booking moves the consult.
+- `DoctorPortal/Support/Interventions`: the only reader and writer of `booking_interventions`. The words of the reason leave it through `reasonOf()` only, for a login with the right of the office.
+- `Support/ConsentHolds`: is the yes to the consult a yes to the doctor who has it now. Whoever opens the form, the papers or the call asks it (WP-16a too).
+- `Support/DoctorsMove`: the causes `doctor_moved` and `doctor_passed` of `booking_moves`. They never count as a move of the patient.
 - `Doctors/Support/CannotCome`: "the doctor cannot come" is decided by its cause, never by the mark of the reconcile.
 - `Support/YesBeforePaying`: who may say yes to the consult has said it before a payment starts. Every checkout asks it; `ConfirmBooking` never does.
 - `Contracts/PaymentDoor`: is anything for sale at all. Payments binds `GatewayDoor`; the practice bank behind it is open only on a developer's computer with sample mode on.
