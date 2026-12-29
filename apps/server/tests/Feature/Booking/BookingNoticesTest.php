@@ -39,13 +39,13 @@ function wp12a_noticeKeys(): array
     return array_values((new ReflectionClass(BookingNotices::class))->getConstants());
 }
 
-it('has a text in both languages for every notice, which names a doctor, a date and a time and nothing else', function (): void {
+it('has a text in both languages for every notice, which names a doctor, a date and a time and nothing else; one to the staff may say how many', function (): void {
     foreach (wp12a_noticeKeys() as $key) {
         $texts = DB::table('notification_templates')->where('key', $key)->where('channel', 'in_app')->where('status', 'published')->get();
         expect($texts->pluck('locale')->sort()->values()->all())->toBe(['bn', 'en'], $key);
         foreach ($texts as $text) {
             preg_match_all('/\{\{\s*(\w+)\s*\}\}/', $text->title.' '.$text->body, $names);
-            expect(array_diff($names[1], ['doctor', 'date', 'time']))->toBe([], $key);
+            expect(array_diff($names[1], str_starts_with($key, 'staff.') ? ['count'] : ['doctor', 'date', 'time']))->toBe([], $key);
         }
     }
 });

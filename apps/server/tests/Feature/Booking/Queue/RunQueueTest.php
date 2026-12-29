@@ -106,12 +106,14 @@ describe('never to the own side', function (): void {
     beforeEach(function (): void {
         $this->doctor = RosterFixtures::doctor();
         Q::shift($this->doctor);
-        [$this->user, $this->person] = BookingFixtures::patient();
+        // With a real number: the factory login has none, and two empty numbers are not the same number.
+        [$this->user, $this->person] = BookingFixtures::signedUp();
     });
 
     function w12b_sameNumber(Doctor $doctor, User $patient): void
     {
         DB::statement('UPDATE users SET phone_hash = p.phone_hash, phone_enc = p.phone_enc FROM users p WHERE p.id = ? AND users.id = ?', [$patient->id, $doctor->user_id]);
+        expect(DB::table('users')->where('id', $doctor->user_id)->whereNotNull('phone_hash')->exists())->toBeTrue();
     }
 
     /** Nobody may take this patient, and the supervisor hears it. */

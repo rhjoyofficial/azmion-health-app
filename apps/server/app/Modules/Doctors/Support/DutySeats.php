@@ -104,9 +104,9 @@ final class DutySeats
      */
     public function supervisorsOf(array $shiftIds): array
     {
-        return $shiftIds === [] ? [] : array_map(strval(...), DB::table('duty_shift_members as m')->join('doctors as d', 'd.id', '=', 'm.doctor_id')
+        return $shiftIds === [] ? [] : array_values(array_map(strval(...), DB::table('duty_shift_members as m')->join('doctors as d', 'd.id', '=', 'm.doctor_id')
             ->whereIn('m.duty_shift_id', $shiftIds)->where('m.role', MemberRole::Supervisor->value)->whereNull('m.checked_out_at')->whereNull('d.erased_at')
-            ->orderBy('d.user_id')->pluck('d.user_id')->unique()->values()->all());
+            ->orderBy('d.user_id')->pluck('d.user_id')->unique()->all()));
     }
 
     private static function text(CarbonImmutable $at): string
