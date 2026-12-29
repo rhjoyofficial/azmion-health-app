@@ -20,15 +20,15 @@ it('gives name, birth date and sex and nothing else, and null for an erased or u
     [, $person] = PeopleFixtures::patient('Karim Ali', '1980-02-29');
     $facts = app(PersonFacts::class);
 
-    $own = $facts->forConsult($person->id);
+    $own = $facts->forCall($person->id);
     expect($own)->toBeInstanceOf(ConsultPerson::class)
         ->and($own?->name)->toBe('Karim Ali')
         ->and($own?->birthDate?->format('Y-m-d'))->toBe('1980-02-29')
         ->and($own?->sex)->toBe($person->sex)
         ->and(array_keys(get_object_vars($own)))->toBe(['name', 'birthDate', 'sex'])
-        ->and($facts->forConsult((string) Str::uuid7()))->toBeNull()
-        ->and($facts->forConsult('*'))->toBeNull();
+        ->and($facts->forCall((string) Str::uuid7()))->toBeNull()
+        ->and($facts->forCall('*'))->toBeNull();
 
     DB::table('persons')->where('id', $person->id)->update(['erased_at' => CarbonImmutable::now()]);
-    expect($facts->forConsult($person->id))->toBeNull();
+    expect($facts->forCall($person->id))->toBeNull();
 });
