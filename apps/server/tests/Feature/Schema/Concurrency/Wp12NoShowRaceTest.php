@@ -14,8 +14,6 @@ use App\Modules\Booking\Support\BookingPermissions;
 use App\Modules\Booking\Support\CancelBy;
 use App\Modules\Booking\Support\PatientLine;
 use App\Modules\Payments\Contracts\BookingDebts;
-use Illuminate\Database\DeadlockException;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
@@ -45,8 +43,9 @@ beforeEach(function (): void {
         }
     });
     $this->pair->committed(fn () => BookingFixtures::shop());
-    // The clock reports what fails and goes on. Here a side that lost its view must say so, or it would not do its work once more.
-    Exceptions::fake([DeadlockException::class, QueryException::class])->throwOnReport();
+    // The clock reports what fails and goes on. Here every report is an error of its side: whoever comes second at REPEATABLE READ has to do
+    // the work once more, and with the locks in place nobody runs into the guard that a changed row has besides them.
+    Exceptions::fake()->throwOnReport();
 });
 
 afterEach(function (): void {

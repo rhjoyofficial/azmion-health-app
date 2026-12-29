@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Ui\Words;
 use App\Modules\Booking\Contracts\Presence;
 use App\Modules\Booking\Models\NoShowRecord;
 use App\Modules\Booking\Support\BookingProblem;
@@ -153,7 +154,7 @@ describe('the page of the office', function (): void {
         DB::table('bookings')->where('id', $this->booking->id)->update(['refund_settled_at' => now()]);
         $answer = OfficeFixtures::post("{$this->url}/no-show", ['party' => 'patient', 'refund_bp' => 5000, 'reason' => N::REASON], $this->url);
         $answer->assertRedirect(url($this->url));
-        expect(PeopleFixtures::errors($answer))->toBe(['form' => 'The money is already settled. Ask for a refund instead.']);
+        expect(PeopleFixtures::errors($answer))->toBe(['form' => Words::get('booking_errors.no_show_settled')]);
     });
 
     it('takes no share it cannot read, and no short reason', function (string $field, mixed $value): void {
