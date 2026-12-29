@@ -216,5 +216,7 @@
     "payments.dues.at_bank": "It is being paid right now.",
     "payments.dues.empty": "Nothing is open",
     "payments.dues.empty_hint": "There is nothing to pay from before.",
-    "payments.dues.paid": "Paid. Nothing of it is open any more."
+    "payments.dues.paid": "Paid. Nothing of it is open any more.",
+    "payments.pay.checked_due.title": "We are looking at a payment for this amount.",
+    "payments.pay.checked_due.body": "Do not pay again. You hear from us by {time}, or all the money goes back."
 }

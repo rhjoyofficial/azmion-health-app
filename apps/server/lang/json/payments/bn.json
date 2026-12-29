@@ -216,5 +216,7 @@
     "payments.dues.at_bank": "এখনই এটির টাকা দেওয়া হচ্ছে।",
     "payments.dues.empty": "কোনো টাকা বাকি নেই",
     "payments.dues.empty_hint": "আগের কোনো টাকা দেওয়ার নেই।",
-    "payments.dues.paid": "টাকা দেওয়া হয়েছে। এটির আর কিছু বাকি নেই।"
+    "payments.dues.paid": "টাকা দেওয়া হয়েছে। এটির আর কিছু বাকি নেই।",
+    "payments.pay.checked_due.title": "এই বাকি টাকার একটি পেমেন্ট আমরা দেখে নিচ্ছি।",
+    "payments.pay.checked_due.body": "আবার টাকা দেবেন না। {time} এর মধ্যে আমরা জানাব, নইলে পুরো টাকা ফেরত যাবে।"
 }

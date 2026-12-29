@@ -158,7 +158,10 @@ function PayDeskPage(props: PayPage) {
                     <LeftWhilePaying desk={desk} parts={PARTS} />
                 ) : null}
                 {props.checkedUntil === null ? null : (
-                    <BeingChecked until={props.checkedUntil}>
+                    <BeingChecked
+                        until={props.checkedUntil}
+                        isDue={props.isDueAlone}
+                    >
                         {toBooking}
                     </BeingChecked>
                 )}
