@@ -25,6 +25,7 @@ use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use App\Modules\Prescriptions\Support\SavedDraft;
 use Database\Factories\Prescriptions\IngredientFactory;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\CalendarFixtures;
@@ -229,7 +230,8 @@ it('R11: signs nothing with a login that is signed out everywhere in the same in
 
     expect($answer['waited'])->toBeTrue()->and(($this->state)())->toBe($outFirst ? 'draft' : 'signed');
     if ($outFirst) {
-        expect($answer['value'])->toBeNull();
+        // Our own question says no, so the doctor reads "sign in again" and not the error of the database behind it.
+        expect($answer['value'])->toBeNull()->and((string) $answer['error'])->toStartWith(AuthenticationException::class);
     } else {
         expect($answer)->toMatchArray(['value' => 1, 'error' => null]);
     }
