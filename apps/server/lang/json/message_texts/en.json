@@ -44,7 +44,7 @@
     "message_texts.name.support.news": "Message from support",
     "message_texts.name.staff.phone_changed_old": "Staff number changed: to the old number",
     "message_texts.name.staff.phone_changed_new": "Staff number changed: to the new number",
-    "message_texts.name.otp.alarm_phone": "Code for a phone that is woken at night",
+    "message_texts.name.otp.alarm_phone": "Code: phone that is woken at night",
     "message_texts.name.otp.sign_up": "Code: sign up",
     "message_texts.name.otp.sign_in": "Code: sign in",
     "message_texts.name.otp.staff_sign_in": "Code: staff sign in",
