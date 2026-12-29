@@ -12,6 +12,7 @@ use App\Modules\Accounts\Models\PrivacyRule;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Calls\Models\ConsultChecklistItem;
+use App\Modules\Calls\Support\ConsultStates;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\Slot;
 use App\Modules\Foundation\Models\UserRole;
@@ -243,7 +244,7 @@ final class RxFixtures
     {
         $prescription = Prescription::query()->findOrFail($version->prescription_id);
 
-        return app(CheckPrescription::class)->check($version->refresh(), $prescription, Consult::query()->findOrFail($prescription->consult_id));
+        return app(CheckPrescription::class)->check($version->refresh(), $prescription, app(ConsultStates::class)->get($prescription->consult_id));
     }
 
     /**

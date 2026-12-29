@@ -157,7 +157,8 @@ it('is not there for another doctor, before the call, or after the days of readi
 
 it('puts what the patient says into the profile with the doctor as its source, once', function (): void {
     foreach ([1, 2] as $time) {
-        $this->postJson("/console/consults/{$this->consult->id}/prescription/allergies", ['words' => 'Red tablets'])->assertCreated();
+        $this->postJson("/console/consults/{$this->consult->id}/prescription/allergies", ['words' => 'Red tablets'])->assertCreated()
+            ->assertExactJson(['words' => 'Red tablets', 'saidBy' => 'doctor']);
     }
 
     expect(PersonAllergy::query()->where('person_id', $this->consult->person_id)->sole()->only(['substance', 'source', 'recorded_by']))
