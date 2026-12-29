@@ -90,6 +90,13 @@ function wp15bLine(string $case, string $by, string $to, bool $forPerson = false
         'at' => DB::raw('now()'), 'changed' => '{'.implode(',', $changed).'}', 'note_enc' => $note]);
 }
 
+/** A question to a doctor. @param array<string, mixed> $over */
+function wp15bAsk(string $case, string $doctor, string $by, array $over = []): string
+{
+    return wp15bRow('complaint_statements', ['complaint_id' => $case, 'doctor_id' => $doctor, 'question_enc' => 'sealed',
+        'asked_by' => $by, 'asked_at' => DB::raw('now()'), 'answer_by' => DB::raw("now() + interval '3 days'")], $over);
+}
+
 /** @param  array<string, mixed>  $values */
 function wp15bSet(string $table, string $id, array $values): int
 {
@@ -459,13 +466,57 @@ describe('015025: a complaint (F11)', function (): void {
     });
 
     it('freezes a question to a doctor with its answer', function (): void {
-        $id = wp15bRow('complaint_statements', ['complaint_id' => wp15bCase(), 'doctor_id' => Doctor::factory()->create()->id, 'question_enc' => 'sealed',
-            'asked_by' => User::factory()->kind('staff')->create()->id, 'asked_at' => DB::raw('now()'), 'answer_by' => DB::raw("now() + interval '3 days'")]);
+        $doctor = Doctor::factory()->create()->id;
+        $id = wp15bAsk(wp15bCase(['about_doctor_id' => $doctor]), $doctor, wp15bStaff('OPS'));
 
         schemaRefuses(fn () => wp15bSet('complaint_statements', $id, ['question_enc' => 'other', 'answer_enc' => 'sealed', 'answered_at' => DB::raw('now()')]), 'one question, one answer');
         schemaRefuses(fn () => wp15bSet('complaint_statements', $id, ['answer_enc' => 'sealed']), 'one question, one answer');
         expect(wp15bSet('complaint_statements', $id, ['answer_enc' => 'sealed', 'answered_at' => DB::raw('now()')]))->toBe(1);
         schemaRefuses(fn () => wp15bSet('complaint_statements', $id, ['answer_enc' => 'other']), 'one question, one answer');
+    });
+
+    // A question tells its reader that there is a complaint.
+    it('asks nobody but the doctor the complaint is about', function (): void {
+        [$doctor, $other] = [Doctor::factory()->create()->id, Doctor::factory()->create()->id];
+        $ops = wp15bStaff('OPS');
+
+        schemaRefuses(fn () => wp15bAsk(wp15bCase(['about_doctor_id' => $doctor]), $other, $ops), 'only the doctor it is about');
+        schemaRefuses(fn () => wp15bAsk(wp15bCase(), $other, $ops), 'only the doctor it is about');
+    });
+
+    it('lets no party ask, also not with another login on the same number', function (): void {
+        $doctor = Doctor::factory()->create();
+        $phone = '+8801711000077';
+        $filer = User::factory()->withPhone($phone)->create()->id;
+        $case = wp15bCase(['about_doctor_id' => $doctor->id, 'raised_by' => $filer]);
+
+        schemaRefuses(fn () => wp15bAsk($case, $doctor->id, wp15bStaff('OPS', $phone)), 'a party asks nothing');
+    });
+
+    it('lets only those ask who read the words', function (array $case, bool $namesVisit, array $may): void {
+        $doctor = Doctor::factory()->create()->id;
+        $id = wp15bCase(['about_doctor_id' => $doctor, ...$case]);
+        foreach (['ADM', 'ML', 'OPS', 'SUP', 'FIN', 'CE'] as $role) {
+            $ask = fn (): string => wp15bAsk($id, $doctor, wp15bStaff($role), ['names_visit' => $namesVisit]);
+            in_array($role, $may, true) ? expect($ask())->toBeString() : schemaRefuses($ask, 'may not ask');
+        }
+    })->with([
+        'any other' => [[], false, ['ADM', 'OPS', 'SUP']],
+        'it names the visit' => [[], true, ['ADM']],
+        'about the treatment' => [['clinical' => true], false, ['ADM', 'ML', 'SUP']],
+        'about the treatment, it names the visit' => [['clinical' => true], true, ['ADM', 'ML']],
+        'privacy' => [['category' => 'privacy', 'clinical' => true], false, ['ADM']],
+        'our own people' => [['category' => 'staff_conduct'], false, ['ADM']],
+    ]);
+
+    it('asks nothing once our answer is out, and takes no answer with the question', function (): void {
+        $doctor = Doctor::factory()->create()->id;
+        $ops = wp15bStaff('OPS');
+        foreach (['resolved', 'closed'] as $status) {
+            schemaRefuses(fn () => wp15bAsk(wp15bAt($status, ['about_doctor_id' => $doctor]), $doctor, $ops), 'has its answer');
+        }
+        schemaRefuses(fn () => wp15bAsk(wp15bCase(['about_doctor_id' => $doctor]), $doctor, $ops, ['answer_enc' => 'sealed', 'answered_at' => DB::raw('now()')]), 'starts without an answer');
+        expect(wp15bAsk(wp15bAt('investigating', ['about_doctor_id' => $doctor]), $doctor, $ops))->toBeString();
     });
 });
 
