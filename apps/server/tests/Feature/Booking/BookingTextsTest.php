@@ -167,19 +167,20 @@ function whatBecameOf(User $user): array
 }
 
 it('reaches the doctor of the booking, who has no right on the person: booked, moved and cancelled', function (): void {
+    // "logged": the mailer of the tests writes the mail down instead of sending it.
     givePhone($this->doctor, MessageFixtures::NUMBER);
     $booking = MyBookingFixtures::paid($this->user, $this->person->id, $this->slot);
     expect(app(PersonAccess::class)->anyBasis($this->doctor, $this->person->id))->toBeNull()
-        ->and(whatBecameOf($this->doctor))->toBe([BookingNotices::FOR_DOCTOR_NEW.', email' => 'sent']);
+        ->and(whatBecameOf($this->doctor))->toBe([BookingNotices::FOR_DOCTOR_NEW.', email' => 'logged']);
 
     // It begins within a day now, so the SMS goes too.
     moveTo($booking, BookingFixtures::slot($this->doctorId, '2027-01-16 10:00'));
     MyBookingFixtures::cancel($this->user, $booking->id, 5000);
 
     expect(whatBecameOf($this->doctor))->toEqual([
-        BookingNotices::FOR_DOCTOR_NEW.', email' => 'sent',
-        BookingNotices::FOR_DOCTOR_MOVED.', email' => 'sent', BookingNotices::FOR_DOCTOR_MOVED.', sms' => 'sent',
-        BookingNotices::FOR_DOCTOR_CANCELLED.', email' => 'sent', BookingNotices::FOR_DOCTOR_CANCELLED.', sms' => 'sent',
+        BookingNotices::FOR_DOCTOR_NEW.', email' => 'logged',
+        BookingNotices::FOR_DOCTOR_MOVED.', email' => 'logged', BookingNotices::FOR_DOCTOR_MOVED.', sms' => 'sent',
+        BookingNotices::FOR_DOCTOR_CANCELLED.', email' => 'logged', BookingNotices::FOR_DOCTOR_CANCELLED.', sms' => 'sent',
     ])->and($this->sms->numbers())->toContain(MessageFixtures::NUMBER);
 });
 
