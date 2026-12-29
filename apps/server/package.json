@@ -51,6 +51,7 @@
         "input-otp": "^1.4.2",
         "laravel-echo": "^2.6.3",
         "laravel-vite-plugin": "^3.0.0",
+        "livekit-client": "2.26.3",
         "lucide-react": "^0.475.0",
         "pdfjs-dist": "6.5.438",
         "pusher-js": "^8.6.0",
