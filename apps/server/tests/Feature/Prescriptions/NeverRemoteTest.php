@@ -43,13 +43,13 @@ it('stops a typed brand that names something the line does not hold', function (
     RxFixtures::rules(['paracetamol']);
     RxFixtures::typed($this->version, $brand, 'paracetamol');
 
-    expect(RxFixtures::told(RxFixtures::check($this->version)->stops()))->toBe(["stop words {$brand} names something else: {$word}. Take the medicine from the list, or write another name."]);
+    expect(RxFixtures::told(RxFixtures::check($this->version)->stops()))->toBe(['stop words '.mb_strtoupper($brand)." names something else: {$word}. Take the medicine from the list, or write another name."]);
 })->with([['DIAZEPAM', 'diazepam'], ['DIAZEPAM5', 'diazepam'], ['Forte DIAZEPAM 5MG', 'diazepam']]);
 
 it('stops a typed brand that is on the list, or was on it with another content', function (): void {
     RxFixtures::rules(['paracetamol', 'ibuprofen']);
     $old = RxFixtures::line(RxFixtures::draft(RxFixtures::ended()), 'ibuprofen');
-    $brand = (string) DB::table('medicines')->where('id', $old->medicine_id)->value('brand_name');
+    $brand = mb_strtoupper((string) DB::table('medicines')->where('id', $old->medicine_id)->value('brand_name'));
     RxFixtures::typed($this->version, $brand, 'ibuprofen');
     expect(RxFixtures::told(RxFixtures::check($this->version)->stops()))->toBe(["stop words {$brand} is on the medicine list. Take it from there."]);
 
