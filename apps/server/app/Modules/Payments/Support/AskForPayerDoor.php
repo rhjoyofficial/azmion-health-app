@@ -7,8 +7,10 @@ namespace App\Modules\Payments\Support;
 use App\Models\User;
 use App\Modules\Payments\Contracts\RefundRequestDoor;
 use App\Modules\Payments\Enums\CheckoutStatus;
+use App\Modules\Payments\Enums\PaymentStatus;
 use App\Modules\Payments\Http\Support\MoneyAddress;
 use App\Modules\Payments\Models\Checkout;
+use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\RefundRequest;
 use Illuminate\Support\Facades\Gate;
 
@@ -30,5 +32,17 @@ final readonly class AskForPayerDoor implements RefundRequestDoor
         }
 
         return MoneyAddress::askForPayer($basket->id);
+    }
+
+    public function byHand(User $colleague, string $bookingId): ?string
+    {
+        if (! Gate::forUser($colleague)->allows(MoneyRights::HAND_REFUND)) {
+            return null;
+        }
+        $payment = Payment::query()->where('status', PaymentStatus::Paid->value)
+            ->whereIn('checkout_id', Checkout::query()->select('id')->where('purpose_type', 'booking')->where('purpose_id', $bookingId)->whereIn('status', CheckoutStatus::BOUGHT))
+            ->orderByDesc('id')->value('id');
+
+        return is_string($payment) ? MoneyAddress::payment($payment) : null;
     }
 }

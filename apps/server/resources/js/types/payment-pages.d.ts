@@ -223,6 +223,7 @@ export type MyPaymentPage = {
 export type WaitingAsk =
     | 'refund'
     | 'office_cancel'
+    | 'no_show'
     | 'release'
     | 'refuse'
     | 'arrived'
