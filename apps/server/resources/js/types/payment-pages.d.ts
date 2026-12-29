@@ -232,6 +232,7 @@ export type WaitingAsk =
     | 'item_returned'
     | 'payout_hold_lift'
     | 'share_to_doctor'
+    | 'last_payout'
     | 'share_to_patient'
     | 'setting';
 

@@ -32,7 +32,7 @@ return new class extends Migration
                 WHERE needs_decision_at IS NOT NULL AND released_at IS NULL AND release_at IS NULL AND share_taka > clawed_back_taka;
             ALTER TABLE money_approvals DROP CONSTRAINT money_approvals_kind_check;
             ALTER TABLE money_approvals ADD CONSTRAINT money_approvals_kind_check CHECK (kind IN ('due_waiver','wallet_adjustment','wallet_payout',
-                'held_payment','bank_panel','item_failed','left_share','payout_hold_lift','setting_value'));
+                'held_payment','bank_panel','item_failed','left_share','last_payout','payout_hold_lift','setting_value'));
             -- What does not agree any more, the last answer first. What is open has its own index (013015).
             CREATE INDEX money_differences_closed_index ON money_differences (solved_at DESC, id DESC) WHERE status <> 'open';
             -- The page of one account of the books, the newest line first.
@@ -223,6 +223,7 @@ return new class extends Migration
         foreach ([
             'payout items with the person who marked them' => 'SELECT count(*) FROM payout_items WHERE marked_by IS NOT NULL',
             'questions about a share that nobody earned' => "SELECT count(*) FROM money_approvals WHERE kind = 'left_share'",
+            'questions about the last payout of a doctor' => "SELECT count(*) FROM money_approvals WHERE kind = 'last_payout'",
             'files of the practice bank' => "SELECT count(*) FROM settlement_imports WHERE gateway = 'practice'",
             'bank files with their sum' => 'SELECT count(*) FROM settlement_imports WHERE num_nonnulls(file_sha256, net_paisa, journal_entry_id, column_map) > 0',
             'rows of a bank file with a refund or with paisa' => 'SELECT count(*) FROM settlement_rows WHERE num_nonnulls(refund_id, wallet_payout_id) > 0

@@ -24,6 +24,8 @@ final class MoneyRights
         'item_failed' => 'payments.payout_items.mark_paid',
         // What a refund rule left to a doctor who did not come goes to the patient or to the doctor: money given by hand, either way.
         'left_share' => self::HAND_REFUND,
+        // Finance starts it; who agrees holds the key that also lets stopped payouts go on, so one finance person and an admin are enough.
+        'last_payout' => 'payments.withdrawals.decide',
         'payout_hold_lift' => 'payments.payout_holds.lift',
         'setting_value' => 'settings.edit',
     ];
@@ -32,7 +34,7 @@ final class MoneyRights
      * Where the second person needs another key than the asker. Finance says that a payout did not arrive; an admin may agree, so that one finance
      * person is enough, but may not say it first or mark anything as paid.
      */
-    public const array AGREES = ['item_failed' => 'payments.payout_items.agree_not_paid'];
+    public const array AGREES = ['item_failed' => 'payments.payout_items.agree_not_paid', 'last_payout' => 'payments.payout_holds.lift'];
 
     /** A refund by hand waits as a row in `refunds`. */
     public const string HAND_REFUND = 'payments.refunds.issue';

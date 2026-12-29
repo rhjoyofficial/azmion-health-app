@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Doctors\Support;
 
+use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Payments\Contracts\DoctorPayee;
 use App\Modules\Payments\Contracts\DoctorPayees;
@@ -35,11 +36,17 @@ final readonly class DoctorPayeesAdapter implements DoctorPayees
                 name: $names[$doctor->user_id] ?? '',
                 account: PayoutAccount::read($doctor->payout_account_enc),
                 accountChangedAt: $doctor->payout_account_changed_at,
+                hasLeft: $doctor->status === DoctorStatus::Left->value,
                 recoveredBy: array_values(array_filter([$doctor->phone_changed_by, $doctor->second_step_reset_by])),
             );
         }
 
         return $payees;
+    }
+
+    public function left(): array
+    {
+        return LeftDoctorData::waiting();
     }
 
     public function lock(array $doctorIds): array

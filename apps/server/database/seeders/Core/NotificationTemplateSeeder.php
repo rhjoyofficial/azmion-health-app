@@ -385,6 +385,9 @@ final class NotificationTemplateSeeder extends Seeder
         'booking.doctor_new' => ['{{brand}}: নতুন বুকিং {{date}}, {{time}}। অ্যাপে দেখুন।', '{{brand}}: a new booking on {{date}} at {{time}}. Open the app to see it.'],
         'booking.doctor_moved' => ['{{brand}}: একটি বুকিং সরে এখন {{date}}, {{time}}। অ্যাপে দেখুন।', '{{brand}}: a booking was moved to {{date}} at {{time}}. Open the app to see it.'],
         'booking.doctor_cancelled' => ['{{brand}}: {{date}}, {{time}}-এর বুকিং বাতিল। অ্যাপে দেখুন।', '{{brand}}: the booking on {{date}} at {{time}} is cancelled. Open the app to see more.'],
+        'doctor.last_payout_agreed' => ['{{brand}}: আপনার বাকি আয় শিগগির আপনার অ্যাকাউন্টে যাবে।', '{{brand}}: the rest of your earnings will soon be sent to your account.'],
+        'doctor.last_payout_paid' => ['{{brand}}: আপনার বাকি আয় অ্যাকাউন্টে পাঠানো হয়েছে।', '{{brand}}: the rest of your earnings was sent to your account.'],
+        'doctor.last_payout_failed' => ['{{brand}}: আপনার বাকি আয় পাঠানো যায়নি। অফিসে ফোন করুন।', '{{brand}}: the rest of your earnings could not be sent. Please call our office.'],
         'payment.news' => ['{{brand}}: একটি পেমেন্টের খবর আছে। অ্যাপে দেখুন।', '{{brand}}: there is news about a payment. Open the app.'],
         'support.news' => ['{{brand}}: আমাদের একটি বার্তা আছে। অ্যাপে দেখুন।', '{{brand}}: a message from us is waiting. Open the app.'],
     ];
@@ -438,6 +441,9 @@ final class NotificationTemplateSeeder extends Seeder
         'doctor.withdrawal_refused' => ['টাকা তোলার অনুরোধ ফেরত এসেছে', 'কারণ "আমার আয়" পাতায় লেখা আছে। টাকা আপনার হিসাবেই আছে।', 'Your withdrawal was sent back', 'The reason is on the page My earnings. The money is still yours.'],
         'doctor.withdrawal_paid' => ['আপনার টাকা পাঠানো হয়েছে', 'তোলা টাকা আপনার অ্যাকাউন্টে পাঠানো হয়েছে। ব্যাংকে দেখাতে এক-দুই দিন লাগতে পারে।', 'Your money was sent', 'Your withdrawal was sent to your account. It can take a day or two until the bank shows it.'],
         'doctor.withdrawal_failed' => ['টাকা পৌঁছায়নি', 'ব্যাংক টাকা দিতে পারেনি, তাই টাকা আবার তোলা যাবে। আগে আপনার অ্যাকাউন্টের তথ্য দেখে নিন।', 'The money did not arrive', 'The bank could not pay it, so you can withdraw it again. Check your account details first.'],
+        'doctor.last_payout_agreed' => ['আপনার বাকি আয় পাঠানো হচ্ছে', 'আপনার বাকি আয় আপনার দেওয়া অ্যাকাউন্টে পাঠানোর প্রস্তুতি চলছে। পাঠানো হলে আমরা জানাব।', 'The rest of your earnings is on its way', 'We are sending the rest of your earnings to the account you gave us, and tell you when it is sent.'],
+        'doctor.last_payout_paid' => ['আপনার বাকি আয় পাঠানো হয়েছে', 'টাকা আপনার অ্যাকাউন্টে পাঠানো হয়েছে। ব্যাংকে দেখাতে এক-দুই দিন লাগতে পারে।', 'The rest of your earnings was sent', 'The money was sent to your account. It can take a day or two until the bank shows it.'],
+        'doctor.last_payout_failed' => ['আপনার বাকি আয় পৌঁছায়নি', 'টাকা আপনার অ্যাকাউন্টে পাঠানো যায়নি। টাকা আপনারই আছে। আমাদের অফিসে ফোন করুন।', 'The rest of your earnings did not arrive', 'The money could not be sent to your account. It is still yours. Please call our office.'],
         'money.finance_refund_stuck' => ['একটি ফেরত আটকে আছে', 'ব্যাংক একটি টাকা ফেরত নিচ্ছে না। টাকার পাতায় দেখুন।', 'A refund is stuck', 'The bank does not take a refund. See the money pages.'],
     ];
 

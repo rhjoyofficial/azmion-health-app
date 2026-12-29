@@ -42,5 +42,8 @@
     "payment_errors.item_moved": "This payment has changed in the meantime. Load the page again.",
     "payment_errors.reference_missing": "Enter the number of the transfer from the bank or bKash.",
     "payment_errors.share_held": "A complaint about this consult is still open. Only when it is closed can the share go to the doctor.",
-    "payment_errors.hold_own_recovery": "You changed the number or the second step of this doctor. Two other people have to decide."
+    "payment_errors.hold_own_recovery": "You changed the number or the second step of this doctor. Two other people have to decide.",
+    "payment_errors.doctor_works_here": "This doctor still works here and asks for the money in person.",
+    "payment_errors.last_payout_open": "{doctor}: a withdrawal is still open. Finish that one first.",
+    "payment_errors.last_payout_too_small": "Less is left than the smallest payout. Please speak to the accountant."
 }

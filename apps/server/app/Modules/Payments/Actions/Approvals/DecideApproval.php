@@ -10,6 +10,7 @@ use App\Modules\Payments\Actions\Earnings\LeftShare;
 use App\Modules\Payments\Actions\Payouts\ItemFailed;
 use App\Modules\Payments\Actions\Payouts\LiftPayoutHold;
 use App\Modules\Payments\Actions\Refunds\TellPanel;
+use App\Modules\Payments\Actions\Withdrawals\LastPayout;
 use App\Modules\Payments\Models\MoneyApproval;
 use App\Modules\Payments\Support\MoneyRights;
 use App\Modules\Payments\Support\PaymentProblem;
@@ -28,6 +29,7 @@ final readonly class DecideApproval
         private ItemFailed $item,
         private LiftPayoutHold $hold,
         private LeftShare $share,
+        private LastPayout $last,
     ) {}
 
     /**
@@ -49,6 +51,7 @@ final readonly class DecideApproval
             ItemFailed::KIND => $this->item->decide($by, $row, $agrees),
             LiftPayoutHold::KIND => $this->hold->decide($by, $row, $agrees),
             LeftShare::KIND => $this->share->decide($by, $row, $agrees),
+            LastPayout::KIND => $this->last->decide($by, $row, $agrees),
             default => throw new NotFoundHttpException,
         };
     }

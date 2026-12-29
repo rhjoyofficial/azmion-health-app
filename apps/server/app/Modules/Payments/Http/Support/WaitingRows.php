@@ -12,6 +12,7 @@ use App\Modules\Payments\Actions\Earnings\LeftShare;
 use App\Modules\Payments\Actions\Payouts\ItemFailed;
 use App\Modules\Payments\Actions\Payouts\LiftPayoutHold;
 use App\Modules\Payments\Actions\Refunds\TellPanel;
+use App\Modules\Payments\Actions\Withdrawals\LastPayout;
 use App\Modules\Payments\Enums\RefundStatus;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\MoneyApproval;
@@ -37,7 +38,7 @@ final class WaitingRows
     public const int AT_ONCE = 50;
 
     /** Kinds about money that waits. A change of a setting is shown only to whoever may change settings. */
-    private const array MONEY_KINDS = [DecideHeldPayment::KIND, TellPanel::KIND, ItemFailed::KIND, LiftPayoutHold::KIND, LeftShare::KIND];
+    private const array MONEY_KINDS = [DecideHeldPayment::KIND, TellPanel::KIND, ItemFailed::KIND, LiftPayoutHold::KIND, LeftShare::KIND, LastPayout::KIND];
 
     public function __construct(private readonly OwnSide $ownSide, private readonly Clock $clock) {}
 
@@ -188,6 +189,7 @@ final class WaitingRows
             ItemFailed::KIND => ($row->payload['what'] ?? null) === ItemFailed::RETURNED ? 'item_returned' : 'item_failed',
             LiftPayoutHold::KIND => 'payout_hold_lift',
             LeftShare::KIND => ($row->payload['to'] ?? null) === LeftShare::TO_DOCTOR ? 'share_to_doctor' : 'share_to_patient',
+            LastPayout::KIND => 'last_payout',
             default => 'setting',
         };
     }

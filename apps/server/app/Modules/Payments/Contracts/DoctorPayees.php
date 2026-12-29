@@ -16,6 +16,9 @@ interface DoctorPayees
      */
     public function of(array $doctorIds): array;
 
+    /** @return list<string> doctors who have left and whose account is still here, by id: what they are owed may not be paid yet */
+    public function left(): array;
+
     /**
      * Holds the rows of these doctors, one after the other by id, before the request, the batch and the balance. Whoever changes an account or
      * stops the payouts of a doctor writes the same row, so a batch sees the state of before or of after, never half of each.
