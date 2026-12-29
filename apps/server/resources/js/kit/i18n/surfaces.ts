@@ -10,7 +10,9 @@ export type WordSurface =
     | 'site'
     | 'patient'
     | 'patient_money'
+    | 'patient_call'
     | 'console'
+    | 'console_call'
     | 'admin'
     | 'all';
 
@@ -51,6 +53,38 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'notices',
         'payments',
         'vault_pages',
+    ],
+    // The page of a call: the first thing it needs is the line, so it carries few words, and no other page carries its own.
+    patient_call: [
+        'accounts',
+        'auth',
+        'auth_errors',
+        'call',
+        'common',
+        'data',
+        'feedback',
+        'forms',
+        'nav',
+        'notices',
+        'vault_pages',
+    ],
+    console_call: [
+        'accounts',
+        'auth',
+        'auth_errors',
+        'call',
+        'common',
+        'console_vault',
+        'data',
+        'doctors',
+        'feedback',
+        'fees',
+        'forms',
+        'nav',
+        'notices',
+        'roster',
+        'schedule',
+        'videos_common',
     ],
     // Doctors.
     console: [

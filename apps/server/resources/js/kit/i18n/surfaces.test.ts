@@ -15,7 +15,15 @@ const langRoot = resolve('lang/json');
 const namespaces = readdirSync(langRoot).filter(
     (name) => name !== 'accounts_deletion',
 );
-const AREAS = ['site', 'patient', 'patient_money', 'console', 'admin'] as const;
+const AREAS = [
+    'site',
+    'patient',
+    'patient_money',
+    'patient_call',
+    'console',
+    'console_call',
+    'admin',
+] as const;
 
 const loadedBy = (surface: WordSurface) =>
     namespaces.filter((name) => surfaceLoads(surface, name));
@@ -45,7 +53,9 @@ const ACCOUNT_PAGE = 'kit/accounts/account-page.tsx';
 const MENU_OF: Partial<Record<WordSurface, string>> = {
     patient: 'patient_web',
     patient_money: 'patient_web',
+    patient_call: 'patient_web',
     console: 'console',
+    console_call: 'console',
     admin: 'admin',
 };
 
@@ -189,6 +199,9 @@ describe('the area of a page', () => {
         // The pages about money have the words of a patient and their own.
         ['patient/payments/pay', 'patient_money'],
         ['patient/payments/index', 'patient_money'],
+        // So have the pages of a call.
+        ['patient/calls/call', 'patient_call'],
+        ['console/calls/call', 'console_call'],
         ['console/home', 'console'],
         ['console/auth/sign-in', 'console'],
         ['admin/home', 'admin'],
@@ -265,7 +278,14 @@ describe('what the reading rests on', () => {
                 ),
             ].map((match) => match[1] ?? '"patient_web"');
         const wrong = (
-            ['patient', 'patient_money', 'console', 'admin'] as const
+            [
+                'patient',
+                'patient_money',
+                'patient_call',
+                'console',
+                'console_call',
+                'admin',
+            ] as const
         ).flatMap((area) =>
             pagesOf(area).flatMap((page) =>
                 reachedBy(page)
@@ -525,7 +545,15 @@ describe('words that stay with the staff', () => {
         expect(loadedBy('patient')).not.toContain('payments');
     });
 
-    it.each(['site', 'patient', 'patient_money'] as const)(
+    it('the pages of a call have words of their own, and no other page carries them', () => {
+        expect(loadedBy('patient_call')).toContain('call');
+        expect(loadedBy('console_call')).toContain('call');
+        expect(AREAS.filter((area) => loadedBy(area).includes('call'))).toEqual(
+            ['patient_call', 'console_call'],
+        );
+    });
+
+    it.each(['site', 'patient', 'patient_money', 'patient_call'] as const)(
         '%s: no word of the staff',
         (area) => {
             expect(
