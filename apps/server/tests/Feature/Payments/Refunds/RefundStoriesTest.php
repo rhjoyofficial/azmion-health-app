@@ -43,7 +43,7 @@ uses(RefreshDatabase::class);
  * people of finance, and in any order cancels, refunds by hand, a yes or a no, a bank that takes, refuses, cancels or says nothing, the
  * wallet, the panel and held payments. After every step the books must say what the lists say, and the bank never got one order twice.
  *
- * REFUND_STORY_SEED=<seed> plays one again, and with REFUND_STORIES so many from there. A normal run plays 50, a release 10,000 in parts.
+ * REFUND_STORY_SEED=<seed> plays one again, and with REFUND_STORIES so many from there. A normal run plays 40 (three minutes), a release 10,000 in parts.
  */
 
 final class Pay13RefundStory
@@ -173,7 +173,7 @@ final class Pay13RefundStory
         try {
             $seen = app(PracticeGateway::class)->refundState(new RefundOrder((string) $refund->gateway_refund_no, (string) $payment->gateway_bank_tran_id, $refund->to_send_taka))->state;
         } catch (GatewayFailed $e) {
-            $seen = $e->getMessage();
+            $seen = $e->why;
         }
         if (in_array($seen, ['done', 'refused', 'refund_cancelled'], true)) {
             $this->may(fn () => app(TellPanel::class)->ask($by, $refund->id, $seen === 'done', 'Seen in the panel today.'));
@@ -308,5 +308,5 @@ it('gives back every taka once in a random story', function (int $seed): void {
     $from = getenv('REFUND_STORY_SEED');
     $first = $from !== false ? (int) $from : 20261228;
 
-    return range($first, $first + max(1, (int) (getenv('REFUND_STORIES') ?: ($from !== false ? 1 : 50))) - 1);
+    return range($first, $first + max(1, (int) (getenv('REFUND_STORIES') ?: ($from !== false ? 1 : 40))) - 1);
 });
