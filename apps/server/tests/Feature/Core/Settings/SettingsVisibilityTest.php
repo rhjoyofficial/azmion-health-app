@@ -48,7 +48,7 @@ const VISIBILITY_MONEY_KEYS = [
     'refunds.patient_cancel_full_hours', 'refunds.patient_cancel_late_bp', 'refunds.doctor_no_show_bp',
     'refunds.not_enough_service_bp', 'refunds.instant_queue_timeout_bp', 'refunds.destination',
     'calls.enough_minutes',
-    'noshow.patient_grace_minutes', 'noshow.doctor_grace_minutes', 'noshow.patient_fee_kept_bp', 'booking.reschedule_min_hours',
+    'noshow.patient_grace_minutes', 'noshow.doctor_grace_minutes', 'noshow.doctor_busy_extra_minutes', 'noshow.patient_fee_kept_bp', 'booking.reschedule_min_hours',
     'queue.instant.max_wait_minutes', 'followup.report_window_days', 'fraud.rewards_per_device_days',
     'shifts.rate.instant_gp_hour_taka', 'shifts.rate.speciality_hour_taka', 'shifts.rate.chat_review_hour_taka',
     'payouts.schedule', 'payouts.run_weekday', 'payouts.min_withdrawal_taka', 'payouts.earnings_hold_days',
