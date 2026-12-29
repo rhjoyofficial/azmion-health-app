@@ -73,6 +73,38 @@ describe('what the block says', () => {
         ).toBeNull();
     });
 
+    it('says that the money is settled and leads to the refund, in both ways', () => {
+        const settled = {
+            ...missed,
+            noShow: { ...missed.noShow!, overrideUrl: null, isSettled: true },
+        };
+        const { rerender } = renderKit(
+            <OfficeBooking {...settled} askRefundUrl="/ask" />,
+        );
+        expect(screen.getByText(/The money is settled/)).toBeInTheDocument();
+        expect(
+            screen.getAllByRole('button', {
+                name: w('en', 'money_office.ask.open'),
+            }),
+        ).toHaveLength(1);
+        expect(
+            screen.queryByRole('link', { name: 'Open the payment' }),
+        ).toBeNull();
+
+        rerender(
+            <OfficeBooking
+                {...settled}
+                noShow={{
+                    ...settled.noShow,
+                    refundUrl: '/admin/money/payments/p-1',
+                }}
+            />,
+        );
+        expect(
+            screen.getByRole('link', { name: 'Open the payment' }),
+        ).toHaveAttribute('href', '/admin/money/payments/p-1');
+    });
+
     it('names who put it right and why, and has no button when the money is settled', () => {
         renderKit(
             <OfficeBooking
@@ -158,7 +190,9 @@ describe('the window', () => {
             />,
         );
         const dialog = await open();
-        expect(dialog.queryByRole('textbox', { name: /in percent/ })).toBeNull();
+        expect(
+            dialog.queryByRole('textbox', { name: /in percent/ }),
+        ).toBeNull();
         await userEvent.type(reason(dialog), REASON);
         await userEvent.click(save(dialog));
         expect(sent().data).toMatchObject({ refund_bp: 0 });

@@ -17,14 +17,7 @@ import {
 } from '@/pages/console/bookings/samples';
 import ConsoleBooking from '@/pages/console/bookings/show';
 import OfficeBookings from './index';
-import {
-    called,
-    masked,
-    missed,
-    officeList,
-    onePage,
-    toCall,
-} from './samples';
+import { called, masked, missed, officeList, onePage, toCall } from './samples';
 import OfficeBooking from './show';
 
 const props = {

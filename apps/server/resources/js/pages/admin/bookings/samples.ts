@@ -132,5 +132,7 @@ export const missed: OfficeBookingPage = {
         overriddenBy: null,
         overrideReason: null,
         overrideUrl: '/admin/bookings/b-2/no-show',
+        isSettled: false,
+        refundUrl: null,
     },
 };

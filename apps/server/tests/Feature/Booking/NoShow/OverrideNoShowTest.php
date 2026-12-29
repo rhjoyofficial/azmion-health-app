@@ -121,7 +121,7 @@ describe('the page of the office', function (): void {
     it('shows what the rule found and where it is overruled, and then who did it', function (): void {
         $props = OfficeFixtures::props($this->url);
         expect(BookingPagesContract::mismatchesFor('admin/bookings/show', $props))->toBe([])
-            ->and($props['noShow'])->toBe(['party' => 'patient', 'detectedAt' => now()->toIso8601ZuluString(), 'overriddenAt' => null, 'overriddenBy' => null, 'overrideReason' => null, 'overrideUrl' => "{$this->url}/no-show"]);
+            ->and($props['noShow'])->toBe(['party' => 'patient', 'detectedAt' => now()->toIso8601ZuluString(), 'overriddenAt' => null, 'overriddenBy' => null, 'overrideReason' => null, 'overrideUrl' => "{$this->url}/no-show", 'isSettled' => false, 'refundUrl' => null]);
 
         $answer = OfficeFixtures::post("{$this->url}/no-show", ['party' => 'patient', 'refund_bp' => 5000, 'reason' => N::REASON], $this->url);
         $answer->assertStatus(303)->assertRedirect(url($this->url))->assertSessionHasNoErrors();
@@ -136,6 +136,18 @@ describe('the page of the office', function (): void {
         'no key' => [fn () => DB::delete("DELETE FROM role_permissions WHERE permission_id = (SELECT id FROM permissions WHERE key = 'booking.no_shows.override')")],
         'the own side' => [fn () => Pay::samePhone($this->office, $this->user)],
     ]);
+
+    it('leads to the refund once the money is settled: support asks for it, finance gives it by hand', function (): void {
+        DB::table('bookings')->where('id', $this->booking->id)->update(['refund_settled_at' => now()]);
+        $props = OfficeFixtures::props($this->url);
+        expect($props['noShow'])->toMatchArray(['isSettled' => true, 'refundUrl' => null])->and($props['askRefundUrl'])->not->toBeNull();
+
+        OfficeFixtures::signIn(OfficeFixtures::office(['FIN'], 'Fahim Finance'));
+        $props = OfficeFixtures::props($this->url);
+        $payment = DB::table('payments')->where('status', 'paid')->value('id');
+        expect($props['noShow'])->toMatchArray(['isSettled' => true, 'refundUrl' => "/admin/money/payments/{$payment}"])->and($props['askRefundUrl'])->toBeNull();
+        OfficeFixtures::visit($props['noShow']['refundUrl'])->assertOk();
+    });
 
     it('says a refusal in words, where the reader stands', function (): void {
         DB::table('bookings')->where('id', $this->booking->id)->update(['refund_settled_at' => now()]);
