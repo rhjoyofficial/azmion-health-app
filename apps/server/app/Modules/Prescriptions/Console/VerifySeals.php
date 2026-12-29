@@ -24,6 +24,9 @@ final class VerifySeals extends Command
             return self::INVALID;
         }
         $result = $check->run($since);
+        if ($result['isFirstList']) {
+            $this->warn('This was the first list: the audit log knows none before it. If there were lists already, call the lead.');
+        }
         if ($result['problems'] !== []) {
             foreach ($result['problems'] as $problem) {
                 $this->error("Prescription check FAILED: {$problem}");

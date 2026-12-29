@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Support;
 
+use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use Carbon\CarbonImmutable;
@@ -13,65 +14,97 @@ use Throwable;
 /**
  * The look of every night (plan-WP-17 decision 23), in three questions:
  * - Do words, hashes and seal of every signed version still belong together?
- * - Does every line of the lists outside the database still stand in it, with the same key and hashes? No seal can tell that a row is gone, or
- *   that it was sealed anew with a stolen key. A signed version is never deleted lawfully; if that ever changes, its trace is asked here.
+ * - Is every list outside the database still the one we wrote, and does every line of it still stand in the database with the same key and
+ *   hashes? No seal can tell that a row is gone, or that it was sealed anew with a stolen key. A signed version is never deleted
+ *   lawfully; if that ever changes, its trace is asked here.
  * - Is everything the audit log calls cancelled still cancelled? The seal does not cover the state.
  *
- * Then it writes down what stands in no list yet. Not "the last 24 hours": so a missed night is caught up, and a signature that was being
- * written while we looked comes the night after.
+ * Then it writes down what was signed since the last list. Not "the last 24 hours": so a missed night is caught up. What is suspicious never
+ * gets into a list; it is reported every night until a person has cleared it up.
  */
 final readonly class SealCheck
 {
     private const int AT_ONCE = 500;
 
-    /** A signature may be on its way while the lists are written; longer than this no transaction lives. */
+    /** A signature may be on its way while we look; longer than this no transaction lives. */
     private const int ON_ITS_WAY_MINUTES = 60;
 
-    public function __construct(private WordsSeal $seal, private SealLists $lists) {}
+    public function __construct(private WordsSeal $seal, private SealLists $lists, private Clock $clock) {}
 
-    /** @return array{versions: int, cancelled: int, lists: int, problems: list<string>} */
+    /** @return array{versions: int, cancelled: int, lists: int, isFirstList: bool, problems: list<string>} */
     public function run(?string $since = null): array
     {
+        $begun = $this->clock->now();
         $from = $since === null ? null : DhakaTime::dayStart($since);
         $problems = [];
-        $listed = [];
-        $lists = 0;
-        $last = null;
-        $areListsKnown = true;
+        $written = $this->lists->written();
         try {
-            foreach ($this->lists->names() as $path => $writtenAt) {
-                if ($writtenAt !== null && $from !== null && $writtenAt->lessThan($from)) {
-                    continue;
-                }
-                $lines = $writtenAt === null ? null : $this->lists->read($path);
-                if ($lines === null) {
-                    $problems[] = 'the list '.basename($path).' cannot be read';
-
-                    continue;
-                }
-                $lists++;
-                $last = $writtenAt;
-                foreach (array_chunk($lines, self::AT_ONCE, true) as $some) {
-                    array_push($problems, ...$this->compare($some, basename($path)));
-                }
-                foreach (array_keys($lines) as $id) {
-                    $listed[self::short($id)] = true;
-                }
-            }
+            [$listed, $areWhole] = $this->lookAtLists($written, $from, $problems);
         } catch (Throwable $broken) {
             // The kind of the fault only: its words may hold an address or a key of the disk.
             $problems[] = 'the lists cannot be read ('.class_basename($broken).')';
-            $areListsKnown = false;
+            [$listed, $areWhole] = [null, false];
         }
-
-        [$versions, $new] = $this->look($from, $listed, $last, $areListsKnown, $problems);
+        $last = $written === [] ? null : $this->lists->timeOf((string) array_key_last($written));
+        // Is a list lost, then what stood in it must not slip into a new one as something that was on its way.
+        $settled = $areWhole ? $last?->subMinutes(self::ON_ITS_WAY_MINUTES) : $last?->addSecond();
+        [$versions, $new] = $this->lookAtVersions($from, $listed, $settled, $problems);
         $cancelled = $this->lookAtCancels($from, $problems);
-        // Without the old lists nobody knows what is new: then nothing is written, and the next night does it.
-        if ($areListsKnown && $new !== [] && ! $this->lists->write($new)) {
-            $problems[] = 'the list of this night was not written';
+
+        // A look at some days only writes nothing: what was signed before them would seem forgotten to the next one.
+        $isWritten = $since === null && $new !== [] && $this->write($new, $begun, $problems);
+
+        return ['versions' => $versions, 'cancelled' => $cancelled, 'lists' => count($written), 'isFirstList' => $isWritten && $written === [], 'problems' => $problems];
+    }
+
+    /**
+     * @param  non-empty-array<string, string>  $new
+     * @param  list<string>  $problems
+     */
+    private function write(array $new, CarbonImmutable $begun, array &$problems): bool
+    {
+        try {
+            $this->lists->write($new, $begun);
+
+            return true;
+        } catch (Throwable $broken) {
+            $problems[] = 'the list of this night was not written ('.class_basename($broken).')';
+
+            return false;
+        }
+    }
+
+    /**
+     * @param  array<string, string>  $written  name => hash
+     * @param  list<string>  $problems
+     * @return array{0: array<string, true>, 1: bool} the versions that stand in a list we believe, and whether every list is there
+     */
+    private function lookAtLists(array $written, ?CarbonImmutable $from, array &$problems): array
+    {
+        $listed = [];
+        $areWhole = true;
+        $isAsked = fn (string $name): bool => $from === null || $this->lists->timeOf($name)?->lessThan($from) !== true;
+        $there = array_filter($this->lists->onDisk(), $isAsked);
+        foreach (array_diff($there, array_keys($written)) as $name) {
+            $problems[] = "the list {$name} was not written by us";
+        }
+        foreach (array_filter($written, $isAsked, ARRAY_FILTER_USE_KEY) as $name => $hash) {
+            $lines = in_array($name, $there, true) ? $this->lists->read($name, $hash) : null;
+            if ($lines === null) {
+                $problems[] = "the list {$name} ".(in_array($name, $there, true) ? 'was changed' : 'is gone');
+                $areWhole = false;
+
+                continue;
+            }
+            foreach (array_chunk($lines, self::AT_ONCE, true) as $some) {
+                array_push($problems, ...$this->compare($some, $name));
+            }
+            foreach (array_keys($lines) as $id) {
+                $listed[self::short($id)] = true;
+            }
         }
 
-        return ['versions' => $versions, 'cancelled' => $cancelled, 'lists' => $lists, 'problems' => $problems];
+        return [$listed, $areWhole];
     }
 
     /**
@@ -95,27 +128,26 @@ final readonly class SealCheck
     }
 
     /**
-     * @param  array<string, true>  $listed
+     * @param  array<string, true>|null  $listed  null: nobody knows, then nothing is new
+     * @param  CarbonImmutable|null  $settled  what was signed before this must stand in a list; null before the first one
      * @param  list<string>  $problems
-     * @return array{0: int, 1: array<string, string>} how many were looked at, and the lines that stand in no list yet
+     * @return array{0: int, 1: array<string, string>} how many were looked at, and the lines for a new list
      */
-    private function look(?CarbonImmutable $from, array $listed, ?CarbonImmutable $last, bool $areListsKnown, array &$problems): array
+    private function lookAtVersions(?CarbonImmutable $from, ?array $listed, ?CarbonImmutable $settled, array &$problems): array
     {
         $versions = 0;
         $new = [];
-        $settled = $last?->subMinutes(self::ON_ITS_WAY_MINUTES);
         foreach (PrescriptionVersion::query()->whereNotNull('signed_at')->when($from !== null, static fn ($q) => $q->where('signed_at', '>=', $from))
             ->lazyById(self::AT_ONCE) as $version) {
             $versions++;
             if (! $this->seal->holds($version)) {
                 $problems[] = "version {$version->id}: the seal does not fit the words";
-            }
-            if (! $areListsKnown || isset($listed[self::short($version->id)])) {
+            } elseif ($listed === null || isset($listed[self::short($version->id)])) {
                 continue;
-            }
-            $new[$version->id] = self::line($version);
-            if ($settled !== null && $version->signed_at?->lessThan($settled) === true) {
+            } elseif ($settled !== null && $version->signed_at?->lessThan($settled) === true) {
                 $problems[] = "version {$version->id}: was signed before the last list and stands in none";
+            } else {
+                $new[$version->id] = self::line($version);
             }
         }
 

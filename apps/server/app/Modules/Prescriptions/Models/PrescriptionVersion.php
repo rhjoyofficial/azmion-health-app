@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Models;
 
+use App\Core\Audit\AuditField;
+use App\Core\Audit\DeclaresAuditFields;
 use App\Core\Database\Casts\Bytea;
 use App\Core\Database\ModuleRecord;
 use Carbon\CarbonImmutable;
@@ -58,12 +60,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable $updated_at
  */
 #[UseFactory(PrescriptionVersionFactory::class)]
-final class PrescriptionVersion extends Model
+final class PrescriptionVersion extends Model implements DeclaresAuditFields
 {
     /** @use HasFactory<PrescriptionVersionFactory> */
     use HasFactory, ModuleRecord;
 
     protected $table = 'prescription_versions';
+
+    /** @return array<string, AuditField> the name and the hash of a list of seals (SealLists), readable: the nightly check compares them */
+    public function auditFields(): array
+    {
+        return ['list_file' => AuditField::Clear, 'list_sha256' => AuditField::Clear];
+    }
 
     protected $guarded = [];
 
