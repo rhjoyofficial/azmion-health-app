@@ -84,9 +84,7 @@ it('shows the patient after the yes with the signs in the language of the page, 
     $this->clock->advance('10 seconds');
     Q::taken($booking, $this->doctor);
     $entry = Q::entry($booking);
-    $this->withCookie('locale', $locale);
-    DB::table('users')->where('id', $this->login->id)->update(['locale' => $locale]);
-    $this->login->refresh();
+    $this->withUnencryptedCookie('locale', $locale);
     $desk = wp12b_g_desk($this);
 
     expect($desk['patient'])->toBe(['entryId' => $entry->id, 'name' => 'Rahima Begum', 'mode' => 'video', 'label' => 'first', 'assignedAt' => '2027-01-15T06:00:10Z',

@@ -10,7 +10,10 @@ use App\Modules\Booking\Actions\Queue\DeclineOffer;
 use App\Modules\Booking\Actions\Queue\OfferByHand;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Support\BookingPermissions;
+use App\Modules\Doctors\Actions\Roster\SetDutyStatus;
+use App\Modules\Doctors\Enums\DutyAvailability;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Foundation\Support\PermissionKeys;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\BookingFixtures;
@@ -33,7 +36,7 @@ beforeEach(function (): void {
     {
         public function permissionsFor(User $user): array
         {
-            return [BookingPermissions::OFFER_ANSWER, BookingPermissions::QUEUE_ASSIGN];
+            return [BookingPermissions::OFFER_ANSWER, BookingPermissions::QUEUE_ASSIGN, PermissionKeys::DUTY_STATUS_SET_OWN];
         }
     });
     [$this->one, $this->two, $this->shift] = $this->pair->committed(function (): array {
@@ -120,6 +123,15 @@ it('R10: two supervisors give one doctor two patients: one offer', function (str
     $answer = $this->pair->raceThenAgain($level, fn (): string => wp12b_g_by_hand($this, $second, $this->one), fn (): string => wp12b_g_by_hand($this, $first, $this->one));
 
     expect(wp12b_g_rows($this))->toBe([['waiting', null], ['offered', $this->one->id]])->and($answer['error'])->toBe('doctor_not_free')->and($answer['waited'])->toBeTrue();
+})->with(RacePair::LEVELS);
+
+it('gives no patient by hand to a doctor who switches off at that moment', function (string $level): void {
+    wp12b_g_only($this, $this->one);
+    $booking = $this->pair->committed(fn (): Booking => Q::inLine());
+    $off = fn (): string => app(SetDutyStatus::class)->handle(Q::login($this->one), DutyAvailability::Off)->availability;
+    $answer = $this->pair->raceThenAgain($level, $off, fn (): string => wp12b_g_by_hand($this, $booking, $this->one));
+
+    expect(wp12b_g_rows($this))->toBe([['waiting', null]])->and($answer['error'])->toBe('doctor_not_free')->and($answer['waited'])->toBeTrue();
 })->with(RacePair::LEVELS);
 
 it('a no against the end of the seconds is one of the two', function (string $level, bool $noFirst): void {

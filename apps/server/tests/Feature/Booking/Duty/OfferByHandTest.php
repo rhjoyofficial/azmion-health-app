@@ -50,7 +50,7 @@ it('gives the offer, and the yes of the doctor says who sent it', function (): v
 
     expect(Q::entry($this->booking))->status->toBe('offered')->offered_doctor_id->toBe($this->two->id)->offered_by->toBe($this->leader->id)
         ->and((int) now()->diffInSeconds(Q::entry($this->booking)->offer_expires_at))->toBe(30);
-    Event::assertDispatched(OfferChanged::class, fn (OfferChanged $event): bool => $event->doctorId === $this->two->id && $event->isOpen);
+    Event::assertDispatched(OfferChanged::class, fn (OfferChanged $event): bool => $event->broadcastOn()->name === "private-doctors.{$this->two->id}" && $event->broadcastWith()['open']);
     $audit = DB::table('audit_logs')->where('action', 'queue.offered_by_hand')->sole();
     expect($audit->reason)->toBe(Duty::REASON)->and($audit->subject_id)->toBe($this->entry->id)
         ->and(json_encode($audit))->toContain($this->two->id)->not->toContain((string) Person::query()->whereKey($this->booking->person_id)->value('display_name'));

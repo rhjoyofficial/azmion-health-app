@@ -157,7 +157,10 @@ it('asks the database as often for twenty patients as for two', function (): voi
 
         return count(DB::getQueryLog());
     };
-    wp12b_g_patients($this, 2);
+    // The first look also reads what the process keeps afterwards. Every look here has somebody new to write into the access log.
+    wp12b_g_patients($this, 1);
+    $count();
+    wp12b_g_patients($this, 1);
     $few = $count();
     wp12b_g_patients($this, 15);
 

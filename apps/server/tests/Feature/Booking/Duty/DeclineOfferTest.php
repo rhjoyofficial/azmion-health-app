@@ -38,7 +38,7 @@ it('puts the patient back into the line, asks the runner at once, and keeps the 
         ->declined_doctor_ids->toBe([$this->doctor->id])->entered_at->toEqual($entered)
         ->and(Q::seat($this->shift, $this->doctor))->toBe('available')
         ->and(Q::state($this->booking))->toBe(['in_queue', 'waiting', null, 'waiting']);
-    Event::assertDispatched(OfferChanged::class, fn (OfferChanged $event): bool => $event->doctorId === $this->doctor->id && ! $event->isOpen);
+    Event::assertDispatched(OfferChanged::class, fn (OfferChanged $event): bool => $event->broadcastOn()->name === "private-doctors.{$this->doctor->id}" && ! $event->broadcastWith()['open']);
     Queue::assertPushed(TickInstantQueueJob::class, 1);
 
     $audit = DB::table('audit_logs')->where('action', 'queue.offer_declined')->sole();
