@@ -497,7 +497,8 @@ function PayNews({ desk, unsaved }: { desk: PayDesk; unsaved: Unsaved }) {
     // Said only for as long as it is so.
     const isTrue =
         (ended !== 'words' || unsaved.words) &&
-        (ended !== 'recording' || unsaved.recording);
+        ((ended !== 'recording' && ended !== 'recording_lost') ||
+            unsaved.recording);
     const told =
         phase !== 'idle'
             ? phase
@@ -581,6 +582,13 @@ function PayNews({ desk, unsaved }: { desk: PayDesk; unsaved: Unsaved }) {
                         tone="danger"
                         announce
                         title={t('booking_steps.pay.unsent_failed')}
+                    />
+                ) : null}
+                {told === 'recording_lost' ? (
+                    <Alert
+                        tone="warning"
+                        announce
+                        title={t('booking_steps.pay.unsent_unknown')}
                     />
                 ) : null}
             </div>
