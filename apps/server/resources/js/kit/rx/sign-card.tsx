@@ -48,6 +48,8 @@ export function SignCard({
     const [doubt, setDoubt] = useState<'unknown' | 'there' | null>(null);
     const { run, busy } = useOnce();
     const tries = useRef(0);
+    // The words that are signed: the second half of a double tap may come after a fast answer.
+    const signedHash = useRef<string | null>(null);
 
     const isRunning = consult.status !== 'ended' && consult.status !== 'closed';
     // Words of an older draft may not be signed, and may not be read as today's.
@@ -130,7 +132,11 @@ export function SignCard({
     };
 
     const sign = async () => {
-        if (look === null || saved === null) {
+        if (
+            look === null ||
+            saved === null ||
+            signedHash.current === look.preview.wordsHash
+        ) {
             return;
         }
 
@@ -146,6 +152,8 @@ export function SignCard({
         }
 
         if (result.is === 'done') {
+            signedHash.current = look.preview.wordsHash;
+            setLook(null);
             onSigned();
         } else if (result.is === 'unknown') {
             setDoubt('unknown');
