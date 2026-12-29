@@ -196,6 +196,7 @@ const WP12A_FIELDS = [
         'formClosed' => 'string | null',
         'consent' => 'ConsentStep | null',
         'bookAgainUrl' => 'string | null',
+        'callUrl' => 'string | null',
     ],
     'BookingShowPage' => [
         'barName' => 'string | null',
@@ -226,6 +227,7 @@ const WP12A_FIELDS = [
         'voice' => 'VoiceNote | null',
         'patientCanWrite' => 'boolean',
         'listUrl' => 'string',
+        'callUrl' => 'string | null',
     ],
     'OfficeBookingRow' => [
         'number' => 'string',
