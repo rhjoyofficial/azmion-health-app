@@ -47,6 +47,7 @@ final class BookingMove extends Model
             'from_start' => 'immutable_datetime',
             'to_start' => 'immutable_datetime',
             'moved_at' => 'immutable_datetime',
+            'agreed_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
         ];
     }

@@ -34,6 +34,8 @@ final class BookingIntervention extends Model
             'old_fee_taka' => 'integer',
             'new_fee_taka' => 'integer',
             'fee_difference_taka' => 'integer',
+            'old_start' => 'immutable_datetime',
+            'new_start' => 'immutable_datetime',
             'decision_due_at' => 'immutable_datetime',
             'decided_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
