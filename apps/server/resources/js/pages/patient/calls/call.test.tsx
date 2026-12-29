@@ -1,9 +1,14 @@
 // The page of a call for the patient's side (plan-WP-16, group B): what it says before, in between and after, and that a press on
 // "Join" is the only way in. The room itself is tested in kit/call/room-store.test.ts, and with two browsers in tests/site.
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { patientPage, talkingState, waitingState } from '@/kit/call/samples';
+import {
+    besideAnswer,
+    patientPage,
+    talkingState,
+    waitingState,
+} from '@/kit/call/samples';
 import { LOOKS, applyTheme, lookName } from '@/kit/test/admin';
 import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
@@ -13,7 +18,14 @@ import PatientCall from './call';
 
 const requestJson = vi.hoisted(() => vi.fn());
 vi.mock('@/kit/admin/request-json', () => ({ requestJson }));
-vi.mock('@/kit/call/live', () => ({ default: () => null }));
+const live = vi.hoisted(() => ({ say: (_what: string) => {} }));
+vi.mock('@/kit/call/live', () => ({
+    default: ({ onNews }: { onNews: (what: string) => void }) => {
+        live.say = onNews;
+
+        return null;
+    },
+}));
 
 const asked = (url: string) =>
     requestJson.mock.calls.filter(([address]) => address === url);
@@ -27,7 +39,7 @@ function show(
     requestJson.mockImplementation(async (url: string) =>
         url.endsWith('/state')
             ? { ok: true, status: 200, data: now }
-            : { ok: true, status: 204, data: null },
+            : (besideAnswer(url) ?? { ok: true, status: 204, data: null }),
     );
 
     return renderKit(<PatientCall {...patientPage} {...page} state={now} />, {
@@ -161,4 +173,32 @@ it('says that the call is over, and offers no way in any more', () => {
     expect(
         screen.queryByRole('button', { name: w('en', 'call.devices.check') }),
     ).toBeNull();
+});
+
+describe('beside the call', () => {
+    it.each([
+        ['messages', patientPage.urls.messages],
+        ['papers', patientPage.urls.papers],
+    ])(
+        'asks for the %s, and again when the live line says so',
+        async (what, url) => {
+            show();
+            await waitFor(() => expect(asked(url)).toHaveLength(1));
+            const states = asked(patientPage.urls.state).length;
+
+            act(() => live.say(what));
+
+            await waitFor(() => expect(asked(url)).toHaveLength(2));
+            expect(asked(patientPage.urls.state)).toHaveLength(states);
+        },
+    );
+
+    it('keeps the lines and the papers when the call is over', async () => {
+        show({ status: 'ended', isOver: true, waitsFor: null });
+
+        await waitFor(() =>
+            expect(asked(patientPage.urls.messages)).toHaveLength(1),
+        );
+        expect(asked(patientPage.urls.papers)).toHaveLength(1);
+    });
 });

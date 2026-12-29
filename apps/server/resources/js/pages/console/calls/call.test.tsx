@@ -1,9 +1,14 @@
 // The page of a call for the doctor (plan-WP-16, group C): the patient, the checklist, the question after a short call. The room
 // itself is tested in kit/call/room-store.test.ts, and with two browsers in tests/site.
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { doctorPage, forDoctor, talkingState } from '@/kit/call/samples';
+import {
+    besideAnswer,
+    doctorPage,
+    forDoctor,
+    talkingState,
+} from '@/kit/call/samples';
 import { LOOKS, applyTheme, lookName } from '@/kit/test/admin';
 import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
@@ -13,7 +18,14 @@ import DoctorCall from './call';
 
 const requestJson = vi.hoisted(() => vi.fn());
 vi.mock('@/kit/admin/request-json', () => ({ requestJson }));
-vi.mock('@/kit/call/live', () => ({ default: () => null }));
+const live = vi.hoisted(() => ({ say: (_what: string) => {} }));
+vi.mock('@/kit/call/live', () => ({
+    default: ({ onNews }: { onNews: (what: string) => void }) => {
+        live.say = onNews;
+
+        return null;
+    },
+}));
 
 const sent = (url: string) =>
     requestJson.mock.calls.filter(([address]) => address === url);
@@ -23,7 +35,11 @@ function show(state: Partial<CallState> = {}, locale: 'bn' | 'en' = 'en') {
     requestJson.mockImplementation(async (url: string) =>
         url.endsWith('/state')
             ? { ok: true, status: 200, data: now }
-            : { ok: true, status: 200, data: { state: now } },
+            : (besideAnswer(url) ?? {
+                  ok: true,
+                  status: 200,
+                  data: { state: now },
+              }),
     );
 
     return renderKit(<DoctorCall {...doctorPage} state={now} />, { locale });
@@ -98,7 +114,9 @@ describe('after a short call', () => {
         expect(sent(doctorPage.urls.enough!)).toHaveLength(0);
 
         await userEvent.type(
-            screen.getByRole('textbox'),
+            screen.getByRole('textbox', {
+                name: new RegExp(w('en', 'call.enough.note')),
+            }),
             'The picture was gone.',
         );
         await userEvent.click(
@@ -108,5 +126,33 @@ describe('after a short call', () => {
         await waitFor(() =>
             expect(sent(doctorPage.urls.enough!)).toHaveLength(1),
         );
+    });
+});
+
+describe('beside the call', () => {
+    it.each([
+        ['messages', doctorPage.urls.messages],
+        ['papers', doctorPage.urls.papers],
+    ])(
+        'asks for the %s, and again when the live line says so',
+        async (what, url) => {
+            show();
+            await waitFor(() => expect(sent(url)).toHaveLength(1));
+            const states = sent(doctorPage.urls.state).length;
+
+            act(() => live.say(what));
+
+            await waitFor(() => expect(sent(url)).toHaveLength(2));
+            expect(sent(doctorPage.urls.state)).toHaveLength(states);
+        },
+    );
+
+    it('keeps the lines and the papers when the call is over', async () => {
+        show(asksEnough);
+
+        await waitFor(() =>
+            expect(sent(doctorPage.urls.messages)).toHaveLength(1),
+        );
+        expect(sent(doctorPage.urls.papers)).toHaveLength(1);
     });
 });
