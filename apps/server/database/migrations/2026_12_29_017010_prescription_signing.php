@@ -64,6 +64,8 @@ return new class extends Migration
         $$;
 
         CREATE SEQUENCE prescription_number_seq AS bigint MINVALUE 1 START 1 NO CYCLE;
+        -- Goes with its table: `migrate:fresh` drops tables only, and a sequence left behind stops the next start.
+        ALTER SEQUENCE prescription_number_seq OWNED BY prescriptions.number;
         ALTER TABLE prescriptions ADD CONSTRAINT prescriptions_number_form_check CHECK (number ~ '^[A-Z]{2,6}-[0-9]{4}-[0-9]{6,}$');
         -- Q1: the prescription of this consult. Two windows cannot make two of them; a cancelled one does not count.
         CREATE UNIQUE INDEX prescriptions_one_live_per_consult ON prescriptions (consult_id) WHERE status <> 'cancelled';
