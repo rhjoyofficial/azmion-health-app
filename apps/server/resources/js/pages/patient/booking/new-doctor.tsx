@@ -136,7 +136,9 @@ function TheDoctor({
     const money = useTaka();
     const name = useNameOf()(newDoctor);
     const less =
-        oldTaka !== null && newTaka !== null ? Math.max(0, oldTaka - newTaka) : 0;
+        oldTaka !== null && newTaka !== null
+            ? Math.max(0, oldTaka - newTaka)
+            : 0;
     const lines: [string, number][] =
         offer === null
             ? []
@@ -306,7 +308,13 @@ function Answer({
             <HoldClock
                 payBy={offer.until}
                 serverNow={offer.serverNow}
-                words="booking_new_doctor.clock"
+                words={{
+                    left: t('booking_new_doctor.clock.left'),
+                    short: t('booking_new_doctor.clock.short'),
+                    over: t('booking_new_doctor.clock.over'),
+                    spoken: (minutes) =>
+                        t('booking_new_doctor.clock.spoken', { minutes }),
+                }}
             />
             {offer.acceptUrl === null ? (
                 <Alert
@@ -460,7 +468,7 @@ function ReadAndTick({
                 {t('booking_new_doctor.consent.why')}
             </p>
             <div
-                role="region"
+                role="group"
                 aria-label={consent.title}
                 // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the text box scrolls; the keyboard must reach it to read the text (WCAG 2.1.1)
                 tabIndex={0}
@@ -476,7 +484,9 @@ function ReadAndTick({
                 disabled={disabled}
                 onCheckedChange={(is) => onTick(is === true)}
                 error={
-                    isMissing ? t('booking_new_doctor.consent.first') : undefined
+                    isMissing
+                        ? t('booking_new_doctor.consent.first')
+                        : undefined
                 }
             />
             {children}

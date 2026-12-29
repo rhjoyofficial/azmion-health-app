@@ -141,13 +141,7 @@ function Waits({ offer }: { offer: CannotComePage['offer'] }) {
 /** What is still missing before the question is asked. */
 type Missing = { choice?: string; reason?: string };
 
-function Choose({
-    pass,
-    times,
-    actUrl,
-    onceKey,
-    version,
-}: CannotComePage) {
+function Choose({ pass, times, actUrl, onceKey, version }: CannotComePage) {
     const { t } = useI18n();
     const format = useFormat();
     const nameOf = useDoctorOnList();

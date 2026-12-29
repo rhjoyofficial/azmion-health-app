@@ -24,11 +24,7 @@ import { keepUnlessStale } from '@/kit/data/stale-write';
 import { DateText, MoneyText } from '@/kit/display/text';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
-import {
-    formatDateTime,
-    formatNumber,
-    formatShare,
-} from '@/kit/i18n/format';
+import { formatDateTime, formatNumber, formatShare } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import type { Lost } from '@/kit/booking/use-send';
