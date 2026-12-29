@@ -112,6 +112,7 @@ export class CallRoomStore {
     private enterTurn = 0;
     private comeBackTimer = 0;
     private asked = 0;
+    private answered = 0;
     private isOpen = false;
 
     constructor(
@@ -177,10 +178,12 @@ export class CallRoomStore {
             headers: isIn ? {} : { 'X-Dorodi-Poll': '1' },
         });
 
-        // A later question may have been answered first.
-        if (!answer.ok || turn !== this.asked || !this.isOpen) {
+        // Dropped only when a later question was answered first. One that is still on its way takes nothing from this answer: on a slow
+        // line there is always one.
+        if (!answer.ok || turn < this.answered || !this.isOpen) {
             return;
         }
+        this.answered = turn;
 
         if (isIn) {
             talksInACall();
