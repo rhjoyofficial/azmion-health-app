@@ -273,7 +273,7 @@ describe('a doctor who is still in the call before', function (): void {
 
 it('is missing when the doctor has only opened another room, without a patient', function (): void {
     $before = $this->scene->before();
-    $before->clock->set(CalendarFixtures::at('2027-01-15 12:45'));
+    $before->clock->set(CalendarFixtures::at('2027-01-15 12:30'));
     $before->enter($before->doctorLogin);
     $before->until('2027-01-15 12:55');
     $this->scene->enter($this->scene->patient);

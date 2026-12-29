@@ -77,7 +77,7 @@ final class CallScene
     }
 
     /** The consult of other people with the SAME doctor just before this one. */
-    public function before(string $at = '2027-01-15 12:45'): self
+    public function before(string $at = '2027-01-15 12:30'): self
     {
         $now = $this->clock->now();
         $this->clock->set(self::BOOKED);
