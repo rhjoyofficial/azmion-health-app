@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Booking\Http\Resources;
 
+use App\Models\User;
 use App\Modules\Booking\Http\Support\BookingParts;
 use App\Modules\Booking\Support\QueuePlace;
 use App\Modules\Doctors\Support\BookedWith;
@@ -14,11 +15,11 @@ final class QueueAnswer
     public function __construct(private readonly BookingParts $parts, private readonly BookedWith $with) {}
 
     /** @return array<string, mixed> */
-    public function of(QueuePlace $place): array
+    public function of(User $viewer, QueuePlace $place): array
     {
         $booking = $place->booking;
         $doctor = $place->word === QueuePlace::ASSIGNED && $booking->doctor_id !== null ? $this->with->introduced($booking->doctor_id) : null;
-        $leave = $this->parts->leaveOffer($booking, $place->entry);
+        $leave = $this->parts->leaveOffer($viewer, $booking, $place->entry);
 
         return [
             'booking_id' => $booking->id,

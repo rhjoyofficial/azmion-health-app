@@ -5,7 +5,21 @@ import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { RadioGroup } from '@/kit/forms/radio-group';
 import { formatMoney } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
-import type { CancelOffer, RefundTo } from '@/types/booking-pages';
+import type { ActedBy, CancelOffer, RefundTo } from '@/types/booking-pages';
+
+/** An unpaid one has no payer: nothing on the page speaks of somebody else's money then. */
+export function isPaidByViewer(paidBy: ActedBy | null): boolean {
+    return paidBy === null || paidBy.who === 'viewer';
+}
+
+/** The money goes back to the login that paid, whoever cancels (plan-WP-13, T12). '' for the viewer, else how that one is called. */
+function payerWord(paidBy: ActedBy | null): '' | '_name' | '_payer' {
+    if (isPaidByViewer(paidBy)) {
+        return '';
+    }
+
+    return (paidBy?.name ?? null) === null ? '_payer' : '_name';
+}
 
 /**
  * What comes back, said before the button. An unpaid booking owes nothing, and whether it is still unpaid only the server knows: it
@@ -36,10 +50,17 @@ export function CancelWords({
         return t('booking_mine.cancel.none') + due;
     }
 
+    const name = offer.paidBy?.name ?? '';
+    const whose = payerWord(offer.paidBy);
+
     return (
         (offer.shareTaka >= feeTaka
-            ? t('booking_mine.cancel.all', { taka: money(offer.shareTaka) })
-            : t('booking_mine.cancel.part', {
+            ? t(`booking_mine.cancel.all${whose}`, {
+                  name,
+                  taka: money(offer.shareTaka),
+              })
+            : t(`booking_mine.cancel.part${whose}`, {
+                  name,
                   taka: money(offer.shareTaka),
                   fee: money(feeTaka),
               })) + due
@@ -66,6 +87,17 @@ export function CancelDialog({
 }) {
     const { t } = useI18n();
     const [refundTo, setRefundTo] = useState<RefundTo>('original_method');
+    const whose = payerWord(offer.paidBy);
+    const ways: Record<RefundTo, string> = {
+        original_method: t(
+            whose === ''
+                ? 'booking_mine.cancel.to.original_method'
+                : 'booking_mine.cancel.to.original_method_other',
+        ),
+        wallet: t(`booking_mine.cancel.to.wallet${whose}`, {
+            name: offer.paidBy?.name ?? '',
+        }),
+    };
 
     return (
         <ConfirmDialog
@@ -90,7 +122,7 @@ export function CancelDialog({
                     options={(['original_method', 'wallet'] as const).map(
                         (way) => ({
                             value: way,
-                            label: t(`booking_mine.cancel.to.${way}`),
+                            label: ways[way],
                         }),
                     )}
                     value={refundTo}

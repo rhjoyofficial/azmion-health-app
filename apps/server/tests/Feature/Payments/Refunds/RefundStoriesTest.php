@@ -41,7 +41,7 @@ uses(RefreshDatabase::class);
  * people of finance, and in any order cancels, refunds by hand, a yes or a no, a bank that takes, refuses, cancels or says nothing, the
  * wallet, the panel and held payments. After every step the books must say what the lists say, and the bank never got one order twice.
  *
- * REFUND_STORY_SEED=<seed> plays one again, REFUND_STORIES says how many.
+ * REFUND_STORY_SEED=<seed> plays one again, and with REFUND_STORIES so many from there. A normal run plays 50, a release 10,000 in parts.
  */
 
 final class Pay13RefundStory
@@ -285,7 +285,8 @@ it('gives back every taka once in a random story', function (int $seed): void {
         throw new RuntimeException("story {$seed} [".implode(', ', $story->said).']: '.$e->getMessage(), previous: $e);
     }
 })->with(function (): array {
-    $one = getenv('REFUND_STORY_SEED');
+    $from = getenv('REFUND_STORY_SEED');
+    $first = $from !== false ? (int) $from : 20261228;
 
-    return $one !== false ? [(int) $one] : range(20261228, 20261228 + max(1, (int) (getenv('REFUND_STORIES') ?: 15)) - 1);
+    return range($first, $first + max(1, (int) (getenv('REFUND_STORIES') ?: ($from !== false ? 1 : 50))) - 1);
 });

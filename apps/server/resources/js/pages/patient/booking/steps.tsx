@@ -13,6 +13,7 @@ import { AccountCard, wrapButton } from '@/kit/accounts/account-page';
 import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
+import { BeingChecked } from '@/kit/booking/being-checked';
 import { isDocumentOfBack, useCameBack } from '@/kit/booking/came-back';
 import { ConsentSection } from '@/kit/booking/consent-section';
 import { HelpInWindow } from '@/kit/booking/help-now';
@@ -82,6 +83,8 @@ function Steps(props: BookingStepsPage) {
 
     // Not while the next page is on its way, nor while nobody knows what became of one: then there is only to wait, or to look.
     const isOver = hasRunOut && !isPaying && desk.doubt === null;
+    /** Money for it may buy it yet: no clock, and nothing to pay until that is decided. */
+    const isChecked = props.checkedUntil !== null;
 
     /** Leaves the page only when the typed words are safe, or when the person says so. */
     const saveFirst: SaveWords = (waiting, options) => {
@@ -107,12 +110,16 @@ function Steps(props: BookingStepsPage) {
             <Head title={t('booking_steps.document_title')} />
             <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-6">
                 {desk.doubt === 'left' ? <LeftWhilePaying desk={desk} /> : null}
-                <Held booking={props.booking} isOver={isOver}>
-                    <HoldClock
-                        payBy={props.payBy}
-                        serverNow={props.serverNow}
-                    />
-                    {isOver ? (
+                <Held booking={props.booking} isOver={isOver || isChecked}>
+                    {props.checkedUntil === null ? (
+                        <HoldClock
+                            payBy={props.payBy}
+                            serverNow={props.serverNow}
+                        />
+                    ) : (
+                        <BeingChecked until={props.checkedUntil} />
+                    )}
+                    {isOver && !isChecked ? (
                         <TimeIsOver
                             kind={kindOf(props.booking)}
                             timesUrl={props.timesUrl}
@@ -159,22 +166,24 @@ function Steps(props: BookingStepsPage) {
                 </fieldset>
                 {isOver ? null : (
                     <>
-                        <PayCard
-                            {...props}
-                            desk={desk}
-                            hasRunOut={hasRunOut}
-                            saveFirst={saveFirst}
-                            voice={voice}
-                            toConsent={() => {
-                                setAsksYes(true);
-                                consent.current?.scrollIntoView?.({
-                                    block: 'start',
-                                });
-                                consent.current?.focus({
-                                    preventScroll: true,
-                                });
-                            }}
-                        />
+                        {isChecked ? null : (
+                            <PayCard
+                                {...props}
+                                desk={desk}
+                                hasRunOut={hasRunOut}
+                                saveFirst={saveFirst}
+                                voice={voice}
+                                toConsent={() => {
+                                    setAsksYes(true);
+                                    consent.current?.scrollIntoView?.({
+                                        block: 'start',
+                                    });
+                                    consent.current?.focus({
+                                        preventScroll: true,
+                                    });
+                                }}
+                            />
+                        )}
                         {/* Not while there is something to look at first. */}
                         {isPaying ||
                         desk.doubt !== null ||

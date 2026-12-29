@@ -101,7 +101,7 @@ final class InstantPages
             // TO CONNECT (WP-16): the room of the call.
             'callUrl' => null,
             'feeTaka' => $booking->fee_taka,
-            'leave' => $this->parts->leaveOffer($booking, $place->entry),
+            'leave' => $this->parts->leaveOffer($viewer, $booking, $place->entry),
             'bookingUrl' => "/app/people/{$personId}/bookings/{$booking->id}",
             'emergencyUrl' => $this->parts->emergencyUrl($personId),
             'help' => $this->help->handle($this->access->homeArea($viewer, $personId)),

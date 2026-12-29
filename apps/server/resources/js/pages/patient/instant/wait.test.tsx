@@ -170,4 +170,15 @@ describe('waiting for a doctor', () => {
             data: { share_bp: 10000 },
         });
     });
+
+    it('names whoever paid before somebody else leaves the line for the patient', () => {
+        show({
+            leave: {
+                ...waitPage.leave!,
+                paidBy: { who: 'helper', name: 'Karim' },
+            },
+        });
+
+        expect(screen.getByText(/Karim/)).toHaveTextContent(/300/);
+    });
 });

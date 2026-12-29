@@ -13,7 +13,12 @@ import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import { usePageErrors } from '@/kit/auth/code-step';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
-import { CancelDialog, CancelWords } from '@/kit/booking/cancel-dialog';
+import { BeingChecked } from '@/kit/booking/being-checked';
+import {
+    CancelDialog,
+    CancelWords,
+    isPaidByViewer,
+} from '@/kit/booking/cancel-dialog';
 import { ConsentSection } from '@/kit/booking/consent-section';
 import { IntakeSection } from '@/kit/booking/intake-section';
 import { LeaveGuard } from '@/kit/booking/leave-guard';
@@ -220,6 +225,9 @@ export default function BookingShow(props: BookingShowPage) {
                             </Button>
                         </Alert>
                     ) : null}
+                    {own?.checkedUntil ? (
+                        <BeingChecked until={own.checkedUntil} />
+                    ) : null}
                     {props.doctorCannotCome ? (
                         <DoctorOut
                             own={own}
@@ -370,6 +378,9 @@ function DoctorOut({
     const { t } = useI18n();
     const canMove = (own?.move?.url ?? null) !== null;
     const canCancel = (own?.cancel ?? null) !== null;
+    const feeWords = isPaidByViewer(own?.cancel?.paidBy ?? null)
+        ? t('booking_mine.doctor_out.money')
+        : t('booking_mine.doctor_out.money_other');
 
     return (
         <Alert tone="warning" title={t('booking_mine.doctor_out.title')}>
@@ -377,9 +388,7 @@ function DoctorOut({
                 <div className="flex flex-col gap-3">
                     <p>
                         {t('booking_mine.doctor_out.choose')}
-                        {feeTaka > 0
-                            ? ` ${t('booking_mine.doctor_out.money')}`
-                            : null}
+                        {feeTaka > 0 ? ` ${feeWords}` : null}
                     </p>
                     <div className="flex flex-wrap gap-3">
                         {canMove ? (

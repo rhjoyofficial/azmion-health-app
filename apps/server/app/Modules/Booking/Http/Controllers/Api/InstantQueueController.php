@@ -34,7 +34,7 @@ final class InstantQueueController
         $user = AccountPages::user($request);
         $opened = $access->openAsSide($user, strtolower($booking));
 
-        return new JsonResponse(['data' => $answer->of($read->handle($user, $opened->person_id, $opened->id))]);
+        return new JsonResponse(['data' => $answer->of($user, $read->handle($user, $opened->person_id, $opened->id))]);
     }
 
     public function destroy(LeaveQueueRequest $request, string $booking, BookingAccess $access, CancelBooking $cancel, HeldBooking $answer): JsonResponse

@@ -13,6 +13,7 @@ use App\Modules\Payments\Actions\Refunds\RetryRefund;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
 use App\Modules\Payments\Support\CheckoutOffer;
+use App\Modules\Payments\Support\MoneyBeingChecked;
 use App\Modules\Payments\Support\OwnPayment;
 use App\Modules\Payments\Support\OwnPayments;
 use App\Modules\Payments\Support\PaperLinks;
@@ -26,7 +27,7 @@ final class PaymentPages
 {
     private const string LIST = '/app/payments';
 
-    public function __construct(private readonly OwnPayments $payments, private readonly Purposes $purposes, private readonly PersonNames $names, private readonly RetryRefund $retry, private readonly PaperLinks $papers, private readonly SettingsService $settings, private readonly Clock $clock) {}
+    public function __construct(private readonly OwnPayments $payments, private readonly Purposes $purposes, private readonly PersonNames $names, private readonly MoneyBeingChecked $checked, private readonly RetryRefund $retry, private readonly PaperLinks $papers, private readonly SettingsService $settings, private readonly Clock $clock) {}
 
     /** @return array<string, mixed> PayPage */
     public function pay(CheckoutOffer $offer, PersonBasis $basis, string $bookingId): array
@@ -37,8 +38,11 @@ final class PaymentPages
         return [
             'barName' => in_array($basis, [PersonBasis::FamilyManager, PersonBasis::Caregiver], true) ? $this->names->ofPerson($personId) : null,
             'payBy' => self::moment($offer->facts->payBy),
+            'checkedUntil' => self::moment($offer->checkedUntil),
+            'firstGoesBack' => $offer->firstGoesBack,
             'serverNow' => $this->clock->now()->format('Y-m-d\TH:i:s.v\Z'),
             'walletTaka' => $offer->walletTaka,
+            'usesWallet' => $offer->usesWallet,
             'withWallet' => $offer->withWallet?->toArray(),
             'withoutWallet' => $offer->withoutWallet->toArray(),
             'isPaidByAnother' => $offer->isPaidByAnother,
@@ -66,7 +70,7 @@ final class PaymentPages
             'state' => self::state($payment),
             'stateUrl' => self::address($payment->id).'/state',
             'bookingUrl' => $sees ? self::booking($basket->person_id, $basket->purpose_id) : null,
-            'payAgainUrl' => $sees && in_array($end, ['failed', 'over'], true) && $this->isInTime($payment) ? PayAddress::pay($basket->person_id, $basket->purpose_id) : null,
+            'payAgainUrl' => $sees && in_array($end, ['failed', 'over'], true) && $this->mayStart($payment) ? PayAddress::pay($basket->person_id, $basket->purpose_id) : null,
             'paymentUrl' => self::address($basket->id),
         ];
     }
@@ -163,12 +167,14 @@ final class PaymentPages
         ];
     }
 
-    /** Is there still time to begin a payment (StartPayment asks the same under its locks)? */
-    private function isInTime(Payment $payment): bool
+    /** May a payment begin: is there still time, and no other money for it being looked at (StartPayment asks the same under its locks)? */
+    private function mayStart(Payment $payment): bool
     {
-        $facts = $this->purposes->of($payment->checkout->purpose_type)->facts($payment->checkout->purpose_id);
+        $basket = $payment->checkout;
+        $facts = $this->purposes->of($basket->purpose_type)->facts($basket->purpose_id);
 
-        return $facts->wanted && ($facts->payBy === null || $this->clock->now()->addMinutes($this->settings->int('payments.min_minutes_left'))->lessThanOrEqualTo($facts->payBy));
+        return $facts->wanted && $this->checked->untilOf($basket->purpose_type, [$basket->purpose_id]) === []
+            && ($facts->payBy === null || $this->clock->now()->addMinutes($this->settings->int('payments.min_minutes_left'))->lessThanOrEqualTo($facts->payBy));
     }
 
     private static function address(string $id): string

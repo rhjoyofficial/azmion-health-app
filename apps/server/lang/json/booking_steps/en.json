@@ -18,6 +18,8 @@
     "booking_steps.over.times": "Choose a time again",
     "booking_steps.over.not_saved": "What you wrote could not be saved. It is still on this page.",
     "booking_steps.over.leave": "Go on without saving it",
+    "booking_steps.checked.title": "We are looking at a payment for this consult.",
+    "booking_steps.checked.body": "Do not pay again. Your time is not kept meanwhile. You hear from us by {time}, or all the money goes back.",
     "booking_steps.emergency.label": "Emergency help",
     "booking_steps.emergency.more": "Danger signs and hospitals",
     "booking_steps.form.title": "Tell the doctor why",

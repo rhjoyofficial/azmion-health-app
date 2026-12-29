@@ -57,6 +57,7 @@ export const waitPage: InstantWaitPage = {
         shareTaka: 300,
         dueTaka: 0,
         asksRefundTo: true,
+        paidBy: { who: 'viewer', name: null },
     },
     bookingUrl: '/app/people/p1/bookings/b1',
     emergencyUrl: '/app/people/p1/emergency',

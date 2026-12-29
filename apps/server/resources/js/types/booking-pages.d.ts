@@ -441,6 +441,8 @@ export type CancelOffer = {
     dueTaka: number;
     /** Why: "card or bKash" or "wallet" is asked in the same dialog. Who: side. Basis: D29 (`refunds.destination`). */
     asksRefundTo: boolean;
+    /** Why: the money goes back to the login that paid, whoever cancels: "into your wallet" is said to nobody else. Without a name: nameless, or two logins paid. Null for an unpaid booking. Who: side. Basis: WP-13 T12. */
+    paidBy: ActedBy | null;
 };
 
 /** Who did something with the booking (FR-ACC-04: acting for somebody can be seen). */
@@ -660,6 +662,8 @@ export type BookingStepsPage = {
     booking: BookingFacts;
     /** Why: the clock runs to this moment. Who: side. Basis: D16. */
     payBy: string;
+    /** Why: money for it is looked at, until then at the latest; no clock and nothing to pay meanwhile. Who: side. Basis: WP-13 D15. */
+    checkedUntil: string | null;
     /** Why: the clock counts by the time of the server, not of the phone. Who: side. Basis: D16. */
     serverNow: string;
     /** Why: one line above form and recorder when somebody else can read them; null when nobody can or the viewer is a caregiver. Who: side. Basis: D6. */
@@ -690,6 +694,8 @@ export type BookingStepsPage = {
 export type BookingRowOwn = {
     /** Why: "pay before 10:12"; null unless it waits for a payment. Who: side. Basis: D16. */
     payBy: string | null;
+    /** Why: money for it is looked at, until then at the latest; meanwhile nobody is asked to pay. Who: side. Basis: WP-13 D15. */
+    checkedUntil: string | null;
 };
 
 /** One consult of the list. */
@@ -726,6 +732,8 @@ export type BookingOwnPart = {
     movedBy: ActedBy | null;
     /** Why: "cancelled by Karim"; null when it is not cancelled. Who: side. Basis: FR-ACC-04. */
     cancelledBy: ActedBy | null;
+    /** Why: money for it is still looked at, until then at the latest, also after the kept time is over; null for a consult that is paid. Who: side. Basis: WP-13 D15. */
+    checkedUntil: string | null;
     /** Why: what is owed back; null when nothing was decided. Who: side. Basis: D29. */
     refund: RefundLine | null;
     /** Why: another time; null when the state allows none. Who: side. Basis: D28. */
