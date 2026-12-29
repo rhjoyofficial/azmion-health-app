@@ -35,6 +35,8 @@ const browser = await chromium.launch({
         '--use-fake-device-for-media-stream',
         '--use-fake-ui-for-media-stream',
         '--autoplay-policy=no-user-gesture-required',
+        // Else a browser sends from the network card alone, and the narrow line of step 6 on 127.0.0.1 never gets a packet.
+        '--allow-loopback-in-peer-connection',
     ],
 });
 const said = [];
@@ -59,10 +61,26 @@ async function person(who, viewport, name = who) {
                 : text;
         const Real = window.RTCPeerConnection;
         window.lines = [];
+        window.moments = [];
         window.RTCPeerConnection = class extends Real {
             constructor(...given) {
                 super(...given);
                 window.lines.push(this);
+                const note = (what) => window.moments.push([Date.now(), what]);
+                this.addEventListener('negotiationneeded', () =>
+                    note('sends something new'),
+                );
+                this.addEventListener('track', ({ track }) => {
+                    note(`${track.kind} announced`);
+                    track.addEventListener(
+                        'unmute',
+                        () => note(`${track.kind} arrives`),
+                        { once: true },
+                    );
+                });
+                this.addEventListener('connectionstatechange', () =>
+                    note(`line ${this.connectionState}`),
+                );
             }
             // Through the narrow line: its port in the place of the call server's, and no other way. The call server also tries the
             // addresses of the browser by itself, so it is told none of them.
@@ -141,6 +159,18 @@ async function person(who, viewport, name = who) {
         }
     });
     page.on('request', (request) => hosts.add(new URL(request.url()).host));
+    const answers = [];
+    page.on('requestfinished', (request) => {
+        const { pathname } = new URL(request.url());
+
+        if (pathname.includes('/call')) {
+            const { startTime, responseEnd } = request.timing();
+            answers.push([
+                startTime,
+                `asks ${request.method()} ${pathname.split('/call').pop() || '/'} (${Math.round(responseEnd)} ms)`,
+            ]);
+        }
+    });
     page.on('websocket', (socket) => hosts.add(new URL(socket.url()).host));
     let lang = 'en';
 
@@ -151,6 +181,16 @@ async function person(who, viewport, name = who) {
         context,
         faults,
         hosts,
+        /** What this browser did since a moment, and how many ms after it: names what somebody waits for. */
+        async since(moment) {
+            const own = await page.evaluate(() => window.moments);
+
+            return [...answers, ...own]
+                .filter(([at]) => at >= moment - 50)
+                .sort(([a], [b]) => a - b)
+                .map(([at, what]) => `${Math.round(at - moment)} ${what}`)
+                .join('; ');
+        },
         async readLang() {
             lang = (await page.getAttribute('html', 'lang'))?.startsWith('bn')
                 ? 'bn'
@@ -313,8 +353,8 @@ try {
     // 4. The doctor starts, and the two hear and see each other.
     const start = doctor.button('call.doctor.start');
     await until('the doctor may start', () => start.isEnabled());
-    await start.click();
     const began = Date.now();
+    await start.click();
     await Promise.all(
         both.map((one) =>
             until(
@@ -335,6 +375,9 @@ try {
     say(
         `4. After "Start" both heard each other within ${sound} ms and saw each other within ${Date.now() - began} ms.`,
     );
+    for (const one of both) {
+        console.log(`   ${one.who}: ${await one.since(began)}`);
+    }
     await new Promise((done) => setTimeout(done, 5_000));
     for (const one of both) {
         const first = await one.heard();
@@ -358,6 +401,7 @@ try {
     // 5. The patient's page is loaded again in the middle: back in the same call.
     await patient.page.reload();
     await patient.button('call.devices.check').click();
+    const joined = Date.now();
     await patient.button('call.join').click();
     await patient.button('call.control.leave').waitFor();
     const back = await until(
@@ -373,6 +417,7 @@ try {
     say(
         `5. After loading the page again the patient is back in the call and hears after ${back} ms.`,
     );
+    console.log(`   patient, from "Join": ${await patient.since(joined)}`);
 
     // 6. The patient's line carries only 200 kbps down: the sound stays whole from the fifth second on, for a minute.
     const line = await narrowLine(200_000);
