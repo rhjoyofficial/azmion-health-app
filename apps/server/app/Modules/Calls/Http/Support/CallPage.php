@@ -8,13 +8,13 @@ use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Models\User;
+use App\Modules\Accounts\Support\PersonFacts;
 use App\Modules\Booking\Support\CallBooking;
 use App\Modules\Booking\Support\ConsentHolds;
 use App\Modules\Calls\Enums\CallRole;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Calls\Support\MayEnter;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\DB;
 
 /**
  * The props of the page of a call (CallPage in calls-pages.d.ts): who the two are, how the picture is sent, every address the page may
@@ -25,6 +25,7 @@ final class CallPage
     public function __construct(
         private readonly CallState $state,
         private readonly CallNames $names,
+        private readonly PersonFacts $people,
         private readonly CallBooking $bookings,
         private readonly ConsentHolds $consent,
         private readonly MayEnter $mayEnter,
@@ -51,7 +52,7 @@ final class CallPage
             'doctor' => $this->names->doctor($consult->doctor_id),
             'patient' => $this->patient($consult, $role, $facts->from),
             'media' => [
-                'lines' => (int) $this->settings->string('calls.video_lines'),
+                'lines' => (int) $this->settings->enum('calls.video_lines'),
                 'kbps' => $this->settings->int('calls.video_kbps'),
                 'reconnectSeconds' => $this->settings->int('calls.reconnect_seconds'),
                 'maxPeople' => $this->settings->int('calls.max_people'),
@@ -71,13 +72,13 @@ final class CallPage
      */
     private function patient(Consult $consult, CallRole $role, ?CarbonImmutable $from): array
     {
-        $person = DB::table('persons')->where('id', $consult->person_id)->whereNull('erased_at')->first(['display_name', 'birth_date', 'sex']);
+        $person = $this->people->forConsult($consult->person_id);
         $isFull = $role === CallRole::Doctor && ! $this->consent->mustBeAskedAgain($consult->booking_id, $consult->consent_record_id);
 
         return [
-            'name' => $person?->display_name,
-            'age' => $isFull && $person?->birth_date !== null
-                ? max(0, (int) CarbonImmutable::parse($person->birth_date, 'UTC')->diffInYears(CarbonImmutable::parse(DhakaTime::date($from ?? $this->clock->now()), 'UTC'))) : null,
+            'name' => $person?->name,
+            'age' => $isFull && $person?->birthDate !== null
+                ? max(0, (int) $person->birthDate->diffInYears(CarbonImmutable::parse(DhakaTime::date($from ?? $this->clock->now()), 'UTC'))) : null,
             'sex' => $isFull && in_array($person?->sex, ['female', 'male', 'other'], true) ? $person->sex : null,
         ];
     }

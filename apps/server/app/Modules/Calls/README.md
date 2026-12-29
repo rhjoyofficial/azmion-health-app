@@ -1,6 +1,6 @@
 # Calls module (M05)
 
-Consults, call sessions, participants, invites, drops, quality stats, in-call chat and recordings (spec/02 section 6). WP-04 built the tables and plain models; Actions, Policies and routes come with the call work packages.
+Consults, call sessions, participants, invites, drops, quality stats, in-call chat and recordings (spec/02 section 6). WP-04 built the tables and plain models; WP-16a built the call itself, WP-16b brings the recording.
 
 ## What the database already enforces (WP-04)
 
@@ -9,6 +9,20 @@ Consults, call sessions, participants, invites, drops, quality stats, in-call ch
 - A started call needs the patient's own consent record (composite FK to `consent_records`).
 - `call_messages` is append-only; `recording_access_logs` is append-only except `ended_at`, written once.
 - `call_quality_stats` is partitioned monthly on `minute` (one row per participant per whole UTC minute, no FKs); the `core:partitions` job keeps months ahead.
+
+## How a call runs (WP-16a)
+
+- **Who may come in** is one question in one place: `Support/MayEnter`. A controller asks `CallRequest::of()`. Every new token asks again, so whoever lost the right stays out at the next one (20 minutes at most).
+- **The browser is not believed.** `Jobs/LookAtRoomsJob` asks the call server every 15 seconds who is there (`Actions/Room/LookAtRoom`); its notices (`/webhooks/livekit`) and the word of a browser (`/published`, `/leave`) only start such a look earlier.
+- **Nobody hears the other before the gate is open** (`call_sessions.gate_opened_at`): both are there, the consent stands, the doctor pressed "Start". Rights in the room are given by `Support/RightsNow` alone.
+- **Every end** goes through `Support/FinishConsult`, with the outcome the money needs. Nobody answered in time: the office decides (`Jobs/DecideOverdueJob`).
+- **Breaks** (`Support/Breaks`): gone for `calls.reconnect_seconds`, then a `call_drops` row and the held time.
+- **The bell** (`Support/RingPatient`): in the app at once, by SMS after `calls.sms_fallback_seconds` while the doctor still waits in the open room.
+- **The call server** is asked through `Support/LiveKit/CallServer` alone. It learns ids, never a name. `Support/CallsCheck` (health check `calls_look`) says when our own look stands still.
+- **Switches:** `calls.enabled`, and outside `local` and `testing` or without the sample mode nobody gets a token (`Support/PracticeLock`).
+- **To the other modules:** `CallTablePresence` (who was there, for the no-show rule), `DoctorOfConsult` (whose doctor reads a person), `WayToCall` (the address of the call on the page of a booking).
+
+Tests against a real call server: group `livekit` (`tests/Feature/Calls/RemovedTest.php`, needs `LIVEKIT_TEST_URL`, `LIVEKIT_TEST_METRICS`, `LIVEKIT_TEST_SECRET`) and two browsers in one call (`scripts/call-journeys.sh`).
 
 ## For later work packages
 

@@ -6,7 +6,7 @@ namespace App\Modules\Calls\Support;
 
 use App\Core\Notify\BesideTheChange;
 use App\Core\Notify\MessageAbout;
-use App\Core\Notify\Notification;
+use App\Core\Notify\Models\Notification;
 use App\Core\Notify\NotificationLink;
 use App\Core\Notify\Notifier;
 use App\Core\Settings\SettingsService;

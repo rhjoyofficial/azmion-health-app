@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Calls\Support\LiveKit;
 
+use App\Core\Crypto\CallServerMac;
 use App\Core\Time\Clock;
 use RuntimeException;
 
@@ -104,7 +105,7 @@ final class CallToken
 
     private function signature(string $body): string
     {
-        return self::encode(hash_hmac('sha256', $body, $this->secret, true));
+        return self::encode(CallServerMac::of($body, $this->secret));
     }
 
     private static function encode(string $bytes): string

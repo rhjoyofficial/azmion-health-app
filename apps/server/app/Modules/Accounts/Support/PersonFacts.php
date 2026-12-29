@@ -37,6 +37,14 @@ final class PersonFacts
         );
     }
 
+    /** For the page of a call. The caller asks before whether the viewer may know more than the name. Null for an erased or unknown person. */
+    public function forConsult(string $personId): ?ConsultPerson
+    {
+        $person = $this->living($personId)?->first(['id', 'display_name', 'birth_date', 'sex']);
+
+        return $person === null ? null : new ConsultPerson($person->display_name, self::date($person->birth_date), $person->sex);
+    }
+
     /**
      * The birth date alone, for the danger check of the Vault, which needs the age limit when a value is saved. It is used
      * inside the check and never shown or handed on, so it writes no access row. Null for an erased or unknown person.
