@@ -118,7 +118,9 @@ describe('what the block says', () => {
                 }}
             />,
         );
-        expect(screen.getByText(/Rafiq Hasan/)).toBeInTheDocument();
+        expect(
+            screen.getByText(/Put right by Rafiq Hasan/),
+        ).toBeInTheDocument();
         expect(screen.getByText(REASON)).toBeInTheDocument();
         expect(
             screen.queryByRole('button', { name: 'Put this right' }),
