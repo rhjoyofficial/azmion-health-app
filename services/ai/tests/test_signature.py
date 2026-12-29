@@ -21,7 +21,8 @@ BODY = json.dumps(job()).encode()
         {"signature": ""},
         {"signature": "\u00e9" * 64},
         {"timestamp": str(NOW - 61)},
-        {"timestamp": str(NOW + 61)},
+        {"timestamp": str(NOW + 6)},
+        {"timestamp": str(NOW + 60)},
         {"timestamp": ""},
         {"timestamp": "-5"},
         {"timestamp": "9" * 400},
@@ -57,9 +58,9 @@ def test_a_signature_is_good_for_one_method_one_path_and_one_body() -> None:
         assert (answer.status_code, answer.json()) == (401, {"error": "bad_signature"})
 
 
-def test_the_edge_of_the_minute_is_still_good() -> None:
+def test_a_call_is_good_for_a_minute_and_hardly_ahead() -> None:
     with service(practice.adapter()) as caller:
-        for timestamp in (NOW - 60, NOW + 60):
+        for timestamp in (NOW - 60, NOW + 5):
             assert caller.send("GET", f"/v1/jobs/{uuid.uuid4()}", timestamp=str(timestamp)).status_code == 404
 
 

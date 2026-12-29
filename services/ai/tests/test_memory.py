@@ -15,7 +15,7 @@ from starlette.types import Message, Scope
 from app.adapters import practice
 from app.contract import JobAnswer
 from app.main import Service, create_app
-from app.signature import VALID_SECONDS, body_hash, sign_call
+from app.signature import BODY_SECONDS, LEAD_SECONDS, VALID_SECONDS, SignedCall, answer_headers, body_hash, sign_call
 from app.sounds import MAX_BYTES
 from app.store import KEEP_ANSWER_SECONDS, KEEP_GONE_SECONDS, KEEP_SOUND_SECONDS, MOST_BYTES, MOST_SOUND_BYTES, Busy, Gone, Store
 from testing import moody
@@ -205,15 +205,15 @@ def test_what_was_refused_holds_nothing(refusal: str) -> None:
     assert store.counts()[2] == held
 
 
-def raw_call(path: str, body: bytes) -> Scope:
+def raw_call(path: str, body: bytes, method: str = "PUT") -> Scope:
     timestamp = str(NOW)
-    signature = sign_call(SECRETS, "PUT", path, timestamp, body_hash(body))
+    signature = sign_call(SECRETS, method, path, timestamp, body_hash(body))
     headers = {"x-timestamp": timestamp, "x-content-sha256": body_hash(body), "x-signature": signature}
     return {
         "type": "http",
         "asgi": {"version": "3.0"},
         "http_version": "1.1",
-        "method": "PUT",
+        "method": method,
         "scheme": "http",
         "path": path,
         "raw_path": path.encode(),
@@ -227,7 +227,7 @@ def raw_call(path: str, body: bytes) -> Scope:
 
 def upload(store: Store, end: str) -> list[int]:
     """Half of a sound comes in; then the line breaks, or the whole call is cancelled. What the account said on the way."""
-    app = create_app(Service(SECRETS, {practice.KEY: practice.adapter()}, store, 0, lambda: float(NOW), NOW))
+    app = create_app(Service(SECRETS, {practice.KEY: practice.adapter()}, store, 0, lambda: float(NOW), NOW - 100))
     seen: list[int] = []
 
     async def story() -> None:
@@ -324,7 +324,7 @@ def test_an_old_call_does_not_bring_a_deleted_task_back() -> None:
             task = caller.post(wish)
             assert (sound.status_code, sound.json()) == (410, {"error": "forgotten"})
             assert (task.status_code, task.json()) == (410, {"error": "forgotten"})
-            later.move(2 * VALID_SECONDS)
+            later.move(VALID_SECONDS + LEAD_SECONDS)
         assert store.counts() == (0, 0, 0)
 
 
@@ -336,8 +336,82 @@ def test_a_task_that_was_deleted_before_it_came_does_not_begin() -> None:
         assert caller.post(wish).json() == {"error": "forgotten"}
 
 
-def test_the_deleted_id_is_remembered_longer_than_any_signature_is_good() -> None:
-    assert KEEP_GONE_SECONDS > 2 * VALID_SECONDS
+def test_the_deleted_id_is_remembered_longer_than_any_old_call_can_matter() -> None:
+    """Signed a little ahead, sent at the last second, its body as slow as it may be. Nobody changes one of these numbers alone."""
+    assert VALID_SECONDS + LEAD_SECONDS + BODY_SECONDS < KEEP_GONE_SECONDS
+    assert Service(SECRETS, {}, Store()).body_seconds == BODY_SECONDS
+
+
+class SlowCall:
+    """A call whose head came long ago: somebody holds the body back, or lets it drip."""
+
+    def __init__(self, store: Store, *, body_seconds: float = 5.0) -> None:
+        self.now = float(NOW)
+        self.store = store
+        self.service = Service(SECRETS, {practice.KEY: practice.adapter()}, store, 0, lambda: self.now, NOW - 100, body_seconds)
+
+    def send(self, method: str, path: str, body: bytes, receive: Callable[[], Awaitable[Message]]) -> tuple[int, dict[str, str], bytes]:
+        parts: list[Message] = []
+
+        async def sent(part: Message) -> None:
+            parts.append(part)
+
+        async def story() -> None:
+            async with asyncio.timeout(3):
+                await create_app(self.service)(raw_call(path, body, method), receive, sent)
+
+        asyncio.run(story())
+        head = {key.decode(): value.decode() for key, value in parts[0]["headers"]}
+        return parts[0]["status"], head, b"".join(part.get("body", b"") for part in parts[1:])
+
+
+def doors(name: object) -> list[tuple[str, str, bytes]]:
+    return [("PUT", f"/v1/sounds/{name}", SOUND), ("POST", "/v1/jobs", json.dumps(job(id=str(name))).encode())]
+
+
+@pytest.mark.parametrize("door", [0, 1], ids=["sound", "task"])
+@pytest.mark.parametrize("way", ["says nothing more", "drips"])
+def test_a_body_has_one_time_limit_from_its_first_to_its_last_byte(door: int, way: str) -> None:
+    store = Store(Later())
+    slow = SlowCall(store, body_seconds=0.1)
+    method, path, body = doors(uuid.uuid4())[door]
+    held: list[int] = []
+
+    async def receive() -> Message:
+        held.append(store.counts()[2])
+        await asyncio.sleep(0.02 if way == "drips" or len(held) == 1 else 60)
+        return {"type": "http.request", "body": body[len(held) - 1 : len(held)], "more_body": True}
+
+    status, head, content = slow.send(method, path, body, receive)
+    assert (status, json.loads(content)) == (408, {"error": "too_slow"})
+    signature = sign_call(SECRETS, method, path, str(NOW), body_hash(body))
+    name = path.rsplit("/", 1)[1] if method == "PUT" else "-"
+    assert head["x-signature"] == answer_headers(SECRETS, SignedCall(signature, body_hash(body)), name, 408, content, NOW)["X-Signature"]
+    assert max(held) > 0
+    assert store.counts() == (0, 0, 0)
+
+
+@pytest.mark.parametrize("door", [0, 1], ids=["sound", "task"])
+@pytest.mark.parametrize(("later", "is_taken"), [(VALID_SECONDS, True), (VALID_SECONDS + 1, False)])
+def test_the_signature_is_still_good_when_the_last_byte_is_here(door: int, later: int, is_taken: bool) -> None:
+    store = Store(Later())
+    slow = SlowCall(store)
+    method, path, body = doors(uuid.uuid4())[door]
+    steps = 0
+
+    async def receive() -> Message:
+        nonlocal steps
+        steps += 1
+        slow.now = float(NOW + (later if steps == 2 else 0))
+        half = len(body) // 2
+        return {"type": "http.request", "body": body[:half] if steps == 1 else body[half:], "more_body": steps == 1}
+
+    status, _, content = slow.send(method, path, body, receive)
+    if is_taken:
+        assert status in (200, 202, 204)
+    else:
+        assert (status, json.loads(content)) == (408, {"error": "too_slow"})
+        assert store.counts() == (0, 0, 0)
 
 
 def test_deleted_again_it_is_remembered_from_then_on() -> None:
@@ -359,9 +433,13 @@ def test_a_call_from_before_the_start_is_not_taken() -> None:
     now = [float(NOW)]
     app = Service(SECRETS, {practice.KEY: practice.adapter()}, Store(), 0, lambda: now[0], NOW)
     with service(practice.adapter(), started=app) as caller:
-        now[0] += 5
-        assert caller.send("GET", f"/v1/jobs/{uuid.uuid4()}", timestamp=str(NOW - 1)).status_code == 401
-        assert caller.send("GET", f"/v1/jobs/{uuid.uuid4()}", timestamp=str(NOW)).status_code == 404
+        # The one before may have taken a call that was signed a little ahead, so that much more is refused. /health answers at once.
+        for seconds, signed_at, status in ((0, NOW, 401), (0, NOW + LEAD_SECONDS, 401), (30, NOW - 1, 401), (30, NOW + LEAD_SECONDS, 401)):
+            now[0] = NOW + seconds
+            assert caller.send("GET", f"/v1/jobs/{uuid.uuid4()}", timestamp=str(signed_at)).status_code == status
+        assert caller.client.get("/health").status_code == 200
+        now[0] = NOW + LEAD_SECONDS + 1
+        assert caller.send("GET", f"/v1/jobs/{uuid.uuid4()}", timestamp=str(NOW + LEAD_SECONDS + 1)).status_code == 404
 
 
 def test_the_sound_of_a_task_that_has_begun_is_not_kept_again() -> None:

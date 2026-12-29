@@ -3,12 +3,16 @@
 #
 # Signature. Every call but /health carries X-Timestamp (whole seconds), X-Content-SHA256 (hex of the body) and X-Signature:
 #   hex(HMAC-SHA256(AI_REQUEST_SECRET, "v1\nMETHOD\nPATH\nX-Timestamp\nX-Content-SHA256"))
-# It is valid for 60 seconds, and never when it was signed before the service began. A call with a query is refused. An answer to a call that was signed rightly carries the same three
+# It is valid for 60 seconds after its time and 5 seconds before it (our clock may run a little ahead), and it must still be valid when
+# the last byte of the body is here; the whole body has 20 seconds. Later than either: 408 "too_slow". A call with a query is refused.
+# After a start the service refuses everything whose time is not more than 5 seconds after its beginning, so it is deaf for about six
+# seconds while /health answers already. THEREFORE a 401 or 408 is never the end of a task: our server signs anew and tries again.
+# An answer to a call that was signed rightly carries the same three
 # headers, with the other secret, and is bound to that very call and its job:
 #   hex(HMAC-SHA256(AI_ANSWER_SECRET, "v1\nX-Signature of the call\nJOB ID\nSTATUS\nX-Timestamp\nX-Content-SHA256"))
 #
 # Sent twice. The same id with the same content is the same task, so our server may always try again. An id that was deleted is
-# remembered, the id alone, for longer than any signature is good: sent again it is refused with 410 "forgotten".
+# remembered, the id alone, for longer than any old call can matter (120 seconds): sent again it is refused with 410 "forgotten".
 #
 # On one machine the two talk over a private Docker network without TLS. THE DAY THE SERVICE MOVES TO ANOTHER MACHINE, TLS WITH A
 # CHECKED CERTIFICATE BECOMES COMPULSORY: the signature proves who speaks, it hides nothing.
@@ -44,6 +48,7 @@ paths:
       responses:
         '204': { description: 'Kept in memory until its task begins, at most two minutes. The same sound twice is one sound, and for a task that has begun nothing is kept.' }
         '401': { $ref: '#/components/responses/Refused' }
+        '408': { $ref: '#/components/responses/Refused' }
         '409': { $ref: '#/components/responses/Refused' }
         '410': { $ref: '#/components/responses/Refused' }
         '413': { $ref: '#/components/responses/Refused' }
@@ -69,6 +74,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/JobAnswer' }
         '401': { $ref: '#/components/responses/Refused' }
+        '408': { $ref: '#/components/responses/Refused' }
         '409': { $ref: '#/components/responses/Refused' }
         '410': { $ref: '#/components/responses/Refused' }
         '413': { $ref: '#/components/responses/Refused' }
@@ -131,7 +137,7 @@ components:
       properties:
         error:
           type: string
-          enum: [bad_signature, bad_request, too_big, not_a_sound, no_sound, unknown_job, forgotten, other_content, unknown_adapter, busy]
+          enum: [bad_signature, bad_request, too_big, not_a_sound, no_sound, unknown_job, forgotten, too_slow, other_content, unknown_adapter, busy]
     Kind:
       type: string
       enum: [voice_note_summary, pre_visit_brief, transcribe_track, soap_draft, rx_draft, care_plan_draft, evaluation]
