@@ -28,7 +28,7 @@ use Illuminate\Support\ServiceProvider;
 /** The Calls module (plan-WP-16): the call server behind one door, its routes, and what it answers for the other modules. */
 final class CallsServiceProvider extends ServiceProvider
 {
-    private const array WEB = ['web-room.php', 'console-room.php'];
+    private const array WEB = ['web-room.php', 'web-beside.php', 'console-room.php', 'console-beside.php'];
 
     public function register(): void
     {

@@ -26,5 +26,7 @@
     "call_errors.invite_phone": "নম্বরটি ঠিক নেই। ১১ সংখ্যার মোবাইল নম্বর লিখুন।",
     "call_errors.invite_too_many": "একসাথে এর বেশি আমন্ত্রণ খোলা রাখা যায় না। আগে একটি ফিরিয়ে নিন।",
     "call_errors.chat_closed": "এই পরামর্শের বার্তা এখন বন্ধ।",
-    "call_errors.message_empty": "কিছু লিখুন, তারপর পাঠান।"
+    "call_errors.message_empty": "কিছু লিখুন, তারপর পাঠান।",
+    "call_errors.message_long": "লেখাটি বেশি লম্বা। একবারে সর্বোচ্চ {max} অক্ষর লিখুন, বাকিটা পরের মেসেজে পাঠান।",
+    "call_errors.message_unknown": "এখান থেকে মেসেজ আর আনা যাচ্ছে না। পেজটি আবার খুলুন।"
 }

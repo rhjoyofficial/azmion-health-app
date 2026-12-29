@@ -2607,6 +2607,14 @@ return [
         'description' => 'Minutes before the start from which a patient may come into the waiting room.',
     ],
     [
+        'key' => 'calls.chat_before_minutes', 'spec_row' => null, 'type' => 'int',
+        'default' => 30,
+        'min' => 0, 'max' => 120, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Minutes before the start from which patient and doctor may write to each other and send papers.',
+    ],
+    [
         'key' => 'calls.max_people', 'spec_row' => null, 'type' => 'int',
         'default' => 6,
         'min' => 2, 'max' => 10, 'allowed' => null,

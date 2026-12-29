@@ -26,5 +26,7 @@
     "call_errors.invite_phone": "This number is not right. Type a mobile number of 11 digits.",
     "call_errors.invite_too_many": "No more invitations can be open at the same time. Take one back first.",
     "call_errors.chat_closed": "The messages of this consult are closed now.",
-    "call_errors.message_empty": "Write something, then send it."
+    "call_errors.message_empty": "Write something, then send it.",
+    "call_errors.message_long": "This is too long. Write {max} characters at most, and send the rest after it.",
+    "call_errors.message_unknown": "The messages cannot be continued from here. Load the page again."
 }

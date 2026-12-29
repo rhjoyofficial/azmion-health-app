@@ -136,5 +136,14 @@
     "call.enough.note_hint": "Write one sentence.",
     "call.enough.note_missing": "Write in one sentence what the patient did not get.",
     "call.enough.send": "Send the answer",
-    "call.enough.kept": "Your word is kept. The office decides."
+    "call.enough.kept": "Your word is kept. The office decides.",
+    "call.chat.title": "Messages",
+    "call.chat.lines": "Messages so far",
+    "call.chat.empty": "No messages yet.",
+    "call.chat.not_loaded": "The messages cannot be loaded just now.",
+    "call.chat.closed": "You can only read here now.",
+    "call.chat.somebody": "Somebody in this call",
+    "call.chat.field": "Your message",
+    "call.chat.send": "Send",
+    "call.chat.not_sent": "Your message was not sent. Try again."
 }

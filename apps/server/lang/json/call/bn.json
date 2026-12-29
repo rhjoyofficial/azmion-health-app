@@ -136,5 +136,14 @@
     "call.enough.note_hint": "এক বাক্যে লিখুন।",
     "call.enough.note_missing": "রোগী কী পাননি, এক বাক্যে লিখুন।",
     "call.enough.send": "উত্তর পাঠান",
-    "call.enough.kept": "আপনার কথা রাখা হয়েছে। সিদ্ধান্ত অফিস নেবে।"
+    "call.enough.kept": "আপনার কথা রাখা হয়েছে। সিদ্ধান্ত অফিস নেবে।",
+    "call.chat.title": "মেসেজ",
+    "call.chat.lines": "এ পর্যন্ত মেসেজ",
+    "call.chat.empty": "এখনো কোনো মেসেজ নেই।",
+    "call.chat.not_loaded": "এখন মেসেজ আনা যাচ্ছে না।",
+    "call.chat.closed": "এখন এখানে শুধু পড়া যাবে।",
+    "call.chat.somebody": "এই কলের একজন",
+    "call.chat.field": "আপনার মেসেজ",
+    "call.chat.send": "পাঠান",
+    "call.chat.not_sent": "মেসেজটি যায়নি। আবার চেষ্টা করুন।"
 }
