@@ -66,7 +66,7 @@ final readonly class OfficePrescriptionController
             'cancelReason' => $one['version']->cancel_reason,
             'words' => WordsJson::of($one['patient']),
             'record' => ['facts' => $one['record']->facts, 'answers' => $one['record']->answers, 'warnings' => $one['record']->warnings],
-        ], $read->handle(strtolower($prescription), $request->reason()))]);
+        ], $read->handle(SignedInUser::of($request), strtolower($prescription), $request->reason()))]);
     }
 
     /**

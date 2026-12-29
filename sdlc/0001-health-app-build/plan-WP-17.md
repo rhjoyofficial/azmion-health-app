@@ -273,6 +273,7 @@ The signing trigger is the net under the program: a morphine line cannot be sign
     - **For the record:** the three facts, the answers to "seen in person?", each warning with its reason, and what it was checked against (number of the rule set, of the medicine list, how many pairs).
     - **Two hashes, one seal over both.** So the first part can be proved alone, and nobody has to hand out the second to do it. The hash the doctor's page sends back (`wordsHash`) covers both.
     - **Who reads the record part:** the doctor of the consult, and with a written reason the supervisor and the medical lead. **Nobody else and no other program:** not the paper, not the page, not the phone, not a caregiver or a parent, not WP-21, not WP-22. A girl of 15 can say "pregnant" to the doctor without telling the phone of her father.
+    - **Nobody of the office reads the prescription of their own side** (decision of 30 Dec; own side as in 24: the doctor of the consult, the patient, whoever paid, whoever manages or cares for one of them, by every login with the same phone number). The answer is 409 `office_decides`. For a supervisor the medical lead reads it, for a medical lead another medical lead. **Why:** a father who works for us as a supervisor could else read here, with any reason, the "pregnant" that his daughter told only the doctor. The refusal leaves the line `prescription.read_refused` in the audit log: who and which prescription, not what stands in it and not the typed reason. The patient's own way to the own paper does not go through this door and stays as it is.
     - **Every export carries the same sentence, always:** "Doctors also keep notes for the record. Ask us if you want to see them." So nobody can see from it whether there is something. What a parent may learn is for the lawyer and the medical lead.
 
     Signing is possible when the call has ended. Not during it.
@@ -297,7 +298,7 @@ The signing trigger is the net under the program: a morphine line cannot be sign
 
     `closed_by` stands on every one of them.
 
-    - **Money, one rule: closing moves no money.** What is owed was written by WP-16 together with the outcome, also when the doctor signs afterwards. **Only "close for a doctor" calls `RefundDoor::owe(booking, refunds.not_enough_service_bp, 'call_not_enough')`,** in the same transaction; a debt that is there already stays, nothing is owed twice.
+    - **Money, one rule: closing moves no money.** What is owed was written by WP-16 together with the outcome, also when the doctor signs afterwards. **Only "close for a doctor" calls `RefundDoor::owe(booking, refunds.not_enough_service_bp, 'call_not_enough')`,** in the same transaction; a debt that is there already stays, nothing is owed twice. **It does so with any outcome, also with `enough`:** the talk may have been good and the patient still has no paper (plan-WP-13, "Interfaces", WP-17).
     - Is the outcome `enough` or still empty, the doctor's page does not offer "The call could not give care". It says "Our office decides that" and gives the number.
     - **"Close for a doctor who cannot"** is one route, for a supervisor or the medical lead, with a fresh second step. It throws the draft away, tells the patient in the app and by SMS (it is about money, row in "Interfaces"), and offers a new booking. Nobody signs for another doctor. **Nobody closes a consult in which they are the doctor, or one of their own side** (the patient, whoever paid, somebody they care for, by every login with the same phone number: the rule of plan-WP-13 decision 44); the answer is 409 `office_decides`, and the medical lead does it (decision of 30 Dec). **It takes the booking first, then the consult** ("Lock order"), because `RefundDoor` writes the booking.
     - The share of the doctor is released by `ended_at` AND `service_outcome` after 7 days (WP-13 decision 37). The office's list shows such a consult after 2 hours, long before.
@@ -388,6 +389,7 @@ WP-12's and WP-16's order stays: persons, users, slot, seat, booking, entry, con
 | R11 | sign against "sign out everywhere" (login taken away) | refused, or signed before. **Tried at READ COMMITTED and REPEATABLE READ** |
 | R12 | sign against the end of the doctor's approval | the same. **Tried at both levels** |
 | R13 | the doctor signs while a supervisor closes for the doctor | one end of the consult |
+| R14 | the end of the call owes the part of "not enough" while a supervisor closes for the doctor | both are done, one debt: the part of whoever came first |
 
 ## Threat model
 
@@ -411,7 +413,7 @@ WP-12's and WP-16's order stays: persons, users, slot, seat, booking, entry, con
 | **Text of the doctor carries code** into the paper | the container reads our files or calls out | all text escaped; no script; no network; page with an outside address refused (28) | a hole in Chromium itself: the monthly update |
 | **An old version is used** | the wrong dose | SMS, frame, QR with version, office calls (26, 31, 32) | a paper bought from before the change |
 | **A pharmacy sells twice from one paper** | too much medicine | not stopped: we do not know what was sold | said on no page as if we did |
-| **Staff read out of curiosity** | trust is gone | only a supervisor or the medical lead, with a written reason and a line in the log | a real case read too widely |
+| **Staff read out of curiosity** | trust is gone | only a supervisor or the medical lead, with a written reason and a line in the log; never of their own side (20), and the refusal is logged too | a real case read too widely; a relative with another phone number and without a link in the app is not known to us |
 
 ## Routes: who may call each one (deny by default)
 
@@ -430,7 +432,7 @@ Every write takes the row version or an idempotency key. A route without a line 
 | GET `/console/prescriptions/{prescription}` | `...cancel`, the signer; also after the 14 days (26) | none | `api` | access log; this one paper and nothing else of the patient |
 | POST `/console/prescriptions/{prescription}/cancel` | `...cancel`, the signer | reason, key | 10 a minute | audit, notices |
 | POST `/admin/prescriptions/{prescription}/cancel` | `...cancel` (medical lead), fresh second step | reason, key | 10 a minute | audit, notices |
-| GET `/admin/prescriptions/{prescription}` (medical lead), GET `/console/office/prescriptions/{prescription}` (supervisor, while an approved doctor) | `...read`, and no other role that holds the key | none | `api` | nothing: the page shows the number and asks for the reason |
+| GET `/admin/prescriptions/{prescription}` (medical lead), GET `/console/office/prescriptions/{prescription}` (supervisor, while an approved doctor) | `...read`, and no other role that holds the key | none | `api` | nothing: the page shows the number and asks for the reason. Every signed prescription, not only of an own shift: spec/03 M06 gives the supervisor "R", a written reason, without a note that narrows it |
 | POST `.../read` at both | same; both signed parts | written reason, in the body: an address stands in the log of every web server | `api` | access log, audit with the reason |
 | GET `/console/medicines` | `prescriptions.medicines.search` | 2 letters at least, 20 rows | 120 a minute | nothing |
 | GET, POST `/console/reports/{chat}` | `doctor_portal.chats.answer`, own chat | answer in words, or "offer a visit" | 10 a minute | access log, notice |
@@ -615,6 +617,7 @@ ASSUMPTION for the sums: 100 prescriptions a day at the start, 3 lines each, 40 
     - "etyptamine" (ka 6): etryptamine? "psilotsin" (ka 6): psilocin? "narcodeine" (ka 6): norcodeine?
 12. **Two real medicines that the law names as chemicals** (ka 8): ergometrine (after a birth) and pseudoephedrine (for a cold), with ergotamine and ephedrine. Blocked until you decide.
 13. **Alcohol.** Ethanol, the spirits for the skin and "all other alcohols" (kha 3, ga 2) are not blocked: they stand in harmless medicines as a solvent. Wood spirit (methanol) is blocked. Is that right?
+14. **Reading for the own family (20).** Nobody of the office can read the prescription of their own side, also not in a hurry: a supervisor asks the medical lead, a medical lead needs a second medical lead. Is that right, and who is the second one? Until there are two, such a prescription is read by nobody of the office.
 
 ### What the list "never" catches, and what it does not
 
