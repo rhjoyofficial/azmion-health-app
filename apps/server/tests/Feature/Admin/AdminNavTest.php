@@ -31,6 +31,9 @@ const ADMIN_NAV_LEAVES = [
     'home' => ['home', '/admin', ['foundation.menus.read_own']],
     // WP-12: the bookings (AD-15).
     'bookings' => ['operations > bookings', '/admin/bookings', ['booking.bookings.read_office']],
+    // WP-15b: the support desk (AD-17, AD-18).
+    'support' => ['operations > support', '/admin/support', ['support.chat.answer']],
+    'support-tasks' => ['operations > support-tasks', '/admin/support/tasks', ['support.call_tasks.work']],
     // WP-08 (plan-WP-08, Files, Web): the patient side of operations, the consent texts and the consent log.
     'patient-lookup' => ['operations > patient-lookup', '/admin/accounts', ['accounts.patient_lookup']],
     'phone-moves' => ['operations > phone-moves', '/admin/phone-moves', ['accounts.phone_move.approve']],
@@ -71,6 +74,8 @@ const ADMIN_NAV_LEAVES = [
     'staff' => ['settings > staff', '/admin/staff', ['foundation.users.lock']],
     'staff-approvals' => ['settings > staff-approvals', '/admin/staff-approvals', ['foundation.roles.manage']],
     'areas' => ['settings > areas', '/admin/areas', ['admin.areas.manage']],
+    // WP-15b: who is woken by a danger word.
+    'alarm-phones' => ['settings > alarm-phones', '/admin/support/alarm-phones', ['settings.edit']],
     'helplines' => ['settings > helplines', '/admin/rule-data/helplines', ['admin.clinical_rules.read']],
     'hospitals' => ['settings > hospitals', '/admin/rule-data/hospitals', ['admin.clinical_rules.read']],
     'brand' => ['settings > brand', '/admin/brand', ['admin.brand.set']],
