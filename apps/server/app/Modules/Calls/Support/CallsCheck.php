@@ -7,7 +7,6 @@ namespace App\Modules\Calls\Support;
 use App\Core\Health\HealthCheck;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
-use App\Modules\Calls\Enums\ConsultStatus;
 use App\Modules\Calls\Models\CallLookState;
 use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Models\Consult;
@@ -35,7 +34,7 @@ final class CallsCheck implements HealthCheck
             throw new RuntimeException('nobody has looked at the open calls for more than a minute');
         }
         $hours = $this->settings->int('calls.office_answer_hours');
-        if (Consult::query()->where('status', ConsultStatus::Ended->value)->whereNull('service_outcome')->where('ended_at', '<', $now->subHours($hours))->exists()) {
+        if (Consult::query()->waitsForAnswer()->where('ended_at', '<', $now->subHours($hours))->exists()) {
             throw new RuntimeException("a consult has waited for the answer of the office for more than {$hours} hours");
         }
     }
