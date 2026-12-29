@@ -11,6 +11,12 @@ use Illuminate\Support\Facades\DB;
 final class StaffWho
 {
     /** @return list<User> */
+    public static function all(): array
+    {
+        return array_values(User::query()->where('account_kind', 'staff')->where('status', 'active')->orderBy('id')->get()->all());
+    }
+
+    /** @return list<User> */
     public static function hold(string ...$roles): array
     {
         $ids = DB::table('users as u')->where('u.account_kind', 'staff')->where('u.status', 'active')

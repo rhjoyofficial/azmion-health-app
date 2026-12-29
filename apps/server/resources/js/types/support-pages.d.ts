@@ -2,6 +2,14 @@
 // 8601 in UTC. What a reader may not see is null, never an empty text.
 import type { Paginated } from '@/kit/data/list-query';
 import type { HelpLine } from './booking-pages';
+import type {
+    ComplaintPage,
+    ComplaintsPage,
+    OwnComplaintPage,
+    OwnComplaintsPage,
+    QuestionPage,
+    QuestionsPage,
+} from './complaint-pages';
 
 export type SupportLine = {
     id: string;
@@ -154,7 +162,6 @@ export type AlarmPhonesPage = {
     phonesUrl: string;
 };
 
-/** Every page of this file by its component, for SupportPagesContract. */
 export type SupportPageComponents = {
     'shared/support/patient': SupportPage;
     'shared/support/console': SupportPage;
@@ -162,4 +169,14 @@ export type SupportPageComponents = {
     'admin/support/thread': SupportThreadPage;
     'admin/support/tasks': SupportTasksPage;
     'admin/support/alarm-phones': AlarmPhonesPage;
+    'shared/complaints/patient-list': OwnComplaintsPage;
+    'shared/complaints/console-list': OwnComplaintsPage;
+    'shared/complaints/patient-one': OwnComplaintPage;
+    'shared/complaints/console-one': OwnComplaintPage;
+    'admin/complaints/list': ComplaintsPage;
+    'admin/complaints/one': ComplaintPage;
+    'console/shift-complaints/list': ComplaintsPage;
+    'console/shift-complaints/one': ComplaintPage;
+    'console/questions/index': QuestionsPage;
+    'console/questions/one': QuestionPage;
 };

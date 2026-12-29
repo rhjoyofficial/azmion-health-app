@@ -14,6 +14,11 @@ const AREA_OF_PAGE: Record<string, WordSurface> = {
     // The support page of a login: the same for patients and doctors.
     'shared/support/patient': 'patient',
     'shared/support/console': 'console',
+    // Its complaints, the same way.
+    'shared/complaints/patient-list': 'patient',
+    'shared/complaints/patient-one': 'patient',
+    'shared/complaints/console-list': 'console',
+    'shared/complaints/console-one': 'console',
     // The error page of every area; two word files, and the shortest list holds both.
     error: 'site',
 };

@@ -55,6 +55,12 @@ export const adminNav: NavNode[] = [
                 permissions: ['support.chat.answer'],
             },
             {
+                key: 'complaints',
+                labelKey: 'admin_nav.complaints',
+                href: '/admin/complaints',
+                permissions: ['support.complaints.handle'],
+            },
+            {
                 key: 'support-tasks',
                 labelKey: 'admin_nav.support_tasks',
                 href: '/admin/support/tasks',

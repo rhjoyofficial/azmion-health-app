@@ -409,6 +409,8 @@ final class NotificationTemplateSeeder extends Seeder
      */
     public const array SUPPORT = [
         'support.answered' => ['সাপোর্ট থেকে উত্তর এসেছে', 'আপনার বার্তার উত্তর দেওয়া হয়েছে। সাপোর্ট পাতায় দেখুন।', 'Support has answered', 'Your message was answered. Read it on the support page.'],
+        'complaint.answered' => ['আপনার অভিযোগ নিয়ে খবর আছে', 'আমরা আপনাকে লিখেছি। অভিযোগের পাতায় পড়ুন।', 'News about your complaint', 'We have written to you. Read it on the page of your complaint.'],
+        'doctor.question_waiting' => ['আপনার কাছে একটি প্রশ্ন আছে', 'আমাদের দল আপনার কাজ নিয়ে কিছু জানতে চায়। তারিখের মধ্যে উত্তর দিন।', 'A question waits for you', 'Our team asks you something about your work. Please answer before the date.'],
     ];
 
     /**
@@ -420,6 +422,19 @@ final class NotificationTemplateSeeder extends Seeder
         'staff.danger_words' => ['বিপদের শব্দ আছে এমন বার্তা', '{{count}}টি বার্তায় বিপদের শব্দ আছে, কেউ এখনো দেখেননি। সাপোর্ট তালিকা খুলুন।', 'Messages with a danger word', '{{count}} messages hold a danger word and nobody has looked yet. Open the support list.'],
         'staff.task_late' => ['একটি জরুরি কাজ দেরি হচ্ছে', 'সাপোর্টের একটি জরুরি কাজের সময় পার হয়েছে, কেউ শেষ করেননি। এখনই কাজের তালিকা দেখুন।', 'An urgent task is late', 'The time of an urgent support task is over and nobody has finished it. Look at the task list now.'],
         'staff.task_unreachable' => ['একজনকে তিনবারেও পাওয়া যায়নি', 'সাপোর্ট তিনবার ফোন করেও পায়নি। কী করতে হবে তা ঠিক করুন।', 'Somebody was not reached three times', 'Support called three times and reached nobody. Decide what happens now.'],
+    ];
+
+    /**
+     * plan-WP-15 decisions 27 and 30, to our people, in-app only: that something waits, never a topic, a word or a name.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array COMPLAINTS = [
+        'staff.complaint_waiting' => ['একটি অভিযোগ অপেক্ষায় আছে', 'কেউ এখনো নেননি। খুলে দেখুন ও নিন।', 'A complaint waits', 'Nobody has taken it yet. Open it and take it.'],
+        'staff.complaint_news' => ['একটি অভিযোগে নতুন কিছু এসেছে', 'আপনার নেওয়া একটি অভিযোগে নতুন লেখা আছে।', 'News in a complaint', 'Something new stands in a complaint you handle.'],
+        'staff.complaint_due_soon' => ['একটি অভিযোগের উত্তর কাল পর্যন্ত', 'এক দিনের মধ্যে উত্তর দিতে হবে।', 'A complaint is due tomorrow', 'It needs our answer within one day.'],
+        'staff.complaint_late' => ['একটি অভিযোগের উত্তর দেরি হচ্ছে', 'উত্তরের তারিখ পার হয়েছে, কেউ উত্তর দেননি। আজই দেখুন।', 'A complaint is late', 'The date of our answer is over and nobody has answered. Look at it today.'],
+        'staff.complaint_escalated' => ['একটি অভিযোগ ঘটনা হিসেবে দেওয়া হয়েছে', 'খুলে দেখুন কী ঘটেছে।', 'A complaint became an incident', 'Open it and read what happened.'],
     ];
 
     /**
@@ -545,7 +560,7 @@ final class NotificationTemplateSeeder extends Seeder
         // number after a phone move, with the single-use freeze link (R12); it also has an in_app row like every key.
         // SECURITY_SMS adds the sms rows of the notices spec/03 sends by SMS (B-V5).
         $security = [];
-        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::REMINDERS, ...self::SMS_POTS, ...self::SUPPORT, ...self::SUPPORT_DESK, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::REMINDERS, ...self::SMS_POTS, ...self::SUPPORT, ...self::SUPPORT_DESK, ...self::COMPLAINTS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
                 $security[] = ['key' => $key, 'channel' => 'in_app', 'locale' => $locale, 'title' => $title, 'body' => $body];
                 if ($key === 'security.phone_change_not_me') {

@@ -52,6 +52,10 @@ final class NoticeAddresses
             'console' => '/console/support',
             'admin' => '/admin/support/threads/{id}',
         ],
+        'complaint' => ['app' => '/app/complaints/{id}', 'console' => '/console/complaints/{id}'],
+        // For whoever handles it; a supervisor has the login of a doctor.
+        'complaint_case' => ['admin' => '/admin/complaints/{id}', 'console' => '/console/shift-complaints/{id}'],
+        'complaint_question' => ['console' => '/console/questions/{id}'],
         'support_task' => ['admin' => '/admin/support/tasks?filter[task]={id}'],
     ];
 

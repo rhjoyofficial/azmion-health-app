@@ -12,7 +12,7 @@ import { isBehindWrite } from '@/lib/who-asked';
 
 export type KeyedWrite = {
     url: string;
-    data: Record<string, string | null>;
+    data: Record<string, string | boolean | null>;
     /** The page that shows what became of it when an earlier press did it. */
     doneAt: string;
     onDone: () => void;

@@ -14,11 +14,14 @@ import {
     Banknote,
     CalendarDays,
     CalendarClock,
+    CircleHelp,
     Clapperboard,
+    ClipboardList,
     FileText,
     FolderHeart,
     House,
     MessageCircle,
+    MessageSquareWarning,
     ShieldCheck,
     Stethoscope,
     TimerReset,
@@ -439,6 +442,13 @@ const menus: Record<AuthSurface, NavNode[]> = {
             permission: 'support.chat.use',
         },
         {
+            key: 'complaints',
+            labelKey: 'nav.complaints',
+            icon: MessageSquareWarning,
+            href: '/app/complaints',
+            permission: 'support.complaints.file',
+        },
+        {
             key: 'security',
             labelKey: 'auth.security.title',
             icon: ShieldCheck,
@@ -527,6 +537,28 @@ const menus: Record<AuthSurface, NavNode[]> = {
             permission: 'support.chat.use',
         },
         {
+            key: 'complaints',
+            labelKey: 'nav.complaints',
+            icon: MessageSquareWarning,
+            href: '/console/complaints',
+            permission: 'support.complaints.file',
+        },
+        // Our questions to the doctor, and for a supervisor the complaints of their shifts.
+        {
+            key: 'questions',
+            labelKey: 'nav.console.questions',
+            icon: CircleHelp,
+            href: '/console/questions',
+            permission: 'support.complaints.answer_own',
+        },
+        {
+            key: 'shift-complaints',
+            labelKey: 'nav.console.shift_complaints',
+            icon: ClipboardList,
+            href: '/console/shift-complaints',
+            permission: 'support.complaints.handle',
+        },
+        {
             key: 'security',
             labelKey: 'auth.security.title',
             icon: ShieldCheck,
@@ -589,6 +621,9 @@ export function AuthWorkArea({
         | 'videos'
         | 'notices'
         | 'support'
+        | 'complaints'
+        | 'questions'
+        | 'shift-complaints'
         | 'security';
     /**
      * Patient web only, the bar above the page: left out = the person picked on the home page,

@@ -131,5 +131,8 @@
     "nav.console.application": "আমার আবেদন",
     "nav.console.shifts": "আমার শিফট",
     "nav.console.credentials": "আমার সনদ",
-    "nav.support": "সাপোর্ট"
+    "nav.support": "সাপোর্ট",
+    "nav.complaints": "অভিযোগ",
+    "nav.console.questions": "আপনার কাছে প্রশ্ন",
+    "nav.console.shift_complaints": "আমার শিফটের অভিযোগ"
 }

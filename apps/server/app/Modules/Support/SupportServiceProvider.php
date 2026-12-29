@@ -45,7 +45,7 @@ final class SupportServiceProvider extends ServiceProvider
         if ($this->app->routesAreCached()) {
             return;
         }
-        foreach (['web.php', 'console.php', 'admin.php', 'support-own.php', 'support-desk.php'] as $file) {
+        foreach (['web.php', 'console.php', 'admin.php', 'support-own.php', 'support-desk.php', 'complaints.php'] as $file) {
             Route::middleware('web')->group(__DIR__.'/routes/'.$file);
         }
         Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/api.php');

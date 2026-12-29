@@ -131,5 +131,8 @@
     "nav.console.application": "My application",
     "nav.console.shifts": "My shifts",
     "nav.console.credentials": "Credentials",
-    "nav.support": "Support"
+    "nav.support": "Support",
+    "nav.complaints": "Complaints",
+    "nav.console.questions": "Questions to you",
+    "nav.console.shift_complaints": "Complaints of my shifts"
 }

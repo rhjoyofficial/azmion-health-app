@@ -20,7 +20,19 @@ final class ComplaintParties
 {
     public static function isParty(Complaint $complaint, User $user): bool
     {
-        return (bool) DB::scalar('SELECT complaint_party(c, ?::uuid) FROM complaints c WHERE c.id = ?', [$user->id, $complaint->id]);
+        return self::isPartyId($complaint, $user->id);
+    }
+
+    public static function isPartyId(Complaint $complaint, string $userId): bool
+    {
+        return (bool) DB::scalar('SELECT complaint_party(c, ?::uuid) FROM complaints c WHERE c.id = ?', [$userId, $complaint->id]);
+    }
+
+    /** One human with two logins has the same number on both. */
+    public static function isSamePerson(User $one, string $otherLogin): bool
+    {
+        return $one->id === $otherLogin
+            || DB::table('users as me')->join('users as other', 'other.phone_hash', '=', 'me.phone_hash')->where('me.id', $one->id)->where('other.id', $otherLogin)->exists();
     }
 
     /**
