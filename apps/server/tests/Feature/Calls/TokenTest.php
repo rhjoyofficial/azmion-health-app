@@ -121,7 +121,7 @@ it('lets a caregiver in as long as the link stands, and never one the consult is
     expect(call16_ask($this->scene, $second))->toBe('let in');
     $link = CaregiverLink::query()->where('caregiver_user_id', $second->id)->sole();
     DB::table('access_grants')->where('caregiver_link_id', $link->id)->update(['revoked_at' => now()]);
-    DB::table('caregiver_links')->where('id', $link->id)->update(['status' => 'revoked', 'ended_at' => now()]);
+    DB::table('caregiver_links')->where('id', $link->id)->update(['status' => 'revoked', 'revoked_at' => now()]);
     expect(call16_ask($this->scene, $second))->toBe('404');
 });
 
@@ -169,7 +169,7 @@ it('says so on a second device, and hands the place over when asked', function (
 });
 
 it('gives no place in a consult that is over or called off', function (): void {
-    MyBookingFixtures::cancel($this->scene->patient, $this->scene->bookingId, null);
+    MyBookingFixtures::cancel($this->scene->patient, $this->scene->bookingId, 0);
 
     expect(call16_ask($this->scene, $this->scene->patient))->toBe('call_over');
 });

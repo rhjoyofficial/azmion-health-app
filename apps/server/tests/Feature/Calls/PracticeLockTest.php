@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Modules\Calls\Actions\Room\AskToken;
 use App\Modules\Calls\Models\CallParticipant;
@@ -39,7 +38,7 @@ it('gives no token outside the practice machine, and none without the sample mod
         expect(call16_lock($this->scene))->toBe(['practice_only', 503]);
     }
     app()->detectEnvironment(fn (): string => 'testing');
-    app(SettingsService::class)->set('system.sample_mode', false, SettingScope::global(), 'Going live in the test');
+    MessageFixtures::setting('system.sample_mode', false);
 
     expect(call16_lock($this->scene))->toBe(['practice_only', 503])->and(CallSession::query()->count())->toBe(0)->and(CallParticipant::query()->count())->toBe(0);
 });

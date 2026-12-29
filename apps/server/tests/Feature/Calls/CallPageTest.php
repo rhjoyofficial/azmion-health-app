@@ -60,6 +60,7 @@ it('gives the doctor the page with the checklist, the age and the sex', function
 it('tells the next doctor no more than the name before the patient has said yes to them', function (): void {
     DB::table('persons')->where('id', $this->scene->person->id)->update(['sex' => 'female']);
     $next = RosterFixtures::doctor(['DUT'], 'Nasrin Jahan');
+    DB::table('slots')->where('booking_id', $this->scene->bookingId)->update(['doctor_id' => $next->id]);
     DB::table('bookings')->where('id', $this->scene->bookingId)->update(['doctor_id' => $next->id]);
     DB::table('consults')->where('id', $this->scene->consultId)->update(['doctor_id' => $next->id, 'consent_record_id' => null]);
     OfficeFixtures::signIn(RosterFixtures::login($next), Surface::Console);
@@ -123,14 +124,14 @@ it('says in words why somebody cannot come in, and takes the word of the browser
     ($this->asPatient)();
     $this->scene->clock->set('2027-01-15 06:40:00');
     ($this->write)('POST', "{$this->side}/token")->assertStatus(409)->assertJson(['code' => 'too_early', 'opens_at' => '2027-01-15T06:50:00Z']);
-    $this->scene->clock->set('2027-01-15 07:00:00');
+    $this->scene->clock->set('2027-01-15 06:55:00');
     ($this->write)('POST', "{$this->side}/tried", ['reason' => 'no_microphone'])->assertNoContent();
     ($this->write)('POST', "{$this->side}/tried", ['reason' => 'no_service'])->assertStatus(422);
     expect($this->scene->place($this->scene->patient)->tried_reason)->toBe('no_microphone');
     $this->scene->server->away();
     ($this->write)('POST', "{$this->side}/token")->assertStatus(503)->assertJson(['code' => 'call_service_unavailable']);
     $this->scene->server->away(false);
-    MyBookingFixtures::cancel($this->scene->patient, $this->scene->bookingId, null);
+    MyBookingFixtures::cancel($this->scene->patient, $this->scene->bookingId, 0);
     ($this->asPatient)();
     ($this->write)('POST', "{$this->side}/token")->assertStatus(409)->assertJson(['code' => 'call_over']);
 });

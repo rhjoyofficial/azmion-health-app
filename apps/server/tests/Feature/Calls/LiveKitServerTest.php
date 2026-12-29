@@ -10,6 +10,7 @@ use App\Modules\Calls\Support\LiveKit\CallServerAway;
 use App\Modules\Calls\Support\LiveKit\CallToken;
 use App\Modules\Calls\Support\LiveKit\LiveKitServer;
 use Carbon\CarbonImmutable;
+use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\Support\BookingFixtures;
@@ -21,6 +22,7 @@ use Tests\Support\BookingFixtures;
 
 beforeEach(function (): void {
     Http::preventStrayRequests();
+    $this->seed(SettingDefinitionSeeder::class);
     BookingFixtures::shop();
     $this->travelTo(CarbonImmutable::parse('2027-01-10 10:00', 'UTC'));
     $this->server = new LiveKitServer(new CallToken(app(Clock::class), 'devkey', 'a-secret-of-thirty-two-letters-xx'), app(SettingsService::class), app(Clock::class), 'http://calls.test:7880', 'http://calls.test:6789/metrics');

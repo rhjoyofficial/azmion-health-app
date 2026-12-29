@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Core\Queue\QueueName;
+use App\Core\Queues\QueueName;
 use App\Modules\Calls\Jobs\DecideOverdueJob;
 use App\Modules\Calls\Jobs\LookAtRoomJob;
 use App\Modules\Calls\Jobs\LookAtRoomsJob;

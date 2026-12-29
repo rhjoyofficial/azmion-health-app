@@ -56,6 +56,7 @@ it('says no when the consult was called off, and to a doctor who may not practis
 it('says no to the next doctor until the patient has said yes to them (plan-WP-19 decision 16)', function (): void {
     $scene = CallScene::booked();
     $next = RosterFixtures::doctor(['DUT'], 'Nasrin Jahan');
+    DB::table('slots')->where('booking_id', $scene->bookingId)->update(['doctor_id' => $next->id]);
     DB::table('bookings')->where('id', $scene->bookingId)->update(['doctor_id' => $next->id]);
     DB::table('consults')->where('id', $scene->consultId)->update(['doctor_id' => $next->id, 'consent_record_id' => null]);
     $login = RosterFixtures::login($next);

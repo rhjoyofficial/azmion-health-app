@@ -161,7 +161,9 @@ it('is not told by one call server about the rooms of another', function (): voi
     $this->scene->run(300);
 
     expect(call16_there($this->scene))->toBe(Presence::DoctorMissing);
-    DB::table('call_sessions')->update(['node' => 'other']);
+    // Our own look is gone, and the other server was looked at a moment ago.
+    DB::table('call_look_state')->where('node', '<>', 'other')->delete();
+    DB::table('call_look_state')->update(['last_good_at' => now()]);
     expect(call16_there($this->scene))->toBe(Presence::Unknown);
 });
 

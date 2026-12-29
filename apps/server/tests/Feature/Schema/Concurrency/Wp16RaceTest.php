@@ -95,7 +95,8 @@ it('C2: the look and a notice see the same loss, and it is one loss', function (
     $this->pair->committed(function () use ($scene): void {
         call16_race_both($scene);
         $scene->drop($scene->patient);
-        $scene->clock->advance('10 seconds');
+        call16_race_run($scene, 15);
+        $scene->clock->advance('15 seconds');
     });
     $look = function () use ($scene): bool {
         app()->forgetScopedInstances();
@@ -144,7 +145,7 @@ it('C4: a caregiver whose link ends while they come in is taken out at the next 
     $answer = $this->pair->race($level,
         function () use ($helper): void {
             DB::table('access_grants')->where('grantee_id', $helper->id)->update(['revoked_at' => now()]);
-            DB::table('caregiver_links')->where('caregiver_user_id', $helper->id)->update(['status' => 'revoked', 'ended_at' => now()]);
+            DB::table('caregiver_links')->where('caregiver_user_id', $helper->id)->update(['status' => 'revoked', 'revoked_at' => now()]);
         },
         fn (): string => call16_race_token($scene, $helper),
     );
