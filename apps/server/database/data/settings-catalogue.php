@@ -89,6 +89,9 @@ declare(strict_types=1);
  * - NEW by plan-WP-08 decision 38 (229 become 230; lead, 23 Dec 2026): accounts.own_account_wait_days (3, 0 to 14, class
  *   role): how long the other managers of a dependant may stop the hand-over of the record to an own account.
  *
+ * Named departure of plan-WP-16 (decision 5): calls.token_minutes at most 20 instead of spec/08's 60. The call server forgets after
+ * 30 minutes who was taken out of a call, so no token may live as long (TokenLifeTest). The seeder brings a saved larger value down.
+ *
  * Named departures of plan-WP-18 (decision 48, by CR; 230 become 236), all class none:
  * - NEW, spec_row null, not sensitive: vault.item_max_pages (20, 1 to 50), vault.pdf_original_max_mb (10, 1 to 50; CR-30),
  *   vault.share_max_items (20, 1 to 50), vault.share_custom_max_hours (720, 1 to 8760; never below the largest preset).
@@ -542,7 +545,7 @@ return [
     [
         'key' => 'calls.token_minutes', 'spec_row' => 'calls.token_minutes', 'type' => 'int',
         'default' => 10,
-        'min' => 2, 'max' => 60, 'allowed' => null,
+        'min' => 2, 'max' => 20, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Life of a call join token, in minutes.',
