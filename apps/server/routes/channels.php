@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use App\Modules\Calls\Broadcasting\ConsultChannel;
 use App\Models\User;
+use App\Modules\Calls\Broadcasting\ConsultChannel;
 use Illuminate\Support\Facades\Broadcast;
 
 // Broadcast channels: each with its own rule (who may listen) and a line in tests/Feature/Foundation/BroadcastChannelsTest.php.
