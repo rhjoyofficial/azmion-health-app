@@ -20,7 +20,7 @@ beforeEach(function (): void {
 });
 
 it('stops a forbidden content over a rule that allows it, alone and in a mixture', function (string $contents): void {
-    RxFixtures::rules(['paracetamol', 'codeine']);
+    RxFixtures::rules(['aspirin', 'paracetamol', 'codeine']);
     $item = RxFixtures::typed($this->version, 'MIXA', $contents);
 
     $stops = RxFixtures::check($this->version)->stops();
@@ -29,7 +29,7 @@ it('stops a forbidden content over a rule that allows it, alone and in a mixture
         ->and($stops[0]->itemId)->toBe($item->id)
         ->and($stops[0]->textEn)->toBe('codeine: never by telemedicine. Take this line out.')
         ->and($stops[0]->sayDoNotStop)->toBeTrue();
-})->with(['alone' => 'codeine', 'in a mixture' => 'paracetamol + codeine']);
+})->with(['alone' => 'codeine', 'first of a mixture' => 'paracetamol + codeine', 'last of a mixture' => 'aspirin + codeine']);
 
 it('stops a line whose contents nobody knows', function (): void {
     RxFixtures::rules(['paracetamol']);
