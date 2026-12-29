@@ -96,7 +96,7 @@ it('runs the configured checks in the documented order', function () {
         config()->array('health.checks'),
     );
 
-    expect($names)->toBe(['database', 'database_log', 'cache', 'queue', 'storage', 'mail', 'realtime', 'calls', 'file_references', 'film_room', 'film_cutter', 'money_night', 'danger_words']);
+    expect($names)->toBe(['database', 'database_log', 'cache', 'queue', 'storage', 'mail', 'realtime', 'calls', 'file_references', 'film_room', 'film_cutter', 'money_night', 'danger_words', 'late_complaints']);
 });
 
 it('hides the answer from callers without the right token', function (?string $header) {

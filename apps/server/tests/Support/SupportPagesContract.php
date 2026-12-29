@@ -31,6 +31,6 @@ final class SupportPagesContract
 
     private static function reader(): PagesContract
     {
-        return self::$reader ??= new PagesContract(['types/support-pages.d.ts', 'types/booking-pages.d.ts', 'kit/data/list-query.ts']);
+        return self::$reader ??= new PagesContract(['types/support-pages.d.ts', 'types/complaint-pages.d.ts', 'types/booking-pages.d.ts', 'kit/data/list-query.ts']);
     }
 }

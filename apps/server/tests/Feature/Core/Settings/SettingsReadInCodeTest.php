@@ -70,8 +70,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // 13a group E: the night reads payments.nightly_check_limit (CompareBatch): one less.
 // 13a group E: the line on the page of finance reads reconciliation.red_after_days (NightLine): one less.
 // plan-WP-15 15b: the three limiters of support and the contact page are read at run time by name: three more.
-// Two more wait for the complaints and for the clean-up of the contact messages.
-const SETTINGS_NOT_READ_YET_MAX = 149;
+// One more waits for the clean-up of the contact messages; the complaints read their two: 147.
+const SETTINGS_NOT_READ_YET_MAX = 147;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -82,7 +82,7 @@ const SETTINGS_NOT_READ_YET = [
     'ai.prompt_min_gap_seconds', 'ai.usd_to_bdt_rate', 'ai.vendor_mode', 'alerts.critical_ack_minutes',
     'api.v1_sunset_days', 'app.min_version', 'app_lock.background_seconds', 'booking.doctor_drop_hold_minutes',
     'calls.invite_code.expiry_minutes', 'calls.ring_seconds', 'calls.room_empty_seconds',
-    'calls.sms_fallback_seconds', 'calls.token_minutes', 'complaints.resolve_days',
+    'calls.sms_fallback_seconds', 'calls.token_minutes',
     'consult.types', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
     'doctor_chat.fee_taka',
@@ -136,7 +136,7 @@ const SETTINGS_NOT_READ_YET = [
     'rate_limits.video_upload', 'rate_limits.video_play', 'rate_limits.video_reports',
     // plan-WP-13 decision 47: read by the groups of 13a (A to E).
     // plan-WP-15 15b.
-    'complaints.reopen_days', 'retention.contact_messages.days', 'rate_limits.contact', 'rate_limits.support_number', 'rate_limits.support_write',
+    'retention.contact_messages.days', 'rate_limits.contact', 'rate_limits.support_number', 'rate_limits.support_write',
 ];
 
 /**
