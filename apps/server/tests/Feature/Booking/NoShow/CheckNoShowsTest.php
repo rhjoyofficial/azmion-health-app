@@ -147,6 +147,26 @@ describe('a doctor who often does not come', function (): void {
             ->and(DB::table('notifications')->where('template_key', 'staff.doctor_no_shows')->where('user_id', '<>', $this->office->id)->count())->toBe(0);
     });
 
+    it('is neither judged nor counted while nobody knows, and is judged at the next look after the answer changes', function (Presence $then, string $status, int $told): void {
+        // Decision 41: a doctor who is still in the call before this one. Here one single no-show is shown to the office.
+        DB::table('setting_definitions')->where('key', 'noshow.doctor_flag_after_count')->update(['default_value' => '1']);
+        app(SettingsService::class)->forget(['noshow.doctor_flag_after_count']);
+        N::presence(Presence::Unknown);
+        foreach ([5, 19] as $minutes) {
+            ($this->after)($minutes);
+            N::check();
+            expect(N::state($this->booking))->toBe(['confirmed', null])->and(NoShowRecord::query()->count())->toBe(0)->and(($this->told)())->toBe(0);
+        }
+
+        N::presence($then);
+        ($this->after)(20);
+        N::check();
+        expect(N::state($this->booking)[0])->toBe($status)->and(NoShowRecord::query()->count())->toBe($told)->and(($this->told)())->toBe($told);
+    })->with([
+        'the doctor never came' => [Presence::DoctorMissing, 'no_show_doctor', 1],
+        'the doctor came late' => [Presence::Both, 'confirmed', 0],
+    ]);
+
     it('is not shown for what a person overruled, for what is older, or for another doctor', function (Closure $given): void {
         N::missed($this->doctor, $this->user, $this->person->id, '2027-01-11 09:00');
         $given->call($this, fn (string $at, ?string $doctor = null): NoShowRecord => N::missed($doctor ?? $this->doctor, $this->user, $this->person->id, $at));

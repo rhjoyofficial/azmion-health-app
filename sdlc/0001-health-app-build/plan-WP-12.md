@@ -365,6 +365,7 @@ A patient who is told 45 minutes and gets their money back after 20 was sold not
     - **We know** (WP-16). The doctor is judged first, whatever the two numbers are: doctor not there after 5 minutes = `no_show_doctor`, owed back `refunds.doctor_no_show_bp` (all). Patient not there after 10 minutes while the doctor was = `no_show_patient`, the kept share is `noshow.patient_fee_kept_bp` (all kept). Nobody there = the doctor was not there, everything back (told to Joy, T4).
     - For an instant patient whose doctor does not come: not a no-show at first. The seat goes `away`, the patient goes back to the first place (`PatientLine::backInLine`). Only when nobody else takes them is everything owed back.
     - A booking whose doctor cannot come (decision 31) is skipped, so one consult never gets two reasons.
+    - **Added 30 Dec (the call before runs late):** a doctor who is still in the call with the previous patient is not missing. WP-16 says so inside its `CallPresence`: `unknown` for up to 15 more minutes. Nothing changes here: `unknown` ends nothing and counts nothing, and the next look after the answer changes judges.
     - `no_show_records` keeps the rule values that were used.
 42. **A person may overrule it** (`OverrideNoShow`, office or finance, with a reason): it writes who and why, and a new `refund_bp`. It is refused once WP-13 has settled the money; then it is a normal refund there. A doctor with 3 no-shows in 30 days (`noshow.doctor_flag_after_count`) is shown to the office once.
 
