@@ -9,5 +9,6 @@ declare(strict_types=1);
 
 $facts->forDuty($personId); // DUTY
 app(PersonFacts::class)?->birthDate($personId); // BIRTH
+$this->facts->forConsult($personId); // CONSULT
 $person->birthDate; // a property, no call
 $row->birth_date;
