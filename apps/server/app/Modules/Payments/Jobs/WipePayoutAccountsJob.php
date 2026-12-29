@@ -36,7 +36,7 @@ final class WipePayoutAccountsJob implements ShouldQueue
 
     public function handle(SettingsService $settings, Clock $clock): void
     {
-        $days = $settings->int(self::RULE);
+        $days = $settings->int('retention.payout_accounts.days');
         $before = $clock->now()->subDays($days)->format('Y-m-d H:i:s.uP');
         $run = strtolower((string) Str::uuid7());
         do {
