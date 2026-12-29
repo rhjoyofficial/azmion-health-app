@@ -45,7 +45,7 @@ it('serves each hot query with its own index', function (string $sql, array $bin
         'SELECT consult_id FROM call_sessions WHERE decide_until <= now() AND decided_at IS NULL ORDER BY decide_until LIMIT 200', [], 'call_sessions_decide_index',
     ],
     'WP-16: consults that wait for the office, the oldest first' => [
-        "SELECT id FROM consults WHERE status = 'ended' AND service_outcome IS NULL ORDER BY ended_at LIMIT 51", [], 'consults_no_outcome_index',
+        'SELECT id FROM consults WHERE ended_at IS NOT NULL AND service_outcome IS NULL ORDER BY ended_at LIMIT 51', [], 'consults_no_outcome_index',
     ],
     'WP-16: a hole in our look inside a judged time' => [
         'SELECT 1 FROM call_look_gaps WHERE call_session_id = ? AND started_at < now()', [INDEX_USE_ID], 'call_look_gaps_session_started_index',
