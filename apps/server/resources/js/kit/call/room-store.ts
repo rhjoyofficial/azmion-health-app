@@ -229,8 +229,10 @@ export class CallRoomStore {
         }
 
         if (room === null) {
+            // Nobody is there any more: no light of a camera stays on while the doctor answers. A new call asks for it again.
             this.wantsIn = false;
             this.goOutside(null);
+            this.closeDevices();
 
             return;
         }
@@ -630,6 +632,7 @@ export class CallRoomStore {
             } else {
                 this.wantsIn = false;
                 this.goOutside(null);
+                this.closeDevices();
             }
         });
     }
