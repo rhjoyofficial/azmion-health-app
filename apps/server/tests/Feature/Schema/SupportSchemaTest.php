@@ -231,6 +231,8 @@ describe('complaint_events', function (): void {
 
         schemaRefuses(fn () => DB::table('complaint_events')->where('id', $row->id)->update(['to_status' => 'closed']), 'append-only table complaint_events');
         schemaRefuses(fn () => DB::table('complaint_events')->where('id', $row->id)->delete(), 'append-only table complaint_events');
+        // The question at the commit, now: nothing may wait on the table when it is emptied at once.
+        DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
         schemaRefuses(fn () => DB::statement('TRUNCATE complaint_events'), 'append-only table complaint_events');
     });
 

@@ -18,6 +18,8 @@ const DOCTOR_DOORS = [
     'dorodi.doctor_left' => ['app/Modules/Doctors/Support/LeftDoctorData.php'],
     // sample:reset.
     'dorodi.sample_reset' => ['app/Core/Sample/SampleRunner.php'],
+    // A chat, a complaint or a message of the contact page after its years (plan-WP-15 decision 40).
+    'dorodi.support_retention' => ['app/Modules/Support/Support/SupportRetentionDoor.php'],
 ];
 
 const DOCTOR_DOOR_GUARDS = [
@@ -33,6 +35,9 @@ const DOCTOR_DOOR_GUARDS = [
     'database/migrations/2026_12_24_013016_add_doors_to_money_guards.php',
     // health_video_papers_guard: the promises and reviews of a sample video go with sample:reset only (plan-WP-23, 023020).
     'database/migrations/2026_12_25_023020_create_video_review_tables.php',
+    // support_case_may_go: chats and complaints of a sample LOGIN, and what the retention ends; contact_messages_guard: sample messages.
+    'database/migrations/2026_12_24_015020_create_what_people_tell_us.php',
+    'database/migrations/2026_12_24_015025_guard_complaints.php',
 ];
 
 /** @return list<string> the server files that hold this text, relative to apps/server */

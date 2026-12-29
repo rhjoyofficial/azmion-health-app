@@ -111,6 +111,11 @@ const CATALOGUE_DEPARTURES = [
     'sms.per_second' => 'plan-WP-15 decisions 2 and 41: the brake for ordinary SMS',
     'sms.daily_parts' => 'plan-WP-15 decisions 6 and 41: the SMS parts of a day, per pot, class money',
     'sms.per_person' => 'plan-WP-15 decisions 6 and 41: the SMS of an hour and a day to one login',
+    'complaints.reopen_days' => 'plan-WP-15 decisions 27 and 41: how long a person may say that our answer did not solve it',
+    'support.open_hours' => 'plan-WP-15 decisions 22, 23 and 41: when our people read and call back',
+    'support.auto_close_days' => 'plan-WP-15 decisions 21 and 41: when a chat closes by itself',
+    'support.alarm_phones' => 'plan-WP-15 decisions 34 and 41: who is woken by a danger word',
+    'retention.contact_messages.days' => 'plan-WP-15 decisions 40 and 41: the messages of the contact page',
     'payments.enabled' => 'plan-WP-13 decisions 2 and 47: the switch of the office for new payments',
     'payments.min_minutes_left' => 'plan-WP-13 decisions 6 and 47: no payment in the last minutes of the kept time',
     'payments.check_plan' => 'plan-WP-13 decisions 12 and 47: when the bank is asked again',
@@ -143,6 +148,8 @@ const CATALOGUE_NEW_LIMITERS = [
     'video_play' => 'plan-WP-23 decision 25: plays and pieces of a video for signed-in people, per person',
     'video_reports' => 'plan-WP-23 decision 25: reports of a video, per person',
     'otp_number_day' => 'plan-WP-15 decisions 6 and 41: one-time codes to one number in 24 hours, all purposes together',
+    'support_write' => 'plan-WP-15 decision 41: messages to support and complaints, per user',
+    'contact' => 'plan-WP-15 decisions 32 and 41: messages of the contact page, per IP',
 ];
 
 /** Rows spec/08's section would make sensitive that every app must read before sign-in (plan-WP-09 decision 52 c). */
@@ -196,6 +203,8 @@ const CATALOGUE_DEFAULT_CHANGES = [
     'rate_limits.video_reports' => [10, 60],
     // plan-WP-15 decision 6: a new limiter, the ceiling of what one number may cost in a day.
     'rate_limits.otp_number_day' => ['per_phone' => [10, 1440]],
+    'rate_limits.support_write' => [20, 60],
+    'rate_limits.contact' => [5, 60],
     // plan-WP-23 decisions 4 and 25: a film of 15 minutes from a phone is larger than the 500 MB of spec/08.
     'videos.max_upload_mb' => 2000,
     // Browser walk of WP-11, L3: the words "(Sample)" of the design file stood on the page of the reviewer.
@@ -340,6 +349,11 @@ const CATALOGUE_SENSITIVE_PATTERNS = [
     '/^uploads\.allowed_types$/', '/^files\.url_minutes$/',
 ];
 
+/** Rows that are not in spec/08 and hold personal data: the audit log shows no value of them. */
+const CATALOGUE_SENSITIVE_DEPARTURES = [
+    'support.alarm_phones' => 'plan-WP-15 decisions 34 and 41: private numbers of our people',
+];
+
 const CATALOGUE_SCOPE_NAMES = ['G' => 'global', 'S' => 'speciality', 'D' => 'doctor', 'A' => 'area', 'R' => 'role'];
 
 /** @return array<string, array<string, mixed>> */
@@ -421,7 +435,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 303 definitions with unique keys and every field', function (): void {
+it('holds 310 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -440,8 +454,8 @@ it('holds 303 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(303)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(303)
+    expect($rows)->toHaveCount(310)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(310)
         ->and($problems)->toBe([]);
 });
 
@@ -540,7 +554,7 @@ it('marks step-up and sensitive settings as decision 17 and R10 say', function (
         if ($spec !== null && ($spec['step_up'] || $spec['type'] === 'money_taka') && ! $stepUp) {
             $problems[] = "{$key}: spec/08 marks it step-up or it is money_taka";
         }
-        $sensitive = $spec !== null
+        $sensitive = array_key_exists($key, CATALOGUE_SENSITIVE_DEPARTURES) || $spec !== null
             && (in_array($spec['section'], CATALOGUE_SENSITIVE_SECTIONS, true) || catalogueMatches($key, CATALOGUE_SENSITIVE_PATTERNS))
             && ! array_key_exists($key, CATALOGUE_NOT_SENSITIVE);
 
@@ -568,7 +582,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(303)
+        ->and(count(catalogueRows()))->toBe(310)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
@@ -581,8 +595,9 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
         // plan-WP-18 decision 48 and the review of the uploads, finding 2: eight new rows of class none (172 to 180).
         // plan-WP-12 decision 47: five rows, all of class none. plan-WP-23 decision 25: ten, all of class none.
         // plan-WP-13 decision 47: eleven, all of class money (44 to 55), and the days a refund may be on its way (56).
+        // plan-WP-15 decision 41, 15b: seven, all of class none.
         // All joined, counted from the file.
-        ->toBe(['brand' => 5, 'money' => 58, 'none' => 197, 'role' => 42, 'spec' => 1]);
+        ->toBe(['brand' => 5, 'money' => 58, 'none' => 204, 'role' => 42, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -764,7 +779,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 303 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 310 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -813,7 +828,7 @@ it('seeds exactly the 303 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(303)
+    expect($stored)->toHaveCount(310)
         ->and($problems)->toBe([]);
 });
 
@@ -895,7 +910,8 @@ it('passes every registered save check (cross-setting and format) on the full se
     // 32: VersionsFitTheFolder joins (EducationServiceProvider, plan-WP-23 decision 6); 15 minutes at 720 fit into 1 GB.
     // 34: SmsByNotice and SmsAmounts join (Core provider, plan-WP-15 decision 41).
     // 36: DocumentIssuer and PaymentCheckPlan join (Core provider, plan-WP-13 decisions 12 and 35).
-    expect($checks)->toBe(36)
+    // 37: AlarmPhones joins (Core provider, plan-WP-15 decision 34).
+    expect($checks)->toBe(37)
         ->and($problems)->toBe([]);
 });
 

@@ -137,6 +137,22 @@ const SPEC_COLUMN_DEPARTURES = [
         'reason' => 'WP-15 7',
     ],
     'scheduled_notifications' => ['person_id' => 'WP-15 15'],
+    // plan-WP-15, migrations 015020 and 015025: the danger word and who has seen it (22), who wrote last (21), whom a task names, where it
+    // comes from and how often we tried (23), whom a complaint is about, its steps and its times (26 to 30).
+    'support_threads' => [
+        'urgent_at' => 'WP-15 22', 'urgent_seen_at' => 'WP-15 22', 'urgent_seen_by' => 'WP-15 22',
+        'last_message_at' => 'WP-15 21', 'last_side' => 'WP-15 21', 'first_reply_at' => 'WP-15 21',
+    ],
+    'support_tasks' => [
+        'user_id' => 'WP-15 23', 'source_type' => 'WP-15 23', 'source_id' => 'WP-15 23', 'tries' => 'WP-15 23', 'done_at' => 'WP-15 23',
+        'done_by' => 'WP-15 23', 'late_told_at' => 'WP-15 23',
+    ],
+    'complaints' => [
+        'about_doctor_id' => 'WP-15 26', 'about_user_id' => 'WP-15 30', 'contact_message_id' => 'WP-15 32', 'clinical' => 'WP-15 30',
+        'urgent_at' => 'WP-15 22', 'urgent_seen_at' => 'WP-15 22', 'urgent_seen_by' => 'WP-15 22', 'first_reply_at' => 'WP-15 31',
+        'resolved_at' => 'WP-15 27', 'reopened_count' => 'WP-15 27', 'soon_told_at' => 'WP-15 27', 'late_told_at' => 'WP-15 27',
+    ],
+    'complaint_events' => ['changed' => 'WP-15 27', 'seq' => 'WP-15 27'],
 ];
 
 /**
@@ -151,6 +167,8 @@ const SPEC_COLUMN_CHANGES = [
     'consults.doctor_id' => ['type' => 'uuid', 'nullable' => true, 'why' => 'D5'],
     // The row of a health video exists before its film has arrived (plan-WP-23 decision 3).
     'health_videos.source_file_id' => ['type' => 'uuid', 'nullable' => true, 'why' => 'WP-23 D3'],
+    // Somebody who is locked out, and a doctor, have no person (plan-WP-15 decision 23).
+    'support_tasks.person_id' => ['type' => 'uuid', 'nullable' => true, 'why' => 'WP-15 23'],
     // A row waits before its number is read and before a service takes it; a code and an erased text are empty (plan-WP-15).
     'message_logs.to_hash' => ['type' => 'bytea', 'nullable' => true, 'why' => 'WP-15 1'],
     'message_logs.to_masked' => ['type' => 'text', 'nullable' => true, 'why' => 'WP-15 1'],
