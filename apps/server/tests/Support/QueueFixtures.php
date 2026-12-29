@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Core\RuleSets\RuleSetKind;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\TestClock;
 use App\Models\User;
@@ -48,6 +49,15 @@ final class QueueFixtures
         $id = DB::table('specialities')->where('is_active', true)->where('is_gp', true)->orderBy('sort')->orderBy('id')->value('id');
 
         return is_string($id) ? $id : Speciality::factory()->create(['is_gp' => true, 'is_active' => true, 'sort' => 1])->id;
+    }
+
+    /** This login ticked a danger sign for this person, just now. */
+    public static function ticked(User $user, string $personId): string
+    {
+        return DangerSignCheck::factory()->create([
+            'person_id' => $personId, 'checked_by_user_id' => $user->id, 'rule_set_id' => RuleSetFixtures::currentActiveSet(RuleSetKind::DangerSigns),
+            'outcome' => 'emergency_shown', 'emergency_shown_at' => now(), 'created_at' => now(),
+        ])->id;
     }
 
     /** What "a doctor now" costs; without it nothing is sold. @param array<string, mixed> $values */

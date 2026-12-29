@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Directory\DoctorNow;
 use App\Core\Directory\EmptyDoctorDirectory;
 use App\Core\Directory\PublicDoctorDirectory;
 use Illuminate\Support\Facades\DB;
@@ -36,7 +37,7 @@ it('stands with nothing in the CMS and no doctor: every section is absent, the b
 
     expect(array_diff_key($props, array_flip(['site', 'seo', 'errors', 'brand', 'prefs', 'auth', 'sampleMode'])))->toBe([
         'hero' => null,
-        'actions' => ['findDoctor' => '/bn/doctors', 'seeDoctorNow' => '/app/instant'],
+        'actions' => ['findDoctor' => '/bn/doctors', 'seeDoctorNow' => null],
         'howItWorks' => null,
         'services' => null,
         'doctors' => [],
@@ -187,7 +188,17 @@ it('links a store only for an address the rule accepts, and never says why one i
     expect(SiteFixturesCms::props('/bn')['apps'])->toBe(['android' => 'https://play.google.com/store/apps/details?id=com.azmion.dorodi', 'ios' => null]);
 });
 
-it('offers "see a doctor now" which exists since WP-12b (lead decision K6)', function (): void {
+it('offers "see a doctor now" only while it is sold (lead decision K6; DoctorNowOfferTest)', function (): void {
+    expect(SiteFixturesCms::props('/bn')['actions']['seeDoctorNow'])->toBeNull();
+
+    app()->instance(DoctorNow::class, new class implements DoctorNow
+    {
+        public function isOffered(): bool
+        {
+            return true;
+        }
+    });
+
     expect(SiteFixturesCms::props('/bn')['actions']['seeDoctorNow'])->toBe('/app/instant');
 });
 

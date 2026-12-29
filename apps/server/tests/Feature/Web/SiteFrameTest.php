@@ -156,8 +156,8 @@ it('reads the menu in three queries, two while videos are switched off, and the 
 });
 
 it('links the buttons of other work packages once their routes exist', function (): void {
-    // The line of "a doctor now" is there since WP-12b.
-    expect(SiteLinks::seeDoctorNow())->toBe('/app/instant')
+    // "A doctor now" has its page since WP-12b and is linked only while it is sold (DoctorNowOfferTest).
+    expect(SiteLinks::seeDoctorNow())->toBeNull()
         // The sign-up of doctors is there since WP-11.
         ->and(SiteLinks::doctorSignUp())->toBe('/console/sign-up')
         // The booking of a doctor is there since WP-12.
