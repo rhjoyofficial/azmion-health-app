@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Http\PublicUrl;
 use App\Models\User;
 use App\Modules\Doctors\Models\Doctor;
 use Database\Factories\Prescriptions\IngredientFactory;
@@ -34,7 +35,7 @@ it('shows only the number until a reason is written', function (string $role, st
     ($this->reader)($role);
     $url = ($this->url)($role);
     $this->get($url)->assertInertia(fn (Page $page) => $page->component($component)->where('number', $this->prescription->number)
-        ->where('actions.read', "{$url}/read")->where('actions.cancel', $mayCancel ? "{$url}/cancel" : null)->missing('versions'));
+        ->where('actions.read', PublicUrl::to("{$url}/read"))->where('actions.cancel', $mayCancel ? PublicUrl::to("{$url}/cancel") : null)->missing('versions'));
     $this->postJson("{$url}/read", ['reason' => 'why'])->assertStatus(422);
     expect(($this->reads)())->toBe(0);
 })->with(['a supervisor' => ['SUP', 'console/office/prescription', false], 'the medical lead' => ['ML', 'admin/prescriptions/show', true]]);

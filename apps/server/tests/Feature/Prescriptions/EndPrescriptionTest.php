@@ -14,6 +14,7 @@ use App\Modules\Prescriptions\Events\PrescriptionCancelled;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use Database\Factories\Prescriptions\IngredientFactory;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Tests\Support\AccessFixtures;
 use Tests\Support\BookingFixtures;
@@ -140,7 +141,9 @@ it('is never closed by a supervisor for their own side: that would be their own 
     }],
     'they are the patient, with another login' => [function (): User {
         $boss = RxFixtures::supervisor();
-        PayFixtures::samePhone($boss, User::query()->findOrFail(Person::query()->findOrFail($this->consult->person_id)->user_id));
+        // The patient of the factory has no phone number yet: they get the one of the supervisor.
+        DB::update('UPDATE users SET (phone_enc, phone_hash) = (SELECT boss.phone_enc, boss.phone_hash FROM users boss WHERE boss.id = ?) WHERE id = ?',
+            [$boss->id, Person::query()->findOrFail($this->consult->person_id)->user_id]);
 
         return $boss;
     }],
