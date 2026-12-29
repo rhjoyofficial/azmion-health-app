@@ -13,6 +13,7 @@ use App\Modules\Support\Actions\Tasks\ListTasks;
 use App\Modules\Support\Actions\Tasks\TakeTask;
 use App\Modules\Support\Http\Requests\TaskOutcomeRequest;
 use Illuminate\Container\Attributes\CurrentUser;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -38,6 +39,11 @@ final class SupportTaskController
         $finish->handle($staff, strtolower($task), $request->isReached(), $request->note());
 
         return self::back($request->isReached() ? 'task_done' : 'task_again');
+    }
+
+    public function number(string $task, ListTasks $tasks): JsonResponse
+    {
+        return new JsonResponse(['phone' => $tasks->number(strtolower($task))]);
     }
 
     private static function back(string $toast): RedirectResponse

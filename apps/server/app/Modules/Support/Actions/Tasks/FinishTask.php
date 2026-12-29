@@ -57,6 +57,10 @@ final class FinishTask
             $now = $this->clock->now();
             $tries = $task->tries + ($isReached ? 0 : 1);
             $ends = $isReached || $tries >= self::TRIES;
+            if ($ends && $thread !== null && $thread->status !== 'closed') {
+                // It refuses while a danger word waits to be seen; then nothing of the task is written either.
+                $this->threads->close($thread);
+            }
             $task->update([
                 'tries' => $tries,
                 'outcome_note_enc' => ltrim($task->outcome_note_enc."\n".DateFormat::dateTime($now).': '.$note),
@@ -66,9 +70,6 @@ final class FinishTask
             ]);
             $this->audit->audit('support.task_outcome', $task, after: ['status' => $task->status, 'tries' => $tries]);
 
-            if ($ends && $thread !== null && $thread->status !== 'closed') {
-                $this->threads->close($thread);
-            }
             if ($ends && ! $isReached) {
                 foreach (StaffWho::hold('ADM') as $admin) {
                     $this->notifier->notify($admin, self::UNREACHABLE, [], new NotificationLink('support_task', $task->id), once: self::UNREACHABLE.":{$task->id}:{$now->getTimestamp()}:{$admin->id}");

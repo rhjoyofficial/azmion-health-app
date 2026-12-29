@@ -4,7 +4,6 @@ import { Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
-import { requestJson } from '@/kit/admin/request-json';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { FormField } from '@/kit/forms/form-field';
@@ -15,8 +14,9 @@ import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard, AdminPage, useAdminRun } from '@/kit/layouts/admin-page';
 import { ChatLines } from '@/kit/support/lines';
 import { useKeyedSend } from '@/kit/support/use-keyed-send';
+import { ActButton, WholeNumber } from '@/kit/support/office-parts';
 import type { SupportThreadPage } from '@/types/support-pages';
-import { ActButton, CallLink, ThreadState } from './parts';
+import { ThreadState } from './parts';
 
 const MOST_LETTERS = 2000;
 
@@ -50,15 +50,33 @@ export default function SupportThread({
                     title={t('support_office.danger.title')}
                 >
                     <p>{t('support_office.danger.body')}</p>
-                    <div className="mt-3">
-                        <ActButton
-                            url={urls.seen}
-                            label={t('support_office.seen')}
-                            run={run}
-                            onRefused={setErrors}
-                            variant="primary"
-                        />
-                    </div>
+                    {/* Only the page where it stands may say that it was read. */}
+                    {thread.urgentAt === null ? (
+                        <p>
+                            {t('support_office.danger.elsewhere')}{' '}
+                            <Link
+                                href={
+                                    thread.urgentBefore === null
+                                        ? path
+                                        : `${path}?before=${thread.urgentBefore}`
+                                }
+                                className="inline-flex min-h-touch items-center text-label underline underline-offset-4"
+                            >
+                                {t('support_office.danger.show')}
+                            </Link>
+                        </p>
+                    ) : (
+                        <div className="mt-3">
+                            <ActButton
+                                url={urls.seen}
+                                data={{ urgent_at: thread.urgentAt }}
+                                label={t('support_office.seen')}
+                                run={run}
+                                onRefused={setErrors}
+                                variant="primary"
+                            />
+                        </div>
+                    )}
                 </Alert>
             ) : null}
             <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -145,7 +163,11 @@ export default function SupportThread({
                         }
                     />
                     {isOpen ? (
-                        <Answer url={urls.write} path={path} />
+                        <Answer
+                            url={urls.write}
+                            path={path}
+                            urgentAt={thread.urgentAt}
+                        />
                     ) : (
                         <p className="text-body text-text-secondary">
                             {t('support_office.ended')}
@@ -180,7 +202,16 @@ export default function SupportThread({
     );
 }
 
-function Answer({ url, path }: { url: string; path: string }) {
+function Answer({
+    url,
+    path,
+    urgentAt,
+}: {
+    url: string;
+    path: string;
+    /** The danger word this page shows: with the answer it counts as read, a newer one does not. */
+    urgentAt: string | null;
+}) {
     const { t } = useI18n();
     const [body, setBody] = useState('');
     const [isMissing, setMissing] = useState(false);
@@ -198,7 +229,7 @@ function Answer({ url, path }: { url: string; path: string }) {
                 if (typed !== '') {
                     send({
                         url,
-                        data: { body: typed },
+                        data: { body: typed, urgent_at: urgentAt },
                         doneAt: path,
                         onDone: () => setBody(''),
                     });
@@ -227,63 +258,6 @@ function Answer({ url, path }: { url: string; path: string }) {
                 {t('support_office.send')}
             </Button>
         </form>
-    );
-}
-
-/** The whole number comes only when it is asked for, and stays on this page alone. */
-function WholeNumber({ masked, url }: { masked: string | null; url: string }) {
-    const { t } = useI18n();
-    const [phone, setPhone] = useState<string | null>(null);
-    const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
-
-    if (masked === null) {
-        return (
-            <p className="text-body text-text-secondary">
-                {t('support_office.no_phone')}
-            </p>
-        );
-    }
-
-    if (phone !== null) {
-        return <CallLink phone={phone} />;
-    }
-
-    return (
-        <div className="flex flex-col items-start gap-1">
-            <p
-                dir="ltr"
-                className="text-body whitespace-nowrap text-text-primary"
-            >
-                {masked}
-            </p>
-            <Button
-                variant="secondary"
-                className="h-auto min-h-touch max-w-full py-2 text-center whitespace-normal"
-                loading={state === 'busy'}
-                onClick={() => {
-                    setState('busy');
-                    void requestJson<{ phone: string | null }>(
-                        'POST',
-                        url,
-                    ).then((answer) => {
-                        setPhone(answer.ok ? answer.data.phone : null);
-                        setState(answer.ok ? 'idle' : 'failed');
-                    });
-                }}
-            >
-                {t('support_office.show_phone')}
-            </Button>
-            <p
-                role={state === 'failed' ? 'alert' : undefined}
-                className="text-small text-text-secondary"
-            >
-                {t(
-                    state === 'failed'
-                        ? 'support_office.show_phone_failed'
-                        : 'support_office.show_phone_hint',
-                )}
-            </p>
-        </div>
     );
 }
 

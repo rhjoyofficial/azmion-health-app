@@ -147,5 +147,10 @@
     "admin_common.action.video.person_shown": "চিহ্ন দেওয়া হয়েছে: দেখানো যাবে না এমন কাউকে দেখা যায়",
     "admin_common.action.video.files_removed": "ভিডিওর ফাইলগুলো মুছে ফেলা হয়েছে",
     "admin_common.action.video_topic.created": "ভিডিওর বিষয় যোগ করা হয়েছে",
-    "admin_common.action.video_topic.changed": "ভিডিওর বিষয় বদলানো হয়েছে"
+    "admin_common.action.video_topic.changed": "ভিডিওর বিষয় বদলানো হয়েছে",
+    "admin_common.phone.call": "ফোন করুন: {phone}",
+    "admin_common.phone.none": "কোনো নম্বর নেই",
+    "admin_common.phone.show": "পুরো নম্বর দেখান",
+    "admin_common.phone.failed": "নম্বর আনা গেল না। আবার চেষ্টা করুন।",
+    "admin_common.phone.hint": "নম্বর দেখলে তা লিখে রাখা হয়।"
 }

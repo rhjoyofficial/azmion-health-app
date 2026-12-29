@@ -145,6 +145,8 @@ return new class extends Migration
                 ADD CONSTRAINT support_tasks_done_check CHECK (
                     status NOT IN ('done','unreachable') OR (done_at IS NOT NULL AND outcome_note_enc IS NOT NULL)),
                 ADD CONSTRAINT support_tasks_source_unique UNIQUE (kind, source_type, source_id);
+            -- Q18: has another message about the same thing reached somebody, or may one still? (FollowUps, every minute)
+            CREATE INDEX message_logs_must_arrive_about_index ON message_logs (about_id, created_at) WHERE must_arrive;
             CREATE INDEX support_tasks_user_id_index ON support_tasks (user_id);
             CREATE INDEX support_tasks_done_by_index ON support_tasks (done_by);
 
@@ -213,6 +215,7 @@ return new class extends Migration
                 ADD CONSTRAINT otp_codes_purpose_check CHECK (purpose IN (".self::OLD_CODES.'))');
 
         DB::unprepared(<<<'SQL'
+            DROP INDEX message_logs_must_arrive_about_index;
             DROP TABLE contact_messages;
 
             ALTER TABLE support_tasks

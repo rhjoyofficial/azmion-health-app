@@ -14,7 +14,8 @@ use App\Modules\Support\Actions\Chat\CloseThread;
 use App\Modules\Support\Actions\Chat\ListThreads;
 use App\Modules\Support\Actions\Chat\ShowThread;
 use App\Modules\Support\Actions\Chat\TakeThread;
-use App\Modules\Support\Http\Requests\WriteToSupportRequest;
+use App\Modules\Support\Http\Requests\AnswerThreadRequest;
+use App\Modules\Support\Http\Requests\SeenRequest;
 use App\Modules\Support\Models\SupportThread;
 use App\Modules\Support\Support\StaffAlarm;
 use Illuminate\Container\Attributes\CurrentUser;
@@ -60,9 +61,9 @@ final class SupportInboxController
         return self::back($thread, 'taken');
     }
 
-    public function write(WriteToSupportRequest $request, string $thread, #[CurrentUser] User $staff, AnswerThread $answer): RedirectResponse
+    public function write(AnswerThreadRequest $request, string $thread, #[CurrentUser] User $staff, AnswerThread $answer): RedirectResponse
     {
-        $answer->handle($staff, strtolower($thread), $request->body());
+        $answer->handle($staff, strtolower($thread), $request->body(), $request->shown());
 
         return self::back($thread, 'answered');
     }
@@ -74,9 +75,9 @@ final class SupportInboxController
         return self::back($thread, 'closed');
     }
 
-    public function seen(string $thread, #[CurrentUser] User $staff, SeeAlarm $see): RedirectResponse
+    public function seen(SeenRequest $request, string $thread, #[CurrentUser] User $staff, SeeAlarm $see): RedirectResponse
     {
-        $see->handle($staff, SupportThread::query()->findOrFail(strtolower($thread)));
+        $see->handle($staff, SupportThread::query()->findOrFail(strtolower($thread)), $request->shown());
 
         return self::back($thread, 'seen');
     }

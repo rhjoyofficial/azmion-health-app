@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Modules\Support\Support;
 
-use App\Core\Time\Clock;
 use App\Modules\Support\Jobs\RingAlarmJob;
 use Carbon\CarbonImmutable;
 
@@ -14,12 +13,15 @@ use Carbon\CarbonImmutable;
  */
 final class Urgent
 {
-    public function __construct(private readonly DangerWords $words, private readonly Clock $clock) {}
+    public function __construct(private readonly DangerWords $words) {}
 
-    /** @return array{urgent_at?: CarbonImmutable, urgent_seen_at?: null, urgent_seen_by?: null} the columns to write; nothing: no danger word */
-    public function columns(string $text): array
+    /**
+     * @param  CarbonImmutable  $at  the moment of the message: by it the page finds the line with the danger word
+     * @return array{urgent_at?: CarbonImmutable, urgent_seen_at?: null, urgent_seen_by?: null} the columns to write; nothing: no danger word
+     */
+    public function columns(string $text, CarbonImmutable $at): array
     {
-        return $this->words->in($text) ? ['urgent_at' => $this->clock->now(), 'urgent_seen_at' => null, 'urgent_seen_by' => null] : [];
+        return $this->words->in($text) ? ['urgent_at' => $at, 'urgent_seen_at' => null, 'urgent_seen_by' => null] : [];
     }
 
     /** Inside the transaction of the message; the job goes out after the commit. */

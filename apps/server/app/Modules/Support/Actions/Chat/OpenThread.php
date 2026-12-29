@@ -53,7 +53,7 @@ final class OpenThread
     {
         $now = $this->clock->now();
         $message = $thread->messages()->create(['sender_user_id' => $writer->id, 'sender_side' => 'user', 'body_enc' => $body, 'sent_at' => $now, 'created_at' => $now]);
-        $alarm = $this->urgent->columns($body);
+        $alarm = $this->urgent->columns($body, $now);
         $thread->update(['status' => 'open', 'last_message_at' => $now, 'last_side' => 'user', ...$alarm]);
         if ($alarm !== []) {
             Urgent::ring();

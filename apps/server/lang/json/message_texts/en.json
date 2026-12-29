@@ -203,6 +203,7 @@
     "message_texts.log.reason.too_fast": "Too many at once",
     "message_texts.log.reason.finished": "Already finished",
     "message_texts.log.reason.not_recorded": "The result was not written down",
+    "message_texts.log.reason.sms_off": "The SMS of this notice is switched off",
     "message_texts.log.reason.after_unknown": "{why}. It was tried before, and no answer came",
     "message_texts.log.reason.other": "Answer of the service: {code}"
 }

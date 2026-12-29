@@ -80,6 +80,10 @@ export type SupportThreadPage = {
         phone: string | null;
         state: SupportThreadState;
         isUrgent: boolean;
+        /** The unseen danger word on this page. It goes back as `urgent_at` with `seen` and `write`. Null: this page shows none. */
+        urgentAt: string | null;
+        /** When it stands on another page: `?before=` for that one, null for the newest. */
+        urgentBefore: string | null;
         seenBy: string | null;
         handledBy: string | null;
         callAt: string | null;
@@ -89,7 +93,7 @@ export type SupportThreadPage = {
         lines: SupportLine[];
         before: string | null;
     };
-    /** `write` takes { body } with an Idempotency-Key. `number` answers JSON { phone }. All by POST. */
+    /** `write` takes { body, urgent_at } with an Idempotency-Key, `seen` { urgent_at }. `number` answers JSON { phone }. All by POST. */
     urls: {
         take: string;
         write: string;
@@ -114,7 +118,7 @@ export type SupportTaskRow = {
     dueAt: string;
     isLate: boolean;
     name: string | null;
-    /** In full while the task is open, and then written down. */
+    /** Masked, and only while the task is open; the whole one is POST `{tasksUrl}/{id}/number`, JSON { phone }. */
     phone: string | null;
     isForPerson: boolean;
     tries: number;

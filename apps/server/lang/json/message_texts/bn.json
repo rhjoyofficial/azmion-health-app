@@ -203,6 +203,7 @@
     "message_texts.log.reason.too_fast": "খুব দ্রুত অনেক বার্তা",
     "message_texts.log.reason.finished": "কাজটি আগেই শেষ",
     "message_texts.log.reason.not_recorded": "ফল লেখা যায়নি",
+    "message_texts.log.reason.sms_off": "এই নোটিশের SMS বন্ধ করা আছে",
     "message_texts.log.reason.after_unknown": "{why}। আগে একবার চেষ্টা হয়েছিল, উত্তর আসেনি",
     "message_texts.log.reason.other": "সেবার উত্তর: {code}"
 }

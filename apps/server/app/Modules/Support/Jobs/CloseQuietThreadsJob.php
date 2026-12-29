@@ -24,6 +24,7 @@ final class CloseQuietThreadsJob implements ShouldQueue
     {
         $before = $clock->now()->subDays($settings->int('support.auto_close_days'));
         $quiet = SupportThread::query()->where('status', 'waiting_user')->where('kind', 'chat')->where('last_message_at', '<=', $before)
+            ->where(fn ($seen) => $seen->whereNull('urgent_at')->orWhereNotNull('urgent_seen_at'))
             ->orderBy('last_message_at')->limit(self::AT_ONCE)->pluck('id');
         foreach ($quiet as $id) {
             rescue(fn (): bool => $close->quiet((string) $id, $before));

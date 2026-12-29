@@ -5,6 +5,7 @@ import { TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { DataTable } from '@/kit/data/data-table';
+import { ActButton, WholeNumber } from '@/kit/support/office-parts';
 import type { Column, FilterDef } from '@/kit/data/data-table';
 import { Badge } from '@/kit/display/badge';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
@@ -16,7 +17,7 @@ import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard, AdminPage, useAdminRun } from '@/kit/layouts/admin-page';
 import type { SupportTaskRow, SupportTasksPage } from '@/types/support-pages';
-import { ActButton, CallLink, TaskState } from './parts';
+import { TaskState } from './parts';
 
 const KINDS = [
     'care_call',
@@ -83,7 +84,13 @@ export default function SupportTasks({ list, tasksUrl }: SupportTasksPage) {
                     <span className="break-words">
                         {row.name ?? t('support_office.no_contact')}
                     </span>
-                    {row.phone === null ? null : <CallLink phone={row.phone} />}
+                    {row.phone === null ? null : (
+                        <WholeNumber
+                            key={row.id}
+                            masked={row.phone}
+                            url={`${tasksUrl}/${row.id}/number`}
+                        />
+                    )}
                 </span>
             ),
         },

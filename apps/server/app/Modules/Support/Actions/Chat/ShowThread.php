@@ -9,6 +9,7 @@ use App\Core\Audit\AccessLogger;
 use App\Core\Audit\AuditLogger;
 use App\Core\Phone\BdPhone;
 use App\Models\User;
+use App\Modules\Support\Actions\Alarm\SeeAlarm;
 use App\Modules\Support\Models\SupportTask;
 use App\Modules\Support\Models\SupportThread;
 use App\Modules\Support\Support\LoginNames;
@@ -36,6 +37,8 @@ final class ShowThread
                 $this->access->log($thread->person_id, $thread, AccessBasis::StaffPermission);
             }
 
+            $lines = $this->lines->of($thread, $before, $names);
+
             return [
                 'id' => $thread->id,
                 'kind' => $thread->kind,
@@ -45,15 +48,37 @@ final class ShowThread
                 'state' => match ($thread->status) {
                     'open' => 'waiting', 'waiting_user' => 'answered', default => 'closed'
                 },
-                'isUrgent' => $thread->urgent_at !== null && $thread->urgent_seen_at === null,
+                'isUrgent' => SeeAlarm::stateOf($thread) !== null,
+                ...$this->danger($thread, array_column($lines['lines'], 'id')),
                 'seenBy' => $names[$thread->urgent_seen_by] ?? null,
                 'handledBy' => $names[$thread->assigned_to] ?? null,
                 'callAt' => $thread->preferred_call_at?->toIso8601ZuluString(),
                 'taskState' => $task?->status,
                 'createdAt' => $thread->created_at->toIso8601ZuluString(),
-                ...$this->lines->of($thread, $before, $names),
+                ...$lines,
             ];
         });
+    }
+
+    /**
+     * Where the newest unseen danger word stands. Only a page that shows it may say "seen"; every other one leads there.
+     *
+     * @param  list<string>  $shown  the lines of this page
+     * @return array{urgentAt: string|null, urgentBefore: string|null} urgentBefore null: it is the newest line
+     */
+    private function danger(SupportThread $thread, array $shown): array
+    {
+        $state = SeeAlarm::stateOf($thread);
+        if ($state === null) {
+            return ['urgentAt' => null, 'urgentBefore' => null];
+        }
+        $at = $thread->urgent_at?->format('Y-m-d H:i:s.uP');
+        $line = $thread->messages()->where('sender_side', 'user')->where('sent_at', $at)->orderByDesc('id')->value('id');
+        if ($line === null || in_array($line, $shown, true)) {
+            return ['urgentAt' => $state, 'urgentBefore' => null];
+        }
+
+        return ['urgentAt' => null, 'urgentBefore' => $thread->messages()->where('sent_at', '>', $at)->orderBy('sent_at')->orderBy('id')->value('id')];
     }
 
     /** The whole number of whoever wrote, to call them; written down with the name of the one who asked. */

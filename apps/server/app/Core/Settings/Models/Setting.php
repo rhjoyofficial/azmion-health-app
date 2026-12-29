@@ -6,6 +6,7 @@ namespace App\Core\Settings\Models;
 
 use App\Core\Audit\AuditField;
 use App\Core\Audit\DeclaresAuditFields;
+use App\Core\Settings\Checks\AlarmPhones;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
@@ -30,10 +31,13 @@ final class Setting extends Model implements DeclaresAuditFields
 
     protected $dateFormat = 'Y-m-d H:i:s.uP';
 
-    /** Setting values are business values, never personal data (secrets never live in settings, spec/08 section 1). */
+    /**
+     * Setting values are business values (secrets never live in settings, spec/08 section 1). The one exception is the list of phones
+     * for the night: numbers of our own people, which the audit log never shows (plan-WP-15 decision 41).
+     */
     public function auditFields(): array
     {
-        return ['value' => AuditField::Clear, 'effective_from' => AuditField::Clear];
+        return ['value' => $this->key === AlarmPhones::KEY ? AuditField::Personal : AuditField::Clear, 'effective_from' => AuditField::Clear];
     }
 
     /** @return array<string, string> */
