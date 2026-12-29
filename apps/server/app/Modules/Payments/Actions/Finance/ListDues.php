@@ -52,7 +52,7 @@ final readonly class ListDues
      */
     private function rows(User $viewer, Collection $dues): array
     {
-        $names = $this->names->namesFor($dues->pluck('payer_user_id')->unique()->values()->all());
+        $names = $this->names->namesFor(array_values($dues->pluck('payer_user_id')->unique()->all()));
         $asked = MoneyApproval::query()->where('kind', WaiveDue::KIND)->where('status', 'pending')->whereIn('subject_id', $dues->pluck('id'))->pluck('subject_id');
         $own = $this->ownSide->of($viewer, $dues->map(static fn (PatientDue $due): array => [$due->payer_user_id, $due->person_id])->all());
         $may = Gate::forUser($viewer)->allows(MoneyRights::OF_KIND[WaiveDue::KIND]);

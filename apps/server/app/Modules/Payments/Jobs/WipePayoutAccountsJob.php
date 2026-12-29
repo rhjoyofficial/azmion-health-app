@@ -56,7 +56,7 @@ final class WipePayoutAccountsJob implements ShouldQueue
             ) ORDER BY w.ended_at LIMIT ? FOR UPDATE OF w SKIP LOCKED)
             RETURNING id
             SQL, [$before, self::AT_ONCE]);
-        $ids = array_map(static fn (object $row): string => (string) data_get($row, 'id'), $gone);
+        $ids = array_values(array_map(static fn (object $row): string => (string) data_get($row, 'id'), $gone));
         if ($ids !== []) {
             DB::insert(<<<'SQL'
                 INSERT INTO deletion_logs (data_type, record_id, person_id, method, trigger, rule_key, rule_value, files_deleted, job_run_id, deleted_at)

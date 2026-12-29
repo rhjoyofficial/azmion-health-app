@@ -68,7 +68,7 @@ final class WalletPages
         ];
     }
 
-    /** @return Paginated<array<string, mixed>> of WalletMove, newest first */
+    /** @return Paginated<array{id: string, what: string, taka: int, at: string}> of WalletMove, newest first */
     public function moves(User $payer, ListQuery $list): Paginated
     {
         return $list->defaultSort('-id')->cursor($this->entries->query(Postings::WALLET, $payer->id))->through(static function (JournalEntry $entry): array {

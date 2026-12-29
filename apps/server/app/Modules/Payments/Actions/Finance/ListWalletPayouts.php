@@ -62,11 +62,18 @@ final readonly class ListWalletPayouts
      */
     private function needsAHand(): Collection
     {
-        $oldest = static fn (Builder $query): Collection => $query->orderBy('created_at')->orderBy('id')->limit(self::AT_ONCE + 1)->get();
-
-        return $oldest(WalletPayout::query()->whereNull('payment_id')->whereIn('status', ['requested', 'approved']))
-            ->concat($oldest(WalletPayout::query()->where('status', 'initiated')->whereIn('id', self::unclear()->select('wallet_payout_id'))))
+        return self::oldest(WalletPayout::query()->whereNull('payment_id')->whereIn('status', ['requested', 'approved']))
+            ->concat(self::oldest(WalletPayout::query()->where('status', 'initiated')->whereIn('id', self::unclear()->select('wallet_payout_id'))))
             ->sortBy([['created_at', 'asc'], ['id', 'asc']])->take(self::AT_ONCE + 1)->values();
+    }
+
+    /**
+     * @param  Builder<WalletPayout>  $query
+     * @return Collection<int, WalletPayout>
+     */
+    private static function oldest(Builder $query): Collection
+    {
+        return $query->orderBy('created_at')->orderBy('id')->limit(self::AT_ONCE + 1)->get()->toBase();
     }
 
     /**
