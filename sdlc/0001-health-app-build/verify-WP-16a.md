@@ -12,7 +12,22 @@ RESULTS_TABLE
 
 `scripts/call-journeys.sh`: a patient on a phone-sized page and a doctor on a wide one, made-up camera and microphone, a real call server, every step by a press of a button.
 
-JOURNEY_TABLE
+All ten steps passed in one run on `cf47dfaaa` (log `journey17`, exit 0), before the merge of group D.
+
+| Step | What was seen |
+|---|---|
+| 1 | from the booking to the page of the call with one press, both |
+| 2 | inside after "Join": patient 863 ms, doctor 836 ms |
+| 3 | for three seconds before "Start" not one packet of the other |
+| 4 | after "Start" both hear each other within 1437 ms and see each other within 1558 ms |
+| 5 | the page is loaded again: the patient is back in the call and hears |
+| 6 | 200 kbps down for a minute: 100 of 100 pieces of sound, no picture |
+| 7 | ten times "Leave" and "Join": the first sound after 1154 to 1687 ms, and the doctor hears the patient again |
+| 8 | a second device stays out, takes the call over when asked, and the first one takes it back |
+| 9 | "End": line, camera and microphone are off on both sides, the doctor answers the question, the call is over on both pages |
+| 10 | no fault on either page (two harmless words of the call library are named in the script), no address asked but ours, the live line and the call server |
+
+**One run before it failed at step 7** (`journey15`): one join of ten took 12.2 seconds. The practice server had stood still for some seconds (why is not proven; the PC carried other runs), so "Leave" was carried out after the patient had come back, and threw out the new connection. The page now waits for the answer to its "Leave", 5 seconds at most. The two runs after that repair needed 921 to 1687 ms.
 
 **From "Start" to the first sound: what took so long, and what was changed.** The first journeys heard each other 5.2 to 7 seconds after "Start", 10 seconds after a reload. The goal is under 3 seconds.
 
