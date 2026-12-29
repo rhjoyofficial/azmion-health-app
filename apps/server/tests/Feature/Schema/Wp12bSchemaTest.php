@@ -189,7 +189,7 @@ describe('the migrations with rows in the tables', function (): void {
         wp12b_down();
         $id = $spoil();
 
-        expect(fn () => wp12b_up())->toThrow(RuntimeException::class, $why);
+        expect(fn () => DB::transaction(fn () => wp12b_up()))->toThrow(RuntimeException::class, $why);
         expect(fn () => DB::transaction(fn () => wp12b_up()))->toThrow(RuntimeException::class, $id);
     })->with([
         'an offer to nobody' => [fn (): string => QueueEntry::factory()->create([...wp12b_offered(), 'offered_doctor_id' => null])->id, 'an offer names no doctor'],
