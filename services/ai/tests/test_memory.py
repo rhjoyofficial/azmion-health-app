@@ -28,7 +28,7 @@ BRIEF = {"person": PERSON, "sources": SOURCES}
 @dataclass(eq=False)
 class Due:
     at: float
-    do: Callable[[], None]
+    do: Callable[[], object]
     is_off: bool = False
 
     def cancel(self) -> None:
@@ -42,7 +42,7 @@ class Later:
         self.now = 0.0
         self.due: list[Due] = []
 
-    def __call__(self, seconds: float, do: Callable[[], None]) -> Due:
+    def __call__(self, seconds: float, do: Callable[[], object]) -> Due:
         self.due.append(Due(self.now + seconds, do))
         return self.due[-1]
 
@@ -157,7 +157,7 @@ def test_the_bytes_of_a_task_are_given_back_once_however_it_ends(mood: str) -> N
 def test_a_running_task_still_counts_its_sound_and_its_words_until_it_is_stopped() -> None:
     store = Store(Later())
     with service(moody.adapter(), wait_seconds=0.01, store=store) as caller:
-        wish = job("voice_note_summary", VOICE, prompt_version="voice-1+silent", limit_seconds=600)
+        wish = job("voice_note_summary", VOICE, prompt_version="voice-1+silent", limit_seconds=30)
         assert put(caller, wish["id"]) == 204
         assert caller.post(wish).status_code == 202
         assert store.counts() == (0, 1, len(SOUND) + len(json.dumps(wish)))
@@ -168,9 +168,10 @@ def test_a_running_task_still_counts_its_sound_and_its_words_until_it_is_stopped
 def test_sounds_of_running_tasks_leave_no_room_for_more() -> None:
     store = Store(Later())
     big = b"OggS" + bytes(MAX_BYTES - 4)
-    most = MOST_SOUND_BYTES // MAX_BYTES
+    # The words of the tasks count too, so the last whole sound does not fit any more.
+    most = MOST_SOUND_BYTES // MAX_BYTES - 1
     with service(moody.adapter(), wait_seconds=0, store=store) as caller:
-        wishes = [job("voice_note_summary", VOICE, prompt_version="voice-1+silent", limit_seconds=600) for _ in range(most + 1)]
+        wishes = [job("voice_note_summary", VOICE, prompt_version="voice-1+silent", limit_seconds=30) for _ in range(most + 1)]
         for wish in wishes[:most]:
             assert put(caller, wish["id"], big) == 204
             assert caller.post(wish).status_code == 202, "a full house still takes the task whose sound is already here"
@@ -226,7 +227,7 @@ def raw_call(path: str, body: bytes) -> Scope:
 
 def upload(store: Store, end: str) -> list[int]:
     """Half of a sound comes in; then the line breaks, or the whole call is cancelled. What the account said on the way."""
-    app = create_app(Service(SECRETS, {practice.KEY: practice.adapter()}, store, 0, lambda: float(NOW)))
+    app = create_app(Service(SECRETS, {practice.KEY: practice.adapter()}, store, 0, lambda: float(NOW), NOW))
     seen: list[int] = []
 
     async def story() -> None:
@@ -242,7 +243,8 @@ def upload(store: Store, end: str) -> list[int]:
             half.set()
             if end == "the line breaks":
                 return {"type": "http.disconnect"}
-            return await asyncio.Event().wait() or {}
+            await asyncio.Event().wait()
+            raise AssertionError
 
         async def send(_: Message) -> None:
             return
@@ -355,7 +357,7 @@ def test_deleted_again_it_is_remembered_from_then_on() -> None:
 def test_a_call_from_before_the_start_is_not_taken() -> None:
     """A restart forgets which ids were deleted, so it does not listen to anything that was signed before it."""
     now = [float(NOW)]
-    app = Service(SECRETS, {practice.KEY: practice.adapter()}, Store(), 0, lambda: now[0])
+    app = Service(SECRETS, {practice.KEY: practice.adapter()}, Store(), 0, lambda: now[0], NOW)
     with service(practice.adapter(), started=app) as caller:
         now[0] += 5
         assert caller.send("GET", f"/v1/jobs/{uuid.uuid4()}", timestamp=str(NOW - 1)).status_code == 401
@@ -365,7 +367,7 @@ def test_a_call_from_before_the_start_is_not_taken() -> None:
 def test_the_sound_of_a_task_that_has_begun_is_not_kept_again() -> None:
     store = Store(Later())
     with service(moody.adapter(), wait_seconds=0.01, store=store) as caller:
-        wish = job("voice_note_summary", VOICE, prompt_version="voice-1+silent", limit_seconds=600)
+        wish = job("voice_note_summary", VOICE, prompt_version="voice-1+silent", limit_seconds=30)
         put(caller, wish["id"])
         caller.post(wish)
         before = store.counts()
