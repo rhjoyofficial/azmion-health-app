@@ -265,6 +265,10 @@ return new class extends Migration
             CREATE OR REPLACE FUNCTION payout_holds_guard() RETURNS trigger
             LANGUAGE plpgsql AS $$
             BEGIN
+                IF TG_OP = 'DELETE' AND coalesce(current_setting('dorodi.sample_reset', true), '') = 'on'
+                   AND EXISTS (SELECT 1 FROM doctors d JOIN users u ON u.id = d.user_id WHERE d.id = OLD.doctor_id AND u.is_sample) THEN
+                    RETURN OLD;
+                END IF;
                 IF TG_OP IN ('DELETE','TRUNCATE') THEN
                     RAISE EXCEPTION 'payout_holds: a hold is never removed, it is lifted' USING ERRCODE = 'restrict_violation';
                 END IF;
