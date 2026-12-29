@@ -13,8 +13,14 @@ const shots = process.env.CALL_SHOTS ?? 'storage/call-journeys';
 const JOIN_LIMIT_MS = 5_000;
 /** Where the call server takes the packets of a call (`rtc.udp_port`). */
 const CALL_PORT = Number(process.env.CALL_UDP_PORT ?? 57892);
-/** The kit of the call server says this of a made-up camera; it goes on with what we asked for. */
-const HARMLESS = 'could not determine track dimensions';
+/**
+ * What the kit of the call server says without harm: of a made-up camera (it goes on with what we asked for), and of a picture that
+ * arrives when its sender has just left again. Of a sender who has just come it would mean silence, so step 7 and 8 listen on both sides.
+ */
+const HARMLESS = [
+    'could not determine track dimensions',
+    "Tried to add a track for a participant, that's not present",
+];
 
 const words = {};
 for (const lang of ['bn', 'en']) {
@@ -167,7 +173,7 @@ async function person(who, viewport, name = who) {
         if (
             line.type() === 'error' &&
             !isLater &&
-            !line.text().includes(HARMLESS)
+            !HARMLESS.some((words) => line.text().includes(words))
         ) {
             faults.push(`${who}: ${line.text()} ${line.location().url}`);
         }
@@ -514,8 +520,12 @@ try {
             say(`   slow, ${times.at(-1)} ms: ${await patient.since(pressed)}`);
         }
     }
+    await until(
+        'the doctor hears the one who came back',
+        async () => (await doctor.heard()).sound > 0,
+    );
     say(
-        `7. From "Join" to the first sound, ten times: ${times.join(', ')} ms.`,
+        `7. From "Join" to the first sound, ten times: ${times.join(', ')} ms. The doctor hears the patient too.`,
     );
     assert.ok(
         Math.max(...times) < JOIN_LIMIT_MS,
@@ -565,6 +575,10 @@ try {
     await until(
         'the first device is back',
         async () => (await patient.heard()).sound > 0,
+    );
+    await until(
+        'the doctor hears the first device again',
+        async () => (await doctor.heard()).sound > 0,
     );
     say(
         '8. A second device said that the call runs elsewhere and stayed out, took it over when asked, and gave it back.',
