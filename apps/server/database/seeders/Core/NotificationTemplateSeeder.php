@@ -395,7 +395,7 @@ final class NotificationTemplateSeeder extends Seeder
         'booking.doctor_new' => ['{{brand}}: নতুন বুকিং {{date}}, {{time}}। অ্যাপে দেখুন।', '{{brand}}: a new booking on {{date}} at {{time}}. Open the app to see it.'],
         'booking.doctor_moved' => ['{{brand}}: একটি বুকিং সরে এখন {{date}}, {{time}}। অ্যাপে দেখুন।', '{{brand}}: a booking was moved to {{date}} at {{time}}. Open the app to see it.'],
         'booking.doctor_cancelled' => ['{{brand}}: {{date}}, {{time}}-এর বুকিং বাতিল। অ্যাপে দেখুন।', '{{brand}}: the booking on {{date}} at {{time}} is cancelled. Open the app to see more.'],
-        'consult.closed_for_doctor' => ['{{brand}}: ডাক্তার প্রেসক্রিপশন দেননি। টাকা ও নতুন বুকিং অ্যাপে দেখুন।', '{{brand}}: the doctor gave no prescription. Open the app: it shows your money and a new booking.'],
+        'consult.closed_for_doctor' => ['{{brand}}: আপনার পরামর্শের খবর আছে। টাকা ও নতুন বুকিং অ্যাপে দেখুন।', '{{brand}}: there is news about your consult. Open the app: it shows your money and a new booking.'],
         'payment.news' => ['{{brand}}: একটি পেমেন্টের খবর আছে। অ্যাপে দেখুন।', '{{brand}}: there is news about a payment. Open the app.'],
         'support.news' => ['{{brand}}: আমাদের একটি বার্তা আছে। অ্যাপে দেখুন।', '{{brand}}: a message from us is waiting. Open the app.'],
     ];
