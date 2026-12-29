@@ -81,7 +81,7 @@ final class CallNotices
     {
         $users = User::query()->whereIn('id', $this->side->userIds($consult->person_id, Scope::Consults))->orderBy('id')->get()
             ->reject(fn (User $one): bool => $this->hidden->hides($one, $consult->person_id, HiddenItemType::Consult->value, $consult->id));
-        $texted = BookingNotices::whoIsTexted(DB::table('persons')->where('id', $consult->person_id)->value('user_id'), $this->booking->facts($consult->booking_id)->bookedBy, $users->map(fn (User $one): string => $one->id)->values()->all());
+        $texted = BookingNotices::whoIsTexted(DB::table('persons')->where('id', $consult->person_id)->value('user_id'), $this->booking->facts($consult->booking_id)->bookedBy, array_values($users->map(fn (User $one): string => $one->id)->all()));
         foreach ($users as $one) {
             BesideTheChange::write(fn (): ?Notification => $this->notifier->notify($one, $key, $values, new NotificationLink('consult', $consult->id), $consult->person_id,
                 once: implode(':', [$key, $consult->id, $state, $one->id]), validUntil: $validUntil, notBefore: $notBefore, about: $about, withSms: $one->id === $texted));
