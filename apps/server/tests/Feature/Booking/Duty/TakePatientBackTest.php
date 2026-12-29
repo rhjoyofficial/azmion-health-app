@@ -3,13 +3,13 @@
 declare(strict_types=1);
 
 use App\Models\User;
-use App\Modules\Accounts\Models\Person;
 use App\Modules\Booking\Actions\Queue\TakePatientBack;
 use App\Modules\Booking\Support\BookingProblem;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Tests\Support\BookingFixtures;
 use Tests\Support\DutyFixtures as Duty;
 use Tests\Support\QueueFixtures as Q;
 use Tests\Support\RosterFixtures;
@@ -59,7 +59,7 @@ it('refuses once the patient is not with a doctor any more', function (string $h
 
 it('gives no money back to the own side of the supervisor, and lets them put the patient back', function (): void {
     app(TakePatientBack::class)->notTakenPlace($this->leader, $this->entry->id, Duty::REASON);
-    $own = Q::paid(Q::unpaid($this->leader, Person::query()->where('user_id', $this->leader->id)->first() ?? Person::factory()->create(['user_id' => $this->leader->id])));
+    $own = Q::paid(Q::unpaid($this->leader, BookingFixtures::patient()[1]));
     Q::tick();
     $entry = Q::entry($own);
     Q::taken($own, $this->doctor);

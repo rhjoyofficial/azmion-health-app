@@ -21,6 +21,7 @@ use Tests\Support\RosterFixtures;
 /* The whole line for the supervisor of the shift (plan-WP-12, route table 12b, decisions 40 and 41; RL-08). */
 
 beforeEach(function (): void {
+    $this->withoutVite();
     Queue::fake();
     $this->clock = Q::boot();
     [$this->one, $this->two] = [RosterFixtures::doctor(name: 'One'), RosterFixtures::doctor(name: 'Two')];

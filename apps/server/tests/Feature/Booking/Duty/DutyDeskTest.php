@@ -19,6 +19,7 @@ use Tests\Support\RosterFixtures;
 /* The page of the duty doctor (plan-WP-12, route table 12b, decisions 38 to 40): the own offer, the own patient, two numbers. */
 
 beforeEach(function (): void {
+    $this->withoutVite();
     Queue::fake();
     $this->clock = Q::boot();
     $this->doctor = RosterFixtures::doctor(name: 'One');
@@ -126,14 +127,14 @@ it('is empty without a shift that runs', function (string $why): void {
     } elseif ($why === 'taken off') {
         DB::table('duty_shift_members')->where('doctor_id', $this->doctor->id)->update(['checked_out_at' => now()]);
     } else {
-        DB::table('duty_shifts')->update(['kind' => 'chat_review']);
+        DB::table('duty_shifts')->update(['kind' => 'chat_review', 'rate_setting_key' => 'shifts.rate.chat_review_hour_taka']);
     }
 
     expect(wp12b_g_desk($this))->toMatchArray(['shiftEndsAt' => null, 'switch' => null, 'waiting' => 0, 'doctors' => 0, 'offer' => null, 'patient' => null, 'lineUrl' => null]);
 })->with(['after the shift', 'suspended', 'taken off', 'another kind of shift']);
 
 it('is a 404 for a login without a doctor and a 403 without the right', function (): void {
-    OfficeFixtures::signIn(AccessFixtures::staff(['DUT']), Surface::Console);
+    OfficeFixtures::signIn(AccessFixtures::staff(['DUT'], kind: 'doctor'), Surface::Console);
     OfficeFixtures::visit(Duty::DESK)->assertNotFound();
     DB::table('user_roles')->where('user_id', $this->login->id)->delete();
     OfficeFixtures::signIn($this->login, Surface::Console);

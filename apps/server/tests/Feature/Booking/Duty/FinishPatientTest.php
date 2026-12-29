@@ -19,6 +19,7 @@ use Tests\Support\RosterFixtures;
 /* "Practice: end" (plan-WP-12 decision 39): until the call exists, a consult can be ended on a machine of ours, and nowhere else. */
 
 beforeEach(function (): void {
+    $this->withoutVite();
     Queue::fake();
     $this->clock = Q::boot();
     $this->doctor = RosterFixtures::doctor();

@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Tests\Support\BookingFixtures;
 use Tests\Support\DutyFixtures as Duty;
 use Tests\Support\QueueFixtures as Q;
 use Tests\Support\RosterFixtures;
@@ -37,12 +38,10 @@ function wp12b_g_offers(User $leader, string $entryId, Doctor $doctor): void
     app(OfferByHand::class)->handle($leader, $entryId, $doctor->id, Duty::REASON);
 }
 
-/** The person of this login buys "a doctor now". */
+/** This login buys "a doctor now" for somebody. A doctor's login is never a patient itself (persons.user_id). */
 function wp12b_g_own(User $user): string
 {
-    $person = Person::query()->where('user_id', $user->id)->first() ?? Person::factory()->create(['user_id' => $user->id]);
-
-    return Q::entry(Q::paid(Q::unpaid($user, $person)))->id;
+    return Q::entry(Q::paid(Q::unpaid($user, BookingFixtures::patient()[1])))->id;
 }
 
 it('gives the offer, and the yes of the doctor says who sent it', function (): void {
