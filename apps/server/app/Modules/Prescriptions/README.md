@@ -1,6 +1,6 @@
 # Prescriptions module (M06)
 
-Prescriptions, their versions, items, tests, warnings, pharmacy shares, follow-up plans, medication reminders and the medicine knowledge (medicines, import batches, interactions, rule rows) (spec/02 section 7). WP-04 built the tables and plain models; the sign, amend and share Actions come with WP-17.
+Prescriptions, their versions, items, tests, warnings, pharmacy shares, follow-up plans, medication reminders and the medicine knowledge (medicines, import batches, interactions, rule rows) (spec/02 section 7). The whole plan with its reasons: `sdlc/0001-health-app-build/plan-WP-17.md`; the numbers below are its decisions. The paper with its QR page, the patient's side and the reminders come with WP-17b.
 
 ## What the database already enforces (WP-04)
 
@@ -11,8 +11,22 @@ Prescriptions, their versions, items, tests, warnings, pharmacy shares, follow-u
 - Shares, follow-up plans and reminders need a `signed` version; a reminder belongs to the prescription's patient; a share uses the patient's own consent record.
 - `medicine_rules` rows are frozen once their rule set leaves draft (shared `core_rule_entry_guard`).
 
-## For WP-17 (the sign and amend Actions)
+## How a prescription comes to be (WP-17a)
 
-- Amend order in one transaction: supersede the old version first, then sign the new one (at most one `signed` and one `draft` version per prescription).
-- Write `prescription_items.dose` from the dose marks (spec/02 shows both "1+0+1" and "1-0-1"; the database does not check the text).
-- Point `prescriptions.current_version_id` at the new version in the same transaction (deferred composite FK).
+- **Write.** `Actions/Drafts/SaveDraft` takes the whole draft with the row version the page knows. `Checks/CheckPrescription` is the one checker (9): never by telemedicine, words, rules, allergies, pairs, amounts. It writes nothing and runs at the save, in the preview and once more inside the signing; only the last one counts.
+- **Sign.** `Actions/SignPrescription` signs exactly the words the preview showed (`wordsHash`), as a change in one transaction: the old version is superseded, then the new one is signed, then `prescriptions.current_version_id` follows. `Support/MaySignNow` asks the lock of a real website (`SigningReady`), the doctor and the login; the trigger of the database asks login and doctor again.
+- **End.** `Support/ConsultClosing` is the only place that closes a consult. It moves no money and answers nothing about the call: `Consult::waitsForAnswer()` stays true until the office has said whether the call gave care.
+- **Locks.** Always through `Support/RxLocks`, in the order person, booking, consult, prescription.
+- **Seal.** `Support/WordsSeal` seals words and hashes; `prescriptions:verify` looks every night at the seals and at its own lists (`Support/SealLists`), which lie outside the database (`RX_SEAL_LIST_DISK`).
+
+## Who comes in by which door
+
+- The doctor of the consult: `/console/consults/{consult}/prescription` and `/console/prescriptions/{prescription}`. `Support/RxAccess` asks whose it is, and every no is a 404.
+- A supervisor is a doctor and has no way into the admin area: `/console/office/...`, reading with a written reason and "close for the doctor" with a fresh second step.
+- The medical lead: `/admin/prescriptions/...`, `/admin/consults/...` and the contents of medicines at `/admin/contents`, where only another person makes the list weaker.
+- Nobody closes for a doctor on their own side: `Support/OwnSide` (24).
+
+## Traps
+
+- A time that goes through the query builder loses its microseconds: write it out with `format('Y-m-d H:i:s.uP')` when the edge matters.
+- The database looks at its own clock when somebody signs: a test begins with `RxFixtures::boot()` or `bootWithRoles()`.
