@@ -41,7 +41,7 @@ function wp13c_login(string $doctorId): User
 function wp13c_same_human(User $user): User
 {
     $user->phone_hash === null && $user->forceFill(User::factory()->withPhone()->make()->only(['phone_enc', 'phone_hash']))->save();
-    $other = User::factory()->create();
+    $other = User::factory()->withPhone()->create();
     Pay::samePhone($other, $user);
 
     return $other;
