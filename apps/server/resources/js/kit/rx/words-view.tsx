@@ -114,7 +114,13 @@ function WordsOfLine({ line, n }: { line: RxWordsLine; n: number }) {
                 </p>
                 <p className="text-body wrap-anywhere text-text-secondary">
                     {[
-                        line.contents.join(' + '),
+                        line.contents
+                            .map((one) =>
+                                [one.name, one.strength]
+                                    .filter(Boolean)
+                                    .join(' '),
+                            )
+                            .join(' + '),
                         t(`rx_page.route.${line.route}`),
                         line.typed ? t('rx_page.words.typed') : null,
                     ]

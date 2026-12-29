@@ -206,7 +206,7 @@ export type RxPicture = {
 
 export type RxWordsLine = {
     name: string;
-    contents: string[];
+    contents: { name: string; strength: string | null }[];
     strength: string | null;
     route: string;
     typed: boolean;
