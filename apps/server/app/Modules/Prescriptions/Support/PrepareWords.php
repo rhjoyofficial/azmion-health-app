@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Support;
 
-use App\Modules\Prescriptions\Checks\CheckPrescription;
-use App\Modules\Prescriptions\Models\Prescription;
-use App\Modules\Prescriptions\Models\PrescriptionVersion;
+use App\Core\Settings\SettingsService;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\BirthDate;
 use App\Modules\Calls\Models\Consult;
-use App\Core\Settings\SettingsService;
+use App\Modules\Prescriptions\Checks\CheckPrescription;
+use App\Modules\Prescriptions\Models\Prescription;
+use App\Modules\Prescriptions\Models\PrescriptionVersion;
 
 /** One way for the preview and for the signature: check, then build the words, then one hash over both parts (plan-WP-17 decisions 9, 20 and 22). */
 final class PrepareWords

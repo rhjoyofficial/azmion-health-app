@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Actions;
 
+use App\Core\Auth\Contracts\StillSignedIn;
+use App\Models\User;
+use App\Modules\Calls\Models\Consult;
 use App\Modules\Prescriptions\Actions\Drafts\DropDraft;
 use App\Modules\Prescriptions\Support\ConsultClosing;
 use App\Modules\Prescriptions\Support\RxAccess;
 use App\Modules\Prescriptions\Support\RxLocks;
 use App\Modules\Prescriptions\Support\RxProblem;
 use App\Modules\Prescriptions\Support\WritingRules;
-use App\Models\User;
-use App\Modules\Calls\Models\Consult;
 use Illuminate\Support\Facades\DB;
-use App\Core\Auth\Contracts\StillSignedIn;
 
 /** The doctor closes the own consult without a prescription (plan-WP-17 decision 24). Not `mayPractise`: ending something is always allowed. */
 final class CloseConsult

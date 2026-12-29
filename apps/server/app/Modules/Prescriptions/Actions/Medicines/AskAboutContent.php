@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Actions\Medicines;
 
-use App\Modules\Prescriptions\Models\IngredientDecision;
-use App\Models\User;
-use Illuminate\Support\Facades\DB;
 use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
+use App\Models\User;
+use App\Modules\Prescriptions\Models\IngredientDecision;
+use Illuminate\Support\Facades\DB;
 
 /** The first of two people asks: a new content, another name, a name off the list, a group (plan-WP-17 decision 10). Nothing changes yet. */
 final class AskAboutContent

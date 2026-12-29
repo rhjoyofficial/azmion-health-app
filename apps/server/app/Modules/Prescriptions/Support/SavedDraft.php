@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Support;
 
+use App\Modules\Calls\Models\Consult;
 use App\Modules\Prescriptions\Checks\CheckResult;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
-use App\Modules\Calls\Models\Consult;
 
 /** A draft with what the checker says about it now, and the answers that stand. */
 final readonly class SavedDraft

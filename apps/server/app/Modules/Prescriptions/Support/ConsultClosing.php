@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Support;
 
-use App\Modules\Prescriptions\Contracts\CallFacts;
-use App\Modules\Prescriptions\Contracts\LockNotes;
-use App\Modules\Prescriptions\Events\ConsultClosed;
-use App\Modules\Calls\Models\Consult;
-use Illuminate\Support\Facades\DB;
 use App\Core\Audit\AuditLogger;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
+use App\Modules\Calls\Models\Consult;
+use App\Modules\Prescriptions\Contracts\CallFacts;
+use App\Modules\Prescriptions\Contracts\LockNotes;
+use App\Modules\Prescriptions\Events\ConsultClosed;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Writes the end of a consult (plan-WP-17 decision 24). Nobody else writes `closed_at`, `close_kind` and `followup_window_until`. It is

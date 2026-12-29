@@ -4,8 +4,16 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions;
 
+use App\Core\Notify\AskAgain;
+use App\Core\Notify\Contracts\StillTrue;
+use App\Core\Notify\NothingToAsk;
 use App\Core\RuleSets\RuleSetService;
 use App\Core\Settings\SettingsService;
+use App\Modules\Prescriptions\Console\DropDrafts;
+use App\Modules\Prescriptions\Console\ImportMedicines;
+use App\Modules\Prescriptions\Console\ImportPairs;
+use App\Modules\Prescriptions\Console\PublishMedicines;
+use App\Modules\Prescriptions\Console\VerifySeals;
 use App\Modules\Prescriptions\Contracts\CallFacts;
 use App\Modules\Prescriptions\Contracts\LockNotes;
 use App\Modules\Prescriptions\Defaults\CallRowFacts;
@@ -38,9 +46,14 @@ final class PrescriptionsServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // What happened to a consult stays true.
+        $this->app->afterResolving(AskAgain::class, static fn (AskAgain $ask) => $ask->about('consult', static fn (): StillTrue => new NothingToAsk));
         // Technical limits per account, no business values: the page saves two seconds after the last key, and nobody signs ten times a minute.
         foreach (['rx_draft' => 60, 'rx_write' => 10, 'rx_search' => 120] as $name => $count) {
             RateLimiter::for($name, static fn (Request $request): Limit => Limit::perMinute($count)->by($name.':'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
+        }
+        if ($this->app->runningInConsole()) {
+            $this->commands([ImportMedicines::class, PublishMedicines::class, ImportPairs::class, VerifySeals::class, DropDrafts::class]);
         }
         if ($this->app->routesAreCached()) {
             return;

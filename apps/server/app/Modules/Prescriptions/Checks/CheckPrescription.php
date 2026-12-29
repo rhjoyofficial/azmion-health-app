@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Checks;
 
-use App\Modules\Prescriptions\Models\Prescription;
-use App\Modules\Prescriptions\Models\PrescriptionVersion;
-use App\Modules\Calls\Models\Consult;
-use Illuminate\Support\Facades\DB;
 use App\Core\RuleSets\RuleSetKind;
 use App\Core\RuleSets\RuleSetService;
+use App\Modules\Calls\Models\Consult;
+use App\Modules\Prescriptions\Models\Prescription;
+use App\Modules\Prescriptions\Models\PrescriptionVersion;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The one checker (plan-WP-17 decision 9). It writes nothing. It runs when a draft is saved, in the preview and again inside the

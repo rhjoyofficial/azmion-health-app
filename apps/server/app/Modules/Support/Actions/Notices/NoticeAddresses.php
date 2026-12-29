@@ -22,6 +22,8 @@ final class NoticeAddresses
             'console' => '/console/bookings/{id}',
             'admin' => '/admin/bookings/{id}',
         ],
+        // The page where the doctor writes, signs and ends (WP-17).
+        'consult' => ['console' => '/console/consults/{id}/prescription'],
         'family_member' => ['app' => '/app/family'],
         'caregiver_link' => ['app' => '/app/caregivers'],
         'vault_shares' => [

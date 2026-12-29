@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Support;
 
-use Illuminate\Database\Query\Builder;
-use Illuminate\Support\Facades\DB;
 use App\Core\RuleSets\Models\RuleSet;
 use App\Core\RuleSets\NoActiveRuleSet;
 use App\Core\RuleSets\RuleSetKind;
 use App\Core\RuleSets\RuleSetService;
 use App\Core\Settings\SettingsService;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Is this website ready for signatures (plan-WP-17 decision 8)? On a real website every point must be true AND `rx.signing_enabled` must

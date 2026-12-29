@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Support;
 
+use App\Core\Http\ETag;
 use App\Modules\Prescriptions\Checks\CheckResult;
 use App\Modules\Prescriptions\Checks\Finding;
 use App\Modules\Prescriptions\Models\Ingredient;
 use App\Modules\Prescriptions\Models\PrescriptionItem;
 use App\Modules\Prescriptions\Models\PrescriptionTest;
-use App\Core\Http\ETag;
 
 /** A draft as the page keeps it: the same fields it sends back (SaveDraftRequest), and the warnings with the answers that stand. */
 final class DraftJson

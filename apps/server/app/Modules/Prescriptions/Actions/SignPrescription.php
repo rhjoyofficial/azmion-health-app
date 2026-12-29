@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Actions;
 
+use App\Core\Audit\AuditLogger;
+use App\Core\Auth\Contracts\StillSignedIn;
+use App\Core\Time\Clock;
+use App\Models\User;
+use App\Modules\Doctors\Support\ApprovedDoctor;
 use App\Modules\Prescriptions\Contracts\CallFacts;
 use App\Modules\Prescriptions\Events\PrescriptionReplaced;
 use App\Modules\Prescriptions\Events\PrescriptionSigned;
@@ -12,23 +17,18 @@ use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use App\Modules\Prescriptions\Support\ConsultClosing;
 use App\Modules\Prescriptions\Support\HiddenConflicts;
 use App\Modules\Prescriptions\Support\MaySignNow;
-use App\Modules\Prescriptions\Support\PrepareWords;
 use App\Modules\Prescriptions\Support\Prepared;
+use App\Modules\Prescriptions\Support\PrepareWords;
 use App\Modules\Prescriptions\Support\RxLocks;
 use App\Modules\Prescriptions\Support\RxProblem;
 use App\Modules\Prescriptions\Support\Signed;
 use App\Modules\Prescriptions\Support\WarningRows;
 use App\Modules\Prescriptions\Support\WordsSeal;
 use App\Modules\Prescriptions\Support\WritingRules;
-use App\Models\User;
-use App\Modules\Doctors\Support\ApprovedDoctor;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use App\Core\Audit\AuditLogger;
-use App\Core\Auth\Contracts\StillSignedIn;
-use App\Core\Time\Clock;
 
 /**
  * The signature (plan-WP-17 decisions 20 to 25): one transaction in one order. Who signs is asked before anything is built; what is signed

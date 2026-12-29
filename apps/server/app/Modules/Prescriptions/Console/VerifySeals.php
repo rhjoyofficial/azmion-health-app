@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Prescriptions\Console;
+
+use App\Modules\Prescriptions\Support\SealCheck;
+use Carbon\CarbonImmutable;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
+
+#[Signature('prescriptions:verify {--since= : first Dhaka day of signing to look at, YYYY-MM-DD (default: every signature)}')]
+#[Description('Prove that no signed prescription was changed behind our back and no cancelled one came back (non-zero exit on any problem)')]
+final class VerifySeals extends Command
+{
+    public function handle(SealCheck $check): int
+    {
+        $since = $this->option('since');
+        if ($since !== null && (! is_string($since) || ! CarbonImmutable::canBeCreatedFromFormat($since, 'Y-m-d'))) {
+            $this->error('--since must be a day, YYYY-MM-DD');
+
+            return self::INVALID;
+        }
+        $result = $check->run($since);
+        if ($result['problems'] !== []) {
+            foreach ($result['problems'] as $problem) {
+                $this->error("Prescription check FAILED: {$problem}");
+            }
+            // Ids only: no word of a prescription goes into a log.
+            Log::critical('Prescription check failed', ['versions' => $result['versions'], 'problems' => array_slice($result['problems'], 0, 100)]);
+
+            return self::FAILURE;
+        }
+        $this->info("Prescriptions verified: {$result['versions']} signatures, {$result['cancelled']} cancels.");
+
+        return self::SUCCESS;
+    }
+}

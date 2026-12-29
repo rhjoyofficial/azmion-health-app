@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Actions\Drafts;
 
-use App\Modules\Prescriptions\Support\PrepareWords;
+use App\Core\Http\ETag;
+use App\Core\Http\StaleWrite;
+use App\Models\User;
 use App\Modules\Prescriptions\Support\Prepared;
+use App\Modules\Prescriptions\Support\PrepareWords;
 use App\Modules\Prescriptions\Support\RxAccess;
 use App\Modules\Prescriptions\Support\RxProblem;
 use App\Modules\Prescriptions\Support\WritingRules;
-use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use App\Core\Http\ETag;
-use App\Core\Http\StaleWrite;
 
 /** What will be signed, as it will stand on the paper, and what is still in the way (plan-WP-17 decisions 9 and 22). It writes nothing. */
 final class PreviewPrescription

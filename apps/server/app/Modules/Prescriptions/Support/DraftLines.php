@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Support;
 
+use App\Core\Ui\Words;
+use App\Models\User;
 use App\Modules\Prescriptions\Models\Ingredient;
 use App\Modules\Prescriptions\Models\Medicine;
 use App\Modules\Prescriptions\Models\MedicineRule;
@@ -11,14 +13,12 @@ use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionItem;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use App\Modules\Prescriptions\Models\PrescriptionWarning;
-use App\Models\User;
 use App\Modules\Vault\Models\VaultItem;
 use App\Modules\Vault\Policies\VaultItemPolicy;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use App\Core\Ui\Words;
 
 /**
  * The lines of a draft, written anew at every save (plan-WP-17 decisions 4 to 6). A line that was there keeps its id, because the doctor's

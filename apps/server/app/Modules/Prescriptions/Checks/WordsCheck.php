@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Checks;
 
+use App\Core\Database\Casts\PgArray;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use Illuminate\Support\Facades\DB;
-use App\Core\Database\Casts\PgArray;
 
 /**
  * Two things about free text (plan-WP-17 decision 4). A typed brand may not name something the line does not hold, nor a medicine that

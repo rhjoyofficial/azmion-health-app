@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Http\Requests;
 
+use App\Core\Http\ProblemValidation;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
-use App\Core\Http\ProblemValidation;
 
 /** Which end, and why (plan-WP-17 decision 24). `signed` is no choice here: only the signature writes it. */
 final class CloseConsultRequest extends FormRequest

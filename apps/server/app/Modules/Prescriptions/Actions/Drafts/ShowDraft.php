@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Actions\Drafts;
 
+use App\Core\Audit\AccessBasis;
+use App\Core\Audit\AccessLogger;
+use App\Core\Settings\SettingsService;
+use App\Models\User;
 use App\Modules\Prescriptions\Checks\CheckPrescription;
 use App\Modules\Prescriptions\Contracts\CallFacts;
 use App\Modules\Prescriptions\Enums\DoseUnit;
@@ -17,10 +21,6 @@ use App\Modules\Prescriptions\Support\SavedDraft;
 use App\Modules\Prescriptions\Support\SigningReady;
 use App\Modules\Prescriptions\Support\WarningRows;
 use App\Modules\Prescriptions\Support\WritingRules;
-use App\Models\User;
-use App\Core\Audit\AccessBasis;
-use App\Core\Audit\AccessLogger;
-use App\Core\Settings\SettingsService;
 
 /** Everything the writing page of one consult shows (plan-WP-17, routes): the draft with its warnings, the patient, and why it cannot be written. */
 final class ShowDraft
@@ -62,12 +62,13 @@ final class ShowDraft
             'signed' => self::signed($last),
             'missingForSigning' => $this->ready->missing(),
             'officePhone' => $this->settings->string('brand.support_phone'),
+            'reasonMinChars' => $this->settings->int('rx.amend_reason_min_chars'),
             'choices' => ['units' => array_column(DoseUnit::cases(), 'value'), 'kinds' => array_column(ScheduleKind::cases(), 'value')],
         ];
     }
 
     /** @return array<string, mixed>|null the version that counts, or the cancelled one */
-    private static function signed(?Prescription $prescription): ?array
+    public static function signed(?Prescription $prescription): ?array
     {
         $version = $prescription?->currentVersion;
 

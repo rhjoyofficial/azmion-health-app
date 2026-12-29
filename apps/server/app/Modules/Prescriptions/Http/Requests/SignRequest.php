@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Http\Requests;
 
-use Illuminate\Foundation\Http\FormRequest;
 use App\Core\Http\ProblemValidation;
+use Illuminate\Foundation\Http\FormRequest;
 
 /** The tap on "sign": the hash of the words the preview showed, and why a point of the checklist is open. */
 final class SignRequest extends FormRequest

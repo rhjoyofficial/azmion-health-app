@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Checks;
 
+use App\Core\Settings\SettingsService;
+use App\Core\Time\Clock;
+use App\Core\Time\DhakaTime;
+use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Models\PersonAllergy;
+use App\Modules\Calls\Models\Consult;
 use App\Modules\Prescriptions\Contracts\CallFacts;
 use App\Modules\Prescriptions\Models\Ingredient;
 use App\Modules\Prescriptions\Models\MedicineInteraction;
@@ -15,16 +21,10 @@ use App\Modules\Prescriptions\Support\AllergyWords;
 use App\Modules\Prescriptions\Support\DoseLine;
 use App\Modules\Prescriptions\Support\RunningMedicines;
 use App\Modules\Prescriptions\Support\SafetyFacts;
-use App\Modules\Accounts\Models\Person;
-use App\Modules\Accounts\Models\PersonAllergy;
-use App\Modules\Calls\Models\Consult;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\DB;
-use App\Core\Settings\SettingsService;
-use App\Core\Time\Clock;
-use App\Core\Time\DhakaTime;
 
 /** Reads once what the checks look at. Nothing here writes, and nothing here knows of a hidden medicine. */
 final class CaseReader

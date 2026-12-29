@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Support;
 
+use App\Core\Time\Clock;
+use App\Core\Time\DhakaTime;
+use App\Modules\Accounts\Models\Person;
+use App\Modules\Calls\Models\Consult;
 use App\Modules\Prescriptions\Checks\CheckResult;
 use App\Modules\Prescriptions\Checks\Level;
 use App\Modules\Prescriptions\Models\Ingredient;
@@ -14,12 +18,8 @@ use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use App\Modules\Prescriptions\Support\Words\PatientWords;
 use App\Modules\Prescriptions\Support\Words\RecordWords;
 use App\Modules\Prescriptions\Support\Words\WordsLine;
-use App\Modules\Accounts\Models\Person;
-use App\Modules\Calls\Models\Consult;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
-use App\Core\Time\Clock;
-use App\Core\Time\DhakaTime;
 
 /**
  * Builds the two parts that are signed out of a checked draft (plan-WP-17 decision 20). The preview and the signature both come here, so

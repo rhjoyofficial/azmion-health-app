@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Support;
 
+use App\Core\Http\ProblemDetails;
+use App\Core\Ui\Words;
 use Illuminate\Contracts\Debug\ShouldntReport;
 use Illuminate\Http\Request;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
-use App\Core\Http\ProblemDetails;
-use App\Core\Ui\Words;
 
 /**
  * A refusal of this module with its code and its words from `lang/json/rx_errors` (plan-WP-17, routes). Thrown before anything is

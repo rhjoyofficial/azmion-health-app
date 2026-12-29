@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Http\Middleware\Idempotency;
 use App\Modules\Prescriptions\Http\Controllers\Console\MedicineSearchController;
+use App\Modules\Prescriptions\Http\Controllers\Console\OwnPrescriptionController;
 use App\Modules\Prescriptions\Http\Controllers\Console\SignPrescriptionController;
 use App\Modules\Prescriptions\Http\Controllers\Console\WritePrescriptionController;
 use App\Modules\Prescriptions\Support\RxPermissions;
@@ -19,6 +20,8 @@ Route::prefix('console')->middleware(['auth', 'device-session', 'surface:console
             Route::post('prescription/preview', [WritePrescriptionController::class, 'preview'])->middleware('throttle:rx_draft')->name('preview');
             Route::post('prescription/allergies', [WritePrescriptionController::class, 'allergy'])->middleware('throttle:api')->name('allergies');
         });
+        // The own signed paper, also after the days of reading: to stop it (decision 26).
+        Route::get('prescriptions/{prescription}', OwnPrescriptionController::class)->middleware(['can:'.RxPermissions::CANCEL, 'throttle:api'])->name('prescriptions.own');
         Route::get('medicines', MedicineSearchController::class)->middleware(['can:'.RxPermissions::SEARCH, 'throttle:rx_search'])->name('medicines.search');
         Route::middleware(['throttle:rx_write', Idempotency::class])->group(function (): void {
             Route::post('consults/{consult}/close', [SignPrescriptionController::class, 'close'])->middleware('can:'.RxPermissions::CLOSE)->name('consults.close');

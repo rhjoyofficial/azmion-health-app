@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Support;
 
-use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\DB;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\DhakaTime;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The number of a new prescription: RX-2027-000456 (plan-WP-17 decision 1). A sequence and not a counter row as for the papers of money:

@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Actions;
 
+use App\Core\Audit\AuditLogger;
+use App\Core\Auth\Contracts\StillSignedIn;
+use App\Core\Time\Clock;
+use App\Models\User;
 use App\Modules\Prescriptions\Actions\Drafts\DropDraft;
 use App\Modules\Prescriptions\Events\PrescriptionCancelled;
 use App\Modules\Prescriptions\Models\Prescription;
@@ -11,11 +15,7 @@ use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use App\Modules\Prescriptions\Support\RxAccess;
 use App\Modules\Prescriptions\Support\RxLocks;
 use App\Modules\Prescriptions\Support\RxProblem;
-use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use App\Core\Audit\AuditLogger;
-use App\Core\Auth\Contracts\StillSignedIn;
-use App\Core\Time\Clock;
 
 /**
  * Cancels a signed prescription; it counts at once (plan-WP-17 decision 26). By the doctor who signed it, at any time and also when the

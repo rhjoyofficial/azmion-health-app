@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Support;
 
-use App\Modules\Prescriptions\Models\Prescription;
+use App\Core\Settings\SettingsService;
+use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Doctors\Support\ApprovedDoctor;
+use App\Modules\Prescriptions\Models\Prescription;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use App\Core\Settings\SettingsService;
-use App\Core\Time\Clock;
 
 /**
  * Whose consult and whose prescription is it, for a doctor (plan-WP-17, routes)? The keys say what a role may do at all, this says with
@@ -44,6 +44,18 @@ final class RxAccess
             ? Prescription::query()->whereKey($prescriptionId)->where('doctor_id', $doctorId)->first() : null;
 
         return $prescription ?? throw new NotFoundHttpException;
+    }
+
+    /** The signed paper of an own consult whose days of reading are over: the only thing of it the doctor still sees. */
+    public function paperAfterTheDays(User $doctor, string $consultId): ?string
+    {
+        $doctorId = ApprovedDoctor::idOf($doctor);
+        $consult = $doctorId !== null && Str::isUuid($consultId) ? Consult::query()->whereKey($consultId)->where('doctor_id', $doctorId)->first() : null;
+        if ($consult === null || $this->isInsideWindow($consult)) {
+            return null;
+        }
+
+        return Prescription::query()->where('consult_id', $consult->id)->where('status', '<>', 'draft')->orderByDesc('created_at')->orderByDesc('id')->value('id');
     }
 
     public function isInsideWindow(Consult $consult): bool

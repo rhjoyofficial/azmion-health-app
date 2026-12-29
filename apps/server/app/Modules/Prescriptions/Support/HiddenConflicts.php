@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Support;
 
+use App\Core\Time\Clock;
+use App\Core\Time\DhakaTime;
+use App\Models\User;
 use App\Modules\Prescriptions\Checks\CaseReader;
 use App\Modules\Prescriptions\Checks\Content;
 use App\Modules\Prescriptions\Checks\PairCheck;
@@ -12,9 +15,6 @@ use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionItem;
 use App\Modules\Prescriptions\Models\PrescriptionPrivateConflict;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
-use App\Models\User;
-use App\Core\Time\Clock;
-use App\Core\Time\DhakaTime;
 
 /**
  * The only place that puts the new lines beside what the patient hides from this doctor (plan-WP-17 decision 17). It runs inside the

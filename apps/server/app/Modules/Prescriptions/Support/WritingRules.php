@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Support;
 
+use App\Modules\Calls\Models\Consult;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
-use App\Modules\Calls\Models\Consult;
 
 /** May this consult take a prescription now, and which row is written (plan-WP-17 decision 1 and the route table)? */
 final class WritingRules

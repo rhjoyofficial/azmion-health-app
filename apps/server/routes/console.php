@@ -42,6 +42,8 @@ use App\Modules\Payments\Jobs\RenderPaperJob;
 use App\Modules\Payments\Jobs\SettleBookingDebtsJob;
 use App\Modules\Payments\Jobs\SweepMoneyJob;
 use App\Modules\Payments\Support\NightRuns;
+use App\Modules\Prescriptions\Jobs\ChaseUnsignedJob;
+use App\Modules\Prescriptions\Jobs\DropOldChangesJob;
 use App\Modules\Vault\Jobs\ExpireUploadSessionsJob;
 use App\Modules\Vault\Jobs\PurgeDeletedVaultFilesJob;
 use App\Modules\Vault\Jobs\SweepVaultFilesJob;
@@ -152,6 +154,12 @@ Schedule::job(new RemoveShownFilmsJob)->hourlyAt(20)->withoutOverlapping();
 Schedule::job(new StartFilmRunsJob)->everyMinute()->withoutOverlapping();
 // Decisions 2 and 4: uploads whose time is over end, and their pieces go.
 Schedule::job(new EndOldUploadsJob)->hourlyAt(35)->withoutOverlapping();
+
+// Prescriptions (plan-WP-17 decisions 23, 25 and 26): a doctor who has not signed is reminded; a change nobody signed goes after a day;
+// every night the seals and the cancels are looked at.
+Schedule::job(new ChaseUnsignedJob)->everyFiveMinutes()->withoutOverlapping();
+Schedule::job(new DropOldChangesJob)->hourlyAt(50)->withoutOverlapping();
+Schedule::command('prescriptions:verify')->dailyAt('00:50')->timezone('Asia/Dhaka')->withoutOverlapping();
 
 // Failed jobs: a payload may hold a number or a text (sealed), and it stays when its person is erased (review W8F2, L9).
 Schedule::command('queue:prune-failed --hours=720')->dailyAt('04:00')->timezone('Asia/Dhaka')->withoutOverlapping();

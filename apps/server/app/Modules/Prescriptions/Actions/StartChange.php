@@ -4,20 +4,20 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Actions;
 
+use App\Core\Audit\AuditLogger;
+use App\Core\Auth\Contracts\StillSignedIn;
+use App\Core\RuleSets\RuleSetKind;
+use App\Core\RuleSets\RuleSetService;
+use App\Core\Time\Clock;
+use App\Models\User;
 use App\Modules\Prescriptions\Models\Ingredient;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use App\Modules\Prescriptions\Support\RxAccess;
 use App\Modules\Prescriptions\Support\RxLocks;
 use App\Modules\Prescriptions\Support\RxProblem;
 use App\Modules\Prescriptions\Support\WritingRules;
-use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use App\Core\Audit\AuditLogger;
-use App\Core\Auth\Contracts\StillSignedIn;
-use App\Core\RuleSets\RuleSetKind;
-use App\Core\RuleSets\RuleSetService;
-use App\Core\Time\Clock;
 
 /**
  * Opens a change of a signed prescription (plan-WP-17 decision 26): a copy as a new draft. The signed version stays valid until the new one

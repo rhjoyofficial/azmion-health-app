@@ -480,7 +480,7 @@ return new class extends Migration
         BEGIN
             SELECT count(*) INTO n FROM prescriptions;
             IF n > 0 THEN
-                RAISE EXCEPTION 'there are % prescriptions or drafts: the way back would lose their words. Delete the drafts first; with a signed one there is no way back', n;
+                RAISE EXCEPTION 'there are % prescriptions or drafts: the way back would lose their words. Delete the drafts first (artisan prescriptions:drop-drafts); with a signed one there is no way back', n;
             END IF;
             SELECT count(*) INTO n FROM consults WHERE status = 'closed';
             IF n > 0 THEN

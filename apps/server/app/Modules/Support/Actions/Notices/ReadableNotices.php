@@ -8,6 +8,7 @@ use App\Core\Notify\Models\Notification;
 use App\Models\User;
 use App\Modules\Accounts\Support\SeenPeople;
 use App\Modules\Booking\Support\NoticedBookings;
+use App\Modules\Prescriptions\Support\NoticedConsults;
 use App\Modules\Support\Messages\LoginThatPaid;
 use App\Modules\Vault\Support\NoticedShares;
 use Illuminate\Support\Facades\Gate;
@@ -17,7 +18,7 @@ use Illuminate\Support\Str;
  * Which notices may this login still read whole (plan-WP-15 decision 16)? Every other one shows its title and its time, without text
  * and link. Asked at every reading, by what the notice is ABOUT, with the rights of today:
  *
- * - `booking.*`: NoticedBookings;
+ * - `booking.*`, and `consult.*` that leads to a booking: NoticedBookings; `consult.*` that leads to the consult: its doctor (NoticedConsults);
  * - `payment.*` and `money.*`: the login that paid (LoginThatPaid); `money.finance_*`: staff who may open its page today;
  * - the two notices about shared papers: NoticedShares;
  * - `accounts.*` about a person: whoever may still see that person, and for the news of the family itself also who lives in it (SeenPeople);
@@ -44,6 +45,7 @@ final class ReadableNotices
         private readonly NoticedBookings $bookings,
         private readonly LoginThatPaid $payer,
         private readonly NoticedShares $shares,
+        private readonly NoticedConsults $consults,
     ) {}
 
     /**
@@ -60,7 +62,7 @@ final class ReadableNotices
         foreach ($notices as $notice) {
             if (str_starts_with($notice->template_key, self::FOR_FINANCE)) {
                 $asked[$notice->data['type'] ?? ''] = true;
-            } elseif (self::area($notice) === 'booking') {
+            } elseif (self::isAboutBooking($notice)) {
                 $booked[$notice->data['id'] ?? ''] = $notice->person_id;
             } elseif ($notice->person_id !== null && $notice->template_key === self::SHARE_RECEIVED) {
                 $shared[$notice->person_id] = $notice->person_id;
@@ -69,6 +71,7 @@ final class ReadableNotices
             }
         }
         $booked = $this->bookings->of($reader, $booked);
+        $written = $this->consults->of($reader, self::consults($notices));
         $family = $this->people->inFamily($reader, array_values($family));
         $paid = $this->payer->paidBy($reader->id, self::paidThings($notices));
         $shared = $this->shares->received($reader, array_values($shared));
@@ -78,6 +81,8 @@ final class ReadableNotices
         foreach ($notices as $notice) {
             $opens = match (self::area($notice)) {
                 'booking' => $booked[$notice->data['id'] ?? ''] ?? null,
+                'consult' => self::isAboutBooking($notice) ? $booked[$notice->data['id'] ?? ''] ?? null
+                    : (in_array($notice->data['id'] ?? null, $written, true) ? true : null),
                 'payment', 'money' => (str_starts_with($notice->template_key, self::FOR_FINANCE)
                     ? isset($finance[$notice->data['type'] ?? ''])
                     : in_array($notice->data['id'] ?? null, $paid[$notice->data['type'] ?? ''] ?? [], true)) ? true : null,
@@ -105,12 +110,29 @@ final class ReadableNotices
     {
         $type = $notice->data['type'] ?? null;
         $area = strstr($notice->template_key, '.', true);
-        if (($type !== null && ! NoticeAddresses::knows($type)) || $area === false || ($area === 'booking') !== ($type === 'booking')
+        if (($type !== null && ! NoticeAddresses::knows($type)) || $area === false || ($area === 'booking' && $type !== 'booking') || ($type === 'booking' && ! in_array($area, ['booking', 'consult'], true))
             || ($type !== null && ! Str::isUuid($notice->data['id'] ?? null))) {
             return null;
         }
 
         return $area;
+    }
+
+    /** Also the news about a consult that leads the patient's side to its booking. */
+    private static function isAboutBooking(Notification $notice): bool
+    {
+        return ($notice->data['type'] ?? null) === 'booking' && in_array(self::area($notice), ['booking', 'consult'], true);
+    }
+
+    /**
+     * @param  list<Notification>  $notices
+     * @return list<string>
+     */
+    private static function consults(array $notices): array
+    {
+        $about = array_filter($notices, fn (Notification $notice): bool => self::area($notice) === 'consult' && ($notice->data['type'] ?? null) === 'consult');
+
+        return array_values(array_unique(array_map(fn (Notification $notice): string => $notice->data['id'], $about)));
     }
 
     /**

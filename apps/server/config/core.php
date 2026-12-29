@@ -80,6 +80,8 @@ return [
     'rx_seal' => [
         'key_id' => env('RX_SEAL_KEY_ID'),
         'secret' => env('RX_SEAL_SECRET'),
+        // Where the hashes of each day are written down, outside the database (prescriptions:verify).
+        'list_disk' => env('RX_SEAL_LIST_DISK', 'local'),
     ],
 
     // Files: our bucket names (spec/02 files.bucket) mapped to the S3 bucket that holds them.

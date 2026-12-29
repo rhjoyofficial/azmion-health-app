@@ -4,16 +4,17 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Actions;
 
-use App\Modules\Prescriptions\Actions\Drafts\DropDraft;
-use App\Modules\Prescriptions\Support\ConsultClosing;
-use App\Modules\Prescriptions\Support\RxLocks;
-use App\Modules\Prescriptions\Support\WritingRules;
+use App\Core\Auth\Contracts\StillSignedIn;
+use App\Core\Settings\SettingsService;
 use App\Models\User;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Payments\Contracts\RefundDoor;
+use App\Modules\Prescriptions\Actions\Drafts\DropDraft;
+use App\Modules\Prescriptions\Support\ConsultClosing;
+use App\Modules\Prescriptions\Support\ConsultNotices;
+use App\Modules\Prescriptions\Support\RxLocks;
+use App\Modules\Prescriptions\Support\WritingRules;
 use Illuminate\Support\Facades\DB;
-use App\Core\Auth\Contracts\StillSignedIn;
-use App\Core\Settings\SettingsService;
 
 /**
  * A supervisor or the medical lead closes a consult the doctor cannot or does not sign (plan-WP-17 decision 24). Nobody signs for another
@@ -30,6 +31,7 @@ final class CloseForDoctor
         private readonly ConsultClosing $closing,
         private readonly RefundDoor $refunds,
         private readonly SettingsService $settings,
+        private readonly ConsultNotices $notices,
     ) {}
 
     /** The route asks the right and the fresh second step. */
@@ -54,6 +56,7 @@ final class CloseForDoctor
             if ($part > 0) {
                 $this->refunds->owe($consult->booking_id, $part, 'call_not_enough');
             }
+            $this->notices->closedForDoctor($consult);
 
             return $consult;
         }, 3);

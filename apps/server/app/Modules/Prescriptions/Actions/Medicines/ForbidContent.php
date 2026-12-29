@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Actions\Medicines;
 
-use App\Modules\Prescriptions\Models\Ingredient;
-use App\Modules\Prescriptions\Support\RxProblem;
-use App\Models\User;
-use Illuminate\Support\Facades\DB;
 use App\Core\Audit\AuditLogger;
 use App\Core\Auth\Contracts\StillSignedIn;
+use App\Models\User;
+use App\Modules\Prescriptions\Models\Ingredient;
+use App\Modules\Prescriptions\Support\RxProblem;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Puts a content on the list "never by telemedicine" (plan-WP-17 decision 10): one clinician, at once. Every content that holds its name,

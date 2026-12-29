@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Http\Requests;
 
-use Illuminate\Foundation\Http\FormRequest;
 use App\Core\Http\ProblemValidation;
 use App\Core\Settings\SettingsService;
+use Illuminate\Foundation\Http\FormRequest;
 
 /** A written reason, asked wherever something ends or changes (plan-WP-17, routes). */
 final class ReasonRequest extends FormRequest

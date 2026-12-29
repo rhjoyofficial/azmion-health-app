@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Support;
 
-use App\Modules\Prescriptions\Checks\RunningLine;
+use App\Core\Time\Clock;
+use App\Core\Time\DhakaTime;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Models\PersonAllergy;
 use App\Modules\Accounts\Support\BirthDate;
-use App\Core\Time\Clock;
-use App\Core\Time\DhakaTime;
+use App\Modules\Prescriptions\Checks\RunningLine;
 
 /**
  * What stands beside the draft about the patient (plan-WP-17 decisions 7, 16 and 17): age, sex, the allergies of the profile, and the
@@ -23,6 +23,7 @@ final class PatientBox
         private readonly RunningMedicines $running,
         private readonly AllergyWords $allergies,
         private readonly BirthDate $births,
+        private readonly EarlierPapers $papers,
         private readonly Clock $clock,
     ) {}
 
@@ -45,6 +46,7 @@ final class PatientBox
             ])->values()->all(),
             'running' => array_map(static fn (RunningLine $line): array => ['name' => $line->name, 'number' => $line->number],
                 $this->running->visibleTo($doctor->id, $personId, $prescriptionId, DhakaTime::date($this->clock->now()))),
+            'papers' => $this->papers->of($doctor, $personId),
         ];
     }
 }

@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Http\Requests;
 
+use App\Core\Http\ProblemValidation;
 use App\Modules\Prescriptions\Enums\DoseUnit;
 use App\Modules\Prescriptions\Enums\ScheduleKind;
 use App\Modules\Prescriptions\Support\SafetyFacts;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
-use App\Core\Http\ProblemValidation;
 
 /** The whole draft of the writing page (plan-WP-17 decisions 2 to 7). Types, lists and lengths are looked at here; what belongs together, in DoseFields and DraftLines. */
 final class SaveDraftRequest extends FormRequest

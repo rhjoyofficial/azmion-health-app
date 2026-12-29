@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Actions\Medicines;
 
+use App\Core\Audit\AuditLogger;
+use App\Core\Auth\Contracts\StillSignedIn;
+use App\Core\Time\Clock;
+use App\Models\User;
 use App\Modules\Prescriptions\Models\Ingredient;
 use App\Modules\Prescriptions\Models\IngredientDecision;
 use App\Modules\Prescriptions\Models\IngredientGroup;
 use App\Modules\Prescriptions\Support\RxProblem;
-use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use App\Core\Audit\AuditLogger;
-use App\Core\Auth\Contracts\StillSignedIn;
-use App\Core\Time\Clock;
 
 /** The second person answers; a yes is carried out in the same transaction and is used up by it (plan-WP-17 decision 10). The database holds "another person". */
 final class AnswerAboutContent

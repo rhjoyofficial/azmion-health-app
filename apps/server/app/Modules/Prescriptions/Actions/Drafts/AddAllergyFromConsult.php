@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Actions\Drafts;
 
-use App\Modules\Prescriptions\Support\RxAccess;
-use App\Modules\Prescriptions\Support\RxLocks;
-use App\Modules\Prescriptions\Support\RxProblem;
+use App\Core\Audit\AuditLogger;
+use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Actions\Profile\AddAllergy;
 use App\Modules\Accounts\Models\PersonAllergy;
+use App\Modules\Prescriptions\Support\RxAccess;
+use App\Modules\Prescriptions\Support\RxLocks;
+use App\Modules\Prescriptions\Support\RxProblem;
 use Illuminate\Support\Facades\DB;
-use App\Core\Audit\AuditLogger;
-use App\Core\Time\Clock;
 
 /**
  * "Add to the profile": what the patient said about an allergy today is stored there, with the doctor as its source (plan-WP-17 decision

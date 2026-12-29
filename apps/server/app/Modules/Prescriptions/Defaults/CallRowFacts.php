@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Defaults;
 
-use App\Modules\Prescriptions\Contracts\CallFacts;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\BirthDate;
+use App\Modules\Prescriptions\Contracts\CallFacts;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 

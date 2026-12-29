@@ -45,5 +45,6 @@
     "rx_errors.answered_already": "এই প্রশ্নের উত্তর আগেই দেওয়া হয়েছে।",
     "rx_errors.second_person": "অন্য একজনকে উত্তর দিতে হবে।",
     "rx_errors.name_known": "এই নাম তালিকায় আগে থেকেই আছে।",
-    "rx_errors.contents_hold_each_other": "দুটি উপাদানের নাম একে অন্যের মধ্যে আছে। কারিগরি দলকে জানান।"
+    "rx_errors.contents_hold_each_other": "দুটি উপাদানের নাম একে অন্যের মধ্যে আছে। কারিগরি দলকে জানান।",
+    "rx_errors.list_not_loaded": "এই তালিকা প্রকাশের অপেক্ষায় নেই।"
 }

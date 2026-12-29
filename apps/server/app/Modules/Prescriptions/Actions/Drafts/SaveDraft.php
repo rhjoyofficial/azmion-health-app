@@ -4,6 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Actions\Drafts;
 
+use App\Core\Http\ETag;
+use App\Core\Http\StaleWrite;
+use App\Core\RuleSets\RuleSetKind;
+use App\Core\RuleSets\RuleSetService;
+use App\Core\Settings\SettingsService;
+use App\Core\Time\Clock;
+use App\Models\User;
+use App\Modules\Calls\Models\Consult;
 use App\Modules\Prescriptions\Checks\CheckPrescription;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionTest;
@@ -17,16 +25,8 @@ use App\Modules\Prescriptions\Support\SafetyFacts;
 use App\Modules\Prescriptions\Support\SavedDraft;
 use App\Modules\Prescriptions\Support\WarningRows;
 use App\Modules\Prescriptions\Support\WritingRules;
-use App\Models\User;
-use App\Modules\Calls\Models\Consult;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use App\Core\Http\ETag;
-use App\Core\Http\StaleWrite;
-use App\Core\RuleSets\RuleSetKind;
-use App\Core\RuleSets\RuleSetService;
-use App\Core\Settings\SettingsService;
-use App\Core\Time\Clock;
 
 /**
  * Saves the whole draft of a consult (plan-WP-17 decisions 1 to 7): the page sends everything it has with the version it knows. The first

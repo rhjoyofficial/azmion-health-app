@@ -27,9 +27,12 @@ final readonly class AdminPrompts implements AdminSurfacePrompts
     public function stepUp(Request $request): ?array
     {
         $user = $this->adminUser($request);
-        if (! $user instanceof User) {
-            return null;
-        }
+
+        return $user instanceof User ? $this->stepUpOf($user) : null;
+    }
+
+    public function stepUpOf(User $user): array
+    {
         $method = UserTwoFactor::query()->where('user_id', $user->id)->value('method') === 'totp' ? 'totp' : 'pin';
 
         return ['url' => self::STEP_UP_URL, 'method' => $method, 'minutes' => $this->settings->int('sessions.step_up_minutes')];

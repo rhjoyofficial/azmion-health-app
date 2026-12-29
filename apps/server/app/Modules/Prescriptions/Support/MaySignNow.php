@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Support;
 
-use App\Modules\Doctors\Contracts\BookableCheck;
-use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\DB;
 use App\Core\Audit\AuditContext;
 use App\Core\Auth\Contracts\StepUpGate;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
+use App\Modules\Doctors\Contracts\BookableCheck;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 /** Who may sign, asked inside the transaction behind its locks (plan-WP-17 decision 21). The trigger asks login and doctor once more. */
 final class MaySignNow

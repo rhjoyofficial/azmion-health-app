@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Support;
 
-use Illuminate\Support\Facades\DB;
 use App\Core\Database\Casts\PgArray;
+use Illuminate\Support\Facades\DB;
 
 /**
  * What the words of a patient name on our list (plan-WP-17 decision 16): a content, one of its other names, or a group of contents. Words
