@@ -18,6 +18,7 @@ use App\Modules\Booking\Listeners\LookForClash;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Policies\BookingPolicy;
 use App\Modules\Booking\Support\BookingAccess;
+use App\Modules\Booking\Support\BookingEnds;
 use App\Modules\Booking\Support\BookingMoney;
 use App\Modules\Booking\Support\BookingPurpose;
 use App\Modules\Booking\Support\BookingStillSays;
@@ -25,6 +26,7 @@ use App\Modules\Booking\Support\BookingStillShown;
 use App\Modules\Doctors\Events\DoctorScheduleClashFound;
 use App\Modules\Payments\Contracts\BookingDebts;
 use App\Modules\Payments\Contracts\CheckoutPurpose;
+use App\Modules\Payments\Contracts\ConsultEnds;
 use App\Modules\Payments\Contracts\RefundDoor;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Foundation\Http\Events\RequestHandled;
@@ -50,6 +52,7 @@ final class BookingServiceProvider extends ServiceProvider
         // What the Payments module asks a booking (plan-WP-13, "Interfaces").
         $this->app->bind(BookingDebts::class, BookingMoney::class);
         $this->app->bind(RefundDoor::class, BookingMoney::class);
+        $this->app->bind(ConsultEnds::class, BookingEnds::class);
         $this->app->tag(BookingPurpose::class, CheckoutPurpose::TAG);
         $this->app->tag(BookingSection::class, PersonDataRegistry::SECTIONS);
         $this->app->tag(LiveBookingBlocker::class, PersonDataRegistry::BLOCKERS);
