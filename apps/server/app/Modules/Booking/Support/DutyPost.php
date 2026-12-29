@@ -27,7 +27,13 @@ final class DutyPost
 {
     public function __construct(private readonly DutySeats $seats, private readonly DoctorsOnDuty $onDuty) {}
 
-    /** @return Seat|null */
+    /**
+     * The seat of this doctor on the shift that runs now. There is one at most, also at the handover: the database refuses an open seat
+     * on two shifts whose times overlap (duty_shift_members_one_place_guard, for new times duty_shifts_one_place_guard), and a shift runs
+     * from its start up to its end, the end not counted, as those guards count it.
+     *
+     * @return Seat|null
+     */
     public function of(string $doctorId): ?array
     {
         $shifts = $this->seats->runningShifts(ShiftKind::InstantGp);
