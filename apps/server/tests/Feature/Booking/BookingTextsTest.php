@@ -2,9 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Core\Crypto\BlindIndex;
+use App\Core\Notify\MessageAbout;
 use App\Core\Notify\Models\MessageLog;
+use App\Core\Notify\Notifier;
 use App\Core\Time\DhakaTime;
 use App\Models\User;
+use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Booking\Actions\Booking\ConfirmBooking;
 use App\Modules\Booking\Actions\Booking\MoveBooking;
 use App\Modules\Booking\Enums\BookingStatus;
@@ -147,6 +151,57 @@ it('texts the doctor only when it begins within a day, and mails always', functi
 
     MyBookingFixtures::paid($this->user, $this->person->id, BookingFixtures::slot($this->doctorId, '2027-01-16 11:59'));
     expect(textedTo(BookingNotices::FOR_DOCTOR_NEW))->toBe([$this->doctor->id]);
+});
+
+/** The doctors of CalendarFixtures have an address and no number. */
+function givePhone(User $user, string $phone): void
+{
+    $user->forceFill(['phone_enc' => $phone, 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, $phone)])->save();
+}
+
+/** @return array<string, string> "the text, the way" => what became of it, for every message of this login */
+function whatBecameOf(User $user): array
+{
+    return MessageLog::query()->where('user_id', $user->id)->orderBy('id')->get()
+        ->mapWithKeys(fn (MessageLog $row): array => [$row->template_key.', '.$row->channel => trim($row->status.' '.$row->reason)])->all();
+}
+
+it('reaches the doctor of the booking, who has no right on the person: booked, moved and cancelled', function (): void {
+    // "logged": the mailer of the tests writes the mail down instead of sending it.
+    givePhone($this->doctor, MessageFixtures::NUMBER);
+    $booking = MyBookingFixtures::paid($this->user, $this->person->id, $this->slot);
+    expect(app(PersonAccess::class)->anyBasis($this->doctor, $this->person->id))->toBeNull()
+        ->and(whatBecameOf($this->doctor))->toBe([BookingNotices::FOR_DOCTOR_NEW.', email' => 'logged']);
+
+    // It begins within a day now, so the SMS goes too.
+    moveTo($booking, BookingFixtures::slot($this->doctorId, '2027-01-16 10:00'));
+    MyBookingFixtures::cancel($this->user, $booking->id, 5000);
+
+    expect(whatBecameOf($this->doctor))->toEqual([
+        BookingNotices::FOR_DOCTOR_NEW.', email' => 'logged',
+        BookingNotices::FOR_DOCTOR_MOVED.', email' => 'logged', BookingNotices::FOR_DOCTOR_MOVED.', sms' => 'sent',
+        BookingNotices::FOR_DOCTOR_CANCELLED.', email' => 'logged', BookingNotices::FOR_DOCTOR_CANCELLED.', sms' => 'sent',
+    ])->and($this->sms->numbers())->toContain(MessageFixtures::NUMBER);
+});
+
+it('tells no other doctor about a booking', function (): void {
+    $booking = MyBookingFixtures::paid($this->user, $this->person->id, $this->slot);
+    $other = User::query()->findOrFail(DB::table('doctors')->where('id', CalendarFixtures::doctor())->value('user_id'));
+    givePhone($other, MessageFixtures::NUMBER);
+    app(Notifier::class)->notify($other, BookingNotices::FOR_DOCTOR_NEW, ['date' => '17/01/2027', 'time' => '9:00'], validUntil: $booking->scheduled_start,
+        about: new MessageAbout('booking', $booking->id));
+
+    expect(whatBecameOf($other))->toEqual([BookingNotices::FOR_DOCTOR_NEW.', email' => 'skipped not_in_circle', BookingNotices::FOR_DOCTOR_NEW.', sms' => 'skipped not_in_circle']);
+});
+
+it('asks who the doctor is when it leaves, not when it was written', function (): void {
+    givePhone($this->doctor, MessageFixtures::NUMBER);
+    $booking = paidQuietly($this->user);
+    // As if a colleague had taken it over meanwhile.
+    DB::table('doctors')->where('id', $booking->doctor_id)->update(['user_id' => User::factory()->create(['account_kind' => 'doctor'])->id]);
+    MessageFixtures::send(MessageLog::query()->where('user_id', $this->doctor->id)->sole()->id);
+
+    expect(whatBecameOf($this->doctor))->toBe([BookingNotices::FOR_DOCTOR_NEW.', email' => 'skipped not_in_circle']);
 });
 
 it('tells the same change once, and the same time again when they moved away and back', function (): void {

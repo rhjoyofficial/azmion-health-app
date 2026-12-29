@@ -65,6 +65,15 @@ const cases: [string, ReactElement][] = [
         />,
     ],
     [
+        'wait, another sum',
+        <Wait
+            key="9b"
+            {...waitPage}
+            state={{ status: 'on_hold', ends: 'wrong_sum' }}
+            payAgainUrl="/x"
+        />,
+    ],
+    [
         'list',
         <MyPayments
             key="10"

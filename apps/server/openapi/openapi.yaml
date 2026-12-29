@@ -957,7 +957,7 @@ paths:
         post:
             operationId: payBooking
             summary: 'Pay a held booking: open the page of the bank.'
-            description: 'total is the sum the app showed, without the wallet part; another sum of now is price_changed (409) with the new lines in quote. Open address in a browser with a signed-in web session; the way back leads to the website. address is null when nothing was left to pay: the booking is confirmed. Problems: below_minimum (422), no_bank_page (503), and with 409 payments_not_open, consult_consent_due, nothing_to_pay, too_little_time, price_changed, attempt_replaced, due_in_other_payment (an open amount of before is part of a payment that still runs) and being_paid_by_another (send instead: true to pay in the place of somebody of the family). A caregiver needs the scope payments as well.'
+            description: 'total is the sum the app showed, without the wallet part; another sum of now is price_changed (409) with the new lines in quote. Open address in a browser with a signed-in web session; the way back leads to the website. address is null when nothing was left to pay: the booking is confirmed. Problems: below_minimum (422), no_bank_page (503), and with 409 payments_not_open, consult_consent_due, nothing_to_pay, being_checked (money for it is being looked at), too_little_time, price_changed, attempt_replaced, due_in_other_payment (an open amount of before is part of a payment that still runs) and being_paid_by_another (send instead: true to pay in the place of somebody of the family). A caregiver needs the scope payments as well.'
             tags: [Payments]
             security:
                 - bearer: []
@@ -1041,7 +1041,7 @@ paths:
         get:
             operationId: showPaymentState
             summary: 'What the server knows about a payment, for the app that waits for the bank.'
-            description: 'Ask every 3 seconds for 2 minutes and then slowly. ends: asking = the bank has not answered, paid, failed, held = the bank wants us to look at it, unused = it came but bought nothing and goes back, over = it was ended here. Only the login that pays may ask.'
+            description: 'Ask every 3 seconds for 2 minutes and then slowly. ends: asking = the bank has not answered, paid, failed, held = the bank wants us to look at it, wrong_sum = another sum or currency than ours came: it goes back and paying again is right, unused = it came but bought nothing and goes back, over = it was ended here. Only the login that pays may ask.'
             tags: [Payments]
             security:
                 - bearer: []
@@ -6458,8 +6458,11 @@ components:
             required:
                 [
                     pay_by,
+                    checked_until,
+                    first_goes_back,
                     is_open,
                     wallet_taka,
+                    uses_wallet,
                     with_wallet,
                     without_wallet,
                     is_paid_by_another,
@@ -6470,8 +6473,24 @@ components:
                 ]
             properties:
                 pay_by: { type: [string, 'null'], format: date-time }
+                checked_until:
+                    {
+                        type: [string, 'null'],
+                        format: date-time,
+                        description: 'Money for this booking is being checked, until then at the latest. Ask for no other payment meanwhile: it is refused with being_checked. Say that the time is not kept, and that all the money goes back if the check fails.',
+                    }
+                first_goes_back:
+                    {
+                        type: boolean,
+                        description: 'Money came for this booking that can not pay it (another amount or currency, or refused after a check). It goes back by itself; say that this is a new payment.',
+                    }
                 is_open: { type: boolean }
                 wallet_taka: { type: integer, minimum: 0 }
+                uses_wallet:
+                    {
+                        type: boolean,
+                        description: 'The own payment that runs takes a part from the wallet: show the choice as it was made.',
+                    }
                 with_wallet:
                     {
                         oneOf:
@@ -6511,7 +6530,7 @@ components:
                 ends:
                     {
                         type: string,
-                        enum: [asking, paid, failed, held, unused, over],
+                        enum: [asking, paid, failed, held, wrong_sum, unused, over],
                     }
                 checkout_id: { type: string, format: uuid }
         MyWallet:

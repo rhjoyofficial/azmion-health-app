@@ -32,7 +32,7 @@ final class NoticeRules
         'complaint_answer' => ['complaint.answered'],
         'payment' => [
             self::PAYMENT_WORDS, 'money.paid', 'money.checking', 'money.refund_on_its_way', 'money.refund_arrived', 'money.refund_in_wallet', 'money.refund_delayed',
-            'money.request_answered',
+            'money.request_answered', 'money.wrong_sum',
         ],
         'support' => [self::SUPPORT_WORDS],
     ];
@@ -72,7 +72,7 @@ final class NoticeRules
             'complaint.answered' => new NoticeRule('complaint_answer', night: NoticeNight::Held, words: self::SUPPORT_WORDS),
             // Paid, decided, given back, needs you.
             'money.paid', 'money.checking', 'money.refund_on_its_way', 'money.refund_arrived', 'money.refund_in_wallet', 'money.refund_delayed',
-            'money.request_answered' => new NoticeRule('payment', circle: Circle::Payer, night: NoticeNight::Held, words: self::PAYMENT_WORDS),
+            'money.request_answered', 'money.wrong_sum' => new NoticeRule('payment', circle: Circle::Payer, night: NoticeNight::Held, words: self::PAYMENT_WORDS),
             // In the app alone, on purpose: "paid" has told of this payment already, and the others are work for the desk of finance.
             'money.receipt_ready', 'money.finance_held', 'money.finance_difference', 'money.finance_request', 'money.finance_refund_stuck',
             // The wallet and the dues (plan-WP-13 decision 49). Money for an account is told by SMS too: security.wallet_payout_asked.

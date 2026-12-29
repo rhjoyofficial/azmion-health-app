@@ -24,8 +24,11 @@ final class MoneyNotices
 {
     public const string PAID = 'money.paid';
 
-    /** The payment is held, or the bank gives no clear answer. */
+    /** The bank calls the payment risky, or gives no clear answer. The text says: do not pay again. */
     public const string CHECKING = 'money.checking';
+
+    /** Another sum or currency came than ours. It buys nothing and goes back, so the text says that paying again is right. */
+    public const string WRONG_SUM = 'money.wrong_sum';
 
     public const string REFUND_ON_ITS_WAY = 'money.refund_on_its_way';
 

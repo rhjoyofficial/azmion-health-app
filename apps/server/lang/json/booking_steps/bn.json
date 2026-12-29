@@ -18,6 +18,8 @@
     "booking_steps.over.times": "আবার সময় বেছে নিন",
     "booking_steps.over.not_saved": "আপনার লেখা রাখা যায়নি। লেখাটি এখনো এই পাতায় আছে।",
     "booking_steps.over.leave": "না রেখেই এগিয়ে যান",
+    "booking_steps.checked.title": "এই পরামর্শের একটি পেমেন্ট আমরা দেখে নিচ্ছি।",
+    "booking_steps.checked.body": "আবার টাকা দেবেন না। এর মধ্যে আপনার সময়টি রাখা থাকছে না। {time} এর মধ্যে আমরা জানাব, নইলে পুরো টাকা ফেরত যাবে।",
     "booking_steps.emergency.label": "জরুরি সাহায্য",
     "booking_steps.emergency.more": "বিপদের লক্ষণ ও হাসপাতাল",
     "booking_steps.form.title": "ডাক্তারকে সমস্যাটি জানান",

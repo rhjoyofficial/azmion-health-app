@@ -62,6 +62,7 @@ const ends = allOf<PaymentStateAnswer['ends']>({
     paid: true,
     failed: true,
     held: true,
+    wrong_sum: true,
     unused: true,
     over: true,
 });

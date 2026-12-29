@@ -45,10 +45,10 @@ uses(RefreshDatabase::class);
 /*
  * Random stories of paying and paying back (plan-WP-13 "Proof"): one patient, several bookings, and in any order taps, answers of the
  * bank, cancels, times that run out, a dearer doctor, debts. After every step the money must be right, and at the end every taka is
- * somewhere. A story that breaks says its seed and its steps: MONEY_STORY_SEED=<seed> plays it again.
+ * somewhere. A story that breaks says its seed and its steps: MONEY_STORY_SEED=<seed> plays it again, and with MONEY_STORIES so many from there.
  *
- * MONEY_STORIES says how many (the daily run plays 200). Not played here: two connections (Wp13MoneyRaceTest), a second person, refunds
- * that are sent to the bank or by hand, and a pass that is paid at the bank (PassMoneyTest).
+ * A normal run plays 50, a release 10,000 in parts (MONEY_STORIES). Not played here: two connections (Wp13MoneyRaceTest), a second person,
+ * refunds that are sent to the bank or by hand, and a pass that is paid at the bank (PassMoneyTest).
  */
 
 const PAY13_STORY_STEPS = 14;
@@ -388,7 +388,8 @@ it('keeps every taka in a random story', function (int $seed): void {
         throw new RuntimeException("story {$seed} [".implode(', ', $story->said).']: '.$e->getMessage(), previous: $e);
     }
 })->with(function (): array {
-    $one = getenv('MONEY_STORY_SEED');
+    $from = getenv('MONEY_STORY_SEED');
+    $first = $from !== false ? (int) $from : 20261224;
 
-    return $one !== false ? [(int) $one] : range(20261224, 20261224 + max(1, (int) (getenv('MONEY_STORIES') ?: 25)) - 1);
+    return range($first, $first + max(1, (int) (getenv('MONEY_STORIES') ?: ($from !== false ? 1 : 50))) - 1);
 });

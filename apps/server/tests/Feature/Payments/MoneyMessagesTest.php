@@ -33,7 +33,7 @@ use Tests\Support\PeopleFixtures;
 /** Paid, decided, given back, needs you: the row of the plan. */
 const MONEY_NEWS = [
     MoneyNotices::PAID, MoneyNotices::CHECKING, MoneyNotices::REFUND_ON_ITS_WAY, MoneyNotices::REFUND_ARRIVED, MoneyNotices::REFUND_IN_WALLET,
-    MoneyNotices::REFUND_DELAYED, MoneyNotices::REQUEST_ANSWERED,
+    MoneyNotices::REFUND_DELAYED, MoneyNotices::REQUEST_ANSWERED, MoneyNotices::WRONG_SUM,
 ];
 
 /** In the app alone, whatever the setting says: a second SMS for one payment, and news for the desk of finance. */
@@ -131,6 +131,7 @@ it('does not say that we are checking a payment that is paid when the SMS leaves
     Queue::fakeFor(function () use ($basket): void {
         moneyTold($basket, MoneyNotices::CHECKING);
         moneyTold($basket, MoneyNotices::PAID);
+        moneyTold($basket, MoneyNotices::WRONG_SUM);
     });
     Pay::press((string) $started->paymentId);
     Queue::fakeFor(fn () => Pay::check((string) $started->paymentId));
@@ -141,7 +142,9 @@ it('does not say that we are checking a payment that is paid when the SMS leaves
 
         return trim(MessageFixtures::row($id)->status.' '.MessageFixtures::row($id)->reason);
     };
-    expect($end(MoneyNotices::CHECKING))->toBe('skipped not_true_any_more')->and($end(MoneyNotices::PAID))->toBe('sent');
+    expect($end(MoneyNotices::CHECKING))->toBe('skipped not_true_any_more')->and($end(MoneyNotices::PAID))->toBe('sent')
+        // That money still goes back, whatever was paid since.
+        ->and($end(MoneyNotices::WRONG_SUM))->toBe('sent');
 });
 
 it('stays with the payer when the person it was paid for is deleted, and goes with the payer', function (): void {

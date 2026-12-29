@@ -71,8 +71,24 @@ it('says what the server has booked, word by word', function (PracticeButton $bu
     'paid' => [PracticeButton::Paid, 'paid', 'paid', false],
     'the bank said no' => [PracticeButton::Failed, 'failed', 'failed', true],
     'the bank wants to look at it' => [PracticeButton::Risky, 'on_hold', 'held', false],
-    'another sum' => [PracticeButton::WrongAmount, 'on_hold', 'held', false],
+    'another sum' => [PracticeButton::WrongAmount, 'on_hold', 'wrong_sum', true],
 ]);
+
+it('does not offer to pay again after another sum when a second payment is being looked at', function (): void {
+    Pay::press($this->id, PracticeButton::WrongAmount);
+    Pay::check($this->id);
+    $second = (string) Pay::start($this->user, $this->booking->id)->paymentId;
+    Pay::press($second, PracticeButton::Risky);
+    Pay::check($second);
+    expect(($this->page)())->toMatchArray(['state' => ['status' => 'on_hold', 'ends' => 'wrong_sum'], 'payAgainUrl' => null]);
+});
+
+it('does not offer to pay again after another sum in the last minutes', function (): void {
+    Pay::press($this->id, PracticeButton::WrongAmount);
+    Pay::check($this->id);
+    $this->clock->set($this->booking->pay_by->subMinute());
+    expect(($this->page)())->toMatchArray(['state' => ['status' => 'on_hold', 'ends' => 'wrong_sum'], 'payAgainUrl' => null]);
+});
 
 it('says that the money goes back when it came too late, and never "paid"', function (): void {
     BookingFixtures::slot($this->booking->doctor_id, '2027-01-20 09:00');

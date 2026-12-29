@@ -9,6 +9,7 @@ import { AccountCard, wrapButton } from '@/kit/accounts/account-page';
 import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
+import { BeingChecked } from '@/kit/booking/being-checked';
 import { useCameBack } from '@/kit/booking/came-back';
 import { HelpInWindow } from '@/kit/booking/help-now';
 import { HoldClock, useHeldSeconds } from '@/kit/booking/hold-clock';
@@ -31,8 +32,11 @@ import type { PaymentProblemFlash, PayPage } from '@/types/payment-pages';
 /** What "Look" asks for: all that may change while the page is open. */
 const PARTS = [
     'payBy',
+    'checkedUntil',
+    'firstGoesBack',
     'serverNow',
     'walletTaka',
+    'usesWallet',
     'withWallet',
     'withoutWallet',
     'isPaidByAnother',
@@ -55,8 +59,8 @@ export default function Pay(props: PayPage) {
     );
 }
 
-/** False for a moment after the sum of the SAME way to pay has changed. Whoever switches the wallet has changed it on purpose. */
-function useSeen(way: boolean, taka: number): boolean {
+/** False for a moment after the sum of the SAME way to pay has changed. Whoever switches the wallet has changed it on purpose; the server has not. */
+function useSeen(way: boolean | null, taka: number): boolean {
     const [seen, setSeen] = useState({ way, taka });
 
     if (seen.way !== way) {
@@ -83,15 +87,19 @@ function PayDeskPage(props: PayPage) {
     const isOver = useHeldSeconds(props.payBy, props.serverNow) === 0;
     const desk = usePayDesk({ url: props.payUrl }, isOver);
     const { look, looking } = useLook(PARTS);
-    const [wantsWallet, setWantsWallet] = useState(false);
+    /** Null until the person switches it: then it stands as the payment that runs has it. */
+    const [wantsWallet, setWantsWallet] = useState<boolean | null>(null);
     const [asksInstead, setAsksInstead] = useState(false);
-    const useWallet = wantsWallet && props.withWallet !== null;
+    const useWallet =
+        (wantsWallet ?? props.usesWallet) && props.withWallet !== null;
     const quote = (useWallet ? props.withWallet : null) ?? props.withoutWallet;
     const total = quote.to_pay_taka;
-    const isSeen = useSeen(useWallet, total);
+    const isSeen = useSeen(wantsWallet, total);
     const taka = formatMoney(total, { digits, grouping });
     const isBusy = desk.phase !== 'idle';
     const isThisRunning = props.running === 'this';
+    /** Money for it may buy it yet: there is nothing to pay until that is decided. */
+    const isChecked = props.checkedUntil !== null;
 
     useCameBack(() => look(desk.settleIfOut));
 
@@ -149,7 +157,12 @@ function PayDeskPage(props: PayPage) {
                 {desk.doubt === 'left' ? (
                     <LeftWhilePaying desk={desk} parts={PARTS} />
                 ) : null}
-                {isThisRunning && props.runningUrl !== null ? (
+                {props.checkedUntil === null ? null : (
+                    <BeingChecked until={props.checkedUntil}>
+                        {toBooking}
+                    </BeingChecked>
+                )}
+                {!isChecked && isThisRunning && props.runningUrl !== null ? (
                     <Alert
                         tone="warning"
                         title={t('payments.pay.running.title')}
@@ -164,129 +177,155 @@ function PayDeskPage(props: PayPage) {
                         </div>
                     </Alert>
                 ) : null}
-                {props.isDueAlone ? null : (
-                    <HoldClock
-                        payBy={props.payBy}
-                        serverNow={props.serverNow}
-                    />
-                )}
-                <AccountCard title={t('payments.pay.what')}>
-                    <PriceLines
-                        lines={quote.lines}
-                        totalLabel={t('payments.pay.total')}
-                        totalTaka={total}
-                    />
-                    {props.withWallet === null ? null : (
-                        <Switch
-                            label={t('payments.pay.wallet')}
-                            hint={t('payments.pay.wallet_has', {
-                                taka: formatMoney(props.walletTaka, {
-                                    digits,
-                                    grouping,
-                                }),
-                            })}
-                            checked={useWallet}
-                            onCheckedChange={(is) => {
-                                desk.clear();
-                                setWantsWallet(is);
-                            }}
-                            disabled={isBusy || isOver}
-                        />
-                    )}
-                    {props.isPractice ? (
-                        <Alert tone="info" title={t('payments.pay.practice')} />
-                    ) : null}
-                    <LimitLine sending={isBusy} takesFocus />
-                    {isOver && !isBusy && desk.doubt === null ? (
-                        <Alert
-                            tone="warning"
-                            announce
-                            title={t(
-                                props.isDueAlone
-                                    ? 'payments.pay.over_due'
-                                    : 'payments.pay.over',
-                            )}
-                        >
-                            <div className="flex flex-col items-start gap-3">
-                                <p>
-                                    {t(
-                                        props.isDueAlone
-                                            ? 'payments.pay.over_due_body'
-                                            : 'payments.pay.over_body',
-                                    )}
-                                </p>
-                                {toBooking}
-                            </div>
-                        </Alert>
-                    ) : props.payUrl === null ? (
-                        <Alert tone="warning" title={t('payments.pay.paused')}>
-                            <div className="flex flex-col items-start gap-3">
-                                <p>{t('payments.pay.paused_body')}</p>
-                                {lookAgain}
-                            </div>
-                        </Alert>
-                    ) : props.running === 'due' ? (
-                        <DueElsewhere
-                            url={props.runningUrl}
-                            stopUrl={props.stopUrl}
-                            lookAgain={lookAgain}
-                        />
-                    ) : (
-                        <>
-                            {props.isPaidByAnother ? (
+                {isChecked ? null : (
+                    <>
+                        {props.isDueAlone ? null : (
+                            <HoldClock
+                                payBy={props.payBy}
+                                serverNow={props.serverNow}
+                            />
+                        )}
+                        <AccountCard title={t('payments.pay.what')}>
+                            {props.firstGoesBack ? (
                                 <Alert
                                     tone="info"
-                                    title={t('payments.pay.another.title')}
+                                    title={t('payments.pay.first.title')}
+                                >
+                                    {t('payments.pay.first.body')}
+                                </Alert>
+                            ) : null}
+                            <PriceLines
+                                lines={quote.lines}
+                                totalLabel={t('payments.pay.total')}
+                                totalTaka={total}
+                            />
+                            {props.withWallet === null ? null : (
+                                <Switch
+                                    label={t('payments.pay.wallet')}
+                                    hint={t('payments.pay.wallet_has', {
+                                        taka: formatMoney(props.walletTaka, {
+                                            digits,
+                                            grouping,
+                                        }),
+                                    })}
+                                    checked={useWallet}
+                                    onCheckedChange={(is) => {
+                                        desk.clear();
+                                        setWantsWallet(is);
+                                    }}
+                                    disabled={isBusy || isOver}
+                                />
+                            )}
+                            {props.isPractice ? (
+                                <Alert
+                                    tone="info"
+                                    title={t('payments.pay.practice')}
+                                />
+                            ) : null}
+                            <LimitLine sending={isBusy} takesFocus />
+                            {isOver && !isBusy && desk.doubt === null ? (
+                                <Alert
+                                    tone="warning"
+                                    announce
+                                    title={t(
+                                        props.isDueAlone
+                                            ? 'payments.pay.over_due'
+                                            : 'payments.pay.over',
+                                    )}
                                 >
                                     <div className="flex flex-col items-start gap-3">
-                                        <p>{t('payments.pay.another.body')}</p>
+                                        <p>
+                                            {t(
+                                                props.isDueAlone
+                                                    ? 'payments.pay.over_due_body'
+                                                    : 'payments.pay.over_body',
+                                            )}
+                                        </p>
+                                        {toBooking}
+                                    </div>
+                                </Alert>
+                            ) : props.payUrl === null ? (
+                                <Alert
+                                    tone="warning"
+                                    title={t('payments.pay.paused')}
+                                >
+                                    <div className="flex flex-col items-start gap-3">
+                                        <p>{t('payments.pay.paused_body')}</p>
                                         {lookAgain}
                                     </div>
                                 </Alert>
-                            ) : null}
-                            <p className="text-body text-text-secondary">
-                                {t(
-                                    total === 0
-                                        ? 'payments.pay.how_wallet'
-                                        : 'payments.pay.how',
-                                )}
-                            </p>
-                            <Button
-                                variant={
-                                    isThisRunning || props.isPaidByAnother
-                                        ? 'secondary'
-                                        : 'primary'
+                            ) : props.running === 'due' ? (
+                                <DueElsewhere
+                                    url={props.runningUrl}
+                                    stopUrl={props.stopUrl}
+                                    lookAgain={lookAgain}
+                                />
+                            ) : (
+                                <>
+                                    {props.isPaidByAnother ? (
+                                        <Alert
+                                            tone="info"
+                                            title={t(
+                                                'payments.pay.another.title',
+                                            )}
+                                        >
+                                            <div className="flex flex-col items-start gap-3">
+                                                <p>
+                                                    {t(
+                                                        'payments.pay.another.body',
+                                                    )}
+                                                </p>
+                                                {lookAgain}
+                                            </div>
+                                        </Alert>
+                                    ) : null}
+                                    <p className="text-body text-text-secondary">
+                                        {t(
+                                            total === 0
+                                                ? 'payments.pay.how_wallet'
+                                                : 'payments.pay.how',
+                                        )}
+                                    </p>
+                                    <Button
+                                        variant={
+                                            isThisRunning ||
+                                            props.isPaidByAnother
+                                                ? 'secondary'
+                                                : 'primary'
+                                        }
+                                        loading={isBusy}
+                                        // As long as nobody knows what became of the last payment, the way on is to look.
+                                        disabled={
+                                            isOver ||
+                                            !isSeen ||
+                                            looking ||
+                                            desk.doubt !== null
+                                        }
+                                        className={`${wrapButton} self-start`}
+                                        onClick={press}
+                                    >
+                                        {label}
+                                    </Button>
+                                </>
+                            )}
+                            <PayNews
+                                desk={desk}
+                                parts={PARTS}
+                                canBePaid={
+                                    props.running === null &&
+                                    !props.isPaidByAnother
                                 }
-                                loading={isBusy}
-                                // As long as nobody knows what became of the last payment, the way on is to look.
-                                disabled={
-                                    isOver ||
-                                    !isSeen ||
-                                    looking ||
-                                    desk.doubt !== null
-                                }
-                                className={`${wrapButton} self-start`}
-                                onClick={press}
                             >
-                                {label}
-                            </Button>
-                        </>
-                    )}
-                    <PayNews
-                        desk={desk}
-                        parts={PARTS}
-                        canBePaid={
-                            props.running === null && !props.isPaidByAnother
-                        }
-                    >
-                        <NextStep
-                            problem={problem}
-                            now={taka}
-                            toBooking={toBooking}
-                        />
-                    </PayNews>
-                </AccountCard>
-                {isOver ? null : (
+                                <NextStep
+                                    problem={problem}
+                                    now={taka}
+                                    toBooking={toBooking}
+                                />
+                            </PayNews>
+                        </AccountCard>
+                    </>
+                )}
+                {isOver || isChecked ? null : (
                     <Button
                         asChild
                         variant="ghost"
@@ -297,7 +336,7 @@ function PayDeskPage(props: PayPage) {
                 )}
             </div>
             <ConfirmDialog
-                open={asksInstead}
+                open={asksInstead && !isChecked}
                 onOpenChange={setAsksInstead}
                 title={t('payments.pay.another.ask')}
                 description={t('payments.pay.another.ask_body')}

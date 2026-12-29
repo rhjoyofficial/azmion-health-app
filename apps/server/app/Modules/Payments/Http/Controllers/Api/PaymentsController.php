@@ -33,8 +33,11 @@ final class PaymentsController
 
         return self::data([
             'pay_by' => $offer->facts->payBy?->utc()->format('Y-m-d\TH:i:s\Z'),
+            'checked_until' => $offer->checkedUntil?->utc()->format('Y-m-d\TH:i:s\Z'),
+            'first_goes_back' => $offer->firstGoesBack,
             'is_open' => $offer->isOpen,
             'wallet_taka' => $offer->walletTaka,
+            'uses_wallet' => $offer->usesWallet,
             'with_wallet' => $offer->withWallet?->toArray(),
             'without_wallet' => $offer->withoutWallet->toArray(),
             'is_paid_by_another' => $offer->isPaidByAnother,

@@ -37,6 +37,7 @@ final class StepsPage
             'barName' => $this->parts->nameInBar($basis, $personId),
             'booking' => $this->parts->facts($booking),
             'payBy' => $booking->pay_by?->toIso8601ZuluString(),
+            'checkedUntil' => $this->parts->checkedUntilOf([$booking])[$booking->id] ?? null,
             // To the millisecond: the page counts the seconds from here.
             'serverNow' => $this->clock->now()->format('Y-m-d\TH:i:s.v\Z'),
             'readers' => $this->parts->readers($viewer, $booking),
@@ -46,7 +47,7 @@ final class StepsPage
             'rules' => $this->parts->rules($booking),
             'consent' => $this->parts->consent($viewer, $booking),
             'pay' => $this->parts->pay($viewer, $booking),
-            'cancel' => $this->parts->cancelOffer($booking),
+            'cancel' => $this->parts->cancelOffer($viewer, $booking),
             'timesUrl' => "/app/people/{$personId}/book/doctors/{$booking->doctor_id}",
             'emergencyUrl' => $this->parts->emergencyUrl($personId),
         ];
