@@ -17,14 +17,14 @@ final readonly class WayToCall implements CallDoor
     {
         $consult = $this->openConsult($bookingId);
 
-        return $consult === null ? null : route('app.people.consults.call.show', ['person' => $personId, 'consult' => $consult], absolute: false);
+        return $consult === null ? null : "/app/people/{$personId}/consults/{$consult}/call";
     }
 
     public function forDoctor(string $bookingId): ?string
     {
         $consult = $this->openConsult($bookingId);
 
-        return $consult === null ? null : route('console.consults.call.show', ['consult' => $consult], absolute: false);
+        return $consult === null ? null : "/console/consults/{$consult}/call";
     }
 
     private function openConsult(string $bookingId): ?string
