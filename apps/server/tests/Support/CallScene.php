@@ -21,6 +21,7 @@ use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Calls\Support\CallPlace;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Support\SlotDesk;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 
@@ -135,6 +136,23 @@ final class CallScene
         $this->server->join($room, $this->place($user)->livekit_identity, sound: $sends, picture: $sends);
 
         return $place;
+    }
+
+    /** Another doctor takes the consult over, as WP-19 will do it: a time of their own, and the yes of the patient is asked again. */
+    public function passTo(Doctor $next): void
+    {
+        DB::transaction(function () use ($next): void {
+            $slots = app(SlotDesk::class);
+            $old = (string) $this->bookingRow()->slot_id;
+            $new = BookingFixtures::slot($next->id, self::AT);
+            DB::table('bookings')->where('id', $this->bookingId)->update(['status' => 'rescheduled']);
+            $slots->free($old);
+            DB::table('slots')->where('id', $new)->update(['status' => 'held', 'hold_expires_at' => CalendarFixtures::at(self::AT)]);
+            DB::table('bookings')->where('id', $this->bookingId)->update(['slot_id' => $new, 'doctor_id' => $next->id, 'status' => 'confirmed']);
+            $slots->take($new, $this->bookingId);
+            DB::table('consults')->where('id', $this->consultId)->update(['doctor_id' => $next->id, 'consent_record_id' => null]);
+        });
+        app()->forgetScopedInstances();
     }
 
     /** The browser of this person is gone from the call server. */

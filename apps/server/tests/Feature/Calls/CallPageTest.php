@@ -60,9 +60,7 @@ it('gives the doctor the page with the checklist, the age and the sex', function
 it('tells the next doctor no more than the name before the patient has said yes to them', function (): void {
     DB::table('persons')->where('id', $this->scene->person->id)->update(['sex' => 'female']);
     $next = RosterFixtures::doctor(['DUT'], 'Nasrin Jahan');
-    DB::table('slots')->where('booking_id', $this->scene->bookingId)->update(['doctor_id' => $next->id]);
-    DB::table('bookings')->where('id', $this->scene->bookingId)->update(['doctor_id' => $next->id]);
-    DB::table('consults')->where('id', $this->scene->consultId)->update(['doctor_id' => $next->id, 'consent_record_id' => null]);
+    $this->scene->passTo($next);
     OfficeFixtures::signIn(RosterFixtures::login($next), Surface::Console);
     $props = CallPagesContract::props($this->room);
 

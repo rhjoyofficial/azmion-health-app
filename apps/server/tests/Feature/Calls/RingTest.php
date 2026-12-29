@@ -37,6 +37,9 @@ beforeEach(function (): void {
     /** Time goes by, the doctor stays, and the messages that are due go out. */
     $this->wait = function (int $seconds): int {
         $this->scene->run($seconds);
+        // On a real queue the job of an SMS that may leave later waits for its moment; the queue `sync` knows no waiting.
+        DB::table('message_logs')->where('status', 'queued')->where('due_at', '<=', $this->scene->clock->now()->format('Y-m-d H:i:s.uP'))
+            ->pluck('id')->each(fn (string $id) => MessageFixtures::send($id));
         MessageFixtures::minute();
 
         return count($this->sms->handed);
