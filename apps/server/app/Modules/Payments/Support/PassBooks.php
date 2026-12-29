@@ -26,20 +26,37 @@ final class PassBooks
     /**
      * What the booking stands at before the pass, under the locks 9 to 13. A consult that cost nothing has no share, and nobody loses one.
      *
-     * @throws PaymentProblem share_released (409): the consult was, and nothing of it can be given to another doctor
+     * @throws PaymentProblem share_released (409): the consult was, and nothing of it can be given to another doctor. by_the_hour (409): it is of
+     *                        the queue of the doctors on duty, nobody has a share of it
      */
     public function read(PassDeal $deal): ConsultMoney
     {
         $booking = $this->bookings->lock($deal->bookingId) ?? throw new LogicException("pass {$deal->id} has no booking");
         $money = $this->reader->read($booking);
         if ($money->earning === null && $deal->oldTaka > 0) {
-            throw new LogicException("booking {$deal->bookingId} has a price and no share of a doctor, so it cannot be passed on");
+            throw new PaymentProblem('by_the_hour');
         }
         if ($money->earning?->released_at !== null) {
             throw new PaymentProblem('share_released');
         }
 
         return $money;
+    }
+
+    /**
+     * The same question without a lock, for a page and before money is taken: the word of read(), or null when the consult can go on.
+     *
+     * @return 'by_the_hour'|'share_released'|null
+     */
+    public static function whyNot(PassDeal $deal): ?string
+    {
+        $share = DoctorEarning::query()->where('booking_id', $deal->bookingId)->where('kind', 'consult')->whereNull('ended_at')->first(['id', 'released_at']);
+
+        return match (true) {
+            $share === null => $deal->oldTaka > 0 ? 'by_the_hour' : null,
+            $share->released_at !== null => 'share_released',
+            default => null,
+        };
     }
 
     /** The whole price with the new doctor: our service charge of the first payment stays as it was. */

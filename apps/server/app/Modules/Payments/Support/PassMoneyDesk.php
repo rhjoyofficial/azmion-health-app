@@ -46,7 +46,7 @@ final class PassMoneyDesk implements PassMoney
         $wallet = min($more, $this->wallet->free($payer->id));
 
         return ['old_taka' => $pass->oldTaka, 'new_taka' => $pass->newTaka, 'difference_taka' => $pass->differenceTaka(), 'wallet_taka' => $wallet, 'due_taka' => $more - $wallet,
-            'due_allowed' => $this->mayOwe($pass->personId, $more - $wallet)];
+            'due_allowed' => $this->mayOwe($pass->personId, $more - $wallet), 'why_not' => PassBooks::whyNot($pass)];
     }
 
     public function pay(string $interventionId, User $payer, bool $useWallet, int $shownTaka, bool $insteadOfAnother = false): StartedPayment
