@@ -8,6 +8,10 @@ Our own small AI service (plan-WP-20). It has no password to our database, none 
 - `testing/` is the practice AI in a bad mood (slow, silent, half, wrong, broken). It lies in the image `test` only.
 - No sound is decoded here yet: the practice AI hears nothing. The adapter that does brings its decoder with it.
 
+- `app/store.py` keeps three promises: what lies in memory ends by its own timer, one account holds every byte, a deleted task stays deleted.
+
+**Moving it to another machine:** first TLS with a checked certificate between the two, then the move. Today both stand in one private Docker network of one machine, and the calls are signed but not hidden.
+
 Everything runs in Docker (from the root of the repo):
 
     docker build --target test -t dorodi-ai:test services/ai

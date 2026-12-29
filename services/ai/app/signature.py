@@ -24,6 +24,7 @@ class Secrets:
 class SignedCall:
     signature: str
     body_hash: str
+    signed_at: int = 0
 
 
 def body_hash(body: bytes) -> str:
@@ -50,7 +51,7 @@ def check_call(secrets: Secrets, method: str, path: str, headers: Mapping[str, s
     expected = sign_call(secrets, method, path, timestamp, content_hash)
     if not hmac.compare_digest(expected.encode(), signature.encode()):
         return None
-    return SignedCall(signature, content_hash)
+    return SignedCall(signature, content_hash, int(timestamp))
 
 
 def answer_headers(secrets: Secrets, call: SignedCall, job: str, status: int, body: bytes, now: int) -> dict[str, str]:

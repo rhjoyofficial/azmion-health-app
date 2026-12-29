@@ -24,6 +24,7 @@ type RefusalCode = Literal[
     "not_a_sound",
     "no_sound",
     "unknown_job",
+    "forgotten",
     "other_content",
     "unknown_adapter",
     "busy",

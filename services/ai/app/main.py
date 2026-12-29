@@ -7,7 +7,7 @@ import sys
 import time
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from fastapi import FastAPI, Request, Response
 from pydantic import ValidationError
@@ -20,7 +20,7 @@ from app.runner import run
 from app.signature import Secrets, SignedCall, answer_headers, body_hash, check_call
 from app.sounds import MAX_BYTES as SOUND_BYTES
 from app.sounds import is_sound
-from app.store import Busy, OtherContent, Store
+from app.store import MOST_BYTES, MOST_SOUND_BYTES, Busy, Gone, OtherContent, Room, Store
 
 TASK_BYTES = 2 * 1_048_576
 WAIT_SECONDS = 10.0
@@ -31,6 +31,7 @@ STATUS_OF: dict[RefusalCode, int] = {
     "unknown_job": 404,
     "other_content": 409,
     "no_sound": 409,
+    "forgotten": 410,
     "too_big": 413,
     "bad_request": 422,
     "not_a_sound": 422,
@@ -52,6 +53,8 @@ class Service:
     store: Store
     wait_seconds: float = WAIT_SECONDS
     clock: Callable[[], float] = time.time
+    # A restart forgets which tasks were deleted, so nothing that was signed before it is listened to.
+    began: int = field(default_factory=lambda: int(time.time()))
 
 
 def say(job: str, kind: str, status: str, error: str | None, ms: int) -> None:
@@ -87,7 +90,7 @@ def create_app(service: Service) -> ASGIApp:  # noqa: C901 the five doors stand 
 
     def is_known(request: Request) -> SignedCall:
         call = check_call(service.secrets, request.method, request.url.path, request.headers, int(service.clock()))
-        if call is None or request.url.query != "":
+        if call is None or request.url.query != "" or call.signed_at < service.began:
             raise Refused("bad_signature")
         return call
 
@@ -98,14 +101,15 @@ def create_app(service: Service) -> ASGIApp:  # noqa: C901 the five doors stand 
     def refusal(call: SignedCall, job: str, code: RefusalCode) -> Response:
         return signed(call, job, STATUS_OF[code], json.dumps({"error": code}).encode())
 
-    async def read(request: Request, call: SignedCall, most: int) -> bytes:
-        """Counted while it comes in: a wrong length in the head deceives nobody."""
+    async def read(request: Request, call: SignedCall, most: int, room: Room) -> bytes:
+        """Counted while it comes in: a wrong length in the head deceives nobody, and what is half here is in the account too."""
         parts: list[bytes] = []
         size = 0
         async for part in request.stream():
             size += len(part)
             if size > most:
                 raise Refused("too_big")
+            room.grow(len(part))
             parts.append(part)
         body = b"".join(parts)
         if body_hash(body) != call.body_hash:
@@ -131,34 +135,41 @@ def create_app(service: Service) -> ASGIApp:  # noqa: C901 the five doors stand 
     @app.put("/v1/sounds/{name}")
     async def put_sound(name: str, request: Request) -> Response:
         call = is_known(request)
+        room = service.store.reserve(MOST_SOUND_BYTES)
+        is_kept = False
         try:
-            data = await read(request, call, SOUND_BYTES)
+            data = await read(request, call, SOUND_BYTES, room)
             job = _uuid(name)
             if not is_sound(data):
                 raise Refused("not_a_sound")
-            service.store.put_sound(job, data, call.body_hash)
-        except OtherContent:
-            return refusal(call, name, "other_content")
-        except Busy:
-            return refusal(call, name, "busy")
-        except Refused as problem:
-            return refusal(call, name, problem.code)
+            service.store.put_sound(job, data, call.body_hash, room)
+            is_kept = True
+        except (Refused, *REFUSED_BY_STORE) as problem:
+            return refusal(call, name, _code(problem))
+        finally:
+            # Also when the line breaks in the middle or the call is cancelled.
+            if not is_kept:
+                room.give_back()
         return signed(call, name, 204)
 
     @app.post("/v1/jobs")
     async def post_job(request: Request) -> Response:
         call = is_known(request)
         name = NOBODY
+        room = service.store.reserve(MOST_BYTES)
+        has_begun = False
         try:
-            wish, task = _task(await read(request, call, TASK_BYTES))
+            wish, task = _task(await read(request, call, TASK_BYTES, room))
             name = str(wish.id)
             work = service.store.find(wish.id, call.body_hash)
             if work is None:
-                work = _start(service, wish, task, call.body_hash)
-        except OtherContent:
-            return refusal(call, name, "other_content")
-        except Refused as problem:
-            return refusal(call, name, problem.code)
+                work = _start(service, wish, task, call.body_hash, room)
+                has_begun = True
+        except (Refused, *REFUSED_BY_STORE) as problem:
+            return refusal(call, name, _code(problem))
+        finally:
+            if not has_begun:
+                room.give_back()
         return await told(call, wish.id, work, service.wait_seconds)
 
     @app.get("/v1/jobs/{name}")
@@ -183,6 +194,21 @@ def create_app(service: Service) -> ASGIApp:  # noqa: C901 the five doors stand 
     return Quiet(app)
 
 
+REFUSED_BY_STORE = (Busy, Gone, OtherContent)
+
+
+def _code(problem: Exception) -> RefusalCode:
+    match problem:
+        case Refused():
+            return problem.code
+        case Gone():
+            return "forgotten"
+        case OtherContent():
+            return "other_content"
+        case _:
+            return "busy"
+
+
 def _uuid(name: str) -> uuid.UUID:
     try:
         job = uuid.UUID(name)
@@ -203,16 +229,16 @@ def _task(body: bytes) -> tuple[JobRequest, Task]:
     return wish, Task(wish.kind, wish.prompt_version, wish.language, wish.case, inputs)  # type: ignore[arg-type]
 
 
-def _start(service: Service, wish: JobRequest, task: Task, content_hash: str) -> asyncio.Task[JobAnswer]:
+def _start(service: Service, wish: JobRequest, task: Task, content_hash: str, room: Room) -> asyncio.Task[JobAnswer]:
     adapter = service.adapters.get(wish.adapter)
     if adapter is None:
         raise Refused("unknown_adapter")
     if service.store.is_full():
         raise Refused("busy")
-    sound = service.store.take_sound(wish.id) if wish.kind in NEEDS_SOUND else None
-    if sound is None and wish.kind in NEEDS_SOUND:
+    needs_sound = wish.kind in NEEDS_SOUND
+    if needs_sound and not service.store.has_sound(wish.id):
         raise Refused("no_sound")
-    return service.store.start(wish.id, content_hash, lambda: run(wish, task, adapter, sound, say))
+    return service.store.start(wish.id, content_hash, lambda sound: run(wish, task, adapter, sound if needs_sound else None, say), room)
 
 
 def from_surroundings(adapters: dict[str, Adapter]) -> ASGIApp:
