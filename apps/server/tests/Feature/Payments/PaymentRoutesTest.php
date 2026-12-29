@@ -78,7 +78,7 @@ const PAY_BANK_ROUTES = [
 function pay13_wanted(): array
 {
     // Each kind of request has its own right: the route asks for one of them, TwoPeople for the one of the row.
-    $anyOf = 'can_any:'.implode(',', array_values(array_unique(MoneyRights::OF_KIND)));
+    $anyOf = 'can_any:'.implode(',', MoneyRights::agreeing());
     $approvals = array_fill_keys(['POST admin/money/approvals/{approval}/approve', 'POST admin/money/approvals/{approval}/refuse'], [$anyOf, 'step_up', 'throttle:api']);
     $with = static fn (array $before, array $routes): array => array_map(static fn (array $own): array => [...$before, ...$own], $routes);
     $all = [...$with(PAY_PATIENT, PAY_PATIENT_ROUTES), ...$with(PAY_ADMIN, [...PAY_ADMIN_ROUTES, ...$approvals]), ...$with(PAY_APP, PAY_APP_ROUTES), ...PAY_BANK_ROUTES];

@@ -108,6 +108,15 @@ it('closes a share of which nothing is left without an entry', function (): void
         ->and(DB::table('journal_entries')->where('kind', 'earnings_released')->exists())->toBeFalse();
 });
 
+it('closes a share of nothing, as a pass to a doctor who earns nothing leaves one', function (): void {
+    Earn::over($this->booking, '2027-01-17 03:20:00+00');
+    $second = Pay::booked($this->user, $this->person->id, BookingFixtures::slot($this->doctor, '2027-01-18 09:00'));
+    Earn::over($second, '2027-01-17 03:20:00+00');
+    $none = DoctorEarning::factory()->create(['booking_id' => $second->id, 'doctor_id' => $this->doctor, 'share_taka' => 0, 'base_taka' => 0, 'posted_entry_id' => null, 'release_at' => '2027-01-24 03:20:00+00']);
+
+    expect(($this->at)('2027-01-25 03:20:00'))->toBe([0, 400, 0])->and($none->refresh()->released_at)->not->toBeNull()->and($none->released_entry_id)->toBeNull();
+});
+
 it('takes the days from the setting at the time the share gets its day', function (): void {
     Pay::set('payouts.earnings_hold_days', 2);
     Earn::over($this->booking, '2027-01-17 03:20:00+00');

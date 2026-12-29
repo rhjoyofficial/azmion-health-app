@@ -64,16 +64,19 @@ final class DoctorMoneyFixtures
             ? [JournalLine::debit($bank, $taka), JournalLine::credit($doctor, $taka)] : [JournalLine::debit($doctor, -$taka), JournalLine::credit($bank, -$taka)]);
     }
 
+    /** With a phone number, as everybody who signed up. */
     public static function login(string $doctorId): User
     {
-        return User::query()->findOrFail(Doctor::query()->findOrFail($doctorId)->user_id);
+        $login = User::query()->findOrFail(Doctor::query()->findOrFail($doctorId)->user_id);
+        $login->phone_hash === null && $login->forceFill(User::factory()->withPhone()->make()->only(['phone_enc', 'phone_hash']))->save();
+
+        return $login;
     }
 
     /** The login of this doctor as a real one: with the role, a phone and a second step, able to open the console. */
     public static function working(string $doctorId): User
     {
         $login = self::login($doctorId);
-        $login->forceFill(User::factory()->withPhone()->make()->only(['phone_enc', 'phone_hash']))->save();
         UserRole::factory()->code('DOC')->create(['user_id' => $login->id]);
         UserTwoFactor::factory()->create(['user_id' => $login->id, 'method' => 'pin', 'enabled' => true]);
 

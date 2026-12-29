@@ -12,7 +12,9 @@ use App\Modules\Payments\Contracts\PayoutAccount;
 use App\Modules\Payments\Models\PayoutHold;
 use App\Modules\Payments\Models\PayoutItem;
 use App\Modules\Payments\Models\PayoutRun;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\DoctorMoneyFixtures as Earn;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PayFixtures as Pay;
@@ -147,6 +149,18 @@ it('marks an item as failed with a second person, and the money is ready again',
 
     expect($item->refresh()->status)->toBe('failed')->and(Earn::status($this->requests[0]))->toBe('failed')->and(Earn::books($this->one))->toBe([0, 3000, 0])
         ->and(PayoutRun::query()->sole()->status)->toBe('paid')->and(Earn::ask($this->one, 3000)->status)->toBe('requested');
+});
+
+it('takes an admin as the second person of finance, who cannot say it first', function (): void {
+    $item = Earn::sent($this->maker, $this->approver, $this->requests[0]);
+    expect(fn () => app(ItemFailed::class)->ask($this->third, $item->id, 'failed', 'The bank refused the number'))->toThrow(AuthorizationException::class);
+    $asked = app(ItemFailed::class)->ask($this->maker, $item->id, 'failed', 'The bank refused the number');
+    app()->forgetScopedInstances();
+    expect(fn () => app(DecideApproval::class)->handle(OfficeFixtures::office(['OPS'], 'Desk Office'), $asked->id, true))->toThrow(NotFoundHttpException::class);
+
+    ($this->call)(DecideApproval::class, $this->third, $asked->id, true);
+
+    expect($item->refresh()->status)->toBe('failed')->and($item->marked_by)->toBe($this->third->id);
 });
 
 it('leaves an item alone when the second person says no', function (): void {

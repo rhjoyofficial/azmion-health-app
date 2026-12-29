@@ -176,8 +176,9 @@ it('asks the right of the kind already when somebody asks, and again of the one 
 it('knows the right of every kind the database knows', function (): void {
     preg_match_all("/'([a-z_]+)'/", (string) DB::scalar("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'money_approvals_kind_check'"), $kinds);
     $known = MoneyRights::OF_KIND;
+    expect(array_keys($known))->toContain(...array_keys(MoneyRights::AGREES));
     expect($kinds[1])->not->toBe([])->and(array_keys($known))->toEqualCanonicalizing($kinds[1]);
-    $keys = array_unique([...array_values($known), MoneyRights::HAND_REFUND, ...MoneyRights::OFFICE_CANCEL]);
+    $keys = array_unique([...array_values($known), ...MoneyRights::agreeing(), MoneyRights::HAND_REFUND, ...MoneyRights::OFFICE_CANCEL]);
     expect(DB::table('permissions')->whereIn('key', $keys)->count())->toBe(count($keys));
 });
 
