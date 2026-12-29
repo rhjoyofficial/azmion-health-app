@@ -7,6 +7,7 @@ import type { ComponentProps } from 'react';
 import {
     Tooltip,
     TooltipContent,
+    TooltipProvider,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { Icon } from '@/kit/icons/icon';
@@ -59,9 +60,12 @@ export function IconButton({
     }
 
     return (
-        <Tooltip>
-            <TooltipTrigger asChild>{button}</TooltipTrigger>
-            <TooltipContent>{label}</TooltipContent>
-        </Tooltip>
+        // Its own provider: app.tsx has none, so a page without a tooltip does not carry one.
+        <TooltipProvider delayDuration={0}>
+            <Tooltip>
+                <TooltipTrigger asChild>{button}</TooltipTrigger>
+                <TooltipContent>{label}</TooltipContent>
+            </Tooltip>
+        </TooltipProvider>
     );
 }

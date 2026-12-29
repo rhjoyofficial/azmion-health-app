@@ -23,6 +23,19 @@ export type NavNode = {
     children?: NavNode[];
 };
 
+/** How much waits behind a node: the number of an item, or the sum of what a group holds. */
+export function waitingIn(
+    node: NavNode,
+    counts: Readonly<Record<string, number>>,
+): number {
+    return node.children
+        ? node.children.reduce(
+              (sum, child) => sum + waitingIn(child, counts),
+              0,
+          )
+        : (node.count ?? counts[node.key] ?? 0);
+}
+
 /** Nodes the user may open: a node without the permission goes, so does a parent left empty. */
 export function visibleNodes(
     nodes: readonly NavNode[],

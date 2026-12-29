@@ -1,0 +1,28 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Vault\Support;
+
+/**
+ * The addresses of a person's vault on the patient website, as paths: they never hold a host, so none can come from the request
+ * (OutboundLinksTest). The routes are in routes/web-items.php and routes/web-shares.php.
+ */
+final class VaultAddress
+{
+    /** The vault itself, or the page under it. */
+    public static function of(string $personId, string $page = ''): string
+    {
+        return "/app/people/{$personId}/vault".($page === '' ? '' : "/{$page}");
+    }
+
+    public static function item(string $personId, string $itemId): string
+    {
+        return self::of($personId, "items/{$itemId}");
+    }
+
+    public static function upload(string $personId, string $uploadId): string
+    {
+        return self::of($personId, "uploads/{$uploadId}");
+    }
+}

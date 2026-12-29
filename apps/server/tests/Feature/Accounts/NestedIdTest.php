@@ -37,7 +37,10 @@ it('finds a hidden item only through its own person', function (string $owner, s
 
     if ($side === 'web') {
         PeopleFixtures::web($caller, stepUp: true);
-        PeopleFixtures::form('delete', "/app/people/{$own->id}/hidden-items/{$rule->id}")->assertNotFound();
+        // Their own page: back to its list with one sentence, the same for a stranger's id and for one that nobody has (BackToList).
+        foreach ([$rule->id, strtolower((string) Str::uuid7())] as $id) {
+            PeopleFixtures::form('delete', "/app/people/{$own->id}/hidden-items/{$id}")->assertStatus(303)->assertRedirect("/app/people/{$own->id}/sharing")->assertSessionHasErrors('form');
+        }
         PeopleFixtures::form('delete', "/app/people/{$stranger->id}/hidden-items/{$rule->id}")->assertNotFound();
     } else {
         $headers = PeopleFixtures::app($caller, stepUp: true);

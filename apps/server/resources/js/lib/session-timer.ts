@@ -23,10 +23,12 @@ export type SessionTimerOptions = {
 };
 
 export type SessionTimer = {
-    /** Starts (or restarts) the clock from now. */
-    start: () => void;
+    /** Starts (or restarts) the clock from now, also after the end; with the seconds the server still has, when it said them. */
+    start: (seconds?: number) => void;
     /** Activity: the full idle time starts again, the warning closes. Ignored once expired. */
     reset: () => void;
+    /** The session is over although the clock still ran: the server said so. `start` begins again. */
+    end: () => void;
     /** Stops every timer (unmount). */
     stop: () => void;
     /** Whole seconds until the end (0 once expired). */
@@ -88,8 +90,10 @@ export function createSessionTimer(options: SessionTimerOptions): SessionTimer {
         timer = setTimeout(schedule, left - warnMs);
     };
 
-    const start = () => {
-        deadline = now() + idleMs;
+    const start = (seconds?: number) => {
+        deadline =
+            now() +
+            (seconds === undefined ? idleMs : Math.min(seconds * 1000, idleMs));
         phase = 'idle';
         schedule();
     };
@@ -100,6 +104,10 @@ export function createSessionTimer(options: SessionTimerOptions): SessionTimer {
             if (phase !== 'expired') {
                 start();
             }
+        },
+        end: () => {
+            clear();
+            phase = 'expired';
         },
         stop: clear,
         secondsLeft,

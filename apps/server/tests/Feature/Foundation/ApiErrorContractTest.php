@@ -388,7 +388,7 @@ it('leaves the web alone: a web address is never answered with an API problem', 
     $guest = $this->getJson('/app');
 
     $json->assertNotFound();
-    $page->assertNotFound()->assertInertia(fn (Assert $error) => $error->component('error')->where('status', 404)->etc());
+    $page->assertNotFound()->assertInertia(fn (Assert $error) => $error->component('website/error', false)->where('status', 404)->etc());
     $guest->assertUnauthorized();
     expect((string) $json->headers->get('Content-Type'))->not->toContain('problem+json')
         ->and($json->json('message'))->toBeString()

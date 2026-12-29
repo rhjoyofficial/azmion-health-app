@@ -8,8 +8,9 @@ use App\Core\Http\ProblemValidation;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * POST /admin/cms/entries/{entry}/legal-draft (plan-WP-09 decision 43): { set: true|false, reason }. Who may clear
- * the flag (ADM with a fresh step-up) is checked by SetLegalDraft.
+ * POST /admin/cms/entries/{entry}/legal-draft (plan-WP-09 decision 43): { set: true|false, reason, version }. Who
+ * may clear the flag (ADM with a fresh step-up) is checked by SetLegalDraft, and so is the row version the page showed: a
+ * clear without it is answered stale_write.
  */
 final class LegalDraftRequest extends FormRequest
 {
@@ -21,6 +22,7 @@ final class LegalDraftRequest extends FormRequest
         return [
             'set' => ['required', 'boolean'],
             'reason' => ['required', 'string', 'max:500', 'not_regex:/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/'],
+            'version' => ['nullable', 'string', 'max:200'],
         ];
     }
 
@@ -32,5 +34,12 @@ final class LegalDraftRequest extends FormRequest
     public function reason(): string
     {
         return trim((string) $this->validated('reason'));
+    }
+
+    public function version(): ?string
+    {
+        $version = $this->validated('version');
+
+        return is_string($version) && $version !== '' ? $version : null;
     }
 }

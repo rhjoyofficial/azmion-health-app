@@ -7,6 +7,7 @@ import type { ComponentProps } from 'react';
 import { applyDigits } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import { cn } from '@/lib/utils';
+import { useSwitchedOff } from './switched-off';
 
 const DIGITS_ONLY = '^[0-9০-৯]+$';
 
@@ -33,21 +34,26 @@ export function OtpInput({
 }: CodeProps & { length?: number }) {
     const { digits } = useI18n();
     const invalid = props['aria-invalid'] === true;
+    const off = useSwitchedOff<HTMLInputElement>({ ...props, disabled });
 
     return (
         <OTPInput
             maxLength={length}
             value={value}
-            onChange={(next: string) => onChange?.(toLatin(next))}
+            onChange={(next: string) => {
+                // The package takes a code that is pasted also where it is only to read.
+                if (!disabled) {
+                    onChange?.(toLatin(next));
+                }
+            }}
             onComplete={(next: string) => onComplete?.(toLatin(next))}
             pattern={DIGITS_ONLY}
             pasteTransformer={(pasted) => toLatin(pasted).replace(/\D/g, '')}
             inputMode="numeric"
             autoComplete="one-time-code"
             pushPasswordManagerStrategy="none"
-            disabled={disabled}
             containerClassName={cn(
-                'group flex items-center gap-2 has-disabled:cursor-not-allowed',
+                'group flex items-center gap-2 has-disabled:cursor-not-allowed has-aria-disabled:cursor-not-allowed',
                 className,
             )}
             render={({ slots }) =>
@@ -78,6 +84,7 @@ export function OtpInput({
                 ))
             }
             {...props}
+            {...off}
         />
     );
 }
@@ -92,22 +99,27 @@ export function PinInput({
     ...props
 }: CodeProps & { length?: 4 | 5 | 6 }) {
     const invalid = props['aria-invalid'] === true;
+    const off = useSwitchedOff<HTMLInputElement>({ ...props, disabled });
 
     return (
         <OTPInput
             type="password"
             maxLength={length}
             value={value}
-            onChange={(next: string) => onChange?.(toLatin(next))}
+            onChange={(next: string) => {
+                // The package takes a code that is pasted also where it is only to read.
+                if (!disabled) {
+                    onChange?.(toLatin(next));
+                }
+            }}
             onComplete={(next: string) => onComplete?.(toLatin(next))}
             pattern={DIGITS_ONLY}
             pasteTransformer={(pasted) => toLatin(pasted).replace(/\D/g, '')}
             inputMode="numeric"
             autoComplete="off"
             pushPasswordManagerStrategy="none"
-            disabled={disabled}
             containerClassName={cn(
-                'flex min-h-touch items-center gap-4 px-2 has-disabled:cursor-not-allowed',
+                'flex min-h-touch items-center gap-4 px-2 has-disabled:cursor-not-allowed has-aria-disabled:cursor-not-allowed',
                 className,
             )}
             render={({ slots, isFocused }) =>
@@ -131,6 +143,7 @@ export function PinInput({
                 ))
             }
             {...props}
+            {...off}
         />
     );
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -25,6 +26,11 @@ beforeEach(function (): void {
         Route::get('/_errors/broken', fn () => throw new RuntimeException('boom'));
         Route::get('/_errors/down', fn () => abort(503));
         Route::post('/_errors/expired', fn () => throw new TokenMismatchException);
+        Route::post('/_errors/save', fn () => throw new RuntimeException('boom'));
+        Route::post('/app/_errors/save', fn () => throw new RuntimeException('boom'));
+        Route::put('/_errors/save-down', fn () => abort(503));
+        Route::post('/_errors/save-forbidden', fn () => abort(403));
+        Route::post('/_errors/save-gone', fn () => abort(404));
     });
     Route::getRoutes()->refreshNameLookups();
 });
@@ -39,7 +45,7 @@ it('renders the error page for each status, with the shared props', function (st
             ->has('brand')
             ->etc());
 })->with([
-    'not found (outside every route)' => ['/no-such-page', 404],
+    'not found (outside every route, under a signed-in area; elsewhere the website answers, SiteNotFoundTest)' => ['/app/no-such-page', 404],
     'no permission' => ['/_errors/forbidden', 403],
     'server error' => ['/_errors/broken', 500],
     'unavailable' => ['/_errors/down', 503],
@@ -47,7 +53,7 @@ it('renders the error page for each status, with the shared props', function (st
 
 it('renders it in the page language', function (): void {
     $this->withUnencryptedCookie('locale', 'bn')
-        ->get('/no-such-page')
+        ->get('/app/no-such-page')
         ->assertInertia(fn (Assert $page) => $page->where('prefs.locale', 'bn')->etc());
 });
 
@@ -71,7 +77,23 @@ it('sends an expired page back with a notice instead of an error modal', functio
         ->assertSessionHas(SessionKey::FLASH_DATA.'.toast', [
             'type' => 'error',
             'message' => __('feedback.error_page.419.message'),
-        ]);
+        ])
+        // Without an error a 303 is a success for Inertia, and the page said "saved". It has no words: the notice says it.
+        ->assertSessionHasErrors(['expired' => '']);
+});
+
+// Inertia calls a 303 without errors a success: the page would say "saved" and close its form for a write
+// that the token check stopped. The key has no words: the notice above is the one place that says it.
+it('tells the page of an expired form that nothing was done', function (): void {
+    $this->from('/settings')
+        ->withHeaders(['X-Inertia' => 'true'])
+        ->post('/_errors/expired')
+        ->assertRedirect('/settings')
+        ->assertSessionHasErrors(['expired' => '']);
+
+    foreach (['bn', 'en'] as $locale) {
+        expect(trans('feedback.error_page.419.message', [], $locale))->toContain($locale === 'bn' ? 'শেষ কাজটি হয়নি' : 'Your last step was not done');
+    }
 });
 
 it('leaves JSON errors as JSON', function (): void {
@@ -164,4 +186,98 @@ it('ignores a locale cookie outside the allow-list on a real token failure', fun
         ]);
 
     expect(app()->getLocale())->toBe('bn');
+});
+
+// A write of Inertia that fails gets its plain status and never a page: for Inertia every page is a success, so the page said "Saved"
+// about nothing, and what was typed was gone (WALK-W23A-2, N1; WALK-W12A-2, A). The browser tells it in words
+// (resources/js/hooks/use-failed-answer-toast.ts). FailedWritesTest walks every write route of the app.
+describe('a failed write of Inertia', function (): void {
+    beforeEach(function (): void {
+        config(['app.debug' => false]);
+        $this->withHeaders([
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request()),
+            'Referer' => url('/settings?tab=two'),
+        ]);
+    });
+
+    it('gets the plain status, and no page', function (string $method, string $url, int $status): void {
+        $response = $this->call($method, $url, server: $this->transformHeadersToServerVars([]));
+
+        $response->assertStatus($status)->assertHeaderMissing('X-Inertia')->assertDontSee('boom');
+        // The view of a page of the app is the root view of Inertia.
+        expect($response->original instanceof View ? $response->original->name() : null)->not->toBe('app');
+    })->with([
+        'server error' => ['POST', '/_errors/save', 500],
+        'unavailable' => ['PUT', '/_errors/save-down', 503],
+        'no permission' => ['POST', '/_errors/save-forbidden', 403],
+        'gone' => ['POST', '/_errors/save-gone', 404],
+        'outside every route' => ['DELETE', '/no-such-page', 404],
+    ]);
+
+    it('goes back with a notice when the page has expired', function (): void {
+        $this->post('/_errors/expired')->assertRedirect('/settings?tab=two')->assertSessionHas(SessionKey::FLASH_DATA.'.toast');
+    });
+
+    it('is not a page that is only opened: that one gets the error page', function (string $url, int $status): void {
+        $this->get($url)->assertStatus($status)->assertHeader('X-Inertia', 'true')->assertJsonPath('component', 'error')->assertJsonPath('props.lastPage', null);
+    })->with([
+        'server error' => ['/_errors/broken', 500],
+        'unavailable' => ['/_errors/down', 503],
+        'no permission' => ['/_errors/forbidden', 403],
+        'not found (elsewhere the website answers, SiteNotFoundTest)' => ['/app/no-such-page', 404],
+    ]);
+
+    it('leaves a partial reload as it is', function (): void {
+        $this->withHeaders(['X-Inertia-Partial-Component' => 'admin/items', 'X-Inertia-Partial-Data' => 'items'])
+            ->get('/_errors/broken')->assertStatus(500)->assertHeaderMissing('X-Inertia');
+    });
+});
+
+// The framework has only English words for these, and a bare page (review of failed writes, L4).
+describe('a status without a page of its own, opened without Inertia', function (): void {
+    beforeEach(fn () => config(['app.debug' => false]));
+
+    it('is the plain page in both languages', function (int $status): void {
+        Route::middleware('web')->get('/_errors/plain', fn () => abort($status, 'Raw English words', ['X-Kept' => 'yes']));
+
+        $this->get('/_errors/plain')->assertStatus($status)->assertHeader('X-Kept', 'yes')
+            ->assertHeader('Content-Type', 'text/html; charset=utf-8')
+            ->assertSee('This page cannot be shown right now.')->assertSee('এই পাতাটি এখন দেখানো যাচ্ছে না।')
+            ->assertDontSee('Raw English words');
+    })->with([400, 401, 413, 422, 429]);
+
+    // Under a signed-in area. Elsewhere the website answers with its 404 (SiteNotFoundTest).
+    it('leads away from an address that only takes a form', function (): void {
+        $this->from('/settings')->get('/app/_errors/save')->assertStatus(405)->assertHeader('Allow', 'POST')->assertSee('href="/settings"', false);
+        $this->flushHeaders()->get('/app/_errors/save')->assertStatus(405)->assertSee('href="/"', false);
+    });
+
+    it('leaves the answer of whoever brought one', function (): void {
+        Route::middleware('web')->get('/_errors/own', fn () => throw new HttpResponseException(response('Own words', 422)));
+
+        $this->get('/_errors/own')->assertStatus(422)->assertSee('Own words');
+        $this->getJson('/app/_errors/save')->assertStatus(405)->assertHeader('Content-Type', 'application/json');
+        $this->withHeaders(['X-Inertia' => 'true'])->get('/app/_errors/save')->assertStatus(405)->assertDontSee('This page cannot');
+    });
+});
+
+// A form without Inertia (WALK-W12A-2, A): the address of a write answers no GET, so "Reload" on the error page ended in a bare 405.
+it('names the last page on the error page of a form without Inertia, and only a page of ours', function (?string $referer, string $lastPage): void {
+    $this->withHeaders($referer === null ? [] : ['Referer' => str_replace('{ours}', url(''), $referer)])
+        ->post('/_errors/save')
+        ->assertStatus(500)
+        ->assertInertia(fn (Assert $page) => $page->component('error')->where('lastPage', $lastPage)->etc());
+})->with([
+    'the page with the form' => ['{ours}/settings?tab=two', '/settings?tab=two'],
+    'a page of somebody else' => ['https://elsewhere.example/settings', '/'],
+    'a host that only begins like ours' => ['{ours}1/settings', '/'],
+    'a path that would lead to another host' => ['{ours}//elsewhere.example/settings', '/'],
+    'a host with a name before it' => ['{ours}@elsewhere.example/settings', '/'],
+    'the address of the write itself' => ['{ours}/_errors/save', '/'],
+    'none' => [null, '/'],
+]);
+
+it('names no last page where a reload asks for the same page again', function (): void {
+    $this->get('/_errors/broken')->assertInertia(fn (Assert $page) => $page->where('lastPage', null)->etc());
 });

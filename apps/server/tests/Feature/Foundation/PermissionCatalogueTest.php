@@ -82,7 +82,7 @@ describe('the matrix file against spec/03 section 3', function (): void {
 
         expect($yardstick['roles'])->toBe(PERMS_ROLE_ORDER)
             ->and(array_keys($yardstick['modules']))->toBe(array_map(fn (int $n): string => sprintf('M%02d', $n), range(1, 16)))
-            ->and(array_sum(array_map(fn (array $m): int => count($m['rows']), $yardstick['modules'])))->toBe(172);
+            ->and(array_sum(array_map(fn (array $m): int => count($m['rows']), $yardstick['modules'])))->toBe(174);
     });
 
     it('holds every yardstick row exactly once, in its module, with the same letters', function (): void {
@@ -104,7 +104,7 @@ describe('the matrix file against spec/03 section 3', function (): void {
         }
 
         expect($problems)->toBe([])
-            ->and(count($specRows))->toBe(172);
+            ->and(count($specRows))->toBe(174);
     });
 
     it('gives every row a unique dotted key, a module, 15 known letters, and a scope where O, S, R or * asks for one', function (): void {
@@ -156,6 +156,8 @@ describe('the matrix file against spec/03 section 3', function (): void {
             'accounts.deletion.accept',
             // plan-WP-08 decision 28: the consent log of other people, apart from the own history.
             'accounts.consent_log.read',
+            // plan-WP-12 decision 46: the office list of bookings.
+            'booking.bookings.read_office',
         ]);
         foreach ($extras as $row) {
             expect($row['description'] ?? '')->not->toBe('')

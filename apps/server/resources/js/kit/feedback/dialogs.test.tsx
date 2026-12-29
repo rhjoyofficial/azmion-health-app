@@ -1,6 +1,6 @@
 // Group B dialogs (plan-WP-06 decision 26, rows 29 to 31): focus trap, focus start on the safe
 // button, Escape closes, focus returns to the opener, reason-required Confirm stays disabled.
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vite-plus/test';
@@ -65,6 +65,26 @@ describe('ConfirmDialog', () => {
                 document.activeElement as HTMLElement,
             );
         }
+    });
+
+    // The answer to the action can come while the window is still going away (WALK-W12A-4, 3).
+    it('leaves the focus where the page has put it meanwhile', async () => {
+        const user = userEvent.setup();
+        renderKit(<ConfirmHarness />);
+        const opener = screen.getByRole('button', { name: 'Open' });
+        const news = screen.getByRole('button', { name: 'Elsewhere' });
+        const returned = vi.fn();
+
+        await user.click(opener);
+        await screen.findByRole('alertdialog');
+        opener.addEventListener('focus', returned);
+        fireEvent.click(screen.getByRole('button', { name: 'Keep it' }));
+        news.focus();
+        // Radix gives the focus back in the next turn.
+        await new Promise((done) => setTimeout(done, 20));
+
+        expect(news).toHaveFocus();
+        expect(returned).not.toHaveBeenCalled();
     });
 
     it('Escape cancels and focus returns to the opener', async () => {

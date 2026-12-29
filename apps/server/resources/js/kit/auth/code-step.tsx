@@ -18,6 +18,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
 import { Badge } from '@/kit/display/badge';
 import { Alert } from '@/kit/feedback/alert';
+import { EmergencyLine } from '@/kit/feedback/emergency';
 import { IconBadge } from '@/kit/feedback/overlay-parts';
 import { ErrorSummary } from '@/kit/forms/error-summary';
 import { FormField } from '@/kit/forms/form-field';
@@ -34,6 +35,7 @@ import { SkipLink } from '@/kit/navigation/bars';
 import { BrandLogo } from '@/kit/navigation/brand-logo';
 import { LanguageToggle } from '@/kit/navigation/preferences';
 import { SignInPhotoPanel } from './sign-in-photo-panel';
+import { useNextPage } from '@/lib/next-page';
 import { cn } from '@/lib/utils';
 import type {
     AuthProblem,
@@ -58,9 +60,47 @@ export function usePageErrors(): FieldErrors {
 
 /** The `problem` of a page that came back from a visit, if any. */
 export function problemOf(page: Page): AuthProblem | null {
-    const problem = (page.props as { problem?: AuthProblem | null }).problem;
+    const props = page.props as {
+        problem?: AuthProblem | null;
+        /** The item page of the vault: everything of the own side stands in one group. */
+        own?: { problem?: AuthProblem | null };
+    };
 
-    return problem ?? null;
+    return props.problem ?? props.own?.problem ?? null;
+}
+
+/** `inDialog`: the answer to the second step. Set in the browser by `keepInDialog`, never by the server. */
+type AnsweredProblem = AuthProblem & { inDialog?: boolean };
+
+/**
+ * Marks the problem of a page as the answer to the step-up dialog, before Inertia shows the page (`onBeforeUpdate`): the dialog says
+ * it, and the page behind says nothing and keeps its place. The mark stays with the page, also after Cancel and in the history.
+ */
+export function keepInDialog(page: Page): void {
+    const props = page.props as {
+        problem?: AnsweredProblem | null;
+        own?: { problem?: AnsweredProblem | null };
+    };
+
+    if (props.problem) {
+        props.problem = { ...props.problem, inDialog: true };
+    }
+
+    if (props.own?.problem) {
+        props.own = {
+            ...props.own,
+            problem: { ...props.own.problem, inDialog: true },
+        };
+    }
+}
+
+/** The problem that a page shows itself: a request for the second step, and the answer to it, belong to the dialog. */
+export function problemOfPage(
+    problem: AnsweredProblem | null | undefined,
+): AuthProblem | null {
+    return !problem || problem.code === 'step_up_required' || problem.inDialog
+        ? null
+        : problem;
 }
 
 /** The first message of a visit's errors for one of the given fields. */
@@ -81,9 +121,10 @@ export function firstError(
 
 /**
  * POSTs a form to a URL from the props and keeps the busy flag and a submit counter (the error
- * summary takes focus again on each submit). Scroll stays; the server answers with the next page.
+ * summary takes focus again on each submit). Another page opens at its top (lib/next-page.ts).
  */
 export function useAuthSubmit() {
+    const nextPage = useNextPage();
     const [busy, setBusy] = useState(false);
     const [submits, setSubmits] = useState(0);
 
@@ -94,20 +135,23 @@ export function useAuthSubmit() {
             options: VisitOptions = {},
         ) => {
             setSubmits((count) => count + 1);
-            router.post(url, data as RequestPayload, {
-                preserveScroll: true,
-                ...options,
-                onStart: (visit) => {
-                    setBusy(true);
-                    options.onStart?.(visit);
-                },
-                onFinish: (visit) => {
-                    setBusy(false);
-                    options.onFinish?.(visit);
-                },
-            });
+            router.post(
+                url,
+                data as RequestPayload,
+                nextPage({
+                    ...options,
+                    onStart: (visit) => {
+                        setBusy(true);
+                        options.onStart?.(visit);
+                    },
+                    onFinish: (visit) => {
+                        setBusy(false);
+                        options.onFinish?.(visit);
+                    },
+                }),
+            );
         },
-        [],
+        [nextPage],
     );
 
     return { busy, submit, submits };
@@ -595,6 +639,7 @@ export function CodeStep({
 const noticeKey = {
     signed_out: 'auth.signed_out',
     signed_out_idle: 'auth.notice.signed_out_idle',
+    signed_out_unsaved: 'auth.notice.signed_out_unsaved',
     signed_out_other_surface: 'auth.notice.signed_out_other_surface',
     freeze_done: 'auth.notice.freeze_done',
 } as const;
@@ -640,6 +685,8 @@ export function SignInScreen(props: SignInPageProps) {
             description={description}
             photo
         >
+            {/* Somebody who ticked a danger sign after their session had ended lands here (BR-10). */}
+            {patient ? <EmergencyLine /> : null}
             {props.notice ? (
                 <Alert
                     tone={props.notice === 'freeze_done' ? 'success' : 'info'}

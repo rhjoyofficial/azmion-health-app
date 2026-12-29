@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Sample\SampleAction;
 use App\Core\Sample\SampleRunner;
 use App\Core\Sample\SampleRunStatus;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\FactorsFixtures;
+use Tests\Support\ReviewPages;
 
 /*
  * sample:reset after a sample login wrote through a WP-09 screen (found by the step 6 round trip: CE published a page,
@@ -31,10 +33,13 @@ beforeEach(function (): void {
     TestClock::install('2027-01-15 06:00:00');
     Storage::fake('local');
     Artisan::call('db:seed', ['--class' => DatabaseSeeder::class]);
+    app(SampleRunner::class)->run(SampleAction::Seed);
     // set() checks the edit permission and the step-up itself (WP-07 group B); this test is about the reset.
     FactorsFixtures::allowSettings();
-    app(SampleRunner::class)->run(SampleAction::Seed);
 });
+
+// A sample seed stores a real picture for every document.
+afterEach(fn () => ReviewPages::sweep());
 
 function sampleResetLogin(string $code): User
 {
@@ -47,7 +52,7 @@ dataset('rows a WP-09 screen writes as a sample login', [
     }],
     'ML changes a setting (setting_changes.changed_by, settings.updated_by)' => ['ML', function (User $author): void {
         Auth::guard('web')->setUser($author);
-        app(SettingsService::class)->set('booking.max_days_ahead', 31, SettingScope::global(), 'reset keeps the author');
+        app(SettingsService::class)->set('booking.max_days_ahead', 29, SettingScope::global(), 'reset keeps the author');
     }],
     'ML adds to a draft ADM started (rule_set_contributors.user_id)' => ['ML', function (User $author): void {
         $draft = (string) DB::table('rule_sets')->insertGetId([
@@ -70,6 +75,8 @@ it('keeps a sample login whose row outlives the reset (locked, no roles), finish
         ->and(User::query()->whereKey($author->id)->value('status'))->toBe('locked')
         ->and(DB::table('user_roles')->where('user_id', $author->id)->whereNull('revoked_at')->count())->toBe(0);
 
+    // BookingSample books as the logins do, so what counts is what their roles really allow.
+    app()->forgetInstance(PermissionLookup::class);
     app(SampleRunner::class)->run(SampleAction::Seed);
     expect(User::query()->whereKey($author->id)->value('status'))->toBe('active');
 })->with('rows a WP-09 screen writes as a sample login');

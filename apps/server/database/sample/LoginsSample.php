@@ -11,6 +11,9 @@ use App\Core\Settings\SettingsService;
 use App\Core\Time\DhakaTime;
 use App\Models\User;
 use App\Modules\Accounts\Actions\ConsentStatus;
+use App\Modules\Accounts\Models\CaregiverLink;
+use App\Modules\Accounts\Support\CaregiverLinks;
+use App\Modules\Accounts\Support\Scope;
 use App\Modules\Foundation\Support\PinHasher;
 use App\Modules\Foundation\Support\PinPolicy;
 use Carbon\CarbonImmutable;
@@ -27,11 +30,15 @@ use RuntimeException;
  *
  * - Every login: is_sample, a phone in the fixed block +88013000000NN (NN = 01 to 14) through the blind index, an
  *   RFC 2606 e-mail <code>@sample.dorodi.invalid, the PIN from the environment (decision 24) hashed by the real
- *   PinHasher (plan-WP-07 decision 41), two-step method `pin` on, one active role row (ADM also holds ML, CR-02).
+ *   PinHasher (plan-WP-07 decision 41), two-step method `pin` on, one active role row (ADM also holds ML, CR-02; PAT
+ *   also FAD, the head of a family).
  *   No password: nobody signs in with one (plan-WP-07 decision 3).
  *   Nothing is ever sent to these phones (sample mode shows codes on the log screen only, K6; R15 carries the rule
  *   "no SMS, push or e-mail to an is_sample user" to WP-07 and WP-15).
- * - PAT holds the family "Sample family" (FAD adult, DEP a child of 6 with no login); CG is PAT's active caregiver;
+ * - PAT holds the family "Sample family" (FAD adult, DEP a child of 6 with no login), so PAT has the role FAD beside PAT, as
+ *   SyncPatientSideRoles gives it. CG looks after two people: PAT, with every tick, agreed to on the text of today; and FAD, with
+ *   booking and paying only, agreed to on version 1 of the text, which does not name the form for the doctor (plan-WP-08 decision
+ *   48), so that both sides of `form_not_agreed` can be seen.
  *   DOC, DUT and SUP are approved bookable doctors; DUT and SUP are on an instant GP shift covering the seed day
  *   (Dhaka); PU manages the sample lab.
  * - The logins file storage/app/private/sample/logins.md (git-ignored) lists role, kind, the full sample phone, the
@@ -64,6 +71,12 @@ final class LoginsSample extends SamplePart
 
     public const string LOGINS_FILE = 'sample/logins.md';
 
+    /** @var list<string> the tables of doctors, the roster and fees in which a staff login leaves its name */
+    private const array DOCTOR_TABLES = [
+        'doctors', 'doctor_status_history', 'doctor_approval_reviews', 'doctor_consent_records', 'doctor_credentials', 'schedule_exceptions',
+        'duty_shifts', 'duty_status_events', 'duty_shift_swap_requests', 'doctor_fee_offers', 'fee_schedules',
+    ];
+
     public static function email(string $code): string
     {
         return strtolower($code).'@sample.dorodi.invalid';
@@ -87,6 +100,8 @@ final class LoginsSample extends SamplePart
             $users[$code] = $this->login($tally, $code, $kind, $pin);
         }
         $this->grant($tally, $users['ADM'], 'ML');
+        // The head of a family with other members in it: SyncPatientSideRoles gives this role to a real one.
+        $this->grant($tally, $users['PAT'], 'FAD');
 
         // Patients: PAT, FAD, CG and the dependant in PAT's family.
         $upazila = self::upazilas()['Barguna Sadar'];
@@ -108,6 +123,8 @@ final class LoginsSample extends SamplePart
             'birth_date' => DhakaTime::toDhaka($now)->subYears(6)->subMonth()->toDateString(), 'sex' => 'male', 'upazila_id' => $upazila,
             'preferred_language' => 'bn', 'completeness_pct' => 40, 'created_by' => $users['PAT'],
         ]);
+        // The parent answered for the child, as AddDependant asks: nobody is booked for without it.
+        $this->signUpConsent($tally, $users['PAT'], $dependant, $now, 'dependant');
 
         // plan-WP-08 decision 12: the group points at PAT's holder member row (a deferred FK: the row follows the group
         // in this transaction), and the database takes holder_user_id from that row's login.
@@ -115,28 +132,33 @@ final class LoginsSample extends SamplePart
         $family = $this->ensure($tally, 'family_groups', ['name' => self::FAMILY, 'holder_user_id' => $users['PAT']], [
             'max_members_snapshot' => app(SettingsService::class)->int('family.max_members'), 'holder_member_id' => $holderRow,
         ]);
-        foreach ([[$persons['PAT'], 'holder', null, true], [$persons['FAD'], 'adult', 'spouse', true], [$dependant, 'dependant', 'child', false]] as [$personId, $role, $relationship, $manage]) {
+        foreach ([[$persons['PAT'], 'holder', null, true], [$persons['FAD'], 'adult', 'spouse', true], [$dependant, 'dependant', 'son', false]] as [$personId, $role, $relationship, $manage]) {
             $this->ensure($tally, 'family_members', ['family_group_id' => $family, 'person_id' => $personId, 'left_at' => null], [
                 ...($role === 'holder' ? ['id' => $holderRow] : []),
                 'member_role' => $role, 'relationship' => $relationship, 'can_manage_dependants' => $manage, 'joined_at' => $now,
             ]);
         }
-        $this->ensure($tally, 'caregiver_links', ['person_id' => $persons['PAT'], 'caregiver_user_id' => $users['CG'], 'status' => 'active'], [
-            'invited_by' => $users['PAT'], 'accepted_at' => $now,
-        ]);
+        $this->caregiver($tally, $users['PAT'], $persons['PAT'], $users['CG'], app(CaregiverLinks::class)->offered(), 2, $now);
+        $this->caregiver($tally, $users['FAD'], $persons['FAD'], $users['CG'], [Scope::Bookings->value, Scope::Payments->value, Scope::ConsultOnBehalf->value], 1, $now);
 
-        // Doctors, and the duty shift of the seed day.
+        // Doctors, and the duty shift of the seed day; on a later day only when DUT and SUP have no consult that day.
         /** @var array<string, string> $doctors */
         $doctors = [];
         foreach (self::DOCTORS as $code => [$bmdc, $specialities, $sex]) {
             $doctors[$code] = $this->doctor($tally, $users[$code], $bmdc, "Dr. Sample {$code}", $sex, $specialities, $today, 365);
         }
-        $shift = $this->ensure($tally, 'duty_shifts', [
-            'kind' => 'instant_gp', 'speciality_id' => null, 'starts_at' => DhakaTime::dayStart($today), 'ends_at' => DhakaTime::dayEnd($today),
-            'created_by' => SystemActor::ID,
-        ], ['rate_setting_key' => 'shifts.rate.instant_gp_hour_taka', 'status' => 'active']);
-        foreach (['DUT' => 'duty_doctor', 'SUP' => 'supervisor'] as $code => $role) {
-            $this->ensure($tally, 'duty_shift_members', ['duty_shift_id' => $shift, 'doctor_id' => $doctors[$code]], ['role' => $role, 'availability' => 'available']);
+        if (! $this->hasTakenTime([$doctors['DUT'], $doctors['SUP']], DhakaTime::dayStart($today), DhakaTime::dayEnd($today))) {
+            $this->makeRoom($today);
+            $shift = $this->ensure($tally, 'duty_shifts', [
+                'kind' => 'instant_gp', 'speciality_id' => null, 'starts_at' => DhakaTime::dayStart($today), 'ends_at' => DhakaTime::dayEnd($today),
+                'created_by' => SystemActor::ID,
+            ], [
+                'rate_setting_key' => 'shifts.rate.instant_gp_hour_taka', 'status' => 'active',
+                'published_at' => DhakaTime::dayStart($today), 'published_by' => SystemActor::ID,
+            ]);
+            foreach (['DUT' => 'duty_doctor', 'SUP' => 'supervisor'] as $code => $role) {
+                $this->ensure($tally, 'duty_shift_members', ['duty_shift_id' => $shift, 'doctor_id' => $doctors[$code]], ['role' => $role, 'availability' => 'available']);
+            }
         }
 
         // PU: the scoped role first, then the partner user row it mirrors (R17).
@@ -151,9 +173,27 @@ final class LoginsSample extends SamplePart
         $this->writeLoginsFile($tally);
     }
 
+    /**
+     * The shift of the seed day lasts the whole day, and a doctor has one shift at a time: a shift PeopleSample planned for this
+     * day on an earlier seed goes first, with its swap request. One in which somebody was on duty stays: its history may not go.
+     */
+    private function makeRoom(string $today): void
+    {
+        $shifts = DB::table('duty_shifts')->where('created_by', SystemActor::ID)->where('kind', 'instant_gp')
+            ->where('starts_at', '>', DhakaTime::dayStart($today))->where('starts_at', '<', DhakaTime::dayEnd($today))
+            ->whereNotExists(fn (Builder $events) => $events->from('duty_status_events as e')->join('duty_shift_members as m', 'm.id', '=', 'e.duty_shift_member_id')
+                ->whereColumn('m.duty_shift_id', 'duty_shifts.id'))
+            ->pluck('id')->all();
+        DB::table('duty_shift_swap_requests')->whereIn('duty_shift_id', $shifts)->delete();
+        DB::table('duty_shift_members')->whereIn('duty_shift_id', $shifts)->delete();
+        DB::table('duty_shifts')->whereIn('id', $shifts)->delete();
+    }
+
     protected function remove(SampleTally $tally): void
     {
-        $users = DB::table('users')->where('is_sample', true)->whereIn('email', array_map(self::email(...), array_keys(self::LOGINS)))->pluck('id')->all();
+        $users = array_map(strval(...), array_values(DB::table('users')->where('is_sample', true)->whereIn('email', array_map(self::email(...), array_keys(self::LOGINS)))->pluck('id')->all()));
+        // First, so that only the doctor rows, shifts and fees that stay can still name a login (staffBesideDoctors()).
+        $this->removeDoctors($tally, $users);
         // R8: the author of a published rule set is kept (locked, no roles).
         $kept = DB::table('rule_sets')->get(['created_by', 'reviewed_by', 'published_by'])
             ->flatMap(fn (object $set): array => [$set->created_by, $set->reviewed_by, $set->published_by])
@@ -175,12 +215,15 @@ final class LoginsSample extends SamplePart
             ->merge(DB::table('persons')->whereIn('id', $consented)->whereNotNull('user_id')->pluck('user_id'))
             ->merge(DB::table('consent_records')->whereIn('person_id', $persons)->pluck('given_by_user_id'))
             ->merge($authors)
+            ->merge($this->staffBesideDoctors($users))
             ->unique()->intersect($users)->values()->all();
         $removed = array_values(array_diff($users, $kept));
 
-        $this->removeDoctors($tally, $users);
         $groups = DB::table('family_groups')->whereIn('holder_user_id', $users)->pluck('id')->all();
-        $this->delete($tally, 'caregiver_links', fn (Builder $q) => $q->whereIn('person_id', $persons)->orWhereIn('caregiver_user_id', $users));
+        $ofLinks = fn (Builder $q): Builder => $q->whereIn('person_id', $persons)->orWhereIn('caregiver_user_id', $users);
+        $this->delete($tally, 'access_grants', fn (Builder $q) => $q->whereIn('person_id', $persons)
+            ->orWhereIn('caregiver_link_id', $ofLinks(DB::table('caregiver_links'))->pluck('id')->all()));
+        $this->delete($tally, 'caregiver_links', $ofLinks);
         $this->delete($tally, 'family_members', fn (Builder $q) => $q->whereIn('family_group_id', $groups));
         $this->delete($tally, 'family_groups', fn (Builder $q) => $q->whereIn('id', $groups));
         $this->delete($tally, 'persons', fn (Builder $q) => $q->whereIn('id', array_diff($persons, $consented)));
@@ -199,18 +242,66 @@ final class LoginsSample extends SamplePart
         Storage::disk('local')->delete(self::LOGINS_FILE);
     }
 
-    /** Sign-up consent of a sample patient on the current documents, once: none when it is already current. */
-    private function signUpConsent(SampleTally $tally, string $userId, string $personId, CarbonImmutable $now): void
+    /**
+     * The logins that stand beside a doctor, a shift or a fee this reset leaves alone: who approved a real doctor, planned a
+     * shift with one, or set a fee (plan-WP-11, lead decision R6 point 6). The database keeps such a login (RESTRICT), so
+     * the columns are asked from the database and a new one is never forgotten.
+     *
+     * @param  list<string>  $users
+     * @return list<string>
+     */
+    private function staffBesideDoctors(array $users): array
     {
-        $status = app(ConsentStatus::class);
-        $user = User::query()->findOrFail($userId);
-        if ($status->isCurrent($user)) {
+        $columns = DB::select(
+            "SELECT c.conrelid::regclass::text AS name, a.attname AS col FROM pg_constraint c
+               JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+              WHERE c.contype = 'f' AND c.confrelid = 'users'::regclass AND c.conrelid = ANY (?::regclass[]) ORDER BY 1, 2",
+            ['{'.implode(',', self::DOCTOR_TABLES).'}'],
+        );
+        $named = [];
+        foreach ($columns as $column) {
+            array_push($named, ...DB::table($column->name)->whereIn($column->col, $users)->distinct()->pluck($column->col)->all());
+        }
+
+        return $named;
+    }
+
+    /**
+     * A live link with its ticks and the consent it was agreed to on, as AcceptInvitation leaves it. An open link stays as it is.
+     *
+     * @param  list<string>  $scopes
+     * @param  int  $version  the version of the text `caregiver_link`; an earlier one is retired by now and still evidence
+     */
+    private function caregiver(SampleTally $tally, string $grantorId, string $personId, string $caregiverId, array $scopes, int $version, CarbonImmutable $now): void
+    {
+        $key = ['person_id' => $personId, 'caregiver_user_id' => $caregiverId, 'status' => 'active'];
+        if (DB::table('caregiver_links')->where($key)->exists()) {
             return;
         }
-        foreach ($status->current($user->locale) as $document) {
+        $linkId = $this->ensure($tally, 'caregiver_links', $key, ['invited_by' => $grantorId, 'accepted_at' => $now]);
+        app(CaregiverLinks::class)->open(User::query()->findOrFail($grantorId), CaregiverLink::query()->findOrFail($linkId), $scopes);
+        $tally->add('access_grants', DB::table('access_grants')->where('caregiver_link_id', $linkId)->count());
+
+        $text = DB::table('consent_documents')->where('key', 'caregiver_link')->where('version', $version)->where('locale', 'bn')->value('id')
+            ?? throw new RuntimeException("LoginsSample needs version {$version} of the caregiver text: db:seed must run first.");
+        DB::table('consent_records')->insert([
+            'person_id' => $personId, 'given_by_user_id' => $grantorId, 'method' => 'in_app_tick', 'consent_document_id' => $text, 'action' => 'given',
+            'context' => 'caregiver_link', 'target_type' => 'caregiver_link', 'target_id' => $linkId, 'recorded_at' => $now->format('Y-m-d H:i:s.uP'),
+        ]);
+        $tally->add('consent_records', 1);
+    }
+
+    /** Consent of a sample patient, or of the parent for the child, on the current documents, once: none when it is current. */
+    private function signUpConsent(SampleTally $tally, string $userId, string $personId, CarbonImmutable $now, string $context = 'signup'): void
+    {
+        $status = app(ConsentStatus::class);
+        if ($status->isCurrentFor($personId)) {
+            return;
+        }
+        foreach ($status->current(User::query()->findOrFail($userId)->locale) as $document) {
             DB::table('consent_records')->insert([
                 'person_id' => $personId, 'given_by_user_id' => $userId, 'method' => 'in_app_tick',
-                'consent_document_id' => $document->getKey(), 'action' => 'given', 'context' => 'signup',
+                'consent_document_id' => $document->getKey(), 'action' => 'given', 'context' => $context,
                 'recorded_at' => $now->format('Y-m-d H:i:s.uP'),
             ]);
             $tally->add('consent_records', 1);

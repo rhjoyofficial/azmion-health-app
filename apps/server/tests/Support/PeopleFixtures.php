@@ -25,7 +25,7 @@ use Illuminate\Testing\TestResponse;
 final class PeopleFixtures
 {
     /** The shared props (HandleInertiaRequests), left out of page() unless the page's own contract names the key. */
-    private const array SHARED = ['errors', 'notices', 'brand', 'prefs', 'auth', 'sampleMode', 'sessionTimeout', 'sidebar', 'stepUp', 'problem', 'pickedPerson'];
+    private const array SHARED = ['errors', 'notices', 'brand', 'prefs', 'auth', 'sampleMode', 'sessionTimeout', 'sidebar', 'stepUp', 'problem', 'pickedPerson', 'menuCounts'];
 
     /**
      * A signed-up patient with an own profile and the current sign-up consent.

@@ -18,7 +18,7 @@ jobs:
   # Everything but the PHP tests: spec, style, static analysis, page tests and browser tests.
   server:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: apps/server
@@ -120,6 +120,20 @@ jobs:
       - name: Production autoload has no sample data (plan-WP-05 R23)
         run: sh scripts/no-dev-autoload.sh
 
+      # A service container takes no command of its own, so the three log settings of infra/local/compose.yaml are set here;
+      # DatabaseLogCheckTest asks the server for them.
+      - &database_log
+        name: The log of the database names no value of a row
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: dorodi
+          PGPASSWORD: ci-only-password
+          PGDATABASE: dorodi_test
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET log_error_verbosity = 'terse'" -c "ALTER SYSTEM SET log_parameter_max_length = 0" -c "ALTER SYSTEM SET log_parameter_max_length_on_error = 0" -c "SELECT pg_reload_conf()"
+          sleep 1
+          test "$(psql -tAc 'SHOW log_error_verbosity')" = terse
+
       - &garage
         name: Start Garage S3 for the file store tests
         working-directory: .
@@ -153,11 +167,21 @@ jobs:
       - name: JS browser tests (Vite+, Chromium)
         run: pnpm test:browser
 
+      # The public website, served by PHP on this runner and walked in Chromium (plan-WP-10 decision 42): the same
+      # journeys as the last step of scripts/check.ps1.
+      # SITE_READY_RULE: over 3,000 ms (NFR-03) is a warning here, because this machine has no known speed; everywhere
+      # else it is red. The numbers stand in the summary of the job (tests/site/ready-rule.mjs).
+      - name: Site journeys (served app, Chromium)
+        working-directory: .
+        env:
+          SITE_READY_RULE: warn
+        run: bash scripts/ci-site-journeys.sh
+
   # The PHP tests, split over four machines by test class (Pest --shard); every test runs in exactly one of them.
   php:
     name: php ${{ matrix.shard }}/4
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -176,6 +200,7 @@ jobs:
       - *prepare
       - *packages
       - *build
+      - *database_log
       - *garage
       - name: PHP tests (Pest, parallel, PostgreSQL)
         run: php artisan test --parallel --shard=${{ matrix.shard }}/4

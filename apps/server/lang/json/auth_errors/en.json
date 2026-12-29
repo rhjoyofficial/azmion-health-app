@@ -22,6 +22,8 @@
     "auth_errors.ask_admin": "Ask an admin to reset your second step.",
     "auth_errors.two_step_required_by_role": "Two-step sign-in is required by your role.",
     "auth_errors.step_up_required": "Confirm it is you to continue.",
+    "auth_errors.wrong_area.title": "This page is not for your account",
+    "auth_errors.wrong_area.message": "You are signed in with an account of another area. Go to your own home page. To open this page, sign out there and sign in with the account it belongs to.",
     "auth_errors.wrong_surface": "This account cannot sign in here.",
     "auth_errors.not_a_doctor_account": "Only doctor accounts can sign in to the doctor app.",
     "auth_errors.account_locked": "This account is locked. Please contact support.",

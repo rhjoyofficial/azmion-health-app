@@ -29,11 +29,21 @@ const ADMIN_NAV_FILE = AdminNavTree::FILE;
  */
 const ADMIN_NAV_LEAVES = [
     'home' => ['home', '/admin', ['foundation.menus.read_own']],
+    // WP-12: the bookings (AD-15).
+    'bookings' => ['operations > bookings', '/admin/bookings', ['booking.bookings.read_office']],
     // WP-08 (plan-WP-08, Files, Web): the patient side of operations, the consent texts and the consent log.
     'patient-lookup' => ['operations > patient-lookup', '/admin/accounts', ['accounts.patient_lookup']],
     'phone-moves' => ['operations > phone-moves', '/admin/phone-moves', ['accounts.phone_move.approve']],
     'data-requests' => ['operations > data-requests', '/admin/data-requests', ['accounts.data_rights.process']],
     'legal-holds' => ['operations > legal-holds', '/admin/legal-holds', ['foundation.legal_holds.manage']],
+    'doctor-applications' => ['operations > doctor-applications', '/admin/doctor-applications', ['doctors.applications.decide']],
+    'doctors' => ['operations > doctors', '/admin/doctors', [
+        'doctors.applications.decide', 'doctors.doctors.suspend', 'doctors.credentials.approve', 'doctors.schedules.edit_any',
+        'doctors.roster.manage', 'payments.settings.change', 'foundation.roles.manage',
+    ]],
+    'specialities' => ['operations > specialities', '/admin/specialities', ['doctors.specialities.manage', 'payments.settings.change']],
+    // WP-11: the duty roster.
+    'duty-roster' => ['operations > duty-roster', '/admin/roster', ['doctors.roster.manage']],
     // WP-09 (decision 46): rule data under clinical, the website under content, the rest under settings (AD-35 shows
     // Settings, so helplines and hospitals sit there).
     'medicine-rules' => ['clinical > medicine-rules', '/admin/rule-data/medicine-rules', ['admin.clinical_rules.read']],
@@ -41,6 +51,11 @@ const ADMIN_NAV_LEAVES = [
     'critical-values' => ['clinical > critical-values', '/admin/rule-data/critical-values', ['admin.clinical_rules.read']],
     'pages' => ['content > pages', '/admin/cms/pages', ['admin.web_pages.edit']],
     'blog' => ['content > blog', '/admin/cms/posts', ['admin.web_pages.edit']],
+    // WP-10 (decision 22a): the topics of the blog.
+    'blog-topics' => ['content > blog-topics', '/admin/cms/topics', ['admin.web_pages.edit']],
+    // WP-23: the health videos (AD-67) and the approval (AD-69); the topics are reached from the first one.
+    'videos' => ['content > videos', '/admin/videos', ['education.reports.read']],
+    'video-reviews' => ['content > video-reviews', '/admin/videos/review', ['education.doctor_videos.decide']],
     'consent-texts' => ['content > consent-texts', '/admin/consent-texts', ['accounts.consent_texts.publish']],
     'settings-all' => ['settings > settings-all', '/admin/settings', [
         'settings.edit', 'settings.edit_clinical', 'settings.edit_medical_lead', 'settings.edit_content',

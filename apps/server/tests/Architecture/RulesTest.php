@@ -358,9 +358,139 @@ test('every module Policy extends BasePolicy, so an ability it does not define i
 });
 
 /*
+ * plan-WP-10 decision 6: the `locale` cookie has two writers, the server and the website's own script (the language
+ * link). A browser silently drops a script write over an HttpOnly cookie of the same name, so one cookie made with
+ * other flags anywhere would lock a visitor into a language. UiPreferences::localeCookie() is the one place that makes it.
+ */
+test('the locale cookie rule finds every planted way of making it, and only those (plan-WP-10 decision 6)', function (): void {
+    $fixture = dirname(__DIR__).'/Fixtures/Architecture/LocaleCookies.php';
+    $planted = [];
+    foreach (file($fixture) ?: [] as $index => $line) {
+        if (str_contains($line, '// BAD')) {
+            $planted[] = $index + 1;
+        }
+    }
+    $reported = array_map(
+        fn (string $hit): int => (int) (preg_match('/:(\d+) makes/', $hit, $match) === 1 ? $match[1] : 0),
+        SourceScan::cookiesMade([$fixture], ['locale'], ['LOCALE_COOKIE']),
+    );
+
+    expect($planted)->toHaveCount(12)
+        ->and($reported)->toBe($planted);
+});
+
+test('only UiPreferences::localeCookie() makes the locale cookie (plan-WP-10 decision 6)', function (): void {
+    $home = str_replace('\\', '/', dirname(__DIR__, 2)).'/app/Core/Ui/UiPreferences.php';
+    $others = array_values(array_filter(SourceScan::appFiles(), fn (string $path): bool => str_replace('\\', '/', $path) !== $home));
+
+    expect(SourceScan::cookiesMade($others, ['locale'], ['LOCALE_COOKIE']))->toBe([])
+        ->and(SourceScan::cookiesMade([$home], ['locale'], ['LOCALE_COOKIE']))->toHaveCount(1);
+});
+
+/*
+ * plan-WP-10 decision 9: the public website never sends a visitor where the request says. The addresses built from the
+ * Host header are OutboundLinksTest's; this is the rest: back(), previous() and the Referer header.
+ *
+ * @param  list<string>  $files
+ * @return list<string>
+ */
+function archRefererUse(array $files): array
+{
+    return [
+        ...SourceScan::globalCalls($files, ['back']),
+        ...SourceScan::staticCalls($files, ['Redirect'], ['back']),
+        ...SourceScan::methodCalls($files, ['back', 'previous', 'previouspath']),
+        ...SourceScan::literals($files, ['Referer', 'referer', 'HTTP_REFERER']),
+    ];
+}
+
+test('the no-Referer rule finds every planted way, and only those (plan-WP-10 decision 9)', function (): void {
+    $found = archRefererUse([dirname(__DIR__).'/Fixtures/Architecture/RefererRedirects.php']);
+    $names = array_map(fn (string $hit): string => (string) preg_replace('/^.*:\d+ /', '', $hit), $found);
+
+    expect($names)->toEqualCanonicalizing(['back()', 'Redirect::back()', '->back()', '->previous()', "'Referer'", "'HTTP_REFERER'"]);
+});
+
+test('no code of the Web module redirects back or reads the Referer (plan-WP-10 decision 9)', function (): void {
+    $files = SourceScan::serverFiles(['app/Modules/Web']);
+
+    expect(count($files))->toBeGreaterThan(10)
+        ->and(archRefererUse($files))->toBe([]);
+});
+
+/*
+ * plan-WP-10 decision 2: the public website holds no data of its own. It asks another module through that module's
+ * Actions (ReadLiveCms, CmsImageCopies) or Events, never through its models, its support classes or its settings.
+ */
+
+/**
+ * @param  list<string>  $files
+ * @return list<string> "path:line Name" for each class of another module that is neither an Action nor an Event
+ */
+function archWebReachesInto(array $files): array
+{
+    $found = [];
+    foreach ($files as $path) {
+        foreach (PhpToken::tokenize((string) file_get_contents($path)) as $token) {
+            if (! $token->is([T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED])) {
+                continue;
+            }
+            $parts = explode('\\', ltrim($token->text, '\\'));
+            if (array_slice($parts, 0, 2) === ['App', 'Modules'] && ($parts[2] ?? '') !== 'Web'
+                && ! in_array($parts[3] ?? '', ['Actions', 'Events'], true)) {
+                $found[] = basename($path).":{$token->line} ".implode('\\', $parts);
+            }
+        }
+    }
+
+    return $found;
+}
+
+test('the rule "Web uses Actions and Events only" finds every planted use, and only those (plan-WP-10 decision 2)', function (): void {
+    $fixture = dirname(__DIR__).'/Fixtures/Architecture/WebReachesModules.php';
+    $planted = array_keys(array_filter(file($fixture) ?: [], fn (string $line): bool => str_contains($line, '// BAD')));
+    $reported = array_map(fn (string $hit): int => (int) explode(':', explode(' ', $hit)[0])[1] - 1, archWebReachesInto([$fixture]));
+
+    expect($planted)->toHaveCount(3)->and($reported)->toBe($planted);
+});
+
+test('the Web module reads another module through its Actions or Events only (plan-WP-10 decision 2)', function (): void {
+    $files = SourceScan::serverFiles(['app/Modules/Web']);
+
+    expect(count($files))->toBeGreaterThan(20)
+        ->and(archWebReachesInto($files))->toBe([]);
+});
+
+/*
+ * plan-WP-10 decisions 11 and 14: what an editor wrote reaches the head of a public page escaped. One line prints as it
+ * is: the structured data, which Seo has checked to hold no "<".
+ *
+ * @return list<string> the unescaped prints of a Blade text, as written
+ */
+function archRawBladePrints(string $blade): array
+{
+    preg_match_all('/\{!!.*?!!\}|<\?(?:php|=).*?(?:\?>|$)/s', $blade, $match);
+
+    return $match[0];
+}
+
+test('the views of the website print one line unescaped, the structured data (plan-WP-10 decisions 11 and 14)', function (): void {
+    expect(archRawBladePrints('<b>{{ $a }}</b>{!! $b !!}<?= $c ?>'))->toBe(['{!! $b !!}', '<?= $c ?>']);
+
+    $views = glob(dirname(__DIR__, 2).'/resources/views/site/*.blade.php') ?: [];
+    $raw = array_merge(...array_map(fn (string $path): array => archRawBladePrints((string) file_get_contents($path)), $views));
+
+    expect($views)->not->toBe([])
+        ->and($raw)->toBe(["{!! \$seo['structuredData'] !!}"]);
+});
+
+/*
  * plan-WP-08 decision 3 (F0): "a person who can be shown" is written in ONE place, Person::open() and the SQL of
  * Support\SwitchedOff, so that a new state is added once. A file that filters `erased_at` by hand is named here with its
  * reason, or it fails.
+ *
+ * The rule is about persons. `doctors` has a column of the same name (plan-WP-11 decision 58) with a life of its own, and the
+ * Doctors module reads no person by its state, so its files are left out.
  */
 const ARCH_ERASED_FILTERS = [
     'app/Modules/Accounts/Support/SwitchedOff.php' => 'the one text, which Person::open() takes too',
@@ -373,6 +503,7 @@ const ARCH_ERASED_FILTERS = [
     'app/Modules/Accounts/Support/FamiliesSinceMove.php' => 'takes back what a taken number did, whatever the account is now',
     'app/Modules/Accounts/Support/DataRightsLists.php' => 'the data rights page shows switched-off people with their date (F1)',
     'app/Modules/Accounts/Support/Sections/FamilySection.php' => 'the names of the family in an export',
+    'app/Modules/Payments/Support/FeeRows.php' => 'doctors.erased_at, the fee list of the doctors: no person is read',
 ];
 
 /** @return list<string> */
@@ -404,7 +535,8 @@ test('the rule on hand-written person filters finds every planted one, and only 
 });
 
 test('no file filters persons by erased_at itself except the named ones: the rest ask Person::open() or SwitchedOff (plan-WP-08 decision 3)', function (): void {
-    expect(array_values(array_diff(archHitFiles(archErasedFilters(SourceScan::appFiles())), array_keys(ARCH_ERASED_FILTERS))))->toBe([]);
+    $files = array_filter(archHitFiles(archErasedFilters(SourceScan::appFiles())), fn (string $file): bool => ! str_starts_with($file, 'app/Modules/Doctors/'));
+    expect(array_values(array_diff($files, array_keys(ARCH_ERASED_FILTERS))))->toBe([]);
     foreach (array_keys(ARCH_ERASED_FILTERS) as $file) {
         expect(archErasedFilters([dirname(__DIR__, 2).'/'.$file]))->not->toBe([], "{$file} filters erased_at no more: delete its line");
     }

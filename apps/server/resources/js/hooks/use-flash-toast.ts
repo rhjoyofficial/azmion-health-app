@@ -1,28 +1,16 @@
 import { router } from '@inertiajs/react';
 import { useEffect } from 'react';
-import { toast } from '@/kit/feedback/toast';
-import type { FlashToast } from '@/types/ui';
+import { sayAsToast } from '@/kit/feedback/toast';
+import { flashWords } from './server-words';
 
-/**
- * Shows a server flash (`Inertia::flash('toast', [...])`) through the kit toast. The message is
- * already translated on the server. Info and warning use the neutral toast (Figma has three tones).
- */
+/** Shows a server flash (`Inertia::flash('toast', [...])`) through the kit toast. */
 export function useFlashToast(): void {
     useEffect(() => {
         return router.on('flash', (event) => {
-            const flash = (event as CustomEvent).detail?.flash;
-            const data = flash?.toast as FlashToast | undefined;
+            const words = flashWords(event);
 
-            if (!data) {
-                return;
-            }
-
-            if (data.type === 'success') {
-                toast.success(data.message);
-            } else if (data.type === 'error') {
-                toast.error(data.message);
-            } else {
-                toast.show(data.message);
+            if (words) {
+                sayAsToast(words);
             }
         });
     }, []);

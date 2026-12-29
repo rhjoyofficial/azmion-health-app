@@ -27,7 +27,7 @@ beforeEach(function (): void {
 function sriForm(string $phone, array $change = []): array
 {
     return array_replace([
-        'phone' => $phone, 'confirmed' => true, 'scopes' => ['bookings', 'consults'], 'end_preset_days' => 30, 'versions' => ['caregiver_link' => 1],
+        'phone' => $phone, 'confirmed' => true, 'scopes' => ['bookings', 'consults'], 'end_preset_days' => 30, 'versions' => ['caregiver_link' => 2],
     ], $change);
 }
 
@@ -73,7 +73,7 @@ it('writes the consent to share a second time at the accept, for the link: same 
     // The text changes between the invitation and the accept: the consent stays on the one that was read.
     $document = DB::table('consent_documents')->where('id', $first->consent_document_id)->first();
     DB::table('consent_documents')->where('key', 'caregiver_link')->update(['status' => 'retired']);
-    DB::table('consent_documents')->insert([...array_diff_key((array) $document, ['id' => 1]), 'version' => 2, 'status' => 'published']);
+    DB::table('consent_documents')->insert([...array_diff_key((array) $document, ['id' => 1]), 'version' => 3, 'status' => 'published']);
 
     PeopleFixtures::api('POST', "/api/v1/caregiver-links/{$row->id}/accept", ['code' => $code], PeopleFixtures::app($caregiver))->assertOk();
 

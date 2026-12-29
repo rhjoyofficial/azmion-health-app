@@ -48,6 +48,7 @@ export type SignInPageProps = {
     notice:
         | 'signed_out'
         | 'signed_out_idle'
+        | 'signed_out_unsaved'
         | 'signed_out_other_surface'
         | 'freeze_done'
         | null;
@@ -236,15 +237,16 @@ export type SecurityPageProps = {
     phoneChange?: PhoneChangeProps | null;
     problem: AuthProblem | null;
     actions: {
-        disableTwoStep: string;
-        enableTwoStep: string;
+        /** The two-step and the phone: null for an applicant, who has the own devices and the own PIN here (WP-11). */
+        disableTwoStep: string | null;
+        enableTwoStep: string | null;
         /** Starts the fresh code for turning two-step on (FL-04). */
-        enableTwoStepCode: string;
+        enableTwoStepCode: string | null;
         changePin: string;
         /** DELETE `${revokeDevice}/{id}` is NOT built on the page: each row's URL is here by id. */
         revokeDevice: Record<string, string>;
         signOutOthers: string;
-        startPhoneChange: string;
+        startPhoneChange: string | null;
         /** Staff and doctors: start, confirm, regenerate; null on the patient surface. */
         totpStart: string | null;
         totpConfirm: string | null;

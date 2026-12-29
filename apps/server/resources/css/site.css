@@ -1,0 +1,36 @@
+/* The styles of the public website alone (NFR-03): the rules, tokens and fonts of app.css, and of the utilities only those of
+   the files a page of the website can load. app.css holds the utilities of every area; a phone on a slow line paid for the
+   screens of the staff too. The list is kept by js/site/site-styles.test.ts: a file the website starts to use, or stops to
+   use, fails there and the message names it. Views come with app.css. */
+@import './app.css' source(none);
+
+@source '../js/app.tsx';
+@source '../js/components/ui/{sheet,sonner}.tsx';
+@source '../js/hooks/{use-appearance,use-mobile}.tsx';
+@source '../js/hooks/{server-words,use-failed-answer-toast,use-flash-toast,use-limit-toast,use-toast-top}.ts';
+@source '../js/kit/accounts/limit-line.tsx';
+@source '../js/kit/actions/button.tsx';
+@source '../js/kit/auth/{code-step,sign-in-photo-panel}.tsx';
+@source '../js/kit/booking/news-focus.ts';
+@source '../js/kit/content/content-blocks.tsx';
+@source '../js/kit/content/safe-href.ts';
+@source '../js/kit/display/{avatar,badge,disclosure,doctor-card,draft-mark,text}.tsx';
+@source '../js/kit/feedback/{alert,banner,emergency,overlay-parts,skeleton,spinner,state-block,toast,toast-region}.tsx';
+@source '../js/kit/feedback/emergency-number.ts';
+@source '../js/kit/forms/{calendar,date-input,error-summary,filter-chip,form-field,money-input,otp-input,phone-input,radio-group,segmented-control,select,text-input}.tsx';
+@source '../js/kit/forms/{field-styles,parse,parsed-field,switched-off}.ts';
+@source '../js/kit/i18n/i18n.tsx';
+@source '../js/kit/i18n/{format,hooks,messages,surfaces}.ts';
+@source '../js/kit/icons/icon.tsx';
+@source '../js/kit/layouts/{slots,website-layout}.tsx';
+@source '../js/kit/media/{cover,video-player}.tsx';
+@source '../js/kit/media/{index,media-text}.ts';
+@source '../js/kit/navigation/{bars,brand-logo,preferences,site-switches,website-footer,website-top-bar}.tsx';
+@source '../js/kit/navigation/website-links.ts';
+@source '../js/kit/theme/{brand-theme,kit-root}.tsx';
+@source '../js/kit/theme/switch-cookies.ts';
+@source '../js/lib/{area-styles,back-button,forget-history,heading-focus,next-page,other-areas,utils,who-asked}.ts';
+@source '../js/pages/website/{blog,cms-page,doctor,doctors,error,faq,freeze,home,legal-consent,legal-index,legal-page,number-move-object,post,services,video,videos}.tsx';
+@source '../js/site/{content-page,doctor-filters,doctor-strip,emergency-strip,health-note,legal-sheet,more-link,post-card,print-button,question-list,section,share-button,site-photo,site-shell,store-buttons,topic-links,video-card,video-filters,video-grid,video-more,videos-entry}.tsx';
+@source '../js/site/{language-label,list-focus,server-head}.ts';
+@source '../js/work-areas.ts';

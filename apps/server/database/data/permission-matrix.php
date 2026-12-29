@@ -250,8 +250,9 @@ return [
     [
         'key' => 'doctors.applications.decide', 'module' => 'M03', 'touches_health_data' => false,
         'spec_action' => 'Approve or reject a doctor (checklist + reason)',
-        'letters' => 'N N - N N N N N N S* N N A A N',
-        'scope' => 'OPS S*: only an operations user granted the doctor approval permission',
+        // OPS: an admin gives it to a chosen operations user on a copy of the role (plan-WP-11 decision 54, CR-11-11).
+        'letters' => 'N N - N N N N N N N N N A A N',
+        'scope' => null,
     ],
     [
         'key' => 'doctors.doctors.suspend', 'module' => 'M03', 'touches_health_data' => false,
@@ -268,8 +269,9 @@ return [
     [
         'key' => 'doctors.credentials.approve', 'module' => 'M03', 'touches_health_data' => false,
         'spec_action' => 'Approve a credential renewal',
-        'letters' => 'N N - N N N N N N S* N N A A N',
-        'scope' => 'OPS S*: only an operations user granted the doctor approval permission',
+        // OPS: an admin gives it to a chosen operations user on a copy of the role (plan-WP-11 decision 54, CR-11-11).
+        'letters' => 'N N - N N N N N N N N N A A N',
+        'scope' => null,
     ],
     [
         'key' => 'doctors.schedule.edit_own', 'module' => 'M03', 'touches_health_data' => false,
@@ -288,6 +290,18 @@ return [
         'spec_action' => 'Manage the duty roster',
         'letters' => 'N N - N N N S N N A N N A A N',
         'scope' => 'SUP S: reassign within the own shift',
+    ],
+    [
+        'key' => 'doctors.duty_status.set_own', 'module' => 'M03', 'touches_health_data' => false,
+        'spec_action' => 'Set own duty status (on duty, short break, off)',
+        'letters' => 'N N - N N O O N N N N N N N N',
+        'scope' => 'O: the doctor\'s own status, on the own shift',
+    ],
+    [
+        'key' => 'doctors.shift_swaps.request_own', 'module' => 'M03', 'touches_health_data' => false,
+        'spec_action' => 'Ask to swap an own duty shift, or take a request back',
+        'letters' => 'N N - N N O O N N N N N N N N',
+        'scope' => 'O: a shift the doctor is on',
     ],
     [
         'key' => 'doctors.specialities.manage', 'module' => 'M03', 'touches_health_data' => false,
@@ -1192,5 +1206,12 @@ return [
         'letters' => 'N N - N N N N N N R N N N A N',
         'scope' => 'R: a written reason before a person or a row shows',
         'reason' => 'plan-WP-08 decision 28: accounts.consent_history.read is also held for the own history, and its holders saw a menu item that refused them',
+    ],
+    [
+        'key' => 'booking.bookings.read_office', 'module' => 'M04', 'touches_health_data' => false,
+        'spec_action' => null, 'description' => 'Read the office list of bookings: name, phone, times, state and price (AD-15)',
+        'letters' => 'N N - N N N N N N A A N N N N',
+        'scope' => null,
+        'reason' => 'plan-WP-12 decision 46: no row of spec/03 opens the office list; it shows no form, no voice note and no ticked sign',
     ],
 ];

@@ -7,6 +7,7 @@ import { formatNumber, formatMoney } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import { cn } from '@/lib/utils';
 import { fieldBox } from './field-styles';
+import { useSwitchedOff } from './switched-off';
 import { parseMoney } from './parse';
 import type { MoneyReason } from './parse';
 import { useParsedField } from './parsed-field';
@@ -67,6 +68,14 @@ export function MoneyInput({
         },
         onValueChange,
     });
+    const off = useSwitchedOff<HTMLInputElement>({
+        ...props,
+        disabled,
+        onBlur: (event) => {
+            field.tidy();
+            onBlur?.(event);
+        },
+    });
 
     return (
         <span className="relative block">
@@ -75,18 +84,14 @@ export function MoneyInput({
                 inputMode="numeric"
                 autoComplete="off"
                 required={required}
-                disabled={disabled}
                 value={field.text}
                 aria-describedby={[describedBy, suffixId]
                     .filter(Boolean)
                     .join(' ')}
                 onChange={(event) => field.change(event.target.value)}
-                onBlur={(event) => {
-                    field.tidy();
-                    onBlur?.(event);
-                }}
                 className={cn(fieldBox, 'min-h-touch pr-9', className)}
                 {...props}
+                {...off}
             />
             {/* Inactive with the field while disabled (WCAG 1.4.3), see PhoneInput. */}
             <span

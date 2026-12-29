@@ -41,7 +41,7 @@ function cowDependant(array $change = []): array
 function cowCaregiver(User $caregiver, array $change = []): array
 {
     return array_replace(['phone' => (string) $caregiver->phone_enc, 'confirmed' => true, 'scopes' => ['bookings'], 'end_preset_days' => 30,
-        'versions' => ['caregiver_link' => 1], 'shownLocale' => 'bn'], $change);
+        'versions' => ['caregiver_link' => 2], 'shownLocale' => 'bn'], $change);
 }
 
 /** @return list<array{0: string, 1: string, 2: string}> key, action and language of the consent rows of a person, oldest first */
@@ -99,7 +99,7 @@ it('has one class that writes a consent row', function (): void {
     $writers = [];
     foreach (SourceScan::serverFiles(['app'], []) as $file) {
         $code = (string) file_get_contents($file);
-        if (preg_match("/new ConsentRecord\\b|ConsentRecord::(?:query\\(\\)->)?(?:create|insert|forceCreate)|table\\('consent_records'\\)\\s*->insert/", $code) === 1) {
+        if (preg_match("/new ConsentRecord\\b|\\bConsentRecord::(?:query\\(\\)->)?(?:create|insert|forceCreate)|table\\('consent_records'\\)\\s*->insert/", $code) === 1) {
             $writers[] = basename($file, '.php');
         }
     }

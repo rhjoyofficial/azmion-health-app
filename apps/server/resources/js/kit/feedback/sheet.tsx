@@ -10,6 +10,8 @@ import { iconButtonVariants } from '@/kit/actions/icon-button';
 import { Icon } from '@/kit/icons/icon';
 import { useI18n } from '@/kit/i18n/i18n';
 import { cn } from '@/lib/utils';
+import { FailedNote } from './failed';
+import { useNothingBehind } from './nothing-behind';
 import { OverlayBody, scrimClass, useReturnFocus } from './overlay-parts';
 
 export type SheetProps = {
@@ -37,11 +39,15 @@ export function Sheet({
     const { t } = useI18n();
     const titleId = useId();
     const focus = useReturnFocus();
+    useNothingBehind(open);
 
     return (
         <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
             <DialogPrimitive.Portal>
-                <DialogPrimitive.Overlay className={scrimClass} />
+                <DialogPrimitive.Overlay
+                    data-sheet-scrim=""
+                    className={scrimClass}
+                />
                 <DialogPrimitive.Content
                     className={cn(
                         'fixed z-50 flex flex-col gap-2 bg-surface-raised pb-6 shadow-modal outline-none motion-reduce:animate-none',
@@ -88,6 +94,7 @@ export function Sheet({
                     >
                         {children}
                     </OverlayBody>
+                    <FailedNote place="window" className="px-4 pt-2" />
                     <div className="px-4 pt-2">
                         {footer ?? (
                             <DialogPrimitive.Close asChild>

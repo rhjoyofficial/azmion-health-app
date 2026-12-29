@@ -15,15 +15,15 @@ use Tests\Support\SettingsFixtures;
  * The public CMS reads (plan-WP-09 decision 45, spec/05 M15): GET /api/v1/cms/pages/{slug}?locale= (kinds page, legal,
  * faq, service), GET /api/v1/cms/posts (cursor, newest live first) and GET /api/v1/cms/posts/{slug}. Live versions
  * only, the limiter `public`, a strong ETag (SHA-256 of the body) with 304, `draft` for a legal draft, snake_case and
- * UTC times with Z (spec/05 section 1), no session cookie, no `edited_by` and no internal id (an image block carries
- * its public link, not a file id). ReadLiveCms is the one reader and also answers `live_at` (when the live version went
- * live) and `changed_at` (when that version was written); `sort` never leaves its queries. Without `locale` the reader
- * uses the admin setting `lang.patient_default`.
+ * no moment (plan-WP-10 lead decisions T3 and T8: `live_at` is the Dhaka day the live version went live, `changed_at` is
+ * not sent), no session cookie, no `edited_by` and no internal id (an image block carries its public link, not a file
+ * id; the cursor is the slug of the last post, T1). ReadLiveCms is the one reader; `sort` never leaves its queries.
+ * Without `locale` the reader uses the admin setting `lang.patient_default`.
  */
 
-const CMS_PUBLIC_PAGE_KEYS = ['kind', 'slug', 'locale', 'title', 'summary', 'blocks', 'seo', 'draft', 'live_at', 'changed_at'];
+const CMS_PUBLIC_PAGE_KEYS = ['kind', 'slug', 'locale', 'title', 'summary', 'blocks', 'seo', 'draft', 'live_at'];
 
-const CMS_PUBLIC_POST_ROW_KEYS = ['slug', 'locale', 'title', 'summary', 'live_at', 'changed_at'];
+const CMS_PUBLIC_POST_ROW_KEYS = ['slug', 'locale', 'title', 'summary', 'live_at'];
 
 beforeEach(function (): void {
     $this->clock = SettingsFixtures::bootRoutes();
@@ -33,7 +33,7 @@ afterEach(function (): void {
     ContentFixtures::removeObjects();
 });
 
-it('answers a live page with exactly its public fields, two UTC times and no internal id', function (): void {
+it('answers a live page with exactly its public fields, the day it went live and no internal id', function (): void {
     $entry = CmsFixtures::entry('page', 'about', 'en', ['sort' => 7]);
     $image = CmsFixtures::liveImage();
     $version = CmsFixtures::version($entry, [
@@ -42,7 +42,8 @@ it('answers a live page with exactly its public fields, two UTC times and no int
         'seo' => ['title' => 'About', 'description' => 'Who we are'],
         'created_at' => '2027-01-14 10:00:00.123456+00',
     ]);
-    CmsFixtures::publish($entry, $version, '2027-01-15 05:00:00+00');
+    // 20:00 UTC on the 14th is the 15th in Dhaka.
+    CmsFixtures::publish($entry, $version, '2027-01-14 20:00:00+00');
 
     $response = $this->getJson('/api/v1/cms/pages/about?locale=en');
 
@@ -53,7 +54,7 @@ it('answers a live page with exactly its public fields, two UTC times and no int
         ->and($body)->toMatchArray([
             'kind' => 'page', 'slug' => 'about', 'locale' => 'en', 'title' => 'About Dorodi', 'summary' => 'Who we are.',
             'seo' => ['title' => 'About', 'description' => 'Who we are'], 'draft' => false,
-            'live_at' => '2027-01-15T05:00:00Z', 'changed_at' => '2027-01-14T10:00:00Z',
+            'live_at' => '2027-01-15',
         ])
         ->and($body['blocks'][0])->toBe(CmsFixtures::paragraph('We care.'))
         ->and(array_keys($body['blocks'][1]))->toEqualCanonicalizing(['type', 'url', 'alt', 'caption'])
@@ -97,7 +98,7 @@ it('serves a due schedule that is not folded yet, with its time as live_at', fun
     expect($live['title'] ?? null)->toBe('Payments, new')
         ->and($live['live_at']->utc()->format('Y-m-d H:i:s'))->toBe('2027-01-15 05:30:00')
         ->and($live['changed_at']->utc()->format('Y-m-d H:i:s.u'))->toBe($v2->created_at->utc()->format('Y-m-d H:i:s.u'))
-        ->and($this->getJson('/api/v1/cms/pages/payments?locale=en')->json('live_at'))->toBe('2027-01-15T05:30:00Z');
+        ->and($this->getJson('/api/v1/cms/pages/payments?locale=en')->json('live_at'))->toBe('2027-01-15');
 });
 
 it('sends a strong ETag and a 304 for a body the app already holds', function (): void {
@@ -152,13 +153,16 @@ it('walks the posts newest live first with a cursor, and refuses a bad cursor or
     expect(array_keys($first->json()))->toEqualCanonicalizing(['data', 'next_cursor', 'has_more'])
         ->and(collect($first->json('data'))->pluck('slug')->all())->toBe(['post-four', 'post-three', 'post-two'])
         ->and($first->json('has_more'))->toBeTrue()
+        ->and($next)->toBe('post-two')
         ->and(array_keys($first->json('data.0')))->toEqualCanonicalizing(CMS_PUBLIC_POST_ROW_KEYS)
-        ->and($first->json('data.0.live_at'))->toBe('2027-01-14T05:00:00Z')
+        ->and($first->json('data.0.live_at'))->toBe('2027-01-14')
         ->and(collect($second->json('data'))->pluck('slug')->all())->toBe(['post-one'])
         ->and($second->json('has_more'))->toBeFalse()
         ->and($second->json('next_cursor'))->toBeNull();
 
     $this->getJson('/api/v1/cms/posts?locale=en&cursor=not-a-cursor')->assertStatus(422);
+    $this->getJson('/api/v1/cms/posts?locale=en&cursor=post-draft')->assertStatus(422);
+    $this->getJson('/api/v1/cms/posts?locale=bn&cursor=post-two')->assertStatus(422);
     $this->getJson('/api/v1/cms/posts?locale=en&limit=101')->assertStatus(422);
     $this->getJson('/api/v1/cms/posts?locale=en&limit=0')->assertStatus(422);
 });

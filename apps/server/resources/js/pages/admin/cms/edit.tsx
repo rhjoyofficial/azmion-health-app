@@ -7,6 +7,8 @@
 // apps: text nodes only. Delete image (decision 44, WP-09 step 4 F-C2): only for a picture the
 // server sent a link for (`imageDeleteUrls`, or the `deleteUrl` of an upload on this page), with a
 // reason; a refusal (image_in_use) stays in the dialog, a picture taken back shows words.
+// The topics of a blog post (plan-WP-10 decision 22a) belong to the post, not to a version: they are
+// saved on their own and are on the website at once.
 // Every write here keeps the page, so a newer version (someone else's, or one made by Restore) can
 // arrive under the editor. The text with the version it is based on, and the order with the row
 // version, are therefore one snapshot each (kit/data/versioned-form). A long text is not thrown
@@ -23,19 +25,184 @@ import type { Versioned } from '@/kit/data/versioned-form';
 import { Badge } from '@/kit/display/badge';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
+import { ErrorSummary } from '@/kit/forms/error-summary';
 import { fieldBox } from '@/kit/forms/field-styles';
-import { FormField } from '@/kit/forms/form-field';
+import { FilterChip } from '@/kit/forms/filter-chip';
+import { FieldError, FormField } from '@/kit/forms/form-field';
 import { TextInput } from '@/kit/forms/text-input';
 import { Textarea } from '@/kit/forms/textarea';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard, AdminPage, useAdminRun } from '@/kit/layouts/admin-page';
 import { cn } from '@/lib/utils';
-import type { CmsBlock, CmsEditPageProps, CmsKind } from '@/types/admin-pages';
+import type {
+    CmsBlock,
+    CmsEditPageProps,
+    CmsEntryTopics,
+    CmsKind,
+} from '@/types/admin-pages';
 
 const ORDERED_KINDS: CmsKind[] = ['service', 'faq', 'legal'];
 
 const REASON = { minLength: 1, maxLength: 500 };
+
+const sameList = (a: readonly string[], b: readonly string[]) =>
+    a.length === b.length && a.every((id, index) => id === b[index]);
+
+/**
+ * The topics of a post. The ticks, the list they started from and the row version of that list are one
+ * snapshot, so a save never sends old ticks with a newer version: when the page brings a newer
+ * version, unchanged ticks follow the server; changed ticks keep their old version and the save is
+ * refused as stale, and only then the server's list takes their place.
+ */
+function TopicPicker({
+    topics,
+    version,
+    error,
+    stale,
+}: {
+    topics: CmsEntryTopics;
+    version: string;
+    error?: string;
+    stale: boolean;
+}) {
+    const { t, locale } = useI18n();
+    const errorId = useId();
+    const [busy, setBusy] = useState(false);
+    const [snapshot, setSnapshot] = useState({
+        version,
+        saved: topics.chosen,
+        picked: topics.chosen,
+    });
+
+    if (snapshot.version !== version) {
+        const untouched = sameList(snapshot.picked, snapshot.saved);
+        const arrived = sameList(snapshot.picked, topics.chosen);
+
+        if (untouched || arrived || stale) {
+            setSnapshot({
+                version,
+                saved: topics.chosen,
+                picked: topics.chosen,
+            });
+        } else if (sameList(snapshot.saved, topics.chosen)) {
+            // Something else of the post changed (it was published): the ticks still stand on this list.
+            setSnapshot({ ...snapshot, version });
+        }
+    }
+
+    // A topic deleted meanwhile is no longer offered, so it is not sent again either.
+    const picked = snapshot.picked.filter((id) =>
+        topics.options.some((option) => option.id === id),
+    );
+    const nameOf = (option: CmsEntryTopics['options'][number]) => {
+        const name = locale === 'bn' ? option.nameBn : option.nameEn;
+
+        return option.isActive
+            ? name
+            : t('admin_cms.topics.off_mark', { name });
+    };
+    const inOrder = picked.flatMap((id) => {
+        const option = topics.options.find((item) => item.id === id);
+
+        return option ? [nameOf(option)] : [];
+    });
+    const tooMany = picked.length > topics.max;
+
+    const pick = (id: string, selected: boolean) =>
+        setSnapshot({
+            ...snapshot,
+            picked: selected
+                ? [...picked, id]
+                : picked.filter((item) => item !== id),
+        });
+
+    const save = () =>
+        router.visit(topics.saveUrl, {
+            method: 'put',
+            data: { topics: picked, version: snapshot.version },
+            // The article being written stays as it is: only the topics and the row come back, so the
+            // text on the page keeps the version it was based on.
+            only: ['topics', 'entry'],
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => setBusy(true),
+            onFinish: () => setBusy(false),
+        });
+
+    return (
+        <AdminCard title={t('admin_cms.topics.card')}>
+            {topics.options.length === 0 ? (
+                <p className="text-body text-text-secondary">
+                    {t('admin_cms.topics.none_yet')}
+                </p>
+            ) : (
+                <>
+                    <p className="text-small text-text-secondary">
+                        {t('admin_cms.topics.pick_help', { max: topics.max })}
+                    </p>
+                    <div
+                        role="group"
+                        aria-label={t('admin_cms.topics.card')}
+                        aria-describedby={error ? errorId : undefined}
+                        className="flex flex-wrap gap-2"
+                    >
+                        {topics.options.map((option) => {
+                            const selected = picked.includes(option.id);
+
+                            return (
+                                <FilterChip
+                                    key={option.id}
+                                    selected={selected}
+                                    disabled={
+                                        !selected && picked.length >= topics.max
+                                    }
+                                    onSelectedChange={(next) =>
+                                        pick(option.id, next)
+                                    }
+                                >
+                                    {nameOf(option)}
+                                </FilterChip>
+                            );
+                        })}
+                    </div>
+                    <FieldError id={errorId}>
+                        {tooMany
+                            ? t('admin_cms.topics.too_many', {
+                                  max: topics.max,
+                              })
+                            : error}
+                    </FieldError>
+                    <p aria-live="polite" className="text-body">
+                        {inOrder.length === 0
+                            ? t('admin_cms.topics.none_picked')
+                            : t('admin_cms.topics.in_order', {
+                                  names: inOrder.join(', '),
+                              })}
+                    </p>
+                    <Button
+                        variant="secondary"
+                        className="self-start"
+                        loading={busy}
+                        disabled={tooMany || sameList(picked, snapshot.saved)}
+                        onClick={save}
+                    >
+                        {t('admin_cms.topics.save_post')}
+                    </Button>
+                    <p className="text-small text-text-secondary">
+                        {t('admin_cms.topics.at_once')}
+                    </p>
+                </>
+            )}
+            <Link
+                href={topics.listUrl}
+                className="self-start text-label text-text-link underline-offset-4 hover:underline"
+            >
+                {t('admin_cms.topics.manage')}
+            </Link>
+        </AdminCard>
+    );
+}
 
 type CmsText = {
     title: string;
@@ -84,6 +251,7 @@ export default function CmsEdit({
     canPublishAsFinal,
     canClearLegalDraft,
     imageDeleteUrls,
+    topics,
     actions,
 }: CmsEditPageProps) {
     const { t } = useI18n();
@@ -93,6 +261,7 @@ export default function CmsEdit({
     const { run, dialog } = useAdminRun();
     const previewId = useId();
     const scheduleId = useId();
+    const saveFirstId = useId();
 
     const text = useVersionedForm(textOf(draft), sameText);
     const { title, summary, blocks, seoTitle, seoDescription } = text.typed;
@@ -120,6 +289,13 @@ export default function CmsEdit({
     const newest =
         versions.find((version) => version.versionNo === draft.versionNo) ??
         versions[0];
+    // What goes online is the newest saved version. With typing on top of it the screen shows another
+    // text, so every publish waits for the save.
+    const unsaved = text.touched;
+    const cannotPublish = {
+        disabled: !newest || busy || unsaved,
+        'aria-describedby': unsaved ? saveFirstId : undefined,
+    };
     const language = t(`common.language.${entry.locale}`);
     const sortValue = Number(sort);
     const sortValid =
@@ -175,9 +351,9 @@ export default function CmsEdit({
         );
     };
 
-    const errorList = Object.entries(pageErrors).filter(
-        ([field]) => field !== 'stale_write',
-    );
+    // The stale answer has its own alert; everything else stands in the summary, without links: the
+    // fields make their own ids, and most reasons are about the version or a block.
+    const { stale_write: staleWords, ...refusals } = pageErrors;
 
     const deleteUrlOf = (fileId: string): string | null =>
         takenBack.has(fileId)
@@ -278,18 +454,17 @@ export default function CmsEdit({
                 ) : null}
             </nav>
 
-            {pageErrors.stale_write ? (
-                <Alert tone="danger" title={pageErrors.stale_write} announce />
+            {staleWords ? (
+                <Alert tone="danger" title={staleWords} announce />
             ) : null}
-            {errorList.length > 0 ? (
-                <Alert tone="danger" title={t('admin_cms.edit.errors')}>
-                    <ul className="list-disc ps-5">
-                        {errorList.map(([field, message]) => (
-                            <li key={field}>{message}</li>
-                        ))}
-                    </ul>
-                </Alert>
-            ) : null}
+            <ErrorSummary
+                errors={refusals}
+                fieldIds={Object.fromEntries(
+                    Object.keys(refusals).map((field) => [field, null]),
+                )}
+                // Every answer of the server brings its own errors.
+                focusKey={props.errors}
+            />
 
             <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                 <div className="flex min-w-0 flex-col gap-6">
@@ -439,9 +614,17 @@ export default function CmsEdit({
                                 })}
                             </p>
                         ) : null}
+                        {unsaved ? (
+                            <p
+                                id={saveFirstId}
+                                className="text-body text-text-warning"
+                            >
+                                {t('admin_cms.publish.save_first')}
+                            </p>
+                        ) : null}
                         <div className="flex flex-wrap gap-3">
                             <Button
-                                disabled={!newest || busy}
+                                {...cannotPublish}
                                 onClick={() => publish({})}
                             >
                                 {t('admin_cms.publish.now')}
@@ -488,7 +671,10 @@ export default function CmsEdit({
                             <Button
                                 variant="secondary"
                                 className="self-start"
-                                disabled={!newest || scheduleAt === '' || busy}
+                                {...cannotPublish}
+                                disabled={
+                                    cannotPublish.disabled || scheduleAt === ''
+                                }
                                 onClick={() =>
                                     publish({
                                         scheduledFor: scheduleAt.replace(
@@ -509,7 +695,7 @@ export default function CmsEdit({
                                 <Button
                                     variant="secondary"
                                     className="self-start"
-                                    disabled={!newest || busy}
+                                    {...cannotPublish}
                                     onClick={() => publish({ asFinal: true })}
                                 >
                                     {t('admin_cms.publish.as_final')}
@@ -531,7 +717,16 @@ export default function CmsEdit({
                                     {t('admin_cms.legal_draft')}
                                 </Badge>
                             ) : null}
-                            {entry.isLegalDraft && canClearLegalDraft ? (
+                            {entry.isLegalDraft &&
+                            canClearLegalDraft &&
+                            entry.scheduledVersionNo !== null ? (
+                                <p className="text-body text-text-secondary">
+                                    {t('admin_cms.error.schedule_waiting')}
+                                </p>
+                            ) : null}
+                            {entry.isLegalDraft &&
+                            canClearLegalDraft &&
+                            entry.scheduledVersionNo === null ? (
                                 <Button
                                     variant="secondary"
                                     className="self-start"
@@ -616,6 +811,15 @@ export default function CmsEdit({
                                 {t('admin_cms.order.save')}
                             </Button>
                         </AdminCard>
+                    ) : null}
+
+                    {topics ? (
+                        <TopicPicker
+                            topics={topics}
+                            version={entry.version}
+                            error={pageErrors.topics}
+                            stale={pageErrors.stale_write !== undefined}
+                        />
                     ) : null}
 
                     <AdminCard title={t('admin_cms.versions.title')}>
@@ -726,10 +930,17 @@ export default function CmsEdit({
                         {
                             method: 'post',
                             url: actions.legalDraft,
-                            data: { set: !entry.isLegalDraft, reason },
+                            // The row version of the page: no text is called final that came after it.
+                            data: {
+                                set: !entry.isLegalDraft,
+                                reason,
+                                version: entry.version,
+                            },
                         },
                         {
                             onSuccess: () => setLegalDialog(false),
+                            // The page behind it says why, and shows what changed: that is read first.
+                            onError: () => setLegalDialog(false),
                             onDeferred: () => setLegalDialog(false),
                         },
                     );

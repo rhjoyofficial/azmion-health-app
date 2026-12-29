@@ -14,8 +14,24 @@ use App\Modules\Accounts\Jobs\PruneExportsJob;
 use App\Modules\Accounts\Jobs\PurgePhoneMoveEvidenceJob;
 use App\Modules\Accounts\Jobs\RunDueDeletionsJob;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
+use App\Modules\Booking\Jobs\PurgeIntakeAfterYearsJob;
+use App\Modules\Booking\Jobs\ReleaseUnpaidBookingsJob;
+use App\Modules\Booking\Jobs\TellPatientsDoctorIsOutJob;
+use App\Modules\Doctors\Jobs\ExpireCredentialsJob;
+use App\Modules\Doctors\Jobs\GenerateSlotsJob;
+use App\Modules\Doctors\Jobs\PruneDoctorDraftsJob;
+use App\Modules\Doctors\Jobs\PruneRejectedApplicationsJob;
+use App\Modules\Doctors\Jobs\PruneSlotsJob;
+use App\Modules\Doctors\Jobs\ShiftTickJob;
+use App\Modules\Doctors\Jobs\WarnCredentialsJob;
+use App\Modules\Education\Jobs\EndOldUploadsJob;
+use App\Modules\Education\Jobs\RemoveShownFilmsJob;
+use App\Modules\Education\Jobs\StartFilmRunsJob;
 use App\Modules\Foundation\Jobs\PruneAuthRecords;
 use App\Modules\Foundation\Jobs\TwoStepRoleGuardJob;
+use App\Modules\Vault\Jobs\ExpireUploadSessionsJob;
+use App\Modules\Vault\Jobs\PurgeDeletedVaultFilesJob;
+use App\Modules\Vault\Jobs\SweepVaultFilesJob;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -62,6 +78,43 @@ Schedule::job(new PurgePhoneMoveEvidenceJob)->dailyAt('03:45')->timezone('Asia/D
 Schedule::job(new LookAgainAtStoppedDeletionsJob)->dailyAt('10:00')->timezone('Asia/Dhaka')->withoutOverlapping();
 Schedule::job(new RunDueDeletionsJob)->cron('0 10-17 * * *')->timezone('Asia/Dhaka')->withoutOverlapping();
 Schedule::job(new OwnAccountAgeJob)->dailyAt('06:00')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// Bookable times (plan-WP-11 decision 37): the new last day for every doctor, then the old free ones go.
+Schedule::job(new GenerateSlotsJob)->dailyAt('01:00')->timezone('Asia/Dhaka')->withoutOverlapping();
+Schedule::job(new PruneSlotsJob)->dailyAt('02:30')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// Applications nobody finished, and rejected ones (plan-WP-11 decision 11): erased on the day their page names.
+Schedule::job(new PruneDoctorDraftsJob)->dailyAt('03:45')->timezone('Asia/Dhaka')->withoutOverlapping();
+Schedule::job(new PruneRejectedApplicationsJob)->dailyAt('03:50')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// Doctors' documents (plan-WP-11 decision 17): one ends with its last day in Dhaka. Every hour, so a run that failed at midnight is
+// made good before the morning; the reminders go out at eight.
+Schedule::job(new ExpireCredentialsJob)->hourlyAt(5)->timezone('Asia/Dhaka')->withoutOverlapping();
+Schedule::job(new WarnCredentialsJob)->dailyAt('08:00')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// Bookings (plan-WP-12 decision 23): a time that was held and not paid goes back on sale.
+Schedule::job(new ReleaseUnpaidBookingsJob)->everyMinute()->withoutOverlapping();
+// Decision 31: a doctor who cannot come, or who can after all, and the bookings nobody answered for.
+Schedule::job(new TellPatientsDoctorIsOutJob)->everyFiveMinutes()->withoutOverlapping();
+// Decision 48: the forms and recordings of people whose years of the health record are over.
+Schedule::job(new PurgeIntakeAfterYearsJob)->dailyAt('04:25')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// The duty roster (plan-WP-11 decision 44): starts and closes published shifts. Who is on duty is read by the clock, never from this.
+Schedule::job(new ShiftTickJob)->everyMinute()->withoutOverlapping();
+
+// The vault (plan-WP-18 decisions 9 and 19): uploads whose day is over, the files of deleted papers, and files no row names. The
+// sweep looks at the files of the last week; at night after Friday it looks at all of them.
+Schedule::job(new ExpireUploadSessionsJob)->hourlyAt(10)->withoutOverlapping();
+Schedule::job(new PurgeDeletedVaultFilesJob)->hourlyAt(20)->withoutOverlapping();
+Schedule::job(new SweepVaultFilesJob)->hourlyAt(40)->withoutOverlapping();
+Schedule::job(new SweepVaultFilesJob(null, true))->weeklyOn(6, '02:00')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// Health videos (plan-WP-23 decision 31): films that show a person who may not be shown, when the first try or a legal hold left some.
+Schedule::job(new RemoveShownFilmsJob)->hourlyAt(20)->withoutOverlapping();
+// Decision 7: the next film that waits goes to the cutter, and a run nobody hears of any more ends.
+Schedule::job(new StartFilmRunsJob)->everyMinute()->withoutOverlapping();
+// Decisions 2 and 4: uploads whose time is over end, and their pieces go.
+Schedule::job(new EndOldUploadsJob)->hourlyAt(35)->withoutOverlapping();
 
 // Failed jobs: a payload may hold a number or a text (sealed), and it stays when its person is erased (review W8F2, L9).
 Schedule::command('queue:prune-failed --hours=720')->dailyAt('04:00')->timezone('Asia/Dhaka')->withoutOverlapping();

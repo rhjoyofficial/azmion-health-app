@@ -4,7 +4,8 @@ import type { ReactNode } from 'react';
 import { useI18n } from '@/kit/i18n/i18n';
 import { cn } from '@/lib/utils';
 
-export type TimelineState = 'done' | 'current' | 'upcoming';
+/** `event` = something that happened, no step of a process: it has no state to say. */
+export type TimelineState = 'done' | 'current' | 'upcoming' | 'event';
 
 export function Timeline({
     label,
@@ -26,6 +27,7 @@ const dots: Record<TimelineState, string> = {
     done: 'bg-surface-primary',
     current: 'border-2 border-surface-primary bg-surface-card',
     upcoming: 'bg-border-strong',
+    event: 'bg-surface-primary',
 };
 
 export function TimelineItem({
@@ -62,7 +64,11 @@ export function TimelineItem({
                 )}
             </span>
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="sr-only">{t(`data.timeline.${state}`)}</span>
+                {state === 'event' ? null : (
+                    <span className="sr-only">
+                        {t(`data.timeline.${state}`)}
+                    </span>
+                )}
                 <span
                     className={cn(
                         'text-body-strong',

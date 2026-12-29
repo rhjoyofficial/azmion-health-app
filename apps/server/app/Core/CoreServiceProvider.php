@@ -33,10 +33,16 @@ use App\Core\Database\PartitionsCommand;
 use App\Core\DataRights\Defaults\NoBlockers;
 use App\Core\DataRights\Defaults\NothingLive;
 use App\Core\DataRights\PersonDataRegistry;
+use App\Core\Directory\DoctorIdentityCheck;
 use App\Core\Directory\EmptyDoctorDirectory;
+use App\Core\Directory\EverybodyIsTheDoctor;
+use App\Core\Directory\NoVideoDoctors;
 use App\Core\Directory\PublicDoctorDirectory;
+use App\Core\Directory\VideoDoctors;
 use App\Core\Files\FileStore;
 use App\Core\Http\Middleware\CanAny;
+use App\Core\Logging\FailedJobsWithoutValues;
+use App\Core\Logging\HorizonJobsWithoutValues;
 use App\Core\Notify\ChannelRegistry;
 use App\Core\Notify\Channels\InAppChannel;
 use App\Core\Notify\Channels\LogChannel;
@@ -75,6 +81,7 @@ use App\Core\Settings\Checks\TriageOnWhileHelpersOn;
 use App\Core\Settings\Checks\UploadTargetBelowOriginal;
 use App\Core\Settings\Checks\VideoRetentionWithinRecordings;
 use App\Core\Settings\SettingsService;
+use App\Core\Settings\TransactionSettings;
 use App\Core\Settings\Warnings\InstantQueueRefundWarning;
 use App\Core\Settings\Warnings\SignInLimitStricterWarning;
 use App\Core\Settings\Warnings\TokenValueWarning;
@@ -82,8 +89,10 @@ use App\Core\Time\Clock;
 use App\Core\Time\SystemClock;
 use App\Core\Ui\Contracts\AuditActorLabels;
 use Illuminate\Contracts\Database\ConcurrencyErrorDetector;
+use Illuminate\Queue\Failed\DatabaseUuidFailedJobProvider;
 use Illuminate\Routing\Router;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Horizon\Contracts\JobRepository;
 
 /**
  * Wires the Core kit (WP-02). Each tool adds its own binding below, one block per tool, nothing else.
@@ -100,12 +109,23 @@ final class CoreServiceProvider extends ServiceProvider
         // its SQLSTATE there.
         $this->app->singleton(ConcurrencyErrorDetector::class, NestedConcurrencyErrorDetector::class);
 
+        // A failed job is written into its table and into what Horizon keeps past the log: with a safe error text (plan-WP-12, T11).
+        $this->app->singleton(JobRepository::class, HorizonJobsWithoutValues::class);
+        $this->app->extend('queue.failer', function (object $failer): object {
+            $table = config('queue.failed.table');
+
+            return $failer instanceof DatabaseUuidFailedJobProvider && is_string($table)
+                ? new FailedJobsWithoutValues($this->app->make('db'), config()->string('queue.failed.database'), $table) : $failer;
+        });
+
         // Audit + access log: one context per request or job (scoped, so a queue worker never reuses the last job's).
         $this->app->scoped(AuditContext::class);
 
         // Settings + RuleSets: scoped (one per request or job), because each tracks its own uncommitted changes.
         // Modules add their spec/08 section 4 checks with $this->app->tag([...], SettingsService::CROSS_CHECKS).
         $this->app->scoped(SettingsService::class);
+        // One for the process: it belongs to a connection and its open transaction, not to a request (see the class).
+        $this->app->singleton(TransactionSettings::class);
         $this->app->scoped(RuleSetService::class);
         // plan-WP-09: modules add scope-picker readers with $this->app->tag([...], Settings\Contracts\ScopeTargets::TAG)
         // (read through Settings\ScopeTargetDirectory; none = no targets) and entry handlers with
@@ -159,6 +179,10 @@ final class CoreServiceProvider extends ServiceProvider
         // The public read of doctors (shared base of WP-10 and WP-11; plan-WP-10 decision 27): no doctor is public
         // until the Doctors module binds its adapter. bindIf, so that binding wins whichever provider registers first.
         $this->app->bindIf(PublicDoctorDirectory::class, EmptyDoctorDirectory::class);
+        // The two questions of the health videos about doctors (plan-WP-23 decisions 15 and 19), closed in the same way: no
+        // doctor's video is shown, and nobody may decide about one.
+        $this->app->bindIf(VideoDoctors::class, NoVideoDoctors::class);
+        $this->app->bindIf(DoctorIdentityCheck::class, EverybodyIsTheDoctor::class);
 
         // Sign-in contracts (plan-WP-07 decision 25, R9): fail-closed answers until Foundation and Accounts bind the
         // real ones. Scoped where the real answer depends on the request (step-up freshness, the signed-in user).

@@ -92,7 +92,12 @@ Kept on disk in `assets/photos/` for the record; no longer used in the Figma fil
 | (Figma only) photo/care-arif-video | Care team persona, video crop (same source) | https://unsplash.com/photos/pvZM00Mout0 | Emam Hossan Shishir (@emam_shishir) | Unsplash License | replaced 6 Dec 2026 |
 | (Figma only) photo/hero-videocall | Doctor on a video call with a laptop | https://unsplash.com/photos/c1ZGaJTOnJs | Vitaly Gariev (@silverkblack) | Unsplash License | replaced 6 Dec 2026 |
 | (Figma only) photo/clinic-desk | Doctor in a white coat at a desk | https://unsplash.com/photos/XuB10o8080c | Vitaly Gariev (@silverkblack) | Unsplash License | replaced 6 Dec 2026 |
+| apps/server/database/sample/data/videos (4 clips, 19 covers) and apps/server/tests/Fixtures/videos (test clip) | Drawn cards, simple shapes, a moving bar, a test pattern with a clock and a tone; no person | our own, made by scripts/make-sample-videos.ps1 | Dorodi | own work | added 23 Dec 2026 |
 
 Notes (both sets)
 - Unsplash License and Pexels License: free for commercial use, no attribution required (credit kept here anyway). Not allowed: selling the photos unaltered, or implying the people endorse the service.
 - v1 note kept: older-woman-phone.jpg was posted by an organisation account (World Sikh Organization of Canada) under the normal Pexels License; it was replaced on the owner's ask to avoid religious imagery.
+
+## Picture of a link preview (23 Dec 2026)
+
+`apps/server/public/brand/og-default.png` (1200 x 630) is our own: `design/brand/svg/dorodi-mark-white.svg`, 340 px wide, in the middle of the brand colour #0E7C74. Made with ImageMagick; no outside picture. The white mark, because two leaves of the full-colour mark have the brand colour and vanish on it.

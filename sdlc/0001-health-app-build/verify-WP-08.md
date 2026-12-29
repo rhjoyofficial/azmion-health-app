@@ -387,6 +387,7 @@ acc0 to acc5 split tests/Feature/Accounts, found0 and found1 tests/Feature/Found
 | 1, 24 Dec, commit ec68dd5c (`evidence/wp-08/final-walk-1.md`) | partial: journeys 1, 2 and most of 3 and 4; no blocker, no leak, no server error | findings 1 to 4 repaired, plan text "the four repairs after the final walk" |
 | Journeys 5, 6, 7 (the lead's session, same day) | held: consents with withdraw and renew, export, correction, deletion with the staff side, number move | no new finding above LOW |
 | 2, 24 Dec, commit 1c892808 (`evidence/wp-08/final-walk-2.md`) | NOT VERIFIED: the four repairs hold, the end of journey 3 failed | the six findings below, repaired, one of them narrowed |
+| 3, 24 Dec, commit 0c833dc3 (`evidence/wp-08/final-walk-3.md`) | VERIFIED: the six findings hold in Bangla and English, and so do a stranger's valid form and a caregiver with the profile right; no server error | one LOW: the staff consent log still named a giver for a consent nobody gave; repaired after the merge, consent-log.test |
 
 ### Repairs after the second walk
 

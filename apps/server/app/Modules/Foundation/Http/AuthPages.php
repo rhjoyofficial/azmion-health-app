@@ -8,7 +8,9 @@ use App\Core\Http\RateLimits;
 use App\Core\Phone\BdPhone;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
+use App\Core\Ui\UiPreferences;
 use App\Http\Dev\DevMessageRoutes;
+use App\Modules\Foundation\SignIn\KeptWish;
 use App\Modules\Foundation\SignIn\SignInFlow;
 use App\Modules\Foundation\SignIn\SignInResult;
 use App\Modules\Foundation\SignIn\SignInStep;
@@ -111,17 +113,21 @@ final class AuthPages
 
     /**
      * Moves the browser to where a sign-in step result points: the ticket into the session, the step remembered, and on
-     * the finish the login (regenerated session id) and the trust cookie of the account kind.
+     * the finish the login (regenerated session id), the saved language and text size, and the trust cookie of the account kind.
      */
     public static function follow(Request $request, Surface $surface, SignInResult $result): RedirectResponse
     {
         $session = $request->session();
         if ($result->signedIn() && $result->user !== null && $result->deviceSessionId !== null) {
+            $next = KeptWish::take($request, $surface) ?? self::base($surface);
             app(SignInFlow::class)->logIn($result->user, $result->deviceSessionId, $surface, $session);
             if ($result->recoveryCodes !== null) {
                 $session->flash('security.recovery_codes', $result->recoveryCodes);
             }
-            $response = redirect($result->recoveryCodes !== null ? self::base($surface).'/settings/security' : self::base($surface), 303);
+            $response = redirect($result->recoveryCodes !== null ? self::base($surface).'/settings/security' : $next, 303);
+            foreach (UiPreferences::savedCookies($request, $result->user) as $cookie) {
+                $response->withCookie($cookie);
+            }
             if ($result->trustToken !== null) {
                 $response->withCookie(self::trustCookie($result->user->account_kind, $result->trustToken));
             }

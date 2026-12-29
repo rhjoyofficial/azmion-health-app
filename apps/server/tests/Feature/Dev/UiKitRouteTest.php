@@ -70,7 +70,7 @@ it('lets the gallery switches reach the shared props and the brand style (R9)', 
         ->and($props['brand']['name'])->toBe('দরদী')
         ->and($props['prefs'])->toMatchArray(['locale' => 'bn', 'digits' => 'bangla', 'theme' => 'dark', 'large_text' => true, 'low_data' => true])
         ->and($response->getContent())->toContain('--dorodi-primary-600: #6B3FA0;')
-        ->and($response->getContent())->toContain('<html lang="bn" class="dark large-text">');
+        ->and($response->getContent())->toContain('<html lang="bn" class="dark large-text" data-low-data>');
 
     $plain = $this->get('/dev/ui-kit?lang=xx&digits=roman&theme=sepia')->viewData('page')['props'];
 

@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Core\Logging\AllowlistProcessor;
+use Illuminate\Database\DeadlockException;
+use Illuminate\Database\QueryException;
 use Monolog\Level;
 use Monolog\LogRecord;
 
@@ -136,3 +138,41 @@ it('gives the same answer when it runs twice (a stack channel runs it per channe
     expect($twice->message)->toBe($once->message)
         ->and($twice->context)->toBe($once->context);
 });
+
+/** What PostgreSQL and Laravel say about a write that failed: the values of the statement, and the whole row it could not store. */
+function allowlistFailedWrite(string $said, string $code, string $reason = 'She has a fever'): QueryException
+{
+    $driver = new PDOException($said);
+    $driver->errorInfo = [$code, 7, $said];
+    new ReflectionProperty(Exception::class, 'code')->setValue($driver, $code);
+
+    return new QueryException('pgsql', 'update "bookings" set "cancel_reason" = ? where "id" = ?', [$reason, 7], $driver);
+}
+
+it('keeps of a failed write its code, its statement and the rule it broke, and no value of it (T11)', function (string $said, string $code, string $kept): void {
+    $failure = new RuntimeException('not stored', 0, allowlistFailedWrite($said, $code));
+    foreach ([[$failure->getPrevious(), ''], [$failure, 'previous']] as [$thrown, $where]) {
+        $record = allowlistRun($thrown->getMessage(), ['exception' => $thrown]);
+        $text = $record->message.json_encode($record->context, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+        expect($text)->not->toContain('fever')->not->toContain('Rahima')->not->toContain('Failing row')
+            ->toContain("SQLSTATE[{$code}]")->toContain($kept)->toContain('cancel_reason', $where);
+    }
+})->with([
+    'a rule of the table' => ["SQLSTATE[23514]: Check violation: 7 ERROR:  new row for relation \"bookings\" violates check constraint \"bookings_share_check\"\nDETAIL:  Failing row contains (7, Rahima, She has a fever).", '23514', 'bookings_share_check'],
+    'a value that is taken' => ["SQLSTATE[23505]: Unique violation: 7 ERROR:  duplicate key value violates unique constraint \"persons_name_unique\"\nDETAIL:  Key (name)=(Rahima) already exists.", '23505', 'persons_name_unique'],
+    'a value the database cannot read' => ["SQLSTATE[22P02]: Invalid text representation: 7 ERROR:  invalid input syntax for type uuid: \"She has a fever\"\nCONTEXT:  unnamed portal parameter $1 = '...'", '22P02', 'Invalid text representation'],
+]);
+
+it('keeps no value when the framework puts the failed write into an exception of its own (T11)', function (string $reason, int $wraps): void {
+    // What PostgreSQL says about a write that lost against another one is ONE line, so the statement stands on that line too.
+    $thrown = allowlistFailedWrite('SQLSTATE[40001]: Serialization failure: 7 ERROR:  could not serialize access due to concurrent update', '40001', $reason);
+    for ($i = 0; $i < $wraps; $i++) {
+        $thrown = new DeadlockException($thrown->getMessage(), 0, $thrown);
+    }
+    $record = allowlistRun($thrown->getMessage(), ['exception' => $thrown]);
+    $text = $record->message.json_encode($record->context, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+    expect($text)->not->toContain('fever')->not->toContain('Rahima')
+        ->and($record->message)->toContain('SQLSTATE[40001]', 'could not serialize access', 'cancel_reason');
+})->with(['one line' => 'Rahima has a fever', 'two lines' => "Rahima\nhas a fever"])->with([1, 2]);

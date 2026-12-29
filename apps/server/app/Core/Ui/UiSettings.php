@@ -18,7 +18,14 @@ use Throwable;
  */
 final class UiSettings
 {
-    public function __construct(private readonly SettingsService $settings) {}
+    /** @param  SettingsService|null  $settings  null: nothing is asked, the built-in defaults are used */
+    public function __construct(private readonly ?SettingsService $settings) {}
+
+    /** For a page that must come without a database and without a cache (UiPreferences::fromRequestAlone). */
+    public static function builtIn(): self
+    {
+        return new self(null);
+    }
 
     /**
      * @template T
@@ -29,6 +36,10 @@ final class UiSettings
      */
     public function get(string $key, mixed $default, Closure $usable): mixed
     {
+        if ($this->settings === null) {
+            return $default;
+        }
+
         try {
             $value = $this->settings->get($key);
         } catch (UnknownSetting) {

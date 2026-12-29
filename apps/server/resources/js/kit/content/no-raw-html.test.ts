@@ -19,6 +19,9 @@ const ROOTS = [
     'kit/admin',
     'kit/layouts/admin-page.tsx',
     'pages/admin',
+    // The public website (plan-WP-10): what an editor wrote is printed as text there too.
+    'site',
+    'pages/website',
 ];
 
 const FORBIDDEN = [
@@ -64,7 +67,7 @@ describe('raw-HTML guard (decision 39)', () => {
         );
     });
 
-    it('no WP-09 screen file reaches for raw HTML', () => {
+    it('no screen file of the admin or of the website reaches for raw HTML', () => {
         const hits = [
             ...new Set(ROOTS.flatMap((root) => filesUnder(join(js, root)))),
         ]

@@ -17,6 +17,7 @@ import { TextInput } from '@/kit/forms/text-input';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminPage } from '@/kit/layouts/admin-page';
+import { useNextPage } from '@/lib/next-page';
 import type {
     CmsIndexPageProps,
     CmsKind,
@@ -90,6 +91,7 @@ function NewEntrySheet({
     const [titleEn, setTitleEn] = useState('');
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [busy, setBusy] = useState(false);
+    const nextPage = useNextPage();
 
     const submit = () => {
         const found: Record<string, string> = {};
@@ -115,13 +117,12 @@ function NewEntrySheet({
         router.post(
             createUrl,
             { kind, slug, titleBn: titleBn.trim(), titleEn: titleEn.trim() },
-            {
-                preserveScroll: true,
+            nextPage({
                 onStart: () => setBusy(true),
                 onFinish: () => setBusy(false),
                 onError: (sent) => setErrors(sent as Record<string, string>),
                 onSuccess: () => onOpenChange(false),
-            },
+            }),
         );
     };
 

@@ -1,0 +1,86 @@
+{
+    "website/blog": {
+        "files": 8,
+        "raw": 586877,
+        "gzip": 182189,
+        "holds": []
+    },
+    "website/cms-page": {
+        "files": 7,
+        "raw": 584020,
+        "gzip": 180780,
+        "holds": []
+    },
+    "website/doctor": {
+        "files": 10,
+        "raw": 682566,
+        "gzip": 216781,
+        "holds": []
+    },
+    "website/doctors": {
+        "files": 10,
+        "raw": 675497,
+        "gzip": 214604,
+        "holds": []
+    },
+    "website/error": {
+        "files": 7,
+        "raw": 585411,
+        "gzip": 181383,
+        "holds": []
+    },
+    "website/faq": {
+        "files": 9,
+        "raw": 661632,
+        "gzip": 208990,
+        "holds": []
+    },
+    "website/home": {
+        "files": 7,
+        "raw": 595584,
+        "gzip": 184721,
+        "holds": []
+    },
+    "website/legal-consent": {
+        "files": 9,
+        "raw": 586927,
+        "gzip": 182306,
+        "holds": []
+    },
+    "website/legal-index": {
+        "files": 7,
+        "raw": 585141,
+        "gzip": 181061,
+        "holds": []
+    },
+    "website/legal-page": {
+        "files": 9,
+        "raw": 588103,
+        "gzip": 183024,
+        "holds": []
+    },
+    "website/post": {
+        "files": 9,
+        "raw": 589969,
+        "gzip": 183768,
+        "holds": []
+    },
+    "website/services": {
+        "files": 7,
+        "raw": 586377,
+        "gzip": 181828,
+        "holds": []
+    },
+    "website/video": {
+        "files": 13,
+        "raw": 603752,
+        "gzip": 190283,
+        "holds": []
+    },
+    "website/videos": {
+        "files": 12,
+        "raw": 671701,
+        "gzip": 213783,
+        "holds": []
+    }
+}

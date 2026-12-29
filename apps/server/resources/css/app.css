@@ -267,6 +267,51 @@ html.large-text {
     font-size: 130%;
 }
 
+/* FR-WEB-06: low data downloads no web font (plan-WP-10 decision 32). The stack names only fonts of
+   the device: an @font-face family nobody uses is never fetched. tokens.css sets --font-ui again
+   on every element of a language (:lang), so the rule covers every element too. */
+html[data-low-data],
+html[data-low-data] * {
+    --font-ui:
+        system-ui, 'Noto Sans Bengali', 'Nirmala UI', 'Kohinoor Bangla',
+        'Bangla Sangam MN', 'Vrinda', sans-serif;
+}
+
+html[data-low-data] :is(.text-mono, .font-mono) {
+    font-family: ui-monospace, monospace;
+}
+
+/* The website in Bangla uses three weights of its font, not four (plan-WP-10 decision 33): one more weight is
+   88 KB on the first view, and only captions ask for it. tokens.css sets the weights again on every
+   element of a language, so this rule names every element too. */
+[data-website]:lang(bn),
+[data-website] :lang(bn) {
+    --type-caption-weight: 400;
+    --type-small-weight: 400;
+}
+
+/* The block of views/app.blade.php for a page whose scripts never came: seen after eight seconds, and only while the app
+   is empty. The two rules that take it away stay apart: a browser that does not know :has() drops the whole rule it is in. */
+#app:not(:empty) ~ #not-loaded {
+    display: none;
+}
+
+#not-loaded {
+    visibility: hidden;
+    animation: not-loaded 1ms 8s forwards;
+}
+
+/* Without JavaScript the noscript block of the website speaks; only then does it hold elements. */
+noscript:has(p) ~ #not-loaded {
+    display: none;
+}
+
+@keyframes not-loaded {
+    to {
+        visibility: visible;
+    }
+}
+
 @layer base {
     * {
         @apply border-border;
@@ -287,7 +332,8 @@ html.large-text {
     }
 
     @media (prefers-reduced-motion: reduce) {
-        *,
+        /* A window of the kit still fades away in its own time; nothing in it moves (kit/feedback). */
+        *:not([data-fades][data-state='closed']),
         ::before,
         ::after {
             animation-duration: 0.01ms !important;
@@ -295,5 +341,94 @@ html.large-text {
             transition-duration: 0.01ms !important;
             scroll-behavior: auto !important;
         }
+    }
+}
+
+/*
+ * Paper (plan-WP-10 decision 23): a page of the website prints its text alone, without the bars, the footer
+ * and the buttons, and in Light also when the screen is in Night. The line of a draft stands at the
+ * top of every page: the sheet is printed as a table, and a browser repeats the head of a table.
+ */
+@media print {
+    html.dark:has([data-website]) {
+        --surface-page: var(--dorodi-white);
+        --surface-card: var(--dorodi-white);
+        --surface-sunken: var(--dorodi-white);
+        --surface-danger-subtle: var(--dorodi-white);
+        --surface-warning: var(--dorodi-white);
+        --surface-warning-subtle: var(--dorodi-white);
+        --surface-info-subtle: var(--dorodi-white);
+        --surface-primary-subtle: var(--dorodi-white);
+        --text-primary: var(--dorodi-ink-900);
+        --text-secondary: var(--dorodi-ink-700);
+        --text-muted: var(--dorodi-ink-700);
+        --text-link: var(--dorodi-primary-700);
+        --text-danger: var(--dorodi-danger-700);
+        --text-warning: var(--dorodi-warning-900);
+        --text-info: var(--dorodi-info-900);
+        --icon-default: var(--dorodi-ink-700);
+        --border-default: var(--dorodi-line-200);
+        --border-strong: var(--dorodi-line-300);
+        background-color: var(--dorodi-white);
+    }
+
+    [data-website] {
+        display: block;
+        min-height: 0;
+    }
+
+    [data-website] > header,
+    [data-website] > footer,
+    [data-website] > a,
+    [data-website] > [data-slot='layout-banners'],
+    [data-website] [data-print='hide'] {
+        display: none;
+    }
+
+    [data-website] main div:has(> [data-legal-sheet]),
+    [data-website] main div:has(> div > [data-legal-sheet]),
+    [data-website] main [data-legal-sheet] div:has(> article),
+    [data-website] main [data-legal-sheet] article {
+        display: block;
+        max-width: none;
+        padding: 0;
+    }
+
+    [data-website] [data-legal-sheet] {
+        display: table;
+        width: 100%;
+        overflow: visible;
+        border: 0;
+    }
+
+    [data-website] [data-legal-sheet] + [data-legal-sheet] {
+        break-before: page;
+    }
+
+    [data-website] [data-legal-draft] {
+        display: table-header-group;
+        break-inside: avoid;
+    }
+
+    [data-website] [data-legal-draft] > p {
+        margin-bottom: 1rem;
+        padding: 0.5rem 0;
+        border-bottom: 2px solid currentcolor;
+    }
+
+    [data-website] [data-legal-text] {
+        display: table-row-group;
+    }
+
+    [data-website] [data-legal-sheet] article > header {
+        margin-bottom: 1.5rem;
+    }
+
+    [data-website] :is(h1, h2, h3, h4) {
+        break-after: avoid;
+    }
+
+    [data-website] :is(figure, li) {
+        break-inside: avoid;
     }
 }

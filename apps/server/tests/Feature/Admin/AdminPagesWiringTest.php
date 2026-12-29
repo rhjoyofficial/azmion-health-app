@@ -8,6 +8,8 @@ use App\Core\RuleSets\RuleSetKind;
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Modules\Admin\Models\Area;
+use App\Modules\Admin\Models\CmsTopic;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
 use Tests\Support\AdminPagesContract;
 use Tests\Support\CmsFixtures;
@@ -32,7 +34,7 @@ const ADMIN_WIRING_COMPONENTS = [
     'admin/settings/index', 'admin/settings/show', 'admin/settings/history', 'admin/brand/index', 'admin/brand/history',
     'admin/areas/index', 'admin/rule-data/index', 'admin/rule-data/show', 'admin/rule-data/diff', 'admin/roles/index',
     'admin/roles/show', 'admin/staff/index', 'admin/staff/show', 'admin/staff/approvals', 'admin/cms/index',
-    'admin/cms/edit', 'admin/history',
+    'admin/cms/edit', 'admin/cms/topics', 'admin/history',
     // WP-08 (plan-WP-08 step 4).
     'admin/accounts/lookup', 'admin/accounts/phone-moves', 'admin/accounts/phone-move', 'admin/data-rights/index',
     'admin/data-rights/show', 'admin/consent-texts/index', 'admin/consent-texts/edit', 'admin/consent-log',
@@ -156,6 +158,19 @@ it('the website pages, the blog and the editor of one entry', function (): void 
     adminWiringPage($this, "/admin/cms/entries/{$pair['en']->id}", 'admin/cms/edit');
 
     expect($pages['entries']['data'])->not->toBe([])->and($posts['entries']['data'])->not->toBe([]);
+});
+
+it('the blog topics, and the editor of a post with the topics to pick from (plan-WP-10 decision 22a)', function (): void {
+    $topic = CmsTopic::factory()->create();
+    $post = CmsFixtures::entry('post', 'health-tips');
+    DB::table('cms_entry_topics')->insert(['entry_id' => $post->id, 'topic_id' => $topic->id, 'position' => 1]);
+
+    $list = adminWiringPage($this, '/admin/cms/topics', 'admin/cms/topics');
+    $edit = adminWiringPage($this, "/admin/cms/entries/{$post->id}", 'admin/cms/edit');
+
+    expect($list['topics']['data'])->toHaveCount(1)
+        ->and($edit['topics']['chosen'])->toBe([$topic->id])
+        ->and($edit['topics']['options'])->toHaveCount(1);
 });
 
 it('the record history page of each record type', function (): void {

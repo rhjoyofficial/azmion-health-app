@@ -22,6 +22,7 @@ expect.extend(matchers);
     document.head.append(brand);
 
     const still = document.createElement('style');
+    still.dataset.noMotion = '';
     still.textContent =
         '*, *::before, *::after { animation-duration: 0s !important; animation-delay: 0s !important; transition-duration: 0s !important; transition-delay: 0s !important; }';
     document.head.append(still);
@@ -59,9 +60,14 @@ const shared = globalThis as typeof globalThis & { kitTestPage?: TestPage };
 shared.kitTestPage = blankPage();
 
 /** Props the next `usePage()` call returns (merged over an empty page). */
-export function setPageProps(props: Record<string, unknown>, url = '/test') {
+export function setPageProps(
+    props: Record<string, unknown>,
+    url = '/test',
+    component = 'test',
+) {
     shared.kitTestPage = {
         ...blankPage(),
+        component,
         url,
         props: { errors: {}, ...props },
     } as TestPage;
@@ -79,6 +85,7 @@ vi.mock('@inertiajs/react', async (importOriginal) => {
             post: vi.fn(),
             visit: vi.fn(),
             reload: vi.fn(),
+            clearHistory: vi.fn(),
             on: vi.fn(() => () => undefined),
         },
     };
@@ -105,19 +112,23 @@ export const kitCommands = commands as unknown as {
         name: string,
         content: string,
         encoding: 'base64' | 'utf8',
-        folder?: 'wp-06' | 'wp-07' | 'wp-09',
+        folder?: 'wp-06' | 'wp-07' | 'wp-09' | 'wp-10' | 'wp-18' | 'wp-23',
     ) => Promise<string>;
     pageWeight: (
         page: string,
         locale: 'bn' | 'en',
         fonts: string[],
+        wordsOf?: string,
     ) => Promise<{
         locale: string;
+        words: string[];
         js: Weight;
+        start: Weight & { names: string[]; holds: string[] };
         css: Weight;
         fonts: Weight & { names: string[] };
         total: { raw: number; transfer: number };
     }>;
+    reduceMotion: (isOn: boolean) => Promise<void>;
 };
 
 /** Fails with every violation (node, rule, and for contrast the measured ratio) axe-core finds. */

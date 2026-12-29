@@ -39,6 +39,7 @@ import {
 } from '@/kit/test/admin-fixtures';
 import type { Login } from '@/kit/test/admin-fixtures';
 import { renderKitPage } from '@/kit/test/browser-pages';
+import { pressByHand } from '@/kit/test/browser-hand';
 import { like, w } from '@/kit/test/lang-words';
 import AreasIndex from '@/pages/admin/areas/index';
 import BrandHistory from '@/pages/admin/brand/history';
@@ -59,6 +60,10 @@ import type {
     SettingShowPageProps,
 } from '@/types/admin-pages';
 import type { ReactElement } from 'react';
+
+/** Where a window has just stood, a press within half a second is no press. */
+const clickByHand = (element: Element) =>
+    pressByHand(page.elementLocator(element));
 
 // ---------------------------------------------------------------- the server, played at the router
 
@@ -243,7 +248,7 @@ async function confirmWithReason(
         }),
         reason,
     );
-    await userEvent.click(within(dialog).getByRole('button', { name: button }));
+    await clickByHand(within(dialog).getByRole('button', { name: button }));
 }
 
 /** The step-up dialog opened ("Confirm it is you"): the PIN goes to the step-up address. */
@@ -264,7 +269,7 @@ async function giveThePin(pin = '135790') {
         .find((one) =>
             one.textContent?.includes(w('en', 'auth.confirm_it_is_you')),
         )!;
-    await userEvent.click(within(dialog).getByLabelText(/Enter your PIN/));
+    await clickByHand(within(dialog).getByLabelText(/Enter your PIN/));
     await userEvent.keyboard(pin);
 }
 
@@ -275,7 +280,7 @@ async function checkValue(text: string) {
     });
     await userEvent.clear(box);
     await userEvent.type(box, text);
-    await userEvent.click(
+    await clickByHand(
         screen.getByRole('button', { name: w('en', 'admin_settings.check') }),
     );
     await screen.findByRole('alertdialog');
@@ -400,7 +405,7 @@ describe('WP-09 journeys in Chromium (plan-WP-09 Proof "Screens")', () => {
                 name: like('en', 'admin_settings.editor.value'),
             }),
         ).toHaveValue('18.00');
-        await userEvent.click(
+        await clickByHand(
             screen.getByRole('button', {
                 name: w('en', 'admin_settings.check'),
             }),
@@ -422,7 +427,7 @@ describe('WP-09 journeys in Chromium (plan-WP-09 Proof "Screens")', () => {
         const view = await open(<SettingShow {...settingShow()} />, FEE_URL);
 
         // Schedule 22 % for 1 February 2027, 09:00 Dhaka.
-        await userEvent.click(
+        await clickByHand(
             screen.getByRole('checkbox', {
                 name: w('en', 'admin_settings.schedule'),
             }),
@@ -451,7 +456,7 @@ describe('WP-09 journeys in Chromium (plan-WP-09 Proof "Screens")', () => {
 
         // Cancel the change already scheduled for January (c1).
         await dialogGone();
-        await userEvent.click(
+        await clickByHand(
             screen.getByRole('button', {
                 name: like('en', 'admin_settings.cancel_scheduled'),
             }),
@@ -470,7 +475,7 @@ describe('WP-09 journeys in Chromium (plan-WP-09 Proof "Screens")', () => {
 
         // Another change, now (no schedule).
         await dialogGone();
-        await userEvent.click(
+        await clickByHand(
             screen.getByRole('checkbox', {
                 name: w('en', 'admin_settings.schedule'),
             }),
@@ -526,15 +531,15 @@ describe('WP-09 journeys in Chromium (plan-WP-09 Proof "Screens")', () => {
             }),
             'Barg',
         );
-        await userEvent.click(
+        await clickByHand(
             await screen.findByRole('button', { name: 'Barguna (district)' }),
         );
-        await userEvent.click(
+        await clickByHand(
             screen.getByRole('switch', {
                 name: like('en', 'admin_settings.editor.value'),
             }),
         );
-        await userEvent.click(
+        await clickByHand(
             screen.getByRole('button', {
                 name: w('en', 'admin_settings.check'),
             }),
@@ -565,7 +570,7 @@ describe('WP-09 journeys in Chromium (plan-WP-09 Proof "Screens")', () => {
         expect(
             screen.getByText(w('en', 'admin_settings.override.area')),
         ).toBeVisible();
-        await userEvent.click(
+        await clickByHand(
             screen.getByRole('button', {
                 name: /Remove override Barguna \(district\)/,
             }),
@@ -678,7 +683,7 @@ describe('WP-09 journeys in Chromium (plan-WP-09 Proof "Screens")', () => {
         ).toBeGreaterThan(0);
 
         const menu = screen.getByRole('navigation', { name: /admin|menu/i });
-        await userEvent.click(
+        await clickByHand(
             within(menu).getByRole('button', {
                 name: w('en', 'admin_nav.content'),
             }),
@@ -718,7 +723,7 @@ describe('WP-09 journeys in Chromium (plan-WP-09 Proof "Screens")', () => {
             '/admin/rule-data/danger-signs',
             'ML',
         );
-        await userEvent.click(
+        await clickByHand(
             screen.getByRole('button', {
                 name: w('en', 'admin_rules.draft.new'),
             }),
@@ -736,7 +741,7 @@ describe('WP-09 journeys in Chromium (plan-WP-09 Proof "Screens")', () => {
             ),
             'Adds the winter rows.',
         );
-        await userEvent.click(
+        await clickByHand(
             within(sheet).getByRole('button', {
                 name: w('en', 'admin_rules.draft.create'),
             }),
@@ -767,14 +772,14 @@ describe('WP-09 journeys in Chromium (plan-WP-09 Proof "Screens")', () => {
                     type: 'text/csv',
                 }),
             );
-            await userEvent.click(
+            await clickByHand(
                 screen.getByRole('button', {
                     name: w('en', 'admin_rules.import.action'),
                 }),
             );
             // The draft holds entries: the replace is confirmed first.
             const replace = await screen.findByRole('alertdialog');
-            await userEvent.click(
+            await clickByHand(
                 within(replace).getByRole('button', {
                     name: w('en', 'admin_rules.import.confirm'),
                 }),
@@ -846,13 +851,13 @@ describe('WP-09 journeys in Chromium (plan-WP-09 Proof "Screens")', () => {
             '/admin/rule-data/medicine-rules/set-4',
             'ML',
         );
-        await userEvent.click(
+        await clickByHand(
             screen.getByRole('button', {
                 name: w('en', 'admin_rules.review.publish'),
             }),
         );
         const publish = await screen.findByRole('alertdialog');
-        await userEvent.click(
+        await clickByHand(
             within(publish).getByRole('button', {
                 name: w('en', 'admin_rules.review.publish'),
             }),
@@ -895,7 +900,7 @@ describe('WP-09 journeys in Chromium (plan-WP-09 Proof "Screens")', () => {
         });
         await userEvent.clear(phone);
         await userEvent.type(phone, '01334000099');
-        await userEvent.click(
+        await clickByHand(
             screen.getByRole('button', {
                 name: w('en', 'common.actions.save'),
             }),
@@ -977,7 +982,7 @@ describe('WP-09 journeys in Chromium (plan-WP-09 Proof "Screens")', () => {
             <StaffIndex {...staffIndex()} />,
             '/admin/staff',
         );
-        await userEvent.click(
+        await clickByHand(
             screen.getAllByRole('button', {
                 name: w('en', 'admin_staff.invite'),
             })[0]!,
@@ -1016,7 +1021,7 @@ describe('WP-09 journeys in Chromium (plan-WP-09 Proof "Screens")', () => {
             }),
             'Farzana Akter',
         );
-        await userEvent.click(
+        await clickByHand(
             within(sheet).getByRole('checkbox', { name: 'Operations' }),
         );
         await userEvent.type(
@@ -1025,13 +1030,13 @@ describe('WP-09 journeys in Chromium (plan-WP-09 Proof "Screens")', () => {
             }),
             'New night shift lead.',
         );
-        await userEvent.click(
+        await clickByHand(
             within(sheet).getByRole('button', {
                 name: w('en', 'admin_staff.invite.continue'),
             }),
         );
         const confirm = await screen.findByRole('alertdialog');
-        await userEvent.click(
+        await clickByHand(
             within(confirm).getByRole('button', {
                 name: w('en', 'admin_staff.invite.confirm.submit'),
             }),
@@ -1085,8 +1090,8 @@ describe('WP-09 journeys in Chromium (plan-WP-09 Proof "Screens")', () => {
             screen.getAllByText(w('en', 'admin_roles.matrix.ceiling')).length,
         ).toBeGreaterThan(0);
 
-        await userEvent.click(checkbox('settings.edit'));
-        await userEvent.click(
+        await clickByHand(checkbox('settings.edit'));
+        await clickByHand(
             screen.getByRole('button', { name: w('en', 'admin_roles.save') }),
         );
         await confirmWithReason(
@@ -1179,7 +1184,7 @@ describe('WP-09 journeys in Chromium (plan-WP-09 Proof "Screens")', () => {
             }),
             'paragraph',
         );
-        await userEvent.click(
+        await clickByHand(
             screen.getByRole('button', {
                 name: w('en', 'admin_cms.block.add'),
             }),
@@ -1206,7 +1211,7 @@ describe('WP-09 journeys in Chromium (plan-WP-09 Proof "Screens")', () => {
             }),
             'A mosquito net over a bed',
         );
-        await userEvent.click(
+        await clickByHand(
             screen.getByRole('button', {
                 name: w('en', 'admin_cms.save_draft'),
             }),
@@ -1254,7 +1259,7 @@ describe('WP-09 journeys in Chromium (plan-WP-09 Proof "Screens")', () => {
             screen.getByLabelText(w('en', 'admin_cms.publish.on')),
             '2026-12-22T08:00',
         );
-        await userEvent.click(
+        await clickByHand(
             screen.getByRole('button', {
                 name: w('en', 'admin_cms.publish.at_time'),
             }),
@@ -1283,7 +1288,7 @@ describe('WP-09 journeys in Chromium (plan-WP-09 Proof "Screens")', () => {
             screen.getByText(w('en', 'admin_cms.legal.is_final')),
         ).toBeVisible();
 
-        await userEvent.click(
+        await clickByHand(
             screen.getByRole('button', {
                 name: w('en', 'admin_cms.publish.now'),
             }),
@@ -1352,7 +1357,7 @@ describe('WP-09 journeys in Chromium (plan-WP-09 Proof "Screens")', () => {
             });
             await userEvent.clear(box);
             await userEvent.type(box, sort);
-            await userEvent.click(
+            await clickByHand(
                 screen.getByRole('button', {
                     name: w('en', 'admin_cms.order.save'),
                 }),
@@ -1439,11 +1444,11 @@ describe('WP-09 journeys in Chromium (plan-WP-09 Proof "Screens")', () => {
 
         const barguna = screen.getByRole('switch', { name: 'Barguna' });
         expect(barguna).toBeChecked();
-        await userEvent.click(barguna);
+        await clickByHand(barguna);
         expect(
             screen.getByText(w('en', 'admin_areas.not_saved')),
         ).toBeVisible();
-        await userEvent.click(
+        await clickByHand(
             screen.getByRole('button', {
                 name: w('en', 'admin_areas.save_coverage'),
             }),

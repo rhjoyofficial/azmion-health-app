@@ -84,17 +84,27 @@ return [
         'deletion_logs.person_id' => ['subject' => 'person', 'export' => 'none: the proof of an erasure outlives what it describes', 'erase' => 'keep_until_retention:retention.deletion_logs.years', 'owner_wp' => 'WP-08', 'implemented' => true],
 
         // Logins with no person (decision 31, subject user): their own work packages build the user sections.
-        'doctors.user_id' => ['subject' => 'user', 'export' => 'doctors.profile', 'erase' => 'keep_until_retention:retention.doctors.years_after_leave', 'owner_wp' => 'WP-11', 'implemented' => false],
+        'doctors.user_id' => ['subject' => 'user', 'export' => 'doctors.profile', 'erase' => 'keep_until_retention:retention.doctors.years_after_leave', 'owner_wp' => 'WP-11', 'implemented' => true],
+        'doctor_consent_records.given_by_user_id' => ['subject' => 'user', 'export' => 'doctors.profile', 'erase' => 'keep_tombstoned: evidence of what the doctor agreed to, append-only; it holds ids and no name', 'owner_wp' => 'WP-11', 'implemented' => true],
+        // Free text about a doctor (word of the lead, 23 Dec 2026). The request itself stays for the history of the shift.
+        'duty_shift_swap_requests.note' => ['subject' => 'user', 'export' => 'doctors.profile', 'erase' => 'anonymise:note', 'owner_wp' => 'WP-11', 'implemented' => true],
+        'duty_shift_swap_requests.decided_reason' => ['subject' => 'user', 'export' => 'doctors.profile', 'erase' => 'anonymise:decided_reason', 'owner_wp' => 'WP-11', 'implemented' => true],
         'staff_profiles.user_id' => ['subject' => 'user', 'export' => 'staff.profile', 'erase' => 'keep_until_retention:retention.operations.years', 'owner_wp' => 'WP-25', 'implemented' => false],
         'staff_approvals.target_user_id' => ['subject' => 'user', 'export' => 'staff.profile', 'erase' => 'keep_until_retention:retention.operations.years', 'owner_wp' => 'WP-25', 'implemented' => false],
         'staff_approvals.new_phone_enc' => ['subject' => 'user', 'export' => 'none: an approval record of operations', 'erase' => 'anonymise:new_phone_enc', 'owner_wp' => 'WP-25', 'implemented' => false],
         'partner_users.user_id' => ['subject' => 'user', 'export' => 'partners.users', 'erase' => 'keep_until_retention:retention.operations.years', 'owner_wp' => 'WP-22', 'implemented' => false],
 
         // Later modules: the strategy proposed now, flipped by the owner work package.
-        'bookings.person_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => false],
-        'bookings.cancelled_by' => ['subject' => 'person', 'export' => 'none: who cancelled; the booking itself is exported', 'erase' => 'keep_tombstoned: points at the tombstoned login', 'owner_wp' => 'WP-12', 'implemented' => false],
-        'booking_status_history.changed_by' => ['subject' => 'person', 'export' => 'none: who changed the status; the booking itself is exported', 'erase' => 'keep_tombstoned: points at the tombstoned login', 'owner_wp' => 'WP-12', 'implemented' => false],
-        'danger_sign_checks.person_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => false],
+        'bookings.person_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
+        'bookings.cancelled_by' => ['subject' => 'person', 'export' => 'none: who cancelled; the booking itself is exported', 'erase' => 'keep_tombstoned: points at the tombstoned login', 'owner_wp' => 'WP-12', 'implemented' => true],
+        'booking_status_history.changed_by' => ['subject' => 'person', 'export' => 'none: who changed the status; the booking itself is exported', 'erase' => 'keep_tombstoned: points at the tombstoned login', 'owner_wp' => 'WP-12', 'implemented' => true],
+        'danger_sign_checks.person_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
+        // Text the office types about the patient when it cancels: a name may stand in it.
+        'bookings.cancel_reason' => ['subject' => 'person', 'export' => 'none: words of the office for the office; no page of the patient shows them', 'erase' => 'anonymise:cancel_reason', 'owner_wp' => 'WP-12', 'implemented' => true],
+        // No key to a person: these hang on their booking. The form and the recording go when the years are over (PurgeIntakeAfterYearsJob).
+        'booking_moves.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
+        'intake_forms.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
+        'voice_notes.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
         'checkouts.person_id' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => false],
         'checkouts.payer_user_id' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => false],
         'invoices.person_id' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => false],
@@ -120,12 +130,12 @@ return [
         'recording_access_logs.user_id' => ['subject' => 'person', 'export' => 'none: who watched a recording, operations evidence', 'erase' => 'keep_until_retention:retention.recordings.years', 'owner_wp' => 'WP-16', 'implemented' => false],
         'prescriptions.person_id' => ['subject' => 'person', 'export' => 'prescriptions.prescriptions', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-17', 'implemented' => false],
         'medication_reminders.person_id' => ['subject' => 'person', 'export' => 'prescriptions.prescriptions', 'erase' => 'delete', 'owner_wp' => 'WP-17', 'implemented' => false],
-        'vault_items.person_id' => ['subject' => 'person', 'export' => 'vault.items', 'erase' => 'delete', 'owner_wp' => 'WP-18', 'implemented' => false],
-        'observations.person_id' => ['subject' => 'person', 'export' => 'vault.items', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-18', 'implemented' => false],
-        'timeline_entries.person_id' => ['subject' => 'person', 'export' => 'vault.items', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-18', 'implemented' => false],
-        'files.owner_person_id' => ['subject' => 'person', 'export' => 'vault.items', 'erase' => 'delete', 'owner_wp' => 'WP-18', 'implemented' => false],
-        'upload_sessions.person_id' => ['subject' => 'person', 'export' => 'none: unfinished uploads', 'erase' => 'delete', 'owner_wp' => 'WP-18', 'implemented' => false],
-        'upload_sessions.user_id' => ['subject' => 'person', 'export' => 'none: unfinished uploads', 'erase' => 'delete', 'owner_wp' => 'WP-18', 'implemented' => false],
+        'vault_items.person_id' => ['subject' => 'person', 'export' => 'vault.items', 'erase' => 'keep_tombstoned: clinical items stay restricted until retention; the person\'s own uploads are emptied and their files deleted', 'owner_wp' => 'WP-18', 'implemented' => true],
+        'observations.person_id' => ['subject' => 'person', 'export' => 'vault.items', 'erase' => 'keep_tombstoned: values a doctor or a lab wrote and values that raised an alert stay restricted until retention; values the person typed, and values the machine read out of a paper that is emptied, are deleted', 'owner_wp' => 'WP-18', 'implemented' => true],
+        'timeline_entries.person_id' => ['subject' => 'person', 'export' => 'vault.items', 'erase' => 'keep_tombstoned: entries of kept items stay restricted until retention; entries of deleted uploads are deleted', 'owner_wp' => 'WP-18', 'implemented' => true],
+        'files.owner_person_id' => ['subject' => 'person', 'export' => 'vault.items', 'erase' => 'keep_tombstoned: clinical items stay restricted until retention; the person\'s own uploads are emptied and their files deleted', 'owner_wp' => 'WP-18', 'implemented' => true],
+        'upload_sessions.person_id' => ['subject' => 'person', 'export' => 'none: unfinished uploads', 'erase' => 'delete', 'owner_wp' => 'WP-18', 'implemented' => true],
+        'upload_sessions.user_id' => ['subject' => 'person', 'export' => 'none: unfinished uploads', 'erase' => 'delete', 'owner_wp' => 'WP-18', 'implemented' => true],
         'doctor_chats.person_id' => ['subject' => 'person', 'export' => 'doctors.chats', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-19', 'implemented' => false],
         'doctor_chat_messages.sender_user_id' => ['subject' => 'person', 'export' => 'doctors.chats', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-19', 'implemented' => false],
         'emergency_accesses.person_id' => ['subject' => 'person', 'export' => 'none: shown on the access-log page', 'erase' => 'keep_until_retention:retention.access_logs.years', 'owner_wp' => 'WP-19', 'implemented' => false],
@@ -149,15 +159,22 @@ return [
 
     'actor_reference' => [
         'access_grants.granted_by', 'account_invitations.invited_by', 'assist_sessions.health_worker_user_id',
-        'bookings.assisted_by_user_id', 'bookings.booked_by_user_id', 'call_invites.invited_by',
+        'booking_moves.moved_by', 'bookings.assisted_by_user_id', 'bookings.booked_by_user_id', 'bookings.doctor_out_called_by', 'call_invites.invited_by',
         'caregiver_links.ended_by', 'caregiver_links.invited_by', 'cms_entry_versions.edited_by',
         'complaint_events.by_user_id', 'complaints.assigned_to', 'consent_documents.published_by',
         'consent_records.given_by_user_id', 'consults.assisted_by_user_id', 'coupons.created_by',
         'danger_sign_checks.checked_by_user_id', 'data_rights_requests.accepted_by', 'data_rights_requests.assigned_to', 'data_rights_requests.requested_by',
         'device_sessions.revoked_by', 'doctor_approval_reviews.reviewer_id', 'doctor_credentials.verified_by',
-        'doctors.approved_by', 'duty_shifts.created_by', 'emergency_accesses.reviewed_by', 'emergency_accesses.user_id',
+        // An offer goes with its doctor, whoever made it (plan-WP-11 decision 58).
+        'doctor_fee_offers.answered_by', 'doctor_fee_offers.fee_withdrawn_by', 'doctor_fee_offers.made_by', 'doctor_status_history.changed_by',
+        'doctors.approved_by', 'doctors.phone_changed_by', 'doctors.retention_override_by', 'doctors.second_step_reset_by',
+        'duty_shift_swap_requests.decided_by', 'duty_shift_swap_requests.requested_by', 'duty_shifts.cancelled_by', 'duty_shifts.created_by',
+        'duty_shifts.published_by', 'duty_status_events.changed_by', 'emergency_accesses.reviewed_by', 'emergency_accesses.user_id',
         'export_jobs.requested_by', 'fee_schedules.created_by', 'files.uploaded_by', 'fraud_signals.reviewed_by',
-        'health_video_reports.handled_by', 'health_videos.reviewed_by', 'health_videos.unpublished_by',
+        // Staff and doctors who acted on a video (plan-WP-23 decision 30). A doctor's promises are exported with the videos. An upload
+        // whose video is deleted keeps its size and times until the month is over, then EndOldUploadsJob deletes it.
+        'health_video_reports.handled_by', 'health_video_reviews.reviewer_id', 'health_video_runs.ended_by',
+        'health_video_statements.user_id', 'health_video_uploads.user_id', 'health_videos.reviewed_by', 'health_videos.unpublished_by',
         'health_videos.uploaded_by', 'incident_events.by_user_id', 'incidents.investigator_id', 'incidents.reported_by',
         'intake_forms.submitted_by', 'journal_entries.created_by', 'legal_holds.placed_by', 'legal_holds.released_by',
         'medication_reminders.paused_by', 'medicine_import_batches.imported_by', 'notification_templates.edited_by',
@@ -167,7 +184,7 @@ return [
         'prescription_shares.shared_by', 'quality_reviews.reviewer_id', 'recording_mode_rules.set_by',
         'recording_requests.approved_by', 'recording_requests.requested_by', 'refunds.approved_by', 'refunds.requested_by',
         'reviews.moderated_by', 'rule_set_contributors.user_id', 'rule_sets.created_by', 'rule_sets.published_by',
-        'rule_sets.reviewed_by', 'service_order_events.by_user_id', 'service_orders.ordered_by',
+        'rule_sets.reviewed_by', 'schedule_exceptions.created_by', 'service_order_events.by_user_id', 'service_orders.ordered_by',
         'setting_changes.changed_by', 'settings.updated_by', 'settlement_imports.imported_by',
         'settlement_rows.resolved_by', 'staff_approvals.decided_by', 'staff_approvals.requested_by',
         'staff_profiles.created_by', 'staff_profiles.updated_by', 'support_tasks.assigned_to',
@@ -181,5 +198,6 @@ return [
         'auth_events.phone_hash', 'family_groups.name', 'notifications.title', 'notifications.body_enc',
         'data_rights_requests.details_enc', 'data_rights_requests.outcome_enc', 'sessions.payload',
         'staff_approvals.new_phone_enc', 'message_logs.to_hash', 'message_logs.to_masked',
+        'duty_shift_swap_requests.note', 'duty_shift_swap_requests.decided_reason', 'bookings.cancel_reason',
     ],
 ];

@@ -40,6 +40,12 @@ function bookingMakeOnSameSlot(Booking $first, string $status): Booking
     return Booking::factory()->create(['slot_id' => $first->slot_id, 'status' => $status]);
 }
 
+/** Writes the status past the model: these tests ask the database, not the state machine of WP-12. */
+function bookingMakeStatus(Booking $booking, string $status): int
+{
+    return DB::table('bookings')->where('id', $booking->id)->update(['status' => $status]);
+}
+
 describe('bookings', function (): void {
     it('refuses values outside the spec rules', function (array $values, string $constraint): void {
         schemaRefuses(fn () => Booking::factory()->create($values), $constraint);
@@ -49,7 +55,8 @@ describe('bookings', function (): void {
         'label' => [['label' => 'second'], 'bookings_label_check'],
         'status' => [['status' => 'paid'], 'bookings_status_check'],
         'negative fee' => [['fee_taka' => -1], 'bookings_fee_taka_check'],
-        'scheduled without a slot' => [['slot_id' => null], 'bookings_scheduled_slot_check'],
+        // plan-WP-12: only instant and alert follow-up have no time; this rule of 012000 sorts before bookings_scheduled_slot_check.
+        'scheduled without a slot' => [['slot_id' => null], 'bookings_kind_slot_check'],
         'alert follow-up without its alert' => [['kind' => 'alert_followup', 'critical_alert_id' => null], 'bookings_alert_followup_check'],
     ]);
 
@@ -59,7 +66,8 @@ describe('bookings', function (): void {
         schemaAccepts(fn () => Booking::factory()->instant()->create([
             'kind' => 'alert_followup', 'mode' => 'audio', 'status' => 'assigned', 'critical_alert_id' => CriticalAlert::factory(),
         ]));
-        schemaAccepts(fn () => Booking::factory()->create(['kind' => 'follow_up', 'label' => 'bmdc_follow_up', 'slot_id' => null]));
+        // A follow-up needs a time since WP-12 (bookings_kind_slot_check).
+        schemaAccepts(fn () => Booking::factory()->create(['kind' => 'follow_up', 'label' => 'bmdc_follow_up']));
     });
 
     it('keeps booking numbers unique', function (): void {
@@ -83,7 +91,7 @@ describe('bookings', function (): void {
     it('frees the slot once the live booking is cancelled or expired', function (string $endStatus): void {
         $first = Booking::factory()->create();
 
-        $first->update(['status' => $endStatus]);
+        bookingMakeStatus($first, $endStatus);
 
         schemaAccepts(fn () => bookingMakeOnSameSlot($first, 'pending_payment'));
     })->with(['cancelled', 'expired']);
@@ -104,7 +112,7 @@ describe('bookings', function (): void {
         $old = Booking::factory()->create(['status' => 'expired']);
         bookingMakeOnSameSlot($old, 'confirmed');
 
-        schemaRefuses(fn () => $old->update(['status' => 'confirmed']), 'bookings_one_live_per_slot_unique');
+        schemaRefuses(fn () => bookingMakeStatus($old, 'confirmed'), 'bookings_one_live_per_slot_unique');
     });
 
     it('lets many instant bookings wait without a slot', function (): void {
@@ -147,7 +155,8 @@ describe('bookings', function (): void {
 
 describe('slots.booking_id', function (): void {
     it('points only at a real booking', function (): void {
-        $slot = Slot::factory()->create();
+        // Only a taken slot names a booking (plan-WP-11 R10, F3).
+        $slot = Slot::factory()->held()->create();
 
         schemaRefuses(fn () => $slot->update(['booking_id' => bookingMakeMissingId()]), 'slots_booking_id_foreign');
     });
@@ -155,7 +164,7 @@ describe('slots.booking_id', function (): void {
     it('is cleared, not the slot removed, when its booking goes (SET NULL)', function (): void {
         $booking = Booking::factory()->create(['status' => 'cancelled']);
         $slot = Slot::query()->findOrFail($booking->slot_id);
-        $slot->update(['booking_id' => $booking->id]);
+        Slot::query()->whereKey($slot->id)->update(['status' => 'held', 'hold_expires_at' => DB::raw("now() + interval '10 minutes'"), 'booking_id' => $booking->id]);
 
         Booking::query()->whereKey($booking->id)->delete();
 
@@ -265,14 +274,15 @@ describe('intake_form_templates and intake_forms', function (): void {
         $template = IntakeFormTemplate::factory()->create();
 
         schemaRefuses(fn () => IntakeFormTemplate::factory()->create(['speciality_id' => $template->speciality_id]), 'intake_form_templates_speciality_version_unique');
-        schemaAccepts(fn () => IntakeFormTemplate::factory()->create(['speciality_id' => $template->speciality_id, 'version' => 2]));
+        // One published template per speciality since WP-12: the next version starts as a draft.
+        schemaAccepts(fn () => IntakeFormTemplate::factory()->create(['speciality_id' => $template->speciality_id, 'version' => 2, 'status' => 'draft']));
     });
 
     it('refuses two templates for every speciality with the same version (NULLS NOT DISTINCT)', function (): void {
         IntakeFormTemplate::factory()->forEverySpeciality()->create();
 
         schemaRefuses(fn () => IntakeFormTemplate::factory()->forEverySpeciality()->create(), 'intake_form_templates_speciality_version_unique');
-        schemaAccepts(fn () => IntakeFormTemplate::factory()->forEverySpeciality()->create(['version' => 2]));
+        schemaAccepts(fn () => IntakeFormTemplate::factory()->forEverySpeciality()->create(['version' => 2, 'status' => 'draft']));
         schemaAccepts(fn () => IntakeFormTemplate::factory()->create(['version' => 1]));
     });
 
@@ -286,7 +296,8 @@ describe('intake_form_templates and intake_forms', function (): void {
     });
 
     it('goes with its booking (CASCADE) and keeps its template (RESTRICT)', function (): void {
-        $form = IntakeForm::factory()->create();
+        // A published template cannot be deleted at all since WP-12, so the foreign key is asked with a draft.
+        $form = IntakeForm::factory()->create(['template_id' => IntakeFormTemplate::factory()->create(['status' => 'draft'])->id]);
 
         schemaRefuses(fn () => IntakeFormTemplate::query()->whereKey($form->template_id)->delete(), 'intake_forms_template_id_foreign');
 
@@ -421,8 +432,12 @@ describe('slot and booking always agree (verifier round 1)', function (): void {
 
         schemaRefuses(fn () => $slot->update(['status' => 'void']), 'carries live booking');
 
-        $booking->update(['status' => 'cancelled']);
-        schemaAccepts(fn () => $slot->update(['status' => 'void']));
+        // The slot is held or booked under a live booking (WP-12), so it is released before it is withdrawn.
+        bookingMakeStatus($booking, 'cancelled');
+        schemaAccepts(function () use ($slot): void {
+            $slot->update(['status' => 'open']);
+            $slot->update(['status' => 'void']);
+        });
     });
 
     it('refuses pointing a slot at a booking of another slot', function (): void {
@@ -430,7 +445,7 @@ describe('slot and booking always agree (verifier round 1)', function (): void {
         $other = Slot::factory()->create();
 
         schemaRefuses(fn () => $other->update(['booking_id' => $booking->id]), 'belongs to slot');
-        schemaAccepts(fn () => Slot::query()->whereKey($booking->slot_id)->update(['booking_id' => $booking->id]));
+        schemaAccepts(fn () => Slot::query()->whereKey($booking->slot_id)->update(['status' => 'held', 'hold_expires_at' => DB::raw("now() + interval '10 minutes'"), 'booking_id' => $booking->id]));
     });
 });
 
@@ -462,7 +477,7 @@ describe('slot and booking agreement from the slot side (verifier round 2)', fun
 
     it('refuses moving a booking away from a slot that still names it', function (?string $target): void {
         $booking = Booking::factory()->create(['kind' => 'follow_up']);
-        Slot::query()->whereKey($booking->slot_id)->update(['booking_id' => $booking->id]);
+        Slot::query()->whereKey($booking->slot_id)->update(['status' => 'held', 'hold_expires_at' => DB::raw("now() + interval '10 minutes'"), 'booking_id' => $booking->id]);
         $newSlotId = $target === null ? null : Slot::factory()->create(['doctor_id' => $booking->doctor_id, 'starts_at' => '2031-04-01 09:00:00+00', 'ends_at' => '2031-04-01 09:30:00+00'])->id;
         $values = ['slot_id' => $newSlotId];
         if ($newSlotId !== null) {

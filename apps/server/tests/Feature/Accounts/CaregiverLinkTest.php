@@ -43,7 +43,7 @@ it('reads the end date of a link as a time and names who ended it', function ():
 /** The invite form as the page posts it. */
 function cgvForm(string $phone, array $change = []): array
 {
-    return array_replace(['phone' => $phone, 'confirmed' => true, 'scopes' => ['bookings', 'consults'], 'end_preset_days' => 30, 'versions' => ['caregiver_link' => 1]], $change);
+    return array_replace(['phone' => $phone, 'confirmed' => true, 'scopes' => ['bookings', 'consults'], 'end_preset_days' => 30, 'versions' => ['caregiver_link' => 2]], $change);
 }
 
 /** $user (step-up done) invites $caregiver for $person. @return array{0: AccountInvitation, 1: string} the invitation and its code */

@@ -27,6 +27,15 @@ final class ObjectPath
         return new self(Bucket::Vault, 'persons/'.self::id($personId).'/{yyyy}/{mm}/{fileId}', self::id($personId));
     }
 
+    /**
+     * persons/{personId}/pages/{yyyy}/{mm}/{fileId}: a page or a kept original PDF of an upload, written by the Vault module
+     * only (plan-WP-18 decision 9). Its sweep deletes files nobody names under this prefix, so no other module stores here.
+     */
+    public static function vaultPage(string $personId): self
+    {
+        return new self(Bucket::Vault, 'persons/'.self::id($personId).'/pages/{yyyy}/{mm}/{fileId}', self::id($personId));
+    }
+
     /** prescriptions/{prescriptionId}/v{n}/{fileId}.pdf */
     public static function prescription(string $prescriptionId, int $version): self
     {
@@ -80,6 +89,19 @@ final class ObjectPath
         return new self(Bucket::Staging, 'uploads/'.self::id($userId).'/'.self::id($uploadSessionId).'/{fileId}');
     }
 
+    /**
+     * film-pieces/{uploadId}/{number}/{fileId}: one piece of a health video on its way (plan-WP-23 decision 1). The upload is the
+     * row of health_video_uploads; the pieces go as soon as the film is put together, or when its time is over.
+     */
+    public static function healthVideoPiece(string $uploadId, int $number): self
+    {
+        if ($number < 1) {
+            throw new InvalidArgumentException("the pieces of a film are counted from 1, got {$number}");
+        }
+
+        return new self(Bucket::Staging, 'film-pieces/'.self::id($uploadId)."/{$number}/{fileId}");
+    }
+
     /** cms/{entryId}/{fileId}: website images (public content only). */
     public static function cms(string $entryId): self
     {
@@ -95,10 +117,55 @@ final class ObjectPath
         return new self(Bucket::PublicMedia, 'cms/images/{fileId}');
     }
 
-    /** Source upload of a health video (CR-11); the two HLS renditions are written by the transcoder WP. */
+    /**
+     * cms-variants/{fileId of the original}/w{width}: a small copy of a website picture (plan-WP-10 decision 31). One object
+     * per picture and width, so the copy's own id is not in the key: check that the key is free before you store.
+     */
+    public static function cmsImageVariant(string $fileId, int $width): self
+    {
+        if ($width < 1) {
+            throw new InvalidArgumentException("the width of a copy must be 1 or more, got {$width}");
+        }
+
+        return new self(Bucket::PublicMedia, 'cms-variants/'.self::id($fileId)."/w{$width}");
+    }
+
+    /** Source upload of a health video (CR-11). It is never played: only the two streams made of it are. */
     public static function healthVideoSource(string $videoId): self
     {
         return new self(Bucket::HealthVideos, 'videos/'.self::id($videoId).'/source/{fileId}');
+    }
+
+    /** videos/{videoId}/{standard|low_data}/{fileId}.mp4: one stream of a health video, one MP4 file (plan-WP-10 decision 24a). */
+    public static function healthVideoRendition(string $videoId, string $kind): self
+    {
+        if (! in_array($kind, ['standard', 'low_data'], true)) {
+            throw new InvalidArgumentException("a stream is standard or low_data, got {$kind}");
+        }
+
+        return new self(Bucket::HealthVideos, 'videos/'.self::id($videoId)."/{$kind}/{fileId}.mp4");
+    }
+
+    /** videos/{videoId}/captions/{fileId}.vtt: the subtitles as we wrote them, times and plain text only (plan-WP-23 decision 24). */
+    public static function healthVideoCaptions(string $videoId): self
+    {
+        return new self(Bucket::HealthVideos, 'videos/'.self::id($videoId).'/captions/{fileId}.vtt');
+    }
+
+    /** video-covers/{videoId}/{fileId}: the cover of a health video as drawn; only its copies are ever sent (decision 24b). */
+    public static function healthVideoCover(string $videoId): self
+    {
+        return new self(Bucket::PublicMedia, 'video-covers/'.self::id($videoId).'/{fileId}');
+    }
+
+    /** video-cover-variants/{fileId of the cover}/w{width}: a small copy of a cover, one object per width. */
+    public static function healthVideoCoverVariant(string $coverFileId, int $width): self
+    {
+        if ($width < 1) {
+            throw new InvalidArgumentException("the width of a copy must be 1 or more, got {$width}");
+        }
+
+        return new self(Bucket::PublicMedia, 'video-cover-variants/'.self::id($coverFileId)."/w{$width}");
     }
 
     /** brand/{fileId}: logo (FR-ADM-09). */
@@ -114,6 +181,21 @@ final class ObjectPath
     public static function identityEvidence(string $evidenceId): self
     {
         return new self(Bucket::Vault, 'identity-evidence/'.self::id($evidenceId).'/{fileId}');
+    }
+
+    /**
+     * doctor-credentials/{doctorId}/{fileId}: a document of a doctor's application or renewal (plan-WP-11 decision 13),
+     * envelope-encrypted like every vault file. It has no owner person: it is not part of anyone's health record.
+     */
+    public static function doctorCredential(string $doctorId): self
+    {
+        return new self(Bucket::Vault, 'doctor-credentials/'.self::id($doctorId).'/{fileId}');
+    }
+
+    /** doctors/{doctorId}/{fileId}: a doctor's photo and its small copy (plan-WP-11 decision 18). */
+    public static function doctorPhoto(string $doctorId): self
+    {
+        return new self(Bucket::PublicMedia, 'doctors/'.self::id($doctorId).'/{fileId}');
     }
 
     /** The object key for one file. Dates are UTC, like every stored time. */

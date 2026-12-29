@@ -59,7 +59,7 @@ export function expectFits(width: number): void {
 export async function shoot(
     name: string,
     width: number,
-    folder: 'wp-07' | 'wp-09',
+    folder: 'wp-07' | 'wp-09' | 'wp-18' | 'wp-23',
 ): Promise<void> {
     let height = 0;
 

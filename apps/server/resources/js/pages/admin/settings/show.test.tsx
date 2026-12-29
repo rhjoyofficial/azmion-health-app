@@ -4,7 +4,7 @@
 // problems that do, the reason, and the save through the step-up aware sender. Both languages,
 // Light and Night, axe clean.
 import { router } from '@inertiajs/react';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
     afterEach,
@@ -17,7 +17,11 @@ import {
 import { LOOKS, applyTheme, lookName, setAdminPage } from '@/kit/test/admin';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
-import type { SettingPreview, SettingShowPageProps } from '@/types/admin-pages';
+import type {
+    SettingPreview,
+    SettingShowPageProps,
+    SettingValue,
+} from '@/types/admin-pages';
 import SettingShow from './show';
 
 // oxlint-disable-next-line typescript/unbound-method
@@ -236,6 +240,21 @@ describe('setting editor page', () => {
                 },
             }),
         );
+
+        // The line dies or the server fails: the question stays with its reason, and it can be sent again.
+        act(() => {
+            const options = visit.mock.lastCall![1]!;
+            options.onNetworkError?.(new Error('offline'));
+            options.onHttpException?.({ status: 500 } as never);
+            options.onFinish?.({} as never);
+        });
+        expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+        expect(
+            screen.getByRole('textbox', { name: /Reason for the change/ }),
+        ).toHaveValue('Launch offer');
+        expect(
+            screen.getByRole('button', { name: 'Save change' }),
+        ).toBeEnabled();
     });
 
     it('warnings are shown and do not block; they go back as confirmWarnings', async () => {
@@ -296,6 +315,167 @@ describe('setting editor page', () => {
         expect(
             await screen.findByText('At most 100.00 %.'),
         ).toBeInTheDocument();
+    });
+
+    // WALK-W12A-2, finding E: the window opened with the old value as the new one, or with "12" for "12.5".
+    describe('what cannot be read is refused with words, never cut or left out', () => {
+        const opened = (
+            over: Partial<SettingShowPageProps['definition']>,
+            value: SettingValue,
+            label: string | RegExp = /New value/,
+        ) => {
+            const fetchMock = answer(preview);
+            renderKit(
+                <SettingShow
+                    {...props}
+                    definition={{ ...props.definition, ...over }}
+                    global={{ ...props.global, value }}
+                />,
+            );
+            const user = userEvent.setup();
+            const box = screen.getByRole('textbox', { name: label });
+
+            return {
+                box,
+                fetchMock,
+                type: async (typed: string) => {
+                    await user.clear(box);
+
+                    if (typed !== '') {
+                        await user.type(box, typed);
+                    }
+                },
+                check: () =>
+                    user.click(
+                        screen.getByRole('button', {
+                            name: 'Check the change',
+                        }),
+                    ),
+                sent: () => {
+                    const [, init] = fetchMock.mock.lastCall as unknown as [
+                        string,
+                        RequestInit,
+                    ];
+
+                    return (
+                        JSON.parse(init.body as string) as {
+                            value: SettingValue;
+                        }
+                    ).value;
+                },
+            };
+        };
+        const whole = { key: 'booking.hold_minutes', type: 'int' } as const;
+
+        it.each(['ten', '', '12.5', '1e3'])(
+            'a whole number: "%s"',
+            async (typed) => {
+                const page = opened(whole, 10);
+                await page.type(typed);
+                await page.check();
+
+                expect(page.fetchMock).not.toHaveBeenCalled();
+                expect(screen.queryByRole('alertdialog')).toBeNull();
+                expect(page.box).toHaveValue(typed);
+                expect(page.box).toHaveAccessibleDescription(
+                    'Error: Type a whole number.',
+                );
+                expect(page.box).toHaveFocus();
+
+                await page.type('12');
+                expect(page.box).toBeValid();
+                await page.check();
+                expect(page.sent()).toBe(12);
+            },
+        );
+
+        it('takes Bangla digits, as the fields for money and time do', async () => {
+            const page = opened(whole, 10);
+            await page.type('১২');
+            await page.check();
+
+            expect(page.sent()).toBe(12);
+        });
+
+        it.each(['much', '', '12.345'])('a percent: "%s"', async (typed) => {
+            const page = opened({}, 2000);
+            await page.type(typed);
+            await page.check();
+
+            expect(page.fetchMock).not.toHaveBeenCalled();
+            expect(page.box).toHaveAccessibleDescription(
+                /Type a percent with at most two decimals/,
+            );
+        });
+
+        it.each([
+            ['12.5', /Use whole taka only/],
+            ['', /Type a whole number/],
+        ])('whole taka: "%s"', async (typed, words) => {
+            const page = opened(
+                { key: 'fees.floor_taka', type: 'money_taka' },
+                500,
+            );
+            await page.type(typed);
+            await page.check();
+
+            expect(page.fetchMock).not.toHaveBeenCalled();
+            expect(page.box).toHaveAccessibleDescription(words);
+        });
+
+        it('one number of several, and says it at that one', async () => {
+            const page = opened(
+                { key: 'x.limit', type: 'json' },
+                [5, 10],
+                /minutes/i,
+            );
+            await page.type('ten');
+            await page.check();
+
+            expect(page.fetchMock).not.toHaveBeenCalled();
+            expect(page.box).toHaveAccessibleDescription(
+                'Error: Type a whole number.',
+            );
+            expect(screen.getAllByText('Type a whole number.')).toHaveLength(1);
+        });
+
+        it('a number of a list, also one that was typed and not added', async () => {
+            const page = opened(
+                { key: 'reminders.minutes_before', type: 'int_list' },
+                [60],
+                'Add a number',
+            );
+            const add = screen.getByRole('button', { name: 'Add' });
+            await page.type('ten');
+            await userEvent.click(add);
+            expect(page.box).toHaveAccessibleDescription(
+                'Error: Type a whole number.',
+            );
+
+            await page.type('30');
+            await page.check();
+            expect(page.fetchMock).not.toHaveBeenCalled();
+            expect(page.box).toHaveAccessibleDescription(/not in the list yet/);
+
+            await userEvent.click(add);
+            await page.check();
+            expect(page.sent()).toEqual([60, 30]);
+        });
+
+        it('a text that is not JSON', async () => {
+            const page = opened(
+                { key: 'x.free', type: 'json' },
+                { a: 1 },
+                /JSON/,
+            );
+            await page.type('no');
+            await page.check();
+
+            expect(page.fetchMock).not.toHaveBeenCalled();
+            expect(page.box).toHaveAccessibleDescription(
+                'Error: This is not valid JSON.',
+            );
+        });
     });
 
     it('a scheduled change sends the Dhaka time', async () => {

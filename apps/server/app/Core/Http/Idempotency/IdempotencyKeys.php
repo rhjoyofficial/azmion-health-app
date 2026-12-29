@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Core\Http\Idempotency;
 
 use App\Core\Time\Clock;
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use stdClass;
@@ -14,6 +16,9 @@ use stdClass;
  * concurrent first requests own a key; every later state change is a conditional UPDATE or DELETE that matches
  * the owner's random lock_token, so a request whose lock ran out cannot overwrite the request that took over.
  * locked_until only says how long the claim may run; it is never used to recognise the owner.
+ *
+ * response_body holds the answer encrypted, as one JSON string: an answer may carry health titles and signed
+ * links, and this table is in every backup.
  */
 final class IdempotencyKeys
 {
@@ -72,7 +77,7 @@ final class IdempotencyKeys
                 return Claim::reused();
             }
             if ($row->response_status !== null) {
-                return Claim::replay((int) $row->response_status, is_string($row->response_body) ? $row->response_body : null);
+                return Claim::replay((int) $row->response_status, is_string($row->response_body) ? self::openBody($row->response_body) : null);
             }
             if ($row->running) {
                 return Claim::inProgress();
@@ -87,15 +92,35 @@ final class IdempotencyKeys
         return Claim::inProgress();
     }
 
+    /**
+     * The answer as it was sent. An object or a list is a row from before the encryption and stays as it is. What
+     * cannot be decrypted (another APP_KEY) is an answer without a body: the request did run, so it is not an error.
+     */
+    private static function openBody(string $kept): ?string
+    {
+        $sealed = json_decode($kept);
+        if (! is_string($sealed)) {
+            return $kept;
+        }
+
+        try {
+            return Crypt::decryptString($sealed);
+        } catch (DecryptException) {
+            return null;
+        }
+    }
+
     /** Store the final answer. False when the claim was lost (the lock ran out and another request took over). */
     public function complete(Claim $claim, int $status, ?string $jsonBody): bool
     {
+        $sealed = $jsonBody === null ? null : json_encode(Crypt::encryptString($jsonBody), JSON_THROW_ON_ERROR);
+
         return DB::update(<<<'SQL'
             UPDATE idempotency_keys
             SET response_status = ?, response_body = CAST(? AS jsonb), locked_until = NULL, lock_token = NULL,
                 updated_at = CAST(? AS timestamptz)
             WHERE id = ? AND lock_token = CAST(? AS uuid)
-            SQL, [$status, $jsonBody, $this->clock->now()->format(self::TIME), $claim->rowId, $claim->lockToken]) === 1;
+            SQL, [$status, $sealed, $this->clock->now()->format(self::TIME), $claim->rowId, $claim->lockToken]) === 1;
     }
 
     /** Forget an unanswered claim, so a retry with this key runs again. */

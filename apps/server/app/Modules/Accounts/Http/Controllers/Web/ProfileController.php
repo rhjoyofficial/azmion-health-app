@@ -23,6 +23,7 @@ use App\Modules\Accounts\Support\ConsentRows;
 use App\Modules\Accounts\Support\PeopleLists;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\PersonBasis;
+use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Accounts\Support\Scope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -63,7 +64,7 @@ final class ProfileController
         ]);
     }
 
-    public function show(Request $request, PersonResource $resource, PersonAccess $access, PeopleLists $lists, ConsentRows $consent, BirthDate $age): Response
+    public function show(Request $request, PersonResource $resource, PersonAccess $access, PeopleLists $lists, ConsentRows $consent, BirthDate $age, PersonGuard $guard): Response
     {
         $viewer = AccountPages::user($request);
         $person = BindPerson::person($request);
@@ -90,6 +91,7 @@ final class ProfileController
                 'showNid' => ($view['nidMasked'] ?? null) === null ? null : "{$base}/identity",
                 'addAllergy' => $manages ? "{$base}/allergies" : null,
                 'addCondition' => $manages ? "{$base}/conditions" : null,
+                'vault' => $guard->basisOf($viewer, $person->id, Scope::VaultAll) !== null ? "{$base}/vault" : null,
                 'sharing' => $manages ? "{$base}/sharing" : null,
                 'consents' => $manages ? "{$base}/consents" : null,
                 // PA-92 (decision 38): a dependant at the age, for a manager of the family.

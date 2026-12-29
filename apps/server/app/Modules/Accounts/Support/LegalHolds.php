@@ -8,25 +8,29 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The one reader of legal holds (plan-WP-08 decision 34, spec/03 9.1): a live hold on a person, or on any consult of
- * that person, stops the destructions that ask here, the five callers of the plan: AcceptDeletion and RunDeletion (both
- * through DeletionChecks; RunDeletion before EraseAccount and EraseDependant, which refuse a held person themselves too),
- * the own-account merge, PurgePhoneMoveEvidenceJob and PruneExportsJob. They keep the data while it is true. What a person
- * or manager takes off the profile by hand (RemoveAllergy, RemoveCondition) does not ask, and a hold never blocks the
- * person's own export or consent rights.
+ * that person, stops the destructions that ask here, its callers: AcceptDeletion and RunDeletion (both through
+ * DeletionChecks; RunDeletion before EraseAccount and EraseDependant, which refuse a held person themselves too), the
+ * own-account merge, PurgePhoneMoveEvidenceJob, PruneExportsJob and PurgeIntakeAfterYearsJob. The Vault asks through its own
+ * MayDestroy. They keep the data while it is true. What a person or manager takes off the profile by hand (RemoveAllergy,
+ * RemoveCondition) does not ask, and a hold never blocks the person's own export or consent rights.
  */
 final class LegalHolds
 {
     public function blocks(string $personId): bool
     {
-        $row = DB::selectOne(<<<'SQL'
-            SELECT EXISTS (SELECT 1 FROM legal_holds h WHERE h.person_id = :person1 AND h.released_at IS NULL)
-                OR EXISTS (
-                    SELECT 1 FROM legal_holds h JOIN consults c ON c.id = h.consult_id
-                    WHERE c.person_id = :person2 AND h.released_at IS NULL
-                ) AS blocked
-            SQL, ['person1' => $personId, 'person2' => $personId]);
+        return (bool) DB::scalar('SELECT '.self::sql('asked.person_id').' FROM (SELECT ?::uuid AS person_id) asked', [$personId]);
+    }
 
-        return (bool) ($row->blocked ?? false);
+    /**
+     * blocks() as an SQL condition for a list (plan-WP-08 Interfaces 21, plan-WP-18 decision 53).
+     *
+     * @param  literal-string  $person  the column with the person id and its table, written in the code, never input
+     * @return literal-string
+     */
+    public static function sql(string $person): string
+    {
+        return "(EXISTS (SELECT 1 FROM legal_holds hold WHERE hold.person_id = {$person} AND hold.released_at IS NULL)"
+            ." OR EXISTS (SELECT 1 FROM legal_holds hold JOIN consults held ON held.id = hold.consult_id WHERE held.person_id = {$person} AND hold.released_at IS NULL))";
     }
 
     /**

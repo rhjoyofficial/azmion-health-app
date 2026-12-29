@@ -92,5 +92,6 @@
     "accounts_errors.requester_switched_off": "The person who asked is switched off now. Wait, or undo that deletion first.",
     "accounts_errors.sms_unavailable": "Text messages cannot be sent now, so the person would not learn the date. Accept it when they can.",
     "accounts_errors.same_person": "You opened this request. Another admin must accept it.",
-    "accounts_errors.own_deletion_request": "This is your own account, or you asked for it yourself. Another admin must accept it."
+    "accounts_errors.own_deletion_request": "This is your own account, or you asked for it yourself. Another admin must accept it.",
+    "accounts_errors.consult_already_begun": "The call has begun or the consult has ended. Nothing was saved."
 }

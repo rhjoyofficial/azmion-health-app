@@ -44,7 +44,8 @@ describe('Button', () => {
         );
         const button = screen.getByRole('button');
 
-        expect(button).toBeDisabled();
+        // Not `disabled`: it keeps the focus (kit/forms/hand-and-keyboard.browser.test.tsx).
+        expect(button).toHaveAttribute('aria-disabled', 'true');
         expect(button).toHaveAttribute('aria-busy', 'true');
         expect(screen.getByRole('status')).toHaveTextContent('লোড হচ্ছে');
         await userEvent.click(button);
@@ -92,8 +93,14 @@ describe('Button', () => {
             </>,
         );
 
-        expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
-        expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute(
+            'aria-disabled',
+            'true',
+        );
+        expect(screen.getByRole('button', { name: 'Send' })).toHaveAttribute(
+            'aria-disabled',
+            'true',
+        );
     });
 
     it('small size is the dense variant', () => {

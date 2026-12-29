@@ -35,6 +35,7 @@ const OUTBOUND_LINK_ALLOWED = [
     'Core/Http/InvalidListQuery.php' => 'the `instance` member of a problem answer to that request',
     'Core/Http/StaleWrite.php' => 'the X-Inertia-Redirect of a 409 answer to that request: the page the form is on, same origin only',
     'Core/Files/FileStore.php' => 'Storage disk url()/temporaryUrl(): the disk builds it from its own config (ASSET/S3 address)',
+    'Modules/Web/Support/SiteUrl.php' => 'relative paths of named website routes, joined to PublicUrl; never the request host',
 ];
 
 /** Classes an allow-listed file may not mention: with them a request-built address could leave in a message. */

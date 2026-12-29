@@ -530,6 +530,28 @@ describe('family member page', () => {
         ).toHaveAttribute('href', '/app/people/p2/own-account');
     });
 
+    it('leads a reader to the health records when the server says that they open', () => {
+        const records = () =>
+            screen
+                .queryAllByRole('link', { name: 'Health records' })
+                .filter((link) => link.closest('main'));
+        const { unmount } = renderKit(
+            <FamilyMember
+                {...reader}
+                actions={{
+                    ...reader.actions,
+                    vault: '/app/people/p7/vault',
+                }}
+            />,
+        );
+        expect(records()).toHaveLength(1);
+        expect(records()[0]).toHaveAttribute('href', '/app/people/p7/vault');
+        unmount();
+
+        renderKit(<FamilyMember {...reader} />);
+        expect(records()).toEqual([]);
+    });
+
     it('offers no such links to a reader', () => {
         renderKit(<FamilyMember {...reader} />);
 

@@ -16,8 +16,6 @@ use Inertia\Response;
 /** The display choices of an account (plan-WP-08 decision 10): the patient's tab, and the save of every web surface. */
 final class PreferencesController
 {
-    private const int ONE_YEAR_MINUTES = 60 * 24 * 365;
-
     public function show(Request $request): Response
     {
         return AccountPages::render('preferences', [
@@ -38,11 +36,11 @@ final class PreferencesController
 
         $answer = back(303);
         if (isset($choices['locale'])) {
-            $answer->withCookie(cookie(UiPreferences::LOCALE_COOKIE, $choices['locale'], self::ONE_YEAR_MINUTES));
+            $answer->withCookie(UiPreferences::localeCookie($choices['locale']));
         }
         foreach (['large_text' => UiPreferences::LARGE_TEXT_COOKIE, 'low_data_mode' => UiPreferences::LOW_DATA_COOKIE] as $field => $cookie) {
             if (isset($choices[$field])) {
-                $answer->withCookie(cookie($cookie, $choices[$field] ? '1' : '0', self::ONE_YEAR_MINUTES, httpOnly: false));
+                $answer->withCookie(UiPreferences::switchCookie($cookie, $choices[$field]));
             }
         }
 

@@ -508,6 +508,79 @@ final class SourceScan
     }
 
     /**
+     * Every place that MAKES a cookie of one of the given names: `cookie('x', ...)`, `Cookie::make('x', ...)` (also create,
+     * forever, queue and expire, on the facade and on Symfony's class), `new Cookie('x', ...)`, `cookie()->make('x', ...)`
+     * and `$response->cookie('x', $value)`. A name counts when the first argument (or `name:`) holds it as a string or as
+     * a constant of that name (`UiPreferences::LOCALE_COOKIE`). Reading is no hit: `$request->cookie('x')`.
+     *
+     * @param  list<string>  $files
+     * @param  list<string>  $names  the cookie names
+     * @param  list<string>  $constants  the constants that hold them, without their class
+     * @return list<string> "path:line makes a cookie with cookie" for each one found
+     */
+    public static function cookiesMade(array $files, array $names, array $constants): array
+    {
+        $makers = ['make', 'create', 'forever', 'queue', 'expire'];
+        $found = [];
+        foreach ($files as $path) {
+            $tokens = self::tokens($path);
+            $imports = self::imports($tokens);
+            foreach ($tokens as $i => $token) {
+                if (! is_array($token) || ! in_array($token[0], [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED], true)) {
+                    continue;
+                }
+                $open = self::nextIndex($tokens, $i);
+                if ($open === null || $tokens[$open] !== '(') {
+                    continue;
+                }
+                $name = strtolower($token[1]);
+                $before = self::previous($tokens, $i);
+                $onObject = in_array($before, [T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR], true);
+                $class = strtolower(self::shortName(self::resolveClass($token[1], $imports['class'])));
+                $arguments = self::callArguments($tokens, $open);
+                $makes = self::isFunctionCall($tokens, $i, $imports['function'], ['cookie'])
+                    || ($before === T_NEW && $class === 'cookie')
+                    || (in_array($name, $makers, true) && ($onObject || $before === T_DOUBLE_COLON))
+                    || ($name === 'cookie' && $onObject && count($arguments) > 1);
+                if ($makes && self::firstArgumentNames($arguments, $names, $constants)) {
+                    $found[] = self::where($path, $token[2])." makes a cookie with {$token[1]}";
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * @param  list<list<array{0:int,1:string,2:int}|string>>  $arguments
+     * @param  list<string>  $names
+     * @param  list<string>  $constants
+     */
+    private static function firstArgumentNames(array $arguments, array $names, array $constants): bool
+    {
+        $candidates = [];
+        foreach ($arguments as $position => $argument) {
+            $named = is_array($argument[0]) && $argument[0][0] === T_STRING && ($argument[1] ?? null) === ':';
+            // A list as first argument is a row, not a name: `->create(['locale' => 'bn'])` makes a model.
+            if ($argument[0] === '[') {
+                continue;
+            }
+            if ($named ? strtolower($argument[0][1]) === 'name' : $position === 0) {
+                $candidates = [...$candidates, ...$argument];
+            }
+        }
+        foreach ($candidates as $token) {
+            if (is_array($token) && ($token[0] === T_CONSTANT_ENCAPSED_STRING
+                ? in_array(substr($token[1], 1, -1), $names, true)
+                : $token[0] === T_STRING && in_array($token[1], $constants, true))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * The arguments of the call whose `(` is at $open, split at the top-level commas; whitespace and comments left out.
      *
      * @param  list<array{0:int,1:string,2:int}|string>  $tokens

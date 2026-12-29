@@ -263,7 +263,7 @@ function sulCase(string $case, string $side): array
         'hand the family over' => [$user, 'post', "{$family}/holder", ['member_id' => $member->id], []],
         'remove a dependant' => [$user, 'delete', $web ? "{$family}/dependants/{$child->id}" : "/api/v1/profiles/{$child->id}", [], []],
         'invite a caregiver' => [$user, 'post', $web ? "{$person}/caregivers" : "{$person}/caregiver-links",
-            ['phone' => '01711000322', 'confirmed' => true, 'scopes' => ['bookings'], 'end_preset_days' => null, 'versions' => ['caregiver_link' => 1]], []],
+            ['phone' => '01711000322', 'confirmed' => true, 'scopes' => ['bookings'], 'end_preset_days' => null, 'versions' => ['caregiver_link' => 2]], []],
         'give a caregiver more' => [$user, $put, $linkUrl, ['scopes' => ['bookings', 'consults', 'prescriptions']], []],
         'move the end of a link' => (function () use ($user, $put, $link, $linkUrl): array {
             $soon = CarbonImmutable::now()->addDays(10);

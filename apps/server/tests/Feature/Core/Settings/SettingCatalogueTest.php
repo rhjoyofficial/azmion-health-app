@@ -56,19 +56,76 @@ const CATALOGUE_DEPARTURES = [
     'accounts.patient_lookup_daily_alert' => 'plan-WP-08 decisions 36 and 47 (review R15): look-ups by one staff user in a day above which admins are told',
     'accounts.dependant_restore_days' => 'plan-WP-08 decisions 47 and 49 (review R26): days a removed dependant can be restored and exported',
     'site.indexing_enabled' => 'plan-WP-10 decision 12 and "Shared base" item 5 (lead decision O4, 22 Dec): search engines stay out until the owner switches this on',
+    'site.health_note_text' => 'plan-WP-10 decision 36: the note under every health text of the website, in both languages',
+    'apps.android_store_url' => 'plan-WP-10 decision 36: the Google Play address of the app (CR-20); empty shows "Coming soon"',
+    'apps.ios_store_url' => 'plan-WP-10 decision 36: the App Store address of the app (CR-20); empty shows "Coming soon"',
+    'site.posts_per_page' => 'plan-WP-10 decision 36: posts on one page of the health blog',
+    'site.doctors_per_page' => 'plan-WP-10 decision 36: doctors on one page of the public list',
+    'site.home_services' => 'plan-WP-10 decision 36: services on the home page, 0 hides them',
+    'site.home_doctors' => 'plan-WP-10 decision 36: doctors on the home page, 0 hides them',
+    'site.home_posts' => 'plan-WP-10 decision 36: posts on the home page, 0 hides them',
+    'site.home_questions' => 'plan-WP-10 decision 36: questions on the home page, 0 hides them',
+    'site.feeds_max_age_seconds' => 'plan-WP-10 decision 36: how long a sitemap or robots answer may be kept',
+    'site.image_widths' => 'plan-WP-10 decision 36: widths of the small copies of a website picture',
+    'site.post_topics_max' => 'plan-WP-10 decision 36: topics on one blog post at most',
+    'site.videos_per_page' => 'plan-WP-10 decision 36, group V: videos on one page of the public list',
+    'site.video_more_count' => 'plan-WP-10 decision 36, group V: more videos beside a video, 0 hides them',
     // CR-33 (owner decision, 22 Dec 2026).
     'accounts.phone_move_wait_hours' => 'plan-WP-08 decision 37 and CR-33: hours a lost-number request waits before support may approve it',
+    // plan-WP-18 decision 48 (by CR): the four vault settings that are not limiters.
+    'vault.item_max_pages' => 'plan-WP-18 decisions 9 and 48: pages of one paper',
+    'vault.pdf_original_max_mb' => 'plan-WP-18 decisions 7 and 48 and CR-30: the largest original PDF that is kept',
+    'vault.share_max_items' => 'plan-WP-18 decisions 39 and 48: papers in one share with a doctor',
+    'vault.share_custom_max_hours' => 'plan-WP-18 decisions 39 and 48: the longest share a person may choose',
+    'vault.max_open_uploads' => 'review of the uploads, finding 2 (lead, 25 Dec 2026): uploads one login may have open in the vault of one person',
+    'vault.max_stored_mb' => 'review of the uploads, finding 2 (lead, 25 Dec 2026): what the vault of one person may hold',
     // CR-28 (owner decision, 22 Dec 2026).
     'data_rights.deletion_wait_days' => 'plan-WP-08 decisions 33 and 47 and CR-28: days between the accept of a deletion and the erasure',
+    'doctors.registration_open' => 'plan-WP-11 decision 53: the switch of the public doctor sign-up (decision 5)',
+    'doctors.reapply_after_days' => 'plan-WP-11 decision 53: the wait after a rejection (decision 11)',
+    'doctors.draft_keep_days' => 'plan-WP-11 decision 53: how long an abandoned draft is kept (decision 11)',
+    'doctors.max_specialities' => 'plan-WP-11 decision 53: how many specialities one doctor may have',
+    'doctors.document_max_mb' => 'plan-WP-11 decision 53: the size cap of a PDF document (decision 13)',
+    'doctors.document_max_pages' => 'plan-WP-11 decision 53: the page cap of a PDF document (decision 13)',
+    'doctors.document_max_valid_years' => 'review of W11-B, H2: how far ahead the last day of a document may lie',
+    'doctors.own_document_open_hours' => 'plan-WP-11 decision 53: how long a doctor may open an own PDF (decision 14)',
+    'doctors.approval.second_approver' => 'plan-WP-11 decision 53: the two-person approval of a doctor, class role',
+    'doctors.account_recovery.second_admin_hours' => 'plan-WP-11 decision 53: the window of the two-admin rule on a doctor login (decision 50), class role',
+    'retention.doctor_applications.rejected_days' => 'plan-WP-11 decision 53: how long a rejected application is kept (decision 11)',
+    'retention.doctor_applications.max_keep_years' => 'plan-WP-11 decision 53: the longest an admin may keep one (decision 11)',
+    'payments.fee.min_taka' => 'plan-WP-11 decision 53: the smallest fee (decision 28), class money',
+    'payments.fee.max_taka' => 'plan-WP-11 decision 53: the largest fee (decision 28), class money',
+    'shifts.max_hours' => 'plan-WP-11 decision 53: the longest duty shift',
+    'booking.max_unpaid' => 'plan-WP-12 decisions 17 and 47: unpaid bookings one login may hold at a time',
+    'booking.max_lapsed_per_day' => 'plan-WP-12 decisions 17 and 47: bookings one login may let run out in 24 hours',
+    'booking.danger_check_minutes' => 'plan-WP-12 decisions 8 and 47: how long a clear danger check counts',
+    'intake.voice_note.max_mb' => 'plan-WP-12 decisions 24 and 47: the size cap of a voice note',
+    'videos.upload_hours' => 'plan-WP-23 decision 25: how long an upload may go on after a break (decision 1)',
+    'videos.unfinished_per_person' => 'plan-WP-23 decision 25: videos of one person that are not sent yet (decision 4)',
+    'videos.uploads_per_month' => 'plan-WP-23 decision 25: uploads of one doctor in a month (decision 4)',
+    'videos.source_keep_days' => 'plan-WP-23 decision 25: how long the original stays after the publication (decision 11)',
+    'videos.unused_keep_days' => 'plan-WP-23 decision 25: when an unused video or its files go (decision 26)',
+    'videos.min_free_gb' => 'plan-WP-23 decision 25: the room that stays free for every other file (decision 4)',
+    'retention.video_reports.years' => 'plan-WP-23 decision 25: answered reports; spec/02 names the 2 years',
 ];
 
 /** Limiters that are not in spec/08's list, each a `rate_limits.<limiter>` row of its own, with its decision. */
 const CATALOGUE_NEW_LIMITERS = [
     'media' => 'plan-WP-09 decision 28 (plan-WP-10 R5): picture requests per IP, so pictures never spend the public bucket',
+    'site' => 'plan-WP-10 decision 10: page views of the public website per IP',
+    'site_search' => 'plan-WP-10 decision 10 (lead amendment of 17 Dec 2026): doctor searches per IP, the spec number of guest search',
+    'site_video' => 'plan-WP-10 decision 24a: pieces of public health videos per IP, at most 1 MB each',
     'invites' => 'plan-WP-08 decisions 14 and 41: invitations per inviter',
     'invite_sms' => 'plan-WP-08 decisions 14 and 41 (review R5): invitation SMS per invitee phone, never the sign-in code budget',
     'nid_save' => 'plan-WP-08 decisions 7 and 41 (review R14): NID save tries per account',
     'patient_lookup' => 'plan-WP-08 decisions 36 and 41 (review R15): patient look-ups per staff user',
+    'upload_pages' => 'plan-WP-18 decision 47: pages sent per user, apart from the uploads that are opened',
+    'vault_files' => 'plan-WP-18 decision 47 (R16): pictures and PDFs opened per user, so they never spend the bucket api',
+    'doctor_registration' => 'plan-WP-11 decision 5: new doctor applications per IP',
+    'danger_check' => 'plan-WP-12 decision 11: danger checks per user or IP, never the bucket of bookings',
+    'video_upload' => 'plan-WP-23 decision 25: pieces of a film sent, per person',
+    'video_play' => 'plan-WP-23 decision 25: plays and pieces of a video for signed-in people, per person',
+    'video_reports' => 'plan-WP-23 decision 25: reports of a video, per person',
 ];
 
 /** Rows spec/08's section would make sensitive that every app must read before sign-in (plan-WP-09 decision 52 c). */
@@ -97,11 +154,33 @@ const CATALOGUE_DEFAULT_CHANGES = [
     // plan-WP-09 decision 28: a new limiter, so its default is this plan's (about a hundred first-time page views a
     // minute from one carrier address).
     'rate_limits.media' => [1200, 1],
+    // plan-WP-10 decision 10: page views (carrier NAT puts many phones behind one address), and searches at the 60 a minute
+    // spec/03 8.3 gives guest doctor search.
+    'rate_limits.site' => [300, 1],
+    'rate_limits.site_search' => [60, 1],
+    // plan-WP-10 decision 24a: 240 pieces of 1 MB a minute, about 12 people on standard behind one carrier address.
+    'rate_limits.site_video' => [240, 1],
     // plan-WP-08 decision 47: four new limiters, so their defaults are this plan's.
     'rate_limits.invites' => [10, 1440],
     'rate_limits.invite_sms' => ['per_phone' => [1, 1440]],
     'rate_limits.nid_save' => [3, 1440],
     'rate_limits.patient_lookup' => [30, 60],
+    // plan-WP-18 decision 48.
+    'rate_limits.upload_pages' => [300, 60],
+    'rate_limits.vault_files' => [600, 1],
+    // plan-WP-11 decision 5 and R7 point 6: a new limiter, ten applications a day from one address (one hospital or one
+    // mobile carrier is one address).
+    'rate_limits.doctor_registration' => [10, 1440],
+    // plan-WP-12 decision 11: a new limiter, one check a second.
+    'rate_limits.danger_check' => [60, 1],
+    // plan-WP-23 decision 25: three new limiters, per person. 600 pieces an hour are 4.8 GB.
+    'rate_limits.video_upload' => [600, 60],
+    'rate_limits.video_play' => [240, 1],
+    'rate_limits.video_reports' => [10, 60],
+    // plan-WP-23 decisions 4 and 25: a film of 15 minutes from a phone is larger than the 500 MB of spec/08.
+    'videos.max_upload_mb' => 2000,
+    // Browser walk of WP-11, L3: the words "(Sample)" of the design file stood on the page of the reviewer.
+    'doctors.approval_checklist' => ['BMDC number checked', 'degree certificate seen', 'NID seen', 'photo matches', 'speciality evidence', 'signed terms'],
 ];
 
 /** brand.colour_tokens.text is the Figma design-system value, not spec/08's #1B1F23 (R5, owner decision). */
@@ -153,6 +232,7 @@ const CATALOGUE_STEP_UP_MONEY = [
     'queue.instant.max_wait_minutes', // after this wait with no doctor the instant fee is refunded
     'followup.report_window_days', // inside this window a report follow-up is free
     'booking.reschedule_min_hours', // the cancel window too: up to this many hours a booking may be cancelled
+    'payments.fee.min_taka', 'payments.fee.max_taka', // plan-WP-11 decision 28: the bounds of every fee (departure rows)
 ];
 
 const CATALOGUE_STEP_UP_ROLE = [
@@ -178,9 +258,13 @@ const CATALOGUE_STEP_UP_ROLE = [
     // record (caregiver end dates, the restore window of a removed dependant) and the insider look-up alarm of AD-09.
     'caregiver.link_end_presets_days', 'accounts.dependant_restore_days', 'rate_limits.patient_lookup',
     'accounts.patient_lookup_daily_alert',
+    // plan-WP-11 decisions 50 and 53: each guards a two-person rule, so a hijacked session must not loosen it.
+    'doctors.approval.second_approver', 'doctors.account_recovery.second_admin_hours',
     // Shared base of WP-10 and WP-11 (lead decision of 22 Dec): opens the website to search engines. Not class brand:
     // the settings editor refuses that class and /admin/brand writes the brand.* keys only, so no page could write it.
     'site.indexing_enabled',
+    // plan-WP-10 decision 36 (lead decision O5): a link on the public home page, so a stolen session cannot change it.
+    'apps.android_store_url', 'apps.ios_store_url',
     // CR-33: the time an owner has to stop a move of their account to another number; a hijacked session could end it.
     'accounts.phone_move_wait_hours',
     // CR-28: how long a person can come back after an accepted deletion.
@@ -192,6 +276,8 @@ const CATALOGUE_STEP_UP_ROLE = [
 /** Rows the sweep flags that are neither money nor role, each with its reason (class none). */
 const CATALOGUE_NOT_MONEY_OR_ROLE = [
     'noshow.doctor_flag_after_count' => 'an alert count for operations; no money moves on it',
+    'booking.max_unpaid' => 'how many unpaid holds one login may have (plan-WP-12 decision 17); no money moves on it',
+    'booking.max_lapsed_per_day' => 'how many holds may run out before new ones are refused (plan-WP-12 decision 17); no money moves on it',
     'pass.decision_minutes' => 'time to answer a pass; no answer takes the cancel path, whose money is refunds.*',
     'doctors.approval_checklist' => 'what an admin checks before approving a doctor; it gives no role a power over another person\'s record',
     'doctors.credential_warn_days' => 'credential warning window',
@@ -311,7 +397,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 230 definitions with unique keys and every field', function (): void {
+it('holds 286 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -330,8 +416,8 @@ it('holds 230 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(230)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(230)
+    expect($rows)->toHaveCount(286)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(286)
         ->and($problems)->toBe([]);
 });
 
@@ -408,7 +494,8 @@ function catalogueStepUpClass(string $key): string
     return match (true) {
         // A departure row (no spec row) is role when the list names it (WP-09 step 4: auth.staff_approval_minutes).
         in_array($key, CATALOGUE_STEP_UP_ROLE, true) => 'role',
-        $spec === null => 'none',
+        // A departure row is money when the list names it (plan-WP-11 decision 28: the two fee bounds).
+        $spec === null => in_array($key, CATALOGUE_STEP_UP_MONEY, true) ? 'money' : 'none',
         str_starts_with($key, 'brand.') => 'brand',
         $spec['type'] === 'money_taka' || in_array($key, CATALOGUE_STEP_UP_MONEY, true) => 'money',
         $spec['step_up'] => 'spec',
@@ -457,15 +544,20 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(230)
+        ->and(count(catalogueRows()))->toBe(286)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
+        // plan-WP-10 decision 10: rate_limits.site and rate_limits.site_search join, class none (139 to 141).
+        // plan-WP-10 decision 36: the twelve website settings join, ten of class none (141 to 151), the two store addresses role (30 to 32).
+        // plan-WP-10 group V: rate_limits.site_video, site.videos_per_page and site.video_more_count join, class none (151 to 154).
         ->and(collect(catalogueRows())->countBy('step_up_class')->sortKeys()->all())
-        // plan-WP-08 decision 47: ten new rows, four of them role (O2): none 139 to 145, role 30 to 34.
-        // CR-33: accounts.phone_move_wait_hours joins, class role (34 to 35). CR-28: data_rights.deletion_wait_days (35 to 36).
-        // Decision 38 (lead, 23 Dec 2026): accounts.own_account_wait_days (36 to 37).
-        ->toBe(['brand' => 5, 'money' => 42, 'none' => 145, 'role' => 37, 'spec' => 1]);
+        // plan-WP-10: 17 new rows, two of them role; plan-WP-08: 13 new rows, seven of them role (its decisions 38 and 47, CR-28, CR-33).
+        // plan-WP-11 decision 53: 16 new rows, two of class money, two of class role, twelve of class none.
+        // plan-WP-18 decision 48 and the review of the uploads, finding 2: eight new rows of class none (172 to 180).
+        // plan-WP-12 decision 47: five rows, all of class none. plan-WP-23 decision 25: ten, all of class none.
+        // All joined, counted from the file.
+        ->toBe(['brand' => 5, 'money' => 44, 'none' => 195, 'role' => 41, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -497,7 +589,7 @@ it('sweeps the whole catalogue for money and role settings: each needs step-up o
     }
 
     expect($problems)->toBe([])
-        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(85); // CR-33: accounts.phone_move_wait_hours; CR-28: data_rights.deletion_wait_days; decision 38: accounts.own_account_wait_days
+        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(91); // plan-WP-11 decision 53: four; plan-WP-10: the two store addresses; CR-33: accounts.phone_move_wait_hours; CR-28: data_rights.deletion_wait_days; decision 38: accounts.own_account_wait_days
 });
 
 it('keeps the departure rows as decided (J1)', function (): void {
@@ -647,7 +739,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 230 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 286 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -696,7 +788,7 @@ it('seeds exactly the 230 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(230)
+    expect($stored)->toHaveCount(286)
         ->and($problems)->toBe([]);
 });
 
@@ -769,9 +861,14 @@ it('passes every registered save check (cross-setting and format) on the full se
     }
 
     // 23: BrandLogoFile joins (AdminServiceProvider, plan-WP-09 decision 25); its default null passes.
-    // 24: ExportLinkWithinRetention joins (AccountsServiceProvider, plan-WP-08 decision 47); 24 hours within 7 days.
-    // 25: DeletionWaitWithinSecurityLog joins (AccountsServiceProvider, plan-WP-08 decision 51); 60 days within 90.
-    expect($checks)->toBe(25)
+    // 24: StoreAddress joins (WebServiceProvider, plan-WP-10 decision 36); its empty default passes.
+    // 25: ExportLinkWithinRetention joins (AccountsServiceProvider, plan-WP-08 decision 47); 24 hours within 7 days.
+    // 26: DeletionWaitWithinSecurityLog joins (AccountsServiceProvider, plan-WP-08 decision 51); 60 days within 90.
+    // 29: the fee range, the days free times are made ahead and the wait after a rejection (DoctorsServiceProvider,
+    // plan-WP-11 decision 53 and R7 (5)).
+    // 31: ShareCustomMaxCoversPresets and UploadTargetReadable join (VaultServiceProvider, plan-WP-18 decision 48).
+    // 32: VersionsFitTheFolder joins (EducationServiceProvider, plan-WP-23 decision 6); 15 minutes at 720 fit into 1 GB.
+    expect($checks)->toBe(32)
         ->and($problems)->toBe([]);
 });
 

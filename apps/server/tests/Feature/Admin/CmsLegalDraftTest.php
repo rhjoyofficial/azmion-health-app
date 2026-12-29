@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Http\ETag;
 use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Admin\Models\CmsEntry;
@@ -35,9 +36,10 @@ function cmsLegalDraftFlag(CmsEntry $entry): bool
     return (bool) DB::table('cms_entries')->where('id', $entry->id)->value('is_legal_draft');
 }
 
-function cmsLegalDraftClear(mixed $test, CmsEntry $entry, string $reason = 'Checked by the lawyer'): mixed
+/** The clear with the row version the page shows: the one of now, unless $version is the one of an older page. */
+function cmsLegalDraftClear(mixed $test, CmsEntry $entry, string $reason = 'Checked by the lawyer', ?string $version = null): mixed
 {
-    return $test->postJson("/admin/cms/entries/{$entry->id}/legal-draft", ['set' => false, 'reason' => $reason]);
+    return $test->postJson("/admin/cms/entries/{$entry->id}/legal-draft", ['set' => false, 'reason' => $reason, 'version' => $version ?? ETag::of('cms_entries', $entry->id)]);
 }
 
 it('starts every legal entry as a legal draft, and the public API says so', function (): void {
@@ -169,4 +171,58 @@ it('marks the entry a draft at once when CE saves a schedule, and keeps it final
 
     expect(cmsLegalDraftFlag($this->entry))->toBeTrue()
         ->and(cmsLegalDraftPublic($this))->toBeTrue();
+});
+
+// ----- no text becomes final that the admin did not see -----
+
+it('refuses the clear while another version waits for its time, and says what to do', function (): void {
+    SettingsFixtures::adminLogin(['ADM'], stepUp: true);
+    cmsLegalDraftClear($this, $this->entry)->assertStatus(303);
+    $v2 = CmsFixtures::version($this->entry, ['title' => 'New terms']);
+    SettingsFixtures::adminLogin(['CE']);
+    $this->post("/admin/cms/entries/{$this->entry->id}/publish", ['versionId' => $v2->id, 'scheduledFor' => '2027-01-20 10:00'])->assertStatus(303);
+
+    SettingsFixtures::adminLogin(['ADM'], stepUp: true);
+    cmsLegalDraftClear($this, $this->entry)->assertStatus(409)
+        ->assertJsonPath('code', 'schedule_waiting')
+        ->assertJsonPath('errors.set.0', Words::get('admin_cms.error.schedule_waiting'));
+
+    // The minute of the new terms comes: they are live, and still a draft.
+    $this->clock->set('2027-01-20 04:00:00');
+    expect($this->getJson('/api/v1/cms/pages/terms?locale=en')->assertOk()->json())->toMatchArray(['title' => 'New terms', 'draft' => true])
+        ->and(DB::table('audit_logs')->where('action', 'cms.legal_draft_cleared')->count())->toBe(1);
+});
+
+it('lets ADM publish the waiting version as final: the way the refusal names', function (): void {
+    $v2 = CmsFixtures::version($this->entry, ['title' => 'New terms']);
+    CmsFixtures::schedule($this->entry, $v2, '2027-01-20 04:00:00+00');
+    SettingsFixtures::adminLogin(['ADM'], stepUp: true);
+
+    $this->post("/admin/cms/entries/{$this->entry->id}/publish", ['versionId' => $v2->id, 'asFinal' => true])->assertStatus(303);
+
+    expect($this->getJson('/api/v1/cms/pages/terms?locale=en')->assertOk()->json())->toMatchArray(['title' => 'New terms', 'draft' => false]);
+});
+
+it('refuses the clear from a page that was opened before another version went live', function (): void {
+    $opened = ETag::of('cms_entries', $this->entry->id);
+    SettingsFixtures::adminLogin(['CE']);
+    $this->post("/admin/cms/entries/{$this->entry->id}/publish", ['versionId' => CmsFixtures::version($this->entry)->id])->assertStatus(303);
+
+    SettingsFixtures::adminLogin(['ADM'], stepUp: true);
+    cmsLegalDraftClear($this, $this->entry, version: $opened)->assertStatus(409)->assertJsonPath('code', 'stale_write');
+    expect(cmsLegalDraftFlag($this->entry))->toBeTrue()
+        ->and(DB::table('audit_logs')->where('action', 'cms.legal_draft_cleared')->count())->toBe(0);
+
+    // The page is loaded again: the admin sees what is live now, and may call it final.
+    cmsLegalDraftClear($this, $this->entry)->assertStatus(303);
+    expect(cmsLegalDraftFlag($this->entry))->toBeFalse();
+});
+
+it('refuses a clear that names no version of the page', function (): void {
+    SettingsFixtures::adminLogin(['ADM'], stepUp: true);
+
+    $this->postJson("/admin/cms/entries/{$this->entry->id}/legal-draft", ['set' => false, 'reason' => 'Checked by the lawyer'])
+        ->assertStatus(409)->assertJsonPath('code', 'stale_write');
+
+    expect(cmsLegalDraftFlag($this->entry))->toBeTrue();
 });

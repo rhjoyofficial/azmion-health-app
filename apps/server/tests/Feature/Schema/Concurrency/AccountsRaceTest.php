@@ -911,7 +911,7 @@ describe('group A after the security review', function (): void {
         $link = (string) accountsRaceValue($this->a, 'SELECT id FROM caregiver_links WHERE person_id = ?', [$child]);
         $work = [
             'widen' => fn () => app(ChangeCaregiverScopes::class)->handle($manager, $link, ['bookings', 'payments'], true, null),
-            'invite' => fn () => app(InviteCaregiver::class)->handle($manager, $child, '+8801899'.random_int(100000, 999999), ['bookings'], null, ['caregiver_link' => 1]),
+            'invite' => fn () => app(InviteCaregiver::class)->handle($manager, $child, '+8801899'.random_int(100000, 999999), ['bookings'], null, ['caregiver_link' => 2]),
             'accept' => accountsRaceAccept($caregiver, $invitation),
         ][$what];
 

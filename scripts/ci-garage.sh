@@ -12,6 +12,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 docker run -d --name "$name" -p "127.0.0.1:${port}:3900" \
   -e GARAGE_RPC_SECRET="$(openssl rand -hex 32)" \
   -e GARAGE_ADMIN_TOKEN="$(openssl rand -hex 16)" \
+  -e GARAGE_METRICS_TOKEN="$(openssl rand -hex 16)" \
   -e GARAGE_DEFAULT_ACCESS_KEY="$AWS_ACCESS_KEY_ID" \
   -e GARAGE_DEFAULT_SECRET_KEY="$AWS_SECRET_ACCESS_KEY" \
   -e GARAGE_DEFAULT_BUCKET=local-smoke \

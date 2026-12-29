@@ -90,6 +90,9 @@ it('keys every app table by a uuid id made by uuidv7(), or by a composite key na
         'doctor_daily_stats', // PK (doctor_id, day) (spec/02 M10, plan-WP-05 decision 16)
         'daily_metrics', // PK (day, metric, dimension) (spec/02 M11, plan-WP-05 decision 16)
         'staff_profiles', // PK user_id: one profile per staff or partner account (plan-WP-09 decision 35)
+        'cms_entry_topics', // PK (entry_id, topic_id): the topics of a post (plan-WP-10 decision 22a)
+        'doctor_calendars', // PK doctor_id: one meeting point per doctor (plan-WP-11 decision 31)
+        'health_video_upload_pieces', // PK (upload_id, number): the same piece sent twice is one piece (plan-WP-23, 023010)
     ];
     $problems = [];
 
@@ -201,6 +204,8 @@ it('stores money as bigint whole taka with a >= 0 CHECK, and has no float, real 
 });
 
 it('limits every status, kind and type column with a CHECK list', function (): void {
+    // The list is a table the admin edits, held by a foreign key on its code (plan-WP-11 decision 15).
+    $byForeignKey = ['doctor_credentials.type' => 'doctor_credentials_type_foreign'];
     $problems = [];
 
     $columns = DB::select(
@@ -211,6 +216,10 @@ it('limits every status, kind and type column with a CHECK list', function (): v
     );
 
     foreach ($columns as $column) {
+        $key = $byForeignKey["{$column->table_name}.{$column->column_name}"] ?? null;
+        if ($key !== null && DB::selectOne("SELECT 1 FROM pg_constraint WHERE conrelid = ?::regclass AND contype = 'f' AND conname = ?", [$column->table_name, $key]) !== null) {
+            continue;
+        }
         $check = DB::selectOne(
             "SELECT 1 FROM pg_constraint WHERE conrelid = ?::regclass AND contype = 'c'
                AND pg_get_constraintdef(oid) ~ ?",

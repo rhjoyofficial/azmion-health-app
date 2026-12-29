@@ -82,12 +82,12 @@ function DateFilter({
     const error = left ? problem : undefined;
 
     return (
-        <div className="flex flex-col gap-1">
-            <div className="flex items-center gap-2">
+        <div className="flex max-w-full min-w-0 flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2">
                 <label htmlFor={id} className="text-label text-text-secondary">
                     {def.label}
                 </label>
-                <div className="w-44">
+                <div className="w-44 max-w-full">
                     <DateInput
                         id={id}
                         aria-invalid={error ? true : undefined}
@@ -148,7 +148,7 @@ export function FilterBar({
                         return (
                             <div
                                 key={def.name}
-                                className="min-w-56 flex-1 sm:max-w-80"
+                                className="min-w-[min(14rem,100%)] flex-1 sm:max-w-80"
                             >
                                 <SearchFilter
                                     def={def}

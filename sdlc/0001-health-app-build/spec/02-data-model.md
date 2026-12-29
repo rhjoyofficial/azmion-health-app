@@ -221,6 +221,8 @@ One row per stored object; DB keeps bucket + key, never a URL (FR-FND-10).
 | object_key | text | NOT NULL | path patterns in 01 section 9 |
 | mime | text | NOT NULL | checked against allowed types setting |
 | size_bytes | bigint | NOT NULL | CHECK (size_bytes >= 0) |
+| width_px | integer | NULL | whole pixels of a website picture as stored (originals under `cms/images/` only), so that a page keeps its place while it loads; CHECK both NULL or both > 0, with height_px |
+| height_px | integer | NULL | see width_px |
 | sha256 | bytea | NOT NULL | |
 | encryption | text | NOT NULL | CHECK IN ('envelope','bucket','none'); 'none' only for public-media |
 | wrapped_data_key | text | NULL | envelope key, encrypted with the app key |
@@ -298,7 +300,7 @@ FR-ACC-03, FR-ACC-16.
 | family_group_id | uuid | NOT NULL | FK family_groups CASCADE |
 | person_id | uuid | NOT NULL | FK persons RESTRICT |
 | member_role | text | NOT NULL | CHECK IN ('holder','adult','dependant') |
-| relationship | text | NULL | 'mother', 'son' ... (for the call checklist "adult present") |
+| relationship | text | NULL | CHECK IN ('son','daughter','father','mother','grandparent','grandchild','spouse','sibling','other'), the words of the enum `Relationship`; NULL for the holder (for the call checklist "adult present") |
 | can_manage_dependants | boolean | NOT NULL | adults true by default |
 | joined_at | timestamptz | NOT NULL | |
 | left_at | timestamptz | NULL | |

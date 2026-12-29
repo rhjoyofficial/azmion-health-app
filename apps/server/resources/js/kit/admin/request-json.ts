@@ -3,6 +3,8 @@
 // Same session and CSRF rules as every web route: the XSRF-TOKEN cookie Laravel sets goes back
 // as the X-XSRF-TOKEN header. Nothing is cached, nothing is retried, no URL is built here (each
 // URL arrives as a page prop).
+import { searchHeaders } from '@/kit/data/list-search';
+import { noteAnswer } from '@/lib/forget-history';
 
 export type JsonFailure = {
     ok: false;
@@ -12,13 +14,20 @@ export type JsonFailure = {
     /** The problem code of a problem+json answer (`step_up_required`, `stale_write` ...). */
     code: string | null;
     message: string | null;
+    /** What else a problem+json answer says, for example how much of a film is there. */
+    facts?: Record<string, unknown>;
 };
 
 export type JsonResult<T> = { ok: true; status: number; data: T } | JsonFailure;
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-function xsrfToken(): string | null {
+/** The same rule for an answer that did not come from fetch(). */
+export const noteStatus = (status: number) =>
+    noteAnswer(new Response(null, { status }));
+
+/** Also for a call that fetch cannot make: a piece of a film goes with XMLHttpRequest, which tells how far it is. */
+export function xsrfToken(): string | null {
     const match = document.cookie
         .split(';')
         .map((part) => part.trim())
@@ -43,22 +52,50 @@ function firstMessages(errors: unknown): Record<string, string> {
     );
 }
 
+/** Statuses the framework answers by itself, in English; 5xx too. */
+const WORDS_OF_THE_FRAMEWORK = [401, 403, 404, 405, 413, 419];
+/** The members of a problem+json answer that are not of every one. */
+function factsOf(json: unknown): Pick<JsonFailure, 'facts'> {
+    const usual = 'type title status detail instance code errors message';
+    const facts = Object.entries(json as Record<string, unknown>).filter(
+        ([name]) => !usual.split(' ').includes(name),
+    );
+
+    return facts.length === 0 ? {} : { facts: Object.fromEntries(facts) };
+}
+
+/** A failure without a word of the server: the caller shows its own. */
+const refusal = (status: number): JsonFailure => ({
+    ok: false,
+    status,
+    errors: {},
+    code: null,
+    message: null,
+});
+
 /** One JSON call. A body that is FormData goes as multipart (uploads), anything else as JSON. */
 export async function requestJson<T>(
     url: string,
     {
         method = 'POST',
         body,
+        search,
         signal,
+        headers: more = {},
     }: {
         method?: Method;
         body?: Record<string, unknown> | FormData;
+        /** A private search word: it goes as the header of kit/data/list-search.ts, never in `url`. */
+        search?: string;
         signal?: AbortSignal;
+        headers?: Record<string, string>;
     } = {},
 ): Promise<JsonResult<T>> {
     const headers: Record<string, string> = {
         Accept: 'application/json',
         'X-Requested-With': 'XMLHttpRequest',
+        ...searchHeaders(search).headers,
+        ...more,
     };
     const token = xsrfToken();
 
@@ -87,15 +124,32 @@ export async function requestJson<T>(
             signal,
         });
     } catch {
-        return { ok: false, status: 0, errors: {}, code: null, message: null };
+        return refusal(0);
+    }
+
+    // fetch() went on to the sign-in page: a 200, but no answer to what was asked.
+    if (noteAnswer(response) && response.ok) {
+        return refusal(401);
+    }
+
+    let text: string;
+
+    try {
+        text = await response.text();
+    } catch {
+        // The line died in the middle of the answer.
+        return refusal(response.ok ? 0 : response.status);
     }
 
     let json: unknown = null;
 
     try {
-        json = await response.json();
+        json = text === '' ? null : JSON.parse(text);
     } catch {
-        json = null;
+        // A page instead of data is no success, whatever its status says.
+        if (response.ok) {
+            return refusal(response.status);
+        }
     }
 
     if (response.ok) {
@@ -111,14 +165,21 @@ export async function requestJson<T>(
         detail?: unknown;
     };
     const message = [problem.detail, problem.message, problem.title].find(
-        (value): value is string => typeof value === 'string',
+        (value): value is string => typeof value === 'string' && value !== '',
     );
+    const code = typeof problem.code === 'string' ? problem.code : null;
+    // Laravel's own words are for programmers ("CSRF token mismatch.", "Server Error"). Ours come with a code.
+    const isForPeople =
+        code !== null ||
+        (response.status < 500 &&
+            !WORDS_OF_THE_FRAMEWORK.includes(response.status));
 
     return {
         ok: false,
         status: response.status,
         errors: firstMessages(problem.errors),
-        code: typeof problem.code === 'string' ? problem.code : null,
-        message: message ?? null,
+        code,
+        message: isForPeople ? (message ?? null) : null,
+        ...(code === null ? {} : factsOf(json)),
     };
 }

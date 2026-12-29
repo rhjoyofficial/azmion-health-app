@@ -9,6 +9,8 @@ import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
 import { useI18n } from '@/kit/i18n/i18n';
 import { cn } from '@/lib/utils';
+import { FailedNote } from './failed';
+import { useNothingBehind } from './nothing-behind';
 import {
     IconBadge,
     OverlayBody,
@@ -43,12 +45,14 @@ export function Dialog({
     const titleId = useId();
     const closeRef = useRef<HTMLButtonElement>(null);
     const focus = useReturnFocus();
+    useNothingBehind(open);
 
     return (
         <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
             <DialogPrimitive.Portal>
-                <DialogPrimitive.Overlay className={scrimClass} />
+                <DialogPrimitive.Overlay data-fades="" className={scrimClass} />
                 <DialogPrimitive.Content
+                    data-fades=""
                     className={cn(modalCardClass, className)}
                     onOpenAutoFocus={(event) => {
                         focus.onOpenAutoFocus();
@@ -80,6 +84,7 @@ export function Dialog({
                             ) : null}
                         </OverlayBody>
                     ) : null}
+                    <FailedNote place="window" />
                     <DialogPrimitive.Close asChild>
                         <Button ref={closeRef} block>
                             {closeLabel ?? t('feedback.dialog.got_it')}

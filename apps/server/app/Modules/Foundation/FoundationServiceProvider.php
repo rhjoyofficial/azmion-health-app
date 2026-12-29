@@ -20,6 +20,7 @@ use App\Modules\Foundation\Http\Middleware\EnsureSurface;
 use App\Modules\Foundation\Http\Middleware\EnsureTokenFresh;
 use App\Modules\Foundation\Http\Middleware\GuestSurface;
 use App\Modules\Foundation\Http\Middleware\IdleTimeout;
+use App\Modules\Foundation\Http\Middleware\Landing;
 use App\Modules\Foundation\Http\Middleware\NoStore;
 use App\Modules\Foundation\Models\Permission;
 use App\Modules\Foundation\Models\Role;
@@ -29,6 +30,7 @@ use App\Modules\Foundation\Support\AdminPrompts;
 use App\Modules\Foundation\Support\IdleLimits;
 use App\Modules\Foundation\Support\LiveSession;
 use App\Modules\Foundation\Support\NamedMedicalLeads;
+use App\Modules\Foundation\Support\OwnLogin;
 use App\Modules\Foundation\Support\PartnerDisplayNames;
 use App\Modules\Foundation\Support\PermissionSet;
 use App\Modules\Foundation\Support\RoleScopeTargets;
@@ -84,6 +86,7 @@ final class FoundationServiceProvider extends ServiceProvider
         // Decision 29: the 14 named limiters of spec/03 8.3, read from rate_limits.* per request.
         RateLimits::register();
         $this->answerCataloguePermissions();
+        OwnLogin::define();
         $this->flushPermissionSetsOnRoleChanges();
         // Decision 28 (N4): the token model that checks a token text before it asks the table.
         Sanctum::usePersonalAccessTokenModel(AccessToken::class);
@@ -160,6 +163,7 @@ final class FoundationServiceProvider extends ServiceProvider
         $router->aliasMiddleware('idle', IdleTimeout::class);
         $router->aliasMiddleware('token-fresh', EnsureTokenFresh::class);
         $router->aliasMiddleware('auth-page', NoStore::class);
+        $router->aliasMiddleware('landing', Landing::class);
 
         Event::listen(function (TokenAuthenticated $event): void {
             // A never-used token is measured from its creation (finding 5); neither readable leaves null (refused).

@@ -22,8 +22,15 @@ final class RateLimitShape implements CrossSettingCheck
         'otp_send', 'otp_verify', 'pin_verify', 'second_step', 'two_factor', 'api', 'public', 'qr_verify',
         'booking_write', 'upload', 'ai_helper', 'hw_lookup', 'webhooks', 'exports',
         'media', // plan-WP-09 decision 28: pictures, per IP only
+        'site', 'site_search', // plan-WP-10 decision 10: website pages, and doctor searches on top; per IP only
+        'site_video', // plan-WP-10 decision 24a: pieces of public health videos, per IP only
         // plan-WP-08 decision 41: per inviter, per invitee phone (counted in the Action), per account, per staff user.
         'invites', 'invite_sms', 'nid_save', 'patient_lookup',
+        'upload_pages', 'vault_files', // plan-WP-18 decision 47: pages sent, pictures and PDFs opened, per user
+        'doctor_registration', // plan-WP-11 decision 5: new doctor applications, per IP only
+        'danger_check', // plan-WP-12 decision 11: never the bucket of bookings, or ten bookings would shut the emergency page
+        // plan-WP-23 decision 25: pieces of a film sent, plays and pieces watched, reports; all three per person.
+        'video_upload', 'video_play', 'video_reports',
     ];
 
     private const int MAX_MINUTES = 1440;

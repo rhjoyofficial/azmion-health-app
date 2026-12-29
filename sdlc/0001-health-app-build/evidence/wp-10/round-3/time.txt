@@ -1,0 +1,17 @@
+slot.sh: waiting for a light slot (free memory 7454 MB)
+58032 /bn cpu 1 4G 228/2633/2737 ttfb,domInt 208,243 req 53 kB 1042 | 202/2619/2702 ttfb,domInt 167,234 req 53 kB 1042 | 199/2603/2673 ttfb,domInt 168,209 req 53 kB 1042
+58032 /bn cpu 1 no limit 166/673/906 ttfb,domInt 157,176 req 53 kB 1262 | 146/1067/1244 ttfb,domInt 137,155 req 53 kB 1262 | 137/466/605 ttfb,domInt 130,147 req 53 kB 1262
+58032 /bn cpu 4 4G 236/3955/4789 ttfb,domInt 198,267 req 53 kB 1262 | 205/3373/4577 ttfb,domInt 167,339 req 53 kB 1262 | 207/3667/4718 ttfb,domInt 167,322 req 53 kB 1262
+58032 /bn cpu 4 no limit 211/3403/3995 ttfb,domInt 182,267 req 53 kB 1262 | 137/3770/4340 ttfb,domInt 120,344 req 53 kB 1262 | 167/3614/4127 ttfb,domInt 141,260 req 53 kB 1262
+58032 /bn/doctors cpu 1 4G 204/2612/2711 ttfb,domInt 168,214 req 51 kB 1031 | 202/2593/2698 ttfb,domInt 167,213 req 51 kB 1031 | 255/2261/2326 ttfb,domInt 168,214 req 51 kB 1000
+58032 /bn/doctors cpu 1 no limit 94/478/604 ttfb,domInt 87,105 req 51 kB 1250 | 135/529/660 ttfb,domInt 123,145 req 51 kB 1250 | 108/509/654 ttfb,domInt 102,119 req 51 kB 1250
+58032 /bn/doctors cpu 4 4G 215/3164/4057 ttfb,domInt 167,257 req 51 kB 1250 | 221/3656/4599 ttfb,domInt 169,330 req 51 kB 1250 | 206/3248/4084 ttfb,domInt 168,321 req 51 kB 1250
+58032 /bn/doctors cpu 4 no limit 165/4005/5675 ttfb,domInt 147,393 req 51 kB 1250 | 155/2875/3352 ttfb,domInt 137,345 req 51 kB 1250 | 154/2637/3374 ttfb,domInt 135,195 req 51 kB 1250
+58033 /bn cpu 1 4G 204/2097/2186 ttfb,domInt 167,210 req 53 kB 358 | 202/2189/2316 ttfb,domInt 167,220 req 53 kB 358 | 219/2260/2371 ttfb,domInt 184,233 req 53 kB 358
+58033 /bn cpu 1 no limit 212/668/799 ttfb,domInt 196,225 req 53 kB 621 | 208/655/839 ttfb,domInt 184,218 req 53 kB 621 | 167/560/743 ttfb,domInt 156,175 req 53 kB 621
+58033 /bn cpu 4 4G 222/3326/4595 ttfb,domInt 167,255 req 53 kB 621 | 257/3750/8116 ttfb,domInt 169,293 req 53 kB 621 | 231/3116/4154 ttfb,domInt 169,314 req 53 kB 621
+58033 /bn cpu 4 no limit 211/2497/3204 ttfb,domInt 192,491 req 53 kB 621 | 234/3179/3819 ttfb,domInt 168,285 req 53 kB 621 | 234/2774/3306 ttfb,domInt 195,322 req 53 kB 621
+58033 /bn/doctors cpu 1 4G 209/2140/2211 ttfb,domInt 167,223 req 51 kB 352 | 208/2097/2161 ttfb,domInt 168,222 req 51 kB 351 | 204/2121/2190 ttfb,domInt 167,215 req 51 kB 352
+58033 /bn/doctors cpu 1 no limit 150/580/650 ttfb,domInt 134,163 req 51 kB 601 | 131/500/653 ttfb,domInt 122,142 req 51 kB 601 | 151/593/771 ttfb,domInt 139,168 req 51 kB 601
+58033 /bn/doctors cpu 4 4G 211/2980/3564 ttfb,domInt 167,316 req 51 kB 601 | 203/2719/3420 ttfb,domInt 167,304 req 51 kB 601 | 213/3070/4468 ttfb,domInt 167,302 req 51 kB 601
+58033 /bn/doctors cpu 4 no limit 140/2278/2597 ttfb,domInt 117,453 req 51 kB 601 | 161/2373/2942 ttfb,domInt 138,316 req 51 kB 601 | 114/2136/2765 ttfb,domInt 101,310 req 51 kB 601

@@ -9,8 +9,9 @@ import { Button } from '@/kit/actions/button';
 import { Icon } from '@/kit/icons/icon';
 import { useI18n } from '@/kit/i18n/i18n';
 import { cn } from '@/lib/utils';
+import { EMERGENCY_TEL } from './emergency-number';
 
-export const EMERGENCY_TEL = 'tel:999';
+export { EMERGENCY_TEL };
 
 export function EmergencyButton({
     block = false,
@@ -28,6 +29,33 @@ export function EmergencyButton({
                 {t('feedback.emergency.button')}
             </a>
         </Button>
+    );
+}
+
+/** 999 in one line, for a page that is about something else but may be met on the way to help. */
+export function EmergencyLine({ className }: { className?: string }) {
+    const { t } = useI18n();
+    const id = useId();
+
+    return (
+        <section
+            aria-labelledby={id}
+            className={cn(
+                'flex flex-wrap items-center gap-2 rounded-md border-[1.5px] border-border-danger bg-surface-danger-subtle px-3 py-2',
+                className,
+            )}
+        >
+            <p
+                id={id}
+                className="flex min-w-0 grow items-center gap-2 text-body-strong text-text-danger"
+            >
+                <Icon icon={Siren} className="shrink-0" />
+                {t('feedback.emergency.title')}
+            </p>
+            <Button asChild variant="danger" className="grow">
+                <a href={EMERGENCY_TEL}>{t('feedback.emergency.call')}</a>
+            </Button>
+        </section>
     );
 }
 

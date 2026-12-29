@@ -20,7 +20,9 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 
 // plan-WP-07 decision 29, R18, spec/03 8.3, spec/05 1.4 and 1.8: the 14 named limiters, read from settings, and the
-// limiter `media` of plan-WP-09 decision 28 (pictures, per IP only).
+// limiters `media` of plan-WP-09 decision 28, `site`, `site_search` of plan-WP-10 decision 10 and
+// `site_video` of its decision 24a, and `doctor_registration` of plan-WP-11 decision 5 (all five per IP only), and
+// `danger_check` of plan-WP-12 decision 11.
 
 beforeEach(function (): void {
     $this->seed(SettingDefinitionSeeder::class);
@@ -56,7 +58,7 @@ function codesLimitSetting(string $key, mixed $value): void
     app(SettingsService::class)->forget([$key]);
 }
 
-it('registers all 19 limiters (spec/03 8.3, media and the four of WP-08), each read from its rate_limits setting', function (string $name, array $expected): void {
+it('registers all 29 limiters (spec/03 8.3, media, the three of the website, the four of WP-08, doctor_registration, the two of the vault, danger_check and the three of the videos), each read from its rate_limits setting', function (string $name, array $expected): void {
     $limits = codesLimitsFor($name, codesLimitRequest(headers: ['X-Device-Id' => 'install-1'], input: ['phone' => '01712345678']));
 
     expect(array_map(fn (Limit $l): array => [$l->maxAttempts, $l->decaySeconds], $limits))->toBe($expected);
@@ -70,18 +72,29 @@ it('registers all 19 limiters (spec/03 8.3, media and the four of WP-08), each r
     'public' => ['public', [[60, 60]]],
     'qr_verify' => ['qr_verify', [[30, 60]]],
     'booking_write' => ['booking_write', [[10, 3600]]],
+    'danger_check (plan-WP-12 decision 11: a bucket of its own)' => ['danger_check', [[60, 60]]],
     'upload' => ['upload', [[30, 3600]]],
     'ai_helper (per hour and per day)' => ['ai_helper', [[30, 3600], [200, 86400]]],
     'hw_lookup (per health worker; the phone part is counted in the lookup Action)' => ['hw_lookup', [[20, 3600]]],
     'webhooks' => ['webhooks', [[300, 60]]],
     'exports' => ['exports', [[5, 86400]]],
     'media (pictures, per IP; plan-WP-09 decision 28)' => ['media', [[1200, 60]]],
+    'site (website pages, per IP; plan-WP-10 decision 10)' => ['site', [[300, 60]]],
+    'site_search (a request without search text is not counted; plan-WP-10 decision 10)' => ['site_search', []],
+    'site_video (pieces of a video, per IP; plan-WP-10 decision 24a)' => ['site_video', [[240, 60]]],
     // plan-WP-08 decision 41: per inviter, per account and per staff user (the caller key).
     'invites (per inviter; plan-WP-08)' => ['invites', [[10, 86400]]],
     'nid_save (per account; plan-WP-08)' => ['nid_save', [[3, 86400]]],
     'patient_lookup (per staff user; plan-WP-08)' => ['patient_lookup', [[30, 3600]]],
+    // plan-WP-18 decision 47: pages sent and pictures opened, per user.
+    'upload_pages (per user; plan-WP-18)' => ['upload_pages', [[300, 3600]]],
+    'vault_files (per user; plan-WP-18)' => ['vault_files', [[600, 60]]],
     // invite_sms is an object counted only by hitPhone in the Action; a route that named it would fail closed.
     'invite_sms (no route carries it: one try a minute; plan-WP-08)' => ['invite_sms', [[1, 60]]],
+    'doctor_registration (new doctor applications, per IP; plan-WP-11 decision 5, R7)' => ['doctor_registration', [[10, 86400]]],
+    'video_upload (pieces of a film, per person; plan-WP-23 decision 25)' => ['video_upload', [[600, 3600]]],
+    'video_play (pieces a signed-in person watches; plan-WP-23 decision 25)' => ['video_play', [[240, 60]]],
+    'video_reports (reports of a video, per person; plan-WP-23 decision 25)' => ['video_reports', [[10, 3600]]],
 ]);
 
 it('counts invitation SMS per invitee phone through hitPhone, apart from the sign-in code budget (plan-WP-08 decision 14)', function (): void {
@@ -115,9 +128,11 @@ it('reads the per-IP count of the sign-in limiters from their own per_ip member,
     'two_factor' => ['two_factor', 'per_account', [5, 5]],
 ]);
 
-it('names exactly the 19 limiters of the settings catalogue', function (): void {
-    // plan-WP-08 decision 41: invites, invite_sms, nid_save and patient_lookup take the 15 of main to 19.
-    expect(RateLimits::LIMITERS)->toHaveCount(19)
+it('names exactly the 29 limiters of the settings catalogue', function (): void {
+    // The 15 of main, three of plan-WP-10 (site, site_search, site_video), four of plan-WP-08 decision 41, doctor_registration of
+    // plan-WP-11 decision 5, upload_pages and vault_files of plan-WP-18 decision 47, danger_check of plan-WP-12 decision 11
+    // and the three of plan-WP-23 decision 25.
+    expect(RateLimits::LIMITERS)->toHaveCount(29)
         ->and(RateLimits::LIMITERS)->toBe(RateLimitShape::LIMITERS);
 });
 
@@ -130,7 +145,7 @@ it('reads the setting at each request, so an admin change applies at once', func
     expect([$limit->maxAttempts, $limit->decaySeconds])->toBe([30, 120]);
 });
 
-it('keys media by IP only and never asks for the user, so a picture route wakes no session guard (plan-WP-09 decision 28)', function (): void {
+it('keys pictures and pieces of a video by IP only and never asks for the user, so their routes wake no session guard (plan-WP-09 decision 28, plan-WP-10 decision 24a)', function (string $name): void {
     $user = User::factory()->create();
     $asked = 0;
     $request = codesLimitRequest('203.0.113.7');
@@ -139,12 +154,12 @@ it('keys media by IP only and never asks for the user, so a picture route wakes 
 
         return $user;
     });
-    $key = fn (Request $r): string => codesLimitsFor('media', $r)[0]->key;
+    $key = fn (Request $r): string => codesLimitsFor($name, $r)[0]->key;
 
     expect($key($request))->toBe($key(codesLimitRequest('203.0.113.7')))
         ->and($key($request))->not->toBe($key(codesLimitRequest('198.51.100.9')))
         ->and($asked)->toBe(0);
-});
+})->with(['media', 'site_video']);
 
 it('keys by user id when signed in, else by IP', function (): void {
     $user = User::factory()->create();
@@ -242,7 +257,7 @@ it('does not let a rotated phone field escape the otp_verify limit, web or API (
 });
 
 it('answers 429 problem+json with Retry-After and retry_after_seconds over the limit (spec/05 1.4)', function (): void {
-    app()->setLocale('en');
+    $this->withCredentials()->withUnencryptedCookie('locale', 'en');
     codesLimitSetting('rate_limits.otp_verify', ['per_phone' => [2, 30], 'per_ip' => [2, 30]]);
     Route::post('/_codes-test/verify', fn () => response('ok'))->middleware('throttle:otp_verify');
 

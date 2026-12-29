@@ -1,7 +1,7 @@
 // Reduces a photo in the browser before upload (plan-WP-06 decision 25, Figma 44:550): drawn on a
 // canvas on white (PNG transparency would turn black in JPEG), long edge at most `maxEdge`, JPEG
 // quality stepped down, then the size, until it fits `targetBytes`. Never below quality 0.6 or a
-// 900 px long edge, so report text stays readable; the smallest try is returned if none fits.
+// 900 px long edge (unless the caller names its own), so report text stays readable; the smallest try is returned if none fits.
 // The server re-encodes every image anyway (WP-18); this only saves the patient's data.
 
 const QUALITIES = [0.82, 0.7, 0.6];
@@ -20,6 +20,10 @@ export async function reduceImage(
     file: Blob,
     targetBytes: number,
     maxEdge = 2000,
+    /** The JPEG qualities to try at each size; one quality = shrink by the size only. */
+    qualities: readonly number[] = QUALITIES,
+    /** The smallest long edge to go down to. */
+    minEdge = MIN_EDGE,
 ): Promise<Blob> {
     const bitmap = await createImageBitmap(file);
     const longEdge = Math.max(bitmap.width, bitmap.height);
@@ -42,7 +46,7 @@ export async function reduceImage(
             context.fillRect(0, 0, canvas.width, canvas.height);
             context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
 
-            for (const quality of QUALITIES) {
+            for (const quality of qualities) {
                 const blob = await toBlob(canvas, quality);
 
                 if (blob && (!smallest || blob.size < smallest.size)) {
@@ -54,11 +58,11 @@ export async function reduceImage(
                 }
             }
 
-            if (edge <= MIN_EDGE) {
+            if (edge <= minEdge) {
                 return smallest ?? file;
             }
 
-            edge = Math.max(MIN_EDGE, Math.round(edge * 0.75));
+            edge = Math.max(minEdge, Math.round(edge * 0.75));
         }
     } finally {
         bitmap.close();

@@ -1,0 +1,143 @@
+{
+    "website/home lowData": {
+        "transfer": 209510,
+        "ceiling": 283000,
+        "js": {
+            "files": 14,
+            "raw": 634435,
+            "gzip": 196014
+        },
+        "css": {
+            "files": 1,
+            "raw": 74678,
+            "gzip": 13496
+        },
+        "fonts": {
+            "files": 0,
+            "raw": 0,
+            "gzip": 0,
+            "names": []
+        }
+    },
+    "website/videos lowData": {
+        "transfer": 238572,
+        "ceiling": 283000,
+        "js": {
+            "files": 19,
+            "raw": 710552,
+            "gzip": 225076
+        },
+        "css": {
+            "files": 1,
+            "raw": 74678,
+            "gzip": 13496
+        },
+        "fonts": {
+            "files": 0,
+            "raw": 0,
+            "gzip": 0,
+            "names": []
+        }
+    },
+    "website/video lowData": {
+        "transfer": 215072,
+        "ceiling": 283000,
+        "js": {
+            "files": 20,
+            "raw": 642603,
+            "gzip": 201576
+        },
+        "css": {
+            "files": 1,
+            "raw": 74678,
+            "gzip": 13496
+        },
+        "fonts": {
+            "files": 0,
+            "raw": 0,
+            "gzip": 0,
+            "names": []
+        }
+    },
+    "website/home normal": {
+        "transfer": 472002,
+        "ceiling": 585000,
+        "js": {
+            "files": 14,
+            "raw": 634435,
+            "gzip": 196014
+        },
+        "css": {
+            "files": 1,
+            "raw": 74678,
+            "gzip": 13496
+        },
+        "fonts": {
+            "files": 6,
+            "raw": 262492,
+            "gzip": 262492,
+            "names": [
+                "hind-siliguri-bengali-400-normal.woff2",
+                "hind-siliguri-bengali-600-normal.woff2",
+                "hind-siliguri-bengali-700-normal.woff2",
+                "hind-siliguri-latin-400-normal.woff2",
+                "hind-siliguri-latin-600-normal.woff2",
+                "hind-siliguri-latin-700-normal.woff2"
+            ]
+        }
+    },
+    "website/videos normal": {
+        "transfer": 501064,
+        "ceiling": 585000,
+        "js": {
+            "files": 19,
+            "raw": 710552,
+            "gzip": 225076
+        },
+        "css": {
+            "files": 1,
+            "raw": 74678,
+            "gzip": 13496
+        },
+        "fonts": {
+            "files": 6,
+            "raw": 262492,
+            "gzip": 262492,
+            "names": [
+                "hind-siliguri-bengali-400-normal.woff2",
+                "hind-siliguri-bengali-600-normal.woff2",
+                "hind-siliguri-bengali-700-normal.woff2",
+                "hind-siliguri-latin-400-normal.woff2",
+                "hind-siliguri-latin-600-normal.woff2",
+                "hind-siliguri-latin-700-normal.woff2"
+            ]
+        }
+    },
+    "website/video normal": {
+        "transfer": 477564,
+        "ceiling": 585000,
+        "js": {
+            "files": 20,
+            "raw": 642603,
+            "gzip": 201576
+        },
+        "css": {
+            "files": 1,
+            "raw": 74678,
+            "gzip": 13496
+        },
+        "fonts": {
+            "files": 6,
+            "raw": 262492,
+            "gzip": 262492,
+            "names": [
+                "hind-siliguri-bengali-400-normal.woff2",
+                "hind-siliguri-bengali-600-normal.woff2",
+                "hind-siliguri-bengali-700-normal.woff2",
+                "hind-siliguri-latin-400-normal.woff2",
+                "hind-siliguri-latin-600-normal.woff2",
+                "hind-siliguri-latin-700-normal.woff2"
+            ]
+        }
+    }
+}

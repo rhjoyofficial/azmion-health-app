@@ -20,7 +20,7 @@ use Tests\Support\AccessFixtures;
 beforeEach(function (): void {
     AccessFixtures::boot();
     foreach (['patient', 'admin'] as $surface) {
-        Route::middleware('web')->get("/_prefs-test/{$surface}", fn () => Inertia::render('website/holding'))->defaults('surface', $surface);
+        Route::middleware('web')->get("/_prefs-test/{$surface}", fn () => Inertia::render('error'))->defaults('surface', $surface);
     }
 });
 

@@ -19,16 +19,25 @@ final class SampleDataServiceProvider extends ServiceProvider
 {
     /**
      * Tag order (R16: the logins need the specialities, the sample lab and the fee rows; rule data needs the ADM; the
-     * WP-09 admin part needs the staff and partner logins, plan-WP-09 decision 51).
+     * WP-09 admin part needs the staff and partner logins, plan-WP-09 decision 51; the website of WP-10 puts topics on
+     * its posts, plan-WP-10 decision 25; the health videos need the topics of the catalogue, decision 24b; the bookings
+     * need the people, the doctors and their times, and go before them at a reset, plan-WP-12; the vault part is last: a
+     * paper can name a consult (vault_items.consult_id, ON DELETE RESTRICT), so a reset empties the vaults before the
+     * bookings go, plan-WP-18 decision 55).
      */
     private const array PARTS = [
         'Database\Sample\CatalogueSample',
         'Database\Sample\PartnerSample',
         'Database\Sample\LoginsSample',
         'Database\Sample\PeopleSample',
+        'Database\Sample\DoctorsSample',
         'Database\Sample\MedicineSample',
         'Database\Sample\RuleDataSample',
         'Database\Sample\AdminSample',
+        'Database\Sample\WebsiteSample',
+        'Database\Sample\VideoSample',
+        'Database\Sample\BookingSample',
+        'Database\Sample\VaultSample',
     ];
 
     private const array ENVIRONMENTS = ['local', 'testing'];

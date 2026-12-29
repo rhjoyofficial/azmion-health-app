@@ -8,7 +8,9 @@ use App\Modules\Admin\Jobs\PromoteScheduledCms;
 use App\Modules\Foundation\Jobs\PruneAuthRecords;
 use App\Modules\Foundation\Jobs\TwoStepRoleGuardJob;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Queue;
 use Laravel\Horizon\ProvisioningPlan;
 use Laravel\Horizon\SupervisorOptions;
@@ -201,5 +203,47 @@ test('an export has one worker of its own, on a connection that waits longer tha
             ->and($reader->maxProcesses)->toBe(1, $environment)
             ->and($reader->timeout)->toBe(300, $environment)
             ->and(config('queue.connections.redis-reports.retry_after'))->toBe(330);
+    }
+});
+
+// Horizon shows the class, the tags and the payload of a job on its page, and a failed job lies in the database for 30 days. Horizon
+// makes a tag from every row a job carries, and a job may name its own (plan-WP-12, T11).
+test('a job carries no row of the database and names itself by its class, and one that carries a text or a phone number is encrypted', function (): void {
+    $app = str_replace('\\', '/', dirname(__DIR__, 2)).'/app/';
+    $plain = '/\A(?:id|\w+Ids?|day|key|code|batch)\z/';
+    $seen = 0;
+    foreach (SourceScan::serverFiles(['app'], []) as $file) {
+        $class = 'App\\'.str_replace('/', '\\', substr(str_replace('\\', '/', $file), strlen($app), -4));
+        if (! class_exists($class) || ! is_subclass_of($class, ShouldQueue::class)) {
+            continue;
+        }
+        $seen++;
+        $job = new ReflectionClass($class);
+        expect($job->hasMethod('tags'))->toBeFalse($class)->and($job->hasMethod('displayName'))->toBeFalse($class);
+        foreach ($job->getConstructor()?->getParameters() ?? [] as $field) {
+            $type = (string) $field->getType();
+            expect(is_a(ltrim($type, '?'), Model::class, true))->toBeFalse("{$class} \${$field->getName()}");
+            // A yes or no says nothing about anybody.
+            if ($type !== 'bool' && ! $job->implementsInterface(ShouldBeEncrypted::class)) {
+                expect(preg_match($plain, $field->getName()))->toBe(1, "{$class} \${$field->getName()} travels in clear text");
+            }
+        }
+    }
+
+    expect($seen)->toBeGreaterThan(10);
+});
+
+// plan-WP-23 decision 7: a film of 2,000 MB is put together and read for minutes.
+test('films have one worker of their own, on a connection that waits longer than a job of 900 seconds', function (): void {
+    foreach (queuesSupervisors() as $environment => $supervisors) {
+        $readers = array_filter($supervisors, fn (SupervisorOptions $options): bool => in_array('media', explode(',', $options->queue), true));
+
+        expect($readers)->toHaveCount(1, $environment);
+        $reader = array_values($readers)[0];
+        expect($reader->queue)->toBe('media', $environment)
+            ->and($reader->connection)->toBe('redis-media', $environment)
+            ->and($reader->maxProcesses)->toBe(1, $environment)
+            ->and($reader->timeout)->toBe(900, $environment)
+            ->and(config('queue.connections.redis-media.retry_after'))->toBe(960);
     }
 });

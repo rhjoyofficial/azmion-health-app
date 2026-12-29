@@ -13,6 +13,7 @@
         "types:check": "tsc --noEmit && tsc --noEmit -p tsconfig.browser.json",
         "test": "vp test run --project unit",
         "test:browser": "vp test run --project browser",
+        "test:site": "node tests/site/site-journeys.mjs",
         "tokens": "node ../../scripts/tokens/build-tokens.mjs && vp fmt resources/css/tokens.css"
     },
     "dependencies": {
@@ -51,6 +52,7 @@
         "laravel-echo": "^2.6.3",
         "laravel-vite-plugin": "^3.0.0",
         "lucide-react": "^0.475.0",
+        "pdfjs-dist": "6.5.438",
         "pusher-js": "^8.6.0",
         "react": "^19.2.0",
         "react-dom": "^19.2.0",

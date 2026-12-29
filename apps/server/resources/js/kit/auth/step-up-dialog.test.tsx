@@ -21,6 +21,8 @@ type Callbacks = {
     onSuccess?: (page: Page) => void;
     onError?: (errors: Record<string, string>) => void;
     onFinish?: () => void;
+    onNetworkError?: (error: Error) => unknown;
+    onHttpException?: (response: { status: number }) => unknown;
 };
 
 function pageWith(problem: { code: string; minutes?: number } | null): Page {
@@ -144,6 +146,43 @@ describe('useStepUp', () => {
         expect(post).toHaveBeenCalledTimes(2);
     });
 
+    it.each(['no connection', 'a fault of the server'])(
+        'a PIN without an answer keeps the dialog open and says so: %s',
+        async (how) => {
+            const user = userEvent.setup();
+            renderKit(<Harness />);
+
+            await user.click(screen.getByRole('button', { name: 'Turn off' }));
+            answer(0, (callbacks) =>
+                callbacks.onSuccess?.(pageWith({ code: 'step_up_required' })),
+            );
+            const dialog = await screen.findByRole('alertdialog');
+            await user.type(
+                dialog.querySelector('input') as HTMLInputElement,
+                '482913',
+            );
+            let handled: unknown;
+            answer(1, (callbacks) => {
+                handled =
+                    how === 'no connection'
+                        ? callbacks.onNetworkError?.(new Error('offline'))
+                        : callbacks.onHttpException?.({ status: 500 });
+            });
+
+            expect(handled).toBe(false);
+            expect(dialog).toHaveTextContent(
+                'Something went wrong. Please try again.',
+            );
+            expect(dialog.querySelector('input')).toHaveValue('');
+
+            // A used-up limit goes on to the toast of the app.
+            answer(1, (callbacks) => {
+                handled = callbacks.onHttpException?.({ status: 429 });
+            });
+            expect(handled).not.toBe(false);
+        },
+    );
+
     it('a short PIN is not sent', async () => {
         const user = userEvent.setup();
         renderKit(<Harness />);
@@ -219,5 +258,19 @@ describe('sendAction', () => {
             '/pin',
             expect.objectContaining({ method: 'put', data: { pin: '482913' } }),
         );
+    });
+
+    it('does not tell a page that was open too long as a refusal, and no other error as one', () => {
+        const onError = vi.fn();
+        const onSuccess = vi.fn();
+        sendAction({ method: 'post', url: '/a' }, { onError, onSuccess });
+        const sent = post.mock.lastCall![2]!;
+
+        sent.onError?.({ expired: '' });
+        expect(onError).not.toHaveBeenCalled();
+        expect(onSuccess).not.toHaveBeenCalled();
+
+        sent.onError?.({ form: 'No.' });
+        expect(onError).toHaveBeenCalledWith({ form: 'No.' });
     });
 });

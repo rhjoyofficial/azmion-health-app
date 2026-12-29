@@ -177,7 +177,7 @@ describe('consults', function (): void {
         $booking = Booking::factory()->instant()->create();
         $consult = Consult::factory()->create(['booking_id' => $booking->id, 'status' => 'waiting']);
 
-        $booking->update(['doctor_id' => $doctor->id, 'status' => 'assigned']);
+        Booking::query()->whereKey($booking->id)->update(['doctor_id' => $doctor->id, 'status' => 'assigned']);
         expect($consult->fresh()?->doctor_id)->toBeNull();
 
         schemaRefuses(fn () => $consult->update(['doctor_id' => $other->id]), 'consults_booking_doctor_foreign');

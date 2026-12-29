@@ -1,0 +1,14 @@
+slot.sh: waiting for a light slot (free memory 8855 MB)
+ok  the bare address opens the Bangla home page (0.7 s)
+ok  a chosen language holds, and the site can always change it (2.9 s)
+ok  the back button shows the page, never raw data (3 s)
+ok  one title, one address and one description, also after a click (3.4 s)
+ok  low data asks for no font and only the smallest pictures (4 s)
+ok  large text goes on and off (1.3 s)
+ok  the website sets no cookie (3.3 s)
+ok  from the home page to a doctor and on to the sign-in (2.3 s)
+    /bn: 5843 ms until the menu answers
+FAILED  a phone on 4G can use the page within three seconds (57 s)
+/bn needs 5843 ms, more than 3000
+Site journeys: 8 of 11 passed. Evidence: H:\WORK\AZMION\wp08-scratch\out\W12S-j1-evidence
+exit 1

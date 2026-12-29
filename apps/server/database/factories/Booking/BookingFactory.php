@@ -9,17 +9,25 @@ use App\Modules\Accounts\Models\Person;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Doctors\Models\Slot;
 use App\Modules\Doctors\Models\Speciality;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Default: a scheduled first video consult on a fresh open slot of a fresh sample doctor, booked by the patient's
- * own login, waiting for payment (500 taka). Pass an existing slot_id and the doctor and start time follow it.
- * The slot itself is not touched (holding and booking it is the booking Action's work, WP-12).
+ * Default: a scheduled first video consult on a fresh slot of a fresh sample doctor, booked by the patient's own login,
+ * waiting for payment (500 taka) for ten minutes. Pass an existing slot_id and the doctor and start time follow it.
+ *
+ * A live booking needs a held or booked slot (plan-WP-12 decision 15), so an open slot is held first, as the Actions do. It is
+ * not marked as booked and does not name the booking: CalendarFixtures::book() and SlotFactory::booked() do that. A factory
+ * may write a booking in any state, which the Actions can only reach step by step, so the row is saved without model events.
  *
  * @extends Factory<Booking>
  */
 final class BookingFactory extends Factory
 {
+    private const array LIVE = ['pending_payment', 'confirmed', 'in_queue', 'assigned', 'in_call', 'completed'];
+
     protected $model = Booking::class;
 
     /** @return array<string, mixed> */
@@ -44,6 +52,7 @@ final class BookingFactory extends Factory
                 : Slot::query()->whereKey($attributes['slot_id'])->first()?->starts_at,
             'status' => 'pending_payment',
             'fee_taka' => 500,
+            'pay_by' => fn (array $attributes) => $attributes['status'] === 'pending_payment' ? CarbonImmutable::now()->addMinutes(10) : null,
         ];
     }
 
@@ -57,5 +66,20 @@ final class BookingFactory extends Factory
             'doctor_id' => null,
             'scheduled_start' => null,
         ]);
+    }
+
+    /** @param  Collection<int, Booking>  $results */
+    protected function store(Collection $results): void
+    {
+        foreach ($results as $booking) {
+            if ($booking->slot_id !== null && in_array($booking->status, self::LIVE, true)) {
+                DB::table('slots')->where('id', $booking->slot_id)->where('status', 'open')
+                    ->update(['status' => 'held', 'hold_expires_at' => $booking->pay_by ?? CarbonImmutable::now()->addMinutes(10)]);
+            }
+        }
+
+        Booking::withoutEvents(function () use ($results): void {
+            parent::store($results);
+        });
     }
 }

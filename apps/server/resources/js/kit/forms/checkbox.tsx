@@ -1,5 +1,6 @@
 // Checkbox 45:210: Off, On, Mixed x Default, Focus, Disabled, Error. Radix underneath (keyboard,
-// aria-checked="mixed"); the label is part of the control, the 44 px row is the click target.
+// aria-checked="mixed"); the label is part of the control. The whole 44 px row
+// is the click target: the box has an area over the left end of the row (`after:`), the label is as high and as wide as the rest.
 import * as CheckboxPrimitive from '@radix-ui/react-checkbox';
 import { Check, Minus } from 'lucide-react';
 import { useId } from 'react';
@@ -44,7 +45,7 @@ export function Checkbox({
 
     return (
         <div className={cn('flex flex-col gap-1', className)}>
-            <div className="flex min-h-touch items-center gap-3">
+            <div className="relative flex min-h-touch items-center gap-3">
                 <CheckboxPrimitive.Root
                     id={id}
                     name={name}
@@ -58,7 +59,7 @@ export function Checkbox({
                     aria-describedby={
                         [hintId, errorId].filter(Boolean).join(' ') || undefined
                     }
-                    className="peer flex size-5 shrink-0 items-center justify-center rounded-xs border-2 border-border-control bg-surface-card text-text-on-primary transition-colors disabled:cursor-not-allowed disabled:border-border-default disabled:bg-surface-sunken aria-invalid:border-border-danger data-[state=checked]:border-surface-primary data-[state=checked]:bg-surface-primary data-[state=indeterminate]:border-surface-primary data-[state=indeterminate]:bg-surface-primary motion-reduce:transition-none"
+                    className="peer flex size-5 shrink-0 items-center justify-center rounded-xs border-2 border-border-control bg-surface-card text-text-on-primary transition-colors after:absolute after:inset-y-0 after:left-0 after:w-8 disabled:cursor-not-allowed disabled:border-border-default disabled:bg-surface-sunken aria-invalid:border-border-danger data-[state=checked]:border-surface-primary data-[state=checked]:bg-surface-primary data-[state=indeterminate]:border-surface-primary data-[state=indeterminate]:bg-surface-primary motion-reduce:transition-none"
                 >
                     <CheckboxPrimitive.Indicator className="group flex items-center justify-center">
                         <Icon
@@ -75,9 +76,9 @@ export function Checkbox({
                 </CheckboxPrimitive.Root>
                 <label
                     htmlFor={id}
-                    className="text-body text-text-primary peer-disabled:cursor-not-allowed peer-disabled:text-text-disabled"
+                    className="flex flex-1 items-center self-stretch text-body text-text-primary peer-disabled:cursor-not-allowed peer-disabled:text-text-disabled"
                 >
-                    {label}
+                    <span>{label}</span>
                 </label>
             </div>
             {hint ? (

@@ -20,6 +20,13 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 
 // plan-WP-09 decision 28: rate_limits.media (read at run time by name, like its 14 siblings) joins with its definition.
 // WP-09: brand.support_phone (BrandController, group D) and lang.staff_default (UiPreferences) are read now: 181 to 179.
+// plan-WP-10 decision 10: rate_limits.site and rate_limits.site_search (read by name like the others) join: 178 to 180.
+// plan-WP-10 decision 36: twelve website settings join; the groups of round 2 read them: 180 to 192.
+// plan-WP-10 group D: CmsImageCopies reads site.image_widths and low_data.image_max_kb: 192 to 190.
+// plan-WP-10 group T: SetCmsEntryTopics reads site.post_topics_max: 190 to 189.
+// plan-WP-10 group A: the pages read the two store addresses, the health note, the page size of the blog and the four counts
+// of the home page: 189 to 181.
+// plan-WP-10 group V: the video pages read videos.enabled and videos.disclaimer_text; rate_limits.site_video joins: 178 to 177.
 // plan-WP-08 decision 47: the ten new definitions join with their definitions (the four limiters are read at run time
 // by name; the six others leave as the WP-08 code that reads them lands, step 1 and waves 1 and 2): 178 to 188.
 // plan-WP-08 decision 49: PersonAccess reads accounts.dependant_restore_days (the restore window): 188 to 187.
@@ -28,43 +35,62 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-08 step 2 group D2: accounts.patient_lookup_daily_alert is read now (Support\StaffLookups): 183 to 182.
 // plan-WP-08 step 2 group D1: the settings of data requests and exports are read now: 182 to 178.
 // The same group: accounts.phone_move_evidence_days is read now (Jobs\PurgePhoneMoveEvidenceJob): 178 to 177.
-const SETTINGS_NOT_READ_YET_MAX = 177;
+// plan-WP-11 decision 53: its 15 definitions join before the code that reads them: 178 to 193.
+// plan-WP-11 decision 36: slots.generate_ahead_days is read by ReconcileSlots now: 193 to 192.
+// 1K-b: OwnDocumentWindow reads doctors.own_document_open_hours: 192 to 191.
+// The join of the application (A) and the fees with the public list (C): nine keys are read now: 191 to 182.
+// Group D reads consult.default_minutes and slots.keep_past_days: 182 to 180.
+// Group E1 reads shifts.max_hours and the three shift rates: 180 to 176.
+// WP-08 and WP-11 joined, counted from the list: 175.
+// plan-WP-11 group B: the review page reads doctors.approval_checklist: 171 to 170.
+// plan-WP-11 decision 50: RecoveryPairRule reads doctors.account_recovery.second_admin_hours: 170 to 169.
+// plan-WP-18 decision 48: the six new definitions of the vault join (169 to 175). The two limiters are read at run time by
+// name; the four others leave as the vault code that reads them lands.
+// plan-WP-18 decision 7: AddOriginalPdf reads vault.pdf_original_max_mb: 175 to 174.
+// plan-WP-18 group A: OpenUpload reads uploads.target_kb, OpenUploadRequest vault.item_max_pages: 174 to 172.
+// plan-WP-18 group D: ShareItemsWithDoctor reads vault.share_max_items, ShareEnd the two windows of a share: 172 to 169.
+// WP-10 joined (its videos and website settings are read), counted from the list: 169.
+// plan-WP-12 step 1: booking, its rules and the reading time of a doctor are read now (12 keys), two new rows wait: 169 to 159.
+// plan-WP-12 group E: PurgeIntakeAfterYearsJob reads the years of the health record (HealthRecordYears): 158 to 157.
+// The groups of WP-12a joined: BookingWay reads coverage.outside_text, SaveVoiceNote the two limits of a recording: 157 to 154.
+// plan-WP-23 decision 25: its ten definitions join, videos.min_free_gb is read at once (Education FilmRoom), and the groups A to C
+// read the upload, the film cutter and the pages of the videos.
+// All joined, counted from the list: 155.
+const SETTINGS_NOT_READ_YET_MAX = 155;
 
 const SETTINGS_NOT_READ_YET = [
-    'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
+    'access.emergency_minutes', 'access.emergency_notify_patient',
     'access.emergency_review_days',
     'ai.adapter.llm', 'ai.adapter.ocr',
     'ai.adapter.stt_batch', 'ai.adapter.stt_live', 'ai.breaker_failures', 'ai.confidence_bands',
     'ai.daily_budget_usd_micros', 'ai.helper.rule_text', 'ai.indicator', 'ai.live_batch_ms',
     'ai.prompt_min_gap_seconds', 'ai.usd_to_bdt_rate', 'ai.vendor_mode', 'alerts.critical_ack_minutes',
     'api.v1_sunset_days', 'app.min_version', 'app_lock.background_seconds', 'booking.doctor_drop_hold_minutes',
-    'booking.hold_minutes', 'booking.max_days_ahead', 'booking.max_reschedules', 'booking.reschedule_min_hours',
     'calls.invite_code.expiry_minutes', 'calls.ring_seconds', 'calls.room_empty_seconds',
     'calls.sms_fallback_seconds', 'calls.token_minutes', 'complaints.resolve_days',
-    'consult.default_minutes', 'consult.types', 'coverage.outside_text', 'doctor.brief',
+    'consult.types', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
-    'doctor_chat.fee_taka', 'doctors.approval_checklist', 'doctors.credential_warn_days',
+    'doctor_chat.fee_taka',
     'documents.invoice_purposes', 'documents.number_prefix', 'dues.allowed', 'dues.max_open_taka',
     'followup.report_window_days', 'fraud.max_accounts_per_device',
     'fraud.rewards_per_device_days', 'helper.doctor_finder', 'helper.general_info', 'helper.medicine_explainer',
     'helper.own_condition_to_duty_doctor', 'helper.report_reader', 'helper.triage', 'hw.assist_session_hours',
-    'intake.voice_note.max_seconds', 'invite.reward_tokens', 'invite.reward_tokens_new_user',
+    'invite.reward_tokens', 'invite.reward_tokens_new_user',
     'lang.number_grouping',
-    'low_data.image_max_kb', 'low_data.video_off_by_default', 'loyalty.enabled',
+    'low_data.video_off_by_default', 'loyalty.enabled',
     'loyalty.stack_with_perk', 'loyalty.window_days', 'money.two_person_threshold_taka',
-    'noshow.doctor_flag_after_count', 'noshow.doctor_grace_minutes', 'noshow.patient_fee_kept_bp',
-    'noshow.patient_grace_minutes', 'notifications.lock_screen_detail', 'notifications.quiet_hours',
+    'noshow.doctor_flag_after_count',
+    'notifications.lock_screen_detail', 'notifications.quiet_hours',
     'pass.decision_minutes', 'payments.discount_borne_by',
-    'payments.gateway_fee_on_refund', 'payments.money_model', 'payments.platform_fee_bp',
+    'payments.gateway_fee_on_refund', 'payments.money_model',
     'payments.sslcommerz_ipn_ips', 'payouts.bank_change_cooloff_hours', 'payouts.earnings_hold_days',
     'payouts.min_withdrawal_taka', 'payouts.run_weekday', 'payouts.schedule', 'perks.enabled',
     'quality.review_criteria', 'quality.sample_bp', 'queue.instant.accept_seconds', 'queue.instant.max_wait_minutes',
     'rate_limits.ai_helper', 'rate_limits.api', 'rate_limits.booking_write', 'rate_limits.exports',
     'rate_limits.hw_lookup', 'rate_limits.media', 'rate_limits.otp_send', 'rate_limits.otp_verify', 'rate_limits.pin_verify',
-    'rate_limits.public', 'rate_limits.qr_verify', 'rate_limits.second_step', 'rate_limits.two_factor',
-    'rate_limits.upload', 'rate_limits.webhooks', 'recordings.default_mode', 'recordings.patient_replay_days',
-    'refunds.destination', 'refunds.doctor_no_show_bp', 'refunds.instant_queue_timeout_bp',
-    'refunds.not_enough_service_bp', 'refunds.patient_cancel_full_hours', 'refunds.patient_cancel_late_bp',
+    'rate_limits.public', 'rate_limits.qr_verify', 'rate_limits.second_step', 'rate_limits.site',
+    'rate_limits.site_search', 'rate_limits.site_video', 'rate_limits.two_factor', 'rate_limits.upload',
+    'rate_limits.webhooks', 'recordings.patient_replay_days', 'refunds.not_enough_service_bp',
     'reminders.before_consult_minutes', 'reminders.medicine_default_times', 'reminders.snooze_minutes',
     'reports.min_cell_size', 'retention.access_logs.years', 'retention.accounts.years_after_close',
     'retention.ai_chat.days', 'retention.ai_chat_danger.years', 'retention.ai_jobs.days',
@@ -72,22 +98,28 @@ const SETTINGS_NOT_READ_YET = [
     'retention.complaints.years', 'retention.consent_records.years_after_close', 'retention.data_rights.years',
     'retention.deletion_logs.years', 'retention.device_sessions.days_after_revoke',
     'retention.doctors.years_after_leave', 'retention.finance.years',
-    'retention.fraud_signals.years', 'retention.health_records.years_after_last_activity',
+    'retention.fraud_signals.years',
     'retention.incidents.years', 'retention.message_logs.days', 'retention.notifications.days',
     'retention.operations.years', 'retention.perks.years', 'retention.quality.years', 'retention.recordings.years',
     'retention.recordings_video.years', 'retention.reviews.years', 'retention.stats.years',
     'retention.support.years', 'retention.transcripts.years', 'retention.video_events.days',
     'reviews.ask_after_minutes', 'reviews.ratings_enabled', 'rx.amend_reason_min_chars',
     'rx.list_a_min_video_seconds', 'rx.paper_size', 'rx.sign_session_max_hours',
-    'shifts.rate.chat_review_hour_taka',
-    'shifts.rate.instant_gp_hour_taka', 'shifts.rate.speciality_hour_taka', 'slots.generate_ahead_days',
-    'slots.keep_past_days', 'support.first_reply_hours', 'text.max_chars', 'tokens.default_earn_per_taka',
+    'support.first_reply_hours', 'tokens.default_earn_per_taka',
     'tokens.expiry_days', 'tokens.max_redeem_bp', 'tokens.per_taka',
-    'uploads.target_kb', 'vault.ocr', 'vault.share_window_presets',
-    'videos.disclaimer_text', 'videos.doctor_needs_approval', 'videos.enabled', 'videos.low_data_kbps',
-    'videos.max_minutes', 'videos.max_upload_mb', 'videos.standard_max_height',
+    'vault.ocr',
     // plan-WP-08 decision 47: new definitions, by CR.
     'rate_limits.invites', 'rate_limits.invite_sms', 'rate_limits.nid_save', 'rate_limits.patient_lookup',
+    // plan-WP-18 decision 48: new definitions, by CR.
+    'rate_limits.upload_pages', 'rate_limits.vault_files',
+    // plan-WP-11 decision 53: the 15 rows of the Doctors work, read by its later rounds.
+    'rate_limits.doctor_registration',
+    'payments.fee.min_taka', 'payments.fee.max_taka',
+    // plan-WP-12 decision 47: the limiter is read at run time by name.
+    'rate_limits.danger_check',
+    // plan-WP-23 decision 25.
+    'videos.source_keep_days', 'videos.unused_keep_days', 'retention.video_reports.years',
+    'rate_limits.video_upload', 'rate_limits.video_play', 'rate_limits.video_reports',
 ];
 
 /**

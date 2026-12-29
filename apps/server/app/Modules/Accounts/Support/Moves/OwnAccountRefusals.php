@@ -108,19 +108,27 @@ final class OwnAccountRefusals
 
     /**
      * (d) Anything in another work package: a row in any column of the person-data map that names the person or the login,
-     * whether that package's section is built or not. A column the database does not have counts as used.
+     * whether that package's section is built or not. A column that is no id, or that the database does not have, counts as used:
+     * a merge cannot be undone. Only words are passed over, when the `person_id` beside them is asked here and so finds their row.
      */
     private function isUsedElsewhere(string $personId, string $userId): bool
     {
-        $columns = array_keys(array_filter($this->map->rows(), fn (array $row): bool => $row['subject'] === 'person' && $row['owner_wp'] !== 'WP-08'));
-        if ($columns === []) {
+        $rows = array_filter($this->map->rows(), fn (array $row): bool => $row['subject'] === 'person' && $row['owner_wp'] !== 'WP-08');
+        if ($rows === []) {
             return false;
         }
+        $columns = array_keys($rows);
         $marks = implode(',', array_fill(0, count($columns), '?'));
-        $uuids = array_map(fn (object $row): string => (string) data_get($row, 'col'), DB::select("SELECT table_name || '.' || column_name AS col FROM information_schema.columns
-            WHERE table_schema = current_schema() AND udt_name = 'uuid' AND table_name || '.' || column_name IN ({$marks})", $columns));
-        if (array_diff($columns, $uuids) !== []) {
-            return true;
+        /** @var array<string, string> $types */
+        $types = array_column(DB::select("SELECT table_name || '.' || column_name AS col, udt_name AS type FROM information_schema.columns
+            WHERE table_schema = current_schema() AND table_name || '.' || column_name IN ({$marks})", $columns), 'type', 'col');
+        $uuids = array_keys($types, 'uuid', true);
+        foreach (array_diff($columns, $uuids) as $column) {
+            [$table, $name] = explode('.', $column, 2);
+            $isWords = isset($types[$column]) && $rows[$column]['erase'] === "anonymise:{$name}";
+            if (! $isWords || ! in_array("{$table}.person_id", $uuids, true)) {
+                return true;
+            }
         }
         $parts = array_map(function (string $column): string {
             [$table, $name] = explode('.', $column, 2);

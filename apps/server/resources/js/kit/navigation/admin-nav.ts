@@ -40,6 +40,13 @@ export const adminNav: NavNode[] = [
         labelKey: 'admin_nav.operations',
         icon: Users,
         children: [
+            // WP-12: the bookings (AD-15).
+            {
+                key: 'bookings',
+                labelKey: 'admin_nav.bookings',
+                href: '/admin/bookings',
+                permissions: ['booking.bookings.read_office'],
+            },
             // WP-08: the patient side of operations (AD-09, the moves of a lost number, AD-23, legal holds).
             {
                 key: 'patient-lookup',
@@ -64,6 +71,44 @@ export const adminNav: NavNode[] = [
                 labelKey: 'admin_nav.legal_holds',
                 href: '/admin/legal-holds',
                 permissions: ['foundation.legal_holds.manage'],
+            },
+            // WP-11 group B: the applications (AD-10) and the doctors (AD-12; any key that opens one of its tabs).
+            {
+                key: 'doctor-applications',
+                labelKey: 'admin_nav.doctor_applications',
+                href: '/admin/doctor-applications',
+                permissions: ['doctors.applications.decide'],
+            },
+            {
+                key: 'doctors',
+                labelKey: 'admin_nav.doctors',
+                href: '/admin/doctors',
+                permissions: [
+                    'doctors.applications.decide',
+                    'doctors.doctors.suspend',
+                    'doctors.credentials.approve',
+                    'doctors.schedules.edit_any',
+                    'doctors.roster.manage',
+                    'payments.settings.change',
+                    'foundation.roles.manage',
+                ],
+            },
+            // WP-11 group C: departments, specialities and their fees (AD-13; either key, the route's can_any).
+            {
+                key: 'specialities',
+                labelKey: 'admin_nav.specialities_fees',
+                href: '/admin/specialities',
+                permissions: [
+                    'doctors.specialities.manage',
+                    'payments.settings.change',
+                ],
+            },
+            // WP-11 (group E1): the duty roster, planned by OPS, ML and ADM.
+            {
+                key: 'duty-roster',
+                labelKey: 'admin_nav.duty_roster',
+                href: '/admin/roster',
+                permissions: ['doctors.roster.manage'],
             },
         ],
     },
@@ -122,6 +167,27 @@ export const adminNav: NavNode[] = [
                 labelKey: 'admin_nav.blog',
                 href: '/admin/cms/posts',
                 permissions: ['admin.web_pages.edit'],
+            },
+            // WP-10 (decision 22a): the topics a blog post can have.
+            {
+                key: 'blog-topics',
+                labelKey: 'admin_nav.blog_topics',
+                href: '/admin/cms/topics',
+                permissions: ['admin.web_pages.edit'],
+            },
+            // WP-23: the health videos (AD-67) and the approval (AD-69, with the number that waits). The first page leads on to
+            // the topics (AD-71).
+            {
+                key: 'videos',
+                labelKey: 'admin_nav.videos',
+                href: '/admin/videos',
+                permissions: ['education.reports.read'],
+            },
+            {
+                key: 'video-reviews',
+                labelKey: 'admin_nav.video_reviews',
+                href: '/admin/videos/review',
+                permissions: ['education.doctor_videos.decide'],
             },
             // WP-08: the consent texts and their versions (AD-36).
             {

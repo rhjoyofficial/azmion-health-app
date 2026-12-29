@@ -28,9 +28,13 @@ import DataRights from './data-rights';
 const post = vi.mocked(router.post);
 // oxlint-disable-next-line typescript/unbound-method
 const get = vi.mocked(router.get);
+// oxlint-disable-next-line typescript/unbound-method
+const reload = vi.mocked(router.reload);
 
 type Callbacks = {
     onSuccess?: (page: Page) => void;
+    onHttpException?: (response: { status: number }) => boolean | void;
+    onNetworkError?: () => boolean | void;
     onFinish?: () => void;
 };
 
@@ -214,7 +218,7 @@ describe('my data rights: asking', () => {
         });
 
         expect(dialog).toHaveTextContent(
-            'We put the profile, family, consents and requests in one file.',
+            'We put the profile, family, health records, consents and requests in one file.',
         );
         expect(dialog).toHaveTextContent(
             'When it is ready you download it on this page. The link works for 24 hours and 3 downloads.',
@@ -529,6 +533,36 @@ describe('my data rights: the requests', () => {
         expect(get).toHaveBeenCalledTimes(1);
         expect(get.mock.calls[0]?.[0]).toBe('/app/data-requests/r1/download');
     });
+
+    it.each([
+        ['took the file', null, 1],
+        ['got a server that failed', 'onHttpException', 0],
+        ['lost the line', 'onNetworkError', 0],
+    ] as const)(
+        'reads the list again only when the browser %s',
+        async (_what, failure, reads) => {
+            const user = userEvent.setup();
+            renderKit(<DataRights {...props} />);
+            await user.click(
+                screen.getByRole('button', { name: /Download the file/ }),
+            );
+            const sent = get.mock.calls[0]?.[2] as Callbacks;
+            act(() => {
+                if (failure !== null) {
+                    // The words are those of the whole app.
+                    expect(sent[failure]?.({ status: 502 })).toBeUndefined();
+                }
+
+                sent.onFinish?.();
+            });
+            reload.mockClear();
+            act(() => {
+                window.dispatchEvent(new Event('focus'));
+            });
+
+            expect(reload).toHaveBeenCalledTimes(reads);
+        },
+    );
 
     it('asks for the second step before a download when the server wants it, then downloads', async () => {
         const user = userEvent.setup();

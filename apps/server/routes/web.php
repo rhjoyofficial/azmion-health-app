@@ -5,8 +5,7 @@ use App\Http\Dev\DevMessageRoutes;
 use App\Http\Dev\DevRoutes;
 use Illuminate\Support\Facades\Route;
 
-// The holding page until WP-10 builds the website home (plan-WP-09 decision 47); WP-10 replaces this route.
-Route::inertia('/', 'website/holding')->name('home');
+// The public website, `/` included, lives in the Web module's route files (plan-WP-10): no session, so not here.
 
 // Language toggle (plan-WP-06 decision 17): sets the `locale` cookie, CSRF from the web group.
 Route::post('locale', LocaleController::class)->middleware('throttle:30,1')->name('locale.update');

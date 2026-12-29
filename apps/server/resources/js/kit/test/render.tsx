@@ -6,15 +6,25 @@ import type { Digits, Grouping } from '@/kit/i18n/format';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { I18nProvider } from '@/kit/i18n/i18n';
 import type { Locale, Messages } from '@/kit/i18n/i18n';
+import { surfaceLoads } from '@/kit/i18n/surfaces';
+import type { WordSurface } from '@/kit/i18n/surfaces';
+import { areaOfThisTest } from './area-words';
 
 const files = import.meta.glob<{ default: Messages }>(
     '../../../../lang/json/*/*.json',
     { eager: true },
 );
 
-export function messagesFor(locale: Locale): Messages {
+export function messagesFor(
+    locale: Locale,
+    surface: WordSurface = 'all',
+): Messages {
     return Object.entries(files)
-        .filter(([path]) => path.endsWith(`/${locale}.json`))
+        .filter(([path]) => {
+            const [folder, file] = path.split('/').slice(-2);
+
+            return file === `${locale}.json` && surfaceLoads(surface, folder!);
+        })
         .reduce<Messages>(
             (all, [, module]) => Object.assign(all, module.default),
             {},
@@ -41,7 +51,7 @@ export function renderKit(
             <TooltipProvider delayDuration={0}>
                 <I18nProvider
                     locale={locale}
-                    messages={messagesFor(locale)}
+                    messages={messagesFor(locale, areaOfThisTest())}
                     digits={digits}
                     grouping={grouping}
                 >

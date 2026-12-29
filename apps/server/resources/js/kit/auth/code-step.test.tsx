@@ -231,6 +231,27 @@ describe('SignInScreen: phone step', () => {
     });
 });
 
+it.each([
+    [
+        'en',
+        'You were signed out, so your last step was not done. Please sign in and do it again.',
+    ],
+    [
+        'bn',
+        'আপনি সাইন আউট হয়ে গিয়েছিলেন, তাই আপনার শেষ কাজটি হয়নি। সাইন ইন করে আবার করুন।',
+    ],
+] as const)(
+    'SignInScreen says that the last step was not done, %s',
+    (locale, words) => {
+        renderKit(
+            <SignInScreen {...signIn({ notice: 'signed_out_unsaved' })} />,
+            { locale },
+        );
+
+        expect(screen.getByText(words)).toBeInTheDocument();
+    },
+);
+
 describe('SignInScreen: code step', () => {
     const codeProps = () =>
         signIn({

@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Education\Models\HealthVideo;
 use App\Modules\Education\Models\HealthVideoRendition;
+use App\Modules\Education\Models\HealthVideoReview;
 use App\Modules\Education\Models\HealthVideoTopic;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -17,9 +18,10 @@ use Illuminate\Support\Str;
 
 /**
  * Default: a draft Bangla video by a sample doctor, uploaded by that doctor's login, with a source file row in the
- * `health-videos` bucket (no object in storage). The database refuses any other birth status, so `->at($status)`
- * creates the draft and then walks the status machine to $status (adding both ready renditions before a publish).
- * `->company()` makes a company video uploaded by a staff login.
+ * `health-videos` bucket (no object in storage); somebody speaks in it. The database refuses any other birth status, so
+ * `->at($status)` creates the draft and then walks the status machine to $status (adding both ready renditions on the way
+ * to ready, for the company to published). A doctor's `published` came the short way, without a review; `unpublished` was
+ * taken off by staff. `->company()` makes a company video uploaded by a staff login.
  *
  * @extends Factory<HealthVideo>
  */
@@ -57,7 +59,7 @@ final class HealthVideoFactory extends Factory
         ]);
     }
 
-    /** Create as draft, then walk the status machine to $status (in_review and rejected are doctor-only paths). */
+    /** Create as draft, then walk the status machine to $status (ready, in_review and rejected are doctor-only paths). */
     public function at(string $status): static
     {
         return $this->afterCreating(fn (HealthVideo $video) => self::walk($video, $status));
@@ -74,12 +76,18 @@ final class HealthVideoFactory extends Factory
             return;
         }
         if ($to === 'failed') {
-            $video->update(['status' => 'failed']);
+            $video->update(['status' => 'failed', 'fail_code' => 'damaged']);
 
             return;
         }
+        self::readyRenditions($video);
+        if ($video->publisher_type === 'doctor') {
+            $video->update(['status' => 'ready']);
+        }
+        if ($to === 'ready') {
+            return;
+        }
         if ($to === 'published' || $to === 'unpublished') {
-            self::readyRenditions($video);
             $video->update(['status' => 'published', 'published_at' => $now]);
             if ($to === 'unpublished') {
                 $video->update([
@@ -92,8 +100,13 @@ final class HealthVideoFactory extends Factory
         }
         $video->update(['status' => 'in_review', 'submitted_at' => $now->subMinute()]);
         if ($to === 'rejected') {
+            // The answer and its row belong together (health_videos_answer_has_row).
+            $review = HealthVideoReview::query()->create([
+                'video_id' => $video->id, 'row_version' => 'sample', 'source_file_id' => $video->source_file_id, 'reviewer_id' => self::staffId(),
+                'decision' => 'sent_back', 'checks' => ['sample' => true], 'note' => 'Sample: please cite a source', 'decided_at' => $now,
+            ]);
             $video->update([
-                'status' => 'rejected', 'reviewed_by' => self::staffId(), 'reviewed_at' => $now,
+                'status' => 'rejected', 'reviewed_by' => $review->reviewer_id, 'reviewed_at' => $now,
                 'review_note' => 'Sample: please cite a source',
             ]);
         }

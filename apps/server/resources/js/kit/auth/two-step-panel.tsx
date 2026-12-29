@@ -38,6 +38,7 @@ import {
     SecondStepField,
     checkPinPair,
     firstError,
+    problemOfPage,
 } from './code-step';
 import type { FieldErrors } from './code-step';
 import { DeviceList } from './device-list';
@@ -110,7 +111,7 @@ export function TwoStepPanel({
         setErrors({});
         setDialog(which);
 
-        if (which === 'on') {
+        if (which === 'on' && actions.enableTwoStepCode) {
             // FL-04 step 4: a fresh phone code first.
             router.post(
                 actions.enableTwoStepCode,
@@ -135,6 +136,12 @@ export function TwoStepPanel({
         method === 'pin' ? t('auth_errors.pin_format') : t('auth.code_format');
 
     const turnOff = () => {
+        const url = actions.disableTwoStep;
+
+        if (!url) {
+            return;
+        }
+
         if (value.length !== PIN_LENGTH) {
             setErrors({ second: formatError });
 
@@ -145,7 +152,7 @@ export function TwoStepPanel({
         run(
             {
                 method: 'post',
-                url: actions.disableTwoStep,
+                url,
                 data: secondStepData(method, value),
             },
             {
@@ -157,6 +164,12 @@ export function TwoStepPanel({
     };
 
     const turnOn = () => {
+        const url = actions.enableTwoStep;
+
+        if (!url) {
+            return;
+        }
+
         const found: FieldErrors = {};
 
         if (code.length !== CODE_LENGTH) {
@@ -177,7 +190,7 @@ export function TwoStepPanel({
         run(
             {
                 method: 'post',
-                url: actions.enableTwoStep,
+                url,
                 // R6: a TOTP user confirms with the authenticator code, never the PIN.
                 data:
                     method === 'pin'
@@ -778,8 +791,7 @@ export function SecuritySettings(props: SecuritySettingsProps) {
         method: props.twoStep.method,
         stepUpMinutes: props.stepUpMinutes,
     });
-    const problem =
-        props.problem?.code === 'step_up_required' ? null : props.problem;
+    const problem = problemOfPage(props.problem);
 
     return (
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
@@ -790,23 +802,27 @@ export function SecuritySettings(props: SecuritySettingsProps) {
             {props.recoveryCodes && props.recoveryCodes.length > 0 ? (
                 <RecoveryCodes codes={props.recoveryCodes} />
             ) : null}
-            <Card>
-                <TwoStepPanel
-                    twoStep={props.twoStep}
+            {props.actions.disableTwoStep === null ? null : (
+                <Card>
+                    <TwoStepPanel
+                        twoStep={props.twoStep}
+                        phoneMasked={props.phoneMasked}
+                        actions={props.actions}
+                        totpEnrolment={props.totpEnrolment}
+                        run={stepUp.run}
+                    />
+                </Card>
+            )}
+            <PinChangeSection url={props.actions.changePin} run={stepUp.run} />
+            {props.actions.startPhoneChange === null ? null : (
+                <PhoneChangeSection
                     phoneMasked={props.phoneMasked}
-                    actions={props.actions}
-                    totpEnrolment={props.totpEnrolment}
+                    surface={props.surface}
+                    startUrl={props.actions.startPhoneChange}
+                    phoneChange={props.phoneChange ?? null}
                     run={stepUp.run}
                 />
-            </Card>
-            <PinChangeSection url={props.actions.changePin} run={stepUp.run} />
-            <PhoneChangeSection
-                phoneMasked={props.phoneMasked}
-                surface={props.surface}
-                startUrl={props.actions.startPhoneChange}
-                phoneChange={props.phoneChange ?? null}
-                run={stepUp.run}
-            />
+            )}
             <Card>
                 <DeviceList
                     devices={props.devices}

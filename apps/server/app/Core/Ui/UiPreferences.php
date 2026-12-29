@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace App\Core\Ui;
 
+use App\Core\Http\Middleware\SiteRobotsHeader;
+use App\Core\Time\Clock;
 use App\Models\User;
 use Illuminate\Http\Request;
+use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\Cookie;
 
 /**
  * The interface preferences of one request (plan-WP-06 decisions 17, 18, 20, R1, R14, R23):
@@ -15,6 +19,11 @@ use Illuminate\Http\Request;
  * A users column (locale, digits, low_data_mode, large_text) is read only while its name is in `users.ui_chosen`
  * (plan-WP-08 decision 10): every column has a database default, which would beat the settings for everyone (R1).
  * Every cookie value is allow-listed before it is used anywhere (R23).
+ *
+ * On the public website the language in the address wins over all of it (plan-WP-10 decision 4): SiteLocale puts it on the
+ * request as ADDRESS_LOCALE. And on a request that carries the site mark (SiteRobotsHeader::isSiteRequest()) nothing here
+ * may ever call $request->user() (decision 5): these pages are the same for everyone, and the question alone wakes the
+ * session guard and its remember-me cookie. SiteGroupTest counts the calls.
  */
 final class UiPreferences
 {
@@ -25,6 +34,9 @@ final class UiPreferences
 
     public const string LOCALE_COOKIE = 'locale';
 
+    /** The request attribute that holds the language of a website address, set by the Web module's SiteLocale. */
+    public const string ADDRESS_LOCALE = 'core.address_locale';
+
     public const string SIDEBAR_COOKIE = 'dorodi_sidebar';
 
     public const string LARGE_TEXT_COOKIE = 'dorodi_large_text';
@@ -33,6 +45,8 @@ final class UiPreferences
 
     public const string THEME_COOKIE = 'appearance';
 
+    private const int ONE_YEAR_MINUTES = 365 * 24 * 60;
+
     /** @var array<string, mixed> */
     private array $memo = [];
 
@@ -40,6 +54,7 @@ final class UiPreferences
         private readonly Request $request,
         private readonly UiSettings $settings,
         private readonly ?UiOverrides $overrides,
+        private readonly bool $isAlone = false,
     ) {}
 
     /** One instance per request, kept on the request (a stale instance never crosses requests). */
@@ -51,6 +66,75 @@ final class UiPreferences
         }
 
         $preferences = new self($request, app(UiSettings::class), UiOverrides::of($request));
+        $request->attributes->set(self::class, $preferences);
+
+        return $preferences;
+    }
+
+    /**
+     * The one place that makes the `locale` cookie (plan-WP-10 decision 6; an architecture test keeps it so). The website's
+     * language link writes the same cookie in the browser, and a browser silently drops a script write over an HttpOnly
+     * cookie of that name, so it is not HttpOnly: it holds `bn` or `en`, is allow-listed on every read and grants nothing.
+     * Host-only, path / and lax like the script write, never the domain or path of the session cookie: two cookies of one
+     * name would fight. Secure follows the request.
+     */
+    public static function localeCookie(string $locale): Cookie
+    {
+        if (! in_array($locale, self::LOCALES, true)) {
+            throw new InvalidArgumentException('The locale cookie holds a language of the app only.');
+        }
+
+        return new Cookie(
+            self::LOCALE_COOKIE,
+            $locale,
+            app(Clock::class)->now()->addDays(365),
+            path: '/',
+            domain: null,
+            secure: null,
+            httpOnly: false,
+            raw: false,
+            sameSite: Cookie::SAMESITE_LAX,
+        );
+    }
+
+    /**
+     * The cookie of a switch (LARGE_TEXT_COOKIE, LOW_DATA_COOKIE), as kit/theme/switch-cookies.ts writes it: a script must be able to change it.
+     *
+     * @param  non-empty-string  $name
+     */
+    public static function switchCookie(string $name, bool $isOn): Cookie
+    {
+        return cookie($name, $isOn ? '1' : '0', self::ONE_YEAR_MINUTES, httpOnly: false);
+    }
+
+    /**
+     * What this person saved, for the browser they sign in with: a cookie beats the saved choice, so one of somebody who used
+     * this browser before would hide it. Language and text size only: low data belongs to the line and the device. A column
+     * they never chose, and a language that is switched off, give no cookie.
+     *
+     * @return list<Cookie>
+     */
+    public static function savedCookies(Request $request, User $user): array
+    {
+        $chosen = $user->ui_chosen;
+        $locale = (string) $user->locale;
+
+        return [
+            ...(in_array('locale', $chosen, true) && in_array($locale, self::for($request)->locales(), true) ? [self::localeCookie($locale)] : []),
+            ...(in_array('large_text', $chosen, true) ? [self::switchCookie(self::LARGE_TEXT_COOKIE, (bool) $user->large_text)] : []),
+        ];
+    }
+
+    /**
+     * The preferences of this request from here on without a question to the database, the cache or the session: the cookies, else
+     * the default of the surface. For the error page when the usual one cannot be made (App\Http\Errors\ErrorPages). What this
+     * request has read already stays.
+     */
+    public static function fromRequestAlone(Request $request): self
+    {
+        $before = $request->attributes->get(self::class);
+        $preferences = new self($request, UiSettings::builtIn(), UiOverrides::of($request), isAlone: true);
+        $preferences->memo = $before instanceof self ? $before->memo : [];
         $request->attributes->set(self::class, $preferences);
 
         return $preferences;
@@ -77,6 +161,12 @@ final class UiPreferences
 
     public function locale(): string
     {
+        // Read at each call, before the kept value: something may have asked for the language before SiteLocale ran.
+        $address = $this->request->attributes->get(self::ADDRESS_LOCALE);
+        if (is_string($address) && in_array($address, $this->locales(), true)) {
+            return $address;
+        }
+
         return $this->memo['locale'] ??= (function (): string {
             $enabled = $this->locales();
 
@@ -174,9 +264,18 @@ final class UiPreferences
         ];
     }
 
-    /** What the signed-in person chose for this column; null for a guest and for a column they never chose. */
+    /** What the signed-in person chose for this column; null for a guest, on the public website and for a column they never chose. */
     private function chosen(string $column): mixed
     {
+        // A page of the public website never asks who is reading (plan-WP-10 decision 5).
+        if (SiteRobotsHeader::isSiteRequest($this->request)) {
+            return null;
+        }
+        // A web address without a session (a picture) knows nobody, and asking would wake the session guard and its remember-me cookie.
+        if ($this->isAlone || (! $this->request->hasSession() && ! $this->request->is('api/*'))) {
+            return null;
+        }
+
         $user = $this->request->user();
         // An account made in this very request does not hold the database defaults yet: it has chosen nothing.
         if (! $user instanceof User || ! isset($user->getAttributes()['ui_chosen'])) {

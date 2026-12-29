@@ -22,6 +22,7 @@ use App\Modules\Admin\Http\Requests\Settings\SettingReasonRequest;
 use App\Modules\Admin\Http\Requests\Settings\SettingValueRequest;
 use App\Modules\Admin\Policies\SettingDefinitionPolicy;
 use App\Modules\Admin\Support\SettingPages;
+use App\Modules\Admin\Support\SettingProblem;
 use App\Modules\Foundation\Support\AuthProblem;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -96,7 +97,7 @@ final class SettingsController
             'value' => $preview['value'],
             'effect' => $preview['effect'],
             'effectiveFrom' => DhakaTime::toDhaka($preview['effectiveFrom'])->toIso8601String(),
-            'problems' => $preview['problems'],
+            'problems' => array_map(fn (string $problem): string => SettingProblem::words($setting, $problem), $preview['problems']),
             'warnings' => array_map(fn (WarningText $warning): string => $warning->text(), $preview['warnings']),
         ]);
     }
@@ -152,7 +153,7 @@ final class SettingsController
                 // The target went after the form request saw it (review-B item 2): the answer of a missing target.
                 throw ValidationException::withMessages(['scopeId' => [Words::get('admin_settings.error.no_target')]]);
             }
-            throw ValidationException::withMessages([$field => [$refused->getMessage()]]);
+            throw ValidationException::withMessages([$field => [SettingProblem::words($setting, $refused->getMessage())]]);
         } catch (StepUpRequired) {
             // The route's step-up check already ran; the service asks again (plan-WP-07 decision 31).
             return AuthProblem::stepUpRequired()->render($request);

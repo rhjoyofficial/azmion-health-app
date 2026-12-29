@@ -616,6 +616,40 @@ describe('DataTable: narrow screens and selection', () => {
         await expectNoAxeViolations(container);
     });
 
+    it('a card leaves out a line that is empty for this row; the table keeps the cell', () => {
+        const withFee = columns.map((column) =>
+            column.key === 'fee'
+                ? {
+                      ...column,
+                      priority: 3,
+                      isEmpty: (row: Row) => row.fee === 300,
+                  }
+                : column,
+        );
+        const table = () => (
+            <DataTable
+                prop="items"
+                data={pageEnvelope()}
+                columns={withFee}
+                caption="Consults"
+                getRowId={(row) => row.id}
+            />
+        );
+        stubWidth(true);
+        const { unmount } = renderKit(table());
+        const cards = screen.getAllByRole('listitem');
+
+        expect(within(cards[0]).queryByText('Amount')).toBeNull();
+        expect(within(cards[0]).queryByText('300')).toBeNull();
+        expect(within(cards[1]).getByText('Amount')).toBeInTheDocument();
+        expect(within(cards[1]).getByText('1250')).toBeInTheDocument();
+
+        unmount();
+        stubWidth(false);
+        renderKit(table());
+        expect(screen.getByRole('cell', { name: '300' })).toBeInTheDocument();
+    });
+
     it('cards offer the sort as a choice', async () => {
         stubWidth(true);
         const user = userEvent.setup();

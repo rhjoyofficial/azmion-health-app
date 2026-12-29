@@ -8,6 +8,7 @@ use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Foundation\Models\DeviceSession;
+use App\Modules\Foundation\Support\LostStep;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -29,8 +30,11 @@ final class SignOut
         private readonly AuditLogger $audit,
     ) {}
 
-    /** @param string $notice the notice for the next sign-in page (WebSignIn::NOTICE) */
-    public function web(Request $request, string $notice = 'signed_out'): void
+    /**
+     * @param  string  $notice  the notice for the next sign-in page (WebSignIn::NOTICE)
+     * @param  bool  $isStepLost  this request wanted to change something and will not be done: the page says that instead
+     */
+    public function web(Request $request, string $notice = 'signed_out', bool $isStepLost = false): void
     {
         $deviceSessionId = $request->session()->get(SignInFlow::SESSION_DEVICE);
         $user = $this->auth->guard('web')->user();
@@ -40,8 +44,10 @@ final class SignOut
 
         $this->auth->guard('web')->logout();
         $request->session()->invalidate();
+        // Only a session that ran out on the way to a doctor has a new wish; after "Sign out" there is none.
+        KeptWish::note($request);
         $request->session()->regenerateToken();
-        $request->session()->flash(WebSignIn::NOTICE, $notice);
+        $request->session()->flash(WebSignIn::NOTICE, $isStepLost ? LostStep::NOTICE : $notice);
         Inertia::clearHistory();
     }
 

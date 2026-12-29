@@ -1,10 +1,16 @@
-// Layout demo: WebsiteLayout (WB-01, top menu, footer, no sidebar) in the chosen state.
+// Layout demo: WebsiteLayout (WB-01, top menu, footer, no sidebar) in the chosen state, inside the
+// SiteShell of the public website, so the language switch is links here too.
 import { Head, router } from '@inertiajs/react';
 import { useI18n } from '@/kit/i18n/i18n';
 import { PageStateBlock } from '@/kit/layouts/slots';
-import { WebsiteLayout } from '@/kit/layouts/website-layout';
+import { SiteShell } from '@/site/site-shell';
 import { DemoCards, DemoStateLinks, demoState } from '../demo-content';
 import type { DemoProps } from '../demo-content';
+
+const languageHrefs = {
+    bn: '/dev/ui-kit/layouts/website?lang=bn',
+    en: '/dev/ui-kit/layouts/website?lang=en',
+};
 
 export default function WebsiteLayoutDemo({ state, switches }: DemoProps) {
     const { t } = useI18n();
@@ -13,7 +19,7 @@ export default function WebsiteLayoutDemo({ state, switches }: DemoProps) {
     return (
         <>
             <Head title={t('nav.demo.filled_title')} />
-            <WebsiteLayout signInHref="/login" bookHref="/doctors">
+            <SiteShell frame={{ languageHrefs }}>
                 <div className="mx-auto max-w-6xl px-6 py-10 max-md:px-4">
                     <DemoStateLinks
                         layout="website"
@@ -31,7 +37,7 @@ export default function WebsiteLayoutDemo({ state, switches }: DemoProps) {
                         <DemoCards />
                     </PageStateBlock>
                 </div>
-            </WebsiteLayout>
+            </SiteShell>
         </>
     );
 }

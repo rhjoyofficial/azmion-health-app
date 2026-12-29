@@ -17,20 +17,20 @@ use Tests\Support\FlowsFixtures;
  * plan-WP-09 decision 7: who sees and edits which setting. Every definition of the catalogue is walked for each of the
  * 14 sample logins and compared with the HAND-WRITTEN table below, never with one derived by the policy's own rules
  * (a derived table only proves the code equals itself). The lists are typed out from spec/08 and the permission
- * matrix: ML edits exactly its 27 clinical keys (18 settings.edit_clinical + 9 settings.edit_medical_lead), two of
- * them sensitive, so ML opens the history of 25; CE edits exactly coverage.outside_text; FIN reads the 42 money keys,
+ * matrix: ML edits exactly its 28 clinical keys (19 settings.edit_clinical + 9 settings.edit_medical_lead), two of
+ * them sensitive, so ML opens the history of 26; CE edits exactly coverage.outside_text; FIN reads the 44 money keys,
  * no history; APR opens every history and sees no value; ADM (who also holds ML in the sample set) sees and edits all;
  * OPS, HW and PU get 403 on AD-32; the patient-side and doctor logins never reach /admin. The catalogue count comes
  * from database/data/settings-catalogue.php, never a typed number.
  */
 
 const VISIBILITY_ML_KEYS = [
-    // settings.edit_clinical (18)
+    // settings.edit_clinical (19; plan-WP-10 decision 36 adds site.health_note_text)
     'alerts.critical_ack_minutes', 'recordings.default_mode', 'rx.sign_session_max_hours', 'access.emergency_review_days',
     'doctors.approval_checklist', 'helper.general_info', 'helper.doctor_finder', 'helper.own_condition_to_duty_doctor',
     'doctor.brief', 'doctor.live_transcript', 'doctor.drafts', 'doctor.voice_note_summary', 'rx.amend_reason_min_chars',
     'quality.sample_bp', 'retention.health_records.years_after_last_activity', 'retention.ai_chat_danger.years',
-    'videos.doctor_needs_approval', 'videos.disclaimer_text',
+    'videos.doctor_needs_approval', 'videos.disclaimer_text', 'site.health_note_text',
     // settings.edit_medical_lead (9)
     'helper.report_reader', 'helper.medicine_explainer', 'helper.triage', 'doctor.live_prompts', 'ai.prompt_min_gap_seconds',
     'ai.confidence_bands', 'ai.helper.rule_text', 'rx.list_a_min_video_seconds', 'quality.review_criteria',
@@ -55,6 +55,8 @@ const VISIBILITY_MONEY_KEYS = [
     'tokens.default_earn_per_taka', 'tokens.expiry_days', 'tokens.max_redeem_bp', 'invite.reward_tokens',
     'invite.reward_tokens_new_user', 'perks.enabled', 'loyalty.enabled', 'loyalty.window_days', 'loyalty.stack_with_perk',
     'dues.allowed', 'dues.max_open_taka',
+    // plan-WP-11 decision 28: the bounds of every consultation fee.
+    'payments.fee.min_taka', 'payments.fee.max_taka',
 ];
 
 /** The 14 sample logins: roles held (ADM also holds ML, CR-02) and the surface each signs in on. */
@@ -109,19 +111,24 @@ function visibilityExpected(string $login, string $key): array
 it('holds the hand-written lists to the counts of decision 7 and to the catalogue file', function (): void {
     $catalogue = array_column(require database_path('data/settings-catalogue.php'), 'key');
 
-    expect(VISIBILITY_ML_KEYS)->toHaveCount(27)
-        ->and(array_unique(VISIBILITY_ML_KEYS))->toHaveCount(27)
-        ->and(VISIBILITY_MONEY_KEYS)->toHaveCount(42)
-        ->and(array_unique(VISIBILITY_MONEY_KEYS))->toHaveCount(42)
+    expect(VISIBILITY_ML_KEYS)->toHaveCount(28)
+        ->and(array_unique(VISIBILITY_ML_KEYS))->toHaveCount(28)
+        ->and(VISIBILITY_MONEY_KEYS)->toHaveCount(44)
+        ->and(array_unique(VISIBILITY_MONEY_KEYS))->toHaveCount(44)
         ->and(array_diff([...VISIBILITY_ML_KEYS, ...VISIBILITY_MONEY_KEYS, ...VISIBILITY_CE_KEYS], $catalogue))->toBe([])
         ->and(SettingDefinition::query()->count())->toBe(count($catalogue))
-        ->and($catalogue)->toContain('rate_limits.media')
+        ->and($catalogue)->toContain('rate_limits.media', 'rate_limits.site', 'rate_limits.site_search', 'rate_limits.site_video')
         // plan-WP-08 decision 47 (plan-WP-09 Interfaces 17): the ten account settings of WP-08, and the one of CR-28.
         ->and($catalogue)->toContain('accounts.invite_valid_days', 'caregiver.link_end_presets_days',
             'data_rights.export_link_hours', 'data_rights.export_max_downloads', 'rate_limits.invites',
             'rate_limits.invite_sms', 'rate_limits.nid_save', 'rate_limits.patient_lookup',
             'accounts.patient_lookup_daily_alert', 'accounts.dependant_restore_days', 'data_rights.deletion_wait_days',
-            'accounts.own_account_wait_days');
+            'accounts.own_account_wait_days')
+        // plan-WP-18 decision 48: the six settings of the vault.
+        ->and($catalogue)->toContain('vault.item_max_pages', 'vault.pdf_original_max_mb', 'vault.share_max_items',
+            'vault.share_custom_max_hours', 'rate_limits.upload_pages', 'rate_limits.vault_files')
+        // Review of the uploads, finding 2: the two ceilings of a vault.
+        ->and($catalogue)->toContain('vault.max_open_uploads', 'vault.max_stored_mb');
 });
 
 it('answers every definition for every sample login exactly as the hand-written table says', function (string $login): void {
@@ -153,9 +160,9 @@ it('answers every definition for every sample login exactly as the hand-written 
     $all = SettingDefinition::query()->count();
     $expectedCounts = match ($login) {
         'ADM' => ['value' => $all, 'edit' => $all, 'history' => $all, 'listed' => $all],
-        'ML' => ['value' => 27, 'edit' => 27, 'history' => 25, 'listed' => 27],
+        'ML' => ['value' => 28, 'edit' => 28, 'history' => 26, 'listed' => 28],
         'CE' => ['value' => 1, 'edit' => 1, 'history' => 1, 'listed' => 1],
-        'FIN' => ['value' => 42, 'edit' => 0, 'history' => 0, 'listed' => 42],
+        'FIN' => ['value' => 44, 'edit' => 0, 'history' => 0, 'listed' => 44],
         'APR' => ['value' => 0, 'edit' => 0, 'history' => $all, 'listed' => $all],
         default => ['value' => 0, 'edit' => 0, 'history' => 0, 'listed' => 0],
     };

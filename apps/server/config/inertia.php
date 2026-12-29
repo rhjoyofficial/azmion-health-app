@@ -16,7 +16,9 @@ return [
     */
 
     'ssr' => [
-        'enabled' => true,
+        // Off unless asked for (plan-WP-10 decision 3): no render server runs, and with this on Inertia calls the Vite
+        // dev server for every page while public/hot exists.
+        'enabled' => (bool) env('INERTIA_SSR_ENABLED', false),
         'url' => 'http://127.0.0.1:13714',
         // 'bundle' => base_path('bootstrap/ssr/ssr.mjs'),
 
@@ -36,6 +38,23 @@ return [
 
     'history' => [
         'encrypt' => true,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | DevTools
+    |--------------------------------------------------------------------------
+    |
+    | Off. Left alone, Inertia turns them on where APP_ENV is local: every page
+    | then holds a new id, so its ETag never matches and nothing answers 304
+    | (plan-WP-10 decision 7), and the props of every request are written into
+    | storage/inertia-devtools. No env switch: this array replaces the one of
+    | the package, the list of keys it hides included.
+    |
+    */
+
+    'devtools' => [
+        'enabled' => false,
     ],
 
     /*

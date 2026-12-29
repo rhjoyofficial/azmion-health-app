@@ -7,6 +7,7 @@ import { Bell, FileText, Globe } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
+import { RefundLine } from '@/kit/booking/refund-line';
 import { AuditTrail } from '@/kit/data/audit-trail';
 import type { AuditEntry } from '@/kit/data/audit-trail';
 import { BulkActionBar } from '@/kit/data/bulk-action-bar';
@@ -15,6 +16,7 @@ import type { Column, FilterDef } from '@/kit/data/data-table';
 import type { Paginated } from '@/kit/data/list-query';
 import { Pagination } from '@/kit/data/pagination';
 import { Avatar } from '@/kit/display/avatar';
+import { Disclosure } from '@/kit/display/disclosure';
 import { DoctorCard } from '@/kit/display/doctor-card';
 import type { DoctorCardData } from '@/kit/display/doctor-card';
 import { DraftMark } from '@/kit/display/draft-mark';
@@ -23,6 +25,7 @@ import { StatTile } from '@/kit/display/stat-tile';
 import { StatusBadge } from '@/kit/display/status-badge';
 import { DateText, MoneyText, NumberText } from '@/kit/display/text';
 import { Timeline, TimelineItem } from '@/kit/display/timeline';
+import { PlayRefused, VideoPlayer } from '@/kit/media';
 
 type Consult = {
     id: string;
@@ -454,6 +457,43 @@ export default function DataSection() {
                     />
                 </div>
             </Row>
+            <Row title="VideoPlayer: before the press; no address here, so a press shows the refusal">
+                <div className="grid gap-4 md:grid-cols-2">
+                    <VideoPlayer
+                        title="Sample: what diabetes is"
+                        seconds={245}
+                        poster={null}
+                        bytes={{ standard: 56_250_000, lowData: 6_750_000 }}
+                        onAsk={() => Promise.reject(new PlayRefused(0))}
+                        allHref="#videos"
+                    />
+                    <VideoPlayer
+                        title="Sample: a video that was taken off"
+                        seconds={3725}
+                        poster={null}
+                        bytes={{ standard: 840_000_000, lowData: 101_000_000 }}
+                        onAsk={() => Promise.reject(new PlayRefused(404))}
+                        allHref="#videos"
+                    />
+                </div>
+            </Row>
+            <Row title="Disclosure: closed, open">
+                <div className="max-w-xl">
+                    <Disclosure
+                        title="How do I join a video call?"
+                        headingLevel={4}
+                    >
+                        Open the consult and press the green button.
+                    </Disclosure>
+                    <Disclosure
+                        title="Can I see the same doctor again?"
+                        headingLevel={4}
+                        defaultOpen
+                    >
+                        Yes. Open an old consult and choose the doctor.
+                    </Disclosure>
+                </div>
+            </Row>
             <Row title="ListItem: navigation, value, two-line">
                 <ul className="max-w-sm rounded-md border border-border-default bg-surface-card p-1">
                     <ListItem
@@ -520,6 +560,23 @@ export default function DataSection() {
                         delta="Same as last week"
                         trend="flat"
                     />
+                </div>
+            </Row>
+            <Row title="RefundLine: a part, all, nothing">
+                <div className="grid max-w-3xl gap-5 sm:grid-cols-3">
+                    {[600, 1200, 0].map((taka) => (
+                        <RefundLine
+                            key={taka}
+                            feeTaka={1200}
+                            refund={{
+                                taka,
+                                shareBp: (taka * 10000) / 1200,
+                                reason: 'patient_cancel',
+                                decidedAt: '2027-01-15T06:00:00Z',
+                                to: 'original_method',
+                            }}
+                        />
+                    ))}
                 </div>
             </Row>
         </div>

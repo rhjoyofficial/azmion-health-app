@@ -46,7 +46,7 @@ function srfWorld(): array
     PeopleFixtures::api('DELETE', "/api/v1/profiles/{$removed->id}", [], $headers)->assertNoContent();
     $family = PeopleFixtures::api('POST', "/api/v1/families/{$group->id}/invitations", ['phone' => '01711000321', 'confirmed' => true, 'relationship' => 'sibling'], $headers)->assertCreated()->json();
     $care = PeopleFixtures::api('POST', "/api/v1/profiles/{$child->id}/caregiver-links", [
-        'phone' => '01711000322', 'confirmed' => true, 'scopes' => ['bookings'], 'end_preset_days' => null, 'versions' => ['caregiver_link' => 1],
+        'phone' => '01711000322', 'confirmed' => true, 'scopes' => ['bookings'], 'end_preset_days' => null, 'versions' => ['caregiver_link' => 2],
     ], $headers)->assertCreated()->json();
 
     return [

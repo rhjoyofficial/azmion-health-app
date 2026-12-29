@@ -8,6 +8,7 @@ use App\Core\Audit\AuditContext;
 use App\Models\User;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -60,7 +61,13 @@ final class PersonGuard
 
     private static function holdsKey(User $user, PersonBasis $basis): bool
     {
-        return $basis === PersonBasis::Own || Gate::forUser($user)->allows(AccountPermissions::ACTING_FOR);
+        return $basis === PersonBasis::Own || self::mayActForOthers($user);
+    }
+
+    /** What every basis but the own one needs besides; a list that shows links to people asks it too (PeopleLists::openable). */
+    public static function mayActForOthers(User $user): bool
+    {
+        return Gate::forUser($user)->allows(AccountPermissions::ACTING_FOR);
     }
 
     /**
@@ -77,6 +84,19 @@ final class PersonGuard
         }
         $person = Person::query()->whereKey($personId)->lockForUpdate()->firstOrFail();
         $this->access->forget();
+
+        return $person;
+    }
+
+    /**
+     * lock(), and the person's row is written too, without a change (plan-WP-12, "Lock order"). For whoever decides by rows that
+     * hang on the person and that another login may write at the same moment, as a second booking at the same time: a row that is
+     * only locked does not stop the later one at REPEATABLE READ, it would go on with what it read before.
+     */
+    public function hold(string $personId): Person
+    {
+        $person = $this->lock($personId);
+        DB::update('UPDATE persons SET updated_at = updated_at WHERE id = ?', [$personId]);
 
         return $person;
     }

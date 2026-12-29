@@ -674,6 +674,25 @@ export type CmsVersionRow = {
     restoreUrl: string;
 };
 
+/** The topics card of a post (plan-WP-10 decision 22a). `chosen` belongs to the row version `entry.version`. */
+export type CmsEntryTopics = {
+    /** Topic ids in the editor's order; each is among `options`. */
+    chosen: string[];
+    /** Every topic, by order then web address; a switched-off one may be picked, the website does not show it. */
+    options: {
+        id: string;
+        nameBn: string;
+        nameEn: string;
+        isActive: boolean;
+    }[];
+    /** Setting site.post_topics_max. A post may hold more after it was lowered; its next save must fit. */
+    max: number;
+    /** PUT { topics: ids in order, version }. Refused: topic_gone (422, words on `topics`), stale_write (409). */
+    saveUrl: string;
+    /** The page of the topics. */
+    listUrl: string;
+};
+
 /** component `admin/cms/edit` */
 export type CmsEditPageProps = {
     entry: {
@@ -711,13 +730,15 @@ export type CmsEditPageProps = {
      * Refused with 409 image_in_use (words on `file`) while a published or scheduled version names it.
      */
     imageDeleteUrls: Record<string, string>;
+    /** null for every kind but a post. */
+    topics: CmsEntryTopics | null;
     actions: {
         /** POST { title, summary, blocks, seo, basedOnVersion }. */
         saveVersion: string;
         /** POST { versionId, scheduledFor?, asFinal? }. */
         publish: string;
         unpublish: string;
-        /** POST { set: boolean, reason }. */
+        /** POST { set: boolean, reason, version }: a clear is refused without the version of the page. */
         legalDraft: string | null;
         /** PATCH { sort, version } (no reason, decision 42a). */
         order: string;
@@ -733,6 +754,34 @@ export type CmsImageUploadAnswer = {
     fileId: string;
     url: string;
     deleteUrl: string;
+};
+
+// ---------------------------------------------------------------- Blog topics (plan-WP-10 decision 22a)
+
+export type CmsTopicRow = {
+    id: string;
+    slug: string;
+    nameBn: string;
+    nameEn: string;
+    sort: number;
+    /** Only the public website looks at it. */
+    isActive: boolean;
+    /** Posts that use it; the bn and the en entry of a post count once. */
+    posts: number;
+    /** Row ETag, sent back as `version`. */
+    version: string;
+    /** PATCH { nameBn, nameEn, sort, isActive, version }; a `slug` is refused. */
+    updateUrl: string;
+    /** DELETE { version }; 409 topic_in_use (words on `topic`) while a post uses it. */
+    deleteUrl: string;
+};
+
+/** component `admin/cms/topics` */
+export type CmsTopicsPageProps = {
+    /** Every topic, by order then web address: at most 100, so never a next page. */
+    topics: Paginated<CmsTopicRow>;
+    /** POST { slug, nameBn, nameEn, sort }; words on `topic` when there are 100. */
+    actions: { create: string };
 };
 
 // ---------------------------------------------------------------- Accounts (WP-08; plan-WP-08 step 1, the lead)
@@ -1169,7 +1218,8 @@ export type ConsentPurposeCode =
     | 'improvement'
     | 'offers'
     | 'consult'
-    | 'sharing';
+    | 'sharing'
+    | 'consult_form';
 
 /** One version of a consent text key, both languages (decision 25). */
 export type ConsentTextVersionRow = {
@@ -1339,7 +1389,8 @@ export type RecordHistoryPageProps = {
             | 'area'
             | 'cms_entry'
             | 'data_request'
-            | 'account';
+            | 'account'
+            | 'video';
         label: string;
     };
     /** Cursor mode, newest first (AuditTrailReader::forModel()). */
@@ -1365,6 +1416,7 @@ export type AdminPageComponents = {
     'admin/staff/approvals': StaffApprovalsPageProps;
     'admin/cms/index': CmsIndexPageProps;
     'admin/cms/edit': CmsEditPageProps;
+    'admin/cms/topics': CmsTopicsPageProps;
     'admin/history': RecordHistoryPageProps;
     // WP-08 (plan-WP-08 Files, Web)
     'admin/accounts/lookup': AccountLookupPageProps;

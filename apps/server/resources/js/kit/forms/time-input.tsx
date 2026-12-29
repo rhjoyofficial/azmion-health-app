@@ -7,6 +7,7 @@ import { Icon } from '@/kit/icons/icon';
 import { useI18n } from '@/kit/i18n/i18n';
 import { cn } from '@/lib/utils';
 import { fieldBox } from './field-styles';
+import { useSwitchedOff } from './switched-off';
 import { parseTime } from './parse';
 import { useParsedField } from './parsed-field';
 import type { FieldResult } from './parsed-field';
@@ -55,6 +56,14 @@ export function TimeInput({
                 : t('forms.time.invalid'),
         onValueChange,
     });
+    const off = useSwitchedOff<HTMLInputElement>({
+        ...props,
+        disabled,
+        onBlur: (event) => {
+            field.tidy();
+            onBlur?.(event);
+        },
+    });
 
     return (
         <span className="relative block">
@@ -64,15 +73,11 @@ export function TimeInput({
                 autoComplete="off"
                 placeholder={t('forms.time.placeholder')}
                 required={required}
-                disabled={disabled}
                 value={field.text}
                 onChange={(event) => field.change(event.target.value)}
-                onBlur={(event) => {
-                    field.tidy();
-                    onBlur?.(event);
-                }}
                 className={cn(fieldBox, 'min-h-touch pr-11', className)}
                 {...props}
+                {...off}
             />
             <Icon
                 icon={Clock}

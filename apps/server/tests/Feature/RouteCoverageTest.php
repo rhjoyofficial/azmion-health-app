@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Route;
  * so the sign-in routes of the plan's route table are named before they exist.
  */
 const PERMS_ROUTE_PUBLIC = [
-    '#^GET /$#' => 'the holding page of the website until WP-10 (plan-WP-09 decision 47)',
+    '#^GET /$#' => 'the website redirect to /{locale}',
     '#^GET up$#' => 'liveness for the load balancer (bootstrap/app.php health)',
     '#^GET api/v1/health$#' => 'health checks; EnsureHealthAccess asks for the health token',
     '#^POST locale$#' => 'the language toggle (plan-WP-06 decision 17), CSRF and throttle',
@@ -35,12 +35,33 @@ const PERMS_ROUTE_PUBLIC = [
     // media, per IP), the app configuration and the CMS reads (throttle public).
     '#^GET brand/logo/\{file\}$#' => 'a logo a brand save named (public-media, no session, no cookie; decision 28)',
     '#^GET media/\{file\}$#' => 'a live CMS original (public-media, no session, no cookie; decisions 28 and 44)',
+    '#^GET media/\{file\}/\{width\}$#' => 'a smaller copy of a live CMS original (no session, no cookie; plan-WP-10 decision 32)',
+    '#^GET media/videos/\{file\}$#' => 'a piece of a public health video (signed address, no session, no cookie; plan-WP-10 decision 24a)',
+    '#^GET media/video-covers/\{video\}/\{width\}$#' => 'the cover of a public health video (no session, no cookie; plan-WP-10 decision 24b)',
+    // plan-WP-10 route table: the public website, no session, nobody asked who is reading (decision 5).
+    '#^GET \{locale\}$#' => 'the website home',
+    '#^GET \{locale\}/(services|faq|blog|legal|legal/consent|doctors|videos)$#' => 'website pages from live CMS entries, the public doctor list and the public health videos',
+    '#^GET \{locale\}/videos/\{video\}$#' => 'one public health video',
+    '#^GET \{locale\}/(blog|legal)/\{slug\}$#' => 'one live post or legal text, else the common 404',
+    '#^GET \{locale\}/doctors/\{doctor\}$#' => 'one public doctor, else the common 404',
+    '#^GET \{locale\}/\{slug\}$#' => 'one live CMS page, else the common 404 (fallback route)',
+    '#^GET \{sitePath\}$#' => 'the website 404 for every path outside the signed-in areas (fallback route, decision 15)',
+    '#^GET (sitemap\.xml|robots\.txt)$#' => 'the two files search engines read (decision 13)',
     '#^GET api/v1/meta/app-config$#' => 'what every app reads before sign-in: brand, minimum versions, app lock (decision 28)',
     '#^GET api/v1/cms/(pages/\{slug\}|posts|posts/\{slug\})$#' => 'published website pages and posts (spec/05 M15, decision 45)',
     // plan-WP-08 route table, group D2 (decision 37): the support number move of a guest who lost the old SIM.
     '#^(GET|POST) app/lost-number(/(code|verify|change-number))?$#' => 'the lost-number page: a code to the new number, then a form with the single-use ticket (guest-surface)',
     '#^POST api/v1/phone-change-requests(/(code|verify))?$#' => 'the same three steps in the patient app, each limited; the ticket rides in the body',
     '#^(GET|POST) phone-move/object/\{[a-z_]+\}$#' => 'the "this was not me" link of the SMS to the old number: single use, confirm page then POST',
+    // plan-WP-11 decision 48: what a guest reads of doctors (throttle public), and their photos outside the web group.
+    '#^GET api/v1/(specialities|doctors|doctors/\{id\})$#' => 'the public list of specialities and bookable doctors (spec/05 1.5)',
+    // plan-WP-12, routes: what somebody in danger, or before a sign-in, may ask. None of the four answers is kept (no-store).
+    '#^GET api/v1/doctors/\{id\}/slots$#' => 'the free times of a bookable doctor (throttle public)',
+    '#^GET api/v1/emergency-help$#' => 'who to call and where to go (throttle public; decision 9)',
+    '#^GET api/v1/emergency-help/areas$#' => 'the names of the districts and upazilas, to pick a place on the emergency page (throttle public; decision 9)',
+    '#^POST api/v1/danger-checks$#' => 'the danger check of a guest: judged, never stored (throttle danger_check; decisions 7 and 11)',
+    '#^(GET|POST) console/sign-up(/.*)?$#' => 'the public doctor sign-up: a number, a code, then the account with the single-use ticket (guest-surface; plan-WP-11 decision 5)',
+    '#^GET doctor-media/\{file\}(/small)?$#' => 'the photo of a bookable doctor (public-media, no session, no cookie; decision 18)',
 ];
 
 /** Routes a signed-in user may always call on the own session, whatever roles they hold (a user without roles must still sign out). */

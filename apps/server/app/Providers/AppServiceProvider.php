@@ -6,13 +6,15 @@ namespace App\Providers;
 
 use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthReport;
+use App\Core\Ui\WordFiles;
 use App\Http\Errors\ErrorPages;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Lang;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Translation\Translator;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 
@@ -32,6 +34,10 @@ class AppServiceProvider extends ServiceProvider
                 $classes,
             ));
         });
+
+        // One JSON file per namespace and language: lang/json/<namespace>/{bn,en}.json (plan-WP-06 decision 14). Parallel
+        // work never edits the same file, the browser loads the same files, and a request reads only those it needs.
+        $this->app->extend('translator', fn (Translator $laravel, Application $app): WordFiles => new WordFiles($laravel, $app->make('files'), lang_path('json')));
     }
 
     /**
@@ -40,21 +46,14 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
-        $this->loadJsonTranslations();
 
         // R15: web errors render the kit's ErrorPage (App\Http\Errors\ErrorPages).
         Inertia::handleExceptionsUsing(ErrorPages::handle(...));
-    }
 
-    /**
-     * One JSON file per namespace and language: lang/json/<namespace>/{bn,en}.json (plan-WP-06
-     * decision 14). Parallel work never edits the same file; the browser loads the same files.
-     */
-    protected function loadJsonTranslations(): void
-    {
-        foreach (glob(lang_path('json/*'), GLOB_ONLYDIR) ?: [] as $folder) {
-            Lang::addJsonPath($folder);
-        }
+        // plan-WP-10 decision 9: script and style addresses are /build/..., never built from the Host header of the
+        // request. Not app.asset_url: Inertia would hash that text instead of the build, and a new build would no longer
+        // reload an open page.
+        Vite::createAssetPathsUsing(fn (string $path): string => '/'.ltrim($path, '/'));
     }
 
     /**

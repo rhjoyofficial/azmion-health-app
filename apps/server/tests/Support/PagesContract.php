@@ -17,6 +17,9 @@ use RuntimeException;
  * `X<T>`), members separated by `;`, unions with `| null`, arrays `T[]`, intersections `(A & { ... })[]`, `Pick`,
  * and `Record<...>` / `Partial<...>` (keys not checked). A union of two object types is not checked either.
  *
+ * `strict` (VaultPagesContract) also refuses a null where the type names none, and a value that is not the plain value the
+ * type names: without it both pass unseen.
+ *
  * Shared by AuthPagesContract (plan-WP-07, auth-pages.d.ts) and AdminPagesContract (plan-WP-09, admin-pages.d.ts).
  */
 final class PagesContract
@@ -25,7 +28,7 @@ final class PagesContract
     private ?array $types = null;
 
     /** @param  list<string>  $files  paths under resources/js; the first holds the page types, the rest what it imports */
-    public function __construct(private readonly array $files) {}
+    public function __construct(private readonly array $files, private readonly bool $strict = false) {}
 
     /**
      * Every mismatch between $props and the type $typeName, one line each ("Page.actions: missing back").
@@ -52,6 +55,64 @@ final class PagesContract
     public function membersOf(string $typeName): array
     {
         return $this->members($this->bodyOf($typeName));
+    }
+
+    /** Whether the files hold an object type of this name. */
+    public function names(string $typeName): bool
+    {
+        return isset($this->types()[$typeName]);
+    }
+
+    /**
+     * Every value of $props the reader does not look inside, for a caller that holds the values too: where it stands, the
+     * parts of its type (`string | null` has two), and what was sent. A key the type does not name is not here: mismatches() has it.
+     *
+     * @param  array<string, mixed>  $props
+     * @return list<array{0: string, 1: list<string>, 2: mixed}>
+     */
+    public function leaves(string $typeName, array $props): array
+    {
+        return $this->leavesOfObject($this->bodyOf($typeName), $props, $typeName);
+    }
+
+    /**
+     * @param  array<string, mixed>  $value
+     * @return list<array{0: string, 1: list<string>, 2: mixed}>
+     */
+    private function leavesOfObject(string $body, array $value, string $path): array
+    {
+        $leaves = [];
+        foreach ($this->members($body) as $name => [, $type]) {
+            if (array_key_exists($name, $value)) {
+                $leaves = [...$leaves, ...$this->leavesOf($type, $value[$name], "{$path}.{$name}")];
+            }
+        }
+
+        return $leaves;
+    }
+
+    /** @return list<array{0: string, 1: list<string>, 2: mixed}> */
+    private function leavesOf(string $type, mixed $value, string $path): array
+    {
+        $plain = $this->withoutNull($type);
+        if (is_array($value) && array_is_list($value) && str_ends_with($plain, '[]')) {
+            $leaves = [];
+            foreach ($value as $i => $item) {
+                $leaves = [...$leaves, ...$this->leavesOf(substr($plain, 0, -2), $item, "{$path}[{$i}]")];
+            }
+
+            return $leaves;
+        }
+        $body = is_array($value) ? $this->objectBody($plain) : null;
+        if ($body === null) {
+            $type = trim($type);
+            $inBrackets = str_starts_with($type, '(') && $this->matching($type, 0) === strlen($type) - 1;
+
+            return [[$path, $this->topLevelSplit($inBrackets ? substr($type, 1, -1) : $type, '|'), $value]];
+        }
+
+        /** @var array<string, mixed> $value */
+        return $this->leavesOfObject($body, $value, $path);
     }
 
     private function bodyOf(string $typeName): string
@@ -175,9 +236,11 @@ final class PagesContract
     private function compareValue(string $type, mixed $value, string $path): array
     {
         if ($value === null) {
-            return [];
+            $allowed = array_intersect(['null', 'undefined'], $this->topLevelSplit($this->unwrapped($type), '|')) !== [];
+
+            return $this->strict && ! $allowed ? ["{$path}: null"] : [];
         }
-        $type = $this->withoutNull($type);
+        $type = $this->withoutNull($this->strict ? $this->unwrapped($type) : $type);
 
         if (str_ends_with($type, '[]')) {
             if (! is_array($value) || ! array_is_list($value)) {
@@ -192,7 +255,7 @@ final class PagesContract
         }
         $body = $this->objectBody($type);
         if ($body === null) {
-            return [];
+            return $this->strict && ! $this->isPlain($type, $value) ? ["{$path}: not {$type}"] : [];
         }
         if (! is_array($value) || ($value !== [] && array_is_list($value))) {
             return ["{$path}: not an object"];
@@ -200,6 +263,27 @@ final class PagesContract
 
         /** @var array<string, mixed> $value */
         return $this->compareObject($body, $value, $path);
+    }
+
+    /** Whether $value is the plain value $type names; a named type that is no object is a list of words. */
+    private function isPlain(string $type, mixed $value): bool
+    {
+        return match (true) {
+            $type === 'string' => is_string($value),
+            $type === 'number' => is_int($value) || is_float($value),
+            $type === 'boolean' => is_bool($value),
+            $type === 'true' => $value === true,
+            str_contains($type, "'") => is_string($value) && in_array("'{$value}'", $this->topLevelSplit($type, '|'), true),
+            default => preg_match('/^\w+$/', $type) === 1 && is_string($value),
+        };
+    }
+
+    /** A type without the brackets around all of it: `(A | null)`. */
+    private function unwrapped(string $type): string
+    {
+        $type = trim($type);
+
+        return str_starts_with($type, '(') && $this->matching($type, 0) === strlen($type) - 1 ? trim(substr($type, 1, -1)) : $type;
     }
 
     /**

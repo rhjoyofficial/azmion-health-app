@@ -1,0 +1,205 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\DataRights\ExportBundle;
+use App\Core\RuleSets\RuleSetKind;
+use App\Models\User;
+use App\Modules\Accounts\Models\CaregiverLink;
+use App\Modules\Accounts\Models\Person;
+use App\Modules\Booking\Actions\Intake\SaveVoiceNote;
+use App\Modules\Booking\DataRights\BookingSection;
+use App\Modules\Booking\Enums\BookingStatus;
+use App\Modules\Booking\Enums\RefundReason;
+use App\Modules\Booking\Models\Booking;
+use App\Modules\Booking\Models\BookingMove;
+use App\Modules\Booking\Models\DangerSignCheck;
+use App\Modules\Booking\Models\IntakeForm;
+use App\Modules\Booking\Models\IntakeFormTemplate;
+use App\Modules\Booking\Models\VoiceNote;
+use Database\Seeders\Booking\IntakeTemplateSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Tests\Support\AccessFixtures;
+use Tests\Support\BookingFixtures;
+use Tests\Support\CalendarFixtures;
+use Tests\Support\IntakeFixtures;
+use Tests\Support\PeopleFixtures;
+use Tests\Support\RightsFixtures;
+use Tests\Support\RuleSetFixtures;
+
+uses(RefreshDatabase::class);
+
+/*
+ * plan-WP-12 decision 48: the bookings of a person in the copy of their data, as the pages of the booking show them: the time and
+ * the doctor, who did what, the form, the questions about danger signs and the recording for the doctor. The files are read back
+ * from the zip somebody downloads.
+ */
+
+beforeEach(function (): void {
+    $this->clock = AccessFixtures::boot();
+    BookingFixtures::shop();
+    (new IntakeTemplateSeeder)->run();
+    [$this->user, $this->person] = BookingFixtures::signedUp();
+    DB::table('persons')->where('id', $this->person->id)->update(['preferred_language' => 'en']);
+    $this->doctor = CalendarFixtures::doctor();
+});
+
+afterEach(fn () => RightsFixtures::cleanFiles());
+
+/** @return array{0: string, 1: list<string>, 2: list<array<string, mixed>>} the whole copy as one text, the lines of its page, its resources */
+function wp12a_e_copy(User $user, Person $person): array
+{
+    [, $job] = RightsFixtures::export($user, $person);
+    expect($job->status)->toBe('ready');
+    $zip = RightsFixtures::zip((string) $job->file_id);
+    preg_match_all('/<dt>(.*?)<\/dt><dd>(.*?)<\/dd>/', $zip['summary.html'], $lines, PREG_SET_ORDER);
+
+    return [
+        implode("\n", $zip),
+        array_map(fn (array $line): string => html_entity_decode($line[1].': '.$line[2], ENT_QUOTES | ENT_HTML5), $lines),
+        array_column(json_decode($zip['data.json'], true, flags: JSON_THROW_ON_ERROR)['entry'], 'resource'),
+    ];
+}
+
+/** @param  list<array<string, mixed>>  $resources */
+function wp12a_e_only(array $resources, string $type): array
+{
+    return array_values(array_filter($resources, fn (array $one): bool => $one['resourceType'] === $type));
+}
+
+it('holds the booking, its form, the danger questions and the recording, in the words of the person', function (): void {
+    $booking = BookingFixtures::held($this->user, $this->person->id, BookingFixtures::slot($this->doctor, '2027-01-18 09:00'))->refresh();
+    IntakeFixtures::save($this->user, $booking)->assertSessionHasNoErrors();
+    $sound = UploadedFile::fake()->createWithContent('Rahima fever.mp4', (string) file_get_contents(base_path('tests/Fixtures/Sound/chrome-aac.mp4')));
+    $note = app(SaveVoiceNote::class)->handle($this->user, $this->person->id, $booking->id, $sound);
+    $doctor = DB::table('doctors')->where('id', $this->doctor)->first(['title', 'full_name']);
+    $question = collect(IntakeFormTemplate::query()->findOrFail(IntakeForm::query()->where('booking_id', $booking->id)->value('template_id'))->questions)->firstWhere('id', 'problem');
+
+    [$all, $lines, $resources] = wp12a_e_copy($this->user, $this->person);
+
+    $page = implode("\n", $lines);
+    expect($page)->toContain("Booking: {$booking->number} · 2027-01-18 09:00 · video · ".trim("{$doctor->title} {$doctor->full_name}"))
+        ->toContain('waiting for payment · ৳'.BookingFixtures::FEE)
+        ->toContain('Booked: 2027-01-15 12:00 · me')
+        ->toContain("Form for the doctor: {$question['label_en']} · ".IntakeFixtures::PROBLEM)
+        ->toContain('Questions about danger signs: 2027-01-15 12:00 · none of these signs')
+        ->toContain("Recording for the doctor: 2027-01-15 12:00 · {$note->duration_s} · seconds · The recording itself is not in this copy. You can listen to it on the page of the consult.")
+        ->and($all)->not->toContain($note->file_id)->not->toContain('Rahima fever');
+    $appointment = wp12a_e_only($resources, 'Appointment')[0];
+    expect($appointment)->toMatchArray(['id' => $booking->id, 'status' => 'pending', 'start' => '2027-01-18T03:00:00Z', 'end' => '2027-01-18T03:30:00Z'])
+        ->and($appointment['participant'][0]['actor'])->toBe(['reference' => "Patient/{$this->person->id}"])
+        ->and(array_column($appointment['extension'], 'valueInteger'))->toBe([$note->duration_s])
+        ->and(wp12a_e_only($resources, 'QuestionnaireResponse'))->toHaveCount(2)
+        ->and(data_get(wp12a_e_only($resources, 'QuestionnaireResponse'), '0.item.0.answer.0.valueString'))->toBe(IntakeFixtures::PROBLEM);
+});
+
+it('says in which order the time changed, who cancelled and what comes back, and which signs were ticked', function (): void {
+    $booking = Booking::factory()->create(['person_id' => $this->person->id, 'slot_id' => BookingFixtures::slot($this->doctor, '2027-01-18 09:00'), 'status' => 'cancelled',
+        'cancelled_at' => now(), 'cancelled_by' => $this->user->id, 'refund_bp' => 5000, 'refund_reason' => 'patient_cancel', 'refund_decided_at' => now(), 'refund_to' => 'wallet']);
+    foreach ([['2027-01-17 10:00', '2027-01-18 09:00', 'doctor_out', 60], ['2027-01-16 08:00', '2027-01-17 10:00', 'patient', 120]] as [$from, $to, $cause, $ago]) {
+        BookingMove::factory()->create(['booking_id' => $booking->id, 'from_start' => CalendarFixtures::at($from), 'to_start' => CalendarFixtures::at($to), 'moved_by' => $this->user->id,
+            'cause' => $cause, 'moved_at' => now()->subMinutes($ago)]);
+    }
+    $sign = RuleSetFixtures::activeEntryId(RuleSetKind::DangerSigns);
+    DangerSignCheck::factory()->emergencyShown()->create(['person_id' => $this->person->id, 'ticked_sign_ids' => [$sign]]);
+
+    [, $lines, $resources] = wp12a_e_copy($this->user, $this->person);
+
+    $label = DB::table('danger_signs')->where('id', $sign)->value('label_en');
+    expect(array_values(array_filter($lines, fn (string $line): bool => str_starts_with($line, 'Time changed'))))->toBe([
+        'Time changed: 2027-01-16 08:00 · to · 2027-01-17 10:00 · me',
+        'Time changed: 2027-01-17 10:00 · to · 2027-01-18 09:00 · me · the doctor could not come',
+    ])->and($lines)->toContain('Cancelled: 2027-01-15 12:00 · me')
+        ->toContain('Money back: ৳250 · cancelled by the patient · to the wallet of the account')
+        ->toContain("Questions about danger signs: 2027-01-15 12:00 · a danger sign was ticked, 999 was shown · {$label}")
+        ->and(wp12a_e_only($resources, 'Appointment')[0]['status'])->toBe('cancelled');
+});
+
+it('names somebody only while they care for the person, and never a colleague of ours or what the office typed', function (): void {
+    $caregiver = BookingFixtures::caregiver($this->person, ['bookings']);
+    $office = User::factory()->kind('staff')->create();
+    foreach (['2027-01-18 09:00' => $caregiver->id, '2027-01-18 10:00' => $office->id] as $start => $by) {
+        Booking::factory()->create(['person_id' => $this->person->id, 'slot_id' => BookingFixtures::slot($this->doctor, $start), 'status' => 'cancelled', 'booked_by_user_id' => $by,
+            'cancelled_at' => now(), 'cancelled_by' => $office->id, 'cancel_reason' => 'Her neighbour Jamal rang twice']);
+    }
+
+    [$while, $linesWhile] = wp12a_e_copy($this->user, $this->person);
+    CaregiverLink::query()->where('caregiver_user_id', $caregiver->id)->update(['status' => 'revoked', 'revoked_at' => now(), 'ended_by' => $this->user->id]);
+    $this->clock->advance('1 day');
+    [$after, $linesAfter] = wp12a_e_copy($this->user, $this->person);
+
+    expect($linesWhile)->toContain('Booked: 2027-01-15 12:00 · Karim Uddin')->toContain('Booked: 2027-01-15 12:00 · our office')->toContain('Cancelled: 2027-01-15 12:00 · our office')
+        ->and($linesAfter)->toContain('Booked: 2027-01-15 12:00 · a former member')
+        ->and($after)->not->toContain('Karim Uddin')
+        ->and($while.$after)->not->toContain($office->id)->not->toContain('Jamal');
+});
+
+it('gives a manager the bookings of the child and nothing of their own', function (): void {
+    $child = BookingFixtures::child($this->person);
+    PeopleFixtures::sync($this->person);
+    $own = Booking::factory()->create(['person_id' => $this->person->id, 'slot_id' => BookingFixtures::slot($this->doctor, '2027-01-18 09:00'), 'status' => 'cancelled']);
+    $childs = Booking::factory()->create(['person_id' => $child->id, 'slot_id' => BookingFixtures::slot($this->doctor, '2027-01-18 10:00'), 'status' => 'cancelled', 'booked_by_user_id' => $this->user->id]);
+
+    [$all] = wp12a_e_copy($this->user, $child);
+
+    expect($all)->toContain($childs->number)->not->toContain($own->number);
+});
+
+it('leaves out the name of a doctor whose data was erased, and a recording that is gone', function (): void {
+    $booking = Booking::factory()->create(['person_id' => $this->person->id, 'slot_id' => BookingFixtures::slot($this->doctor, '2027-01-18 09:00'), 'status' => 'cancelled']);
+    $note = VoiceNote::factory()->create(['booking_id' => $booking->id]);
+    DB::table('files')->where('id', $note->file_id)->update(['deleted_at' => now()]);
+    $name = DB::table('doctors')->where('id', $this->doctor)->value('full_name');
+    DB::table('doctors')->where('id', $this->doctor)->update(['is_bookable' => false, 'status' => 'left', 'erased_at' => now()]);
+
+    [$all] = wp12a_e_copy($this->user, $this->person);
+
+    expect($all)->toContain($booking->number)->not->toContain($name)->not->toContain('Recording for the doctor');
+});
+
+it('asks the same number of questions for one booking and for forty', function (): void {
+    $asked = function (): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        app()->make(BookingSection::class)->export($this->person->id, new ExportBundle);
+        DB::disableQueryLog();
+
+        return count(DB::getQueryLog());
+    };
+    $book = function (int $many): void {
+        for ($n = 0; $n < $many; $n++) {
+            $booking = Booking::factory()->create(['person_id' => $this->person->id, 'status' => 'cancelled', 'cancelled_by' => $this->user->id, 'cancelled_at' => now()]);
+            IntakeForm::factory()->create(['booking_id' => $booking->id]);
+            VoiceNote::factory()->create(['booking_id' => $booking->id]);
+            BookingMove::factory()->create(['booking_id' => $booking->id]);
+            DangerSignCheck::factory()->emergencyShown()->create(['person_id' => $this->person->id]);
+        }
+    };
+    $book(1);
+    $one = $asked();
+    $book(39);
+
+    expect($asked())->toBe($one)->and($one)->toBeLessThan(25);
+});
+
+it('has a word in both languages for every state, reason and kind it can meet', function (): void {
+    $words = [
+        ...array_map(fn (BookingStatus $one): string => "booking_status.{$one->value}", BookingStatus::cases()),
+        ...array_map(fn (RefundReason $one): string => "booking_refund.{$one->value}", RefundReason::cases()),
+        'booking_refund_to.original_method', 'booking_refund_to.wallet', 'booking_mode.video', 'booking_mode.audio',
+        'booking_label.first', 'booking_label.follow_up', 'booking_label.bmdc_follow_up', 'booking_danger.clear', 'booking_danger.emergency_shown',
+        'booking_by.office', 'booking_by.system', 'booking_by.helper', 'booking_to', 'booking_seconds', 'booking_recording_on_page',
+    ];
+    $missing = [];
+    foreach (['bn', 'en'] as $locale) {
+        foreach ($words as $word) {
+            if (__("accounts_export.value.{$word}", [], $locale) === "accounts_export.value.{$word}") {
+                $missing[] = "{$locale} {$word}";
+            }
+        }
+    }
+
+    expect($missing)->toBe([]);
+});

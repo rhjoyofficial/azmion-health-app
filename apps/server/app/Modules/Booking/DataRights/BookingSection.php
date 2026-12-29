@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Booking\DataRights;
+
+use App\Core\DataRights\ErasureContext;
+use App\Core\DataRights\ErasureReport;
+use App\Core\DataRights\ExportBundle;
+use App\Core\DataRights\PersonDataSection;
+use App\Core\Time\DhakaTime;
+use App\Modules\Accounts\Support\Erasure\ErasureLog;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * `booking.bookings` (plan-WP-12 decision 48): the bookings of a person in the copy of their data (BookingCopy) and at a deletion.
+ *
+ * A deletion keeps them: they are part of the health record, which has its own years. The form and the recording go when those
+ * years are over (PurgeIntakeAfterYearsJob), so the outcome names their last day. Only the words the office typed when it
+ * cancelled go now: nobody is treated by them, and a name may stand in them.
+ */
+final class BookingSection implements PersonDataSection
+{
+    public const string KEY = 'booking.bookings';
+
+    private const string RECORD = 'part of the health record, '.HealthRecordYears::RULE.', plan-WP-12 decision 48';
+
+    public function __construct(private readonly BookingCopy $copy, private readonly HealthRecordYears $years) {}
+
+    public function key(): string
+    {
+        return self::KEY;
+    }
+
+    public function tables(): array
+    {
+        return ['bookings', 'booking_status_history', 'booking_moves', 'danger_sign_checks', 'intake_forms', 'voice_notes'];
+    }
+
+    public function export(string $personId, ExportBundle $bundle): void
+    {
+        $this->copy->write(self::KEY, $personId, $bundle);
+    }
+
+    public function erase(string $personId, ErasureContext $ctx): ErasureReport
+    {
+        $words = ErasureLog::anonymise($ctx, 'bookings', 'UPDATE bookings SET cancel_reason = NULL WHERE person_id = ? AND cancel_reason IS NOT NULL RETURNING id', [$personId]);
+        $lastDay = $this->years->endFor($personId);
+        $until = 'kept until '.($lastDay === null ? 'the years are over' : DhakaTime::date($lastDay)).', later if the health record grows or a legal hold stands: '.self::RECORD;
+        $ofBookings = fn (string $table): int => DB::table($table)->whereIn('booking_id', DB::table('bookings')->select('id')->where('person_id', $personId))->count();
+
+        return (new ErasureReport)
+            ->anonymised('bookings', $words, ['cancel_reason'])
+            ->kept('bookings', DB::table('bookings')->where('person_id', $personId)->count(), self::RECORD)
+            ->kept('booking_status_history', $ofBookings('booking_status_history'), self::RECORD)
+            ->kept('booking_moves', $ofBookings('booking_moves'), self::RECORD)
+            ->kept('danger_sign_checks', DB::table('danger_sign_checks')->where('person_id', $personId)->count(), self::RECORD)
+            ->kept('intake_forms', $ofBookings('intake_forms'), $until)
+            ->kept('voice_notes', $ofBookings('voice_notes'), $until);
+    }
+}

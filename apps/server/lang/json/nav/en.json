@@ -33,9 +33,13 @@
     "nav.acting_for.end_session": "End session",
     "nav.sample_ribbon": "Sample data",
     "nav.low_data.label": "Low data",
+    "nav.large_text.label": "Large text",
     "nav.website.label": "Website menu",
     "nav.website.find_doctor": "Find a doctor",
     "nav.website.how_it_works": "How it works",
+    "nav.website.services": "Services",
+    "nav.website.faq": "Questions and answers",
+    "nav.website.blog": "Health blog",
     "nav.website.perks": "Perks",
     "nav.website.for_doctors": "For doctors",
     "nav.website.help": "Help",
@@ -57,6 +61,8 @@
     "nav.footer.help_centre": "Help centre",
     "nav.footer.contact": "Contact us",
     "nav.footer.verify_rx": "Verify a prescription",
+    "nav.footer.legal": "Legal information",
+    "nav.footer.consent": "Consent texts",
     "nav.footer.terms": "Terms",
     "nav.footer.privacy": "Privacy notice",
     "nav.footer.refund": "Refund policy",
@@ -119,5 +125,8 @@
     "nav.demo.state.error": "Error",
     "nav.demo.state.partial": "Partial",
     "nav.demo.state.offline": "Offline",
-    "nav.sidebar.drawer_description": "The main menu of this page."
+    "nav.sidebar.drawer_description": "The main menu of this page.",
+    "nav.console.application": "My application",
+    "nav.console.shifts": "My shifts",
+    "nav.console.credentials": "Credentials"
 }

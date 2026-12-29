@@ -54,7 +54,20 @@ const RECORD_HISTORY_ACTIONS = [
     'cms_entries' => [
         'cms.entry_created', 'cms.version_saved', 'cms.version_restored', 'cms.published', 'cms.scheduled',
         'cms.unpublished', 'cms.legal_draft_set', 'cms.legal_draft_cleared', 'cms.order_set', 'cms.schedule_folded',
+        'cms.topics_set',
     ],
+    // WP-23: a health video.
+    'health_videos' => [
+        'video.created', 'video.text_changed', 'video.film_arrived', 'video.film_ready', 'video.film_failed',
+        'video.film_removed', 'video.film_tried_again', 'video.film_given_up', 'video.cover_changed', 'video.captions_changed',
+        'video.website_allowed', 'video.website_refused', 'video.submitted', 'video.taken_back', 'video.approved',
+        'video.sent_back', 'video.published', 'video.withdrawn', 'video.unpublished', 'video.deleted',
+        'video.person_shown', 'video.files_removed',
+    ],
+    // Topics of videos have no history page either; the same reason as the next line.
+    'health_video_topics' => ['video_topic.created', 'video_topic.changed'],
+    // Blog topics have no history page; their actions are named for the day one shows them (plan-WP-10 decision 22a).
+    'cms_topics' => ['cms.topic_created', 'cms.topic_changed', 'cms.topic_deleted'],
 ];
 
 beforeEach(function (): void {
@@ -113,7 +126,7 @@ function recordHistoryAuditedActions(): array
         }
         preg_match_all('/->audit\(\s*([^,]+?),/s', (string) file_get_contents($file->getPathname()), $calls);
         foreach ($calls[1] as $argument) {
-            preg_match_all("/'((?:role|staff|rule_set|area|areas|cms|account|data_request|deletion|export)\.[a-z_]+)'/", $argument, $literals);
+            preg_match_all("/'((?:role|staff|rule_set|area|areas|cms|account|data_request|deletion|export|video|video_topic)\.[a-z_]+)'/", $argument, $literals);
             foreach ($literals[1] as $action) {
                 // A CMS picture is written on its file row (decision 42a), not on the entry: not a history subject.
                 if (! str_starts_with($action, 'cms.image_')) {
@@ -144,6 +157,7 @@ it('has one history route per record type, each behind the read right of its rec
         // Settings keep their own history page behind the setting policy (decision 11), not a permission key.
         'admin/settings/{setting}/history' => ['history,setting'],
         'admin/staff/{staffUser}/history' => ['foundation.roles.manage'],
+        'admin/videos/{video}/history' => ['education.reports.read'],
     ]);
 });
 
@@ -318,4 +332,27 @@ it('lists every action the code writes on these records, so a new one cannot mis
 
     expect(array_values(array_diff(recordHistoryAuditedActions(), $listed)))->toBe([])
         ->and(recordHistoryAuditedActions())->toContain('role.permissions_changed', 'staff.invited', 'area.updated', 'cms.unpublished', 'account.registered', 'deletion.accepted');
+});
+
+it('has words in both languages for every field the audit of a health video names', function (): void {
+    $fields = ['status', 'fail_code', 'public_allowed', 'publisher_type', 'language', 'has_speech', 'topic_id', 'title', 'description', 'duration_seconds',
+        'cover_file_id', 'caption_file_id', 'files_removed_at', 'person_shown_at', 'known_film', 'known_film_video_id'];
+    // What stands in the calls themselves; a list of changed columns comes from the form (VideoTextRequest).
+    preg_match_all("/'([a-z_]+)' =>/", implode('', array_map(
+        function (SplFileInfo $file): string {
+            preg_match_all('/->audit\((?:(?!\);).)*\);/s', (string) file_get_contents($file->getPathname()), $calls);
+
+            return implode('', array_filter($calls[0], fn (string $call): bool => str_contains($call, '$video')));
+        },
+        array_filter(iterator_to_array(new RecursiveIteratorIterator(new RecursiveDirectoryIterator(app_path('Modules/Education'), FilesystemIterator::SKIP_DOTS)), false),
+            fn (SplFileInfo $file): bool => $file->getExtension() === 'php'),
+    )), $written);
+    expect(array_diff($written[1], $fields))->toBe([]);
+
+    foreach (['bn', 'en'] as $locale) {
+        $words = json_decode((string) file_get_contents(lang_path("json/admin_common/{$locale}.json")), true, flags: JSON_THROW_ON_ERROR);
+        foreach ($fields as $field) {
+            expect($words["admin_common.history.field.{$field}"] ?? '')->not->toBe('', "{$locale} {$field}");
+        }
+    }
 });

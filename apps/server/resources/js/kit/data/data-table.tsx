@@ -45,6 +45,8 @@ export type Column<T> = {
     align?: 'start' | 'center' | 'end';
     /** Shown on narrow-screen cards, lowest first (1 = the card title). */
     priority?: number;
+    /** On a card the line of a row that has nothing here is left out. In the table the cell says it itself. */
+    isEmpty?: (row: T) => boolean;
 };
 
 export type DataTableSelection = {
@@ -99,7 +101,7 @@ function sortOf(
  * The box around the table. While the table is wider than its place the box scrolls, and then it
  * can take the keyboard focus (a region with the name of the table); a table that fits is no stop.
  */
-function ScrollBox({
+export function ScrollBox({
     label,
     children,
 }: {
@@ -384,19 +386,24 @@ export function DataTable<T>({
                                     </div>
                                     {rest.length > 0 ? (
                                         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-body">
-                                            {rest.map((column) => (
-                                                <div
-                                                    key={column.key}
-                                                    className="contents"
-                                                >
-                                                    <dt className="text-text-secondary">
-                                                        {column.header}
-                                                    </dt>
-                                                    <dd className="text-text-primary">
-                                                        {column.cell(row)}
-                                                    </dd>
-                                                </div>
-                                            ))}
+                                            {rest
+                                                .filter(
+                                                    (column) =>
+                                                        !column.isEmpty?.(row),
+                                                )
+                                                .map((column) => (
+                                                    <div
+                                                        key={column.key}
+                                                        className="contents"
+                                                    >
+                                                        <dt className="text-text-secondary">
+                                                            {column.header}
+                                                        </dt>
+                                                        <dd className="text-text-primary">
+                                                            {column.cell(row)}
+                                                        </dd>
+                                                    </div>
+                                                ))}
                                         </dl>
                                     ) : null}
                                 </div>

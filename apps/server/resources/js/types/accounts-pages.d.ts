@@ -254,7 +254,8 @@ export type ConsentPurpose =
     | 'improvement'
     | 'offers'
     | 'consult'
-    | 'sharing';
+    | 'sharing'
+    | 'consult_form';
 
 /** `consent_records.context` (decision 27 adds family and dependant). */
 export type ConsentContext =
@@ -362,6 +363,8 @@ export type FamilyMemberPageProps = {
         /** POST; family_manager only. */
         addAllergy: string | null;
         addCondition: string | null;
+        /** GET the health records, where the viewer may read them (`vault_all`); null otherwise. Always sent. */
+        vault?: string | null;
         /** GET PA-91 for this person (manage scope). */
         sharing: string | null;
         /** GET PA-96 for this person (manage scope). */
@@ -418,6 +421,11 @@ export type FamilyMemberRow = {
     ownAccountOffered: boolean;
     /** GET the member page; null for another adult who gives the viewer no `profile` scope (that page answers 404). */
     url: string | null;
+    /**
+     * GET the health records of this person, where the viewer may read them (`vault_all`): also when that is all they were
+     * given and `url` is null. Always sent.
+     */
+    vaultUrl?: string | null;
     /** GET the consent page of a dependant whose consent is due; null otherwise, and for a viewer who does not manage them. */
     consentUrl: string | null;
     /**
@@ -627,6 +635,8 @@ export type CaregiverLinkRow = {
     /** The caregiver is switched off (CR-28): the name with "Not in use now"; only the end action. Always sent; optional until F4. */
     notInUse?: boolean;
     scopes: CaregiverScope[];
+    /** The caregiver may book, but this link was agreed to before the text named the form and the recording: say why they are closed. */
+    formClosed: boolean;
     validUntil: string | null;
     acceptedAt: string;
     /** GET PA-90 to change it. */
@@ -652,6 +662,8 @@ export type CaredForRow = {
     linkId: string;
     person: PersonRef;
     scopes: CaregiverScope[];
+    /** The caregiver may book, but this link was agreed to before the text named the form and the recording: say why they are closed. */
+    formClosed: boolean;
     validUntil: string | null;
     /** GET the person page (FamilyMemberPageProps): display identity and what the scopes allow. */
     personUrl: string;
@@ -705,6 +717,8 @@ export type CaregiverLinkPageProps = {
         linkId: string;
         caregiverName: string;
         scopes: CaregiverScope[];
+        /** This link was agreed to before the text named the form and the recording: with the tick for booking the page says why they stay closed. */
+        formClosed: boolean;
         validUntil: string | null;
         acceptedAt: string;
     } | null;

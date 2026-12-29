@@ -315,7 +315,7 @@ afterEach(function (): void {
 it('a legal hold against the run: the hold that comes first stops it, the one that comes second is refused', function (string $on, string $goesFirst, string $isolation): void {
     [, $person] = eraseRacePatient();
     $admin = eraseRaceCommitted(fn (): User => AccessFixtures::staff(['ADM'], 'Admin One'));
-    $subject = $on === 'person' ? $person->id : eraseRaceCommitted(fn (): string => (string) Consult::factory()->create(['booking_id' => Booking::factory()->create(['person_id' => $person->id])->id])->id);
+    $subject = $on === 'person' ? $person->id : eraseRaceCommitted(fn (): string => (string) Consult::factory()->create(['booking_id' => Booking::factory()->create(['person_id' => $person->id, 'status' => 'completed'])->id])->id);
     [$request] = eraseRaceDue($this->clock, $person);
     $moves = [
         'hold' => fn () => app(PlaceLegalHold::class)->handle($admin, $on, $subject, 'Court order 12 of 2027, Barguna'),

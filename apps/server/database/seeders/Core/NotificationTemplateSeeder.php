@@ -50,6 +50,34 @@ final class NotificationTemplateSeeder extends Seeder
         'security.staff_own_phone_changed' => ['আপনার ফোন নম্বর বদলানো হয়েছে', 'আপনার অ্যাকাউন্টের ফোন নম্বর বদলানো হয়েছে। আপনি না জানলে এখনই অন্য একজন অ্যাডমিনকে জানান।', 'Your phone number was changed', 'The phone number of your account was changed. If you did not expect this, tell another admin now.'],
         'security.staff_approval_refused' => ['অনুরোধ প্রত্যাখ্যাত', 'আপনার পাঠানো একটি অ্যাডমিন অ্যাকাউন্ট পরিবর্তনের অনুরোধ অন্য একজন অ্যাডমিন প্রত্যাখ্যান করেছেন।', 'Request refused', 'Another admin refused your request to change an admin account.'],
         'security.admin_role_granted' => ['অ্যাডমিন ভূমিকা দেওয়া হয়েছে', 'একজন অ্যাডমিন আরেকটি অ্যাকাউন্টকে অ্যাডমিন ভূমিকা দিয়েছেন। কর্মী তালিকায় দেখুন।', 'Admin role given', 'An admin gave the admin role to another account. See the staff list.'],
+        'security.doctor_approved' => ['একজন ডাক্তার অনুমোদিত হয়েছেন', 'একজন যাচাইকারী একজন ডাক্তারের আবেদন অনুমোদন করেছেন। ডাক্তার তালিকায় দেখুন।', 'A doctor was approved', 'A reviewer approved the application of a doctor. See the doctors list.'],
+        'security.own_second_step_reset' => ['আপনার পিন রিসেট করা হয়েছে', 'একজন অ্যাডমিন আপনার পিন ও দ্বিতীয় ধাপ রিসেট করেছেন, আর সব ডিভাইস সাইন আউট করা হয়েছে। আপনি এটি চেয়ে না থাকলে এখনই সাপোর্টে যোগাযোগ করুন।', 'Your PIN was reset', 'An admin reset your PIN and second step, and every device was signed out. If you did not ask for this, contact support now.'],
+        'security.doctor_recovery_paired' => ['একজন ডাক্তারের নম্বর ও পিন দুটোই বদলেছে', 'অল্প সময়ের মধ্যে একজন ডাক্তারের সাইন ইনের নম্বর বদলানো ও পিন রিসেট করা হয়েছে, দুজন আলাদা অ্যাডমিন করেছেন। অডিট লগে দেখুন, ঠিক না হলে অ্যাকাউন্টটি বন্ধ করুন।', 'Number and PIN of a doctor both changed', 'Within a short time the sign-in number of a doctor was changed and the PIN was reset, by two different admins. See the audit log, and lock the account if this is not right.'],
+    ];
+
+    /** plan-WP-11 decision 51: in-app only, general words. @var array<string, array{0: string, 1: string, 2: string, 3: string}> */
+    public const array DOCTORS = [
+        'doctor.application_received' => ['আপনার আবেদন জমা হয়েছে', 'একজন যাচাইকারী আপনার আবেদন দেখবেন। উত্তর এলে আপনি বার্তা পাবেন।', 'Your application was sent', 'A reviewer will check your application. You get a message when there is an answer.'],
+        'staff.doctor_application_waiting' => ['ডাক্তারের আবেদন যাচাইয়ের অপেক্ষায়', 'একজন ডাক্তারের আবেদন, নথি বা প্রোফাইল পরিবর্তন যাচাইয়ের অপেক্ষায় আছে।', 'A doctor waits for review', 'An application, a document or a profile change of a doctor waits for review.'],
+        'doctor.schedule_changed_by_staff' => ['আপনার সময়সূচি বদলানো হয়েছে', 'দরদীর একজন কর্মী আপনার সময়সূচি বদলেছেন। নতুন সময়সূচি দেখে নিন।', 'Your schedule was changed', 'Dorodi staff changed your schedule. Please check the new one.'],
+        // To operations and the admins, with the application or the doctor as its link: never why it waits.
+        'staff.doctor_application_not_erased' => ['একজন ডাক্তারের তথ্য মোছা যায়নি', 'একজন ডাক্তার বা আবেদনকারীর তথ্য নির্দিষ্ট দিনে মোছা যায়নি। কিছুই মোছা হয়নি। প্রতি রাতে আবার চেষ্টা করা হবে। পেজটি খুলে দেখুন।', 'The data of a doctor was not erased', 'The data of a doctor or an applicant could not be erased on its day. Nothing was deleted. We try again every night. Please open the page and check it.'],
+    ];
+
+    /**
+     * The notices of the fee offers (plan-WP-11 decisions 26, 30, 51), key => [bn title, bn body, en title, en body]. The
+     * doctor reads the amount and the day; staff read only that there is news.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array FEES = [
+        'doctor.fee_offer_made' => ['ফির নতুন প্রস্তাব', 'অফিস আপনার জন্য {{fee}} ফির প্রস্তাব দিয়েছে, {{day}} থেকে। কনসোলে দেখে উত্তর দিন।', 'New fee offer', 'The office offers you a fee of {{fee}} from {{day}}. Open the console to answer.'],
+        'doctor.fee_offer_countered' => ['ফির প্রস্তাবের উত্তর এসেছে', 'আপনার প্রস্তাবের উত্তরে অফিস {{fee}} বলেছে, {{day}} থেকে। কনসোলে দেখে উত্তর দিন।', 'Another amount was offered', 'The office answered your offer with {{fee}} from {{day}}. Open the console to answer.'],
+        'doctor.fee_offer_accepted' => ['ফির প্রস্তাবে অফিস রাজি', 'আপনার প্রস্তাব করা {{fee}} ফি {{day}} থেকে চালু হবে।', 'Your fee offer was accepted', 'The fee of {{fee}} you offered starts on {{day}}.'],
+        'doctor.fee_offer_declined' => ['ফির প্রস্তাবে অফিস রাজি হয়নি', 'আপনার {{fee}} ফির প্রস্তাবে অফিস রাজি হয়নি। কারণ কনসোলে দেখুন।', 'Your fee offer was declined', 'The office declined your offer of {{fee}}. The reason is in the console.'],
+        'doctor.fee_offer_withdrawn' => ['ফির প্রস্তাব ফিরিয়ে নেওয়া হয়েছে', 'অফিস তার {{fee}} ফির প্রস্তাব ফিরিয়ে নিয়েছে।', 'A fee offer was withdrawn', 'The office withdrew its offer of {{fee}}.'],
+        'doctor.fee_future_withdrawn' => ['নতুন ফি চালু হচ্ছে না', '{{day}} থেকে {{fee}} ফি চালু হওয়ার কথা ছিল। অফিস তা ফিরিয়ে নিয়েছে, তাই আগের ফি থাকবে।', 'The new fee will not start', 'The fee of {{fee}} from {{day}} was withdrawn by the office. The fee you have now stays.'],
+        'staff.fee_offer_waiting' => ['ফির প্রস্তাবে নতুন খবর', 'একজন ডাক্তার ফির প্রস্তাব দিয়েছেন বা উত্তর দিয়েছেন। ডাক্তারের পাতায় ফি অংশে দেখুন।', 'News about a fee offer', 'A doctor made or answered a fee offer. See the fees on the page of the doctor.'],
     ];
 
     /**
@@ -127,6 +155,19 @@ final class NotificationTemplateSeeder extends Seeder
         'accounts.phone_return_received' => ['পুরোনো নম্বরের মালিক অ্যাকাউন্ট ফেরত চান', 'একটি অ্যাকাউন্ট যে নম্বর ছেড়ে গেছে, সেই নম্বর থেকে অ্যাকাউন্টটি ফেরত চাওয়া হয়েছে। অ্যাকাউন্টটি লক করা আছে। তিনি মালিক হতে পারেন, আবার মালিকের পুরোনো ফোন যার হাতে তিনিও হতে পারেন। দুই নম্বরেই ফোন করুন।', 'An account is asked back', 'The holder of a number that an account has left asks for the account back. The account is locked. They may be the owner, or somebody who has the owner\'s old phone. Call both numbers.'],
         'accounts.phone_return_objected' => ['দুই পক্ষই অ্যাকাউন্ট নিজের বলছেন', 'যে অ্যাকাউন্ট ফেরত চাওয়া হয়েছে, তার এখনকার নম্বর থেকে জানানো হয়েছে যে অ্যাকাউন্টটি তাঁর। অনুরোধটি খোলা আছে এবং আবার যাচাই করতে হবে। দুই পক্ষের সাথেই কথা বলুন।', 'Both sides say the account is theirs', 'An account is asked back, and the number it has now says the account is theirs. The request stays open and must be checked again. Speak to both sides.'],
         'accounts.phone_move_received' => ['নম্বর বদলের একটি অনুরোধ অপেক্ষায় আছে', 'পুরোনো নম্বর হারানো একজন রোগী অ্যাকাউন্ট নতুন নম্বরে নিতে চেয়েছেন। নম্বর বদলের পাতায় অনুরোধটি যাচাই করুন।', 'A number move waits', 'A patient who lost the old number asked to move the account to a new one. Check the request on the number moves page.'],
+    ];
+
+    /**
+     * The in-app notices of the vault (plan-WP-18 decisions 41 and 49), sent by VaultNotices. They say that something
+     * happened and where to look: no name, no title, no value, no health word (T13). VaultTemplateLintTest holds them to it.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}> key => [bn title, bn body, en title, en body]
+     */
+    public const array VAULT = [
+        // To the doctor.
+        'vault.share.received' => ['আপনার সাথে রেকর্ড শেয়ার করা হয়েছে', 'একজন রোগী আপনার সাথে রেকর্ড শেয়ার করেছেন। দেখতে "আমার সাথে শেয়ার করা" খুলুন।', 'Records shared with you', 'A patient shared records with you. Open Shared with me to see them.'],
+        // To everybody who answers for the person: no PIN was asked, so they must hear of it (CR-29).
+        'vault.share.started' => ['কাগজ শেয়ার করা হয়েছে', 'স্বাস্থ্য রেকর্ড থেকে কাগজ শেয়ার করা হয়েছে। দেখতে বা বন্ধ করতে "আমার শেয়ার" খুলুন।', 'Papers were shared', 'Papers were shared from the health records. Open My shares to see or stop it.'],
     ];
 
     /**
@@ -227,6 +268,83 @@ final class NotificationTemplateSeeder extends Seeder
     ];
 
     /**
+     * The duty roster (plan-WP-11 decision 52, group E1), to the doctor concerned. {{date}}, {{from}} and {{to}} are Dhaka
+     * time; a doctor taken off a shift gets the notice of a cancelled one. The last one is for operations: a published shift
+     * has nobody who can work for a seat; {{date}} and {{time}} are those of the first such shift.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}> as SECURITY
+     */
+    public const array ROSTER = [
+        'doctor.shift_published' => ['নতুন ডিউটি', '{{date}} তারিখে {{from}} থেকে {{to}} আপনার ডিউটি আছে। "আমার শিফট" পাতায় দেখুন।', 'New duty shift', 'You are on duty on {{date}} from {{from}} to {{to}}. See "My shifts".'],
+        'doctor.shift_changed' => ['ডিউটির সময় বদলেছে', 'আপনার ডিউটির নতুন সময়: {{date}}, {{from}} থেকে {{to}}।', 'Duty shift changed', 'The new time of your duty: {{date}}, {{from}} to {{to}}.'],
+        'doctor.shift_cancelled' => ['ডিউটি বাতিল', '{{date}} তারিখে {{from}} থেকে {{to}} আপনার ডিউটি বাতিল হয়েছে।', 'Duty shift cancelled', 'Your duty on {{date}} from {{from}} to {{to}} is cancelled.'],
+        'doctor.duty_roles_changed' => ['ডিউটির দায়িত্ব বদলেছে', '{{date}} তারিখে আপনার ডিউটির দায়িত্ব বদলানো হয়েছে। প্রশ্ন থাকলে অপারেশনস টিমকে জানান।', 'Duty roles changed', 'Your duty roles were changed on {{date}}. If you have a question, ask the operations team.'],
+        'staff.duty_seat_empty' => ['একটি শিফটে কাজ করার মতো কেউ নেই', '{{date}} তারিখে {{time}}-এর শিফটে কাজ করতে পারেন এমন ডিউটি ডাক্তার বা সুপারভাইজার নেই। রোস্টারে অন্য একজনকে দিন, আর পরের শিফটগুলোও দেখে নিন।', 'A shift has nobody who can work', 'The shift on {{date}} at {{time}} has no duty doctor or no supervisor who can work. Add somebody in the roster, and check the shifts after it too.'],
+    ];
+
+    /** Swap and give-up requests (plan-WP-11 decision 45): the day and the time only, never a name, a note or a reason. */
+    public const array SWAPS = [
+        'doctor.shift_swap_asked' => ['একজন সহকর্মী আপনাকে শিফট দিতে চান', '{{date}} তারিখে {{time}}-এর শিফট আপনি নিতে পারবেন কি না জানান। "আমার শিফট" পাতায় উত্তর দিন।', 'A colleague asks you to take a shift', 'Can you take the shift on {{date}} at {{time}}? Answer in "My shifts".'],
+        'doctor.shift_swap_answered' => ['সহকর্মী উত্তর দিয়েছেন', '{{date}} তারিখে {{time}}-এর শিফট নিয়ে আপনার অনুরোধের উত্তর এসেছে। "আমার শিফট" পাতায় দেখুন।', 'Your colleague answered', 'There is an answer to your request about the shift on {{date}} at {{time}}. See "My shifts".'],
+        'doctor.shift_swap_decided' => ['শিফট বদলের সিদ্ধান্ত হয়েছে', '{{date}} তারিখে {{time}}-এর শিফটের অনুরোধ নিয়ে সিদ্ধান্ত হয়েছে। "আমার শিফট" পাতায় দেখুন।', 'Decision about a shift request', 'The request about the shift on {{date}} at {{time}} is decided. See "My shifts".'],
+        'doctor.shift_swap_closed' => ['শিফটের অনুরোধ বন্ধ হয়েছে', '{{date}} তারিখে {{time}}-এর শিফটের অনুরোধ আর খোলা নেই। আপনাকে কিছু করতে হবে না।', 'Shift request closed', 'The request about the shift on {{date}} at {{time}} is not open any more. You do not need to do anything.'],
+        'staff.shift_swap_waiting' => ['শিফটের একটি অনুরোধ সিদ্ধান্তের অপেক্ষায়', '{{date}} তারিখে {{time}}-এর শিফট নিয়ে একটি অনুরোধ আছে। শিফট শুরুর আগে সিদ্ধান্ত দিন।', 'A shift request waits for a decision', 'There is a request about the shift on {{date}} at {{time}}. Decide before the shift starts.'],
+    ];
+
+    /**
+     * plan-WP-11 decision 51, group B: in-app only, general words. No template holds a reason, a document or a number.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array DOCTOR_REVIEW = [
+        'doctor.application_changes_requested' => ['আবেদনে কিছু ঠিক করতে হবে', 'যাচাইকারী আপনার আবেদনে কিছু ঠিক করতে বলেছেন। আবেদনটি খুলে দেখুন, ঠিক করে আবার পাঠান।', 'Your application needs changes', 'The reviewer asked you to correct something. Open your application, correct it and send it again.'],
+        'doctor.application_approved' => ['আপনার আবেদন অনুমোদিত হয়েছে', 'আপনি এখন দরদীতে ডাক্তার হিসেবে কাজ করতে পারবেন। সাইন ইন করে আপনার সময়সূচি দিন।', 'Your application is approved', 'You can now work as a doctor on Dorodi. Sign in and set your schedule.'],
+        'doctor.application_rejected' => ['আপনার আবেদন গ্রহণ করা হয়নি', 'কারণ ও আবার আবেদনের তারিখ আপনার আবেদনের পাতায় আছে।', 'Your application was not accepted', 'The reason and the day you may apply again are on your application page.'],
+        'doctor.credential_due' => ['নথির মেয়াদ শেষ হচ্ছে', 'আপনার একটি নথির মেয়াদ {{date}} তারিখে শেষ হবে। তার আগে নতুন নথি পাঠান।', 'A document ends soon', 'One of your documents ends on {{date}}. Send the new one before that day.'],
+        'doctor.credential_expired' => ['নথির মেয়াদ শেষ', 'আপনার একটি নথির মেয়াদ {{date}} তারিখে শেষ হয়েছে। নতুন নথি পাঠান।', 'A document has ended', 'One of your documents ended on {{date}}. Send the new one.'],
+        'doctor.credential_renewal_verified' => ['নতুন নথি গ্রহণ করা হয়েছে', 'আপনার পাঠানো নতুন নথি যাচাই করে গ্রহণ করা হয়েছে।', 'Your new document is accepted', 'The new document you sent was checked and accepted.'],
+        'doctor.credential_renewal_rejected' => ['নতুন নথি গ্রহণ করা হয়নি', 'আপনার পাঠানো নতুন নথি গ্রহণ করা হয়নি। কারণ দেখে আবার পাঠান।', 'Your new document was not accepted', 'The new document you sent was not accepted. Read the reason and send it again.'],
+        'doctor.document_missing' => ['একটি নথি দরকার', 'আপনার প্রোফাইলে একটি দরকারি নথি নেই। নথির পাতা খুলে সেটি পাঠান।', 'A document is needed', 'A required document is missing from your profile. Open your documents page and send it.'],
+        'doctor.status_suspended' => ['আপনার কাজ সাময়িক বন্ধ', 'দরদীতে আপনার ডাক্তার হিসেবে কাজ সাময়িক বন্ধ রাখা হয়েছে। জানতে সাপোর্টে যোগাযোগ করুন।', 'Your work is paused', 'Your work as a doctor on Dorodi is paused. Contact support to know more.'],
+        'doctor.status_reinstated' => ['আপনি আবার কাজ করতে পারবেন', 'দরদীতে আপনার ডাক্তার হিসেবে কাজ আবার চালু হয়েছে। আপনার সময়সূচি দেখে নিন।', 'You can work again', 'Your work as a doctor on Dorodi is open again. Please check your schedule.'],
+        'doctor.profile_change_decided' => ['প্রোফাইলের পরিবর্তন দেখা হয়েছে', 'আপনার পাঠানো প্রোফাইলের পরিবর্তন যাচাই হয়েছে। ফল আপনার প্রোফাইলে দেখুন।', 'Your profile change was checked', 'The profile change you sent was checked. See the answer on your profile.'],
+        'staff.doctor_expiry_failed' => ['ডাক্তারের মেয়াদ দেখার কাজ শেষ হয়নি', 'কোনো কোনো ডাক্তারের নথির মেয়াদ আজ দেখা যায়নি। কারিগরি দলকে এখনই জানান।', 'The check of ended documents failed', 'For some doctors the check of ended documents did not finish today. Tell the technical team now.'],
+    ];
+
+    /**
+     * plan-WP-12 decision 49, in-app only. A notice may be read by whoever holds the phone: no template holds a health word, the
+     * speciality, a price or a reason. BookingNotices sends them to the patient's side, the doctor and the office.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array BOOKINGS = [
+        'booking.confirmed' => ['বুকিং নিশ্চিত হয়েছে', '{{doctor}}-এর সাথে {{date}} তারিখে {{time}}-এ আপনার সময় ঠিক হয়েছে।', 'Booking confirmed', 'Your time with {{doctor}} is set for {{date}} at {{time}}.'],
+        'booking.paid_too_late' => ['সময়টি আর পাওয়া যায়নি', 'টাকা আসার আগেই {{date}} তারিখের {{time}}-এর বুকিং শেষ হয়ে গেছে। পুরো টাকা ফেরত পাবেন। চাইলে আবার বুক করুন।', 'The time was gone', 'The booking for {{date}} at {{time}} had ended before the payment came. You get all of it back. You can book again.'],
+        'booking.moved' => ['বুকিংয়ের সময় বদলেছে', '{{doctor}}-এর সাথে আপনার নতুন সময় {{date}} তারিখে {{time}}।', 'Booking moved', 'Your new time with {{doctor}} is {{date}} at {{time}}.'],
+        'booking.cancelled' => ['বুকিং বাতিল হয়েছে', '{{doctor}}-এর সাথে {{date}} তারিখের {{time}}-এর বুকিং বাতিল হয়েছে।', 'Booking cancelled', 'The booking with {{doctor}} on {{date}} at {{time}} is cancelled.'],
+        'booking.doctor_cannot_come' => ['ডাক্তার এই সময়ে আসতে পারবেন না', '{{doctor}} {{date}} তারিখে {{time}}-এ থাকতে পারবেন না। বুকিং খুলে অন্য সময় নিন, অথবা বাতিল করে পুরো টাকা ফেরত নিন।', 'The doctor cannot come at this time', '{{doctor}} cannot be there on {{date}} at {{time}}. Open the booking to choose another time, or cancel and get everything back.'],
+        'booking.doctor_new' => ['নতুন বুকিং', '{{date}} তারিখে {{time}}-এ একজন রোগী আপনার সময় নিয়েছেন।', 'New booking', 'A patient booked your time on {{date}} at {{time}}.'],
+        'booking.doctor_moved' => ['একটি বুকিং সরানো হয়েছে', 'একজন রোগী নতুন সময় নিয়েছেন: {{date}} তারিখে {{time}}।', 'A booking was moved', 'A patient chose another time: {{date}} at {{time}}.'],
+        'booking.doctor_cancelled' => ['একটি বুকিং বাতিল হয়েছে', '{{date}} তারিখের {{time}}-এর বুকিং বাতিল হয়েছে।', 'A booking was cancelled', 'The booking on {{date}} at {{time}} is cancelled.'],
+        'booking.office_doctor_out' => ['রোগীকে ফোন করতে হবে', '{{date}} তারিখে {{time}}-এর বুকিংয়ে ডাক্তার আসতে পারবেন না। রোগী এখনো অন্য সময় নেননি।', 'A patient has to be called', 'The doctor cannot come for the booking on {{date}} at {{time}}. The patient has not chosen another time yet.'],
+    ];
+
+    /**
+     * plan-WP-23 decision 28: the health videos, in-app only, general words. No title, no reason and no note.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array VIDEOS = [
+        'doctor.video_ready' => ['আপনার ভিডিও তৈরি', 'ভিডিওটি একবার দেখুন, তারপর অনুমোদনের জন্য পাঠিয়ে দিন।', 'Your video is ready', 'Watch it once, then send it for approval.'],
+        'doctor.video_failed' => ['একটি ভিডিও প্রস্তুত করা যায়নি', 'কারণ ও কী করতে হবে তা "আমার ভিডিও" পাতায় আছে।', 'A film could not be prepared', 'The reason and what to do are on the page My videos.'],
+        'doctor.video_approved' => ['আপনার ভিডিও অনুমোদিত হয়েছে', 'রোগীরা এখন ভিডিওটি দেখতে পারেন।', 'Your video is approved', 'Patients can see it now.'],
+        'doctor.video_sent_back' => ['একটি ভিডিও ফেরত এসেছে', 'কী ঠিক করতে হবে তা "আমার ভিডিও" পাতায় লেখা আছে।', 'A video was sent back', 'What to put right is written on the page My videos.'],
+        'doctor.video_taken_off' => ['আপনার একটি ভিডিও সরানো হয়েছে', 'রোগীরা এটি আর দেখতে পারেন না। কারণ "আমার ভিডিও" পাতায় আছে।', 'A video of yours was taken off', 'Patients no longer see it. The reason is on the page My videos.'],
+        'staff.video_waiting' => ['একটি ভিডিও অনুমোদনের অপেক্ষায়', 'একজন ডাক্তার একটি স্বাস্থ্য ভিডিও পাঠিয়েছেন। দেখে সিদ্ধান্ত দিন।', 'A video waits for approval', 'A doctor has sent a health video. Watch it and decide.'],
+        'staff.video_reported' => ['একটি ভিডিও নিয়ে রিপোর্ট এসেছে', 'একটি স্বাস্থ্য ভিডিও নিয়ে জরুরি রিপোর্ট আছে। আজই দেখুন।', 'A video was reported', 'There is an urgent report about a health video. Look at it today.'],
+    ];
+
+    /**
      * The text messages of the staff pages (plan-WP-09 decisions 36 and 54), key => [bn body, en body]. Sent by
      * StaffTexts through the SmsSender to a staff number: the invite, and after a phone change one to the old number and
      * one to the new. Brand first; no code, PIN or phone number; {{hours}} is the 24 hour sign-in window, {{link}} the
@@ -284,6 +402,11 @@ final class NotificationTemplateSeeder extends Seeder
             'দরদী: আপনার অ্যাকাউন্ট এখন এই নম্বর ব্যবহার করছে। অন্য সব ডিভাইস সাইন আউট করা হয়েছে। আপনি না করলে সাপোর্টে যোগাযোগ করুন।',
             'Dorodi: your account now uses this number. Every other device was signed out. If this was not you, contact support.',
         ],
+        // plan-WP-11 decision 50: an admin reset the PIN of a doctor. No name, no reason, no link.
+        'security.own_second_step_reset' => [
+            'দরদী: একজন অ্যাডমিন আপনার পিন রিসেট করেছেন। {{hours}} ঘণ্টার মধ্যে সাইন ইন করে নতুন পিন দিন। আপনি এটি চেয়ে না থাকলে এখনই সাপোর্টে যোগাযোগ করুন।',
+            'Dorodi: an admin reset your PIN. Sign in within {{hours}} hours and set a new one. If you did not ask for this, contact support now.',
+        ],
     ];
 
     public function run(): void
@@ -308,7 +431,7 @@ final class NotificationTemplateSeeder extends Seeder
         // number after a phone move, with the single-use freeze link (R12); it also has an in_app row like every key.
         // SECURITY_SMS adds the sms rows of the notices spec/03 sends by SMS (B-V5).
         $security = [];
-        foreach ([...self::SECURITY, ...self::ACCOUNTS] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
                 $security[] = ['key' => $key, 'channel' => 'in_app', 'locale' => $locale, 'title' => $title, 'body' => $body];
                 if ($key === 'security.phone_change_not_me') {

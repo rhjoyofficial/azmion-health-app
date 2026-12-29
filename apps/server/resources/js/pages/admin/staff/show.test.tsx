@@ -3,7 +3,7 @@
 // lock, unlock, reset second step (a second admin approves when the target holds ADM), and one's
 // own account without the role, BMDC and phone forms. Both languages, Light and Night, axe clean.
 import { router } from '@inertiajs/react';
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { LOOKS, applyTheme, lookName, setAdminPage } from '@/kit/test/admin';
@@ -222,6 +222,48 @@ describe('staff detail', () => {
                 },
             }),
         );
+    });
+
+    it('keeps the window with the reason when the page was open too long', async () => {
+        const user = userEvent.setup();
+        renderKit(<StaffShow {...props} />);
+        await user.type(
+            screen.getByRole('textbox', { name: 'BMDC number' }),
+            'SAMPLE-ML-0001',
+        );
+        await user.click(
+            screen.getByRole('button', { name: 'Save BMDC number' }),
+        );
+        const bmdc = await giveReason('Named medical lead');
+        await user.click(
+            within(bmdc).getByRole('button', { name: 'Save change' }),
+        );
+        const sentBmdc = visit.mock.lastCall![1]!;
+        act(() => {
+            sentBmdc.onError?.({ expired: '' });
+            sentBmdc.onFinish?.({} as never);
+        });
+        expect(screen.getByDisplayValue('Named medical lead')).toBeVisible();
+        await user.click(within(bmdc).getByRole('button', { name: 'Cancel' }));
+
+        // This one is sent without the shared run.
+        await user.type(
+            screen.getByRole('textbox', { name: /^Name/ }),
+            ' Khan',
+        );
+        await user.click(
+            screen.getByRole('button', { name: 'Save name and title' }),
+        );
+        const name = await giveReason('Married');
+        await user.click(
+            within(name).getByRole('button', { name: 'Save change' }),
+        );
+        const sentName = visit.mock.lastCall![1]!;
+        act(() => {
+            sentName.onError?.({ expired: '' });
+            sentName.onFinish?.({} as never);
+        });
+        expect(screen.getByDisplayValue('Married')).toBeVisible();
     });
 
     it('saves the BMDC number', async () => {

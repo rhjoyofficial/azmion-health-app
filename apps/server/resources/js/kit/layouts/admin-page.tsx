@@ -19,11 +19,13 @@ import {
     useStepUp,
 } from '@/kit/auth/step-up-dialog';
 import type { RunAction, RunOptions } from '@/kit/auth/step-up-dialog';
+import { FailedNote } from '@/kit/feedback/failed';
 import { toast } from '@/kit/feedback/toast';
 import { Icon } from '@/kit/icons/icon';
 import { useI18n } from '@/kit/i18n/i18n';
 import { adminNav } from '@/kit/navigation/admin-nav';
 import { AdminLayout } from '@/kit/layouts/work-area-layouts';
+import { useNextPage } from '@/lib/next-page';
 import { cn } from '@/lib/utils';
 import type { SessionTimeoutProps } from '@/types/auth-pages';
 
@@ -62,6 +64,7 @@ export function useAdminRun(): {
 } {
     const { t } = useI18n();
     const stepUp = useAdminStepUp();
+    const nextPage = useNextPage();
     const withStepUp = useStepUp({
         stepUpUrl: stepUp?.url ?? '',
         method: stepUp?.method ?? 'pin',
@@ -100,12 +103,15 @@ export function useAdminRun(): {
     const run: RunAction = (action, options = {}) => {
         const { onSuccess, onError, onFinish } = orRefused(options);
 
-        sendAction(action, {
-            onSuccess: (page: Page) => onSuccess?.(page),
-            onError: (errors) => onError?.(errors),
-            onFinish: () => onFinish?.(),
-            ...keepingState(options),
-        });
+        sendAction(
+            action,
+            nextPage({
+                onSuccess: (page: Page) => onSuccess?.(page),
+                onError: (errors) => onError?.(errors),
+                onFinish: () => onFinish?.(),
+                ...keepingState(options),
+            }),
+        );
     };
 
     return { run, dialog: null };
@@ -185,7 +191,7 @@ export function AdminPage({
                         {description || actions ? (
                             <div className="flex flex-wrap items-start justify-between gap-4">
                                 {description ? (
-                                    <p className="max-w-3xl min-w-0 flex-1 text-body text-text-secondary">
+                                    <p className="max-w-3xl min-w-0 flex-1 text-body text-text-secondary max-sm:basis-full">
                                         {description}
                                     </p>
                                 ) : (
@@ -200,6 +206,7 @@ export function AdminPage({
                         ) : null}
                     </div>
                 ) : null}
+                <FailedNote look={back} />
                 {children}
             </div>
             {dialog}

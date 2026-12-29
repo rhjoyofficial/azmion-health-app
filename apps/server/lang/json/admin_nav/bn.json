@@ -1,6 +1,7 @@
 {
     "admin_nav.home": "হোম",
     "admin_nav.operations": "অপারেশনস",
+    "admin_nav.bookings": "বুকিং",
     "admin_nav.patients": "রোগী",
     "admin_nav.patients_all": "সব রোগী",
     "admin_nav.patients_duplicates": "একই রোগী দুবার কি না",
@@ -9,7 +10,7 @@
     "admin_nav.doctors_list": "ডাক্তারের তালিকা",
     "admin_nav.specialities": "বিশেষজ্ঞতা",
     "admin_nav.roster": "রোস্টার তৈরি",
-    "admin_nav.consults": "কনসাল্ট",
+    "admin_nav.consults": "পরামর্শ",
     "admin_nav.support": "সাপোর্ট",
     "admin_nav.recordings": "রেকর্ডিং",
     "admin_nav.fraud": "জালিয়াতি যাচাই",
@@ -26,6 +27,7 @@
     "admin_nav.content": "কনটেন্ট",
     "admin_nav.pages": "ওয়েবসাইটের পেজ",
     "admin_nav.videos": "স্বাস্থ্য ভিডিও",
+    "admin_nav.video_reviews": "ভিডিও অনুমোদন",
     "admin_nav.settings": "সেটিংস",
     "admin_nav.brand": "ব্র্যান্ড",
     "admin_nav.rules": "নিয়ম",
@@ -36,6 +38,7 @@
     "admin_nav.staff": "স্টাফ ব্যবহারকারী",
     "admin_nav.areas": "সেবার এলাকা",
     "admin_nav.blog": "ব্লগ",
+    "admin_nav.blog_topics": "ব্লগের বিষয়",
     "admin_nav.medicine_rules": "ওষুধের নিয়ম",
     "admin_nav.danger_signs": "বিপদের লক্ষণ",
     "admin_nav.critical_values": "বিপজ্জনক মাত্রা",
@@ -48,5 +51,8 @@
     "admin_nav.data_requests": "ডেটা অধিকারের অনুরোধ",
     "admin_nav.legal_holds": "আইনি সংরক্ষণ",
     "admin_nav.consent_texts": "সম্মতির লেখা",
-    "admin_nav.consent_log": "সম্মতির লগ"
+    "admin_nav.consent_log": "সম্মতির লগ",
+    "admin_nav.doctor_applications": "ডাক্তারদের আবেদন",
+    "admin_nav.duty_roster": "ডিউটি রোস্টার",
+    "admin_nav.specialities_fees": "বিশেষত্ব ও ফি"
 }

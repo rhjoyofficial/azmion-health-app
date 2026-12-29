@@ -9,13 +9,15 @@
 import * as AlertDialogPrimitive from '@radix-ui/react-alert-dialog';
 import { CircleHelp, TriangleAlert } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
 import { FormField } from '@/kit/forms/form-field';
 import { Textarea } from '@/kit/forms/textarea';
 import { useI18n } from '@/kit/i18n/i18n';
 import { cn } from '@/lib/utils';
+import { FailedNote } from './failed';
+import { useNothingBehind } from './nothing-behind';
 import {
     IconBadge,
     OverlayBody,
@@ -43,6 +45,8 @@ export type ConfirmDialogProps = {
     icon?: LucideIcon;
     confirmLabel: string;
     cancelLabel?: string;
+    /** A second way on, when there are two and neither is a danger. Then Confirm stands first and has the focus. */
+    other?: { label: string; onPress: () => void };
     /** Called with the trimmed reason when `reasonRequired` is set, else with undefined. */
     onConfirm: (reason?: string) => void;
     busy?: boolean;
@@ -60,6 +64,7 @@ export function ConfirmDialog({
     icon,
     confirmLabel,
     cancelLabel,
+    other,
     onConfirm,
     busy = false,
     reasonRequired,
@@ -70,8 +75,11 @@ export function ConfirmDialog({
     const titleId = useId();
     const remainingId = useId();
     const focus = useReturnFocus();
+    const confirmButton = useRef<HTMLButtonElement>(null);
     const [reason, setReason] = useState('');
     const [wasOpen, setWasOpen] = useState(open);
+
+    useNothingBehind(open);
 
     // A closed dialog forgets its reason (adjusting state on a prop change, during render).
     if (open !== wasOpen) {
@@ -107,13 +115,56 @@ export function ConfirmDialog({
         onConfirm(reasonRequired ? trimmed : undefined);
     };
 
+    // Words that may wrap: with two ways on they are whole sentences.
+    const wide = other
+        ? 'h-auto min-h-touch py-2 whitespace-normal'
+        : 'sm:flex-1';
+    const cancellation = (
+        <AlertDialogPrimitive.Cancel asChild>
+            <Button
+                variant={other ? 'ghost' : 'secondary'}
+                className={wide}
+                disabled={busy}
+            >
+                {cancelLabel ?? t('common.actions.cancel')}
+            </Button>
+        </AlertDialogPrimitive.Cancel>
+    );
+    const confirmation = (
+        <Button
+            ref={confirmButton}
+            variant={tone === 'danger' ? 'danger' : 'primary'}
+            className={wide}
+            onClick={confirm}
+            loading={busy}
+            disabled={blocked}
+            aria-describedby={blocked ? remainingId : undefined}
+        >
+            {confirmLabel}
+        </Button>
+    );
+
     return (
         <AlertDialogPrimitive.Root open={open} onOpenChange={changeOpen}>
             <AlertDialogPrimitive.Portal>
-                <AlertDialogPrimitive.Overlay className={scrimClass} />
+                <AlertDialogPrimitive.Overlay
+                    data-fades=""
+                    className={scrimClass}
+                />
                 <AlertDialogPrimitive.Content
+                    data-fades=""
                     className={cn(modalCardClass, className)}
-                    onOpenAutoFocus={focus.onOpenAutoFocus}
+                    onOpenAutoFocus={(event) => {
+                        focus.onOpenAutoFocus();
+
+                        if (other) {
+                            // Radix gives the focus to Cancel otherwise.
+                            event.preventDefault();
+                            confirmButton.current?.focus({
+                                preventScroll: true,
+                            });
+                        }
+                    }}
                     onCloseAutoFocus={focus.onCloseAutoFocus}
                     onEscapeKeyDown={(event) => {
                         if (busy) {
@@ -195,27 +246,34 @@ export function ConfirmDialog({
                                   })}
                         </p>
                     ) : null}
-                    <div className="flex flex-col-reverse gap-3 sm:flex-row">
-                        <AlertDialogPrimitive.Cancel asChild>
+                    <FailedNote place="window" />
+                    {other ? (
+                        <div className="flex flex-col gap-3">
+                            {confirmation}
                             <Button
                                 variant="secondary"
-                                className="sm:flex-1"
+                                className={wide}
+                                onClick={other.onPress}
                                 disabled={busy}
                             >
-                                {cancelLabel ?? t('common.actions.cancel')}
+                                {other.label}
                             </Button>
-                        </AlertDialogPrimitive.Cancel>
-                        <Button
-                            variant={tone === 'danger' ? 'danger' : 'primary'}
-                            className="sm:flex-1"
-                            onClick={confirm}
-                            loading={busy}
-                            disabled={blocked}
-                            aria-describedby={blocked ? remainingId : undefined}
+                            {cancellation}
+                        </div>
+                    ) : (
+                        <div
+                            className={cn(
+                                'flex gap-3 sm:flex-row',
+                                // On a phone too the way back stands before what cannot be undone.
+                                tone === 'danger'
+                                    ? 'flex-col'
+                                    : 'flex-col-reverse',
+                            )}
                         >
-                            {confirmLabel}
-                        </Button>
-                    </div>
+                            {cancellation}
+                            {confirmation}
+                        </div>
+                    )}
                 </AlertDialogPrimitive.Content>
             </AlertDialogPrimitive.Portal>
         </AlertDialogPrimitive.Root>

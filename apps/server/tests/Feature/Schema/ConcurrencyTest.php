@@ -86,16 +86,18 @@ function raceSeed(PDO $pdo): array
     $tag = Str::lower(Str::random(8));
     $ids = [];
     $ids['doctor_user'] = raceValue($pdo, "INSERT INTO users (account_kind, email) VALUES ('doctor', ?) RETURNING id", ["race-doc-{$tag}@example.test"]);
-    $ids['doctor'] = raceValue($pdo, "INSERT INTO doctors (user_id, full_name, bmdc_number, sex, languages, status, is_bookable, is_sample)
-        VALUES (?, 'Race Doctor', ?, 'female', '{bn}', 'approved', true, true) RETURNING id", [$ids['doctor_user'], "SAMPLE-RACE-{$tag}"]);
-    $ids['slot'] = raceValue($pdo, "INSERT INTO slots (doctor_id, starts_at, ends_at, modes, status)
-        VALUES (?, '2030-01-02 10:00+00', '2030-01-02 10:30+00', '{video}', 'open') RETURNING id", [$ids['doctor']]);
+    // plan-WP-11 decision 24: a bookable doctor has the end date of the registration.
+    $ids['doctor'] = raceValue($pdo, "INSERT INTO doctors (user_id, full_name, bmdc_number, sex, languages, status, is_bookable, credentials_valid_until, is_sample)
+        VALUES (?, 'Race Doctor', ?, 'female', '{bn}', 'approved', true, '2035-12-31', true) RETURNING id", [$ids['doctor_user'], "SAMPLE-RACE-{$tag}"]);
     $ids['patient_user'] = raceValue($pdo, "INSERT INTO users (account_kind, email) VALUES ('patient', ?) RETURNING id", ["race-pat-{$tag}@example.test"]);
     $ids['person'] = raceValue($pdo, "INSERT INTO persons (user_id, display_name, birth_date, sex, preferred_language, completeness_pct, created_by, is_sample)
         VALUES (?, 'Race Patient', '1990-01-01', 'male', 'bn', 50, ?, true) RETURNING id", [$ids['patient_user'], $ids['patient_user']]);
     $ids['department'] = raceValue($pdo, "INSERT INTO departments (name_en, name_bn, sort, is_active) VALUES (?, 'রেস', 1, true) RETURNING id", ["Race {$tag}"]);
     $ids['speciality'] = raceValue($pdo, "INSERT INTO specialities (department_id, slug, name_en, name_bn, is_gp, sort, is_active)
         VALUES (?, ?, 'Race', 'রেস', false, 1, true) RETURNING id", [$ids['department'], "race-{$tag}"]);
+    // plan-WP-11 decision 34: a slot names its speciality.
+    $ids['slot'] = raceValue($pdo, "INSERT INTO slots (doctor_id, speciality_id, starts_at, ends_at, modes, status)
+        VALUES (?, ?, '2030-01-02 10:00+00', '2030-01-02 10:30+00', '{video}', 'open') RETURNING id", [$ids['doctor'], $ids['speciality']]);
 
     /** @var array{doctor_user: string, doctor: string, slot: string, patient_user: string, person: string, department: string, speciality: string} */
     return array_map('strval', $ids);
@@ -156,8 +158,10 @@ it('lets exactly one of two parallel holds take an open slot (the conditional UP
 
 it('keeps one live booking per slot when two bookings race (partial UNIQUE, guard 2)', function (): void {
     $insert = "INSERT INTO bookings (number, person_id, booked_by_user_id, acting_for, kind, mode, label, speciality_id,
-        doctor_id, slot_id, scheduled_start, status, fee_taka)
-        VALUES (?, ?, ?, false, 'scheduled', 'video', 'first', ?, ?, ?, '2030-01-02 10:00+00', 'pending_payment', 500)";
+        doctor_id, slot_id, scheduled_start, status, fee_taka, pay_by)
+        VALUES (?, ?, ?, false, 'scheduled', 'video', 'first', ?, ?, ?, '2030-01-02 10:00+00', 'pending_payment', 500, '2030-01-01 00:10+00')";
+    // A live booking needs a held slot since WP-12 (bookings_slot_guard).
+    raceRowCount($this->a, RACE_HOLD, [$this->ids['slot']]);
     $row = fn (string $number): array => [$number, $this->ids['person'], $this->ids['patient_user'], $this->ids['speciality'],
         $this->ids['doctor'], $this->ids['slot']];
 
@@ -173,16 +177,17 @@ it('keeps one live booking per slot when two bookings race (partial UNIQUE, guar
 });
 
 it('refuses a second overlapping slot for one doctor when two writers race (EXCLUDE, guard 1)', function (): void {
-    $insert = "INSERT INTO slots (doctor_id, starts_at, ends_at, modes, status) VALUES (?, ?, ?, '{video}', 'open')";
+    $insert = "INSERT INTO slots (doctor_id, speciality_id, starts_at, ends_at, modes, status) VALUES (?, ?, ?, ?, '{video}', 'open')";
+    $second = [$this->ids['doctor'], $this->ids['speciality'], '2030-01-03 09:15+00', '2030-01-03 09:45+00'];
 
     $this->a->beginTransaction();
-    raceRowCount($this->a, $insert, [$this->ids['doctor'], '2030-01-03 09:00+00', '2030-01-03 09:30+00']);
+    raceRowCount($this->a, $insert, [$this->ids['doctor'], $this->ids['speciality'], '2030-01-03 09:00+00', '2030-01-03 09:30+00']);
 
-    expect(raceTry($this->b, $insert, [$this->ids['doctor'], '2030-01-03 09:15+00', '2030-01-03 09:45+00']))->toContain('lock timeout');
+    expect(raceTry($this->b, $insert, $second))->toContain('lock timeout');
 
     $this->a->commit();
 
-    expect(raceTry($this->b, $insert, [$this->ids['doctor'], '2030-01-03 09:15+00', '2030-01-03 09:45+00']))
+    expect(raceTry($this->b, $insert, $second))
         ->toContain('slots_doctor_overlap_excl');
 });
 
@@ -261,11 +266,14 @@ it('refuses voiding a slot when a booking on it committed after the void transac
     $this->a->beginTransaction();
     raceValue($this->a, 'SELECT status FROM slots WHERE id = ?', [$this->ids['slot']]);
 
-    $error = raceTry($this->b, "INSERT INTO bookings (number, person_id, booked_by_user_id, acting_for, kind, mode, label, speciality_id,
+    // The hold and the booking commit together, as WP-12 writes them (bookings_slot_guard).
+    $this->b->beginTransaction();
+    raceRowCount($this->b, RACE_HOLD, [$this->ids['slot']]);
+    raceRowCount($this->b, "INSERT INTO bookings (number, person_id, booked_by_user_id, acting_for, kind, mode, label, speciality_id,
         doctor_id, slot_id, scheduled_start, status, fee_taka)
         VALUES ('BK-2030-900010', ?, ?, false, 'scheduled', 'video', 'first', ?, ?, ?, '2030-01-02 10:00+00', 'confirmed', 500)",
         [$this->ids['person'], $this->ids['patient_user'], $this->ids['speciality'], $this->ids['doctor'], $this->ids['slot']]);
-    expect($error)->toBeNull();
+    $this->b->commit();
 
     $voidError = null;
     try {
@@ -278,17 +286,19 @@ it('refuses voiding a slot when a booking on it committed after the void transac
     $this->a->exec('SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL READ COMMITTED');
 
     expect($voidError)->not->toBeNull()
-        ->and(raceValue($this->a, 'SELECT status FROM slots WHERE id = ?', [$this->ids['slot']]))->toBe('open');
+        ->and(raceValue($this->a, 'SELECT status FROM slots WHERE id = ?', [$this->ids['slot']]))->toBe('held');
 });
 
 it('keeps slots.booking_id naming a booking of that same slot when the slot and the booking change at once', function (string $first): void {
     $book = "INSERT INTO bookings (number, person_id, booked_by_user_id, acting_for, kind, mode, label, speciality_id,
         doctor_id, slot_id, scheduled_start, status, fee_taka)
         VALUES (?, ?, ?, false, 'scheduled', 'video', 'first', ?, ?, ?, '2030-01-02 10:00+00', 'confirmed', 500) RETURNING id";
+    // Both slots are held: a live booking sits on no other since WP-12 (bookings_slot_guard).
+    raceRowCount($this->a, RACE_HOLD, [$this->ids['slot']]);
     $booking = (string) raceValue($this->a, $book, ['BK-2030-900020', $this->ids['person'], $this->ids['patient_user'],
         $this->ids['speciality'], $this->ids['doctor'], $this->ids['slot']]);
-    $other = (string) raceValue($this->a, "INSERT INTO slots (doctor_id, starts_at, ends_at, modes, status)
-        VALUES (?, '2030-01-04 10:00+00', '2030-01-04 10:30+00', '{video}', 'open') RETURNING id", [$this->ids['doctor']]);
+    $other = (string) raceValue($this->a, "INSERT INTO slots (doctor_id, speciality_id, starts_at, ends_at, modes, status, hold_expires_at)
+        VALUES (?, ?, '2030-01-04 10:00+00', '2030-01-04 10:30+00', '{video}', 'held', '2030-01-01 00:00+00') RETURNING id", [$this->ids['doctor'], $this->ids['speciality']]);
     $nameIt = "UPDATE slots SET status = 'booked', booking_id = ? WHERE id = ?";
     $moveIt = "UPDATE bookings SET kind = 'follow_up', slot_id = ?, scheduled_start = '2030-01-04 10:00+00' WHERE id = ?";
 
@@ -312,7 +322,7 @@ it('keeps slots.booking_id naming a booking of that same slot when the slot and 
 
     $this->a->exec("SET lock_timeout = '0'");
     $this->a->exec('SET session_replication_role = replica');
-    raceRowCount($this->a, 'UPDATE slots SET booking_id = NULL WHERE booking_id = ?', [$booking]);
+    raceRowCount($this->a, "UPDATE slots SET status = 'open', booking_id = NULL WHERE booking_id = ?", [$booking]);
     raceRowCount($this->a, 'DELETE FROM slots WHERE id = ?', [$other]);
     $this->a->exec('SET session_replication_role = DEFAULT');
 })->with(['slot names the booking first', 'booking moves first']);
@@ -442,7 +452,7 @@ function raceCommitted(Closure $make): mixed
     }
 }
 
-/** Removes every row committed since $marker (a UUIDv7): rows keyed by a time-ordered uuid, plus the two keyless tables the factories touch. */
+/** Removes every row committed since $marker (a UUIDv7): rows keyed by a time-ordered uuid, plus the doctors (random ids) and the two keyless tables the factories touch. */
 function raceCleanupSince(PDO $pdo, string $marker): void
 {
     $pdo->exec("SET lock_timeout = '0'");
@@ -451,11 +461,13 @@ function raceCleanupSince(PDO $pdo, string $marker): void
         JOIN pg_namespace n ON n.oid = c.relnamespace
         JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'id' AND a.atttypid = 'uuid'::regtype
         WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'p') AND NOT c.relispartition")->fetchAll(PDO::FETCH_COLUMN);
-    foreach ($tables as $table) {
+    // A doctor's id is random (plan-WP-10 T9), so it says nothing about when the row was made: its login does.
+    raceRowCount($pdo, 'DELETE FROM doctor_specialities WHERE doctor_id IN (SELECT id FROM doctors WHERE user_id >= ?::uuid)', [$marker]);
+    raceRowCount($pdo, 'DELETE FROM doctors WHERE user_id >= ?::uuid', [$marker]);
+    foreach (array_diff($tables, ['doctors']) as $table) {
         raceRowCount($pdo, "DELETE FROM \"{$table}\" WHERE id >= ?::uuid", [$marker]);
     }
     raceRowCount($pdo, 'DELETE FROM ledger_balances WHERE account_id >= ?::uuid', [$marker]);
-    raceRowCount($pdo, 'DELETE FROM doctor_specialities WHERE doctor_id >= ?::uuid', [$marker]);
     $pdo->exec('SET session_replication_role = DEFAULT');
 }
 

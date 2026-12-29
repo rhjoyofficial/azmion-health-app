@@ -7,8 +7,10 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
 import { defineConfig, lazyPlugins } from 'vite-plus';
+import type { Plugin } from 'vite-plus';
 import { playwright } from 'vite-plus/test/browser-playwright';
 import { browserCommands } from './resources/js/kit/test/browser-commands';
+import { answersOfOurServer } from './resources/js/kit/test/browser-server';
 
 // WAYFINDER_COMMAND (environment, or the git-ignored apps/server/.env) overrides how Wayfinder
 // calls artisan. A second worktree sets it, because the running `app` container mounts the MAIN
@@ -33,18 +35,108 @@ const wayfinderCommand =
         ? 'docker compose -f ../../infra/local/compose.yaml exec -T app php artisan wayfinder:generate'
         : 'php artisan wayfinder:generate');
 
+// Which modules travel together (Rolldown's `output.codeSplitting`). Left to itself the build makes one file per set
+// of pages that share something, and a first view of the website asked for 36 small files, most of them after a
+// wait of a whole round on a phone. A group takes what its test names WITH everything that needs, less what a
+// group above it has. Names of our own files, so a name that is gone shows as a page that grows:
+// kit/test/site-weight.browser.test.tsx holds the size and the number of files.
+const ours = (names: string) =>
+    new RegExp(
+        `[\\\\/]resources[\\\\/]js[\\\\/](?:${names.replaceAll('/', '[\\\\/]')})\\.tsx$`,
+    );
+/** The icons a page of the website shows; site/site-start.test.ts holds the list. */
+const siteIcons = JSON.parse(
+    readFileSync('resources/js/site/site-icons.json', 'utf8'),
+) as string[];
+const chunkGroups = [
+    // React, Inertia, the root of every page, and the icons of the website, which every page wants a handful of.
+    {
+        name: 'start',
+        test: new RegExp(
+            `${ours('kit/theme/kit-root').source}|[\\\\/]lucide-react[\\\\/]dist[\\\\/]esm[\\\\/]icons[\\\\/](?:${siteIcons.join('|')})\\.js$`,
+        ),
+        priority: 50,
+    },
+    // The other icons: 0.2 kB each, and with every work package they grow.
+    {
+        name: 'icons',
+        test: /[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/]/,
+        minShareCount: 2,
+        priority: 40,
+    },
+    // What stands in the frame of every area: the sheet, the button, the banners, the top bar with its switches. Whatever a signed-in
+    // page shares with the website belongs here: from the group "site" it would bring the whole website along (page-weight test).
+    {
+        name: 'frame',
+        test: ours(
+            'components/ui/sheet|hooks/use-mobile|kit/actions/button|kit/display/badge|kit/layouts/slots|kit/navigation/(?:bars|website-top-bar)',
+        ),
+        priority: 30,
+    },
+    // The fields of a form.
+    {
+        name: 'fields',
+        test: ours(
+            'kit/forms/(?:form-field|text-input|select|radio-group|money-input|date-input)',
+        ),
+        priority: 20,
+    },
+    // The website: its frame and the parts its pages are made of.
+    {
+        name: 'site',
+        test: ours(
+            'site/(?:site-shell|content-page|section|more-link|site-photo|post-card|question-list|emergency-strip|doctor-strip)|kit/content/content-blocks',
+        ),
+        priority: 10,
+    },
+];
+
+/**
+ * kit/i18n/site-words.json is the one list of the word files of the website (the server reads it too), and a glob takes only
+ * text that stands in the file: the names are written into it here.
+ */
+const siteWordFiles = (): Plugin => ({
+    name: 'site-word-files',
+    enforce: 'pre',
+    transform(code, id) {
+        if (
+            !/\/(?:kit\/i18n\/messages|work-areas)\.ts$/.test(id.split('?')[0]!)
+        ) {
+            return null;
+        }
+
+        const names = JSON.parse(
+            readFileSync('resources/js/kit/i18n/site-words.json', 'utf8'),
+        ) as string[];
+
+        return {
+            code: code.replaceAll(
+                'json/{site-words.json}/',
+                `json/{${names.join(',')}}/`,
+            ),
+            map: null,
+        };
+    },
+});
+
 // Component tests (vp test) need React only: no Laravel, Inertia page glob or Wayfinder run.
 const testing = process.env.VITEST !== undefined;
 
 export default defineConfig({
     plugins: lazyPlugins(() =>
         testing
-            ? [react({ compiler: true })]
+            ? [siteWordFiles(), react({ compiler: true })]
             : [
                   laravel({
-                      input: ['resources/css/app.css', 'resources/js/app.tsx'],
+                      input: [
+                          'resources/css/app.css',
+                          // The website alone; app.blade.php gives each page its one.
+                          'resources/css/site.css',
+                          'resources/js/app.tsx',
+                      ],
                       refresh: true,
                   }),
+                  siteWordFiles(),
                   inertia(),
                   react({ compiler: true }),
                   tailwindcss(),
@@ -58,6 +150,9 @@ export default defineConfig({
         alias: {
             '@': fileURLToPath(new URL('./resources/js', import.meta.url)),
         },
+    },
+    build: {
+        rolldownOptions: { output: { codeSplitting: { groups: chunkGroups } } },
     },
     // Two projects: `unit` (jsdom, `pnpm test`) and `browser` (headless Chromium through
     // Playwright, `pnpm test:browser`, plan-WP-06 R16): real layout, so axe runs with the contrast
@@ -77,7 +172,7 @@ export default defineConfig({
             },
             {
                 extends: true,
-                plugins: [tailwindcss()],
+                plugins: [tailwindcss(), answersOfOurServer()],
                 // Pre-bundle every package the browser tests import before the first test runs: a
                 // package found late re-bundles and breaks the files already loading (fresh CI).
                 optimizeDeps: {
@@ -85,6 +180,15 @@ export default defineConfig({
                         'resources/js/**/*.browser.test.{ts,tsx}',
                         'resources/js/kit/test/browser-setup.ts',
                     ],
+                    // Named here because the look above misses them: a test only plays the first (vi.mock), and only a
+                    // worker imports the second (kit/content/pdf-reader.ts).
+                    include: [
+                        '@laravel/echo-react',
+                        'pdfjs-dist/legacy/build/pdf.worker.min.mjs',
+                    ],
+                    // Look at every run. Vite keeps the last bundle while its config and the lock file stay
+                    // the same, so a folder with an older bundle would miss what a new test imports.
+                    force: true,
                 },
                 test: {
                     name: 'browser',

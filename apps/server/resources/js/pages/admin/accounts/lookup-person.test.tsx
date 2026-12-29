@@ -162,7 +162,7 @@ describe('a refusal on the look-up page', () => {
             within(screen.getByRole('alertdialog')).getByRole('button', {
                 name: /Lock account$/,
             }),
-        ).toBeDisabled();
+        ).toHaveAttribute('aria-disabled', 'true');
     });
 
     it('that comes as a problem without errors is not taken for a success (L6)', async () => {

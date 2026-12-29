@@ -5,13 +5,18 @@
 // shows: put the error inline too (field error, Alert or StateBlock).
 import { Check, Info, TriangleAlert } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { useEffect } from 'react';
 import { toast as sonner } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
+import { EARLY_TOAST } from '@/hooks/server-words';
+import type { ServerWords } from '@/hooks/server-words';
 import { useFlashToast } from '@/hooks/use-flash-toast';
+import { useFailedAnswerToast } from '@/hooks/use-failed-answer-toast';
 import { useLimitToast } from '@/hooks/use-limit-toast';
 import { Icon } from '@/kit/icons/icon';
 import { useI18n } from '@/kit/i18n/i18n';
 import { cn } from '@/lib/utils';
+import type { ToastRegionProps } from './toast-region';
 
 export type ToastTone = 'neutral' | 'success' | 'error';
 
@@ -70,8 +75,26 @@ function ToastCard({
     );
 }
 
-function open(tone: ToastTone, message: string, options: ToastOptions = {}) {
+// Sonner drops what is said while no region stands. The region is loaded after the page (toast-region.tsx), so
+// what a page says before that waits here, and the region says it when it comes.
+let regions = 0;
+let lastEarly = 0;
+const early = new Map<string | number, () => void>();
+
+function open(
+    tone: ToastTone,
+    message: string,
+    options: ToastOptions = {},
+): string | number {
     const { action, duration, id } = options;
+
+    if (regions === 0) {
+        const key = id ?? `early-${++lastEarly}`;
+        early.set(key, () => open(tone, message, { ...options, id: key }));
+        window.dispatchEvent(new Event(EARLY_TOAST));
+
+        return key;
+    }
 
     return sonner.custom(
         (toastId) => (
@@ -97,18 +120,55 @@ export const toast = {
         open('success', message, options),
     error: (message: string, options?: ToastOptions) =>
         open('error', message, options),
-    dismiss: (id?: string | number) => sonner.dismiss(id),
+    has: (id: string | number) =>
+        early.has(id) || sonner.getToasts().some((one) => one.id === id),
+    dismiss: (id?: string | number) => {
+        if (id === undefined) {
+            early.clear();
+        } else {
+            early.delete(id);
+        }
+
+        return sonner.dismiss(id);
+    },
 };
+
+export function sayAsToast({ tone, message, id, duration }: ServerWords): void {
+    open(tone, message, { id, duration });
+}
 
 /**
  * The toast region with its name in the page language. KitRoot mounts it once (it needs the
- * I18nProvider); server flashes (`Inertia::flash('toast', ...)`) and used-up limits show through it.
+ * I18nProvider), through toast-region.tsx, which loads this file; server flashes
+ * (`Inertia::flash('toast', ...)`), used-up limits and failed answers show through it.
  */
 export function KitToaster() {
     const { t } = useI18n();
 
     useFlashToast();
     useLimitToast();
+    useFailedAnswerToast();
+    useEffect(() => {
+        // After the effects of Toaster, a child, so Sonner already listens.
+        regions += 1;
+        const said = [...early.values()];
+        early.clear();
+        said.forEach((say) => say());
+
+        return () => {
+            regions -= 1;
+        };
+    }, []);
 
     return <Toaster containerAriaLabel={t('feedback.toast.region')} />;
+}
+
+/** The region as toast-region.tsx loads it: first it says what waited for it. */
+export function WaitingToaster({ takeOver }: ToastRegionProps) {
+    useEffect(() => {
+        // After the effects of KitToaster, a child, so Sonner already listens.
+        takeOver().forEach(sayAsToast);
+    }, [takeOver]);
+
+    return <KitToaster />;
 }

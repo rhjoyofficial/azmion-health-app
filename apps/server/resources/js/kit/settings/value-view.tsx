@@ -10,11 +10,18 @@ import { useFormat } from '@/kit/i18n/hooks';
 import { cn } from '@/lib/utils';
 import type { SettingType, SettingValue } from '@/types/admin-pages';
 
-export type Unit = 'minutes' | 'hours' | 'days' | 'seconds';
+export type Unit = 'minutes' | 'hours' | 'days' | 'seconds' | 'mb' | 'kb';
+
+/** A key that names its unit in its middle. */
+const unitsByKey: Record<string, Unit> = { 'booking.max_days_ahead': 'days' };
 
 /** The unit a number setting carries in its key (`noshow.patient_grace_minutes`). */
 export function unitOf(settingKey: string): Unit | null {
-    const match = /_(minutes|hours|days|seconds)$/.exec(settingKey);
+    if (settingKey in unitsByKey) {
+        return unitsByKey[settingKey];
+    }
+
+    const match = /_(minutes|hours|days|seconds|mb|kb)$/.exec(settingKey);
 
     return match ? (match[1] as Unit) : null;
 }

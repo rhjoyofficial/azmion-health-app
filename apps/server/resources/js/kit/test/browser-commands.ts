@@ -7,6 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import type { BrowserCommand } from 'vite-plus/test/node';
+import { surfaceLoads, wordSurfaceOf } from '../i18n/surfaces';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const serverRoot = resolve(here, '../../../..');
@@ -28,9 +29,16 @@ export const evidenceDir = join(evidenceRoot, 'wp-06');
 
 /**
  * The work packages whose browser tests write evidence (WP-07: the sign-in screenshot rounds;
- * WP-09: the admin screenshot rounds).
+ * WP-09: the admin screenshot rounds; WP-18: the vault pages).
  */
-const EVIDENCE_FOLDERS = ['wp-06', 'wp-07', 'wp-09'] as const;
+const EVIDENCE_FOLDERS = [
+    'wp-06',
+    'wp-07',
+    'wp-09',
+    'wp-10',
+    'wp-18',
+    'wp-23',
+] as const;
 
 type EvidenceFolder = (typeof EVIDENCE_FOLDERS)[number];
 
@@ -110,13 +118,40 @@ const writeEvidence: BrowserCommand<
 
 /**
  * Bytes of one page view in the production gallery build: the entry script with every chunk it
- * imports, the page chunk with its imports, the CSS of all of them, the translation files of
- * the language, and the font files the browser really fetched (names from the page). HTML is
- * the server's and is not part of this count.
+ * imports, the page chunk with its imports, the CSS of all of them, the word files the app loads for
+ * the area of the page (kit/i18n/surfaces.ts), and the font files the browser really fetched (names
+ * from the page). HTML is the server's and is not part of this count.
+ * `wordsOf`: a gallery page that stands for a page of an area names that page, and the words of that
+ * area are weighed; without it the words are those of the page itself, all of them for the gallery.
  */
+/**
+ * A text each of these keeps in a built file. The imports of our files are followed in site/site-start.test.ts; this
+ * sees what the build put into the same file (the chunk groups of vite.config.ts).
+ */
+const NEVER_STARTED: Readonly<Record<string, string>> = {
+    'pusher-js': 'pusher:',
+    'livekit-client': 'livekit',
+    'pdfjs-dist': 'GlobalWorkerOptions',
+    sonner: 'data-sonner-toaster',
+    'admin kit': 'admin_nav.home',
+    'React for developers': 'Rules of Hooks',
+    'pages of the other areas': './pages/patient/',
+    'words of the other areas': 'lang/json/admin_settings/',
+    'icons of the other areas': 'FolderHeart',
+    'the blocks around 999': 'feedback.emergency.other_language',
+};
+
+function marksIn(files: readonly string[]): string[] {
+    const text = files.map((file) => readFileSync(file, 'utf8')).join('\n');
+
+    return Object.keys(NEVER_STARTED).filter((name) =>
+        text.includes(NEVER_STARTED[name]!),
+    );
+}
+
 const pageWeight: BrowserCommand<
-    [page: string, locale: 'bn' | 'en', fonts: string[]]
-> = (_context, page, locale, fonts) => {
+    [page: string, locale: 'bn' | 'en', fonts: string[], wordsOf?: string]
+> = (_context, page, locale, fonts, wordsOf = page) => {
     const manifest = JSON.parse(
         readFileSync(join(pageWeightBuildDir, 'manifest.json'), 'utf8'),
     ) as Record<string, ManifestChunk>;
@@ -142,13 +177,30 @@ const pageWeight: BrowserCommand<
 
     visit('resources/js/app.tsx');
     visit(pageKey);
-    Object.keys(manifest)
-        .filter(
-            (key) =>
-                key.startsWith('lang/json/') && key.endsWith(`/${locale}.json`),
-        )
-        .forEach(visit);
-    css.add(manifest['resources/css/app.css']!.file);
+    // The page of another area needs their list of pages and words as well (views/app.blade.php names it).
+    if (wordSurfaceOf(wordsOf) !== 'site') {
+        visit('resources/js/work-areas.ts');
+    }
+    // What starts with the page, before its words: the script a phone reads before anything shows (NFR-03).
+    const started = [...js];
+    // From the folders, not from the manifest: a word file the build lost must fail, not weigh nothing.
+    const words = readdirSync(join(serverRoot, 'lang/json')).filter(
+        (name) =>
+            name !== 'accounts_deletion' &&
+            surfaceLoads(wordSurfaceOf(wordsOf), name),
+    );
+    words.forEach((name) => {
+        const key = `lang/json/${name}/${locale}.json`;
+
+        if (!manifest[key]) {
+            throw new Error(`The gallery build has no word file ${key}`);
+        }
+
+        visit(key);
+    });
+    // The website has a stylesheet of its own (views/app.blade.php); a gallery page is weighed as the page it stands for.
+    const styles = wordsOf.startsWith('website/') ? 'site' : 'app';
+    css.add(manifest[`resources/css/${styles}.css`]!.file);
 
     const assets = readdirSync(join(pageWeightBuildDir, 'assets'));
     const fontFiles = fonts.map((font) => {
@@ -173,7 +225,16 @@ const pageWeight: BrowserCommand<
     const result = {
         page,
         locale,
+        words,
         js: weigh(at(js), true),
+        start: {
+            ...weigh(at(started), true),
+            // Without the mark of the build: "assets/site-3sG8DrD9.js" is "site".
+            names: started.map((file) =>
+                file.replace(/^.*\/|-[\w-]{8}\.js$/g, ''),
+            ),
+            holds: marksIn(at(started)),
+        },
         css: weigh(at(css), true),
         fonts: { ...weigh(at(fontFiles), false), names: fonts },
     };
@@ -187,4 +248,20 @@ const pageWeight: BrowserCommand<
     };
 };
 
-export const browserCommands = { writeEvidence, pageWeight };
+/** "Reduce motion" of the phone or the PC, for every page of this browser until it is taken back. */
+const reduceMotion: BrowserCommand<[isOn: boolean]> = async (context, isOn) => {
+    // Playwright's page. Its types sit in a module pnpm keeps out of reach (as in browser-setup.ts).
+    const { page } = context as unknown as {
+        page: {
+            emulateMedia: (media: {
+                reducedMotion: 'reduce' | 'no-preference';
+            }) => Promise<void>;
+        };
+    };
+
+    await page.emulateMedia({
+        reducedMotion: isOn ? 'reduce' : 'no-preference',
+    });
+};
+
+export const browserCommands = { writeEvidence, pageWeight, reduceMotion };

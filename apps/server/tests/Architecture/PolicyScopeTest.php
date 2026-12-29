@@ -13,7 +13,19 @@ use App\Modules\Accounts\Policies\PhoneChangeRequestPolicy;
 use App\Modules\Accounts\Support\DataRequests;
 use App\Modules\Accounts\Support\MoveDeciders;
 use App\Modules\Admin\Policies\SettingDefinitionPolicy;
+use App\Modules\Booking\Models\Booking;
+use App\Modules\Booking\Policies\BookingPolicy;
+use App\Modules\Booking\Support\BookingPermissions;
+use App\Modules\Doctors\Policies\CredentialFilePolicy;
+use App\Modules\Doctors\Policies\DoctorAdminPolicy;
+use App\Modules\Doctors\Policies\DoctorApplicationPolicy;
+use App\Modules\Doctors\Policies\DutyShiftPolicy;
+use App\Modules\Doctors\Policies\SchedulePolicy;
+use App\Modules\Education\Policies\HealthVideoPolicy;
 use App\Modules\Foundation\Support\PermissionSet;
+use App\Modules\Payments\Policies\DoctorFeeOfferPolicy;
+use App\Modules\Vault\Models\VaultItem;
+use App\Modules\Vault\Policies\VaultItemPolicy;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -34,6 +46,15 @@ uses(TestCase::class, RefreshDatabase::class);
 /** Policies that decide about no patient record, so no role has a scope in them, each with its reason. */
 const POLICY_SCOPE_NO_RECORDS = [
     SettingDefinitionPolicy::class => 'a setting names the key that edits it (plan-WP-09 decision 7); SettingsService asks it again',
+    // WP-11: rows about doctors and their duty, none about a patient. Staff go by the key and by being staff (DoctorRows::staffHolds).
+    CredentialFilePolicy::class => 'a file of a doctor: the own one, or staff with a reviewer key (plan-WP-11 decision 14)',
+    DoctorAdminPolicy::class => 'the doctor pages of the admin panel: staff with the key of the page or the tab (plan-WP-11 decision 52)',
+    DoctorApplicationPolicy::class => 'the own application of a login; no role and no key is asked (plan-WP-11 decision 4)',
+    DoctorFeeOfferPolicy::class => 'the own side of a fee offer only: no staff member passes it, staff go through the key on their route (plan-WP-11 decision 30)',
+    DutyShiftPolicy::class => 'the roster: staff with the key, or an own seat (plan-WP-11 decisions 42 and 45)',
+    SchedulePolicy::class => 'the times of a doctor: the own ones, or staff with the key (plan-WP-11 decisions 35 and 39)',
+    // WP-23: general films, about no patient. VideoPolicyTest runs it for each role.
+    HealthVideoPolicy::class => 'health videos: the own ones of a doctor, or staff with the key (plan-WP-23 "Routes")',
 ];
 
 /**
@@ -46,13 +67,19 @@ function policyScopeRows(): array
     $request = static fn (User $user): array => [$user, DataRightsRequest::factory()->create(['assigned_to' => $user->id])];
     $hold = static fn (User $user): array => [$user, LegalHold::factory()->create()];
     $move = static fn (User $user): array => [$user, PhoneChangeRequest::factory()->support()->create()];
+    $item = static fn (User $user): array => [$user, VaultItem::factory()->create()];
+    $booking = static fn (User $user): array => [$user, Booking::factory()->create()];
     $user = static fn (User $user): array => [$user];
 
     return [
         DataRightsRequestPolicy::class => [DataRequests::PROCESS, ['OPS', 'ADM', 'DOC', 'ML'], ['viewAny' => $user, 'view' => $request, 'update' => $request, 'create' => $user, 'accept' => $request, 'undoAccept' => $request]],
+        // `view`, `change` and `readAsDoctor` ask whose booking it is: here it is a stranger's.
+        BookingPolicy::class => [BookingPermissions::READ_OFFICE, ['OPS', 'FIN'], ['view' => $booking, 'change' => $booking, 'readAsDoctor' => $booking, 'readOffice' => $user, 'changeAsOffice' => $booking]],
         LegalHoldPolicy::class => [LegalHoldPolicy::KEY, ['ADM'], ['viewAny' => $user, 'create' => $user, 'release' => $hold]],
         // `object` asks for no key: it is the owner's own, and none of these roles owns the account that would be moved.
         PhoneChangeRequestPolicy::class => [MoveDeciders::KEY, ['OPS', 'ADM'], ['object' => $move, 'decide' => $move]],
+        // The patient side has the key too, and asks VaultAccess: this Policy is the doctor's door only.
+        VaultItemPolicy::class => [VaultItemPolicy::KEY, ['DOC'], ['viewAsDoctor' => $item]],
     ];
 }
 

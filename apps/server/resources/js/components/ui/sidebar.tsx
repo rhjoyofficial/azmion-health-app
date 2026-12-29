@@ -29,7 +29,9 @@ import { cn } from "@/lib/utils"
 const SIDEBAR_COOKIE_NAME = "dorodi_sidebar"
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 365
 const SIDEBAR_WIDTH = "15rem"
-const SIDEBAR_WIDTH_MOBILE = "22.5rem"
+// The drawer grows with the text of the reader, but never over the whole phone: a strip of the page stays free beside it, and a
+// press on it closes the drawer. The strip is in px, as a finger does not grow with the text.
+const SIDEBAR_WIDTH_MOBILE = "min(22.5rem, 100vw - 30px)"
 const SIDEBAR_WIDTH_ICON = "4.5rem"
 
 type SidebarContext = {

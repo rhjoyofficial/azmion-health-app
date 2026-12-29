@@ -170,7 +170,7 @@ describe('sharing page', () => {
             }),
         ).toBeChecked();
         expect(
-            within(karim).getByRole('checkbox', { name: 'Book consults' }),
+            within(karim).getByRole('checkbox', { name: 'See my consults' }),
         ).toBeChecked();
         expect(
             within(karim).getByRole('checkbox', { name: 'See prescriptions' }),
@@ -265,7 +265,7 @@ describe('sharing page', () => {
 
         await user.click(
             within(ticksOf('Karim Uddin')).getByRole('checkbox', {
-                name: 'Book consults',
+                name: 'See my consults',
             }),
         );
 
@@ -410,7 +410,7 @@ describe('sharing page', () => {
         // The form still shows what it was opened with.
         expect(
             within(ticksOf('Karim Uddin')).getByRole('checkbox', {
-                name: 'Book consults',
+                name: 'See my consults',
             }),
         ).toBeChecked();
 
@@ -441,7 +441,7 @@ describe('sharing page', () => {
 
         expect(
             within(ticksOf('Karim Uddin')).getByRole('checkbox', {
-                name: 'Book consults',
+                name: 'See my consults',
             }),
         ).not.toBeChecked();
         expect(

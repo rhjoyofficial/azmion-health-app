@@ -1,6 +1,7 @@
 // Button 43:149 (md, 44 px touch target) and Button small 43:210 (sm, dense places only).
 // Types: primary, secondary, ghost, danger, ai. Loading keeps the width, shows a spinner,
-// sets aria-busy, blocks clicks and keeps its own name for a screen reader.
+// sets aria-busy, blocks clicks and keeps its own name for a screen reader. It is not `disabled` then: the browser takes the
+// focus away from a button that is, and whoever works with the keyboard begins at the top of the page again.
 import { Slot } from '@radix-ui/react-slot';
 import { cva } from 'class-variance-authority';
 import type { VariantProps } from 'class-variance-authority';
@@ -17,12 +18,12 @@ export const buttonVariants = cva(
         variants: {
             variant: {
                 primary:
-                    'bg-surface-primary text-text-on-primary hover:bg-surface-primary-hover active:bg-surface-primary-pressed disabled:bg-surface-sunken disabled:text-text-disabled',
+                    'bg-surface-primary text-text-on-primary hover:bg-surface-primary-hover active:bg-surface-primary-pressed disabled:bg-surface-sunken disabled:text-text-disabled aria-busy:bg-surface-sunken aria-busy:text-text-disabled',
                 secondary:
-                    'border border-border-strong bg-surface-card text-text-primary hover:bg-surface-primary-subtle active:bg-surface-sunken disabled:border-border-default disabled:text-text-disabled',
-                ghost: 'text-text-link hover:bg-surface-primary-subtle active:bg-surface-sunken disabled:text-text-disabled',
-                danger: 'bg-surface-danger text-text-on-danger hover:bg-surface-danger-hover active:bg-surface-danger-pressed disabled:bg-surface-sunken disabled:text-text-disabled',
-                ai: 'bg-surface-ai text-text-on-ai hover:bg-surface-ai-hover active:bg-surface-ai-hover disabled:bg-surface-sunken disabled:text-text-disabled',
+                    'border border-border-strong bg-surface-card text-text-primary hover:bg-surface-primary-subtle active:bg-surface-sunken disabled:border-border-default disabled:text-text-disabled aria-busy:border-border-default aria-busy:bg-surface-card aria-busy:text-text-disabled',
+                ghost: 'text-text-link hover:bg-surface-primary-subtle active:bg-surface-sunken disabled:text-text-disabled aria-busy:bg-transparent aria-busy:text-text-disabled',
+                danger: 'bg-surface-danger text-text-on-danger hover:bg-surface-danger-hover active:bg-surface-danger-pressed disabled:bg-surface-sunken disabled:text-text-disabled aria-busy:bg-surface-sunken aria-busy:text-text-disabled',
+                ai: 'bg-surface-ai text-text-on-ai hover:bg-surface-ai-hover active:bg-surface-ai-hover disabled:bg-surface-sunken disabled:text-text-disabled aria-busy:bg-surface-sunken aria-busy:text-text-disabled',
             },
             size: {
                 md: 'min-h-touch px-5 text-button',
@@ -55,6 +56,7 @@ export function Button({
     className,
     children,
     type = 'button',
+    onClick,
     ...props
 }: ButtonProps) {
     const labelId = useId();
@@ -64,7 +66,7 @@ export function Button({
 
     if (asChild) {
         return (
-            <Slot className={classes} {...props}>
+            <Slot className={classes} onClick={onClick} {...props}>
                 {children}
             </Slot>
         );
@@ -74,8 +76,18 @@ export function Button({
         <button
             type={type}
             className={classes}
-            disabled={disabled === true || loading}
+            disabled={disabled === true && !loading}
+            aria-disabled={loading || undefined}
             aria-busy={loading || undefined}
+            onClick={
+                loading
+                    ? (event) => {
+                          // Enter in a field of its form presses it too.
+                          event.preventDefault();
+                          event.stopPropagation();
+                      }
+                    : onClick
+            }
             aria-labelledby={namedByLabel ? labelId : undefined}
             {...props}
         >

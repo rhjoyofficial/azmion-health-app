@@ -2,46 +2,52 @@
 
 declare(strict_types=1);
 
+use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Models\Speciality;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\IndexPlan;
 
 /*
  * Each hot "Q:" query of spec/02 for the WP-03, WP-04 and WP-05 tables is served by the index built for it (plan-WP-03 and
  * plan-WP-04 and plan-WP-05 proof).
- * The tables are near empty in a test, so the planner would rightly pick a sequential scan; `enable_seqscan = off`
- * (SET LOCAL: this test's transaction only) makes it show which index it CAN use. A missing or unusable index
- * shows up as the expected index name missing from the plan.
+ * A missing or unusable index shows up as the expected index name missing from the plan (Tests\Support\IndexPlan).
  */
 
 const INDEX_USE_ID = '0194b3a0-0000-7000-8000-0000000000aa';
 
-/** @return string The plan as text, one node per line. */
-function indexUsePlan(string $sql, array $bindings = []): string
-{
-    // Fresh statistics for every table the query reads (inside this test's transaction, rolled back after): rows other
-    // tests committed and deleted (the race tests) leave statistics that let PostgreSQL 18 pick a skip scan on an
-    // unrelated index whose cost on a near-empty table is close (13 Dec, bookings_id_doctor_unique; flaky 1 run in 5).
-    preg_match_all('/\b(?:FROM|JOIN)\s+([a-z_]+)/i', $sql, $tables);
-    foreach (array_unique($tables[1]) as $table) {
-        DB::statement('ANALYZE '.$table);
-    }
-    DB::statement('SET LOCAL enable_seqscan = off');
-    // A plan that needs a Sort loses to one that reads an index in order: PostgreSQL 18 counts disabled nodes before
-    // cost. Without this, a table whose pages outlive its rows (after a race test) made an index that only filters,
-    // plus a Sort, a hair cheaper than the index built for the query's ORDER BY (slots, 17 Dec 2026).
-    DB::statement('SET LOCAL enable_sort = off');
-
-    return collect(DB::select('EXPLAIN '.$sql, $bindings))->map(fn (object $row): string => $row->{'QUERY PLAN'})->implode("\n");
-}
-
 it('serves each hot query with its own index', function (string $sql, array $bindings, string|array $index): void {
-    $plan = indexUsePlan($sql, $bindings);
+    if ($index === 'consent_records_current_index') {
+        // Consents of other people. On an empty table whose indexes still have pages (a race test wrote rows and took them away)
+        // every index costs the same, and one that only filters can win the draw (26 Dec 2026).
+        ConsentRecord::factory()->count(40)->create();
+    }
+    $plan = IndexPlan::of($sql, $bindings);
 
     // Where spec/02 builds two indexes that both serve the query, either is right; which one the planner picks
     // depends on the table statistics left by earlier tests (verifier round 1: order-dependent failure).
     expect(collect((array) $index)->contains(fn (string $name): bool => str_contains($plan, $name)))
         ->toBeTrue("no expected index in the plan:\n{$plan}");
 })->with([
+    // plan-WP-12, "Every real query and its index".
+    'WP-12 Q2: my consults, newest first' => [
+        'SELECT * FROM bookings WHERE person_id = ? ORDER BY created_at DESC, id DESC LIMIT 21', [INDEX_USE_ID], 'bookings_newest_index',
+    ],
+    'WP-12 Q3: unpaid bookings whose time is over' => [
+        "SELECT id FROM bookings WHERE status = 'pending_payment' AND pay_by < now() ORDER BY pay_by LIMIT 200", [], 'bookings_pay_by_index',
+    ],
+    'WP-12 Q5: taken times that no longer fit the plan' => [
+        "SELECT id FROM slots WHERE status IN ('held','booked') AND release_to <> 'open' AND starts_at > now() ORDER BY starts_at LIMIT 200", [], 'slots_unkept_index',
+    ],
+    'WP-12 Q9: the office list, newest time first' => [
+        'SELECT id FROM bookings WHERE scheduled_start IS NOT NULL ORDER BY scheduled_start DESC, id DESC LIMIT 51', [], 'bookings_office_index',
+    ],
+    'WP-12 Q10: bookings to look at for a no-show' => [
+        "SELECT id FROM bookings WHERE status = 'confirmed' AND scheduled_start < now() ORDER BY scheduled_start LIMIT 200", [], ['bookings_noshow_index', 'bookings_office_index'],
+    ],
+    'WP-12: what is owed back and not settled' => [
+        'SELECT id FROM bookings WHERE refund_decided_at IS NOT NULL AND refund_settled_at IS NULL ORDER BY refund_decided_at LIMIT 200', [], 'bookings_refund_due_index',
+    ],
     'latest OTP code to verify (FR-FND-05)' => [
         "SELECT * FROM otp_codes WHERE phone_hash = '\\x00'::bytea AND purpose = 'login' ORDER BY created_at DESC LIMIT 1",
         [], 'otp_codes_lookup_index',
@@ -133,6 +139,29 @@ it('serves each hot query with its own index', function (string $sql, array $bin
     'vault list, newest first' => [
         "SELECT * FROM vault_items WHERE person_id = ? AND status = 'active' ORDER BY occurred_on DESC LIMIT 20", [INDEX_USE_ID],
         ['vault_items_person_list_index', 'vault_items_person_index'],
+    ],
+    // WP-18, migration 018000. The UNIQUE of the session and the page also starts a page's own row, so only the item
+    // queries name one index each.
+    'the pages of one item, in order' => [
+        'SELECT * FROM vault_item_pages WHERE vault_item_id = ? ORDER BY page_no', [INDEX_USE_ID], 'vault_item_pages_item_index',
+    ],
+    'page counts of the items of one list page' => [
+        'SELECT vault_item_id, count(*) FROM vault_item_pages WHERE vault_item_id IN (?, ?) GROUP BY vault_item_id',
+        [INDEX_USE_ID, INDEX_USE_ID], 'vault_item_pages_item_index',
+    ],
+    'the pages of one upload, in order' => [
+        'SELECT * FROM vault_item_pages WHERE upload_session_id = ? ORDER BY page_no', [INDEX_USE_ID],
+        'vault_item_pages_upload_session_id_page_no_unique',
+    ],
+    'the item a page file belongs to, when it is served' => [
+        'SELECT * FROM vault_item_pages WHERE file_id = ?', [INDEX_USE_ID], 'vault_item_pages_file_id_unique',
+    ],
+    'the item an original PDF belongs to, when it is served' => [
+        'SELECT * FROM vault_items WHERE original_file_id = ?', [INDEX_USE_ID], 'vault_items_original_file_id_unique',
+    ],
+    'deleted uploads whose files still live' => [
+        "SELECT * FROM vault_items WHERE status = 'deleted' AND source = 'upload' AND purged_at IS NULL ORDER BY deleted_at LIMIT 300", [],
+        'vault_items_purge_index',
     ],
     'timeline cursor page (FR-VLT-03)' => [
         "SELECT * FROM timeline_entries WHERE person_id = ? AND (occurred_at, id) < ('2027-01-15 00:00+06', ?)
@@ -333,21 +362,116 @@ it('serves each hot query with its own index', function (string $sql, array $bin
     // The plain topic index serves the topic filter too; the list index also gives the order.
     'patient topic list (CR-11)' => [
         "SELECT * FROM health_videos WHERE status = 'published' AND topic_id = ? AND language = 'bn' ORDER BY published_at DESC LIMIT 20",
-        [INDEX_USE_ID], ['health_videos_status_topic_language_published_index', 'health_videos_topic_id_index'],
+        [INDEX_USE_ID], ['health_videos_status_topic_language_published_index', 'health_videos_topic_id_index', 'health_videos_list_index'],
     ],
     'doctor My videos' => [
-        'SELECT * FROM health_videos WHERE doctor_id = ? ORDER BY created_at DESC LIMIT 20', [INDEX_USE_ID], 'health_videos_doctor_created_index',
+        'SELECT * FROM health_videos WHERE doctor_id = ? ORDER BY created_at DESC LIMIT 20', [INDEX_USE_ID],
+        // In an empty table the list of all videos costs the same. With rows: Wp23VideoSchemaTest.
+        ['health_videos_doctor_created_index', 'health_videos_library_index'],
     ],
     // The topic list index leads with status, so it serves the filter too.
     'admin video review queue' => [
         "SELECT * FROM health_videos WHERE status = 'in_review' ORDER BY submitted_at LIMIT 50", [],
         ['health_videos_review_queue_index', 'health_videos_status_topic_language_published_index'],
     ],
+    // plan-WP-23: the search compares one normal form, so the index stands on that form.
     'video search by title (trigram)' => [
-        "SELECT * FROM health_videos WHERE title ILIKE '%diabetes%'", [], 'health_videos_title_trgm_index',
+        "SELECT * FROM health_videos WHERE normalize(title, NFC) ILIKE normalize('%diabetes%', NFC)", [], 'health_videos_title_nfc_trgm_index',
+    ],
+    'patient list of all topics, newest first' => [
+        "SELECT * FROM health_videos WHERE status = 'published' AND language = 'bn' ORDER BY published_at DESC, id DESC LIMIT 20", [], 'health_videos_list_index',
+    ],
+    'library of the staff, newest first' => [
+        'SELECT * FROM health_videos ORDER BY created_at DESC, id DESC LIMIT 20', [], 'health_videos_library_index',
+    ],
+    'library of the staff with a filter' => [
+        "SELECT * FROM health_videos WHERE publisher_type = 'company' ORDER BY created_at DESC, id DESC LIMIT 20", [], 'health_videos_library_index',
+    ],
+    'videos nobody touched for long' => [
+        "SELECT id FROM health_videos WHERE status NOT IN ('published','in_review') AND updated_at < now() - interval '90 days' ORDER BY updated_at LIMIT 200",
+        [], 'health_videos_unused_index',
+    ],
+    'films that show a person and are not removed yet' => [
+        'SELECT id FROM health_videos WHERE person_shown_at IS NOT NULL AND files_removed_at IS NULL ORDER BY id LIMIT 100', [], 'health_videos_person_shown_index',
+    ],
+    'videos of a person that are not sent yet' => [
+        "SELECT count(*) FROM health_videos WHERE uploaded_by = ? AND status IN ('draft','processing','ready','failed')", [INDEX_USE_ID],
+        ['health_videos_uploaded_by_index', 'health_videos_unused_index', 'health_videos_status_topic_language_published_index'],
+    ],
+    'uploads whose time is over' => [
+        "SELECT id FROM health_video_uploads WHERE status = 'open' AND expires_at < now() ORDER BY expires_at LIMIT 200", [], 'health_video_uploads_open_end_index',
+    ],
+    'uploads of a person in a month' => [
+        "SELECT count(*) FROM health_video_uploads WHERE user_id = ? AND created_at >= now() - interval '1 month'", [INDEX_USE_ID], 'health_video_uploads_user_created_index',
+    ],
+    'the upload of a video that is under way' => [
+        "SELECT * FROM health_video_uploads WHERE video_id = ? AND status IN ('open','complete')", [INDEX_USE_ID],
+        ['health_video_uploads_one_under_way_unique', 'health_video_uploads_video_id_index'],
+    ],
+    'the pieces that arrived' => [
+        'SELECT number, size_bytes, sha256 FROM health_video_upload_pieces WHERE upload_id = ? ORDER BY number', [INDEX_USE_ID], 'health_video_upload_pieces_pkey',
+    ],
+    'the run that waits longest' => [
+        "SELECT * FROM health_video_runs WHERE status = 'waiting' ORDER BY created_at, id LIMIT 1", [], 'health_video_runs_waiting_index',
+    ],
+    'the newest run of a video' => [
+        'SELECT * FROM health_video_runs WHERE video_id = ? ORDER BY created_at DESC LIMIT 1', [INDEX_USE_ID], 'health_video_runs_video_created_index',
+    ],
+    'the rounds of an approval, newest first' => [
+        'SELECT * FROM health_video_reviews WHERE video_id = ? ORDER BY decided_at DESC, id DESC', [INDEX_USE_ID], 'health_video_reviews_video_decided_index',
     ],
     'video reports queue' => [
         "SELECT * FROM health_video_reports WHERE status = 'open' ORDER BY created_at LIMIT 50", [], 'health_video_reports_status_created_index',
+    ],
+
+    // plan-WP-11: doctors.
+    'application queue, oldest first (AD-10)' => [
+        "SELECT * FROM doctors WHERE status IN ('applied','under_review') ORDER BY submitted_at LIMIT 50", [], 'doctors_application_queue_index',
+    ],
+    'profile changes waiting for a reviewer (AD-10)' => [
+        'SELECT * FROM doctors WHERE pending_submitted_at IS NOT NULL ORDER BY pending_submitted_at LIMIT 50', [], 'doctors_pending_profile_index',
+    ],
+    'rejected applications the night job may wipe' => [
+        "SELECT id FROM doctors WHERE status = 'rejected' AND erased_at IS NULL ORDER BY id LIMIT 100", [], 'doctors_rejected_to_wipe_index',
+    ],
+    'who already works under this BMDC number' => [
+        "SELECT id FROM doctors WHERE bmdc_number_key = 'A12345' AND status IN ('approved','suspended')", [], 'doctors_bmdc_number_key_unique',
+    ],
+    'the newest rejection of an application' => [
+        'SELECT * FROM doctor_status_history WHERE doctor_id = ? ORDER BY changed_at DESC LIMIT 1', [INDEX_USE_ID], 'doctor_status_history_doctor_id_changed_at_index',
+    ],
+    'the newest consent of a doctor' => [
+        'SELECT * FROM doctor_consent_records WHERE doctor_id = ? ORDER BY recorded_at DESC LIMIT 1', [INDEX_USE_ID], 'doctor_consent_records_current_index',
+    ],
+    'documents and renewals waiting' => [
+        "SELECT * FROM doctor_credentials WHERE status = 'pending' ORDER BY created_at LIMIT 50", [], 'doctor_credentials_pending_index',
+    ],
+    'the pages of a credential' => [
+        'SELECT * FROM doctor_credential_files WHERE credential_id = ? ORDER BY sort', [INDEX_USE_ID], 'doctor_credential_files_credential_id_sort_unique',
+    ],
+    'the fee offers of a doctor' => [
+        'SELECT * FROM doctor_fee_offers WHERE doctor_id = ? ORDER BY created_at DESC LIMIT 50', [INDEX_USE_ID], 'doctor_fee_offers_doctor_created_index',
+    ],
+    'fee offers waiting for an answer' => [
+        "SELECT * FROM doctor_fee_offers WHERE status = 'open' ORDER BY created_at LIMIT 50", [], 'doctor_fee_offers_open_queue_index',
+    ],
+    'the exceptions of a doctor that have not ended' => [
+        'SELECT * FROM schedule_exceptions WHERE doctor_id = ? AND ends_at > now() ORDER BY ends_at', [INDEX_USE_ID], 'schedule_exceptions_doctor_ends_index',
+    ],
+    'the times of a doctor that patients hold' => [
+        "SELECT * FROM slots WHERE doctor_id = ? AND status IN ('held','booked') AND starts_at >= now() ORDER BY starts_at", [INDEX_USE_ID], 'slots_taken_index',
+    ],
+    'old free slots to prune' => [
+        "SELECT id FROM slots WHERE status IN ('open','blocked','void') AND ends_at < now() ORDER BY ends_at LIMIT 1000", [], 'slots_prune_index',
+    ],
+    'live shifts' => [
+        "SELECT * FROM duty_shifts WHERE published_at IS NOT NULL AND status IN ('planned','active') AND starts_at <= now() ORDER BY starts_at", [], 'duty_shifts_live_index',
+    ],
+    'the duty history of a seat' => [
+        'SELECT * FROM duty_status_events WHERE duty_shift_member_id = ? ORDER BY changed_at', [INDEX_USE_ID], 'duty_status_events_duty_shift_member_id_changed_at_index',
+    ],
+    'the open request of a seat' => [
+        "SELECT * FROM duty_shift_swap_requests WHERE duty_shift_member_id = ? AND status = 'open'", [INDEX_USE_ID], 'duty_shift_swap_requests_one_open_unique',
     ],
 ]);
 
@@ -357,14 +481,14 @@ it('still shows the slot index when the table holds pages and no rows', function
     // hair less than slots_open_index, and the plan changed with the order of the tests (CI on 17 Dec 2026).
     $doctor = Doctor::factory()->create();
     DB::statement(
-        "INSERT INTO slots (doctor_id, starts_at, ends_at, modes, status)
-         SELECT ?, now() + make_interval(hours => g), now() + make_interval(hours => g, mins => 15), ARRAY['video'], 'open'
+        "INSERT INTO slots (doctor_id, speciality_id, starts_at, ends_at, modes, status)
+         SELECT ?, ?, now() + make_interval(hours => g), now() + make_interval(hours => g, mins => 15), ARRAY['video'], 'open'
          FROM generate_series(1, 3000) g",
-        [$doctor->id],
+        [$doctor->id, Speciality::factory()->create()->id],
     );
     DB::statement('DELETE FROM slots');
 
-    $plan = indexUsePlan(
+    $plan = IndexPlan::of(
         "SELECT * FROM slots WHERE doctor_id = ? AND status = 'open' AND starts_at > now() ORDER BY starts_at LIMIT 1",
         [INDEX_USE_ID],
     );

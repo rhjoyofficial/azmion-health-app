@@ -1,0 +1,23 @@
+slot.sh: waiting for a light slot (free memory 8846 MB)
+ Container dorodi-app-run-dcw-1215759-1798091237 Creating
+ Container dorodi-app-run-dcw-1215759-1798091237 Created
+pint 0
+tests/Feature/Web/SiteGroupTest.php | 106 passed (472 assertions) | exit 0
+tests/Feature/Web/SiteRoutesTest.php | 111 passed (625 assertions) | exit 0
+tests/Feature/Web/SiteLocaleTest.php | 31 passed (71 assertions) | exit 0
+tests/Feature/Ui | 100 passed (1367 assertions) | exit 0
+tests/Feature/Web/SiteCacheTest.php | 23 passed (139 assertions) | exit 0
+tests/Feature/Schema/Concurrency/SiteCacheCommittedTest.php | 1 passed (3 assertions) | exit 0
+tests/Feature/Web/SiteHostTest.php | 52 passed (74 assertions) | exit 0
+tests/Feature/Web/StoreAddressTest.php | 70 passed (159 assertions) | exit 0
+tests/Feature/Web/SiteNotFoundTest.php | 86 passed (425 assertions) | exit 0
+tests/Feature/Web/SiteInputTest.php | 112 passed (420 assertions) | exit 0
+tests/Feature/Web/SiteDoctorInputTest.php | 115 passed (602 assertions) | exit 0
+tests/Feature/Web/SiteRateLimitTest.php | 23 passed (165 assertions) | exit 0
+tests/Feature/Web/SiteFrameTest.php | 42 passed (140 assertions) | exit 0
+tests/Feature/Web/SiteSeoTest.php | 142 passed (902 assertions) | exit 0
+tests/Feature/Web/SitemapTest.php | 23 passed (396 assertions) | exit 0
+tests/Feature/Web/RobotsTest.php | 7 passed (31 assertions) | exit 0
+tests/Feature/Web/SitePagesContractTest.php | 16 passed (954 assertions) | exit 0
+tests/Feature/Web/SitePageBytesTest.php | 1 passed (73 assertions) | exit 0
+exit 0

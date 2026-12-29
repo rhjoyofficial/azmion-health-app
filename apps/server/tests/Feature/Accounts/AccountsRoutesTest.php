@@ -11,8 +11,14 @@ use Illuminate\Support\Facades\Route;
  * table (who may call each route, its limiter, its middleware) is added here as the groups build the routes.
  */
 
-/** The routes that carry `if-match` (decision 8): the two profile PATCHes and the sharing PUT, added with them. */
-const ACCOUNTS_IF_MATCH_ROUTES = ['PATCH api/v1/me/profile', 'PATCH api/v1/profiles/{person}', 'PUT api/v1/profiles/{person}/sharing'];
+/**
+ * The routes that carry `if-match` (decision 8): the two profile PATCHes and the sharing PUT; and of WP-12 the move and the
+ * cancel of a booking and its form, which say 412 to an old version too.
+ */
+const ACCOUNTS_IF_MATCH_ROUTES = [
+    'PATCH api/v1/me/profile', 'PATCH api/v1/profiles/{person}', 'POST api/v1/bookings/{booking}/cancel', 'POST api/v1/bookings/{booking}/reschedule',
+    'PUT api/v1/bookings/{booking}/intake', 'PUT api/v1/profiles/{person}/sharing',
+];
 
 /**
  * Group B (decisions 17, 18, 20, 46): who may call each route, its limiter, the person's scope and the step-up, in the
@@ -56,11 +62,12 @@ it('lets the request through when If-Match carries a version; the version check 
     $this->putJson('/api/v1/_test/if-match', [], ['If-Match' => '"v1"'])->assertOk()->assertJson(['ran' => true]);
 });
 
-it('puts if-match on exactly the versioned Accounts writes and on no other route', function (): void {
+it('puts if-match on exactly the versioned API writes and on no other route', function (): void {
     $carrying = collect(Route::getRoutes()->getRoutes())
         ->filter(fn (RoutingRoute $route): bool => in_array('if-match', $route->gatherMiddleware(), true))
         ->map(fn (RoutingRoute $route): string => implode('|', $route->methods()).' '.$route->uri())
-        ->reject(fn (string $route): bool => str_contains($route, '_test/'))
+        // The two versioned writes of the vault are held by tests/Feature/Vault/VaultRoutesTest.php (plan-WP-18 decision 18).
+        ->reject(fn (string $route): bool => str_contains($route, '_test/') || str_ends_with($route, '/vault-items/{item}'))
         ->sort()->values()->all();
 
     expect($carrying)->toBe(ACCOUNTS_IF_MATCH_ROUTES);

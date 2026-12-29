@@ -3,15 +3,16 @@
 // as integer basis points, text and enum, text_list limited to `allowed` (two_step.roles_may_disable
 // offers only PAT, FAD, DOC, DUT), int_list chips, and the json shapes as forms (bilingual, the
 // rate-limit pair, HH:MM values, the int map); a JSON text area only for a json key with no form.
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { createRef, useState } from 'react';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { LOOKS, applyTheme, lookName } from '@/kit/test/admin';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import type { SettingDefinitionProp, SettingValue } from '@/types/admin-pages';
 import { SettingEditor } from './setting-editor';
+import type { SettingEditorHandle } from './setting-editor';
 
 function definition(
     over: Partial<SettingDefinitionProp>,
@@ -58,6 +59,35 @@ function Harness({
 }
 
 describe('SettingEditor', () => {
+    it.each(['int', 'money_taka'] as const)(
+        'is readable again when the page brings another value, %s',
+        async (type) => {
+            const editor = createRef<SettingEditorHandle>();
+            const given = (value: number) => (
+                <SettingEditor
+                    ref={editor}
+                    definition={definition({ type })}
+                    value={value}
+                    onChange={vi.fn()}
+                />
+            );
+            const { rerender } = renderKit(given(500));
+            const box = screen.getByRole('textbox');
+            await userEvent.type(box, 'x');
+            act(() => {
+                expect(editor.current?.isReadable()).toBe(false);
+            });
+            expect(box).toBeInvalid();
+
+            rerender(given(700));
+            expect(box).toHaveValue('700');
+            expect(box).toBeValid();
+            act(() => {
+                expect(editor.current?.isReadable()).toBe(true);
+            });
+        },
+    );
+
     it('bp: a percent with two decimals, sent as integer basis points', async () => {
         const user = userEvent.setup();
         const onChange = vi.fn();

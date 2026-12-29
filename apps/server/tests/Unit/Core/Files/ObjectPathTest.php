@@ -20,9 +20,14 @@ it('builds the object keys of spec/01 section 9.1 from ids and the UTC date only
         ->and($path->key(PATH_FILE, $at))->toBe($key);
 })->with([
     'vault' => [fn () => ObjectPath::vault(PATH_PERSON), Bucket::Vault, 'persons/'.PATH_PERSON.'/2027/01/'.PATH_FILE],
+    'vault page' => [fn () => ObjectPath::vaultPage(PATH_PERSON), Bucket::Vault, 'persons/'.PATH_PERSON.'/pages/2027/01/'.PATH_FILE],
     'prescription' => [fn () => ObjectPath::prescription(PATH_OTHER, 3), Bucket::ClinicalDocs, 'prescriptions/'.PATH_OTHER.'/v3/'.PATH_FILE.'.pdf'],
     'invoice' => [fn () => ObjectPath::invoice(), Bucket::ClinicalDocs, 'invoices/2027/01/'.PATH_FILE.'.pdf'],
     'health video source' => [fn () => ObjectPath::healthVideoSource(PATH_OTHER), Bucket::HealthVideos, 'videos/'.PATH_OTHER.'/source/'.PATH_FILE],
+    // plan-WP-10 decisions 24a and 24b: one MP4 file for each stream, and the cover in the public bucket.
+    'health video stream' => [fn () => ObjectPath::healthVideoRendition(PATH_OTHER, 'low_data'), Bucket::HealthVideos, 'videos/'.PATH_OTHER.'/low_data/'.PATH_FILE.'.mp4'],
+    'health video cover' => [fn () => ObjectPath::healthVideoCover(PATH_OTHER), Bucket::PublicMedia, 'video-covers/'.PATH_OTHER.'/'.PATH_FILE],
+    'copy of a health video cover' => [fn () => ObjectPath::healthVideoCoverVariant(PATH_OTHER, 480), Bucket::PublicMedia, 'video-cover-variants/'.PATH_OTHER.'/w480'],
     'export' => [fn () => ObjectPath::export(PATH_OTHER), Bucket::Exports, 'exports/'.PATH_OTHER.'/'.PATH_FILE],
     'staging' => [fn () => ObjectPath::staging(PATH_PERSON, PATH_OTHER), Bucket::Staging, 'uploads/'.PATH_PERSON.'/'.PATH_OTHER.'/'.PATH_FILE],
     'cms' => [fn () => ObjectPath::cms(PATH_OTHER), Bucket::PublicMedia, 'cms/'.PATH_OTHER.'/'.PATH_FILE],
@@ -38,6 +43,7 @@ it('builds the object keys of spec/01 section 9.1 from ids and the UTC date only
 
 it('takes the owner from a vault path', function (): void {
     expect(ObjectPath::vault(strtoupper(PATH_PERSON))->ownerPersonId)->toBe(PATH_PERSON)
+        ->and(ObjectPath::vaultPage(strtoupper(PATH_PERSON))->ownerPersonId)->toBe(PATH_PERSON)
         ->and(ObjectPath::export(PATH_OTHER)->ownerPersonId)->toBeNull();
 });
 
@@ -45,6 +51,7 @@ it('refuses anything that is not a uuid where an id goes, so no path trick reach
     expect($make)->toThrow(InvalidArgumentException::class);
 })->with([
     'dot dot' => [fn () => ObjectPath::vault('../../etc/passwd')],
+    'dot dot in a page' => [fn () => ObjectPath::vaultPage('../../etc/passwd')],
     'name as id' => [fn () => ObjectPath::export('my report.pdf')],
     'bad file id' => [fn () => ObjectPath::brand()->key('x/../y', CarbonImmutable::parse('2027-01-01'))],
     'egress id with a slash' => [fn () => ObjectPath::recordingTrack(PATH_PERSON, PATH_OTHER, PATH_THIRD, 'audio', 'a/b', 'ogg')],

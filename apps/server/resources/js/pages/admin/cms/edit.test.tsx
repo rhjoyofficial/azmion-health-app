@@ -69,6 +69,7 @@ const props: CmsEditPageProps = {
     canPublishAsFinal: true,
     canClearLegalDraft: true,
     imageDeleteUrls: {},
+    topics: null,
     actions: {
         saveVersion: '/admin/cms/entries/e5/versions',
         publish: '/admin/cms/entries/e5/publish',
@@ -273,7 +274,11 @@ describe('cms editor', () => {
 
         expect(post).toHaveBeenCalledWith(
             '/admin/cms/entries/e5/legal-draft',
-            { set: false, reason: 'Checked by the admin' },
+            {
+                set: false,
+                reason: 'Checked by the admin',
+                version: 'W/"e5-1"',
+            },
             expect.any(Object),
         );
     });
@@ -308,4 +313,12 @@ describe('cms editor', () => {
             '/admin/cms/e5/history',
         );
     });
+});
+
+it('makes no empty line of a page that was open too long', () => {
+    setAdminPage('/admin/cms/e5', { errors: { expired: '' } });
+    renderKit(<CmsEdit {...props} />);
+
+    // The list of errors is the summary of the forms now, and that is an alert.
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });

@@ -1,0 +1,242 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Booking\DataRights;
+
+use App\Core\DataRights\ExportBundle;
+use App\Core\Files\Models\StoredFile;
+use App\Core\Time\DhakaTime;
+use App\Models\User;
+use App\Modules\Accounts\Support\PersonNames;
+use App\Modules\Accounts\Support\Sections\KnownToday;
+use App\Modules\Accounts\Support\Sections\SectionPart;
+use App\Modules\Booking\Actions\Intake\ReadIntake;
+use App\Modules\Booking\Enums\BookingStatus;
+use App\Modules\Booking\Models\Booking;
+use App\Modules\Booking\Models\BookingMove;
+use App\Modules\Booking\Models\DangerSignCheck;
+use App\Modules\Booking\Models\IntakeForm;
+use App\Modules\Booking\Models\IntakeFormTemplate;
+use App\Modules\Booking\Models\VoiceNote;
+use App\Modules\Booking\Support\RefundShare;
+use App\Modules\Doctors\Support\BookedWith;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * The bookings of one person in the copy of their data (plan-WP-12 decision 48): what the pages of the booking show them, the
+ * newest first, then every danger check. A booking that is hidden from somebody is in it, because it is the person's own.
+ *
+ * Who did something stands there by name only while they manage or care for the person (KnownToday); a colleague of ours is "our
+ * office". What the office typed when it cancelled stands on no page of the patient's side, so it is not in the copy either.
+ *
+ * Every question is asked once for all bookings, however many there are.
+ *
+ * @phpstan-type Recording array{fileId: string, name: string, mime: string, seconds: int, recordedAt: CarbonImmutable}
+ */
+final class BookingCopy
+{
+    /** Our states in the words of FHIR; our own word goes along as an extension. */
+    private const array FHIR = [
+        'pending_payment' => 'pending', 'expired' => 'cancelled', 'confirmed' => 'booked', 'rescheduled' => 'booked', 'in_queue' => 'waitlist',
+        'assigned' => 'waitlist', 'in_call' => 'arrived', 'completed' => 'fulfilled', 'cancelled' => 'cancelled', 'no_show_patient' => 'noshow',
+        'no_show_doctor' => 'cancelled',
+    ];
+
+    private const array ENDINGS = ['audio/mp4' => 'm4a', 'audio/aac' => 'aac', 'audio/ogg' => 'ogg'];
+
+    public function __construct(
+        private readonly KnownToday $known,
+        private readonly PersonNames $names,
+        private readonly BookedWith $with,
+    ) {}
+
+    public function write(string $key, string $personId, ExportBundle $bundle): void
+    {
+        $part = new SectionPart;
+        $locale = DB::table('persons')->where('id', $personId)->value('preferred_language') === 'en' ? 'en' : 'bn';
+        $bookings = Booking::query()->where('person_id', $personId)->orderByDesc('created_at')->orderByDesc('id')->get();
+        $ids = self::each($bookings, 'id');
+
+        $doctors = $this->with->doctors(self::each($bookings, 'doctor_id'));
+        $specialities = $this->with->specialities(self::each($bookings, 'speciality_id'), $locale);
+        $ends = $this->with->ends(self::each($bookings, 'slot_id'));
+        $moves = BookingMove::query()->whereIn('booking_id', $ids)->orderBy('moved_at')->orderBy('id')->get()->groupBy('booking_id');
+        $forms = IntakeForm::query()->whereIn('booking_id', $ids)->get()->keyBy('booking_id');
+        $templates = IntakeFormTemplate::query()->whereIn('id', self::each($forms, 'template_id'))->get()->keyBy('id');
+        $recordings = $this->recordings($ids);
+        $who = $this->who($personId, [...self::each($bookings, 'booked_by_user_id'), ...self::each($bookings, 'cancelled_by'), ...self::each($moves->flatten(1), 'moved_by')]);
+
+        foreach ($bookings as $booking) {
+            $doctor = $doctors[$booking->doctor_id] ?? ['name' => null, 'title' => null];
+            $doctorName = $doctor['name'] === null ? null : trim("{$doctor['title']} {$doctor['name']}");
+            $recording = $recordings[$booking->id] ?? null;
+            $part->resource($this->appointment($booking, $doctorName, $specialities[$booking->speciality_id] ?? null, $ends[$booking->slot_id] ?? null, $recording));
+            $part->line('booking', $booking->number, self::time($booking->scheduled_start), SectionPart::word("booking_mode.{$booking->mode}"), $doctorName, $specialities[$booking->speciality_id] ?? null,
+                SectionPart::word("booking_label.{$booking->label}"), SectionPart::word("booking_status.{$booking->status}"), '৳'.$booking->fee_taka);
+            $part->line('booking_made', self::time($booking->created_at), $who[$booking->booked_by_user_id]);
+            foreach ($moves->get($booking->id) ?? [] as $move) {
+                $part->line('booking_moved', self::time($move->from_start), SectionPart::word('booking_to'), self::time($move->to_start), $who[$move->moved_by],
+                    $move->cause === 'doctor_out' ? SectionPart::word('booking_refund.doctor_unavailable') : null);
+            }
+            if ($booking->status === BookingStatus::Cancelled->value) {
+                $part->line('booking_cancelled', self::time($booking->cancelled_at), $booking->cancelled_by === null ? SectionPart::word('booking_by.system') : $who[$booking->cancelled_by]);
+            }
+            if ($booking->refund_bp !== null && $booking->refund_reason !== null) {
+                $part->line('booking_refund', '৳'.RefundShare::takaOf($booking->fee_taka, $booking->refund_bp), SectionPart::word("booking_refund.{$booking->refund_reason}"),
+                    $booking->refund_to === null ? null : SectionPart::word("booking_refund_to.{$booking->refund_to}"));
+            }
+            $form = $forms->get($booking->id);
+            if ($form !== null) {
+                $this->form($part, $personId, $booking, $form, $templates->get($form->template_id), $locale);
+            }
+            if ($recording !== null) {
+                // The sound itself comes in here with ONE line, once ExportBundle carries stored files (wp/18a-rights):
+                //     $bundle->addFile($key, $recording['fileId'], $recording['name']);
+                // The sentence `booking_recording_on_page` and this comment go then. See verify-WP-12.md, "Open before real patients".
+                $part->line('booking_recording', self::time($recording['recordedAt']), (string) $recording['seconds'], SectionPart::word('booking_seconds'), SectionPart::word('booking_recording_on_page'));
+            }
+        }
+        $this->checks($part, $personId, $locale);
+
+        $bundle->put($key, $part->toArray());
+    }
+
+    /**
+     * The one place that names the recordings: which file, and what it is called in the copy (a number, never a name of somebody).
+     *
+     * @param  list<string>  $bookingIds
+     * @return array<string, Recording> by booking
+     */
+    private function recordings(array $bookingIds): array
+    {
+        $notes = VoiceNote::query()->whereIn('booking_id', $bookingIds)->orderBy('created_at')->orderBy('id')->get();
+        $mimes = StoredFile::query()->whereIn('id', self::each($notes, 'file_id'))->whereNull('deleted_at')->pluck('mime', 'id')->all();
+        $recordings = [];
+        foreach ($notes as $note) {
+            $mime = $mimes[$note->file_id] ?? null;
+            if ($mime !== null) {
+                $name = 'recordings/'.(count($recordings) + 1).'.'.(self::ENDINGS[$mime] ?? 'bin');
+                $recordings[$note->booking_id] = ['fileId' => $note->file_id, 'name' => $name, 'mime' => $mime, 'seconds' => $note->duration_s, 'recordedAt' => $note->created_at];
+            }
+        }
+
+        return $recordings;
+    }
+
+    /**
+     * @param  Recording|null  $recording
+     * @return array<string, mixed>
+     */
+    private function appointment(Booking $booking, ?string $doctor, ?string $speciality, ?CarbonImmutable $end, ?array $recording): array
+    {
+        $extensions = [['url' => 'urn:dorodi:booking-status', 'valueString' => $booking->status], ['url' => 'urn:dorodi:mode', 'valueString' => $booking->mode]];
+        if ($recording !== null) {
+            $extensions[] = ['url' => 'urn:dorodi:recording', 'valueAttachment' => ['contentType' => $recording['mime'], 'creation' => SectionPart::moment($recording['recordedAt'])]];
+            $extensions[] = ['url' => 'urn:dorodi:recording-seconds', 'valueInteger' => $recording['seconds']];
+        }
+
+        return array_filter([
+            'resourceType' => 'Appointment',
+            'id' => $booking->id,
+            'extension' => $extensions,
+            'identifier' => [['system' => 'urn:dorodi:booking', 'value' => $booking->number]],
+            'status' => self::FHIR[$booking->status] ?? 'pending',
+            'specialty' => $speciality === null ? null : [['text' => $speciality]],
+            'start' => $end === null ? null : SectionPart::moment($booking->scheduled_start),
+            'end' => $booking->scheduled_start === null ? null : SectionPart::moment($end),
+            'created' => SectionPart::moment($booking->created_at),
+            'participant' => [
+                ['actor' => ['reference' => "Patient/{$booking->person_id}"], 'status' => 'accepted'],
+                ...($doctor === null ? [] : [['actor' => ['display' => $doctor], 'status' => 'accepted']]),
+            ],
+        ], fn (mixed $value): bool => $value !== null);
+    }
+
+    /** The questions of the form as they were asked, with what was answered. */
+    private function form(SectionPart $part, string $personId, Booking $booking, IntakeForm $form, ?IntakeFormTemplate $template, string $locale): void
+    {
+        $label = $locale === 'bn' ? 'labelBn' : 'labelEn';
+        /** @var array<string, mixed> $written */
+        $written = $form->answers_enc;
+        $items = [];
+        foreach (ReadIntake::questionsOf($template) as $question) {
+            $answer = $written[$question['id']] ?? null;
+            if (! is_string($answer) || $answer === '') {
+                continue;
+            }
+            $answer = array_column($question['options'], $label, 'id')[$answer] ?? $answer;
+            $items[] = ['linkId' => $question['id'], 'text' => $question[$label], 'answer' => [['valueString' => $answer]]];
+            $part->line('booking_form', $question[$label], $answer);
+        }
+        $part->resource(self::answers($personId, $form->id, CarbonImmutable::parse($form->submitted_at), $items, ['url' => 'urn:dorodi:booking', 'valueString' => $booking->number]));
+    }
+
+    private function checks(SectionPart $part, string $personId, string $locale): void
+    {
+        $checks = DangerSignCheck::query()->where('person_id', $personId)->orderByDesc('created_at')->orderByDesc('id')->get();
+        $signs = DB::table('danger_signs')->whereIn('id', $checks->pluck('ticked_sign_ids')->flatten()->unique()->values()->all())->pluck($locale === 'bn' ? 'label_bn' : 'label_en', 'id')->all();
+        foreach ($checks as $check) {
+            $ticked = array_values(array_intersect_key($signs, array_flip($check->ticked_sign_ids)));
+            $part->line('booking_danger', self::time($check->created_at), SectionPart::word("booking_danger.{$check->outcome}"), ...$ticked);
+            $part->resource(self::answers($personId, $check->id, $check->created_at, [array_filter([
+                'linkId' => 'danger-signs', 'text' => 'danger signs', 'answer' => array_map(fn (string $sign): array => ['valueString' => $sign], $ticked),
+            ])], ['url' => 'urn:dorodi:danger-outcome', 'valueString' => $check->outcome]));
+        }
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $items
+     * @param  array{url: string, valueString: string}  $extension
+     * @return array<string, mixed>
+     */
+    private static function answers(string $personId, string $id, CarbonImmutable $at, array $items, array $extension): array
+    {
+        return ['resourceType' => 'QuestionnaireResponse', 'id' => $id, 'extension' => [$extension], 'status' => 'completed',
+            'subject' => ['reference' => "Patient/{$personId}"], 'authored' => SectionPart::moment($at), ...($items === [] ? [] : ['item' => $items])];
+    }
+
+    /**
+     * How the copy names these logins.
+     *
+     * @param  list<string>  $userIds
+     * @return array<string, string|array{word: string}> by login
+     */
+    private function who(string $personId, array $userIds): array
+    {
+        $userIds = array_values(array_unique($userIds));
+        $own = $this->names->loginsOf([$personId])[$personId] ?? null;
+        $staff = User::query()->whereIn('id', $userIds)->where('account_kind', 'staff')->pluck('id')->all();
+        $known = array_values(array_intersect($userIds, $this->known->of($personId)));
+        $names = $this->names->ofLogins($known);
+
+        $who = [];
+        foreach ($userIds as $id) {
+            $who[$id] = match (true) {
+                $id === $own => SectionPart::word('me'),
+                in_array($id, $staff, true) => SectionPart::word('booking_by.office'),
+                in_array($id, $known, true) => $names[$id] ?? SectionPart::word('booking_by.helper'),
+                default => SectionPart::word('former_member'),
+            };
+        }
+
+        return $who;
+    }
+
+    /** @return string|null day and time by the clock of Bangladesh, as the pages show it */
+    private static function time(?CarbonImmutable $at): ?string
+    {
+        return $at === null ? null : DhakaTime::toDhaka($at)->format('Y-m-d H:i');
+    }
+
+    /**
+     * @param  Collection<array-key, covariant \Illuminate\Database\Eloquent\Model>  $rows
+     * @return list<string> what stands in this column, each once
+     */
+    private static function each(Collection $rows, string $column): array
+    {
+        return array_values($rows->pluck($column)->filter()->unique()->all());
+    }
+}

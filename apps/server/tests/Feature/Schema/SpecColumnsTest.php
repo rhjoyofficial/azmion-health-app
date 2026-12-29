@@ -57,6 +57,10 @@ const SPEC_COLUMN_DEPARTURES = [
         // Second tries, other claims on the account, other accounts claimed for the number (M-4, L-1).
         'tries' => 'WP-08 37', 'other_claims' => 'WP-08 37', 'other_accounts' => 'WP-08 37',
     ],
+    // plan-WP-18, migration 018000: how many pages were announced (H5), the kept original PDF (CR-30), the moment a deleted
+    // upload lost its files (decision 19).
+    'upload_sessions' => ['page_count' => 'WP-18 9', 'from_pdf' => 'WP-18 9', 'original_file_id' => 'WP-18 7'],
+    'vault_items' => ['original_file_id' => 'WP-18 7', 'purged_at' => 'WP-18 19'],
     // plan-WP-07: TOTP enrolment and replay protection (decision 13), the admin-opened enrolment window (R7).
     'user_two_factor' => [
         'pending_secret_enc' => 'WP-07 13', 'totp_last_step' => 'WP-07 13', 'confirmed_at' => 'WP-07 13',
@@ -73,6 +77,37 @@ const SPEC_COLUMN_DEPARTURES = [
     'roles' => ['code' => 'D3', 'account_kind' => 'D3', 'no_health_data' => 'WP-09 30', 'based_on_role_id' => 'WP-09 55'],
     // plan-WP-09: publish at a time (decision 41) and the order on the website (decision 42a, handed over by plan-WP-10).
     'cms_entries' => ['scheduled_version_id' => 'WP-09 41', 'scheduled_for' => 'WP-09 41', 'sort' => 'WP-09 42a'],
+    // plan-WP-10 decision 24 (CR-19): which health videos anybody may see without signing in.
+    // plan-WP-23: why a film failed, speech and subtitles, the doctor's yes to the website, and when the files went (023000).
+    'health_videos' => [
+        'is_public' => 'CR-19',
+        'fail_code' => 'WP-23 7', 'has_speech' => 'WP-23 24', 'caption_file_id' => 'WP-23 24', 'public_allowed' => 'WP-23 24',
+        'source_removed_at' => 'WP-23 11', 'files_removed_at' => 'WP-23 26', 'person_shown_at' => 'WP-23 31', 'person_shown_reason' => 'WP-23 31',
+    ],
+    // plan-WP-11: the application (decisions 7, 8, 11), the registration's end date and the floor under bookability (17, 23,
+    // 24), a profile change that waits (47), the two account-recovery marks (50), the tombstone (58).
+    'doctors' => [
+        'submitted_at' => 'WP-11 7', 'bmdc_number_key' => 'WP-11 8', 'reapply_allowed_from' => 'WP-11 11', 'erase_after' => 'WP-11 11',
+        'retention_override_by' => 'WP-11 11', 'retention_override_reason' => 'WP-11 11', 'credentials_valid_until' => 'WP-11 17',
+        'is_hidden' => 'WP-11 23', 'pending_bio_en' => 'WP-11 47', 'pending_bio_bn' => 'WP-11 47', 'pending_photo_file_id' => 'WP-11 47',
+        'pending_submitted_at' => 'WP-11 47', 'phone_changed_at' => 'WP-11 50', 'phone_changed_by' => 'WP-11 50',
+        'second_step_reset_at' => 'WP-11 50', 'second_step_reset_by' => 'WP-11 50', 'erased_at' => 'WP-11 58',
+    ],
+    'doctor_credentials' => ['warned_at' => 'WP-11 15'],
+    // plan-WP-12: the end of the hold (decision 16), the price row, our share and the rules as they were shown (18, 28, 29), the
+    // doctor who cannot come (31), what is owed back and where to (22, 29).
+    'bookings' => [
+        'pay_by' => 'WP-12 16', 'fee_schedule_id' => 'WP-12 18', 'platform_fee_bp' => 'WP-12 18', 'rules' => 'WP-12 29',
+        'doctor_out_since' => 'WP-12 31', 'doctor_out_called_at' => 'WP-12 31', 'doctor_out_called_by' => 'WP-12 31',
+        'refund_bp' => 'WP-12 29', 'refund_reason' => 'WP-12 29', 'refund_decided_at' => 'WP-12 29', 'refund_settled_at' => 'WP-12 29',
+        'refund_to' => 'WP-12 29',
+    ],
+    'schedule_exceptions' => ['created_by' => 'WP-11 32', 'slot_minutes' => 'WP-11 32', 'modes' => 'WP-11 32', 'speciality_id' => 'WP-11 32'],
+    'slots' => ['release_to' => 'WP-11 34', 'speciality_id' => 'WP-11 34'],
+    'duty_shifts' => [
+        'published_at' => 'WP-11 40', 'published_by' => 'WP-11 40', 'cancelled_at' => 'WP-11 40', 'cancelled_by' => 'WP-11 40',
+        'cancel_reason' => 'WP-11 40', 'hourly_rate_taka' => 'WP-11 40',
+    ],
     // plan-WP-04 review item R7: the cause a rule-made refund is for, so the same cause is never refunded twice.
     'refunds' => ['cause_ref' => 'WP-04 R7'],
     // plan-WP-05 departure 35 (R1): the expiring UPDATE stamps what the lot held, for the expiry debit check.
@@ -89,6 +124,8 @@ const SPEC_COLUMN_CHANGES = [
     'call_invites.code_hash' => ['type' => 'bytea', 'nullable' => false, 'why' => 'D12'],
     // An instant booking has no doctor until one is assigned, and its consult is made with the booking (decision 5).
     'consults.doctor_id' => ['type' => 'uuid', 'nullable' => true, 'why' => 'D5'],
+    // The row of a health video exists before its film has arrived (plan-WP-23 decision 3).
+    'health_videos.source_file_id' => ['type' => 'uuid', 'nullable' => true, 'why' => 'WP-23 D3'],
 ];
 
 /** @return array<string, array{append_only: bool, has_id: bool, columns: array<string, array{type: string, nullable: bool}>}> */

@@ -1,6 +1,6 @@
 // RadioGroup 45:238: Off, On x Default, Focus, Disabled; one choice from a short list. Radix
 // underneath: arrow keys move and choose, Tab enters and leaves the group as one stop. The whole
-// 44 px row (circle + label) is the click target. With `name`, a plain form submit sends the value.
+// 44 px row (circle + label) is the click target, as in checkbox.tsx. With `name`, a plain form submit sends the value.
 import * as RadioPrimitive from '@radix-ui/react-radio-group';
 import { useId } from 'react';
 import type { ReactNode } from 'react';
@@ -99,13 +99,13 @@ export function RadioGroup<T extends string>({
 
                     return (
                         <div key={option.value} className="flex flex-col">
-                            <div className="flex min-h-touch items-center gap-3">
+                            <div className="relative flex min-h-touch items-center gap-3">
                                 <RadioPrimitive.Item
                                     id={optionId}
                                     value={option.value}
                                     disabled={option.disabled}
                                     className={cn(
-                                        'peer group flex size-5 shrink-0 items-center justify-center rounded-full border-2 bg-surface-card transition-colors disabled:cursor-not-allowed disabled:border-border-default disabled:bg-surface-sunken data-[state=checked]:border-surface-primary data-[state=checked]:disabled:border-border-strong motion-reduce:transition-none',
+                                        'peer group flex size-5 shrink-0 items-center justify-center rounded-full border-2 bg-surface-card transition-colors after:absolute after:inset-y-0 after:left-0 after:w-8 disabled:cursor-not-allowed disabled:border-border-default disabled:bg-surface-sunken data-[state=checked]:border-surface-primary data-[state=checked]:disabled:border-border-strong motion-reduce:transition-none',
                                         error
                                             ? 'border-border-danger'
                                             : 'border-border-control',
@@ -115,9 +115,9 @@ export function RadioGroup<T extends string>({
                                 </RadioPrimitive.Item>
                                 <label
                                     htmlFor={optionId}
-                                    className="text-body text-text-primary peer-disabled:cursor-not-allowed peer-disabled:text-text-disabled"
+                                    className="flex flex-1 items-center self-stretch text-body text-text-primary peer-disabled:cursor-not-allowed peer-disabled:text-text-disabled"
                                 >
-                                    {option.label}
+                                    <span>{option.label}</span>
                                 </label>
                             </div>
                             {option.hint ? (

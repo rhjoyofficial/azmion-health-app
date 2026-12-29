@@ -54,6 +54,31 @@ export function formatPhoneNational(national: string): string {
         : national;
 }
 
+/**
+ * A stored number as a person here reads and dials it: "+8801712345678" -> "01712-345678". Short numbers
+ * (999, 16263), numbers of another country and rows with words in them stay as they are.
+ */
+export function formatPhoneLocal(stored: string): string {
+    const text = stored.trim();
+
+    if (!/^\+?[\d\s\-().]+$/.test(text)) {
+        return stored;
+    }
+
+    const digits = text.replace(/\D/g, '');
+    const isWhole =
+        /^(?:\+|00)\s*880/.test(text) ||
+        (digits.startsWith('880') && digits.length >= 11);
+    const local = isWhole
+        ? text.replace(/^(?:\+|00)?\s*880[\s\-.]*(?:\(0\)|0)?[\s\-.]*/, '0')
+        : text;
+    const national = local.replace(/\D/g, '').replace(/^0/, '');
+
+    return local.startsWith('0') && NATIONAL_MOBILE.test(national)
+        ? `0${formatPhoneNational(national)}`
+        : local;
+}
+
 export type MoneyReason =
     | 'empty'
     | 'not_whole'

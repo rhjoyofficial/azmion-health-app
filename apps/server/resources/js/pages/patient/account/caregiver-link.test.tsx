@@ -60,6 +60,7 @@ const change: CaregiverLinkPageProps = {
         linkId: 'l1',
         caregiverName: 'Karim Uddin',
         scopes: ['bookings', 'consults'],
+        formClosed: false,
         // The last second of 01/03/2027 in Dhaka.
         validUntil: '2027-03-01T17:59:59Z',
         acceptedAt: '2026-12-01T06:00:00Z',
@@ -101,7 +102,11 @@ async function fill(user: ReturnType<typeof userEvent.setup>) {
         screen.getByRole('textbox', { name: /Caregiver's mobile number/ }),
         '01712345678',
     );
-    await user.click(screen.getByRole('checkbox', { name: 'Book consults' }));
+    await user.click(
+        screen.getByRole('checkbox', {
+            name: 'Book consults, see them, and read and hear what is told to the doctor',
+        }),
+    );
     await user.click(screen.getByRole('checkbox', { name: 'Join calls' }));
     await user.click(screen.getByRole('radio', { name: 'No end date' }));
     await user.click(
@@ -465,7 +470,9 @@ describe('caregiver link page, invite', () => {
             screen.getByRole('radio', { name: 'কোনো শেষ তারিখ নেই' }),
         ).toBeVisible();
         expect(
-            screen.getByRole('checkbox', { name: 'পরামর্শ বুক করা' }),
+            screen.getByRole('checkbox', {
+                name: 'পরামর্শ বুক করা, সেগুলো দেখা, আর ডাক্তারকে যা জানানো হয় তা পড়া ও শোনা',
+            }),
         ).toBeVisible();
     });
 });
@@ -487,7 +494,9 @@ describe('caregiver link page, change', () => {
             ),
         ).toBeVisible();
         expect(
-            screen.getByRole('checkbox', { name: 'Book consults' }),
+            screen.getByRole('checkbox', {
+                name: 'Book consults, see them, and read and hear what is told to the doctor',
+            }),
         ).toBeChecked();
         expect(
             screen.getByRole('checkbox', { name: 'Join calls' }),
@@ -499,6 +508,30 @@ describe('caregiver link page, change', () => {
         // No number and no text to agree to when a link is changed.
         expect(screen.queryByRole('textbox')).toBeNull();
         expect(screen.queryByRole('checkbox', { name: /I agree/ })).toBeNull();
+    });
+
+    it('says beside the tick for booking why the form stays closed on an older link', async () => {
+        const user = userEvent.setup();
+        const why = /end this link and invite Karim Uddin again/;
+        const { unmount } = renderKit(<CaregiverLink {...change} />);
+        expect(screen.queryByText(why)).toBeNull();
+        unmount();
+
+        renderKit(
+            <CaregiverLink
+                {...change}
+                link={{ ...change.link!, formClosed: true }}
+            />,
+        );
+        expect(screen.getByText(why)).toBeVisible();
+
+        // Without booking there is no form to speak of.
+        await user.click(
+            screen.getByRole('checkbox', {
+                name: 'Book consults, see them, and read and hear what is told to the doctor',
+            }),
+        );
+        expect(screen.queryByText(why)).toBeNull();
     });
 
     it('saves the ticks with a PUT and leaves the end alone when it is kept', async () => {
