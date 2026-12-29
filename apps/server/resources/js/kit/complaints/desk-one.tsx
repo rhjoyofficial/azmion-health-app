@@ -12,14 +12,14 @@ import { AdminCard, useAdminRun } from '@/kit/layouts/admin-page';
 import type { ComplaintLine, ComplaintPage } from '@/types/complaint-pages';
 import { AddVisit, ChangeCase } from './desk-change';
 import { Questions, WriteInCase } from './desk-write';
-import { DeskPage, DeskState, Fact } from './parts';
+import { DeskState, Fact } from './parts';
 import type { DeskFrame } from './parts';
 
 export function DeskComplaint({
-    frame,
+    Frame,
     page,
 }: {
-    frame: DeskFrame;
+    Frame: DeskFrame;
     page: ComplaintPage;
 }) {
     const { t } = useI18n();
@@ -30,8 +30,7 @@ export function DeskComplaint({
         complaint.state !== 'resolved' && complaint.state !== 'closed';
 
     return (
-        <DeskPage
-            frame={frame}
+        <Frame
             title={complaint.number}
             back={{ href: page.listUrl, label: t('complaints_desk.back') }}
             dialog={dialog}
@@ -104,7 +103,7 @@ export function DeskComplaint({
                     )}
                 </div>
             </div>
-        </DeskPage>
+        </Frame>
     );
 }
 

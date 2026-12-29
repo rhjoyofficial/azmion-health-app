@@ -14,16 +14,16 @@ import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard } from '@/kit/layouts/admin-page';
 import { useFresh } from '@/kit/support/use-fresh';
 import type { ComplaintRow, ComplaintsPage } from '@/types/complaint-pages';
-import { DeskPage, DeskState } from './parts';
+import { DeskState } from './parts';
 import type { DeskFrame } from './parts';
 
 const EVERY_MS = 60_000;
 
 export function DeskComplaints({
-    frame,
+    Frame,
     page: { list, urgent, fileUrl },
 }: {
-    frame: DeskFrame;
+    Frame: DeskFrame;
     page: ComplaintsPage;
 }) {
     const { t } = useI18n();
@@ -112,8 +112,7 @@ export function DeskComplaints({
     ];
 
     return (
-        <DeskPage
-            frame={frame}
+        <Frame
             title={t('complaints_desk.title')}
             description={t('complaints_desk.description')}
             actions={
@@ -169,7 +168,7 @@ export function DeskComplaints({
                     }}
                 />
             </AdminCard>
-        </DeskPage>
+        </Frame>
     );
 }
 

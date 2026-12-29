@@ -1,13 +1,11 @@
-// What the pages of complaints share: a state in words with a colour, a labelled value, and the frame of our own people.
-import { Head, Link } from '@inertiajs/react';
+// What the pages of complaints share: a state in words with a colour, a labelled value, and what a frame of the desk takes.
+import { Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
-import type { ReactNode } from 'react';
-import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
+import type { ComponentType, ReactNode } from 'react';
 import type { BadgeTone } from '@/kit/display/badge';
 import { Badge } from '@/kit/display/badge';
 import { Icon } from '@/kit/icons/icon';
 import { useI18n } from '@/kit/i18n/i18n';
-import { AdminPage } from '@/kit/layouts/admin-page';
 import type { ComplaintState, OwnComplaintState } from '@/types/complaint-pages';
 
 const OWN_TONES: Record<OwnComplaintState, BadgeTone> = {
@@ -58,61 +56,15 @@ export function Fact({
     );
 }
 
-export type DeskFrame = 'admin' | 'console';
-
-/** The same desk in two places: the admin panel, and the console for a supervisor, whose login is the one of a doctor. */
-export function DeskPage({
-    frame,
-    title,
-    description,
-    actions,
-    back,
-    dialog,
-    children,
-}: {
-    frame: DeskFrame;
+/** The same desk stands in two frames: desk-frame-admin.tsx, and desk-frame-console.tsx for a supervisor, whose login is the one of a doctor. */
+export type DeskFrame = ComponentType<{
     title: string;
     description?: string;
     actions?: ReactNode;
     back?: { href: string; label: string };
     dialog?: ReactNode;
     children: ReactNode;
-}) {
-    if (frame === 'admin') {
-        return (
-            <AdminPage
-                title={title}
-                description={description}
-                actions={actions}
-                back={back}
-                dialog={dialog}
-                activeKey="complaints"
-            >
-                {children}
-            </AdminPage>
-        );
-    }
-
-    return (
-        <AuthWorkArea
-            surface="console"
-            title={title}
-            activeKey="shift-complaints"
-        >
-            <Head title={title} />
-            <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-6">
-                {back === undefined ? null : <BackLink {...back} />}
-                {description === undefined ? null : (
-                    <p className="max-w-3xl text-body text-text-secondary">
-                        {description}
-                    </p>
-                )}
-                {children}
-            </div>
-            {dialog}
-        </AuthWorkArea>
-    );
-}
+}>;
 
 export function BackLink({ href, label }: { href: string; label: string }) {
     return (
