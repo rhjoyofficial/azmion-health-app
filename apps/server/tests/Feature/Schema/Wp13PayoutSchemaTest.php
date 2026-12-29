@@ -219,6 +219,10 @@ describe('the indexes and the way back', function (): void {
             ->toContain('journal_lines_account_newest_index');
     });
 
+    it('reads the answered differences, the last answer first, by their index', function (): void {
+        expect(IndexPlan::of("SELECT id FROM money_differences WHERE status <> 'open' ORDER BY solved_at DESC, id DESC LIMIT 51"))->toContain('money_differences_closed_index');
+    });
+
     it('finds money that went back by the number of the bank', function (string $table): void {
         expect(IndexPlan::of("SELECT id FROM {$table} WHERE gateway_refund_ref = ANY(?)", ['{A1,B2}']))->toContain("{$table}_gateway_refund_ref_index");
     })->with(['refunds', 'wallet_payouts']);
