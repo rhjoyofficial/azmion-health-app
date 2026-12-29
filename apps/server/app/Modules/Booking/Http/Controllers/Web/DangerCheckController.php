@@ -33,7 +33,10 @@ final class DangerCheckController
         $personId = BindPerson::person($request)->id;
         $verdict = $check->handle(AccountPages::user($request), $personId, $request->version(), $request->signs());
         if (! $verdict->isEmergency) {
-            return redirect($way->next($personId, $way->doctorId($request->input('doctor')), $request->input('to')), 303);
+            // `to` is only a way on: a wrong one never refuses the answer of somebody in danger.
+            $to = $request->input('to') === BookingWay::TO_INSTANT ? BookingWay::TO_INSTANT : null;
+
+            return redirect($way->next($personId, $way->doctorId($request->input('doctor')), $to), 303);
         }
         $answer = redirect($parts->emergencyUrl($personId), 303);
 

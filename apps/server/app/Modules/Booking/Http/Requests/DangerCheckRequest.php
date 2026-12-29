@@ -22,8 +22,6 @@ final class DangerCheckRequest extends FormRequest
             'version' => ['bail', 'required', 'string', 'uuid'],
             'signs' => ['bail', 'present', 'array', 'list', 'max:50'],
             'signs.*' => ['bail', 'required', 'string', 'uuid'],
-            // Where the website goes on with a clear answer (BookingWay::next()).
-            'to' => ['bail', 'sometimes', 'nullable', 'string', 'in:instant'],
             // The app alone sends these two; the website names the person in the address.
             'person_id' => ['bail', 'sometimes', 'nullable', 'string', 'uuid'],
             'upazila' => ['bail', 'sometimes', 'nullable', 'string', 'uuid'],
