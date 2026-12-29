@@ -9,6 +9,7 @@ use App\Modules\Accounts\Actions\Family\RemoveDependant;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Models\PrivacyRule;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\Calls\Models\Consult;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\PatientDue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -240,6 +241,20 @@ it('shows finance a notice about money only while the role may open the page', f
     'a request' => ['refund_request', '/admin/money/refunds?request=ID', 'payments.refunds.issue'],
     'what the night found' => ['money_difference', '/admin/money', 'payments.ledger.read'],
 ]);
+
+it('leads the patient to the booking, and the doctor to the writing page, after a consult', function (): void {
+    $consult = Consult::query()->where('booking_id', $this->booking->id)->sole();
+    wp15b_booking($this->user, $this->booking, 'consult.closed_for_doctor');
+    NoticeFixtures::row($this->doctorLogin, 'consult.not_signed', ['type' => 'consult', 'id' => $consult->id]);
+    [$other] = VaultFixtures::doctor();
+    NoticeFixtures::row($other, 'consult.not_signed', ['type' => 'consult', 'id' => $consult->id]);
+    NoticeFixtures::row($this->user, 'consult.not_signed', ['type' => 'consult', 'id' => $consult->id]);
+
+    wp15b_whole($this->user, 'consult.closed_for_doctor', "/app/people/{$this->person->id}/bookings/{$this->booking->id}");
+    wp15b_whole($this->doctorLogin, 'consult.not_signed', "/console/consults/{$consult->id}/prescription");
+    wp15b_titleOnly($other, 'consult.not_signed');
+    wp15b_titleOnly($this->user, 'consult.not_signed');
+});
 
 it('opens no notice for finance to a patient, though the money is theirs', function (): void {
     $basket = Checkout::factory()->create(['person_id' => $this->person->id, 'payer_user_id' => $this->user->id]);

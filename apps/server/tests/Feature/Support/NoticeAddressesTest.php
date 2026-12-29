@@ -36,6 +36,8 @@ it('leads to a page that exists, on the website of the reader', function (string
     ['app', 'booking', '/app/people/'.NOTICE_PERSON.'/bookings/'.NOTICE_THING],
     ['console', 'booking', '/console/bookings/'.NOTICE_THING],
     ['admin', 'booking', '/admin/bookings/'.NOTICE_THING],
+    ['console', 'consult', '/console/consults/'.NOTICE_THING.'/prescription'],
+    ['app', 'consult', null],
     ['app', 'family_member', '/app/family'],
     ['app', 'caregiver_link', '/app/caregivers'],
     ['app', 'vault_shares', '/app/people/'.NOTICE_THING.'/vault/shares'],
