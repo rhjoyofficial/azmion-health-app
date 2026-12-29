@@ -219,6 +219,32 @@ describe('the indexes and the way back', function (): void {
             ->toContain('journal_lines_account_newest_index');
     });
 
+    it('opens the door of the sample reset for a sample doctor and for a file of the practice bank, and for nothing else', function (): void {
+        $item = wp13c_approved_item();
+        $login = wp13c_login($item->doctor_id);
+        $file = SettlementImport::factory()->create(['gateway' => 'practice']);
+        $entry = PatientDueFactory::sampleEntryId(EntryKind::GatewaySettlement);
+        $file->update(['journal_entry_id' => $entry]);
+        $gone = static function () use ($item, $file): void {
+            DB::statement('SET CONSTRAINTS withdrawal_requests_payout_item_foreign DEFERRED');
+            DB::table('payout_items')->where('id', $item->id)->delete();
+            DB::table('withdrawal_requests')->where('id', $item->withdrawal_request_id)->delete();
+            DB::table('payout_runs')->where('id', $item->payout_run_id)->delete();
+            DB::table('settlement_imports')->where('id', $file->id)->delete();
+        };
+        schemaRefuses($gone, 'only from a draft run');
+        DB::select("SELECT set_config('dorodi.sample_reset', 'on', true)");
+        $login->update(['is_sample' => false]);
+        schemaRefuses($gone, 'only from a draft run');
+        $login->update(['is_sample' => true]);
+        $gone();
+        DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+        expect(DB::table('withdrawal_requests')->count())->toBe(0);
+        $real = SettlementImport::factory()->create();
+        $real->update(['journal_entry_id' => PatientDueFactory::sampleEntryId(EntryKind::GatewaySettlement)]);
+        schemaRefuses(fn () => DB::table('settlement_imports')->where('id', $real->id)->delete(), 'it stays as it is');
+    });
+
     it('finds the accounts of doctors that are old enough to go by their index', function (): void {
         expect(IndexPlan::of('SELECT id FROM payout_items WHERE account_enc IS NOT NULL AND marked_at <= now() ORDER BY marked_at LIMIT 500'))->toContain('payout_items_account_to_wipe_index');
     });

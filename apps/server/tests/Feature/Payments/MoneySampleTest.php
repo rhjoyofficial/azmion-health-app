@@ -10,11 +10,16 @@ use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Payments\Actions\Checkout\DecideHeldPayment;
+use App\Modules\Payments\Actions\Payouts\PayItem;
 use App\Modules\Payments\Models\Checkout;
+use App\Modules\Payments\Models\DoctorEarning;
 use App\Modules\Payments\Models\MoneyApproval;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
+use App\Modules\Payments\Models\SettlementImport;
+use App\Modules\Payments\Models\SettlementRow;
 use App\Modules\Payments\Models\WalletAdjustment;
 use App\Modules\Payments\Models\WalletPayout;
 use App\Modules\Payments\Support\Postings;
@@ -22,6 +27,8 @@ use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Tests\Support\DoctorMoneyFixtures as Earn;
+use Tests\Support\OfficeFixtures;
 use Tests\Support\PayFixtures as Pay;
 use Tests\Support\ReviewPages;
 use Tests\Support\SslCommerzFake as Bank;
@@ -126,6 +133,36 @@ it('takes wallet money out, a wallet corrected by hand and a hold on a sample do
         ->and(DB::table('payout_holds')->count())->toBe(1)
         ->and(($this->balances)()["2200-patient-wallet {$real->id}"])->toBe($kept["2200-patient-wallet {$real->id}"])
         ->and(app(BalanceAudit::class)->differences())->toBe([])->and($before)->not->toBe($kept);
+});
+
+it('takes the hours, the payouts of sample doctors and the files of the practice bank with it, and leaves those of real doctors and of the real bank', function (): void {
+    ($this->run)(SampleAction::Seed);
+    $made = function (string $doctorId, string $gateway, User $one, User $two): void {
+        $books = app(Postings::class);
+        $id = (string) Str::uuid7();
+        DoctorEarning::query()->forceCreate(['id' => $id, 'doctor_id' => $doctorId, 'kind' => 'shift', 'duty_shift_id' => DutyShift::factory()->create()->id, 'share_taka' => 1500,
+            'earned_at' => $this->clock->now(), 'posted_entry_id' => $books->shiftPay($id, $doctorId, 1500), 'released_at' => $this->clock->now(), 'released_entry_id' => $books->earningsReleased($id, $doctorId, 1500)]);
+        Earn::account($doctorId);
+        $item = Earn::sent($one, $two, Earn::approved($one, $doctorId, 1200));
+        app(PayItem::class)->handle($one, $item->id, 'BANK-1');
+        $file = SettlementImport::factory()->create(['gateway' => $gateway, 'imported_by' => $one->id, 'net_paisa' => 9_800]);
+        SettlementRow::factory()->create(['import_id' => $file->id]);
+        $file->update(['journal_entry_id' => $books->bankPaidUs($file->id, '1100-gateway-clearing', 98, 2)]);
+    };
+    // The doctor of the factory is a sample one.
+    $real = Doctor::factory()->create(['user_id' => User::factory()->kind('doctor')->create(['is_sample' => false])->id])->id;
+    $made($real, 'sslcommerz', OfficeFixtures::office(['FIN'], 'Ann Office'), OfficeFixtures::office(['ADM'], 'Ben Office'));
+    $sample = (string) DB::table('doctors as d')->join('users as u', 'u.id', '=', 'd.user_id')->where('u.is_sample', true)->orderBy('d.id')->value('d.id');
+    $made($sample, 'practice', ($this->login)('FIN'), ($this->login)('ADM'));
+
+    ($this->run)(SampleAction::Reset);
+
+    foreach (['withdrawal_requests', 'payout_items', 'doctor_earnings'] as $table) {
+        expect(DB::table($table)->pluck('doctor_id')->all())->toBe([$real], $table);
+    }
+    expect(DB::table('payout_runs')->pluck('status')->all())->toBe(['paid'])->and(DB::table('settlement_imports')->pluck('gateway')->all())->toBe(['sslcommerz'])->and(DB::table('settlement_rows')->count())->toBe(1)
+        ->and(array_filter(($this->balances)(), static fn (string $account): bool => str_contains($account, 'doctor'), ARRAY_FILTER_USE_KEY))->toBe(["2110-doctor-payable-available {$real}" => 300])
+        ->and(app(BalanceAudit::class)->differences())->toBe([]);
 });
 
 it('keeps the login of whoever asked for another limit, and of whoever agreed: that proof is never deleted', function (): void {
