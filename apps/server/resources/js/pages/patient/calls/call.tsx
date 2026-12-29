@@ -1,12 +1,15 @@
 // The call of a patient (plan-WP-16, group B): the patient, a manager of the family, a caregiver, or somebody who came with a code. One
 // page from ten minutes before the start to the end. It asks for no visit while the call runs: a visit would take the room with it.
-import { Suspense, lazy, useCallback } from 'react';
+import { Suspense, lazy } from 'react';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
+import { CallChat } from '@/kit/call/chat';
 import { secondsBetween, useServerNow } from '@/kit/call/clock';
 import { DeviceCheck } from '@/kit/call/devices';
 import { Ended, Held } from '@/kit/call/ended';
 import { CallHead } from '@/kit/call/head';
 import { NetworkBar } from '@/kit/call/network-bar';
+import { useCallNews } from '@/kit/call/news';
+import { CallPapers } from '@/kit/call/papers';
 import { PeopleStrip } from '@/kit/call/people-strip';
 import { ProblemLine } from '@/kit/call/problem';
 import { Ring } from '@/kit/call/ring';
@@ -27,7 +30,7 @@ export default function PatientCall(page: CallPage) {
     const isOpen = opensAt !== null && secondsBetween(now, opensAt) === 0;
     const isInside = phase === 'inside' || phase === 'coming_back';
     const isPaused = state.status === 'interrupted' && state.room === null;
-    const news = useCallback(() => void room.ask(), [room]);
+    const { onNews, chatNews, paperNews } = useCallNews(room);
     const title = t('call.title');
 
     return (
@@ -40,7 +43,7 @@ export default function PatientCall(page: CallPage) {
             <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-6">
                 <CallHead page={page} title={title} isInside={isInside} />
                 <Suspense fallback={null}>
-                    <LiveCall channel={page.channel} onNews={news} />
+                    <LiveCall channel={page.channel} onNews={onNews} />
                 </Suspense>
                 {state.isOver ? (
                     <Ended state={state} />
@@ -106,6 +109,11 @@ export default function PatientCall(page: CallPage) {
                         )}
                     </>
                 )}
+                {/* Before, during and after the call: the server says until when something may still be added. */}
+                <div className="grid min-w-0 items-start gap-6">
+                    <CallChat url={page.urls.messages} news={chatNews} />
+                    <CallPapers url={page.urls.papers} news={paperNews} />
+                </div>
             </div>
         </AuthWorkArea>
     );

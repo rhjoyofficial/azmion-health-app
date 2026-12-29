@@ -1,6 +1,7 @@
 // The call of the doctor (plan-WP-16, group C): come in, start, tick the three points, end, and say whether it was enough.
-import { Suspense, lazy, useCallback } from 'react';
+import { Suspense, lazy } from 'react';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
+import { CallChat } from '@/kit/call/chat';
 import { Checklist } from '@/kit/call/checklist';
 import { secondsBetween, useServerNow } from '@/kit/call/clock';
 import { DeviceCheck } from '@/kit/call/devices';
@@ -13,6 +14,8 @@ import {
 } from '@/kit/call/doctor-bar';
 import { Ended, Held } from '@/kit/call/ended';
 import { CallHead } from '@/kit/call/head';
+import { useCallNews } from '@/kit/call/news';
+import { CallPapers } from '@/kit/call/papers';
 import { PeopleStrip } from '@/kit/call/people-strip';
 import { ProblemLine } from '@/kit/call/problem';
 import { useCallRoom } from '@/kit/call/room';
@@ -34,7 +37,7 @@ export default function DoctorCall(page: CallPage) {
     const isInside = phase === 'inside' || phase === 'coming_back';
     const isPaused = state.status === 'interrupted' && state.room === null;
     const isStarted = state.room !== null && state.room.startedAt !== null;
-    const news = useCallback(() => void room.ask(), [room]);
+    const { onNews, chatNews, paperNews } = useCallNews(room);
     const title = t('call.title');
 
     return (
@@ -42,7 +45,7 @@ export default function DoctorCall(page: CallPage) {
             <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-6">
                 <CallHead page={page} title={title} isInside={isInside} />
                 <Suspense fallback={null}>
-                    <LiveCall channel={page.channel} onNews={news} />
+                    <LiveCall channel={page.channel} onNews={onNews} />
                 </Suspense>
                 <ProblemLine view={view} room={room} />
                 {state.isOver ? <Ended state={state} /> : null}
@@ -143,6 +146,11 @@ export default function DoctorCall(page: CallPage) {
                         </div>
                     </>
                 )}
+                {/* Before, during and after the call: the server says until when something may still be added. */}
+                <div className="grid min-w-0 items-start gap-6 lg:grid-cols-2">
+                    <CallChat url={page.urls.messages} news={chatNews} />
+                    <CallPapers url={page.urls.papers} news={paperNews} />
+                </div>
             </div>
         </AuthWorkArea>
     );
