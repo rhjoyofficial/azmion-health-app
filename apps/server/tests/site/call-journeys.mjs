@@ -1,0 +1,546 @@
+// The journeys of a call with two browsers that talk to each other (plan-WP-16, step 3): a patient and a doctor with a made-up
+// camera and microphone, a real call server between them, everything pressed as a person presses it.
+//   SITE_ORIGIN=http://127.0.0.1:58030 CALL_SCENE='{...}' node tests/site/call-journeys.mjs
+// CALL_SCENE is the line tests/site/call-scene.php prints. scripts/call-journeys.sh does all of it.
+import assert from 'node:assert/strict';
+import { createSocket } from 'node:dgram';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { chromium } from 'playwright';
+
+const origin = process.env.SITE_ORIGIN;
+const scene = JSON.parse(process.env.CALL_SCENE);
+const shots = process.env.CALL_SHOTS ?? 'storage/call-journeys';
+const JOIN_LIMIT_MS = 5_000;
+/** Where the call server takes the packets of a call (`rtc.udp_port`). */
+const CALL_PORT = Number(process.env.CALL_UDP_PORT ?? 57892);
+/** The kit of the call server says this of a made-up camera; it goes on with what we asked for. */
+const HARMLESS = 'could not determine track dimensions';
+
+const words = {};
+for (const lang of ['bn', 'en']) {
+    words[lang] = {
+        ...JSON.parse(await readFile(`lang/json/call/${lang}.json`, 'utf8')),
+        ...JSON.parse(
+            await readFile(`lang/json/booking_mine/${lang}.json`, 'utf8'),
+        ),
+        ...JSON.parse(
+            await readFile(`lang/json/booking_office/${lang}.json`, 'utf8'),
+        ),
+    };
+}
+
+await mkdir(shots, { recursive: true });
+const browser = await chromium.launch({
+    args: [
+        '--use-fake-device-for-media-stream',
+        '--use-fake-ui-for-media-stream',
+        '--autoplay-policy=no-user-gesture-required',
+    ],
+});
+const said = [];
+const say = (line) => {
+    said.push(line);
+    console.log(line);
+};
+
+/** One person at one browser. `heard()` counts what the browser really received, from the connection itself. */
+async function person(who, viewport, name = who) {
+    const context = await browser.newContext({
+        viewport,
+        permissions: ['camera', 'microphone'],
+        baseURL: origin,
+    });
+    context.setDefaultTimeout(30_000);
+    await context.addCookies([{ ...scene[who].cookie, url: origin }]);
+    await context.addInitScript((port) => {
+        const narrowed = (text) =>
+            text.includes('candidate')
+                ? text.replace(` ${port} `, ` ${window.narrowPort} `)
+                : text;
+        const Real = window.RTCPeerConnection;
+        window.lines = [];
+        window.RTCPeerConnection = class extends Real {
+            constructor(...given) {
+                super(...given);
+                window.lines.push(this);
+            }
+            // Through the narrow line: its port in the place of the call server's, and no other way. The call server also tries the
+            // addresses of the browser by itself, so it is told none of them.
+            set onicecandidate(tell) {
+                super.onicecandidate =
+                    tell &&
+                    ((event) => {
+                        if (!window.narrowPort || !event.candidate) {
+                            tell.call(this, event);
+                        }
+                    });
+            }
+            async createOffer(...given) {
+                return this.withoutAddresses(await super.createOffer(...given));
+            }
+            async createAnswer(...given) {
+                return this.withoutAddresses(
+                    await super.createAnswer(...given),
+                );
+            }
+            withoutAddresses(one) {
+                return window.narrowPort
+                    ? {
+                          type: one.type,
+                          sdp: one.sdp.replace(/a=candidate:[^\r\n]*\r\n/g, ''),
+                      }
+                    : one;
+            }
+            setRemoteDescription(one) {
+                return super.setRemoteDescription(
+                    window.narrowPort
+                        ? {
+                              type: one.type,
+                              sdp: one.sdp
+                                  .split('\r\n')
+                                  .filter(
+                                      (text) =>
+                                          !/^a=candidate.* tcp /i.test(text),
+                                  )
+                                  .map(narrowed)
+                                  .join('\r\n'),
+                          }
+                        : one,
+                );
+            }
+            addIceCandidate(one) {
+                if (!window.narrowPort || !one?.candidate) {
+                    return super.addIceCandidate(one);
+                }
+
+                return / tcp /i.test(one.candidate)
+                    ? Promise.resolve()
+                    : super.addIceCandidate({
+                          candidate: narrowed(one.candidate),
+                          sdpMid: one.sdpMid,
+                          sdpMLineIndex: one.sdpMLineIndex,
+                      });
+            }
+        };
+    }, CALL_PORT);
+    const page = await context.newPage();
+    const faults = [];
+    const hosts = new Set();
+    // "Leave this page?": yes.
+    page.on('dialog', (dialog) => dialog.accept());
+    page.on('pageerror', (error) => faults.push(`${who}: ${error.message}`));
+    page.on('console', (line) => {
+        // TO CONNECT: the numbers of the line are taken by group D of WP-16a; until then its address answers 404.
+        const isLater = line.location().url.endsWith('/call/numbers');
+        if (
+            line.type() === 'error' &&
+            !isLater &&
+            !line.text().includes(HARMLESS)
+        ) {
+            faults.push(`${who}: ${line.text()} ${line.location().url}`);
+        }
+    });
+    page.on('request', (request) => hosts.add(new URL(request.url()).host));
+    page.on('websocket', (socket) => hosts.add(new URL(socket.url()).host));
+    let lang = 'en';
+
+    return {
+        who,
+        name,
+        page,
+        context,
+        faults,
+        hosts,
+        async readLang() {
+            lang = (await page.getAttribute('html', 'lang'))?.startsWith('bn')
+                ? 'bn'
+                : 'en';
+        },
+        word: (key) => words[lang][key],
+        button: (key) =>
+            page.getByRole('button', { name: words[lang][key], exact: true }),
+        async shot(step) {
+            await page.screenshot({
+                path: `${shots}/${step}-${name}.png`,
+                fullPage: true,
+            });
+        },
+        heard: () =>
+            page.evaluate(async () => {
+                const sum = {
+                    sound: 0,
+                    picture: 0,
+                    bytes: 0,
+                    sent: 0,
+                    soundSent: 0,
+                };
+                for (const line of window.lines) {
+                    if (line.connectionState === 'closed') {
+                        continue;
+                    }
+                    for (const one of (await line.getStats()).values()) {
+                        if (one.type === 'inbound-rtp') {
+                            sum.bytes += one.bytesReceived;
+                            sum[one.kind === 'audio' ? 'sound' : 'picture'] +=
+                                one.kind === 'audio'
+                                    ? one.packetsReceived
+                                    : one.framesDecoded;
+                        } else if (one.type === 'outbound-rtp') {
+                            sum.sent += one.packetsSent;
+                            sum.soundSent +=
+                                one.kind === 'audio' ? one.packetsSent : 0;
+                        }
+                    }
+                }
+
+                return sum;
+            }),
+    };
+}
+
+/**
+ * A line that lets only so many bits a second come down to the patient: a relay before the call server, with a short queue like a
+ * phone's. The switch of the browser for a slow network does not touch the packets of a call (tried: 373 kbps through "200").
+ */
+async function narrowLine(bits) {
+    const [far, near] = [createSocket('udp4'), createSocket('udp4')];
+    let back = null;
+    let waits = 0;
+    let free = 0;
+    near.on('message', (packet, from) => {
+        back = from;
+        far.send(packet, CALL_PORT, '127.0.0.1');
+    });
+    far.on('message', (packet) => {
+        const now = performance.now();
+        const at = Math.max(now, free);
+        if (back === null || at - now > 300 || waits > 200) {
+            return;
+        }
+        waits += 1;
+        free = at + (packet.length * 8 * 1000) / bits;
+        setTimeout(() => {
+            waits -= 1;
+            near.send(packet, back.port, back.address);
+        }, free - now);
+    });
+    await new Promise((done) => near.bind(0, '127.0.0.1', done));
+
+    return {
+        port: near.address().port,
+        async close() {
+            await new Promise((done) => setTimeout(done, 400));
+            near.close();
+            far.close();
+        },
+    };
+}
+
+async function until(what, test, limit = 30_000) {
+    const began = Date.now();
+    while (Date.now() - began < limit) {
+        if (await test()) {
+            return Date.now() - began;
+        }
+        await new Promise((done) => setTimeout(done, 100));
+    }
+    throw new Error(`not within ${limit} ms: ${what}`);
+}
+
+const patient = await person('patient', { width: 390, height: 844 });
+const doctor = await person('doctor', { width: 1280, height: 900 });
+const both = [patient, doctor];
+let code = 1;
+try {
+    // 1. From the booking to the call, with a press on the button.
+    for (const [one, key] of [
+        [patient, 'booking_mine.show.call'],
+        [doctor, 'booking_office.own.call'],
+    ]) {
+        await one.page.goto(scene[one.who].page);
+        await one.readLang();
+        const [answer] = await Promise.all([
+            one.page.waitForResponse(
+                (response) =>
+                    new URL(response.url()).pathname === scene[one.who].call,
+            ),
+            one.page
+                .getByRole('link', { name: one.word(key), exact: true })
+                .click(),
+        ]);
+        assert.equal(answer.status(), 200);
+        assert.match(
+            answer.headers()['permissions-policy'],
+            /camera=\(self\), microphone=\(self\)/,
+        );
+        await one.button('call.devices.check').waitFor();
+        await one.shot('1-before');
+    }
+    say(
+        '1. Both came from the booking to the page of the call with one press.',
+    );
+
+    // 2. Both look at their camera and come in.
+    const took = {};
+    for (const one of both) {
+        await one.button('call.devices.check').click();
+        await one.page.getByText(one.word('call.devices.both_work')).waitFor();
+        await one.shot('2-checked');
+        const began = Date.now();
+        await one.button('call.join').click();
+        await one.button('call.control.leave').waitFor();
+        took[one.who] = Date.now() - began;
+    }
+    say(
+        `2. Inside after the press on "Join": patient ${took.patient} ms, doctor ${took.doctor} ms.`,
+    );
+
+    // 3. Before the doctor starts nobody hears or sees the other.
+    await new Promise((done) => setTimeout(done, 3_000));
+    for (const one of both) {
+        const { sound, picture } = await one.heard();
+        assert.deepEqual(
+            { sound, picture },
+            { sound: 0, picture: 0 },
+            `${one.who} got something before the start`,
+        );
+    }
+    await patient.page.getByText(patient.word('call.waits.start')).waitFor();
+    say(
+        '3. For three seconds before "Start" neither got a packet of the other.',
+    );
+
+    // 4. The doctor starts, and the two hear and see each other.
+    const start = doctor.button('call.doctor.start');
+    await until('the doctor may start', () => start.isEnabled());
+    await start.click();
+    const began = Date.now();
+    await Promise.all(
+        both.map((one) =>
+            until(
+                `${one.who} hears`,
+                async () => (await one.heard()).sound > 0,
+            ),
+        ),
+    );
+    const sound = Date.now() - began;
+    await Promise.all(
+        both.map((one) =>
+            until(
+                `${one.who} sees`,
+                async () => (await one.heard()).picture > 0,
+            ),
+        ),
+    );
+    say(
+        `4. After "Start" both heard each other within ${sound} ms and saw each other within ${Date.now() - began} ms.`,
+    );
+    await new Promise((done) => setTimeout(done, 5_000));
+    for (const one of both) {
+        const first = await one.heard();
+        await new Promise((done) => setTimeout(done, 2_000));
+        const second = await one.heard();
+        const got = {
+            sound: second.sound - first.sound,
+            picture: second.picture - first.picture,
+        };
+        say(
+            `   ${one.who}: ${got.sound} pieces of sound and ${got.picture} pictures in two seconds.`,
+        );
+        // 100 pieces are the whole sound of two seconds. How many pictures come depends on the PC that draws both.
+        assert.ok(
+            got.sound > 90 && got.picture > 0,
+            `${one.who}: the talk stands still`,
+        );
+        await one.shot('4-talking');
+    }
+
+    // 5. The patient's page is loaded again in the middle: back in the same call.
+    await patient.page.reload();
+    await patient.button('call.devices.check').click();
+    await patient.button('call.join').click();
+    await patient.button('call.control.leave').waitFor();
+    const back = await until(
+        'the patient hears again',
+        async () => (await patient.heard()).sound > 0,
+    );
+    await until('the doctor hears the patient again', async () => {
+        const first = (await doctor.heard()).sound;
+        await new Promise((done) => setTimeout(done, 1_000));
+
+        return (await doctor.heard()).sound - first > 30;
+    });
+    say(
+        `5. After loading the page again the patient is back in the call and hears after ${back} ms.`,
+    );
+
+    // 6. The patient's line carries only 200 kbps down: the sound stays whole from the fifth second on, for a minute.
+    const line = await narrowLine(200_000);
+    await patient.page.evaluate((port) => {
+        window.narrowPort = port;
+    }, line.port);
+    await patient.button('call.control.leave').click();
+    await patient.button('call.devices.check').click();
+    await patient.button('call.join').click();
+    await until(
+        'the patient hears through the narrow line',
+        async () => (await patient.heard()).sound > 0,
+    );
+    await new Promise((done) => setTimeout(done, 5_000));
+    const [heardBefore, sentBefore] = await Promise.all([
+        patient.heard(),
+        doctor.heard(),
+    ]);
+    await new Promise((done) => setTimeout(done, 60_000));
+    const [heardAfter, sentAfter] = await Promise.all([
+        patient.heard(),
+        doctor.heard(),
+    ]);
+    await patient.shot('6-weak');
+    const arrived =
+        (heardAfter.sound - heardBefore.sound) /
+        (sentAfter.soundSent - sentBefore.soundSent);
+    const kbps = Math.round(
+        ((heardAfter.bytes - heardBefore.bytes) * 8) / 60_000,
+    );
+    say(
+        `6. With 200 kbps down for a minute ${(arrived * 100).toFixed(1)} of 100 pieces of sound arrived, ${heardAfter.picture - heardBefore.picture} pictures, ${kbps} kbps in all.`,
+    );
+    assert.ok(kbps < 230, `the line was never narrow: ${kbps} kbps`);
+    assert.ok(arrived >= 0.95, 'the sound did not win');
+    await patient.page.evaluate(() => {
+        window.narrowPort = null;
+    });
+    await line.close();
+
+    // 7. From the press on "Join" to the first sound, ten times; the slowest counts.
+    const times = [];
+    for (let time = 0; time < 10; time += 1) {
+        await patient.button('call.control.leave').click();
+        await patient.button('call.devices.check').click();
+        await patient.page
+            .getByText(patient.word('call.devices.both_work'))
+            .waitFor();
+        assert.equal(
+            (await patient.heard()).sound,
+            0,
+            'the old line is still open',
+        );
+        const pressed = Date.now();
+        await patient.button('call.join').click();
+        await until(
+            'the first sound',
+            async () => (await patient.heard()).sound > 0,
+        );
+        times.push(Date.now() - pressed);
+    }
+    say(
+        `7. From "Join" to the first sound, ten times: ${times.join(', ')} ms.`,
+    );
+    assert.ok(
+        Math.max(...times) < JOIN_LIMIT_MS,
+        `the slowest heard after ${Math.max(...times)} ms`,
+    );
+
+    // 8. The same person on a second device: it says so and stays out, and may take the call over.
+    const second = await person(
+        'patient',
+        { width: 768, height: 1024 },
+        'second',
+    );
+    await second.page.goto(scene.patient.call);
+    await second.readLang();
+    await second.button('call.devices.check').click();
+    await second.button('call.join').click();
+    await second.page
+        .getByText(second.word('call.problem.other_device'))
+        .waitFor();
+    assert.equal((await second.heard()).sound, 0);
+    await second.shot('8-stays-out');
+    await second.button('call.problem.here').click();
+    await until(
+        'the second device hears',
+        async () => (await second.heard()).sound > 0,
+    );
+    await until(
+        'the first device is out',
+        async () => !(await patient.button('call.control.leave').isVisible()),
+    );
+    await patient.shot('8-taken-over');
+    await second.context.close();
+    await patient.button('call.devices.check').click();
+    await patient.button('call.join').click();
+    const again = patient.button('call.problem.here');
+    await until('the first device is back', async () => {
+        if (await again.isVisible()) {
+            await again.click();
+        }
+
+        return (await patient.heard()).sound > 0;
+    });
+    say(
+        '8. A second device said that the call runs elsewhere and stayed out, took it over when asked, and gave it back.',
+    );
+
+    // 9. The doctor ends, and it is over for both.
+    await doctor.button('call.doctor.end').first().click();
+    const dialog = doctor.page
+        .getByRole('dialog')
+        .or(doctor.page.getByRole('alertdialog'));
+    await doctor.shot('9-ending');
+    await dialog
+        .getByRole('button', {
+            name: doctor.word('call.doctor.end'),
+            exact: true,
+        })
+        .click();
+    await until(
+        'the patient is out',
+        async () => !(await patient.button('call.control.leave').isVisible()),
+    );
+    await until('the camera of the patient is off', () =>
+        patient.page.evaluate(() =>
+            window.lines.every(
+                (line) =>
+                    line.connectionState === 'closed' ||
+                    line.signalingState === 'closed',
+            ),
+        ),
+    );
+    await Promise.all(both.map((one) => one.shot('9-ended')));
+    say('9. The doctor ended the call and it was over on both pages.');
+
+    const slowest = Math.max(took.patient, took.doctor);
+    assert.ok(
+        slowest < JOIN_LIMIT_MS,
+        `the slowest came in after ${slowest} ms`,
+    );
+    const own = new Set([new URL(origin).host, process.env.CALL_HOST]);
+    for (const one of both) {
+        assert.deepEqual(
+            [...one.hosts].filter((host) => host !== '' && !own.has(host)),
+            [],
+            `${one.who} asked somebody else`,
+        );
+    }
+    assert.deepEqual(
+        both.flatMap((one) => one.faults),
+        [],
+    );
+    say('10. No fault on either page, and nobody else was asked for anything.');
+    code = 0;
+} catch (error) {
+    console.error(error);
+    for (const one of both) {
+        await one.shot('failed').catch(() => {});
+        console.error(
+            `${one.who}: ${one.page.url()}`,
+            await one.heard().catch(() => null),
+            one.faults,
+        );
+    }
+} finally {
+    await writeFile(`${shots}/said.txt`, `${said.join('\n')}\n`);
+    await browser.close();
+}
+process.exit(code);
