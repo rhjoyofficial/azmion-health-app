@@ -1,0 +1,308 @@
+// The duty desk (plan-WP-12 decisions 38 to 40, group G): four looks axe clean, the offer with its clock and two answers, the ring, the
+// patient after the yes, and a page that keeps asking.
+import { router } from '@inertiajs/react';
+import { act, fireEvent, screen } from '@testing-library/react';
+import {
+    afterEach,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vite-plus/test';
+import { forgetTimes } from '@/kit/booking/hold-clock';
+import { LOOKS, applyTheme, lookName } from '@/kit/test/admin';
+import { w } from '@/kit/test/lang-words';
+import { renderKit } from '@/kit/test/render';
+import { expectNoAxeViolations, setPageProps } from '@/kit/test/setup';
+import type { DutyDeskPage } from '@/types/queue-pages';
+import DutyDesk from './index';
+import { desk, offer, patient } from './samples';
+
+const live = vi.hoisted(() => ({
+    news: undefined as undefined | (() => void),
+    channel: '',
+}));
+
+vi.mock('@/lib/echo', () => ({
+    useEcho: (channel: string, _event: string, news: () => void) => {
+        Object.assign(live, { channel, news });
+    },
+}));
+
+type Options = {
+    only?: string[];
+    headers?: Record<string, string>;
+    onSuccess?: (page: unknown) => void;
+    onError?: (errors: Record<string, string>) => void;
+    onNetworkError?: () => boolean;
+    onFinish?: () => void;
+};
+
+// oxlint-disable-next-line typescript/unbound-method
+const reload = vi.mocked(router.reload);
+// oxlint-disable-next-line typescript/unbound-method
+const post = vi.mocked(router.post);
+const lastReload = () => reload.mock.lastCall?.[0] as unknown as Options;
+const lastPost = () => post.mock.lastCall?.[2] as unknown as Options;
+const button = (key: string) =>
+    screen.getByRole('button', { name: w('en', key) });
+const pass = (ms: number) =>
+    act(() => {
+        vi.advanceTimersByTime(ms);
+    });
+const show = (props: Partial<DutyDeskPage> = {}) =>
+    renderKit(<DutyDesk {...desk} {...props} />);
+
+/** The ring: how many tones were started. */
+let tones = 0;
+
+class FakeSound {
+    state = 'running';
+    currentTime = 0;
+    destination = {};
+    resume = () => Promise.resolve();
+    close = () => Promise.resolve();
+    createOscillator = () => ({
+        frequency: { value: 0 },
+        connect: (next: unknown) => next,
+        start: () => {
+            tones += 1;
+        },
+        stop: () => undefined,
+    });
+    createGain = () => ({
+        gain: {
+            setValueAtTime: () => undefined,
+            exponentialRampToValueAtTime: () => undefined,
+        },
+        connect: (next: unknown) => next,
+    });
+}
+
+beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    vi.stubGlobal('AudioContext', FakeSound);
+    forgetTimes();
+    tones = 0;
+    setPageProps({ auth: { user: { name: 'Dr. Karim' } } }, '/console/duty');
+});
+
+afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+});
+
+describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
+    'the duty desk, %s',
+    (_name, { locale, theme }) => {
+        it.each([
+            ['quiet', {}],
+            ['with an offer', { offer }],
+            ['with a patient', { patient, switch: 'busy' as const }],
+            ['without a shift', { shiftEndsAt: null, switch: null }],
+        ])('stands, %s, axe clean', async (_state, props) => {
+            vi.useRealTimers();
+            applyTheme(theme);
+            const { container } = renderKit(
+                <DutyDesk {...desk} {...props} lineUrl="/console/duty/queue" />,
+                { locale },
+            );
+
+            expect(
+                screen.getByRole('heading', {
+                    level: 1,
+                    name: w(locale, 'duty_desk.title'),
+                }),
+            ).toBeInTheDocument();
+            await expectNoAxeViolations(container);
+        });
+    },
+);
+
+describe('the offer', () => {
+    it('takes the focus, counts by the clock of the server, and says nothing of the patient', () => {
+        show({ offer });
+
+        expect(
+            screen.getByRole('heading', { name: 'A patient for you' }),
+        ).toHaveFocus();
+        expect(screen.getByRole('timer')).toHaveTextContent('30');
+        pass(12_000);
+        expect(screen.getByRole('timer')).toHaveTextContent('18');
+        expect(
+            screen.getByText('20 seconds left to answer'),
+        ).toBeInTheDocument();
+    });
+
+    it('takes a yes and a no, one press each', () => {
+        show({ offer });
+        fireEvent.click(button('duty_desk.offer.accept'));
+        fireEvent.click(button('duty_desk.offer.accept'));
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(post.mock.lastCall?.[0]).toBe(offer.acceptUrl);
+
+        act(() => lastPost().onFinish?.());
+        fireEvent.click(button('duty_desk.offer.decline'));
+        expect(post.mock.lastCall?.[0]).toBe(offer.declineUrl);
+    });
+
+    it('can not be answered once the time is over, and asks what is now', () => {
+        show({ offer });
+        pass(30_500);
+
+        expect(button('duty_desk.offer.accept')).toBeDisabled();
+        expect(button('duty_desk.offer.decline')).toBeDisabled();
+        expect(screen.getAllByText(/The time is over/)).not.toHaveLength(0);
+        expect(reload).toHaveBeenCalled();
+    });
+
+    it('keeps the words of a refusal while the page goes on asking', () => {
+        show({ offer });
+        fireEvent.click(button('duty_desk.offer.accept'));
+        act(() => {
+            lastPost().onError?.({ form: 'This offer is no longer yours.' });
+            lastPost().onFinish?.();
+        });
+        act(() => lastReload().onSuccess?.({}));
+
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            'This offer is no longer yours.',
+        );
+    });
+});
+
+describe('the ring', () => {
+    it('rings only after a press on the page, and until the offer is answered', async () => {
+        const view = show();
+        expect(button('duty_desk.sound.on')).toBeInTheDocument();
+        view.rerender(<DutyDesk {...desk} offer={offer} />);
+        pass(3_500);
+        expect(tones).toBe(0);
+
+        await act(async () => {
+            fireEvent.pointerUp(document.body);
+            await Promise.resolve();
+        });
+        expect(tones).toBe(2);
+        pass(3_000);
+        expect(tones).toBe(4);
+
+        view.rerender(<DutyDesk {...desk} />);
+        pass(9_000);
+        expect(tones).toBe(4);
+        expect(
+            screen.getByText(w('en', 'duty_desk.sound.ready')),
+        ).toBeInTheDocument();
+    });
+});
+
+describe('the patient after the yes', () => {
+    it('shows name, signs and the form, and takes the focus of the button that is gone', () => {
+        const view = show({ offer });
+        fireEvent.click(button('duty_desk.offer.accept'));
+        act(() => {
+            lastPost().onSuccess?.({});
+            lastPost().onFinish?.();
+        });
+        view.rerender(<DutyDesk {...desk} switch="busy" patient={patient} />);
+
+        expect(
+            screen.getByRole('heading', { name: patient.name! }),
+        ).toHaveFocus();
+        expect(screen.getByText('Chest pain')).toBeInTheDocument();
+        expect(
+            screen.getByRole('link', {
+                name: w('en', 'duty_desk.patient.open'),
+            }),
+        ).toHaveAttribute('href', '/console/bookings/b-1');
+        fireEvent.click(button('duty_desk.patient.finish'));
+        expect(post.mock.lastCall?.[0]).toBe(patient.finishUrl);
+    });
+
+    it('has no practice button elsewhere, and says so when no sign was ticked', () => {
+        show({
+            patient: { ...patient, finishUrl: null, signs: [], name: null },
+        });
+
+        expect(
+            screen.queryByRole('button', {
+                name: w('en', 'duty_desk.patient.finish'),
+            }),
+        ).toBeNull();
+        expect(
+            screen.getByText('No danger sign was ticked.'),
+        ).toBeInTheDocument();
+        expect(screen.getByText('Patient without a name')).toBeInTheDocument();
+    });
+});
+
+describe('a page that stays fresh', () => {
+    it('asks every ten seconds, as a page and not as a person', () => {
+        show();
+        pass(10_000);
+
+        expect(reload).toHaveBeenCalledTimes(1);
+        expect(lastReload().headers).toEqual({ 'X-Dorodi-Poll': '1' });
+        expect(lastReload().only).toEqual(
+            expect.arrayContaining(['serverNow', 'offer', 'patient']),
+        );
+        pass(3_000);
+        expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks at once when the live line has news, once for a burst', async () => {
+        vi.useRealTimers();
+        show();
+        await vi.waitFor(() => expect(live.channel).toBe('doctors.d-1'));
+        live.news?.();
+        live.news?.();
+        await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    });
+
+    it('says that it is old after two questions without an answer, and no more after the next answer', () => {
+        show();
+        const title = w('en', 'duty_desk.stale.title');
+        for (let i = 0; i < 2; i += 1) {
+            pass(10_000);
+            act(() => {
+                lastReload().onNetworkError?.();
+                lastReload().onFinish?.();
+            });
+        }
+
+        expect(screen.getByText(title)).toBeInTheDocument();
+        fireEvent.click(button('duty_desk.stale.again'));
+        act(() => lastReload().onSuccess?.({}));
+        expect(screen.queryByText(title)).toBeNull();
+    });
+
+    it('drops a question that hangs, and asks again', () => {
+        show();
+        pass(20_000);
+        expect(reload).toHaveBeenCalledTimes(2);
+    });
+});
+
+it('leads to the line only when the server says so, and to the shifts without one', () => {
+    const view = show();
+    const name = w('en', 'duty_desk.now.line');
+    expect(screen.queryByRole('link', { name })).toBeNull();
+    view.rerender(<DutyDesk {...desk} lineUrl="/console/duty/queue" />);
+    expect(screen.getByRole('link', { name })).toHaveAttribute(
+        'href',
+        '/console/duty/queue',
+    );
+    view.rerender(<DutyDesk {...desk} shiftEndsAt={null} switch={null} />);
+    expect(
+        screen.getByRole('link', { name: w('en', 'duty_desk.closed.shifts') }),
+    ).toHaveAttribute('href', '/console/shifts');
+});
+
+it('locks the switch while the doctor has a patient', () => {
+    show({ patient, switch: 'busy' });
+    expect(
+        screen.getByText(/You are with a patient\. You can change this/),
+    ).toBeInTheDocument();
+});
