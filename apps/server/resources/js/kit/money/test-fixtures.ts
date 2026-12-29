@@ -15,6 +15,7 @@ export const PAYMENT_AT = '/app/payments/c1';
 export const payPage: PayPage = {
     barName: null,
     payBy: '2027-01-15T06:10:00Z',
+    checkedUntil: null,
     serverNow: '2027-01-15T06:00:00.000Z',
     walletTaka: 200,
     withWallet: {
@@ -25,6 +26,7 @@ export const payPage: PayPage = {
         ],
         to_pay_taka: 350,
     },
+    usesWallet: false,
     withoutWallet: {
         lines: [
             { kind: 'doctor_service', taka: 500 },

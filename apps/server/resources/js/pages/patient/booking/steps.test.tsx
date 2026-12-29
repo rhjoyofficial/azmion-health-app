@@ -179,6 +179,27 @@ describe('BookingSteps', () => {
         expect(pay()).toBeEnabled();
     });
 
+    // VERIFY-13a M1.
+    it('asks for no money while money for it is looked at, and says until when', async () => {
+        renderKit(
+            <BookingSteps {...given} checkedUntil="2027-01-16T06:00:00Z" />,
+        );
+
+        expect(screen.getByText(/by 16\/01\/2027 12:00/)).toHaveTextContent(
+            /Do not pay again/,
+        );
+        expect(
+            screen.queryByRole('button', { name: 'Go to payment' }),
+        ).toBeNull();
+        expect(screen.queryByRole('timer')).toBeNull();
+        expect(screen.queryByText('This time is held for you')).toBeNull();
+        expect(
+            screen.getByRole('button', { name: 'Let this time go' }),
+        ).toBeVisible();
+        expect(problem()).toBeVisible();
+        await expectNoAxeViolations();
+    });
+
     it('lets the time go after a question', async () => {
         const user = userEvent.setup();
 
