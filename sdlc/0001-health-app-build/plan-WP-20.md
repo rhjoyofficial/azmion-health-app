@@ -2,7 +2,7 @@
 
 - Change id: 0001-health-app-build, WP-20 (reads build-readiness.md rows WP-16, 17, 19, 20 and D-10; requirements.md FR-AID-01 to 08, FR-BKG-08, FR-VLT-06, FR-ACC-18, BR-01, BR-02, BR-09, DR-10, CR-07; spec/02 section 13, spec/03 7.6 and 9, spec/05 M12, spec/07, spec/08 2.12; plan-WP-12, 13, 15, 16, 17, 18; the repo CLAUDE.md; the code at a75825170)
 - Status: **ACCEPTED 29 Dec 2026** (Joy: accept plans 19, 20, 21, 22, 24 and 25 now with your recommended defaults). Own review folded in (table at the end). The guards and four races were tried on a database of their own ("Tried"). The lead reads this before the build starts
-- Branches: `wp/20a-ai-service`, `wp/20b-ai-drafts`, `wp/20c-ai-live`, one after the other. **20a needs nothing that is missing today and can start at once.** 20b needs WP-16b (recordings), WP-17a (prescription page) and the note page of WP-19. 20c can wait without harm
+- Branches: `wp/20a-ai-service`, `wp/20b-ai-drafts`, `wp/20c-ai-live`, one after the other. **20a needs nothing that is missing today and can start at once.** 20b needs WP-16b (recordings), WP-17a (prescription page) and WP-19a (notes and the page `/console/consults/{consult}/work`). 20c can wait without harm
 - Size L. Paths are under `apps/server` unless they say otherwise. A migration is named by its number (020000 = `2026_12_29_020000`)
 
 ## What you get at the end (plain words)
@@ -63,7 +63,7 @@ DR-10 says so too: the draft after the call first, the live text after it.
 | A locked container beside us | service and network `pdf` in `infra/local/compose.yaml`, `Core/Documents/GotenbergPdfMaker` | the pattern for service `ai` |
 | Queues, sealed jobs, errors without values, checks between settings, legal holds, health lines | `Core/Queues/QueueName`, `ErrorText`, `CrossSettingCheck`, `Accounts\Support\LegalHolds`, `Core/Health` | |
 | Practice mode | `Core\Sample\SampleMode` | the lock of the practice AI |
-| Not there | `services/ai`; note page (WP-19); recordings (WP-16b); prescription page (WP-17a) | |
+| Not there | `services/ai`; notes and work page (WP-19a); recordings (WP-16b); prescription page (WP-17a) | |
 
 ## Database first
 
@@ -128,7 +128,7 @@ DR-10 says so too: the draft after the call first, the live text after it.
 ### Before the call (20a)
 
 11. **The voice note first, then the brief.** `SummariseVoiceNote` (hear, then 3 lines at most) when the note is saved. `MakeBrief` runs `ai.brief_minutes_before` (60) before the start, at once for a later booking and for the instant line when a doctor has said yes.
-12. **The brief sees with the eyes of this doctor.** It reads only through what `ShowDoctorBooking` and the shared records of WP-18 show this doctor. `for_doctor_id` is written. When the booking goes to another doctor, the old brief is thrown away and a new one made.
+12. **The brief sees with the eyes of this doctor.** It reads only through what `ShowDoctorBooking`, and later `ReadPatientHistory` (WP-19, 6), show this doctor. After a pass the new doctor sees nothing until the patient has agreed again (plan-19, consent holds): `BookingAccess::doctorMayRead` says no, so there is no brief either. `for_doctor_id` is written. When the booking goes to another doctor, the old brief is thrown away and a new one made.
     - **A line is shown only while its source may still be read:** when the page opens, each source is asked again; a paper that was hidden or taken back in the meantime takes its line along.
     - The form was changed afterwards (`input_hash` differs): a new brief, and until then "The form was changed after this summary".
 13. 5 to 8 lines, each with its source. The patient's own words stay one tap away. No diagnosis, no advice: the form of the answer has no field for it.
@@ -142,8 +142,8 @@ DR-10 says so too: the draft after the call first, the live text after it.
     - "How sure" is a word, high, medium or low, from `ai.confidence_bands`, never a percentage.
     - Beside it the list "Not heard in the call": allergies, medicines taken now, pregnancy (only where it can be), follow-up.
 18. **A medicine is matched, never guessed.** The heard name must be exactly a name on our active list (`SearchMedicines`, WP-17). Otherwise the line says "heard: ..., not on the list" and the doctor searches. Dose, times and days are filled in only when they were said; else the field is empty. `CheckPrescription` marks a forbidden medicine before the doctor sees the line, and such a line cannot be taken.
-19. **Taking.** Note and advice: line by line or a whole part. **Medicines: one by one, there is no "take all".** "Take" fills the form in the page; the doctor's own save goes through `SaveNote` (WP-19) and `SaveDraft` (WP-17) with `ai_draft_id`, and is checked as if typed. This package never calls either of them (plan-17, 19 and l. 562).
-20. **New draft:** at most `ai.max_new_drafts` (3) for a consult, not after signing. The old one is `discarded`, lines already taken stay in the doctor's form. An answer for a consult that is closed is thrown away.
+19. **Taking.** Note and advice: line by line or a whole part. **Medicines: one by one, there is no "take all".** "Take" fills the form in the page; the doctor's own save goes through the notes door of WP-19 (its decision 9, with ETag) and `SaveDraft` (WP-17) with `ai_draft_id`, and is checked as if typed. This package never calls either of them (plan-17, 19 and l. 562).
+20. **New draft:** at most `ai.max_new_drafts` (3) for a consult, not after closing, because the notes are locked then (plan-19, 9). The old one is `discarded`, lines already taken stay in the doctor's form. An answer for a consult that is closed is thrown away.
 21. **What the doctor changed** is counted when note, prescription or consult is finished (events of WP-17 and 19): kept, changed, removed, added, with before and after locked. The page for the medical lead shows numbers only and the sentence "A high number of taken lines can also mean a tired doctor" (spec/07 6.3).
 22. **The patient never sees a draft, the text of the call or a hint:** no route of `/app`, no notice, no export holds them. A test searches the bytes.
 23. **The end of old words.** `EndOldAiWords`, every night, 5,000 rows at a time, asks `LegalHolds` and open complaints first: text of calls and words of drafts after `retention.transcripts.years` (1), `diff_enc` with them; the rows of drafts stay empty, because signed notes and prescriptions point at them; jobs after `retention.ai_jobs.days`, unless something still points at them. (spec/02 says "health records" for drafts, spec/03, 07 and 08 say one year: one year.)
@@ -161,7 +161,7 @@ DR-10 says so too: the draft after the call first, the live text after it.
 | Route | Right and rule | Input | Limit | Leaves |
 |---|---|---|---|---|
 | GET `/console/bookings/{booking}` (there) | as today; the part `ai` only with `ai.consult_aids.read`, own consult | none | `api` | access log as today |
-| GET `/console/consults/{consult}/ai` (20b) | `ai.consult_aids.read`, doctor of the consult | none | `api` | access log |
+| GET `/console/consults/{consult}/work/ai` (20b) | `ai.consult_aids.read`, doctor of the consult | none | `api` | access log |
 | GET `.../ai/transcript` | same | cursor, 100 lines | `api` | access log |
 | POST `.../ai/items/{item}/decision` | `ai.drafts.edit`, own consult, not signed | `kept`, `edited`, `removed`; item version | 120 a minute | row |
 | POST `.../ai/drafts/{kind}/again` | same | idempotency key | 3 for a consult | audit |
@@ -248,7 +248,7 @@ Environment, not settings: address, two secrets, number of workers. `setup-local
 | C brief | `AI/Actions/Brief/*`, `AI/Jobs/{SummariseVoiceNote,MakeBrief}`, part `ai` of `ShowDoctorBooking`, `pages/console/bookings/parts.tsx`, `kit/ai/{label,source}` | `..._c` |
 | D office | `AI/Http/Admin/*`, `pages/admin/ai/*` | `..._d` |
 | E text of the call (20b) | `AI/Actions/Transcript/*`, `AI/Jobs/HearPieceJob` | `dorodi_test_wp20b_e` |
-| F drafts (20b) | `AI/Actions/Drafts/*`, `kit/ai/proposals`, `pages/console/consults/ai/*` | `..._f` |
+| F drafts (20b) | `AI/Actions/Drafts/*`, `kit/ai/proposals`, `pages/console/consults/ai/*` in the closed place that WP-19 leaves on its page | `..._f` |
 | G changes and end (20b) | `AI/Actions/Changes/*`, `AI/Jobs/EndOldAiWords`, `AI/DataRights/*`, medical lead's pages | `..._g` |
 | H live, I own machine and evaluation, J photo (20c) | `services/ai/live/`, `AI/Live/*`; `services/ai/app/adapters/self_hosted.py`, `AI/Evaluation/*`; `AI/Ocr/*` | one each |
 
@@ -276,7 +276,7 @@ A to D work side by side against `openapi.yaml`; B has a stand-in of the service
 
 - **WP-16b:** an event when a piece of sound is sealed, with track, piece and beginning on the clock of the recording; a reader that gives its open bytes to a job. Its interface list has the map from track to person already.
 - **WP-17a:** `SaveDraft` takes `ai_draft_id`; `CheckPrescription` for one proposed line without writing.
-- **WP-19:** owns the note: `SaveNote(consult, parts, version, aiDraftId)` and the page beside which our proposals stand. FR-DPT-03's note is in no accepted plan yet (plan-17 l. 64 builds only the closing).
+- **WP-19a:** its PUT `.../notes` takes an optional `ai_draft_id` (only a draft of the same consult; the column and its foreign key exist). Its plan does not name this yet: one field. It tells us "consult closed" through WP-17's event. The place for our proposals on its page stands there closed.
 - **WP-21:** gets `AskAi`, `MayAnswer`, the service and the kind `triage`. **WP-25:** `EndOldAiWords` is ours; it gets the health line.
 
 ## Defaults taken (no question is open)
