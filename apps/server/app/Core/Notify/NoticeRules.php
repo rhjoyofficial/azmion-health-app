@@ -77,6 +77,8 @@ final class NoticeRules
             'money.receipt_ready', 'money.finance_held', 'money.finance_difference', 'money.finance_request', 'money.finance_refund_stuck' => null,
             // Neutral words that several notices share; the packages for money and for support name them in their own rows.
             self::PAYMENT_WORDS => new NoticeRule('payment', circle: Circle::Payer, night: NoticeNight::Held),
+            // plan-WP-16: the doctor waits in the open room. Nobody can switch it off, and it goes at night too.
+            'call.ringing' => new NoticeRule(null, pot: Pot::Urgent, circle: Circle::Side),
             self::SUPPORT_WORDS => new NoticeRule('support', night: NoticeNight::Held),
             default => null,
         };

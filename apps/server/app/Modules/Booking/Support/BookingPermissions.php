@@ -23,4 +23,6 @@ final class BookingPermissions
     public const string INTAKE_READ = 'booking.intake.read';
 
     public const string CONSENT = 'calls.consult_consent.give';
+
+    public const string NO_SHOW_OVERRIDE = 'booking.no_shows.override';
 }

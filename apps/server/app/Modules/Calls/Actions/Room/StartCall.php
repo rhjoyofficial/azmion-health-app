@@ -1,0 +1,67 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Calls\Actions\Room;
+
+use App\Core\Time\Clock;
+use App\Models\User;
+use App\Modules\Booking\Support\ConsentHolds;
+use App\Modules\Calls\Enums\CallRole;
+use App\Modules\Calls\Enums\ConsultStatus;
+use App\Modules\Calls\Models\Consult;
+use App\Modules\Calls\Support\CallProblem;
+use App\Modules\Calls\Support\ConsultRows;
+use App\Modules\Calls\Support\MayEnter;
+use App\Modules\Calls\Support\PracticeLock;
+use App\Modules\Calls\Support\RingPatient;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * "Start" of the doctor (plan-WP-16 decision 8). From now on the two may send as soon as both are in the room, and the gate opens when
+ * nothing is missing. `call_sessions.started_at` is this moment; the room itself may be older. A patient who is not there yet is rung.
+ */
+final class StartCall
+{
+    public function __construct(
+        private readonly PracticeLock $door,
+        private readonly MayEnter $mayEnter,
+        private readonly ConsentHolds $consent,
+        private readonly ConsultRows $rows,
+        private readonly OpenSession $sessions,
+        private readonly LookAtRoom $look,
+        private readonly RingPatient $ring,
+        private readonly Clock $clock,
+    ) {}
+
+    /** @throws CallProblem consent_due, pass_offered, call_over, call_paused (409), practice_only, call_service_unavailable (503) */
+    public function handle(User $doctor, string $consultId): void
+    {
+        $this->door->assertOpen();
+        EndCall::assertDoctor($this->mayEnter->assert($doctor, Consult::query()->findOrFail($consultId)));
+
+        $sessionId = DB::transaction(function () use ($consultId): string {
+            $consult = $this->rows->lock($consultId);
+            if (! in_array($consult->status, ConsultStatus::OPEN, true)) {
+                throw CallProblem::over();
+            }
+            if ($this->consent->passIsOffered($consult->booking_id)) {
+                throw new CallProblem('pass_offered');
+            }
+            if (! $this->consent->holds($consult->booking_id, $consult->consent_record_id)) {
+                throw new CallProblem('consent_due');
+            }
+            $session = $this->sessions->handle($consult, CallRole::Doctor);
+            if ($session->started_at === null) {
+                $session->forceFill(['started_at' => $this->clock->now()])->save();
+            }
+
+            return $session->id;
+        }, 3);
+
+        if (! $this->look->handle($sessionId)) {
+            throw CallProblem::away();
+        }
+        $this->ring->ifMissing($consultId, $doctor);
+    }
+}

@@ -46,6 +46,7 @@ final class BookingAccess
         private readonly PrivacyFilter $hidden,
         private readonly CaregiverAgreement $agreement,
         private readonly ConsultFacts $consults,
+        private readonly ConsentHolds $consent,
         private readonly SettingsService $settings,
         private readonly Clock $clock,
     ) {}
@@ -245,6 +246,19 @@ final class BookingAccess
             BookingStatus::Completed => $this->insideWindow($this->consults->of($booking->id)['closedAt'] ?? $booking->scheduled_start ?? $booking->created_at),
             default => false,
         };
+    }
+
+    /**
+     * Has this doctor a consult with this person that opens the record now (RL-01 a)? The same rule for every booking of the two, the
+     * newest first. After a pass the new doctor waits for the consent like everybody else (ConsentHolds).
+     */
+    public function doctorReadsPerson(string $doctorId, string $personId): bool
+    {
+        return Booking::query()->where('person_id', $personId)->where('doctor_id', $doctorId)
+            ->whereIn('status', [BookingStatus::InCall->value, BookingStatus::Confirmed->value, BookingStatus::Assigned->value, BookingStatus::Completed->value])
+            ->orderByDesc('created_at')->orderByDesc('id')->get()
+            ->contains(fn (Booking $booking): bool => $this->doctorMayRead($doctorId, $booking)
+                && ! $this->consent->mustBeAskedAgain($booking->id, $this->consults->of($booking->id)['consentRecordId'] ?? null));
     }
 
     /** A start that is still to come passes too. */

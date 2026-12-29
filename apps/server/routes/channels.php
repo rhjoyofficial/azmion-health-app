@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Calls\Broadcasting\ConsultChannel;
 use App\Models\User;
 use Illuminate\Support\Facades\Broadcast;
 
@@ -9,3 +10,5 @@ use Illuminate\Support\Facades\Broadcast;
 
 // plan-WP-15 decision 16: "you have something new", to the login itself and nobody else.
 Broadcast::channel('users.{id}', fn (User $user, string $id): bool => $user->status === 'active' && $user->id === strtolower($id));
+// plan-WP-16: a call and what is new in it, to whoever may come into it.
+Broadcast::channel('consults.{consult}', ConsultChannel::class);

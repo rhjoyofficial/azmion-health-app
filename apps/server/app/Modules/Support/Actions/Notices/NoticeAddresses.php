@@ -22,6 +22,12 @@ final class NoticeAddresses
             'console' => '/console/bookings/{id}',
             'admin' => '/admin/bookings/{id}',
         ],
+        // plan-WP-16: a call, for whoever may enter it, and the consult that waits for the office.
+        'consult' => [
+            'app' => '/app/people/{person}/consults/{id}/call',
+            'console' => '/console/consults/{id}/call',
+            'admin' => '/admin/consults/waiting?consult={id}',
+        ],
         'family_member' => ['app' => '/app/family'],
         'caregiver_link' => ['app' => '/app/caregivers'],
         'vault_shares' => [
