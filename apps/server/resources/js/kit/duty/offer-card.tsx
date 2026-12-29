@@ -2,7 +2,7 @@
 // comes, and a screen reader hears how many seconds are left. No name, no age and no sign: those come with the yes.
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { Button } from '@/kit/actions/button';
-import { useHeldSeconds } from '@/kit/booking/hold-clock';
+import { useHeldSeconds } from '@/kit/booking/held-seconds';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { DutyOffer } from '@/types/queue-pages';

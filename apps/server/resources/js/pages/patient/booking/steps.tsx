@@ -17,7 +17,8 @@ import { BeingChecked } from '@/kit/booking/being-checked';
 import { isDocumentOfBack, useCameBack } from '@/kit/booking/came-back';
 import { ConsentSection } from '@/kit/booking/consent-section';
 import { HelpInWindow } from '@/kit/booking/help-now';
-import { HoldClock, useHeldSeconds } from '@/kit/booking/hold-clock';
+import { useHeldSeconds } from '@/kit/booking/held-seconds';
+import { HoldClock } from '@/kit/booking/hold-clock';
 import { IntakeSection } from '@/kit/booking/intake-section';
 import type {
     IntakeHandle,
