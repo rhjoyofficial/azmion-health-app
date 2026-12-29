@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
+use App\Modules\Prescriptions\Support\WordsSeal;
 use Database\Factories\Prescriptions\IngredientFactory;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -26,12 +27,37 @@ beforeEach(function (): void {
     $this->version = $this->prescription->current_version_id;
 });
 
-/** @param  array<string, mixed>  $values */
-function behindOurBack(string $versionId, array $values): void
+/** @param  array<string, mixed>|null  $values  null deletes the row */
+function behindOurBack(string $id, ?array $values, string $table = 'prescription_versions'): void
 {
     DB::statement('SET LOCAL session_replication_role = replica');
-    DB::table('prescription_versions')->where('id', $versionId)->update($values);
+    $row = DB::table($table)->where('id', $id);
+    expect($values === null ? $row->delete() : $row->update($values))->toBe(1);
     DB::statement('SET LOCAL session_replication_role = origin');
+}
+
+/** A disk that does not do as it is told: `put` gives this answer, or throws it. */
+function brokenDisk(bool|Throwable $answer): void
+{
+    $disk = Mockery::mock(Storage::disk('local'));
+    $answer instanceof Throwable ? $disk->shouldReceive('put')->andThrow($answer) : $disk->shouldReceive('put')->andReturn($answer);
+    Storage::set('local', $disk);
+}
+
+/** @return list<string> every line of every list, the oldest list first */
+function linesOfTheLists(): array
+{
+    $files = Storage::disk('local')->files('rx-seals');
+    sort($files);
+
+    return array_merge(...array_map(static fn (string $file): array => explode("\n", trim((string) Storage::disk('local')->get($file))), $files));
+}
+
+function lineOf(string $versionId): string
+{
+    $version = PrescriptionVersion::query()->findOrFail($versionId);
+
+    return "{$version->id} {$version->seal_key_id} ".bin2hex((string) $version->content_hash).' '.bin2hex((string) $version->record_hash);
 }
 
 it('is content with what we signed and cancelled ourselves', function (): void {
@@ -68,17 +94,97 @@ it('finds a cancelled prescription that was made valid again, which no seal can 
         ->and(Artisan::output())->toContain("version {$this->version}: was cancelled and is signed now");
 });
 
-it('writes the hashes of the day into a file, and no word', function (): void {
-    Artisan::call('prescriptions:verify');
-    $files = Storage::disk('local')->files('rx-seals');
-    $version = PrescriptionVersion::query()->findOrFail($this->version);
+it('finds a prescription that was made valid again beside its cancelled version', function (string $what): void {
+    $other = RxFixtures::signed(RxFixtures::writing()[0])->current_version_id;
+    RxFixtures::freshLogin($this->doctor);
+    RxFixtures::post("/console/prescriptions/{$this->prescription->id}/cancel", ['reason' => 'She must not take it'])->assertOk();
+    behindOurBack($this->prescription->id, $what === 'its state' ? ['status' => 'signed'] : ['current_version_id' => $other], 'prescriptions');
 
-    expect($files)->toHaveCount(1)
-        ->and(Storage::disk('local')->get($files[0]))->toBe("{$version->id} {$version->seal_key_id} ".bin2hex((string) $version->content_hash).' '.bin2hex((string) $version->record_hash)."\n");
+    expect(Artisan::call('prescriptions:verify'))->toBe(1)
+        ->and(Artisan::output())->toContain("version {$this->version}: was cancelled, but its prescription does not say so");
+})->with(['its state', 'the version it points to']);
+
+it('writes the hashes of what was signed into a list, once, and no word', function (): void {
+    Artisan::call('prescriptions:verify');
+    expect(linesOfTheLists())->toBe([lineOf($this->version)]);
 
     $this->clock->advance('2 days');
     Artisan::call('prescriptions:verify');
     expect(Storage::disk('local')->files('rx-seals'))->toHaveCount(1);
+});
+
+it('writes in the same second a second list beside the first', function (): void {
+    Artisan::call('prescriptions:verify');
+    $second = RxFixtures::signed(RxFixtures::writing()[0])->current_version_id;
+    Artisan::call('prescriptions:verify');
+
+    expect(linesOfTheLists())->toEqualCanonicalizing([lineOf($this->version), lineOf($second)])
+        ->and(Storage::disk('local')->files('rx-seals'))->toHaveCount(2);
+});
+
+it('cries when the list was not written, and catches the missed nights up', function (bool|Throwable $answer): void {
+    $whole = Storage::disk('local');
+    brokenDisk($answer);
+    Log::spy();
+    expect(Artisan::call('prescriptions:verify'))->toBe(1)
+        ->and(Artisan::output())->toContain('the list of this night was not written');
+    Log::shouldHaveReceived('critical')->once();
+
+    Storage::set('local', $whole);
+    $this->clock->advance('3 days');
+    expect(Artisan::call('prescriptions:verify'))->toBe(0)
+        ->and(linesOfTheLists())->toBe([lineOf($this->version)]);
+})->with(['the disk says no' => [false], 'the disk throws' => [new RuntimeException('no room')], 'the disk says yes and wrote nothing' => [true]]);
+
+it('finds a signed version that is gone from the database, or stands there with other hashes or another key', function (?array $values, string $words): void {
+    Artisan::call('prescriptions:verify');
+    behindOurBack($this->version, $values);
+
+    expect(Artisan::call('prescriptions:verify'))->toBe(1)
+        ->and(Artisan::output())->toContain("version {$this->version}: {$words}");
+})->with([
+    'gone' => [null, 'stands in the list of'],
+    'other words of the patient' => [['content_hash' => str_repeat('a', 32)], 'has other hashes than in the list of'],
+    'other words of the record' => [['record_hash' => str_repeat('a', 32)], 'has other hashes than in the list of'],
+    'another key' => [['seal_key_id' => 'nobody'], 'has other hashes than in the list of'],
+]);
+
+it('finds words that were changed and sealed anew with the right key, which the seal alone cannot tell', function (): void {
+    Artisan::call('prescriptions:verify');
+    $false = json_encode(['format' => 1, 'diagnosis' => 'Something else'], JSON_THROW_ON_ERROR);
+    $version = PrescriptionVersion::query()->findOrFail($this->version);
+    $hash = hash('sha256', $false, true);
+    $seal = app(WordsSeal::class)->make($version->id, $hash, (string) $version->record_hash);
+    behindOurBack($this->version, ['patient_words_enc' => encrypt($false, false), 'content_hash' => DB::raw("decode('".bin2hex($hash)."', 'hex')"), 'seal' => DB::raw("decode('".bin2hex($seal['seal'])."', 'hex')")]);
+
+    expect(app(WordsSeal::class)->holds($version->refresh()))->toBeTrue()
+        ->and(Artisan::call('prescriptions:verify'))->toBe(1)
+        ->and(Artisan::output())->toContain('has other hashes than in the list of');
+});
+
+it('finds a list that is gone or that nobody can read', function (string $what): void {
+    Artisan::call('prescriptions:verify');
+    $first = Storage::disk('local')->files('rx-seals')[0];
+    if ($what === 'gone') {
+        $this->clock->advance('3 hours');
+        RxFixtures::signed(RxFixtures::writing()[0]);
+        Artisan::call('prescriptions:verify');
+        Storage::disk('local')->delete($first);
+    } else {
+        Storage::disk('local')->append($first, 'half a li');
+    }
+
+    expect(Artisan::call('prescriptions:verify'))->toBe(1)
+        ->and(Artisan::output())->toContain($what === 'gone' ? "version {$this->version}: was signed before the last list and stands in none" : basename($first).' cannot be read');
+})->with(['gone', 'half written']);
+
+it('reads only the lists since a day when asked', function (): void {
+    Artisan::call('prescriptions:verify');
+    behindOurBack($this->version, null);
+    $day = static fn ($at): string => $at->setTimezone('Asia/Dhaka')->format('Y-m-d');
+
+    expect(Artisan::call('prescriptions:verify', ['--since' => $day($this->clock->now()->addDays(2))]))->toBe(0)
+        ->and(Artisan::call('prescriptions:verify', ['--since' => $day($this->clock->now())]))->toBe(1);
 });
 
 it('looks only at the signatures since a day when asked, and refuses what is no day', function (): void {
