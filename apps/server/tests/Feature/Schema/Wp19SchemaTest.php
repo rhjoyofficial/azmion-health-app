@@ -158,8 +158,6 @@ describe('moves by the doctor and "fits me" (019010)', function (): void {
 describe('the way back', function (): void {
     it('goes down and up with the guards word for word as before', function (): void {
         $guards = fn (): array => array_map(fn (string $name): string => (string) DB::scalar('SELECT prosrc FROM pg_proc WHERE proname = ?', [$name]), ['booking_interventions_guard', 'booking_history_guard']);
-        BookingIntervention::factory()->create();
-        DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
         $new = $guards();
         $words = fn (string $text): string => trim((string) preg_replace('/\s+/', ' ', $text));
         $old = array_map(function (array $one): string {
@@ -174,18 +172,24 @@ describe('the way back', function (): void {
         expect(array_map($words, $guards()))->toBe(array_map($words, $old))
             ->and(Schema::hasColumn('booking_interventions', 'once_key'))->toBeFalse()
             ->and(Schema::hasColumn('booking_moves', 'agreed_at'))->toBeFalse()
-            ->and(array_keys(wp19b_indexes('slots_open_at_index', 'booking_interventions_doctor_created_index', 'booking_interventions_doctor_id_index')))->toBe(['booking_interventions_doctor_id_index'])
-            // Who acted is not known any more, and nobody guesses it.
-            ->and(fn () => DB::transaction(fn () => wp19b_migration(WP19B_INTERVENTIONS)->up()))->toThrow(RuntimeException::class, 'who acted');
-        DB::statement('ALTER TABLE booking_interventions DISABLE TRIGGER USER');
-        DB::table('booking_interventions')->delete();
-        DB::statement('ALTER TABLE booking_interventions ENABLE TRIGGER USER');
+            ->and(array_keys(wp19b_indexes('slots_open_at_index', 'booking_interventions_doctor_created_index', 'booking_interventions_doctor_id_index')))->toBe(['booking_interventions_doctor_id_index']);
 
         wp19b_migration(WP19B_INTERVENTIONS)->up();
         wp19b_migration(WP19B_MOVES)->up();
 
         expect($guards())->toBe($new)->and(Schema::hasColumns('booking_interventions', ['acted_by_user_id', 'once_key', 'old_start', 'new_start']))->toBeTrue();
     });
+
+    it('keeps who acted: with a row in the table 019005 goes neither back nor in, and names it', function (string $start): void {
+        $factory = BookingIntervention::factory();
+        $id = (string) ($start === 'cancel' ? $factory : $factory->pass(700, 500))->create()->id;
+        DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+        $migration = wp19b_migration(WP19B_INTERVENTIONS);
+
+        expect(fn () => DB::transaction(fn () => $migration->down()))->toThrow(RuntimeException::class, $id)
+            ->and(Schema::hasColumns('booking_interventions', ['acted_by_user_id', 'once_key', 'old_start', 'new_start']))->toBeTrue()
+            ->and(fn () => DB::transaction(fn () => $migration->up()))->toThrow(RuntimeException::class, $id);
+    })->with(['cancel', 'pass']);
 
     it('refuses while a move by the doctor stands, and names it', function (string $cause): void {
         $booking = Booking::factory()->create(['status' => 'confirmed']);
