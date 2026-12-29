@@ -121,7 +121,8 @@ final class WordsBuilder
 
     private static function listName(): string
     {
-        $batch = DB::table('medicine_import_batches')->where('status', 'active')->orderByDesc('activated_at')->value('id');
+        // At most one is active (medicine_import_batches_one_active_unique).
+        $batch = DB::table('medicine_import_batches')->where('status', 'active')->value('id');
 
         return is_string($batch) ? $batch : 'none';
     }

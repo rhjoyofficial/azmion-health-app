@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Prescriptions\Support;
 
 use App\Models\User;
+use App\Modules\Accounts\Support\DoctorShares;
 use App\Modules\Vault\Models\VaultItem;
-use App\Modules\Vault\Support\DoctorShares;
 use App\Modules\Vault\Support\VaultItemKind;
 
 /**

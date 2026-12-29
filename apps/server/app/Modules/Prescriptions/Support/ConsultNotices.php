@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Support;
 
-use App\Core\Auth\Scope;
 use App\Core\Notify\BesideTheChange;
 use App\Core\Notify\MessageAbout;
 use App\Core\Notify\Models\Notification;
@@ -15,6 +14,7 @@ use App\Core\Time\DhakaTime;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\PersonSide;
+use App\Modules\Accounts\Support\Scope;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Support\BookingAccess;
 use App\Modules\Calls\Models\Consult;

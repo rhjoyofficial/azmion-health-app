@@ -74,7 +74,7 @@ final class LoadPairs
                 }
                 $old?->update(['ended_by' => $entered->id, 'end_confirmed_by' => $confirmed->id]);
                 $new = MedicineInteraction::query()->create([...$pair, 'is_sample' => false, 'entered_by' => $entered->id, 'confirmed_by' => $confirmed->id]);
-                $this->audit->audit('pair.entered', $new, $old?->only(['severity', 'text_en']), [...$pair, 'entered_by' => $entered->id, 'confirmed_by' => $confirmed->id]);
+                $this->audit->audit('pair.entered', $new, $old?->only(['severity', 'text_en']) ?? [], [...$pair, 'entered_by' => $entered->id, 'confirmed_by' => $confirmed->id]);
                 $count[$old === null ? 'new' : 'changed']++;
             }
 
