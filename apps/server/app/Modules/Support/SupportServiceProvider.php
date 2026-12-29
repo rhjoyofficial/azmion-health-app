@@ -13,7 +13,9 @@ use App\Core\Notify\Contracts\StillTrue;
 use App\Core\Notify\FollowUps;
 use App\Core\RuleSets\RuleSetService;
 use App\Core\Settings\SettingChanged;
+use App\Modules\Foundation\Events\AccountFrozenByOwner;
 use App\Modules\Support\Listeners\ForgetAlarmPhones;
+use App\Modules\Support\Listeners\OpenTaskForLockedOut;
 use App\Modules\Support\Messages\CallAboutBooking;
 use App\Modules\Support\Messages\LoginThatPaid;
 use App\Modules\Support\Messages\ThreadStillSays;
@@ -38,6 +40,7 @@ final class SupportServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Event::listen(AccountFrozenByOwner::class, OpenTaskForLockedOut::class);
         Event::listen(SettingChanged::class, ForgetAlarmPhones::class);
         if ($this->app->routesAreCached()) {
             return;

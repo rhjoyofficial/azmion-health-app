@@ -119,7 +119,7 @@ final class NoticeRules
             NotifyChannel::InApp => null,
             NotifyChannel::Email => [...$always, 'sum', ...(str_starts_with($templateKey, 'staff.') ? ['pot', 'count'] : [])],
             // The alarm to our own phones says how many, nothing else (decision 34).
-            NotifyChannel::Sms, NotifyChannel::Push => [...$always, ...(str_starts_with($templateKey, 'staff.') ? ['count'] : [])],
+            NotifyChannel::Sms, NotifyChannel::Push => [...$always, ...($templateKey === 'staff.danger_words' ? ['count'] : [])],
         };
     }
 
