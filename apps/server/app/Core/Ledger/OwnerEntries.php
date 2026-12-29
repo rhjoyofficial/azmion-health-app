@@ -65,7 +65,7 @@ final class OwnerEntries
     }
 
     /**
-     * The entries that touched it, for a list that goes by cursor. `put` is what each did to it, on its normal side.
+     * The entries that touched it, for a list that goes by cursor. `put` is what each did to it, on its normal side; moveOf() reads a row.
      *
      * @return Builder<JournalEntry>
      */
@@ -78,5 +78,11 @@ final class OwnerEntries
             ->groupBy('l.entry_id')->selectRaw("l.entry_id, sum({$sum}) AS put");
 
         return JournalEntry::query()->joinSub($lines, 'own', 'own.entry_id', '=', 'journal_entries.id')->select('journal_entries.*', 'own.put')->withCasts(['put' => 'integer']);
+    }
+
+    /** A row of query(), for whoever shows it. */
+    public static function moveOf(JournalEntry $entry): OwnerMove
+    {
+        return new OwnerMove($entry->id, $entry->kind, $entry->source_type, (int) $entry->getAttribute('put'), $entry->occurred_at);
     }
 }

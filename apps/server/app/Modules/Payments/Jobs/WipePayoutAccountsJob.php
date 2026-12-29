@@ -27,7 +27,8 @@ final class WipePayoutAccountsJob implements ShouldQueue
 
     private const int AT_ONCE = 500;
 
-    public int $timeout = 120;
+    /** Below the time after which the queue hands the job out again. What is left then goes the next day: each batch stands by itself. */
+    public int $timeout = 55;
 
     public function __construct()
     {

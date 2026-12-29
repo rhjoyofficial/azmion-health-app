@@ -7,8 +7,8 @@ namespace App\Modules\Payments\Http\Support;
 use App\Core\Http\ListQuery;
 use App\Core\Http\Paginated;
 use App\Core\Ledger\EntryKind;
-use App\Core\Ledger\Models\JournalEntry;
 use App\Core\Ledger\OwnerEntries;
+use App\Core\Ledger\OwnerMove;
 use App\Core\Settings\SettingsService;
 use App\Models\User;
 use App\Modules\Payments\Actions\Wallet\StopWalletPayout;
@@ -71,11 +71,8 @@ final class WalletPages
     /** @return Paginated<array{id: string, what: string, taka: int, at: string}> of WalletMove, newest first */
     public function moves(User $payer, ListQuery $list): Paginated
     {
-        return $list->defaultSort('-id')->cursor($this->entries->query(Postings::WALLET, $payer->id))->through(static function (JournalEntry $entry): array {
-            $taka = (int) $entry->getAttribute('put');
-
-            return ['id' => $entry->id, 'what' => self::what($entry, $taka), 'taka' => $taka, 'at' => self::moment($entry->occurred_at)];
-        });
+        return $list->defaultSort('-id')->cursor($this->entries->query(Postings::WALLET, $payer->id))->through(OwnerEntries::moveOf(...))
+            ->through(static fn (OwnerMove $move): array => ['id' => $move->id, 'what' => self::what($move), 'taka' => $move->taka, 'at' => self::moment($move->at)]);
     }
 
     /** @return array<string, mixed> DueRow */
@@ -104,19 +101,19 @@ final class WalletPages
     }
 
     /** A plain word for each movement; the page says `payments.wallet.move.<value>`. */
-    private static function what(JournalEntry $entry, int $taka): string
+    private static function what(OwnerMove $move): string
     {
-        return match ($entry->kind) {
+        return match ($move->kind) {
             EntryKind::WalletHeld => 'set_aside',
             EntryKind::WalletReleased => 'came_back',
             EntryKind::CheckoutSettled => 'paid',
             EntryKind::DueSettled => 'due_paid',
-            EntryKind::FeeDifference => $taka < 0 ? 'difference_paid' : 'difference_back',
+            EntryKind::FeeDifference => $move->taka < 0 ? 'difference_paid' : 'difference_back',
             EntryKind::Refund => 'refund',
-            EntryKind::WalletAdjusted => $entry->source_type === 'refund' ? 'refund' : ($taka < 0 ? 'corrected' : 'gift'),
+            EntryKind::WalletAdjusted => $move->sourceType === 'refund' ? 'refund' : ($move->taka < 0 ? 'corrected' : 'gift'),
             EntryKind::WalletPayout => 'sent_out',
             EntryKind::WalletPayoutFailed => 'out_came_back',
-            default => $taka < 0 ? 'corrected' : 'other',
+            default => $move->taka < 0 ? 'corrected' : 'other',
         };
     }
 
