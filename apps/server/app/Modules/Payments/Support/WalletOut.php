@@ -90,10 +90,10 @@ final class WalletOut
         return self::page(WalletPayout::query()->whereNotNull('payment_id')->where('status', 'approved'), $limit, $after);
     }
 
-    /** @return list<string> sent, and the bank has to be asked about it now */
+    /** @return list<string> sent, and the bank has to be asked about it now; also one that two people have ended, for some days */
     public function toAsk(int $limit, ?string $after = null): array
     {
-        return self::page(WalletPayout::query()->where('status', 'initiated')->where('next_check_at', '<=', $this->clock->now()), $limit, $after);
+        return self::page(WalletPayout::query()->whereIn('status', ['initiated', 'failed'])->where('next_check_at', '<=', $this->clock->now()), $limit, $after);
     }
 
     /**

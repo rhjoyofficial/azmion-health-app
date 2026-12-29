@@ -32,5 +32,8 @@
     "payment_errors.dues_first": "What is still to pay is as much as there is in the wallet, or more. Pay that first.",
     "payment_errors.account_needed": "{taka} taka of it cannot go back to a card. Give a bank account for it.",
     "payment_errors.wallet_too_low": "There is less in the wallet by now. Look at the page again.",
+    "payment_errors.bank_says_arrived": "The bank says now that the money has arrived. It is written down as arrived, and nothing went into the wallet.",
+    "payment_errors.bank_still_working": "The bank says that the money is still on its way. Nothing has changed. Try again later.",
+    "payment_errors.bank_gives_no_answer": "The bank gives no answer now, so nothing has changed. Try again in a while.",
     "payment_errors.payout_too_early": "The time in which the owner can stop it is not over yet. Pay it after that."
 }

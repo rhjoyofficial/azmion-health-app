@@ -87,6 +87,33 @@ final class RecordWalletPayoutAnswer
         });
     }
 
+    /**
+     * The bank about a payout that two people have ended with "not arrived". Did it arrive after all, the same money may have left twice: finance
+     * gets it as a difference with its sum. Nothing is booked, because nobody but them can say what became of the money in the wallet.
+     *
+     * @param  'done'|'refused'|'processing'|'cancelled'|'no_answer'  $said
+     */
+    public function late(string $payoutId, string $said): void
+    {
+        DB::transaction(function () use ($payoutId, $said): void {
+            [$payout] = $this->lock->take($payoutId) ?? [null];
+            if ($payout === null || $payout->status !== 'failed' || $payout->next_check_at === null || $payout->ended_at === null) {
+                return;
+            }
+            $now = $this->clock->now();
+            $isOver = in_array($said, ['done', 'refused'], true) || $payout->ended_at->addDays($this->settings->int('refunds.on_its_way_days'))->lessThanOrEqualTo($now);
+            $payout->forceFill(['checks' => $payout->checks + 1, 'next_check_at' => $isOver ? null : $now->addDay()])->save();
+            if ($said !== 'done') {
+                return;
+            }
+            $found = MoneyDifference::query()->create(['kind' => DifferenceKind::RefundAmount->value, 'wallet_payout_id' => $payout->id, 'payment_id' => $payout->payment_id,
+                'expected_paisa' => 0, 'found_paisa' => $payout->amount_taka * 100, 'found_at' => $now, 'last_seen_at' => $now]);
+            $this->audit->audit('wallet_payout.arrived_late', $payout, after: ['amount_taka' => $payout->amount_taka]);
+            [$link, $id] = [new NotificationLink('payment', (string) $payout->payment_id), $found->id];
+            DB::afterCommit(fn () => $this->notices->finance(MoneyRights::HAND_REFUND, MoneyNotices::FOR_FINANCE_DIFFERENCE, $link, $id));
+        }, 3);
+    }
+
     /** @return Builder<MoneyDifference> "nobody knows how it ends", while that is open */
     public static function openQuestion(string $payoutId): Builder
     {
@@ -107,7 +134,8 @@ final class RecordWalletPayoutAnswer
     private function end(WalletPayout $payout, string $status, string $entryId, string $notice, ?User $by, ?string $note): void
     {
         $now = $this->clock->now();
-        $payout->forceFill(['status' => $status, 'ended_at' => $now, 'next_check_at' => null, 'end_entry_id' => $entryId])->save();
+        // Two people can be wrong about "not arrived": the bank is asked for some days more (late()).
+        $payout->forceFill(['status' => $status, 'ended_at' => $now, 'next_check_at' => $status === 'failed' && $by !== null ? $now->addDay() : null, 'end_entry_id' => $entryId])->save();
         $this->audit->audit('wallet_payout.'.$status, $payout, ['status' => 'initiated'], ['status' => $status, 'amount_taka' => $payout->amount_taka]);
         self::openQuestion($payout->id)->update($by === null ? ['status' => 'gone', 'solved_at' => $now] : ['status' => 'solved', 'solved_by' => $by->id, 'solved_at' => $now, 'note' => $note]);
         MoneyApproval::query()->where('kind', TellPanel::KIND)->where('subject_id', $payout->id)->where('status', 'pending')->update(['status' => 'expired']);
