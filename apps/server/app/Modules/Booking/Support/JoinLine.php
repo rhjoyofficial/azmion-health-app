@@ -38,7 +38,8 @@ final class JoinLine
     {
         $now = $this->clock->now();
         $isUrgent = $booking->danger_check_id !== null
-            && DB::table('danger_sign_checks')->where('id', $booking->danger_check_id)->where('outcome', '<>', 'clear')->exists();
+            && DB::table('danger_sign_checks')->where('id', $booking->danger_check_id)->where('outcome', '<>', 'clear')->exists()
+            && ! DangerGate::hasStoodFirst($booking->danger_check_id);
         $priority = $isUrgent ? InstantDesk::DANGER : 0;
         QueueEntry::query()->create([
             'booking_id' => $booking->id,

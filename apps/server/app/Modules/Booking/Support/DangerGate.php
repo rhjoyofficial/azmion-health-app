@@ -11,6 +11,7 @@ use App\Modules\Support\Actions\DangerSignsNow;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -71,13 +72,19 @@ final class DangerGate
             ? self::SIGN : throw new BookingProblem('danger_check_due', 422, 'dangerCheck');
     }
 
-    /** The check with a sign that puts this person first; null when there is none or this login did not tick it. */
+    /** The check with a sign that puts this person first; null when there is none, this login did not tick it, or it has done so already. */
     public function urgentCheck(string $personId, string $userId): ?DangerSignCheck
     {
         $newest = DangerSignCheck::query()->where('person_id', $personId)->where('checked_by_user_id', $userId)->where('created_at', '>', $this->since())
             ->orderByDesc('created_at')->orderByDesc('id')->first();
 
-        return $newest === null || $newest->outcome === 'clear' ? null : $newest;
+        return $newest === null || $newest->outcome === 'clear' || self::hasStoodFirst($newest->id) ? null : $newest;
+    }
+
+    /** A tick puts a person first once (decision 40). Whoever still has the sign after that ticks it again. */
+    public static function hasStoodFirst(string $checkId): bool
+    {
+        return DB::table('bookings')->join('queue_entries', 'queue_entries.booking_id', '=', 'bookings.id')->where('bookings.danger_check_id', $checkId)->exists();
     }
 
     /** Does this login have to answer before it books for the person? What a page asks before it offers the way on. */
