@@ -79,6 +79,21 @@ final class RxFixtures
         DB::table('device_sessions')->where('user_id', $doctor->id)->update(['created_at' => app(Clock::class)->now()]);
     }
 
+    /** A supervisor: a doctor, who works on the console and never in the admin area. Signed in, with a fresh second step when $stepUp. */
+    public static function supervisor(bool $stepUp = true): User
+    {
+        return self::onConsole(RosterFixtures::login(RosterFixtures::doctor(['SUP'], 'Shift Boss')), $stepUp);
+    }
+
+    /** This login on the console, with a fresh second step when $stepUp. */
+    public static function onConsole(User $user, bool $stepUp = true): User
+    {
+        self::freshLogin($user);
+        DB::table('device_sessions')->where('user_id', $user->id)->update(['step_up_at' => $stepUp ? app(Clock::class)->now() : null]);
+
+        return $user;
+    }
+
     /** Every point of the checklist has its tick. */
     public static function ticked(Consult $consult): void
     {

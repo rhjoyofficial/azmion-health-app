@@ -2,8 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Models\User;
+use App\Modules\Accounts\Models\Person;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\Calls\Models\Consult;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Foundation\Models\UserRole;
+use App\Modules\Payments\Models\Checkout;
 use App\Modules\Prescriptions\Events\ConsultClosed;
 use App\Modules\Prescriptions\Events\PrescriptionCancelled;
 use App\Modules\Prescriptions\Models\Prescription;
@@ -11,6 +16,8 @@ use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use Database\Factories\Prescriptions\IngredientFactory;
 use Illuminate\Support\Facades\Event;
 use Tests\Support\AccessFixtures;
+use Tests\Support\BookingFixtures;
+use Tests\Support\PayFixtures;
 use Tests\Support\RxFixtures;
 
 /*
@@ -24,6 +31,9 @@ beforeEach(function (): void {
     IngredientFactory::named('paracetamol');
     [$this->consult, $this->doctor] = RxFixtures::writing();
     $this->close = fn (string $kind, string $reason = 'The talk was enough for her') => RxFixtures::post("/console/consults/{$this->consult->id}/close", ['kind' => $kind, 'reason' => $reason]);
+    // A supervisor is a doctor and works on the console, the medical lead is staff and works in the admin area.
+    $this->office = fn (string $area): string => "/{$area}/consults/{$this->consult->id}/close-for-doctor";
+    $this->why = ['reason' => 'The doctor is in hospital'];
 });
 
 it('cancels at once, also after the days of reading and with papers that ran out, and takes the open change along', function (): void {
@@ -87,22 +97,92 @@ it('leaves "the call could not give care" to the office, unless that is settled 
     expect($this->consult->refresh()->checklist_done_at)->toBeNull();
 });
 
-it('is closed by the office for a doctor who does not sign, and the patient gets the part of the setting back, once', function (): void {
+it('is closed by the office for a doctor who does not sign, and the patient gets the part of the setting back, once', function (string $role): void {
     RxFixtures::save($this->consult, [RxFixtures::lineInput()])->assertOk();
     Booking::query()->whereKey($this->consult->booking_id)->update(['status' => 'completed', 'pay_by' => null]);
-    $url = "/admin/consults/{$this->consult->id}/close-for-doctor";
-    $body = ['reason' => 'The doctor is in hospital'];
-    RxFixtures::post($url, $body)->assertForbidden()->assertJsonPath('code', 'wrong_surface');
+    [$url, $other] = $role === 'SUP' ? [($this->office)('console/office'), ($this->office)('admin')] : [($this->office)('admin'), ($this->office)('console/office')];
+    $actor = fn (bool $stepUp): User => $role === 'SUP' ? RxFixtures::supervisor($stepUp) : AccessFixtures::actor(['ML'], $stepUp);
+    // The doctor of the consult: no door for them, on neither side.
+    RxFixtures::post(($this->office)('admin'), $this->why)->assertForbidden()->assertJsonPath('code', 'wrong_surface');
+    RxFixtures::onConsole($this->doctor);
+    RxFixtures::post(($this->office)('console/office'), $this->why)->assertForbidden();
 
-    AccessFixtures::actor(['SUP'], stepUp: false);
-    RxFixtures::post($url, $body)->assertStatus(403);
+    $actor(false);
+    RxFixtures::post($url, $this->why)->assertForbidden()->assertJsonPath('code', 'step_up_required');
+    $closer = $actor(true);
+    RxFixtures::post($other, $this->why)->assertForbidden()->assertJsonPath('code', 'wrong_surface');
     expect($this->consult->refresh()->status)->toBe('ended');
 
-    $supervisor = AccessFixtures::actor(['SUP']);
-    RxFixtures::post($url, $body)->assertOk();
-    RxFixtures::post($url, $body)->assertOk();
+    RxFixtures::post($url, $this->why)->assertOk();
+    RxFixtures::post($url, $this->why)->assertOk();
     expect($this->consult->refresh()->only(['close_kind', 'closed_for_doctor', 'closed_by']))
-        ->toBe(['close_kind' => 'unable_to_complete', 'closed_for_doctor' => true, 'closed_by' => $supervisor->id])
+        ->toBe(['close_kind' => 'unable_to_complete', 'closed_for_doctor' => true, 'closed_by' => $closer->id])
         ->and(Prescription::query()->count())->toBe(0)
         ->and(Booking::query()->findOrFail($this->consult->booking_id)->only(['refund_bp', 'refund_reason']))->toBe(['refund_bp' => 10000, 'refund_reason' => 'call_not_enough']);
-});
+})->with(['SUP', 'ML']);
+
+it('is never closed by a supervisor for their own side: that would be their own word about the money', function (Closure $tie): void {
+    Booking::query()->whereKey($this->consult->booking_id)->update(['status' => 'completed', 'pay_by' => null]);
+    RxFixtures::onConsole($tie->call($this));
+    $answer = RxFixtures::post(($this->office)('console/office'), $this->why)->assertStatus(409)->assertJsonPath('code', 'office_decides');
+    expect($this->consult->refresh()->status)->toBe('ended')
+        ->and(Booking::query()->findOrFail($this->consult->booking_id)->refund_bp)->toBeNull()
+        ->and($answer->getContent())->not->toContain('rx_errors.');
+
+    AccessFixtures::actor(['ML']);
+    RxFixtures::post(($this->office)('admin'), $this->why)->assertOk();
+    expect($this->consult->refresh()->closed_for_doctor)->toBeTrue();
+})->with([
+    'they are the doctor' => [function (): User {
+        UserRole::factory()->code('SUP')->create(['user_id' => $this->doctor->id]);
+
+        return $this->doctor;
+    }],
+    'they are the patient, with another login' => [function (): User {
+        $boss = RxFixtures::supervisor();
+        PayFixtures::samePhone($boss, User::query()->findOrFail($this->consult->person->user_id));
+
+        return $boss;
+    }],
+    'they care for the patient' => [function (): User {
+        $boss = RxFixtures::supervisor();
+        PayFixtures::samePhone($boss, BookingFixtures::caregiver($this->consult->person, ['bookings']));
+
+        return $boss;
+    }],
+    'they paid, and the patient is a stranger' => [function (): User {
+        $payer = User::factory()->withPhone()->create();
+        Checkout::factory()->paid()->create(['person_id' => $this->consult->person_id, 'payer_user_id' => $payer->id, 'purpose_type' => 'booking', 'purpose_id' => $this->consult->booking_id]);
+        $boss = RxFixtures::supervisor();
+        PayFixtures::samePhone($boss, $payer);
+
+        return $boss;
+    }],
+    'the doctor of the consult is their mother' => [function (): User {
+        $boss = RxFixtures::supervisor();
+        $mother = User::factory()->withPhone()->create();
+        $record = Person::factory()->create(['user_id' => $mother->id]);
+        PayFixtures::samePhone($this->doctor, $mother);
+        PayFixtures::samePhone($boss, BookingFixtures::caregiver($record, ['bookings']));
+
+        return $boss;
+    }],
+]);
+
+it('keeps the question open whether the call gave care, when nobody has answered it before the end', function (string $how): void {
+    $this->consult->update(['service_outcome' => null]);
+    Booking::query()->whereKey($this->consult->booking_id)->update(['status' => 'completed', 'pay_by' => null]);
+    expect(Consult::query()->waitsForAnswer()->pluck('id')->all())->toBe([$this->consult->id]);
+    match ($how) {
+        'signed' => RxFixtures::signed($this->consult),
+        'without a prescription' => ($this->close)('no_prescription')->assertOk(),
+        'for the doctor' => [RxFixtures::supervisor(), RxFixtures::post(($this->office)('console/office'), $this->why)->assertOk()],
+    };
+
+    // The list of the office, its count and its alarm ask with this one question (Calls), so closing takes nothing away from them.
+    expect($this->consult->refresh()->only(['status', 'service_outcome']))->toBe(['status' => 'closed', 'service_outcome' => null])
+        ->and(Consult::query()->waitsForAnswer()->pluck('id')->all())->toBe([$this->consult->id]);
+    // And the office can still answer it.
+    $this->consult->update(['service_outcome' => 'not_enough', 'service_outcome_note' => 'No sound']);
+    expect(Consult::query()->waitsForAnswer()->count())->toBe(0);
+})->with(['signed', 'without a prescription', 'for the doctor']);

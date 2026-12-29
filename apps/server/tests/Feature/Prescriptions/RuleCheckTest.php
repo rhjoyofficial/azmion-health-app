@@ -104,3 +104,16 @@ it('writes the number of the rule into the open code, never its condition', func
 
     expect($one->code)->toStartWith('rule:rule-')->and($one->code)->not->toContain('pregnan');
 });
+
+it('is asked by the whole checker: a refusal stops the prescription, a warning wants its tick', function (string $outcome, Level $level): void {
+    RxFixtures::boot();
+    $version = RxFixtures::draft(RxFixtures::ended());
+    $item = RxFixtures::line($version, 'paracetamol');
+    RxFixtures::rules([], [['generic_name' => 'paracetamol', 'list_tag' => 'A', 'on_violation' => $outcome, 'applies_when' => '{"mode": "video"}', 'reason_en' => 'Because of the test.', 'reason_bn' => 'পরীক্ষার জন্য।']]);
+    $rules = array_values(array_filter(RxFixtures::check($version)->findings, static fn (Finding $one): bool => $one->kind === 'rule'));
+
+    expect($rules)->toHaveCount(1)
+        ->and($rules[0]->level)->toBe($level)
+        ->and($rules[0]->itemId)->toBe($item->id)
+        ->and($rules[0]->textEn)->toContain('Because of the test.');
+})->with(['refuse' => ['refuse', Level::Stop], 'warn' => ['warn', Level::Tick]]);

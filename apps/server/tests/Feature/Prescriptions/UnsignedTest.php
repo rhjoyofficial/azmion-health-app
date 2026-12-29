@@ -11,7 +11,6 @@ use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use App\Modules\Prescriptions\Reads\UnsignedPrescriptions;
 use Database\Factories\Prescriptions\IngredientFactory;
-use Tests\Support\AccessFixtures;
 use Tests\Support\RxFixtures;
 
 /*
@@ -84,8 +83,8 @@ it('deletes a change a day after its last word and leaves the signed version and
 
 it('tells the patient by app and SMS that our office closed the consult, without a sum and without a reason', function (): void {
     RxFixtures::save($this->consult, [RxFixtures::lineInput()])->assertOk();
-    AccessFixtures::actor(['SUP']);
-    RxFixtures::post("/admin/consults/{$this->consult->id}/close-for-doctor", ['reason' => 'The doctor is in hospital'])->assertOk();
+    RxFixtures::supervisor();
+    RxFixtures::post("/console/office/consults/{$this->consult->id}/close-for-doctor", ['reason' => 'The doctor is in hospital'])->assertOk();
 
     $patient = User::query()->findOrFail($this->consult->refresh()->person->user_id);
     $notice = ($this->told)($patient, 'consult.closed_for_doctor')->sole();

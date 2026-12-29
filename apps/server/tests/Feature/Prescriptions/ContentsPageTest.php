@@ -26,7 +26,7 @@ beforeEach(function (): void {
 
 it('lets in only who may change the rules of medicines, and asks the second step before a question and an answer', function (): void {
     $this->get('/admin/contents')->assertOk();
-    foreach (['SUP', 'CS'] as $role) {
+    foreach (['OPS', 'CS'] as $role) {
         AccessFixtures::actor([$role]);
         $this->get('/admin/contents')->assertForbidden();
         $this->post("/admin/contents/{$this->alpha}/forbid", ['source' => 'A letter', 'reason' => 'The law has changed'])->assertForbidden();
@@ -38,7 +38,9 @@ it('lets in only who may change the rules of medicines, and asks the second step
 });
 
 it('shows the list in pages, finds a content by another name, and says what goes along', function (): void {
-    DB::table('ingredient_names')->insert(['name' => 'zetamol', 'ingredient_id' => $this->alpha]);
+    $this->post('/admin/content-questions', [...$this->question, 'name' => 'Zetamol'])->assertStatus(303);
+    AccessFixtures::actor(['ML']);
+    $this->post('/admin/content-questions/'.IngredientDecision::query()->sole()->id.'/answer', ['answer' => 'yes', 'reason' => 'It stands in the same book'])->assertStatus(303);
 
     $this->get('/admin/contents?limit=1')->assertInertia(fn (Page $page) => $page->component('admin/contents/index')->has('contents.data', 1)->where('contents.meta.limit', 1)->where('opened', null)->where('signingWaitsFor', []));
     $this->get('/admin/contents?filter[q]=zetam')->assertInertia(fn (Page $page) => $page->has('contents.data', 1)->where('contents.data.0.name', 'alphadol')->where('contents.data.0.otherNames', ['zetamol']));
