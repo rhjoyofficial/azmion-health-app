@@ -17,7 +17,14 @@ import {
 } from '@/pages/console/bookings/samples';
 import ConsoleBooking from '@/pages/console/bookings/show';
 import OfficeBookings from './index';
-import { called, masked, officeList, onePage, toCall } from './samples';
+import {
+    called,
+    masked,
+    missed,
+    officeList,
+    onePage,
+    toCall,
+} from './samples';
 import OfficeBooking from './show';
 
 const props = {
@@ -40,6 +47,10 @@ const pages: Record<string, { url: string; node: ReactElement }> = {
     'AD-15-one': {
         url: '/admin/bookings/b-2',
         node: <OfficeBooking {...onePage} />,
+    },
+    'AD-15-no-show': {
+        url: '/admin/bookings/b-2',
+        node: <OfficeBooking {...missed} />,
     },
     'DC-bookings-day': {
         url: '/console/bookings?day=2027-01-17',
@@ -118,6 +129,39 @@ it.each(combinations)(
         await expectNoAxeViolationsAll();
         await shoot(
             `W12-AD-15-cancel-360-${locale}-${theme}.png`,
+            360,
+            'wp-09',
+        );
+    },
+);
+
+it.each(combinations)(
+    'the window that puts a no-show right on a phone, $theme, $locale',
+    async ({ theme, locale }) => {
+        await page.viewport(360, 800);
+        await renderKitPage(<OfficeBooking {...missed} />, {
+            theme,
+            locale,
+            url: '/admin/bookings/b-2',
+            props,
+        });
+        await userEvent.click(
+            page.getByRole('button', {
+                name: w(locale, 'booking_office.no_show.open'),
+            }),
+        );
+        await userEvent.fill(
+            page.getByRole('textbox', {
+                name: w(locale, 'booking_office.no_show.share'),
+            }),
+            '50',
+        );
+
+        await expect.element(page.getByRole('alertdialog')).toBeInTheDocument();
+        expectFits(360);
+        await expectNoAxeViolationsAll();
+        await shoot(
+            `W12-AD-15-no-show-window-360-${locale}-${theme}.png`,
             360,
             'wp-09',
         );
