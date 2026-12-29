@@ -209,11 +209,11 @@ it('R7 and R13: ends a consult once, whoever else ends it', function (string $le
         if ($who === 'the doctor') {
             ($this->as)($this->doctor, $this->device);
 
-            return (string) app(CloseConsult::class)->handle($this->doctor, $this->consult->id, 'no_prescription', 'The talk was enough for her')->close_kind;
+            return (string) app(CloseConsult::class)->handle($this->doctor, $this->consult->id, 'no_prescription', 'The talk was enough for her')->closeKind;
         }
         ($this->as)($this->office);
 
-        return (string) app(CloseForDoctor::class)->handle($this->office, $this->consult->id, 'The doctor is in hospital')->close_kind;
+        return (string) app(CloseForDoctor::class)->handle($this->office, $this->consult->id, 'The doctor is in hospital')->closeKind;
     };
     $answer = $endFirst ? $this->pair->raceThenAgain($level, $end, $this->sign) : $this->pair->raceThenAgain($level, $this->sign, $end);
     $consult = ($this->consultNow)();
@@ -237,7 +237,7 @@ it('R14: owes the part of a call that was not enough once, when the end of the c
     $close = function (): bool {
         ($this->as)($this->office);
 
-        return app(CloseForDoctor::class)->handle($this->office, $this->consult->id, 'The doctor is in hospital')->closed_for_doctor;
+        return app(CloseForDoctor::class)->handle($this->office, $this->consult->id, 'The doctor is in hospital')->closedForDoctor;
     };
     $answer = $callFirst ? $this->pair->raceThenAgain($level, $call, $close) : $this->pair->raceThenAgain($level, $close, $call);
     $consult = ($this->consultNow)();

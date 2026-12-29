@@ -162,6 +162,8 @@ describe('the matrix file against spec/03 section 3', function (): void {
             'support.templates.publish', 'support.message_log.read',
             // plan-WP-13 decision 46: the own payout account, held payments, the payouts of one doctor.
             'payments.payout_account.change_own', 'payments.held_payments.decide', 'payments.payout_holds.lift',
+            // plan-WP-17 decision 24: the supervisor closes a consult for a doctor who cannot.
+            'prescriptions.consults.close_for_doctor',
         ]);
         foreach ($extras as $row) {
             expect($row['description'] ?? '')->not->toBe('')
