@@ -201,6 +201,24 @@ it('shuts the lines for a guest with the consult, while the patient and the doct
         ->and(chat16($this->scene->doctorLogin, $this->desk)->json('messages'))->toHaveCount(1);
 })->with(['closed', 'cancelled']);
 
+it('lets a guest read for 60 minutes after the end, also when nobody closes the consult', function (): void {
+    $guest = chat16_guest($this->scene);
+    $url = "/app/calls/{$this->scene->consultId}/call/messages";
+    $this->scene->talking(15);
+    chat16($guest, $url, 'I am here')->assertCreated();
+    $end = $this->scene->clock->now();
+    DB::table('consults')->where('id', $this->scene->consultId)->update(['status' => 'ended', 'ended_at' => $end, 'service_outcome' => 'enough']);
+    $this->scene->clock->set($end->addMinutes(59));
+    expect(chat16($guest, $url)->json('messages'))->toHaveCount(1);
+    $this->scene->clock->set($end->addMinutes(61));
+    expect(chat16($guest, $url)->assertOk()->json())->toBe(['messages' => [], 'isOpen' => false, 'hasMore' => false]);
+    chat16($guest, $url, 'Hello?')->assertStatus(409)->assertJsonPath('code', 'chat_closed');
+    expect(chat16($this->scene->patient, $this->side)->json('messages'))->toHaveCount(1);
+    MessageFixtures::setting('calls.guest_read_after_minutes', 90);
+
+    expect(chat16($guest, $url)->json('messages'))->toHaveCount(1);
+});
+
 it('knows a guest no more whose invitation was taken back', function (): void {
     $guest = chat16_guest($this->scene);
     $url = "/app/calls/{$this->scene->consultId}/call/messages";

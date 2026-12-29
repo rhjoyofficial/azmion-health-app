@@ -27,7 +27,7 @@ uses(RefreshDatabase::class);
 /** Method, address, body. The address is the end behind ".../call". */
 const CALL16_ROOM = [
     ['get', '', []], ['get', '/state', []], ['post', '/token', []], ['post', '/tried', ['reason' => 'no_camera']], ['post', '/published', []], ['post', '/leave', []],
-    ['get', '/messages', []], ['post', '/messages', ['body' => 'Hello']],
+    ['get', '/messages', []], ['post', '/messages', ['body' => 'Hello']], ['get', '/papers', []], ['post', '/papers', []],
 ];
 const CALL16_SIDE = [['post', '/ring/answer', []], ['post', '/ring/decline', []]];
 const CALL16_DOCTOR = [
@@ -52,7 +52,7 @@ function call16_side_url(CallScene $scene, ?string $person = null): string
 /** @return list<mixed> what a write could have changed */
 function call16_picture(): array
 {
-    return array_map(fn (string $table): array => DB::table($table)->orderBy('id')->get()->toArray(), ['consults', 'call_sessions', 'call_participants', 'call_rings', 'consult_checklist_items', 'call_messages', 'bookings']);
+    return array_map(fn (string $table): array => DB::table($table)->orderBy('id')->get()->toArray(), ['consults', 'call_sessions', 'call_participants', 'call_rings', 'consult_checklist_items', 'call_messages', 'vault_items', 'bookings']);
 }
 
 it('has every address of a call in its tables', function (): void {
