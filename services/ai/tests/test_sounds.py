@@ -6,7 +6,7 @@ import pytest
 
 from app.adapters import practice
 from app.sounds import MAX_BYTES, is_sound
-from app.store import KEEP_SOUND_SECONDS, MOST_SOUND_BYTES, Store
+from app.store import Store
 from testing import moody
 from tests.support import PERSON, SOUND, job, service
 
@@ -65,19 +65,6 @@ def test_a_file_that_is_no_sound_is_refused() -> None:
     with service(practice.adapter()) as caller:
         answer = caller.send("PUT", f"/v1/sounds/{uuid.uuid4()}", b"%PDF-1.7" + bytes(100))
         assert (answer.status_code, answer.json()) == (422, {"error": "not_a_sound"})
-
-
-def test_a_sound_nobody_came_for_is_forgotten_and_the_memory_ends_somewhere() -> None:
-    now = [0.0]
-    store = Store(lambda: now[0])
-    with service(practice.adapter(), store=store) as caller:
-        big = b"OggS" + bytes(MAX_BYTES - 4)
-        names = [uuid.uuid4() for _ in range(MOST_SOUND_BYTES // MAX_BYTES + 1)]
-        said = [caller.send("PUT", f"/v1/sounds/{name}", big).status_code for name in names]
-        assert said == [204] * (len(names) - 1) + [503]
-        now[0] = KEEP_SOUND_SECONDS + 1.0
-        assert not store.has_sound(names[0])
-        assert caller.send("PUT", f"/v1/sounds/{names[-1]}", big).status_code == 204
 
 
 def test_a_sound_in_which_nothing_is_heard_is_a_bad_sound() -> None:

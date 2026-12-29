@@ -103,7 +103,8 @@ class Caller:
 
 
 @contextmanager
-def service(adapter: Adapter, *, wait_seconds: float = 5.0, store: Store | None = None) -> Iterator[Caller]:
-    app = create_app(Service(SECRETS, {adapter.key: adapter}, store or Store(), wait_seconds, lambda: float(NOW)))
+def service(adapter: Adapter, *, wait_seconds: float = 5.0, store: Store | None = None, started: Service | None = None) -> Iterator[Caller]:
+    # It began a minute before NOW, so the whole life of a signature can be tried.
+    app = create_app(started or Service(SECRETS, {adapter.key: adapter}, store or Store(), wait_seconds, lambda: float(NOW), NOW - 100))
     with TestClient(app) as client:
         yield Caller(client)

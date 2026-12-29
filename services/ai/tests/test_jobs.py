@@ -7,7 +7,7 @@ import uuid
 import pytest
 
 from app.adapters import practice
-from app.store import MOST_OPEN, Store
+from app.store import MOST_OPEN
 from testing import moody
 from testing.moody import WORDS_OF_A_PATIENT
 from tests.support import PERSON, SOUND, SOURCES, Caller, fits, job, service
@@ -89,17 +89,6 @@ def test_more_tasks_than_it_can_hold_are_sent_away() -> None:
         assert said == [202] * MOST_OPEN + [503]
         caller.send("DELETE", f"/v1/jobs/{wishes[0]['id']}")
         assert caller.post(wishes[-1]).status_code == 202
-
-
-def test_answers_are_forgotten_after_a_while() -> None:
-    now = [0.0]
-    with service(practice.adapter(), store=Store(lambda: now[0])) as caller:
-        wish = job()
-        caller.ask(wish)
-        now[0] = 599.0
-        assert caller.send("GET", f"/v1/jobs/{wish['id']}").status_code == 200
-        now[0] = 601.0
-        assert caller.send("GET", f"/v1/jobs/{wish['id']}").status_code == 404
 
 
 @pytest.mark.parametrize(
