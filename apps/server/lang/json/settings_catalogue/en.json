@@ -685,6 +685,8 @@
     "settings_catalogue.retention.contact_messages.days.description": "Days a message of the contact page is kept after it was answered. A complaint is kept for as long as every complaint.",
     "settings_catalogue.rate_limits.support_write.label": "Limit: messages to support",
     "settings_catalogue.rate_limits.support_write.description": "Rate limit on messages to support and on complaints, per user: [count, minutes].",
+    "settings_catalogue.rate_limits.support_number.label": "Limit: whole numbers in support",
+    "settings_catalogue.rate_limits.support_number.description": "Rate limit on whole phone numbers shown to our people in support, per user: [count, minutes].",
     "settings_catalogue.rate_limits.contact.label": "Limit: contact page",
     "settings_catalogue.rate_limits.contact.description": "Rate limit on messages of the contact page, per address: [count, minutes]."
 }

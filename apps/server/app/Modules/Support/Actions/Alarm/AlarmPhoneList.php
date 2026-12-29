@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Support\Actions\Alarm;
 
 use App\Core\Phone\BdPhone;
+use App\Core\Settings\AlarmPhoneNumbers;
 use App\Core\Settings\Checks\AlarmPhones;
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
@@ -20,22 +21,22 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The phones that are woken by a danger word (plan-WP-15 decision 34, `support.alarm_phones`): nobody to five, each only after a code that
- * was sent to it was typed here. Every change is a change of the setting, with its history and its line in the audit log, without the
- * number.
+ * was sent to it was typed here. Every change is a change of the setting, with its history and its line in the audit log; both hold
+ * the mask alone, the whole number is with AlarmPhoneNumbers.
  */
 final class AlarmPhoneList
 {
-    public function __construct(private readonly SettingsService $settings, private readonly RequestCode $codes, private readonly VerifyCode $check) {}
+    public function __construct(private readonly SettingsService $settings, private readonly RequestCode $codes, private readonly VerifyCode $check, private readonly AlarmPhoneNumbers $numbers) {}
 
     /** @return list<array{place: int, name: string, phone: string, isLoginClosed: bool}> the number masked; closed: a staff login that is no longer active */
     public function shown(): array
     {
         $phones = $this->stored();
         $closed = User::query()->where('account_kind', 'staff')->where('status', '<>', 'active')->get()
-            ->map(fn (User $user): ?string => $user->phone_enc)->filter()->flip();
+            ->map(fn (User $user): ?string => $user->phone_enc)->filter()->map(AlarmPhones::proofOf(...))->flip();
 
         return array_map(fn (int $place, array $one): array => [
-            'place' => $place, 'name' => $one['name'], 'phone' => BdPhone::mask($one['phone']), 'isLoginClosed' => $closed->has($one['phone']),
+            'place' => $place, 'name' => $one['name'], 'phone' => $one['phone'], 'isLoginClosed' => $closed->has($one['proof']),
         ], array_keys($phones), $phones);
     }
 
@@ -67,8 +68,9 @@ final class AlarmPhoneList
         }
         $this->change(function (array $phones) use ($name, $number): array {
             $this->mayAdd($number);
+            $this->numbers->keep($number);
 
-            return [...$phones, ['name' => $name, 'phone' => $number, 'proof' => AlarmPhones::proofOf($number)]];
+            return [...$phones, ['name' => $name, 'phone' => BdPhone::mask($number), 'proof' => AlarmPhones::proofOf($number)]];
         }, 'support_office.phones.added');
     }
 
@@ -76,13 +78,21 @@ final class AlarmPhoneList
     public function remove(int $place, string $masked): void
     {
         $this->change(function (array $phones) use ($place, $masked): array {
-            if (! isset($phones[$place]) || BdPhone::mask($phones[$place]['phone']) !== $masked) {
+            if (! isset($phones[$place]) || $phones[$place]['phone'] !== $masked) {
                 throw new SupportProblem('phones_changed', 409);
             }
             unset($phones[$place]);
 
             return array_values($phones);
         }, 'support_office.phones.removed');
+    }
+
+    /** Does every phone of the list have its number? Without it nobody is woken by that one. */
+    public function isWhole(): bool
+    {
+        $phones = $this->stored();
+
+        return count(AlarmPhoneNumbers::of(array_column($phones, 'proof'))) === count($phones);
     }
 
     /** @param  callable(list<array{name: string, phone: string, proof: string}>): list<array{name: string, phone: string, proof: string}>  $work */
@@ -98,7 +108,7 @@ final class AlarmPhoneList
     private function mayAdd(string $number): void
     {
         $phones = $this->stored();
-        if (in_array($number, array_column($phones, 'phone'), true)) {
+        if (in_array(AlarmPhones::proofOf($number), array_column($phones, 'proof'), true)) {
             throw new SupportProblem('phone_there', 422, 'phone');
         }
         if (count($phones) >= AlarmPhones::MOST) {

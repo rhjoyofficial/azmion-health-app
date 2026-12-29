@@ -32,12 +32,16 @@ final class Setting extends Model implements DeclaresAuditFields
     protected $dateFormat = 'Y-m-d H:i:s.uP';
 
     /**
-     * Setting values are business values (secrets never live in settings, spec/08 section 1). The one exception is the list of phones
-     * for the night: numbers of our own people, which the audit log never shows (plan-WP-15 decision 41).
+     * The settings that say something about people: `personal` in the settings catalogue, which SettingCatalogueTest compares with this
+     * list. Neither the setting nor its history ever holds a whole number or address (only a mask and a hash), and the audit log keeps
+     * a hash of the value instead of the value (plan-WP-15 decision 41).
      */
+    public const array PERSONAL = [AlarmPhones::KEY];
+
+    /** All other values are business values (secrets never live in settings, spec/08 section 1). */
     public function auditFields(): array
     {
-        return ['value' => $this->key === AlarmPhones::KEY ? AuditField::Personal : AuditField::Clear, 'effective_from' => AuditField::Clear];
+        return ['value' => in_array($this->key, self::PERSONAL, true) ? AuditField::Personal : AuditField::Clear, 'effective_from' => AuditField::Clear];
     }
 
     /** @return array<string, string> */

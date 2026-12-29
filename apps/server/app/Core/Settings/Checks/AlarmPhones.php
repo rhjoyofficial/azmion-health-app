@@ -5,15 +5,17 @@ declare(strict_types=1);
 namespace App\Core\Settings\Checks;
 
 use App\Core\Crypto\BlindIndex;
+use App\Core\Phone\BdPhone;
+use App\Core\Settings\AlarmPhoneNumbers;
 use App\Core\Settings\CrossSettingCheck;
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use Carbon\CarbonImmutable;
 
 /**
- * plan-WP-15 decision 34, `support.alarm_phones`: nobody to five phones, each with a name and with the proof that a code was typed on
- * it. Only our own key makes that proof, so a number typed into the general settings page is refused there: a wrong one would be a
- * stranger who is woken, and one of ours who is not.
+ * plan-WP-15 decision 34, `support.alarm_phones`: nobody to five phones, each with a name, its mask, and the proof that a code was
+ * typed on it. The proof leads to the whole number, which AlarmPhoneNumbers keeps; the setting never holds it. So a number typed into the
+ * general settings page is refused there: a wrong one would be a stranger who is woken, and one of ours who is not.
  */
 final class AlarmPhones implements CrossSettingCheck
 {
@@ -39,17 +41,19 @@ final class AlarmPhones implements CrossSettingCheck
         if (count($value) > self::MOST) {
             return 'holds at most '.self::MOST.' phones';
         }
+        $kept = AlarmPhoneNumbers::of(array_values(array_filter(array_map(fn (mixed $one): mixed => is_array($one) ? $one['proof'] ?? null : null, $value), is_string(...))));
         foreach ($value as $one) {
             if (! is_array($one) || array_diff(array_keys($one), ['name', 'phone', 'proof']) !== []
                 || ! is_string($one['name'] ?? null) || trim($one['name']) === '' || mb_strlen($one['name']) > 60
                 || ! is_string($one['phone'] ?? null) || $one['phone'] === '') {
                 return 'each phone has a name of at most 60 characters, a phone and its proof';
             }
-            if (! is_string($one['proof'] ?? null) || ! hash_equals(self::proofOf($one['phone']), $one['proof'])) {
+            $phone = is_string($one['proof'] ?? null) ? $kept[$one['proof']] ?? null : null;
+            if ($phone === null || $one['phone'] !== BdPhone::mask($phone)) {
                 return 'a phone is added on the page Alarm phones, where a code proves it';
             }
         }
 
-        return count(array_unique(array_column($value, 'phone'))) === count($value) ? null : 'holds one phone twice';
+        return count(array_unique(array_column($value, 'proof'))) === count($value) ? null : 'holds one phone twice';
     }
 }

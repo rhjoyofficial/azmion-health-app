@@ -20,13 +20,13 @@ Route::prefix('admin/support')->middleware(['auth', 'device-session', 'surface:a
                 Route::post('messages', [SupportInboxController::class, 'write'])->middleware(Idempotency::class)->name('write');
                 Route::post('close', [SupportInboxController::class, 'close'])->name('close');
                 Route::post('seen', [SupportInboxController::class, 'seen'])->name('seen');
-                Route::post('number', [SupportInboxController::class, 'number'])->name('number');
+                Route::post('number', [SupportInboxController::class, 'number'])->middleware('throttle:support_number')->name('number');
             });
         });
         Route::middleware('can:'.SupportPermissions::TASKS_WORK)->prefix('tasks')->name('tasks.')->group(function (): void {
             Route::get('/', [SupportTaskController::class, 'index'])->name('index');
             Route::post('{task}/take', [SupportTaskController::class, 'take'])->name('take');
-            Route::post('{task}/number', [SupportTaskController::class, 'number'])->name('number');
+            Route::post('{task}/number', [SupportTaskController::class, 'number'])->middleware('throttle:support_number')->name('number');
             Route::post('{task}/outcome', [SupportTaskController::class, 'outcome'])->name('outcome');
         });
         // Decision 34: who is woken at night. Admins only, each change with a fresh second step.

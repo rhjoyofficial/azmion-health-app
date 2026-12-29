@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\DB;
  * - contact_messages: what was written never changes. A complaint there ends as a real complaint (015025), or as spam by an admin.
  *   handed_over_at: the office found a complaint under another topic and gave it to the admins; from then on only they read it.
  *   `place` puts "I am shown in a video" before the rest of the list.
+ * - alarm_phones: the whole numbers of the setting `support.alarm_phones`, sealed; the setting and its history hold a mask and the hash.
  */
 return new class extends Migration
 {
@@ -198,6 +199,13 @@ return new class extends Migration
             CREATE INDEX contact_messages_assigned_to_index ON contact_messages (assigned_to);
             CREATE INDEX contact_messages_urgent_seen_by_index ON contact_messages (urgent_seen_by);
             CREATE INDEX contact_messages_done_by_index ON contact_messages (done_by);
+
+            CREATE TABLE alarm_phones (
+                phone_hash bytea NOT NULL PRIMARY KEY,
+                phone_enc text NOT NULL,
+                created_at timestamptz(6) NOT NULL DEFAULT now(),
+                CONSTRAINT alarm_phones_phone_hash_check CHECK (octet_length(phone_hash) = 32)
+            );
             SQL);
     }
 
@@ -205,6 +213,7 @@ return new class extends Migration
     public function down(): void
     {
         $this->stopWhen('SELECT nullif(count(*), 0) FROM contact_messages', 'messages of the contact page');
+        $this->stopWhen('SELECT nullif(count(*), 0) FROM alarm_phones', 'phones of the alarm at night: take them off first');
         $this->stopWhen(
             "SELECT nullif(count(*), 0) FROM support_tasks WHERE person_id IS NULL OR kind IN ('critical_alert','locked_out','undelivered','danger_message')",
             'tasks without a person, or of a new kind',
@@ -217,6 +226,7 @@ return new class extends Migration
         DB::unprepared(<<<'SQL'
             DROP INDEX message_logs_must_arrive_about_index;
             DROP TABLE contact_messages;
+            DROP TABLE alarm_phones;
 
             ALTER TABLE support_tasks
                 DROP CONSTRAINT support_tasks_kind_check, DROP CONSTRAINT support_tasks_whom_check, DROP CONSTRAINT support_tasks_source_pair_check,
