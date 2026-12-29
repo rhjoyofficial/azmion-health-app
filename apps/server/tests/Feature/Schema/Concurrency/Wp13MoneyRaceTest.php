@@ -100,6 +100,19 @@ it('M2: two payments of one basket: one buys, the other goes back', function (st
         ->and($this->pair->on(fn (): array => Pay::refunds()))->toBe([['paid_twice', 'approved', 500, 0, 500]]);
 })->with(RacePair::LEVELS);
 
+it('a tap on "pay" while the bank calls the first payment risky: refused, or it stands before the money is held', function (string $level, bool $moneyFirst): void {
+    $first = ($this->start)($this->booking);
+    ($this->press)($first, PracticeButton::Risky);
+    // Another sum by the wallet, so the tap would open a payment of its own.
+    $this->pair->committed(fn () => Pay::wallet($this->user->id, 120));
+    $tap = fn (): string => Pay::start($this->user, $this->booking->id, true, 380)->paymentId === null ? 'paid' : 'a new one';
+
+    $answer = $moneyFirst ? $this->pair->raceThenAgain($level, ($this->settle)($first), $tap) : $this->pair->raceThenAgain($level, $tap, ($this->settle)($first));
+
+    expect($answer)->toBe($moneyFirst ? ['waited' => true, 'value' => null, 'error' => 'being_checked'] : ['waited' => true, 'value' => 'on_hold', 'error' => null])
+        ->and(($this->end)()[0])->toBe($moneyFirst ? ['on_hold'] : ['on_hold', 'pending'])->and(($this->end)()[1])->toBe('pending_payment');
+})->with(RacePair::LEVELS)->with(['the money first' => true, 'the tap first' => false]);
+
 it('M3: the money comes while the kept time ends: the consult is theirs, and the wallet part is used once', function (string $level, bool $moneyFirst): void {
     $this->pair->committed(fn () => Pay::wallet($this->user->id, 120));
     $id = ($this->start)($this->booking, true, 380);
