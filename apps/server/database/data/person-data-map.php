@@ -184,7 +184,7 @@ return [
 
     'actor_reference' => [
         'access_grants.granted_by', 'account_invitations.invited_by', 'assist_sessions.health_worker_user_id',
-        'booking_moves.moved_by', 'bookings.assisted_by_user_id', 'bookings.booked_by_user_id', 'bookings.doctor_out_called_by', 'call_invites.invited_by',
+        'booking_moves.moved_by', 'bookings.assisted_by_user_id', 'bookings.booked_by_user_id', 'bookings.doctor_out_called_by', 'call_invites.invited_by', 'call_rings.rung_by', 'call_sessions.decided_by',
         'caregiver_links.ended_by', 'caregiver_links.invited_by', 'cms_entry_versions.edited_by',
         'complaint_events.by_user_id', 'complaints.assigned_to', 'consent_documents.published_by',
         'consent_records.given_by_user_id', 'consults.assisted_by_user_id', 'coupons.created_by',

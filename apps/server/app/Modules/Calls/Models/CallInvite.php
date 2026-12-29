@@ -27,6 +27,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable $expires_at
  * @property CarbonImmutable|null $accepted_at
  * @property CarbonImmutable|null $revoked_at
+ * @property int $wrong_tries
+ * @property int|null $terms_version
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
@@ -40,16 +42,19 @@ final class CallInvite extends Model
 
     protected $guarded = [];
 
-    protected $hidden = ['code_hash'];
+    protected $hidden = ['code_hash', 'phone_hash'];
 
     /** @return array<string, string> */
     protected function casts(): array
     {
         return [
             'code_hash' => Bytea::class,
+            'phone_hash' => Bytea::class,
             'expires_at' => 'immutable_datetime',
             'accepted_at' => 'immutable_datetime',
             'revoked_at' => 'immutable_datetime',
+            'wrong_tries' => 'integer',
+            'terms_version' => 'integer',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
