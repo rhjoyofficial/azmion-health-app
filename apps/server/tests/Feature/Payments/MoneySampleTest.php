@@ -9,14 +9,19 @@ use App\Core\Sample\SampleRunner;
 use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Payments\Actions\Checkout\DecideHeldPayment;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\MoneyApproval;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
+use App\Modules\Payments\Models\WalletAdjustment;
+use App\Modules\Payments\Models\WalletPayout;
+use App\Modules\Payments\Support\Postings;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\Support\PayFixtures as Pay;
 use Tests\Support\ReviewPages;
 use Tests\Support\SslCommerzFake as Bank;
@@ -98,6 +103,28 @@ it('goes away after the pages were used, every balance is what it was, and it co
     foreach ($seeded as $table => $count) {
         expect(($this->rows)()[$table])->toBe($count, $table);
     }
+});
+
+it('takes wallet money out, a wallet corrected by hand and a hold on a sample doctor with it, and leaves those of real people', function (): void {
+    ($this->run)(SampleAction::Seed);
+    $before = ($this->balances)();
+    $made = function (string $userId, string $doctorId): void {
+        Pay::wallet($userId, 500);
+        app(Postings::class)->walletPayoutAgreed(WalletPayout::factory()->create(['user_id' => $userId])->id, $userId, 300);
+        $entryId = app(Postings::class)->goodwill($id = (string) Str::uuid7(), $userId, 200, ($this->login)('FIN')->id);
+        WalletAdjustment::factory()->create(['id' => $id, 'user_id' => $userId, 'entry_id' => $entryId]);
+        DB::table('payout_holds')->insert(['doctor_id' => $doctorId, 'reason' => 'recovery_paired', 'opened_at' => $this->clock->now()]);
+    };
+    $real = User::factory()->create(['is_sample' => false]);
+    $made($real->id, Doctor::factory()->create()->id);
+    $kept = ($this->balances)();
+    $made(($this->login)('PAT')->id, (string) DB::table('doctors as d')->join('users as u', 'u.id', '=', 'd.user_id')->where('u.is_sample', true)->orderBy('d.id')->value('d.id'));
+
+    ($this->run)(SampleAction::Reset);
+    expect(DB::table('wallet_payouts')->pluck('user_id')->all())->toBe([$real->id])->and(DB::table('wallet_adjustments')->pluck('user_id')->all())->toBe([$real->id])
+        ->and(DB::table('payout_holds')->count())->toBe(1)
+        ->and(($this->balances)()["2200-patient-wallet {$real->id}"])->toBe($kept["2200-patient-wallet {$real->id}"])
+        ->and(app(BalanceAudit::class)->differences())->toBe([])->and($before)->not->toBe($kept);
 });
 
 it('keeps the login of whoever asked for another limit, and of whoever agreed: that proof is never deleted', function (): void {
