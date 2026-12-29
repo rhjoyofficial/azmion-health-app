@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Core\Settings\SettingScope;
-use App\Core\Settings\SettingsService;
 use App\Modules\Booking\Contracts\CallPresence;
 use App\Modules\Booking\Contracts\Presence;
 use App\Modules\Calls\Actions\Room\AnswerEnough;
@@ -12,11 +10,11 @@ use App\Modules\Calls\Actions\Room\EndCall;
 use App\Modules\Calls\Models\CallDrop;
 use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Support\CallProblem;
-use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\CallScene;
+use Tests\Support\MessageFixtures;
 use Tests\Support\MyBookingFixtures;
 use Tests\Support\OfficeFixtures;
 
@@ -279,8 +277,7 @@ it('row 19: the office answers, and what the doctor says too late stands beside 
 });
 
 it('row 18: "not enough" is an answer also when the part that goes back is set to nothing', function (): void {
-    $this->seed(SettingDefinitionSeeder::class);
-    app(SettingsService::class)->asSystem()->set('refunds.not_enough_service_bp', 0, SettingScope::global(), 'Nothing goes back');
+    MessageFixtures::setting('refunds.not_enough_service_bp', 0);
     $this->scene->talking(60);
     call16_end($this->scene);
     expect(call16_answer($this->scene, false, 'The line was bad.'))->toBeTrue()
