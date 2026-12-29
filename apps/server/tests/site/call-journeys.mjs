@@ -64,6 +64,18 @@ async function person(who, viewport, name = who) {
         const Real = window.RTCPeerConnection;
         window.lines = [];
         window.moments = [];
+        window.devices = [];
+        const media = navigator.mediaDevices;
+        const give = media?.getUserMedia.bind(media);
+
+        if (give) {
+            media.getUserMedia = async (...asked) => {
+                const stream = await give(...asked);
+                window.devices.push(...stream.getTracks());
+
+                return stream;
+            };
+        }
         window.RTCPeerConnection = class extends Real {
             constructor(...given) {
                 super(...given);
@@ -567,17 +579,24 @@ try {
         'the patient is out',
         async () => !(await patient.button('call.control.leave').isVisible()),
     );
-    await until('the camera of the patient is off', () =>
-        patient.page.evaluate(() =>
-            window.lines.every(
-                (line) =>
-                    line.connectionState === 'closed' ||
-                    line.signalingState === 'closed',
+    for (const one of both) {
+        await until(`line, camera and microphone are off: ${one.who}`, () =>
+            one.page.evaluate(
+                () =>
+                    window.devices.length > 0 &&
+                    window.devices.every(
+                        (track) => track.readyState === 'ended',
+                    ) &&
+                    window.lines.every(
+                        (line) => line.signalingState === 'closed',
+                    ),
             ),
-        ),
-    );
+        );
+    }
     await Promise.all(both.map((one) => one.shot('9-ended')));
-    say('9. The doctor ended the call and it was over on both pages.');
+    say(
+        '9. The doctor ended the call: it was over on both pages, and camera and microphone were off.',
+    );
 
     const slowest = Math.max(took.patient, took.doctor);
     assert.ok(

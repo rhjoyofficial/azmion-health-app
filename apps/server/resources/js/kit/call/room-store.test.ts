@@ -500,6 +500,37 @@ describe('the question every ten seconds', () => {
         expect(store.snapshot().state.status).toBe('in_progress');
     });
 
+    it('switches camera and microphone off when the doctor has ended the call', async () => {
+        const store = open();
+        await store.join();
+        expect(lines.opened).toHaveLength(2);
+        server.state = {
+            ...waiting,
+            status: 'ended',
+            isOver: true,
+            room: null,
+        };
+        await store.ask();
+
+        expect(store.snapshot().phase).toBe('outside');
+        expect(lines.opened.every((one) => one.isStopped)).toBe(true);
+        expect(store.snapshot().mine.picture).toBeNull();
+    });
+
+    it('switches them off too when it was over before anybody came in', async () => {
+        const store = open();
+        await store.openDevices();
+        server.state = {
+            ...waiting,
+            status: 'cancelled',
+            isOver: true,
+            room: null,
+        };
+        await store.ask();
+
+        expect(lines.opened.every((one) => one.isStopped)).toBe(true);
+    });
+
     it('stops when it is over', async () => {
         const store = open();
         server.state = {
