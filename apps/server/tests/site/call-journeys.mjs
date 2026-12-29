@@ -247,9 +247,14 @@ async function narrowLine(bits) {
     let back = null;
     let waits = 0;
     let free = 0;
+    // The browser still talks into it when the test is done with it.
+    let isShut = false;
     near.on('message', (packet, from) => {
         back = from;
-        far.send(packet, CALL_PORT, '127.0.0.1');
+
+        if (!isShut) {
+            far.send(packet, CALL_PORT, '127.0.0.1');
+        }
     });
     far.on('message', (packet) => {
         const now = performance.now();
@@ -261,7 +266,10 @@ async function narrowLine(bits) {
         free = at + (packet.length * 8 * 1000) / bits;
         setTimeout(() => {
             waits -= 1;
-            near.send(packet, back.port, back.address);
+
+            if (!isShut) {
+                near.send(packet, back.port, back.address);
+            }
         }, free - now);
     });
     await new Promise((done) => near.bind(0, '127.0.0.1', done));
@@ -269,6 +277,7 @@ async function narrowLine(bits) {
     return {
         port: near.address().port,
         async close() {
+            isShut = true;
             await new Promise((done) => setTimeout(done, 400));
             near.close();
             far.close();
