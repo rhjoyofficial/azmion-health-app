@@ -33,6 +33,7 @@ const WP11W12_NOTICES = [
     'doctor.shift_swap_asked' => ['date', 'time'], 'doctor.shift_swap_answered' => ['date', 'time'], 'doctor.shift_swap_decided' => ['date', 'time'], 'doctor.shift_swap_closed' => ['date', 'time'],
     // Of the money (plan-WP-13 decision 49): no sum and no consult.
     'doctor.earnings_ready' => [], 'doctor.withdrawal_approved' => [], 'doctor.withdrawal_refused' => [], 'doctor.withdrawal_paid' => [], 'doctor.withdrawal_failed' => [],
+    'doctor.last_payout_agreed' => [], 'doctor.last_payout_paid' => [], 'doctor.last_payout_failed' => [],
     'staff.doctor_application_waiting' => [], 'staff.fee_offer_waiting' => [], 'staff.shift_swap_waiting' => ['date', 'time'],
     'staff.duty_seat_empty' => ['date', 'time'],
     'staff.doctor_application_not_erased' => [], 'staff.doctor_expiry_failed' => [],
