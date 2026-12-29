@@ -211,7 +211,7 @@ return [
         'intake_forms.submitted_by', 'journal_entries.created_by', 'legal_holds.placed_by', 'legal_holds.released_by',
         'medication_reminders.paused_by', 'medicine_import_batches.imported_by', 'money_approvals.decided_by',
         'money_approvals.requested_by', 'money_differences.solved_by', 'notification_templates.edited_by',
-        'observations.entered_by', 'patient_dues.waived_by', 'payout_holds.lifted_by', 'payout_holds.opened_by', 'payout_runs.approved_by', 'payout_runs.created_by',
+        'observations.entered_by', 'patient_dues.waived_by', 'payout_holds.lifted_by', 'payout_holds.opened_by', 'payout_items.marked_by', 'payout_runs.approved_by', 'payout_runs.created_by',
         'person_allergies.recorded_by', 'person_conditions.recorded_by', 'person_identities.verified_by',
         'persons.created_by', 'phone_change_requests.approved_by', 'phone_change_requests.checked_by',
         'prescription_shares.shared_by', 'quality_reviews.reviewer_id', 'recording_mode_rules.set_by',

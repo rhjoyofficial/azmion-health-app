@@ -15,7 +15,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * One payment inside a payout run (spec/02 payout_items). It pays exactly its request's doctor and amount
  * (composite FK), is created only for an approved request in a draft run, and is paid only once its run is approved
- * (plan-WP-04 R2). doctor_id and journal_entry_id: uuid attributes.
+ * (plan-WP-04 R2). The account is a copy of the day the batch was made (plan-WP-13 decision 40): encrypted, whole only for finance. A paid item
+ * that came back stays "paid", with `returned_at`. doctor_id, journal_entry_id and return_entry_id: uuid attributes.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
  *
  * @property string $id
@@ -27,6 +28,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $reference
  * @property string $status
  * @property string|null $journal_entry_id
+ * @property string|null $account_enc PayoutAccount as text
+ * @property string|null $account_last4
+ * @property string|null $marked_by
+ * @property CarbonImmutable|null $marked_at
+ * @property CarbonImmutable|null $returned_at
+ * @property string|null $return_entry_id
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
@@ -40,11 +47,16 @@ final class PayoutItem extends Model
 
     protected $guarded = [];
 
+    protected $hidden = ['account_enc'];
+
     /** @return array<string, string> */
     protected function casts(): array
     {
         return [
             'amount_taka' => 'integer',
+            'account_enc' => 'encrypted',
+            'marked_at' => 'immutable_datetime',
+            'returned_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
