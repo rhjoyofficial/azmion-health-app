@@ -509,6 +509,10 @@ try {
             async () => (await patient.heard()).sound > 0,
         );
         times.push(Date.now() - pressed);
+
+        if (times.at(-1) > JOIN_LIMIT_MS) {
+            say(`   slow, ${times.at(-1)} ms: ${await patient.since(pressed)}`);
+        }
     }
     say(
         `7. From "Join" to the first sound, ten times: ${times.join(', ')} ms.`,

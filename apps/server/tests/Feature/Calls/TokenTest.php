@@ -168,6 +168,21 @@ it('says so on a second device, and hands the place over when asked', function (
     $this->postJson($url, ['take_over' => true])->assertOk();
 });
 
+it('hears a "Leave" only from the device that has the place', function (): void {
+    $side = "/app/people/{$this->scene->person->id}/consults/{$this->scene->consultId}/call";
+    OfficeFixtures::signIn($this->scene->patient, Surface::PatientWeb);
+    $this->postJson("{$side}/token")->assertOk();
+    $this->scene->server->join($this->scene->session()->livekit_room, $this->scene->place($this->scene->patient)->livekit_identity);
+    $this->scene->run(15);
+    OfficeFixtures::signIn($this->scene->patient, Surface::PatientWeb);
+    $this->postJson("{$side}/leave")->assertNoContent();
+    expect($this->scene->place($this->scene->patient))->removed_at->toBeNull()->connected->toBeTrue();
+
+    $this->postJson("{$side}/token", ['take_over' => true])->assertOk();
+    $this->postJson("{$side}/leave")->assertNoContent();
+    expect($this->scene->place($this->scene->patient))->removed_reason->toBe('left')->connected->toBeFalse();
+});
+
 it('gives no place in a consult that is over or called off', function (): void {
     MyBookingFixtures::cancel($this->scene->patient, $this->scene->bookingId, 0);
 
