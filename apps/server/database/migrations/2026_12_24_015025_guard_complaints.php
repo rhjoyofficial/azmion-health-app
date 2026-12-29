@@ -19,7 +19,8 @@ use Illuminate\Support\Facades\DB;
  * - A complaint from the contact page is opened by an admin or the medical lead alone, with the kept words letter for letter (the same
  *   sealed text). There it ends as a real complaint, or as spam by an admin; what the office handed over also by a word of an admin or
  *   the medical lead.
- * - complaint_statements: one question to the doctor, one answer, then frozen.
+ * - complaint_statements: one question to the doctor, one answer, then frozen. A question tells its reader that there is a complaint, so it
+ *   goes only to the doctor the case is about, from somebody who reads the words and is no party, and only until our answer is out.
  */
 return new class extends Migration
 {
@@ -248,6 +249,42 @@ return new class extends Migration
             CREATE TRIGGER complaint_statements_guard BEFORE UPDATE ON complaint_statements
                 FOR EACH ROW EXECUTE FUNCTION complaint_statements_guard();
 
+            -- Who may ask is who reads the words (decisions 29 and 30); that a supervisor has the shift of the visit is asked by the policy.
+            CREATE OR REPLACE FUNCTION complaint_statements_insert_guard() RETURNS trigger
+            LANGUAGE plpgsql AS $$
+            DECLARE c complaints; may text[];
+            BEGIN
+                -- Nobody moves the case to its end, or to another doctor, while the question is written.
+                SELECT * INTO c FROM complaints WHERE id = NEW.complaint_id FOR SHARE;
+                IF NOT FOUND THEN
+                    RETURN NEW; -- the foreign key says it
+                END IF;
+                IF NEW.doctor_id IS DISTINCT FROM c.about_doctor_id THEN
+                    RAISE EXCEPTION 'complaint %: only the doctor it is about is asked', c.number USING ERRCODE = 'restrict_violation';
+                END IF;
+                IF complaint_party(c, NEW.asked_by) THEN
+                    RAISE EXCEPTION 'complaint %: a party asks nothing', c.number USING ERRCODE = 'restrict_violation';
+                END IF;
+                may := CASE
+                    WHEN c.category IN ('staff_conduct','privacy') THEN ARRAY['ADM']
+                    WHEN c.contact_message_id IS NOT NULL THEN ARRAY['ADM','ML']
+                    WHEN c.clinical THEN ARRAY['ADM','ML','SUP']
+                    ELSE ARRAY['ADM','OPS','SUP'] END;
+                IF NOT support_has_role(NEW.asked_by, may) OR (NEW.names_visit AND NOT support_has_role(NEW.asked_by, ARRAY['ADM','ML'])) THEN
+                    RAISE EXCEPTION 'complaint %: this login may not ask the doctor', c.number USING ERRCODE = 'restrict_violation';
+                END IF;
+                IF c.status IN ('resolved','closed') THEN
+                    RAISE EXCEPTION 'complaint %: it has its answer, nobody is asked any more', c.number USING ERRCODE = 'check_violation';
+                END IF;
+                IF NEW.answer_enc IS NOT NULL OR NEW.answered_at IS NOT NULL THEN
+                    RAISE EXCEPTION 'complaint %: a question starts without an answer', c.number USING ERRCODE = 'check_violation';
+                END IF;
+                RETURN NEW;
+            END;
+            $$;
+            CREATE TRIGGER complaint_statements_insert_guard BEFORE INSERT ON complaint_statements
+                FOR EACH ROW EXECUTE FUNCTION complaint_statements_insert_guard();
+
             -- F10: a case with its lines may go one day, through one door (015020).
             CREATE OR REPLACE FUNCTION complaints_delete_guard() RETURNS trigger
             LANGUAGE plpgsql AS $$
@@ -342,6 +379,7 @@ return new class extends Migration
             DROP FUNCTION contact_messages_guard();
             DROP TABLE complaint_statements;
             DROP FUNCTION complaint_statements_guard();
+            DROP FUNCTION complaint_statements_insert_guard();
             DROP TRIGGER complaint_events_append_only ON complaint_events;
             CREATE TRIGGER complaint_events_append_only BEFORE UPDATE OR DELETE ON complaint_events
                 FOR EACH ROW EXECUTE FUNCTION core_refuse_change();
