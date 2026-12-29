@@ -150,7 +150,8 @@ function Writing({
 
     return (
         <>
-            <div className="sticky top-0 z-10 bg-surface-page py-2">
+            {/* It stays under the top bar of the console, which is one line high on a wide screen and two on a phone. */}
+            <div className="sticky top-16 z-5 max-h-[70dvh] overflow-y-auto bg-surface-page py-2 max-md:top-22">
                 <SaveBar
                     state={state}
                     saved={saved}
