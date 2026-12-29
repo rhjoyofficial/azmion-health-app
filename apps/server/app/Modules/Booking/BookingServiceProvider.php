@@ -28,6 +28,7 @@ use App\Modules\Doctors\Events\DutyStatusChanged;
 use App\Modules\Payments\Contracts\BookingDebts;
 use App\Modules\Payments\Contracts\CheckoutPurpose;
 use App\Modules\Payments\Contracts\RefundDoor;
+use App\Modules\Payments\Gateway\GatewayBinding;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Support\Facades\Event;
@@ -71,6 +72,10 @@ final class BookingServiceProvider extends ServiceProvider
         foreach (self::WEB as $file) {
             Route::middleware('web')->group(__DIR__.'/routes/'.$file);
         }
+        if ($this->app->environment(GatewayBinding::PRACTICE_ENVIRONMENTS)) {
+            Route::middleware('web')->group(__DIR__.'/routes/console-duty-practice.php');
+        }
         Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/api.php');
+        Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/api-duty.php');
     }
 }

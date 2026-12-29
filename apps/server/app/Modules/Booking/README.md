@@ -26,6 +26,9 @@ The rows of 1 to 3 are WRITTEN without a change, not only locked: at REPEATABLE 
 | `CancelBooking`                         | 2, 3, 5, 7       |
 | `MoveBooking`                           | 1, 2, 3 twice, 5 |
 | `GiveBookingConsent` (through Accounts) | 1, the text, 7   |
+| `DeclineOffer`                          | 6                |
+| `OfferByHand`                           | 4, 6             |
+| `TakePatientBack`, `FinishPatient`      | as `PatientLine` |
 
 ## The one place for each thing
 
@@ -43,6 +46,10 @@ The rows of 1 to 3 are WRITTEN without a change, not only locked: at REPEATABLE 
 - `Contracts/PaymentDoor`: is anything for sale at all. Payments binds `GatewayDoor`; the practice bank behind it is open only on a developer's computer with sample mode on.
 - `Support/BookingNotices`: who is told what; sent after the commit, to those who stand on the person's side at that moment. `whoIsTexted()` alone says which login gets the one SMS.
 - `Support/BookingsToRemind`: the bookings that begin between two moments, and many of them at once with their people, for the reminders. It locks them `FOR SHARE` (step 5): a cancel or a move waits until they were told, or is seen.
+- `Support/DutyPost`: the shift behind a login that runs now, as a duty doctor or as its supervisor, and which duty doctor is free. A supervisor of no running shift gets a 404, also with the right to assign.
+- `Support/WholeLine`: the only query of the whole line, twenty rows after a cursor. Each half reads its own index.
+- `Support/LineReads`: the access log of the two pages of the line. They ask again every ten seconds, so one reader of one patient is one line in 15 minutes. The log itself decides that, never the browser.
+- `Calls/Actions/EndPracticeConsult`: the end of a consult on a machine of ours ("practice: end"). WP-16 replaces it with the end of the real call.
 - `Http/Support/BookingParts`: the parts of a page that more than one page shows.
 - `Accounts/Support/WhoToCall`: whose number the office calls about a person.
 
