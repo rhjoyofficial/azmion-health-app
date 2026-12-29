@@ -44,6 +44,8 @@ it('keeps names, sums and counts out of the way where they do not belong', funct
     [NotifyChannel::InApp, 'booking.confirmed', 'doctor', true], [NotifyChannel::Sms, 'accounts.deletion_kept', 'name', false],
     [NotifyChannel::Sms, 'payment.news', 'sum', false], [NotifyChannel::Email, 'payment.news', 'sum', true],
     [NotifyChannel::Email, 'staff.late', 'count', true], [NotifyChannel::Email, 'support.news', 'count', false], [NotifyChannel::Sms, 'staff.late', 'count', false],
+    // How many wait, on the phones that are woken at night, and nothing else (plan-WP-15 decision 34).
+    [NotifyChannel::Sms, 'staff.danger_words', 'count', true], [NotifyChannel::Sms, 'staff.danger_words', 'sum', false],
 ]);
 
 // The notice centre shows the title alone when the reader may no longer see the person or the consult (decision 16).
