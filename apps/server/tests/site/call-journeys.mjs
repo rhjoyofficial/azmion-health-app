@@ -518,6 +518,9 @@ try {
         `the slowest heard after ${Math.max(...times)} ms`,
     );
 
+    // Ten times in a minute is nearly all that the limiter call_token gives one person (12), and it is right so: a new minute.
+    await patient.page.waitForTimeout(61_000);
+
     // 8. The same person on a second device: it says so and stays out, and may take the call over.
     const second = await person(
         'patient',
