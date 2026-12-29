@@ -55,7 +55,7 @@ it('still waits for the office when the doctor has closed the consult: closing a
     $this->scene->talking(60);
     $this->scene->drop($this->scene->patient);
     $this->scene->run(7300);
-    DB::table('consults')->where('id', $this->scene->consultId)->update(['status' => 'closed', 'closed_at' => now(), 'close_kind' => 'no_prescription']);
+    DB::table('consults')->where('id', $this->scene->consultId)->update(['status' => 'closed', 'checklist_done_at' => now(), 'closed_at' => now(), 'close_kind' => 'no_prescription']);
     $this->scene->clock->advance('25 hours');
     expect(($this->problem)())->toContain('24 hours');
 
