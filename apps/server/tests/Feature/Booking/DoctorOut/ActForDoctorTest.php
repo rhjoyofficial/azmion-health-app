@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Http\StaleWrite;
 use App\Models\User;
+use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Booking\Jobs\TellPatientsDoctorIsOutJob;
 use App\Modules\Booking\Support\BookingNotices;
 use App\Modules\Booking\Support\BookingProblem;
@@ -190,7 +191,11 @@ it('refuses what is too late, old or not free, and changes nothing', function (s
     expect(wp19b_refused(fn () => $act($other)))->toBe($word);
 })->with([
     'the start is reached' => ['too_late_for_doctor', fn () => test()->clock->advance('2 days 21 hours'), fn () => DoctorOutFixtures::cancel(test()->login, test()->booking)],
-    'the consult has begun' => ['too_late_for_doctor', fn () => DB::table('consults')->where('booking_id', test()->booking->id)->update(['status' => 'in_progress', 'started_at' => '2027-01-15 06:00+00']), fn () => DoctorOutFixtures::cancel(test()->login, test()->booking)],
+    'the consult has begun' => ['too_late_for_doctor', function (): void {
+        $consult = DB::table('consults')->where('booking_id', test()->booking->id);
+        $yes = ConsentRecord::factory()->create(['person_id' => test()->person->id, 'context' => 'consult', 'consult_id' => $consult->value('id')]);
+        $consult->update(['consent_record_id' => $yes->id, 'status' => 'in_progress', 'started_at' => '2027-01-15 06:00+00']);
+    }, fn () => DoctorOutFixtures::cancel(test()->login, test()->booking)],
     'not paid' => ['not_open_any_more', fn () => DB::table('bookings')->where('id', test()->booking->id)->update(['status' => 'pending_payment', 'pay_by' => '2027-01-15 06:09+00']), fn () => DoctorOutFixtures::cancel(test()->login, test()->booking)],
     'an old page' => ['stale_write', fn () => null, fn () => DoctorOutFixtures::cancel(test()->login, test()->booking, version: '"0-old"')],
     'another price than the page showed' => ['price_changed', fn () => null, fn (string $other) => DoctorOutFixtures::pass(test()->login, test()->booking, $other, 450)],

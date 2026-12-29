@@ -64,17 +64,20 @@ const STATES: Record<string, CannotComePage> = {
 describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
     'the doctor cannot come, %s',
     (_name, { locale, theme }) => {
-        it.each(Object.entries(STATES))('%s, axe clean', async (_state, page) => {
-            applyTheme(theme);
-            const { container } = renderKit(<CannotComeDesk {...page} />, {
-                locale,
-            });
+        it.each(Object.entries(STATES))(
+            '%s, axe clean',
+            async (_state, page) => {
+                applyTheme(theme);
+                const { container } = renderKit(<CannotComeDesk {...page} />, {
+                    locale,
+                });
 
-            expect(
-                screen.getByText(w(locale, 'booking_doctor_out.consult')),
-            ).toBeVisible();
-            await expectNoAxeViolations(container);
-        });
+                expect(
+                    screen.getByText(w(locale, 'booking_doctor_out.consult')),
+                ).toBeVisible();
+                await expectNoAxeViolations(container);
+            },
+        );
     },
 );
 

@@ -87,17 +87,22 @@ const STATES: Record<string, NewDoctorPage> = {
 describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
     'the new doctor, %s',
     (_name, { locale, theme }) => {
-        it.each(Object.entries(STATES))('%s, axe clean', async (_state, page) => {
-            applyTheme(theme);
-            const { container } = renderKit(<NewDoctor {...page} />, {
-                locale,
-            });
+        it.each(Object.entries(STATES))(
+            '%s, axe clean',
+            async (_state, page) => {
+                applyTheme(theme);
+                const { container } = renderKit(<NewDoctor {...page} />, {
+                    locale,
+                });
 
-            expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-                w(locale, `booking_new_doctor.title.${page.kind}`),
-            );
-            await expectNoAxeViolations(container);
-        });
+                expect(
+                    screen.getByRole('heading', { level: 1 }),
+                ).toHaveTextContent(
+                    w(locale, `booking_new_doctor.title.${page.kind}`),
+                );
+                await expectNoAxeViolations(container);
+            },
+        );
     },
 );
 
@@ -217,9 +222,7 @@ describe('a dearer doctor', () => {
 describe('what is done already', () => {
     it('asks for the yes to a doctor who has it already, and offers the ways out', async () => {
         renderKit(<NewDoctor {...given} />);
-        expect(
-            screen.getByText(mine('done.less', '200৳')),
-        ).toBeVisible();
+        expect(screen.getByText(mine('done.less', '200৳'))).toBeVisible();
         expect(button(mine('cancel'))).toBeEnabled();
         await tick();
         await press(mine('consent.give'));
@@ -268,17 +271,23 @@ describe('the page of the booking', () => {
         ).toBeVisible();
     });
 
-    it.each(['new_doctor', 'new_time'] as const)('leads on after %s', (kind) => {
-        renderKit(
-            <BookingShow {...show} own={{ ...own, doctorActed: acted(kind) }} />,
-        );
+    it.each(['new_doctor', 'new_time'] as const)(
+        'leads on after %s',
+        (kind) => {
+            renderKit(
+                <BookingShow
+                    {...show}
+                    own={{ ...own, doctorActed: acted(kind) }}
+                />,
+            );
 
-        expect(
-            screen.getByRole('link', {
-                name: w('en', `booking_mine.acted.${kind}_open`),
-            }),
-        ).toHaveAttribute('href', HERE);
-    });
+            expect(
+                screen.getByRole('link', {
+                    name: w('en', `booking_mine.acted.${kind}_open`),
+                }),
+            ).toHaveAttribute('href', HERE);
+        },
+    );
 
     it('says after a cancel by the doctor what happened, who did it and never why', () => {
         renderKit(

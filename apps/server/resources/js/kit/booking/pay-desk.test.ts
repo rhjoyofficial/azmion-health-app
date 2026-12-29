@@ -55,11 +55,7 @@ describe('the way to the payment', () => {
         );
         expect(textOf(DESK)).toContain('sendPayment(wish);');
         // What it sends is written in three places: the type here, and the one press of each page with a sum.
-        expect(found(/\buse_wallet['"]?\s*:/)).toEqual([
-            DESK,
-            NEW_DOCTOR,
-            PAY,
-        ]);
+        expect(found(/\buse_wallet['"]?\s*:/)).toEqual([DESK, NEW_DOCTOR, PAY]);
         // One send opens the page with the sum, one pays. No other way leads to an address.
         expect(textOf(DESK).match(/\bsend\(/g)).toHaveLength(2);
         expect(textOf(DESK)).toMatch(/send\(\s*'get',\s*url,\s*\{\},/);
@@ -75,12 +71,7 @@ describe('the way to the payment', () => {
         );
         // One desk on each of the three pages. The new doctor: one place, for the "yes" that is paid now. The steps: "Pay", and the answer to the question about the recording. The page with the
         // sum: one place, for "Pay" and for the answer to "pay instead".
-        expect(found(/\busePayDesk\(/)).toEqual([
-            DESK,
-            NEW_DOCTOR,
-            STEPS,
-            PAY,
-        ]);
+        expect(found(/\busePayDesk\(/)).toEqual([DESK, NEW_DOCTOR, STEPS, PAY]);
         expect(found(/\bdesk\.press\(/)).toEqual([
             NEW_DOCTOR,
             STEPS,

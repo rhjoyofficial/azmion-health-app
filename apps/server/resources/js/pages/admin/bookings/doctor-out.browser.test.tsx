@@ -154,8 +154,8 @@ it.each(combinations)(
     async ({ theme, locale }) => {
         await page.viewport(360, 800);
         for (const [node, key] of [
-            [<NewDoctor {...offered} />, 'no'],
-            [<NewDoctor {...given} />, 'cancel'],
+            [<NewDoctor key="offer" {...offered} />, 'no'],
+            [<NewDoctor key="given" {...given} />, 'cancel'],
         ] as const) {
             const view = await renderKitPage(node, {
                 theme,
