@@ -29,7 +29,10 @@ const CALL16_ROOM = [
     ['get', '', []], ['get', '/state', []], ['post', '/token', []], ['post', '/tried', ['reason' => 'no_camera']], ['post', '/published', []], ['post', '/leave', []],
     ['get', '/messages', []], ['post', '/messages', ['body' => 'Hello']], ['get', '/papers', []], ['post', '/papers', []],
 ];
-const CALL16_SIDE = [['post', '/ring/answer', []], ['post', '/ring/decline', []]];
+const CALL16_SIDE = [
+    ['post', '/ring/answer', []], ['post', '/ring/decline', []],
+    ['get', '/invitations', []], ['post', '/invitations', ['phone' => '01712345678']], ['delete', '/invitations/{invitation}', []],
+];
 const CALL16_DOCTOR = [
     ['post', '/start', []], ['post', '/ring', []], ['post', '/end', []], ['post', '/call-again', []],
     ['put', '/checklist', ['key' => 'said_name_degree', 'state' => 'done']], ['post', '/enough', ['is_enough' => true]],
@@ -40,6 +43,7 @@ function call16_try(User $user, Surface $surface, string $method, string $url, a
 {
     app()->forgetScopedInstances();
     OfficeFixtures::signIn($user, $surface);
+    $url = str_replace('{invitation}', (string) (CallInvite::query()->value('id') ?? Str::uuid7()), $url);
 
     return test()->flushHeaders()->json(strtoupper($method), $url, $body, ['Idempotency-Key' => (string) Str::uuid7()]);
 }
@@ -49,10 +53,10 @@ function call16_side_url(CallScene $scene, ?string $person = null): string
     return '/app/people/'.($person ?? $scene->person->id)."/consults/{$scene->consultId}/call";
 }
 
-/** @return list<mixed> what a write could have changed */
+/** @return list<mixed> what a write could have changed, as text: a column of bytes is a new stream at every reading */
 function call16_picture(): array
 {
-    return array_map(fn (string $table): array => DB::table($table)->orderBy('id')->get()->toArray(), ['consults', 'call_sessions', 'call_participants', 'call_rings', 'consult_checklist_items', 'call_messages', 'vault_items', 'bookings']);
+    return array_map(fn (string $table): array => DB::table($table)->orderBy('id')->selectRaw("row_to_json({$table})::text AS line")->pluck('line')->all(), ['consults', 'call_sessions', 'call_participants', 'call_rings', 'consult_checklist_items', 'call_messages', 'call_invites', 'vault_items', 'bookings']);
 }
 
 it('has every address of a call in its tables', function (): void {
@@ -74,6 +78,7 @@ it('answers strangers of the patient\'s side with the 404 of a consult that does
     $reader = BookingFixtures::caregiver($scene->person, ['bookings']);
     $hidden = BookingFixtures::caregiver($scene->person, ['consults', 'consult_on_behalf']);
     MyBookingFixtures::hide($scene->bookingRow(), $hidden);
+    CallInvite::factory()->create(['consult_id' => $scene->consultId, 'invited_by' => $scene->patient->id]);
     $before = call16_picture();
     foreach ([...CALL16_ROOM, ...CALL16_SIDE] as [$method, $end, $body]) {
         foreach ([[$stranger[0], $scene->person->id], [$stranger[0], $stranger[1]->id], [$reader, $scene->person->id], [$hidden, $scene->person->id]] as [$user, $person]) {
