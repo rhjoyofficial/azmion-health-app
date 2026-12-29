@@ -1,0 +1,112 @@
+// The page of a call for the doctor (plan-WP-16, group C): the patient, the checklist, the question after a short call. The room
+// itself is tested in kit/call/room-store.test.ts, and with two browsers in tests/site.
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { doctorPage, forDoctor, talkingState } from '@/kit/call/samples';
+import { LOOKS, applyTheme, lookName } from '@/kit/test/admin';
+import { w } from '@/kit/test/lang-words';
+import { renderKit } from '@/kit/test/render';
+import { expectNoAxeViolations, setPageProps } from '@/kit/test/setup';
+import type { CallState } from '@/types/calls-pages';
+import DoctorCall from './call';
+
+const requestJson = vi.hoisted(() => vi.fn());
+vi.mock('@/kit/admin/request-json', () => ({ requestJson }));
+vi.mock('@/kit/call/live', () => ({ default: () => null }));
+
+const sent = (url: string) =>
+    requestJson.mock.calls.filter(([address]) => address === url);
+
+function show(state: Partial<CallState> = {}, locale: 'bn' | 'en' = 'en') {
+    const now = { ...doctorPage.state, ...state };
+    requestJson.mockImplementation(async (url: string) =>
+        url.endsWith('/state')
+            ? { ok: true, status: 200, data: now }
+            : { ok: true, status: 200, data: { state: now } },
+    );
+
+    return renderKit(<DoctorCall {...doctorPage} state={now} />, { locale });
+}
+
+const asksEnough: Partial<CallState> = {
+    ...talkingState,
+    status: 'ended',
+    isOver: true,
+    room: null,
+    doctor: { ...forDoctor, question: 'open' },
+};
+
+beforeEach(() => {
+    vi.clearAllMocks();
+    setPageProps({ auth: { user: { name: 'Dr. Farhana Haque' } } });
+});
+
+describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
+    'the room of the doctor, %s',
+    (_name, { locale, theme }) => {
+        it.each([
+            ['before', {}],
+            ['with the question after a short call', asksEnough],
+        ] as const)('%s: axe clean', async (_when, state) => {
+            applyTheme(theme);
+            const { container } = show(state as Partial<CallState>, locale);
+            await expectNoAxeViolations(container);
+        });
+    },
+);
+
+it('shows whom the doctor treats', () => {
+    show();
+
+    expect(screen.getByText(/Rahima Begum/)).toBeInTheDocument();
+    expect(screen.getByText(/36 years/)).toBeInTheDocument();
+    expect(
+        screen.getByText(w('en', 'call.waits_doctor.patient')),
+    ).toBeInTheDocument();
+});
+
+it('sends a tick of the checklist once', async () => {
+    show();
+    await userEvent.click(
+        screen.getByRole('checkbox', {
+            name: w('en', 'call.checklist.said_name_degree'),
+        }),
+    );
+
+    await waitFor(() =>
+        expect(sent(doctorPage.urls.checklist!)).toHaveLength(1),
+    );
+    expect(sent(doctorPage.urls.checklist!)[0]![1]).toMatchObject({
+        method: 'PUT',
+        body: { key: 'said_name_degree', state: 'done' },
+    });
+});
+
+describe('after a short call', () => {
+    it('asks whether it was enough, and wants a sentence for "no"', async () => {
+        show(asksEnough);
+        await userEvent.click(
+            screen.getByRole('radio', { name: w('en', 'call.enough.no') }),
+        );
+        await userEvent.click(
+            screen.getByRole('button', { name: w('en', 'call.enough.send') }),
+        );
+        expect(
+            screen.getByText(w('en', 'call.enough.note_missing')),
+        ).toBeInTheDocument();
+        expect(sent(doctorPage.urls.enough!)).toHaveLength(0);
+
+        await userEvent.type(
+            screen.getByRole('textbox'),
+            'The picture was gone.',
+        );
+        await userEvent.click(
+            screen.getByRole('button', { name: w('en', 'call.enough.send') }),
+        );
+
+        await waitFor(() =>
+            expect(sent(doctorPage.urls.enough!)).toHaveLength(1),
+        );
+    });
+});

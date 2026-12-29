@@ -32,8 +32,7 @@ vi.mock('./line', () => {
         mute: vi.fn(async () => undefined),
         unmute: vi.fn(async () => undefined),
     });
-    const refuse = (name: string) =>
-        Object.assign(new Error(name), { name });
+    const refuse = (name: string) => Object.assign(new Error(name), { name });
 
     return {
         CallLine: class {
@@ -133,11 +132,19 @@ const talking: CallState = {
 
 let second = 0;
 /** What the server answers now; the clock of the server goes on by itself. */
-let server: { state: CallState; place: Partial<CallPlace>; tokenFails: unknown };
+let server: {
+    state: CallState;
+    place: Partial<CallPlace>;
+    tokenFails: unknown;
+};
 let stop: () => void = () => undefined;
 
 const ok = (data: unknown) => ({ ok: true, status: 200, data });
-const refusal = (status: number, code: string | null, message: string | null) => ({
+const refusal = (
+    status: number,
+    code: string | null,
+    message: string | null,
+) => ({
     ok: false,
     status,
     errors: {},
@@ -151,8 +158,19 @@ function open(mode: 'video' | 'audio' = 'video') {
     const store = new CallRoomStore(
         {
             urls,
-            media: { lines: 540, kbps: 900, reconnectSeconds: 20, maxPeople: 6 },
-            consult: { id: 'c', mode, startsAt: null, opensAt: null, isInstant: false },
+            media: {
+                lines: 540,
+                kbps: 900,
+                reconnectSeconds: 20,
+                maxPeople: 6,
+            },
+            consult: {
+                id: 'c',
+                mode,
+                startsAt: null,
+                opensAt: null,
+                isInstant: false,
+            },
         },
         server.state,
     );
@@ -166,14 +184,24 @@ beforeEach(() => {
     second = 0;
     server = { state: waiting, place: {}, tokenFails: null };
     lines.all.length = 0;
-    Object.assign(lines, { openFails: 0, soundFails: null, pictureFails: null });
+    Object.assign(lines, {
+        openFails: 0,
+        soundFails: null,
+        pictureFails: null,
+    });
     talks.mockReset();
     requestJson.mockReset();
     requestJson.mockImplementation(async (url: string) => {
         if (url === '/token') {
             return (
                 server.tokenFails ??
-                ok({ url: 'wss://x', token: `t${asked('/token').length}`, place: 'me', session: server.state.room?.id, ...server.place })
+                ok({
+                    url: 'wss://x',
+                    token: `t${asked('/token').length}`,
+                    place: 'me',
+                    session: server.state.room?.id,
+                    ...server.place,
+                })
             );
         }
 
@@ -182,7 +210,9 @@ beforeEach(() => {
 
             return ok({
                 ...server.state,
-                now: new Date(Date.parse(waiting.now) + second * 1000).toISOString(),
+                now: new Date(
+                    Date.parse(waiting.now) + second * 1000,
+                ).toISOString(),
             });
         }
 
@@ -210,6 +240,15 @@ describe('coming in', () => {
         expect(asked('/published')).toHaveLength(1);
     });
 
+    it('comes in too when "Join" is pressed while the devices are still opening', async () => {
+        const store = open();
+        const checking = store.openDevices();
+        await store.join();
+        await checking;
+        expect(store.snapshot().phase).toBe('inside');
+        expect(asked('/token')).toHaveLength(1);
+    });
+
     it('hears nobody before the server says so, and then at once', async () => {
         const store = open();
         await store.join();
@@ -225,9 +264,14 @@ describe('coming in', () => {
         const store = open();
         await store.join();
 
-        expect(store.snapshot()).toMatchObject({ phase: 'outside', mine: { soundFault: 'denied', hasSound: false } });
+        expect(store.snapshot()).toMatchObject({
+            phase: 'outside',
+            mine: { soundFault: 'denied', hasSound: false },
+        });
         expect(asked('/token')).toHaveLength(0);
-        expect(asked('/tried')[0]?.[1]).toEqual({ body: { reason: 'no_microphone' } });
+        expect(asked('/tried')[0]?.[1]).toEqual({
+            body: { reason: 'no_microphone' },
+        });
     });
 
     it('comes in without a camera', async () => {
@@ -235,7 +279,10 @@ describe('coming in', () => {
         const store = open();
         await store.join();
 
-        expect(store.snapshot()).toMatchObject({ phase: 'inside', mine: { pictureFault: 'denied', pictureOn: false } });
+        expect(store.snapshot()).toMatchObject({
+            phase: 'inside',
+            mine: { pictureFault: 'denied', pictureOn: false },
+        });
         expect(asked('/tried')).toHaveLength(0);
     });
 
@@ -248,22 +295,38 @@ describe('coming in', () => {
     });
 
     it('shows the words of the server when it gives no place', async () => {
-        server.tokenFails = refusal(409, 'too_early', 'The waiting room opens at 12:50.');
+        server.tokenFails = refusal(
+            409,
+            'too_early',
+            'The waiting room opens at 12:50.',
+        );
         const store = open();
         await store.join();
 
-        expect(store.snapshot()).toMatchObject({ phase: 'outside', problem: { code: 'refused', words: 'The waiting room opens at 12:50.' } });
+        expect(store.snapshot()).toMatchObject({
+            phase: 'outside',
+            problem: {
+                code: 'refused',
+                words: 'The waiting room opens at 12:50.',
+            },
+        });
     });
 
     it('takes the place over from another device only when somebody says so', async () => {
-        server.tokenFails = refusal(409, 'other_device', 'You are in this call on another device.');
+        server.tokenFails = refusal(
+            409,
+            'other_device',
+            'You are in this call on another device.',
+        );
         const store = open();
         await store.join();
         expect(store.snapshot().problem?.code).toBe('other_device');
 
         server.tokenFails = null;
         await store.join(true);
-        expect(asked('/token').at(-1)?.[1]).toEqual({ body: { take_over: true } });
+        expect(asked('/token').at(-1)?.[1]).toEqual({
+            body: { take_over: true },
+        });
         expect(store.snapshot().phase).toBe('inside');
     });
 
@@ -272,10 +335,15 @@ describe('coming in', () => {
         const store = open();
         await store.join();
         expect(store.snapshot().phase).toBe('coming_back');
-        expect(asked('/tried')[0]?.[1]).toEqual({ body: { reason: 'no_network' } });
+        expect(asked('/tried')[0]?.[1]).toEqual({
+            body: { reason: 'no_network' },
+        });
 
         await vi.advanceTimersByTimeAsync(10);
-        expect(store.snapshot()).toMatchObject({ phase: 'inside', problem: null });
+        expect(store.snapshot()).toMatchObject({
+            phase: 'inside',
+            problem: null,
+        });
         expect(lines.all).toHaveLength(2);
     });
 });
@@ -284,7 +352,9 @@ describe('the question every ten seconds', () => {
     it('counts as activity in the room only', async () => {
         const store = open();
         await store.ask();
-        expect(asked('/state').at(-1)?.[1]).toMatchObject({ headers: { 'X-Dorodi-Poll': '1' } });
+        expect(asked('/state').at(-1)?.[1]).toMatchObject({
+            headers: { 'X-Dorodi-Poll': '1' },
+        });
         expect(talks).not.toHaveBeenCalled();
 
         await store.join();
@@ -297,7 +367,9 @@ describe('the question every ten seconds', () => {
         const store = open();
         server.state = talking;
         await store.ask();
-        requestJson.mockResolvedValueOnce(ok({ ...waiting, now: '2027-01-15T06:00:00Z' }));
+        requestJson.mockResolvedValueOnce(
+            ok({ ...waiting, now: '2027-01-15T06:00:00Z' }),
+        );
         await store.ask();
 
         expect(store.snapshot().state.status).toBe('in_progress');
@@ -305,7 +377,12 @@ describe('the question every ten seconds', () => {
 
     it('stops when it is over', async () => {
         const store = open();
-        server.state = { ...waiting, status: 'ended', isOver: true, room: null };
+        server.state = {
+            ...waiting,
+            status: 'ended',
+            isOver: true,
+            room: null,
+        };
         await store.ask();
         const before = asked('/state').length;
         await vi.advanceTimersByTimeAsync(60_000);
@@ -336,7 +413,16 @@ describe('a break', () => {
 
     it('goes over into a new room when the server has opened one', async () => {
         const store = await inside();
-        server.state = { ...talking, status: 'interrupted', room: { id: 'room-2', startedAt: talking.now, hearsSince: null, endsAt: null } };
+        server.state = {
+            ...talking,
+            status: 'interrupted',
+            room: {
+                id: 'room-2',
+                startedAt: talking.now,
+                hearsSince: null,
+                endsAt: null,
+            },
+        };
         await store.ask();
         await vi.advanceTimersByTimeAsync(10);
 
@@ -347,7 +433,12 @@ describe('a break', () => {
 
     it('stays out when the server has taken it out and the call is over', async () => {
         const store = await inside();
-        server.state = { ...waiting, status: 'ended', isOver: true, room: null };
+        server.state = {
+            ...waiting,
+            status: 'ended',
+            isOver: true,
+            room: null,
+        };
         lines.all[0]?.on.gone('taken_out');
         await vi.advanceTimersByTimeAsync(20_000);
 
@@ -360,7 +451,10 @@ describe('a break', () => {
         lines.all[0]?.on.gone('other_device');
         await vi.advanceTimersByTimeAsync(20_000);
 
-        expect(store.snapshot()).toMatchObject({ phase: 'outside', problem: { code: 'other_device' } });
+        expect(store.snapshot()).toMatchObject({
+            phase: 'outside',
+            problem: { code: 'other_device' },
+        });
         expect(lines.all).toHaveLength(1);
     });
 
@@ -370,7 +464,10 @@ describe('a break', () => {
         lines.all[0]?.on.gone('lost');
         await vi.advanceTimersByTimeAsync(5 * 60_000);
 
-        expect(store.snapshot()).toMatchObject({ phase: 'outside', problem: { code: 'no_line' } });
+        expect(store.snapshot()).toMatchObject({
+            phase: 'outside',
+            problem: { code: 'no_line' },
+        });
     });
 });
 
@@ -385,7 +482,10 @@ describe('going out', () => {
         expect(asked('/leave')).toHaveLength(1);
         expect(lines.all[0]?.isClosed).toBe(true);
         expect(lines.all).toHaveLength(1);
-        expect(store.snapshot()).toMatchObject({ phase: 'outside', mine: { hasSound: false, picture: null } });
+        expect(store.snapshot()).toMatchObject({
+            phase: 'outside',
+            mine: { hasSound: false, picture: null },
+        });
     });
 
     it('answers the bell and comes in with the same press', async () => {
@@ -397,17 +497,45 @@ describe('going out', () => {
     });
 });
 
+describe('while the gate opens', () => {
+    it('asks every second and a half, and every ten seconds again once they hear each other', async () => {
+        const store = open();
+        await store.join();
+        server.state = {
+            ...talking,
+            waitsFor: 'gate',
+            room: { ...talking.room!, hearsSince: null },
+        };
+        await store.ask();
+        const before = asked('/state').length;
+        await vi.advanceTimersByTimeAsync(4_600);
+        expect(asked('/state').length).toBe(before + 3);
+
+        server.state = talking;
+        await vi.advanceTimersByTimeAsync(1_500);
+        const after = asked('/state').length;
+        await vi.advanceTimersByTimeAsync(4_000);
+        expect(asked('/state').length).toBeLessThanOrEqual(after + 1);
+    });
+});
+
 describe('a write of the doctor', () => {
     it('takes the state of the answer', async () => {
         const store = open();
-        requestJson.mockResolvedValueOnce(ok({ state: { ...talking, now: '2027-01-15T07:10:00Z' } }));
+        requestJson.mockResolvedValueOnce(
+            ok({ state: { ...talking, now: '2027-01-15T07:10:00Z' } }),
+        );
         await store.act('/start');
 
-        expect(store.snapshot()).toMatchObject({ isBusy: false, state: { status: 'in_progress' } });
+        expect(store.snapshot()).toMatchObject({
+            isBusy: false,
+            state: { status: 'in_progress' },
+        });
     });
 
     it('is not sent twice by a double press', async () => {
         const store = open();
+        requestJson.mockResolvedValueOnce(ok({ state: talking }));
         await Promise.all([store.act('/start'), store.act('/start')]);
 
         expect(asked('/start')).toHaveLength(1);

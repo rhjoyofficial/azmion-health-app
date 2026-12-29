@@ -15,7 +15,13 @@ const quiet: Sample = {
 };
 
 /** So many seconds, one sample each; the counters grow by 50 packets a second. */
-function run(judge: NetworkJudge, from: number, seconds: number, more: Partial<Sample> = {}, lostEach = 0) {
+function run(
+    judge: NetworkJudge,
+    from: number,
+    seconds: number,
+    more: Partial<Sample> = {},
+    lostEach = 0,
+) {
     let verdict = judge.verdict();
     for (let second = from; second < from + seconds; second++) {
         verdict = judge.take({
@@ -32,14 +38,20 @@ function run(judge: NetworkJudge, from: number, seconds: number, more: Partial<S
 
 describe('the picture on a weak line (plan-WP-16 decision 15)', () => {
     it('stays on while the line is good', () => {
-        expect(run(new NetworkJudge(), 0, 60)).toEqual({ down: 'on', up: 'on' });
+        expect(run(new NetworkJudge(), 0, 60)).toEqual({
+            down: 'on',
+            up: 'on',
+        });
     });
 
     it('takes the received picture away after 3 weak seconds, not after 2, and leaves our own on', () => {
         const judge = new NetworkJudge();
         run(judge, 0, 1);
         expect(run(judge, 1, 2, { isPaused: true }).down).toBe('on');
-        expect(run(judge, 3, 1, { isPaused: true })).toEqual({ down: 'off', up: 'on' });
+        expect(run(judge, 3, 1, { isPaused: true })).toEqual({
+            down: 'off',
+            up: 'on',
+        });
     });
 
     it('counts lost packets as weak', () => {
@@ -52,7 +64,10 @@ describe('the picture on a weak line (plan-WP-16 decision 15)', () => {
         const judge = new NetworkJudge();
         run(judge, 0, 1);
         expect(run(judge, 1, 7, { isHeldBack: true }).up).toBe('on');
-        expect(run(judge, 8, 1, { isHeldBack: true })).toEqual({ down: 'on', up: 'off' });
+        expect(run(judge, 8, 1, { isHeldBack: true })).toEqual({
+            down: 'on',
+            up: 'off',
+        });
     });
 
     it('begins to count anew after one good second', () => {
@@ -81,11 +96,15 @@ describe('the picture on a weak line (plan-WP-16 decision 15)', () => {
     it('does not count the hours a phone slept as weak seconds', () => {
         const judge = new NetworkJudge();
         judge.take({ ...quiet, at: 0 });
-        expect(judge.take({ ...quiet, at: 3_600_000, isPaused: true }).down).toBe('on');
+        expect(
+            judge.take({ ...quiet, at: 3_600_000, isPaused: true }).down,
+        ).toBe('on');
     });
 
     it('says nothing about loss when nothing came', () => {
         expect(lostOfThousand(quiet, quiet)).toBeNull();
-        expect(lostOfThousand(quiet, { ...quiet, received: 95, receivedLost: 5 })).toBe(50);
+        expect(
+            lostOfThousand(quiet, { ...quiet, received: 95, receivedLost: 5 }),
+        ).toBe(50);
     });
 });

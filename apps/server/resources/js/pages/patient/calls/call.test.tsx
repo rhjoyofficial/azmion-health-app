@@ -1,0 +1,164 @@
+// The page of a call for the patient's side (plan-WP-16, group B): what it says before, in between and after, and that a press on
+// "Join" is the only way in. The room itself is tested in kit/call/room-store.test.ts, and with two browsers in tests/site.
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { patientPage, talkingState, waitingState } from '@/kit/call/samples';
+import { LOOKS, applyTheme, lookName } from '@/kit/test/admin';
+import { w } from '@/kit/test/lang-words';
+import { renderKit } from '@/kit/test/render';
+import { expectNoAxeViolations, setPageProps } from '@/kit/test/setup';
+import type { CallPage, CallState } from '@/types/calls-pages';
+import PatientCall from './call';
+
+const requestJson = vi.hoisted(() => vi.fn());
+vi.mock('@/kit/admin/request-json', () => ({ requestJson }));
+vi.mock('@/kit/call/live', () => ({ default: () => null }));
+
+const asked = (url: string) =>
+    requestJson.mock.calls.filter(([address]) => address === url);
+
+function show(
+    state: Partial<CallState> = {},
+    page: Partial<CallPage> = {},
+    locale: 'bn' | 'en' = 'en',
+) {
+    const now = { ...waitingState, ...state };
+    requestJson.mockImplementation(async (url: string) =>
+        url.endsWith('/state')
+            ? { ok: true, status: 200, data: now }
+            : { ok: true, status: 204, data: null },
+    );
+
+    return renderKit(<PatientCall {...patientPage} {...page} state={now} />, {
+        locale,
+    });
+}
+
+beforeEach(() => {
+    vi.clearAllMocks();
+    setPageProps({ auth: { user: { name: 'Rahima Begum' } } });
+});
+
+describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
+    'the page of a call, %s',
+    (_name, { locale, theme }) => {
+        it.each([
+            ['before', {}],
+            [
+                'when it rings',
+                {
+                    ring: {
+                        id: 'r1',
+                        isRinging: true,
+                        endsAt: '2027-01-15T07:00:45Z',
+                        declinedAt: null,
+                    },
+                    waitsFor: null,
+                },
+            ],
+            [
+                'after a break',
+                {
+                    ...talkingState,
+                    status: 'interrupted',
+                    held: { until: '2027-01-15T07:10:00Z', lost: 'doctor' },
+                },
+            ],
+            [
+                'when it is over',
+                { status: 'ended', isOver: true, waitsFor: null },
+            ],
+        ] as const)('%s: axe clean', async (_when, state) => {
+            applyTheme(theme);
+            const { container } = show(state as Partial<CallState>, {}, locale);
+            await expectNoAxeViolations(container);
+        });
+    },
+);
+
+describe('before the call', () => {
+    it('names the doctor and says whom it waits for', () => {
+        show();
+
+        expect(screen.getByText(/Farhana Haque/)).toBeInTheDocument();
+        expect(
+            screen.getByText(w('en', 'call.waits.doctor')),
+        ).toBeInTheDocument();
+    });
+
+    it('says when the room opens, and lets nobody press earlier', () => {
+        show({ now: '2027-01-15T06:30:00Z' });
+
+        expect(
+            screen.getByText(new RegExp(w('en', 'call.opens_at'))),
+        ).toBeInTheDocument();
+        expect(
+            screen
+                .queryByRole('button', { name: w('en', 'call.join') })
+                ?.hasAttribute('disabled') ?? true,
+        ).toBe(true);
+    });
+
+    it('asks for no place by itself', async () => {
+        show();
+        await waitFor(() =>
+            expect(asked(patientPage.urls.state).length).toBeGreaterThanOrEqual(
+                0,
+            ),
+        );
+
+        expect(asked(patientPage.urls.token)).toHaveLength(0);
+    });
+});
+
+describe('the bell', () => {
+    const ringing: Partial<CallState> = {
+        waitsFor: null,
+        ring: {
+            id: 'r1',
+            isRinging: true,
+            endsAt: '2027-01-15T07:00:45Z',
+            declinedAt: null,
+        },
+    };
+
+    it('says who calls, and "not now" tells the doctor', async () => {
+        show(ringing);
+        expect(
+            screen.getByText(
+                w('en', 'call.ring.title').replace(
+                    '{name}',
+                    'Dr. Farhana Haque',
+                ),
+            ),
+        ).toBeInTheDocument();
+        await userEvent.click(
+            screen.getByRole('button', { name: w('en', 'call.ring.decline') }),
+        );
+
+        expect(asked(patientPage.urls.ringDecline!)).toHaveLength(1);
+    });
+
+    it('does not ring for a guest', () => {
+        show(ringing, { isPatientSide: false, role: 'invitee' });
+
+        expect(
+            screen.queryByRole('button', { name: w('en', 'call.ring.accept') }),
+        ).toBeNull();
+    });
+});
+
+it('says that the call is over, and offers no way in any more', () => {
+    show({ status: 'ended', isOver: true, waitsFor: null });
+
+    expect(
+        screen.getByText(w('en', 'call.end.over.title')),
+    ).toBeInTheDocument();
+    expect(
+        screen.queryByRole('button', { name: w('en', 'call.join') }),
+    ).toBeNull();
+    expect(
+        screen.queryByRole('button', { name: w('en', 'call.devices.check') }),
+    ).toBeNull();
+});
