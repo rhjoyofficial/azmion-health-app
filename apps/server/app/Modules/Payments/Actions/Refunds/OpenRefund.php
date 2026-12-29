@@ -20,6 +20,7 @@ use App\Modules\Payments\Support\MoneyBack;
 use App\Modules\Payments\Support\Postings;
 use App\Modules\Payments\Support\RefundPart;
 use App\Modules\Payments\Support\RefundParts;
+use Closure;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use LogicException;
@@ -61,11 +62,12 @@ final class OpenRefund
     /**
      * @param  ConsultMoney  $money  read under the locks of this transaction, without $asked
      * @param  Collection<int, Refund>|null  $asked  the rows of ask() that a second person agrees to now
+     * @param  (Closure(MoneyBack): ?string)|null  $book  writes the entry instead of P6: a pass to a cheaper doctor (P10) moves the whole share with it
      * @return list<Refund> empty: nothing but a due was closed, or only the doctor's part moved
      *
      * @throws LogicException more would leave than the rows of $asked say. The caller asks again; a yes never counts for more than was shown
      */
-    public function forConsult(ConsultRefund $order, ConsultMoney $money, ?Collection $asked = null): array
+    public function forConsult(ConsultRefund $order, ConsultMoney $money, ?Collection $asked = null, ?Closure $book = null): array
     {
         $leaving = $money->leavingTaka($order->backTaka);
         if ($asked !== null && $leaving > (int) $asked->sum('amount_taka')) {
@@ -82,8 +84,8 @@ final class OpenRefund
         foreach ($parts as $part) {
             $wallets[$part->payerId] = ($wallets[$part->payerId] ?? 0) + $part->walletTaka();
         }
-        $entryId = $this->postings->refundDecided($order->sourceType, $order->sourceId, $money->share(), $fromDoctor, $leftToUs,
-            new MoneyBack($dues, array_sum(array_column($parts, 'cashTaka')), $wallets), $order->approvedBy);
+        $back = new MoneyBack($dues, array_sum(array_column($parts, 'cashTaka')), $wallets);
+        $entryId = $book === null ? $this->postings->refundDecided($order->sourceType, $order->sourceId, $money->share(), $fromDoctor, $leftToUs, $back, $order->approvedBy) : $book($back);
         if ($earning !== null && ! $order->weAlone) {
             $earning->forceFill(['clawed_back_taka' => $earning->clawed_back_taka + $fromDoctor, 'base_taka' => max($earning->base_taka, $order->baseTaka)])->save();
         }

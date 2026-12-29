@@ -231,5 +231,6 @@
     "money_office.night.shut.sample_mode_on_the_website": "Nobody can pay online now, and the bank cannot be asked: sample mode is on on the real website. It has to be turned off in the settings.",
     "money_office.night.shut.sample_mode_off_outside_the_website": "Payments cannot be tried here: this is a test copy, and sample mode is off. Turn it on in the settings.",
     "money_office.night.shut.sample_mode_unknown": "Nobody can pay online now, and the bank cannot be asked: the server cannot read whether sample mode is on. Please tell the technical team.",
-    "money_office.home.red_differences": "Some differences between us and the bank have been open for too long. Please tell the technical team. Number: {count}"
+    "money_office.home.red_differences": "Some differences between us and the bank have been open for too long. Please tell the technical team. Number: {count}",
+    "money_office.line.fee_difference": "Fee difference"
 }

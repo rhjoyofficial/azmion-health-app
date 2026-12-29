@@ -13,8 +13,10 @@ use App\Modules\Booking\Contracts\OwnMoney;
 use App\Modules\Booking\Contracts\PaymentDoor;
 use App\Modules\Booking\Events\BookingCancelled;
 use App\Modules\Booking\Events\UnpaidBookingEnded;
+use App\Modules\Payments\Contracts\CheckoutPurpose;
 use App\Modules\Payments\Contracts\FeeLookup;
 use App\Modules\Payments\Contracts\PassDeals;
+use App\Modules\Payments\Contracts\PassMoney;
 use App\Modules\Payments\Contracts\RefundRequestDoor;
 use App\Modules\Payments\DataRights\MoneySection;
 use App\Modules\Payments\DataRights\MoneyUnderWayBlocker;
@@ -36,9 +38,11 @@ use App\Modules\Payments\Support\AskForPayerDoor;
 use App\Modules\Payments\Support\BasketStillSays;
 use App\Modules\Payments\Support\BookingMoneyBack;
 use App\Modules\Payments\Support\DatabaseFeeLookup;
+use App\Modules\Payments\Support\FeeDifferencePurpose;
 use App\Modules\Payments\Support\GatewayDoor;
 use App\Modules\Payments\Support\NoPasses;
 use App\Modules\Payments\Support\OwnBookingMoney;
+use App\Modules\Payments\Support\PassMoneyDesk;
 use App\Modules\Payments\Support\SettingSecondPerson;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -63,6 +67,8 @@ final class PaymentsServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->tag(MoneySection::class, PersonDataRegistry::SECTIONS);
+        $this->app->tag(FeeDifferencePurpose::class, CheckoutPurpose::TAG);
+        $this->app->bind(PassMoney::class, PassMoneyDesk::class);
         // WP-19 binds the real one.
         $this->app->bindIf(PassDeals::class, NoPasses::class);
         // plan-WP-15 decision 13. Who may hear it: only the login that paid (Support\Messages\LoginThatPaid).

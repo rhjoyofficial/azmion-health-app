@@ -8,7 +8,8 @@ namespace App\Modules\Payments\Support;
 final readonly class ConsultRefund
 {
     /**
-     * @param  'booking'|'refund_by_hand'  $sourceType  of the entry: the debt of the booking, or the id made with a request by hand
+     * @param  'booking'|'refund_by_hand'|'booking_intervention'  $sourceType  of the entry: the debt of the booking, the id made with a request by hand, or the
+     *                                                                         pass
      * @param  string  $causeRef  `refunds.cause_ref`, the same on every row
      * @param  int  $backTaka  what goes back, an open due of the booking included
      * @param  int  $ownBaseTaka  the base of this refund alone; the row shows it

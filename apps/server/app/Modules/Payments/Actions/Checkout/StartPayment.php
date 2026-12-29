@@ -85,7 +85,7 @@ final class StartPayment
             $prepared = DB::transaction(fn (): StartedPayment|Payment => $this->prepare($gateway, $purpose, $payer, $purposeId, $useWallet, $shownTaka, $insteadOfAnother), 3);
         } catch (NegativeBalance) {
             // Another basket took the wallet money between our look and our entry: the sum the page showed is not true any more.
-            throw PaymentProblem::priceChanged($this->quote($gateway, $purpose->facts($purposeId), null, $this->openDues($purpose->facts($purposeId)->personId), $payer, $useWallet));
+            throw PaymentProblem::priceChanged($this->quote($gateway, $purpose->facts($purposeId), null, $this->openDues($purpose->facts($purposeId)), $payer, $useWallet));
         }
 
         return $prepared instanceof StartedPayment ? $prepared : $this->openPage($gateway, $payer, $prepared);
@@ -98,13 +98,13 @@ final class StartPayment
         $facts = $purpose->facts($purposeId);
         $this->assertStillPayable($facts);
 
-        $baskets = $this->baskets->lockFor($purpose->type(), $purposeId, $this->holdersOfDues($facts->personId));
+        $baskets = $this->baskets->lockFor($purpose->type(), $purposeId, $this->holdersOfDues($facts));
         [$ofThis, $others] = $baskets->partition(static fn (Checkout $one): bool => $one->purpose_type === $purpose->type() && $one->purpose_id === $purposeId);
         $basket = $this->ownBasket($ofThis->filter(static fn (Checkout $one): bool => in_array($one->status, CheckoutStatus::LIVING, true)), $payer, $insteadOfAnother);
         foreach ($others as $other) {
             $this->letGo->endIfOver($other);
         }
-        $dues = $this->openDues($facts->personId, lock: true);
+        $dues = $this->openDues($facts, lock: true);
         $this->assertNoDueIsElsewhere($dues, $basket, $others, $payer);
         $attempt = $basket === null ? null : $this->openAttempt($basket);
 
@@ -169,17 +169,16 @@ final class StartPayment
         return $this->baskets->lockPayments([$basket->id])->first(static fn (Payment $payment): bool => in_array($payment->status, PaymentStatus::ATTEMPT, true));
     }
 
-    /** @return array<int, string> the baskets that ask for an open due of this person now */
-    private function holdersOfDues(string $personId): array
+    /** @return array<int, string> the baskets that ask now for a due that would be paid with this */
+    private function holdersOfDues(PurposeFacts $facts): array
     {
-        return PatientDue::query()->where('person_id', $personId)->where('status', 'open')->whereNotNull('in_checkout_id')->distinct()->pluck('in_checkout_id')->all();
+        return PatientDue::openWith($facts)->whereNotNull('in_checkout_id')->distinct()->pluck('in_checkout_id')->all();
     }
 
-    /** @return Collection<string, PatientDue> every open due of the person, by id */
-    private function openDues(string $personId, bool $lock = false): Collection
+    /** @return Collection<string, PatientDue> the open dues that are paid with it, by id */
+    private function openDues(PurposeFacts $facts, bool $lock = false): Collection
     {
-        return PatientDue::query()->where('person_id', $personId)->where('status', 'open')
-            ->orderBy('id')->when($lock, static fn ($query) => $query->lockForUpdate())->get()->keyBy('id');
+        return PatientDue::openWith($facts)->orderBy('id')->when($lock, static fn ($query) => $query->lockForUpdate())->get()->keyBy('id');
     }
 
     /**
