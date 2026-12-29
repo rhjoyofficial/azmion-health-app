@@ -32,6 +32,11 @@ final class CallScene
 {
     public const string AT = '2027-01-15 13:00';
 
+    /** When it was booked: a time that begins sooner than a hold lasts cannot be booked any more. */
+    private const string BOOKED = '2027-01-15 06:00:00';
+
+    private const string DOOR_OPENS = '2027-01-15 06:50:00';
+
     private function __construct(
         public readonly TestClock $clock,
         public readonly FakeCallServer $server,
@@ -59,12 +64,16 @@ final class CallScene
     /** A second consult of other people beside this one, on the same call server. */
     public function another(): self
     {
+        $now = $this->clock->now();
+        $this->clock->set(self::BOOKED);
         [$patient, $person] = BookingFixtures::signedUp();
+        $scene = self::consult($this->clock, $this->server, $patient, $person, true);
+        $this->clock->set($now);
 
-        return self::consult($this->clock, $this->server, $patient, $person, true);
+        return $scene;
     }
 
-    public static function world(string $at = '2027-01-15 06:50:00'): TestClock
+    public static function world(string $at = self::BOOKED): TestClock
     {
         $clock = FlowsFixtures::boot($at);
         BookingFixtures::shop();
@@ -79,7 +88,7 @@ final class CallScene
      */
     public static function inARace(RacePair $pair, bool $child = false): self
     {
-        $clock = TestClock::install('2027-01-15 06:50:00');
+        $clock = TestClock::install(self::BOOKED);
         Queue::fake();
 
         return $pair->committed(static function () use ($clock, $child): self {
@@ -110,6 +119,7 @@ final class CallScene
             app(GiveBookingConsent::class)->handle($patient, $person->id, $booking->id, 1, 'en');
         }
         app(ConfirmBooking::class)->handle($booking->id, PaidBy::free(), $patient);
+        $clock->set(self::DOOR_OPENS);
         app()->forgetScopedInstances();
 
         return new self($clock, $server, $patient->refresh(), $person->refresh(), $doctor, RosterFixtures::login($doctor), $booking->id,
