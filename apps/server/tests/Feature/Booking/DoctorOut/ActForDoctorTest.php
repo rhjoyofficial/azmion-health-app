@@ -39,6 +39,7 @@ beforeEach(function (): void {
     $this->office = AccessFixtures::staff();
     $this->doctor = CalendarFixtures::doctor();
     $this->login = DoctorOutFixtures::login($this->doctor);
+    DoctorOutFixtures::works($this->doctor);
     $this->slot = BookingFixtures::slot($this->doctor, DoctorOutFixtures::AT);
     $this->booking = MyBookingFixtures::paid($this->user, $this->person->id, $this->slot);
     $this->row = fn (string $id): object => DB::table('booking_interventions')->where('id', $id)->sole();
@@ -76,7 +77,7 @@ it('cancels: everything back, a leave for exactly this time, a task for the offi
 
     expect([$booking->status, $booking->refund_bp, $booking->refund_reason])->toBe(['cancelled', 10000, 'doctor_unavailable'])
         // The time is not sold again: it went out of the plan before it was let go.
-        ->and(CalendarFixtures::state($this->slot)[0])->toBe('void')->and(wp19b_onSale($this->doctor))->toBe([])
+        ->and(CalendarFixtures::state($this->slot)[0])->toBe('void')->and(wp19b_onSale($this->doctor))->not->toContain(DoctorOutFixtures::AT)->toContain('2027-01-18 09:30')
         ->and((array) DB::table('schedule_exceptions')->where('doctor_id', $this->doctor)->sole(['kind', 'starts_at', 'ends_at', 'note']))
         ->toBe(['kind' => 'leave', 'starts_at' => '2027-01-18 03:00:00+00', 'ends_at' => '2027-01-18 03:30:00+00', 'note' => null])
         ->and([$done->action, $done->decision, $done->actedBy, $done->newStart])->toBe(['cancel', 'not_needed', $this->login->id, null]);
@@ -86,7 +87,10 @@ it('cancels: everything back, a leave for exactly this time, a task for the offi
     expect($row->reason)->toBe(DoctorOutFixtures::REASON)
         ->and([$task->kind, $task->status, $task->booking_id, $task->person_id])->toBe(['care_call', 'open', $booking->id, $this->person->id]);
 
-    $elsewhere = json_encode([DB::table('audit_logs')->get(), DB::table('notifications')->get(), DB::table('message_logs')->get(), DB::table('bookings')->get(), DB::table('booking_status_history')->get(), $task]);
+    $elsewhere = '';
+    foreach (['audit_logs', 'notifications', 'message_logs', 'bookings', 'booking_status_history', 'support_tasks', 'schedule_exceptions'] as $table) {
+        $elsewhere .= DB::table($table)->selectRaw("string_agg({$table}::text, ' ') AS words")->value('words');
+    }
     expect($elsewhere)->not->toContain('high fever')->not->toContain(hash('sha256', DoctorOutFixtures::REASON))
         ->and(AccessFixtures::audits('booking.doctor_acted'))->toHaveCount(1);
     expect(AccessFixtures::notices($this->user, BookingNotices::OUT_CANCELLED))->toBe(1)
@@ -102,7 +106,7 @@ it('needs no second leave where one lies already', function (): void {
 });
 
 it('takes the patient to another own time: booked there, the old time gone, and the move is the doctor\'s', function (): void {
-    $new = BookingFixtures::slot($this->doctor, '2027-01-19 10:00');
+    $new = DoctorOutFixtures::time($this->doctor, '2027-01-19 10:00');
     $done = DoctorOutFixtures::reschedule($this->login, $this->booking, $new);
     $booking = $this->booking->refresh();
 
@@ -176,7 +180,7 @@ it('answers the second tap with one key as the first, and does nothing again', f
     $again = DoctorOutFixtures::cancel($this->login, $this->booking, $key, $version);
 
     expect($again)->toEqual($first)->and(DB::table('booking_interventions')->count())->toBe(1)->and(DB::table('support_tasks')->count())->toBe(1);
-    $new = BookingFixtures::slot($this->doctor, '2027-01-19 10:00');
+    $new = DoctorOutFixtures::time($this->doctor, '2027-01-19 10:00');
     expect(wp19b_refused(fn () => DoctorOutFixtures::reschedule($this->login, $this->booking, $new, $key)))->toBe('tap_used');
 });
 
@@ -186,7 +190,7 @@ it('refuses what is too late, old or not free, and changes nothing', function (s
     expect(wp19b_refused(fn () => $act($other)))->toBe($word);
 })->with([
     'the start is reached' => ['too_late_for_doctor', fn () => test()->clock->advance('2 days 21 hours'), fn () => DoctorOutFixtures::cancel(test()->login, test()->booking)],
-    'the consult has begun' => ['too_late_for_doctor', fn () => DB::table('consults')->where('booking_id', test()->booking->id)->update(['status' => 'in_call', 'started_at' => '2027-01-15 06:00+00']), fn () => DoctorOutFixtures::cancel(test()->login, test()->booking)],
+    'the consult has begun' => ['too_late_for_doctor', fn () => DB::table('consults')->where('booking_id', test()->booking->id)->update(['status' => 'in_progress', 'started_at' => '2027-01-15 06:00+00']), fn () => DoctorOutFixtures::cancel(test()->login, test()->booking)],
     'not paid' => ['not_open_any_more', fn () => DB::table('bookings')->where('id', test()->booking->id)->update(['status' => 'pending_payment', 'pay_by' => '2027-01-15 06:09+00']), fn () => DoctorOutFixtures::cancel(test()->login, test()->booking)],
     'an old page' => ['stale_write', fn () => null, fn () => DoctorOutFixtures::cancel(test()->login, test()->booking, version: '"0-old"')],
     'another price than the page showed' => ['price_changed', fn () => null, fn (string $other) => DoctorOutFixtures::pass(test()->login, test()->booking, $other, 450)],
@@ -198,7 +202,7 @@ it('refuses what is too late, old or not free, and changes nothing', function (s
     'the patient has another consult then' => ['patient_busy', function (): void {
         $elsewhere = CalendarFixtures::doctor();
         MyBookingFixtures::paid(test()->user, test()->person->id, BookingFixtures::slot($elsewhere, '2027-01-19 10:15'));
-        test()->new = BookingFixtures::slot(test()->doctor, '2027-01-19 10:00');
+        test()->new = DoctorOutFixtures::time(test()->doctor, '2027-01-19 10:00');
     }, fn () => DoctorOutFixtures::reschedule(test()->login, test()->booking, test()->new)],
 ]);
 
@@ -253,7 +257,7 @@ it('is never for the own side: whoever is the patient cannot act for the doctor'
 
 it('tells the office once in a month about a doctor who often cannot come, and blocks nobody', function (): void {
     foreach (range(1, 5) as $day) {
-        $booking = MyBookingFixtures::paid($this->user, $this->person->id, BookingFixtures::slot($this->doctor, "2027-01-2{$day} 09:00"));
+        $booking = MyBookingFixtures::paid($this->user, $this->person->id, DoctorOutFixtures::time($this->doctor, "2027-01-2{$day} 09:00"));
         DoctorOutFixtures::cancel($this->login, $booking);
         expect(AccessFixtures::notices($this->office, BookingNotices::FOR_OFFICE_OFTEN_OUT))->toBe($day > 3 ? 1 : 0, "after {$day}");
     }

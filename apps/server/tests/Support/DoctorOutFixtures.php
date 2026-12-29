@@ -38,9 +38,22 @@ final class DoctorOutFixtures
         $doctorId = CalendarFixtures::doctor(priced: false);
         DB::table('doctor_specialities')->where('doctor_id', $doctorId)->update(['speciality_id' => $speciality]);
         CalendarFixtures::fee($speciality, 'video', ['doctor_id' => $doctorId, 'fee_taka' => $taka]);
+        self::works($doctorId);
         BookingFixtures::slot($doctorId, $at);
 
         return $doctorId;
+    }
+
+    /** Every day from 08:00 to 12:00: a leave asks the plan again, and a time that is in no plan goes. */
+    public static function works(string $doctorId): void
+    {
+        CalendarFixtures::everyDay($doctorId, '08:00', '12:00');
+    }
+
+    /** A free time of this doctor: the one that the plan has made meanwhile, or a new one. */
+    public static function time(string $doctorId, string $at): string
+    {
+        return CalendarFixtures::slotAt($doctorId, $at) ?: BookingFixtures::slot($doctorId, $at);
     }
 
     public static function slotOf(string $doctorId, string $at = self::AT): string

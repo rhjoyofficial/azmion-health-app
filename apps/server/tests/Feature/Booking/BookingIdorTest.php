@@ -18,9 +18,11 @@ use Illuminate\Testing\TestResponse;
 use Tests\Support\ApplyFixtures;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
+use Tests\Support\DoctorOutFixtures;
 use Tests\Support\FlowsFixtures;
 use Tests\Support\IntakeFixtures;
 use Tests\Support\MyBookingFixtures;
+use Tests\Support\PassMoneyStandIn;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\RuleSetFixtures;
 
@@ -43,7 +45,11 @@ beforeEach(function (): void {
     PeopleFixtures::web($this->user);
     PeopleFixtures::form('post', IntakeFixtures::url($this->booking, 'voice-note'), ['recording' => wp12a_idor_sound()])->assertStatus(303)->assertSessionHasNoErrors();
     $this->note = VoiceNote::query()->sole();
+    // The doctor cannot come, and a dearer one is offered: the doors of WP-19b have something behind them.
+    PassMoneyStandIn::bind();
+    $offer = DoctorOutFixtures::pass(DoctorOutFixtures::login($this->doctor), $this->booking, DoctorOutFixtures::colleague($this->doctor, 800, '2027-01-17 09:00'), 800, at: '2027-01-17 09:00');
     $this->ids = [
+        'offer' => $offer->id,
         'person' => $this->person->id, 'booking' => $this->booking->id, 'doctor' => $this->doctor, 'note' => $this->note->id, 'file' => (string) $this->note->file_id,
         'check' => DangerSignCheck::factory()->create([
             'person_id' => $this->person->id, 'checked_by_user_id' => $this->user->id, 'rule_set_id' => RuleSetFixtures::currentActiveSet(RuleSetKind::DangerSigns),
@@ -76,6 +82,7 @@ function wp12a_idor_doors(): array
     $consent = fn (): array => ['consent' => true, 'version' => 1, 'shown_locale' => 'bn'];
     $version = 'W/"'.str_repeat('0', 32).'"';
     $move = fn (): array => ['slot_id' => test()->ids['slot'], 'version' => $version];
+    $accept = fn (array $ids): array => ['offer_id' => $ids['offer'], 'settle' => 'due', 'consent' => true, 'version' => 1, 'shown_locale' => 'bn'];
     $cancel = fn (): array => ['share_bp' => 10_000, 'refund_to' => 'wallet', 'version' => $version];
 
     return [
@@ -95,10 +102,16 @@ function wp12a_idor_doors(): array
         'app.people.bookings.pay' => ['post', fn (): array => ['use_wallet' => false, 'total' => 500]],
         'app.people.bookings.move' => ['post', $move],
         'app.people.bookings.cancel' => ['post', $cancel],
+        'app.people.bookings.new-doctor' => ['get', $none],
+        'app.people.bookings.new-doctor.accept' => ['post', $accept],
+        'app.people.bookings.new-doctor.decline' => ['post', fn (array $ids): array => ['offer_id' => $ids['offer']]],
+        'app.people.bookings.new-time.ok' => ['post', $none],
         'app.bookings.voice-notes.show' => ['get', $none],
         'api.bookings.show' => ['get', $none],
         'api.bookings.reschedule' => ['post', $move],
         'api.bookings.cancel' => ['post', $cancel],
+        'api.bookings.pass-offer.show' => ['get', $none],
+        'api.bookings.pass-offer.decide' => ['post', fn (array $ids): array => ['decision' => 'accept', ...$accept($ids)]],
         'api.bookings.intake.show' => ['get', $none],
         'api.bookings.intake.update' => ['put', fn (): array => ['answers' => [['question' => 'problem', 'answer' => 'I have a cough.']]]],
         'api.bookings.voice-notes.store' => ['post', $sound],

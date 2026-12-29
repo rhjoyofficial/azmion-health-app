@@ -47,6 +47,7 @@ beforeEach(function (): void {
     [$this->user, $this->person] = BookingFixtures::signedUp();
     $this->doctor = CalendarFixtures::doctor();
     $this->login = DoctorOutFixtures::login($this->doctor);
+    DoctorOutFixtures::works($this->doctor);
     $this->slot = BookingFixtures::slot($this->doctor, DoctorOutFixtures::AT);
     $this->booking = MyBookingFixtures::paid($this->user, $this->person->id, $this->slot);
     $this->other = DoctorOutFixtures::colleague($this->doctor, 800);
@@ -192,7 +193,7 @@ it('ends the offer when the patient cancels or moves, and gives everything back'
         MyBookingFixtures::cancel($this->user, $this->booking->id, 10000);
         expect($this->booking->refresh()->refund_bp)->toBe(10000);
     } else {
-        $new = BookingFixtures::slot($this->doctor, '2027-01-20 09:00');
+        $new = DoctorOutFixtures::time($this->doctor, '2027-01-20 09:00');
         app(MoveBooking::class)->handle($this->user, $this->person->id, $this->booking->id, $new, MyBookingFixtures::version($this->booking->id));
         expect($this->booking->refresh()->slot_id)->toBe($new);
     }
@@ -215,7 +216,7 @@ it('is answered by whoever may book and pay for the person, and by nobody else',
 it('knows no offer of another booking, of a stranger, or an unknown one', function (): void {
     $offer = wp19b_offer();
     [$stranger, $person] = BookingFixtures::signedUp();
-    $second = MyBookingFixtures::paid($this->user, $this->person->id, BookingFixtures::slot($this->doctor, '2027-01-21 09:00'));
+    $second = MyBookingFixtures::paid($this->user, $this->person->id, DoctorOutFixtures::time($this->doctor, '2027-01-21 09:00'));
     $answer = fn (User $as, string $personId, string $bookingId, string $offerId): string => wp19b_word(fn () => app(AnswerPass::class)->decline($as, $personId, $bookingId, $offerId));
 
     expect($answer($stranger, $this->person->id, $this->booking->id, $offer->id))->toBe('404')
@@ -248,7 +249,7 @@ it('lets the new doctor read nothing before the patient has said yes to them', f
 
 it('gives everything back until the new start, also in the last hour', function (string $how): void {
     if ($how === 'moved') {
-        DoctorOutFixtures::reschedule($this->login, $this->booking, BookingFixtures::slot($this->doctor, '2027-01-18 10:00'));
+        DoctorOutFixtures::reschedule($this->login, $this->booking, DoctorOutFixtures::time($this->doctor, '2027-01-18 10:00'));
     } else {
         DoctorOutFixtures::pass($this->login, $this->booking, DoctorOutFixtures::colleague($this->doctor, 500), 500);
     }
@@ -263,7 +264,7 @@ it('"fits me" is said once, by the side, and only for a time the doctor chose', 
     $agree = fn (?User $as = null): string => wp19b_word(fn () => app(AgreeToNewTime::class)->handle($as ?? $this->user, $this->person->id, $this->booking->id));
     expect($agree())->toBe('not_open_any_more');
 
-    DoctorOutFixtures::reschedule($this->login, $this->booking, BookingFixtures::slot($this->doctor, '2027-01-19 10:00'));
+    DoctorOutFixtures::reschedule($this->login, $this->booking, DoctorOutFixtures::time($this->doctor, '2027-01-19 10:00'));
     [$stranger] = BookingFixtures::signedUp();
     expect($agree($stranger))->toBe('404')->and($agree())->toBe('went through');
     $at = DB::table('booking_moves')->value('agreed_at');
@@ -273,10 +274,10 @@ it('"fits me" is said once, by the side, and only for a time the doctor chose', 
 });
 
 it('lets the patient move again at once after the doctor moved them, without using up a move', function (): void {
-    DoctorOutFixtures::reschedule($this->login, $this->booking, BookingFixtures::slot($this->doctor, '2027-01-18 10:00'));
+    DoctorOutFixtures::reschedule($this->login, $this->booking, DoctorOutFixtures::time($this->doctor, '2027-01-18 10:00'));
     $this->clock->advance('2 days 20 hours 30 minutes');
     app()->forgetScopedInstances();
-    app(MoveBooking::class)->handle($this->user, $this->person->id, $this->booking->id, BookingFixtures::slot($this->doctor, '2027-01-20 09:00'), MyBookingFixtures::version($this->booking->id));
+    app(MoveBooking::class)->handle($this->user, $this->person->id, $this->booking->id, DoctorOutFixtures::time($this->doctor, '2027-01-20 09:00'), MyBookingFixtures::version($this->booking->id));
 
     expect(DB::table('booking_moves')->orderBy('moved_at')->pluck('cause')->all())->toBe(['doctor_moved', 'doctor_out']);
 });

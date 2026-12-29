@@ -39,7 +39,7 @@ final class PassMoneyStandIn implements PassMoney
 
         return [
             'old_taka' => $deal->oldTaka, 'new_taka' => $deal->newTaka, 'difference_taka' => $deal->differenceTaka(),
-            'wallet_taka' => $this->walletPaysAll ? $deal->differenceTaka() : 0, 'due_taka' => $this->walletPaysAll ? 0 : $deal->differenceTaka(), 'due_allowed' => $this->dueAllowed,
+            'wallet_taka' => $this->walletPaysAll ? $deal->differenceTaka() : 0, 'due_taka' => $this->walletPaysAll ? 0 : $deal->differenceTaka(), 'due_allowed' => $this->dueAllowed, 'why_not' => null,
         ];
     }
 

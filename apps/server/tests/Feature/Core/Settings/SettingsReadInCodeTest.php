@@ -93,7 +93,6 @@ const SETTINGS_NOT_READ_YET = [
     'loyalty.stack_with_perk', 'loyalty.window_days',
     'noshow.doctor_flag_after_count',
     'notifications.lock_screen_detail',
-    'pass.decision_minutes',
     'payments.gateway_fee_on_refund',
     'payouts.bank_change_cooloff_hours', 'payouts.earnings_hold_days',
     'payouts.min_withdrawal_taka', 'payouts.run_weekday', 'payouts.schedule', 'perks.enabled',
@@ -132,6 +131,8 @@ const SETTINGS_NOT_READ_YET = [
     // plan-WP-23 decision 25.
     'videos.source_keep_days', 'videos.unused_keep_days', 'retention.video_reports.years',
     'rate_limits.video_upload', 'rate_limits.video_play', 'rate_limits.video_reports',
+    // plan-WP-19 decision 18: read by the no-show rule of WP-12b.
+    'noshow.free_after_doctor_move',
     // plan-WP-13 decision 47: read by the groups of 13a (A to E).
 ];
 

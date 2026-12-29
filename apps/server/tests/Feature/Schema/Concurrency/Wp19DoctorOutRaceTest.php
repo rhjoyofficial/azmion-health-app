@@ -31,6 +31,7 @@ beforeEach(function (): void {
         BookingFixtures::shop();
         [$user, $person] = BookingFixtures::patient();
         $doctor = CalendarFixtures::doctor();
+        DoctorOutFixtures::works($doctor);
         $old = BookingFixtures::slot($doctor, DoctorOutFixtures::AT);
         $booking = MyBookingFixtures::paid($user, $person->id, $old);
 
@@ -169,7 +170,7 @@ it('the doctor cancels at the moment of the yes', function (string $level, bool 
 
 it('the call begins at the moment the doctor cancels: the call stands', function (string $level): void {
     $answer = $this->pair->raceThenAgain($level,
-        fn (): int => DB::update("UPDATE consults SET status = 'in_call', started_at = ? WHERE booking_id = ?", ['2027-01-15 06:00:00+00', $this->booking->id]),
+        fn (): int => DB::update("UPDATE consults SET status = 'in_progress', started_at = ? WHERE booking_id = ?", ['2027-01-15 06:00:00+00', $this->booking->id]),
         fn (): string => DoctorOutFixtures::cancel($this->login, $this->booking, null, $this->version)->action,
     );
 

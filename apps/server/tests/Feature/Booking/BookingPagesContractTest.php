@@ -14,7 +14,7 @@ use Tests\Support\BookingPagesContract;
  * its type on purpose, so a new field or a null that was not there needs a change here as well.
  */
 
-/** The 11 pages of WP-12a. The pages of the instant queue come with 12b. */
+/** The 11 pages of WP-12a and the three of WP-19b. The pages of the instant queue come with 12b. */
 const WP12A_PAGES = [
     'patient/booking/start' => 'BookingStartPage',
     'patient/booking/emergency' => 'BookingEmergencyPage',
@@ -23,10 +23,13 @@ const WP12A_PAGES = [
     'patient/booking/steps' => 'BookingStepsPage',
     'patient/booking/list' => 'BookingListViewPage',
     'patient/booking/show' => 'BookingShowPage',
+    'patient/booking/new-doctor' => 'NewDoctorPage',
     'console/bookings/index' => 'ConsoleBookingsPage',
     'console/bookings/show' => 'ConsoleBookingPage',
+    'console/bookings/cannot-come' => 'CannotComePage',
     'admin/bookings/index' => 'OfficeBookingsPage',
     'admin/bookings/show' => 'OfficeBookingPage',
+    'admin/bookings/cannot-come' => 'CannotComePage',
 ];
 
 /** Every object type of the file: field (`?` = may be absent) => type. */
@@ -189,6 +192,7 @@ const WP12A_FIELDS = [
         'refund' => 'RefundLine | null',
         'move' => 'MoveOffer | null',
         'cancel' => 'CancelOffer | null',
+        'doctorActed' => 'DoctorActed | null',
         'rules' => 'CancelRules',
         'readers' => 'OtherReaders | null',
         'intake' => 'IntakeStep | null',
@@ -196,6 +200,44 @@ const WP12A_FIELDS = [
         'formClosed' => 'string | null',
         'consent' => 'ConsentStep | null',
         'bookAgainUrl' => 'string | null',
+    ],
+    'DoctorActed' => [
+        'kind' => 'DoctorActedKind',
+        'url' => 'string | null',
+    ],
+    'PassOffer' => [
+        'id' => 'string',
+        'until' => 'string',
+        'serverNow' => 'string',
+        'differenceTaka' => 'number',
+        'walletTaka' => 'number',
+        'leftTaka' => 'number',
+        'dueAllowed' => 'boolean',
+        'acceptUrl' => 'string | null',
+        'declineUrl' => 'string',
+    ],
+    'NewDoctorConsent' => [
+        'version' => 'number',
+        'locale' => 'string',
+        'title' => 'string',
+        'body' => 'string',
+        'giveUrl' => 'string | null',
+    ],
+    'NewDoctorPage' => [
+        'barName' => 'string | null',
+        'kind' => 'DoctorActedKind',
+        'version' => 'string',
+        'booking' => 'BookingFacts',
+        'firstDoctor' => 'DoctorOnList | null',
+        'oldStart' => 'string',
+        'newDoctor' => 'DoctorOnList | null',
+        'oldTaka' => 'number | null',
+        'newTaka' => 'number | null',
+        'offer' => 'PassOffer | null',
+        'consent' => 'NewDoctorConsent | null',
+        'agreeUrl' => 'string | null',
+        'cancel' => 'CancelOffer | null',
+        'bookingUrl' => 'string',
     ],
     'BookingShowPage' => [
         'barName' => 'string | null',
@@ -216,7 +258,9 @@ const WP12A_FIELDS = [
         'status' => 'BookingStatus',
         'hasForm' => 'boolean',
         'hasVoice' => 'boolean',
-        'url' => 'string',
+        'waitsForYes' => 'boolean',
+        'url' => 'string | null',
+        'cannotComeUrl' => 'string | null',
     ],
     'ConsoleBookingsPage' => ['day' => 'string', 'isApproved' => 'boolean', 'officePhone' => 'string | null', 'bookings' => 'BookingListPage<ConsoleBookingRow>'],
     'ConsoleBookingPage' => [
@@ -226,6 +270,52 @@ const WP12A_FIELDS = [
         'voice' => 'VoiceNote | null',
         'patientCanWrite' => 'boolean',
         'listUrl' => 'string',
+    ],
+    'DoctorOnList' => [
+        'name' => 'string | null',
+        'title' => 'string | null',
+        'photoSmallUrl' => 'string | null',
+        'bmdcNumber' => 'string | null',
+    ],
+    'PassDoctor' => [
+        'slotId' => 'string',
+        'doctor' => 'DoctorOnList | null',
+        'feeTaka' => 'number',
+        'differenceTaka' => 'number',
+    ],
+    'PassChoice' => [
+        'isOpen' => 'boolean',
+        'doctors' => 'PassDoctor[]',
+        'nextUrl' => 'string | null',
+    ],
+    'OwnTimes' => [
+        'day' => 'string',
+        'days' => 'FreeDay[]',
+        'times' => 'FreeTime[]',
+    ],
+    'WaitsForPatient' => [
+        'doctor' => 'DoctorOnList | null',
+        'differenceTaka' => 'number',
+        'until' => 'string',
+    ],
+    'CannotComeBooking' => [
+        'startsAt' => 'string | null',
+        'endsAt' => 'string | null',
+        'mode' => 'BookingMode',
+        'number' => 'string | null',
+        'patientName' => 'string | null',
+    ],
+    'CannotComePage' => [
+        'booking' => 'CannotComeBooking',
+        'doctor' => 'DoctorOnList | null',
+        'version' => 'string | null',
+        'onceKey' => 'string',
+        'actUrl' => 'string | null',
+        'backUrl' => 'string',
+        'closed' => 'CannotComeClosed | null',
+        'offer' => 'WaitsForPatient | null',
+        'pass' => 'PassChoice | null',
+        'times' => 'OwnTimes | null',
     ],
     'OfficeBookingRow' => [
         'number' => 'string',
@@ -251,6 +341,13 @@ const WP12A_FIELDS = [
     'OfficeBookingsPage' => ['bookings' => 'BookingListPage<OfficeBookingRow>'],
     'BookingStatusStep' => ['to' => 'BookingStatus', 'at' => 'string', 'byStaffName' => 'string | null'],
     'OfficeCancel' => ['url' => 'string', 'ruleBp' => 'number | null', 'ruleTaka' => 'number | null'],
+    'DoctorOutLine' => [
+        'action' => 'DoctorOutAction',
+        'decision' => 'PatientDecision',
+        'at' => 'string',
+        'byStaffName' => 'string | null',
+        'reason' => 'string | null',
+    ],
     'OfficeBookingPage' => [
         'booking' => 'OfficeBookingRow',
         'version' => 'string',
@@ -258,6 +355,8 @@ const WP12A_FIELDS = [
         'earlier' => 'EarlierTime[]',
         'refund' => 'RefundLine | null',
         'cancelReason' => 'string | null',
+        'doctorOut' => 'DoctorOutLine | null',
+        'cannotComeUrl' => 'string | null',
         'cancel' => 'OfficeCancel | null',
         'askRefundUrl' => 'string | null',
         'listUrl' => 'string',

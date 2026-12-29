@@ -97,6 +97,8 @@ export const onePage: OfficeBookingPage = {
     ],
     refund: null,
     cancelReason: null,
+    doctorOut: null,
+    cannotComeUrl: null,
     cancel: {
         url: '/admin/bookings/b-2/cancel',
         ruleBp: 5000,
