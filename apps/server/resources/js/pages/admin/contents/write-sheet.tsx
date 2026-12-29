@@ -179,8 +179,7 @@ export function WriteSheet({
                 />
                 {write.what === 'forbid' &&
                 write.content.goesAlong.length > 0 ? (
-                    <Alert tone="warning">
-                        <p>{t('rx_contents.forbid.along')}</p>
+                    <Alert tone="warning" title={t('rx_contents.forbid.along')}>
                         <ul className="list-disc pl-5">
                             {write.content.goesAlong.map((name) => (
                                 <li key={name}>{name}</li>
@@ -189,9 +188,10 @@ export function WriteSheet({
                     </Alert>
                 ) : null}
                 {write.what === 'take_off' && write.content.ofTheLaw ? (
-                    <Alert tone="warning">
-                        {t('rx_contents.take_off.law')}
-                    </Alert>
+                    <Alert
+                        tone="warning"
+                        title={t('rx_contents.take_off.law')}
+                    />
                 ) : null}
                 {asks && content ? (
                     <p className="text-body">
@@ -264,9 +264,12 @@ export function WriteSheet({
                 {write.what === 'answer' ? (
                     <>
                         {write.question.holdsForbiddenName ? (
-                            <Alert tone="warning">
-                                {t('rx_contents.questions.holds_forbidden')}
-                            </Alert>
+                            <Alert
+                                tone="warning"
+                                title={t(
+                                    'rx_contents.questions.holds_forbidden',
+                                )}
+                            />
                         ) : null}
                         <RadioGroup
                             label={t('rx_contents.answer.title')}
