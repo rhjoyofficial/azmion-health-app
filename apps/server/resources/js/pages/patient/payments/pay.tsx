@@ -160,7 +160,15 @@ function PayDeskPage(props: PayPage) {
                 {props.checkedUntil === null ? null : (
                     <BeingChecked
                         until={props.checkedUntil}
-                        isDue={props.isDueAlone}
+                        {...(props.isDueAlone
+                            ? {
+                                  title: t('payments.pay.checked_due.title'),
+                                  body: (time: string) =>
+                                      t('payments.pay.checked_due.body', {
+                                          time,
+                                      }),
+                              }
+                            : {})}
                     >
                         {toBooking}
                     </BeingChecked>
