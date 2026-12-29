@@ -51,7 +51,7 @@ final class NoShowFixtures
     /** Other rules than those of today were shown when this one was booked. @param  array<string, int>  $rules */
     public static function rules(Booking $booking, array $rules): void
     {
-        DB::update('UPDATE bookings SET rules = rules || ?::jsonb WHERE id = ?', [json_encode($rules, JSON_THROW_ON_ERROR), $booking->id]);
+        DB::update('UPDATE bookings SET rules = rules || ?::jsonb WHERE id = ?', [json_encode((object) $rules, JSON_THROW_ON_ERROR), $booking->id]);
     }
 
     /** @return array{0: string, 1: string|null} the booking and its debt */
