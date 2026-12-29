@@ -4,6 +4,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CallPlace, CallState } from '@/types/calls-pages';
 import { CallRoomStore } from './room-store';
 
+type Device = {
+    kind: 'sound' | 'picture';
+    facing?: string;
+    isStopped: boolean;
+    isMuted: boolean;
+    stop: () => void;
+    mute: () => Promise<void>;
+    unmute: () => Promise<void>;
+};
+
 const requestJson = vi.hoisted(() => vi.fn());
 const talks = vi.hoisted(() => vi.fn());
 const lines = vi.hoisted(() => ({
@@ -18,7 +28,13 @@ const lines = vi.hoisted(() => ({
         tokens: string[];
         microphone: ReturnType<typeof vi.fn>;
         camera: ReturnType<typeof vi.fn>;
+        addPicture: ReturnType<typeof vi.fn>;
+        devices: { sound: Device | null; picture: Device | null };
     }[],
+    /** Every microphone and camera the browser ever gave, also those nobody uses. */
+    opened: [] as Device[],
+    /** While it is a list, the browser still asks the person: each entry lets one device open. */
+    waiting: null as (() => void)[] | null,
     openFails: 0,
     soundFails: null as string | null,
     pictureFails: null as string | null,
@@ -27,11 +43,23 @@ const lines = vi.hoisted(() => ({
 vi.mock('@/kit/admin/request-json', () => ({ requestJson }));
 vi.mock('@/lib/page-activity', () => ({ talksInACall: talks }));
 vi.mock('./line', () => {
-    const track = () => ({
-        stop: vi.fn(),
-        mute: vi.fn(async () => undefined),
-        unmute: vi.fn(async () => undefined),
-    });
+    const track = async (kind: Device['kind'], facing?: string) => {
+        if (lines.waiting !== null) {
+            await new Promise<void>((done) => lines.waiting?.push(done));
+        }
+        const device: Device = {
+            kind,
+            facing,
+            isStopped: false,
+            isMuted: false,
+            stop: () => void (device.isStopped = true),
+            mute: async () => void (device.isMuted = true),
+            unmute: async () => void (device.isMuted = false),
+        };
+        lines.opened.push(device);
+
+        return device;
+    };
     const refuse = (name: string) => Object.assign(new Error(name), { name });
 
     return {
@@ -41,9 +69,10 @@ vi.mock('./line', () => {
             tokens: string[] = [];
             microphone = vi.fn(async () => undefined);
             camera = vi.fn(async () => undefined);
+            addPicture = vi.fn(async () => undefined);
             constructor(
                 _media: unknown,
-                _devices: unknown,
+                readonly devices: (typeof lines.all)[number]['devices'],
                 readonly on: (typeof lines.all)[number]['on'],
             ) {
                 lines.all.push(this);
@@ -69,14 +98,14 @@ vi.mock('./line', () => {
                 throw refuse(lines.soundFails);
             }
 
-            return track();
+            return track('sound');
         },
-        openCamera: async () => {
+        openCamera: async (_media: unknown, facing: string) => {
             if (lines.pictureFails !== null) {
                 throw refuse(lines.pictureFails);
             }
 
-            return track();
+            return track('picture', facing);
         },
         drawable: () => ({ id: 'mine', attach: vi.fn(), detach: vi.fn() }),
         faultOf: (error: Error) =>
@@ -184,6 +213,8 @@ beforeEach(() => {
     second = 0;
     server = { state: waiting, place: {}, tokenFails: null };
     lines.all.length = 0;
+    lines.opened.length = 0;
+    lines.waiting = null;
     Object.assign(lines, {
         openFails: 0,
         soundFails: null,
@@ -494,6 +525,186 @@ describe('going out', () => {
 
         expect(asked('/ring/answer')).toHaveLength(1);
         expect(store.snapshot().phase).toBe('inside');
+    });
+});
+
+describe('a switch that is pressed while the browser still opens the device', () => {
+    /** Cameras and microphones that see or hear somebody now. */
+    const live = (kind: Device['kind']) =>
+        lines.opened.filter(
+            (one) => one.kind === kind && !one.isStopped && !one.isMuted,
+        );
+    const settle = () => vi.advanceTimersByTimeAsync(0);
+    /** The browser gives the next device, or the one that was asked for at this place. */
+    const give = async (at = 0) => {
+        await settle();
+        const [done] = lines.waiting!.splice(at, 1);
+        expect(done).toBeDefined();
+        done();
+        await settle();
+    };
+
+    beforeEach(() => {
+        lines.waiting = [];
+    });
+
+    it('camera off: it is stopped, and nothing of it is sent', async () => {
+        const store = open();
+        const joining = store.join();
+        await give();
+        await store.setPicture(false);
+        await give();
+        await joining;
+
+        expect(live('picture')).toHaveLength(0);
+        expect(lines.opened.map((one) => one.isStopped)).toEqual([false, true]);
+        expect(store.snapshot().mine).toMatchObject({
+            picture: null,
+            pictureOn: false,
+        });
+        expect(lines.all[0].devices.picture).toBeNull();
+    });
+
+    it('camera off and on again: one camera is open', async () => {
+        const store = open();
+        const joining = store.join();
+        await give();
+        await store.setPicture(false);
+        const again = store.setPicture(true);
+        await give();
+        await give();
+        await Promise.all([joining, again]);
+
+        expect(live('picture')).toHaveLength(1);
+        expect(lines.all[0].devices.picture).toBe(live('picture')[0]);
+        expect(store.snapshot().mine.picture).not.toBeNull();
+    });
+
+    it('microphone off: nothing is heard after coming in, until it is switched on', async () => {
+        const store = open('audio');
+        const joining = store.join();
+        await settle();
+        await store.setSound(false);
+        await give();
+        await joining;
+
+        expect(store.snapshot().phase).toBe('inside');
+        expect(live('sound')).toHaveLength(0);
+        expect(lines.all[0].devices.sound?.isMuted).toBe(true);
+    });
+
+    it('microphone off and on again: it is heard', async () => {
+        const store = open('audio');
+        const joining = store.join();
+        await settle();
+        await store.setSound(false);
+        await store.setSound(true);
+        await give();
+        await joining;
+
+        expect(live('sound')).toHaveLength(1);
+    });
+
+    it.each([
+        ['the first comes first', 0],
+        ['the second comes first', 1],
+    ])(
+        'camera on by two presses at once: one light, %s',
+        async (_name, first) => {
+            const store = open();
+            await store.setPicture(false);
+            const joining = store.join();
+            await give();
+            await joining;
+            const presses = [store.setPicture(true), store.setPicture(true)];
+            await give(first);
+            await give();
+            await Promise.all(presses);
+
+            expect(live('picture')).toHaveLength(1);
+            expect(lines.all[0].devices.picture).toBe(live('picture')[0]);
+            expect(lines.all[0].addPicture).toHaveBeenCalledWith(
+                live('picture')[0],
+            );
+        },
+    );
+
+    it.each([
+        ['the first comes first', 0],
+        ['the second comes first', 1],
+    ])(
+        'the other camera is asked for: that one is open and no other, %s',
+        async (_name, first) => {
+            const store = open();
+            const checking = store.openDevices();
+            await give();
+            const turning = store.turnCamera();
+            await give(first);
+            await give();
+            await Promise.all([checking, turning]);
+
+            expect(live('picture').map((one) => one.facing)).toEqual([
+                'environment',
+            ]);
+            expect(store.snapshot().mine).toMatchObject({
+                facing: 'environment',
+                pictureOn: true,
+            });
+        },
+    );
+
+    const both = async (store: CallRoomStore) => {
+        const checking = store.openDevices();
+        await give();
+        await give();
+        await checking;
+    };
+
+    it.each([
+        ['both devices', null, (store: CallRoomStore) => store.openDevices()],
+        [
+            'the camera alone',
+            null,
+            (store: CallRoomStore) => store.setPicture(true),
+        ],
+        [
+            'the other camera',
+            both,
+            (store: CallRoomStore) => store.turnCamera(),
+        ],
+    ])(
+        'the page is left: %s, everything is off',
+        async (_name, before, press) => {
+            const store = open();
+            await before?.(store);
+            const pressed = press(store);
+            await settle();
+            stop();
+            while (lines.waiting!.length > 0) {
+                await give();
+            }
+            await pressed;
+
+            expect(lines.opened.length).toBeGreaterThan(0);
+            expect(lines.opened.every((one) => one.isStopped)).toBe(true);
+        },
+    );
+
+    it('the call is left: everything is off, and the next "Join" goes in', async () => {
+        const store = open();
+        const first = store.join();
+        await settle();
+        const leaving = store.leave();
+        const second = store.join();
+        await give();
+        await give();
+        await give();
+        await Promise.all([first, leaving, second]);
+
+        expect(store.snapshot().phase).toBe('inside');
+        expect(lines.all).toHaveLength(1);
+        expect(live('sound')).toEqual([lines.all[0].devices.sound]);
+        expect(live('picture')).toEqual([lines.all[0].devices.picture]);
     });
 });
 
