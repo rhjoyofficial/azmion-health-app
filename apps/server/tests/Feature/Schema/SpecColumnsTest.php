@@ -127,6 +127,8 @@ const SPEC_COLUMN_DEPARTURES = [
     'checkout_lines' => ['patient_due_id' => 'WP-13 13'],
     // plan-WP-13: the basket that holds a due, the part a refund has eaten, the rest (013010).
     'patient_dues' => ['in_checkout_id' => 'WP-13 31', 'netted_taka' => 'WP-13 27', 'owed_taka' => 'WP-13 27'],
+    // plan-WP-13: the account the money goes to, copied when the batch is made, and that the bank sent it back (013020).
+    'payout_items' => ['account_enc' => 'WP-13 40', 'account_last4' => 'WP-13 40', 'returned_at' => 'WP-13 40', 'return_entry_id' => 'WP-13 40'],
     // plan-WP-05 departure 35 (R1): the expiring UPDATE stamps what the lot held, for the expiry debit check.
     'token_lots' => ['expired_tokens' => 'WP-05 35', 'expired_at' => 'WP-05 35'],
     // plan-WP-15, migrations 015000 and 015010: the row is the order, the state and the proof of a message (decisions 1, 2, 4, 6,

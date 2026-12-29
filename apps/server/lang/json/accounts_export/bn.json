@@ -213,5 +213,15 @@
     "accounts_export.value.vault_value_source.partner_lab": "ল্যাব থেকে",
     "accounts_export.value.vault_value_source.report": "রিপোর্ট থেকে",
     "accounts_export.value.vault_value_source.wellness": "বাড়িতে মাপা",
-    "accounts_export.value.version": "সংস্করণ"
+    "accounts_export.value.version": "সংস্করণ",
+    "accounts_export.label.money_wallet_out": "ওয়ালেট থেকে তোলা",
+    "accounts_export.value.money_wallet_out.requested": "চাওয়া হয়েছে",
+    "accounts_export.value.money_wallet_out.approved": "অনুমোদন হয়েছে",
+    "accounts_export.value.money_wallet_out.initiated": "পাঠানো হয়েছে, পৌঁছায়নি",
+    "accounts_export.value.money_wallet_out.paid": "পরিশোধ হয়েছে",
+    "accounts_export.value.money_wallet_out.refused": "অনুমোদন হয়নি, টাকা ওয়ালেটেই আছে",
+    "accounts_export.value.money_wallet_out.failed": "পৌঁছায়নি, টাকা আবার ওয়ালেটে",
+    "accounts_export.value.money_wallet_out.returned": "ফেরত এসেছে, টাকা আবার ওয়ালেটে",
+    "accounts_export.value.money_wallet_out_to.card": "যে কার্ড বা বিকাশ থেকে এসেছিল সেখানে",
+    "accounts_export.value.money_wallet_out_to.account": "অ্যাকাউন্টে"
 }
