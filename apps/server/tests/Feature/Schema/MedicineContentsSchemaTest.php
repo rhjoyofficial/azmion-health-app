@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Crypto\BlindIndex;
 use App\Core\RuleSets\RuleSetKind;
 use App\Models\User;
 use App\Modules\Prescriptions\Models\Ingredient;
@@ -101,7 +102,9 @@ describe('two people', function (): void {
         schemaRefuses(fn () => DB::table('ingredient_decisions')->where('id', $question->id)->update($answer($asker->id)), 'ingredient_decisions_two_people_check');
         // The same person as staff and as a patient: two logins with one phone number.
         $twin = User::factory()->kind('patient')->create();
-        DB::update('UPDATE users SET phone_hash = a.phone_hash FROM users a WHERE users.id = ? AND a.id = ?', [$twin->id, $asker->id]);
+        $phone = ['phone_enc' => '+8801712345678', 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, '+8801712345678')];
+        $asker->forceFill($phone)->save();
+        $twin->forceFill($phone)->save();
         schemaRefuses(fn () => DB::table('ingredient_decisions')->where('id', $question->id)->update($answer($twin->id)), 'another login of the same person is no second person');
         schemaRefuses(fn () => IngredientDecision::factory()->create($answer(User::factory()->kind('staff')->create()->id)), 'a question is born without an answer');
 

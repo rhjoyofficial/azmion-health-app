@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use App\Modules\Foundation\Models\DeviceSession;
 use App\Models\User;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Foundation\Models\DeviceSession;
 use App\Modules\Prescriptions\Models\Ingredient;
 use App\Modules\Prescriptions\Models\Medicine;
 use App\Modules\Prescriptions\Models\Prescription;
@@ -347,4 +347,11 @@ describe('closing a consult', function (): void {
 
 it('knows its doctor factory: approved, papers in the future', function (): void {
     expect(Doctor::factory()->create()->status)->toBe('approved');
+});
+
+it('does not go back while there is a prescription, not even a draft: its words would be lost', function (): void {
+    draftOf(['paracetamol']);
+
+    schemaRefuses(fn () => (require database_path('migrations/2026_12_29_017010_prescription_signing.php'))->down(), 'prescriptions:drop-drafts');
+    expect(Prescription::query()->count())->toBe(1);
 });

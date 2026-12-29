@@ -365,7 +365,7 @@ describe('prescription_versions: a signed version is frozen (R3)', function (): 
     })->with(['signed', 'superseded', 'cancelled']);
 
     it('refuses TRUNCATE of versions and of every child table', function (): void {
-        rxSign(rxDraftWithChildren());
+        PrescriptionVersionFactory::sign(rxDraftWithChildren());
 
         // What waits for the end of the transaction (current_version_id, the label) would block a TRUNCATE before any rule.
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');

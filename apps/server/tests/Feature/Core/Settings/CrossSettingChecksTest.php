@@ -397,7 +397,8 @@ it('keeps the numbers of prescriptions in order', function (): void {
 
     $units = $this->settings->json('rx.ask_above_units');
     crossCheckRefused('rx.ask_above_units', [...$units, 'spoon' => 2], 'may not have the key spoon');
-    crossCheckRefused('rx.ask_above_units', [...$units, 'tablet' => 0.5], 'tablet must be a whole number, 1 or more');
+    crossCheckRefused('rx.ask_above_units', [...$units, 'tablet' => 0.5], 'must hold whole numbers only');
+    crossCheckRefused('rx.ask_above_units', [...$units, 'tablet' => 0], 'each number must be at least 1');
     crossCheckSave('rx.ask_above_units', [...$units, 'tablet' => 6]);
     expect(array_diff(array_column(DoseUnit::cases(), 'value'), array_keys($units)))->toBe([]);
 });
