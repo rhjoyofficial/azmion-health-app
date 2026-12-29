@@ -7,9 +7,9 @@ use App\Core\Time\Clock;
 use App\Modules\Calls\Support\LiveKit\CallRights;
 use App\Modules\Calls\Support\LiveKit\CallToken;
 use App\Modules\Calls\Support\LiveKit\LiveKitServer;
+use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
-use Tests\Support\BookingFixtures;
 use Tests\Support\SignalLine;
 
 /*
@@ -27,7 +27,7 @@ beforeEach(function (): void {
     if ($url === '') {
         $this->markTestSkipped('no call server for tests');
     }
-    BookingFixtures::shop();
+    $this->seed(SettingDefinitionSeeder::class);
     $this->url = $url;
     $this->tokens = new CallToken(app(Clock::class), 'devkey', (string) getenv('LIVEKIT_TEST_SECRET'));
     $this->server = new LiveKitServer($this->tokens, app(SettingsService::class), app(Clock::class), $url, (string) getenv('LIVEKIT_TEST_METRICS'));

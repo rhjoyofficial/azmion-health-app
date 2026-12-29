@@ -36,7 +36,7 @@ final class SignalLine
         if (! str_contains($status, ' 101 ')) {
             fclose($socket);
 
-            return preg_match('/ 40[13] /', $status) === 1 ? null : throw new RuntimeException('the call server answered: '.trim($status));
+            return preg_match('/ 40[134] /', $status) === 1 ? null : throw new RuntimeException('the call server answered: '.trim($status));
         }
 
         return new self($socket);
