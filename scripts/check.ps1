@@ -26,6 +26,9 @@ $steps = @(
     @{ Name = 'Spec yardstick spec/02 (columns)';  Py = @('scripts/spec-columns.py', '--check') }
     @{ Name = 'Spec yardstick spec/08 (settings)'; Py = @('scripts/spec-settings.py', '--check') }
     @{ Name = 'Spec yardstick spec/03 (permissions)'; Py = @('scripts/spec-permissions.py', '--check') }
+    # The AI service (plan-WP-20): its contract is the one the PHP tests hold, then ruff, mypy and pytest in its own image.
+    @{ Name = 'AI service: one contract';    Py = @('scripts/ai-contract.py', '--check') }
+    @{ Name = 'AI service: Python checks and tests'; Script = 'scripts/check-ai-service.ps1' ; Only = 'Tests' }
     # Format and lint run as two commands capped at 4 threads, not `vp check`: on Windows, vite-plus 1.8.0
     # sometimes crashes on exit at its default 12 threads (exit 5, after printing "pass"; 5 of 50 runs at 12
     # threads, 0 of 110 at 4 or 1; 13 Dec). CI on Linux keeps `pnpm check`.
@@ -66,6 +69,8 @@ foreach ($step in $steps) {
     } elseif ($step.Py) {
         Push-Location $root
         try { & python @($step.Py) } finally { Pop-Location }
+    } elseif ($step.Only) {
+        & (Join-Path $root $step.Script) -Only $step.Only
     } elseif ($step.Script) {
         & (Join-Path $root $step.Script) -ServerPath $root -EnvFile $envFile -TestDatabase $TestDatabase -Built
     } else {

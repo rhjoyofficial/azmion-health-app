@@ -41,6 +41,10 @@
         <env name="SAMPLE_LOGIN_PIN" value="246810"/>
         <env name="HEALTH_LIMITER_STORE" value="array"/>
         <!-- FileStore tests write to the test buckets only (scripts/setup-local.ps1 creates them). -->
+        <!-- No AI service answers in the tests: a test fakes it, or AiServiceContainerTest asks the real one. -->
+        <env name="AI_SERVICE_URL" value="http://ai:8000"/>
+        <env name="AI_REQUEST_SECRET" value="request-secret-for-the-tests-0123456789"/>
+        <env name="AI_ANSWER_SECRET" value="answer-secret-for-the-tests-01234567890"/>
         <!-- No film cutter runs in the tests: FreeRoom finds no folder there and knows nothing, unless a test says so. -->
         <env name="FILM_FOLDER" value="/tmp/dorodi-test-films"/>
         <env name="FILES_BUCKET_VAULT" value="dorodi-test-vault"/>

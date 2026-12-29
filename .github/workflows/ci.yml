@@ -70,6 +70,13 @@ jobs:
           python3 scripts/spec-columns.py --check
           python3 scripts/spec-settings.py --check
           python3 scripts/spec-permissions.py --check
+          python3 scripts/ai-contract.py --check
+
+      - name: AI service, Python checks and tests in its own image
+        working-directory: .
+        run: |
+          docker build --target test -t dorodi-ai:test services/ai
+          docker run --rm --network none dorodi-ai:test
 
       - &php
         name: Setup PHP 8.5
