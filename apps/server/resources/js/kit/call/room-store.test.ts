@@ -445,6 +445,49 @@ describe('the question every ten seconds', () => {
         expect(talks).toHaveBeenCalled();
     });
 
+    it('takes the first of two answers when it comes first: a later question does not make it worthless', async () => {
+        const store = open();
+        await store.join();
+        const waits: ((data: CallState) => void)[] = [];
+        requestJson.mockImplementation((url: string) =>
+            url === '/state'
+                ? new Promise((done) =>
+                      waits.push((data) => done(ok(data) as never)),
+                  )
+                : Promise.resolve(ok(null)),
+        );
+        void store.ask();
+        void store.ask();
+        waits[0]!({ ...talking, now: '2027-01-15T07:01:00Z' });
+        await vi.advanceTimersByTimeAsync(1);
+        expect(lines.all[0]?.hears.at(-1)).toBe(true);
+
+        waits[1]!({ ...talking, now: '2027-01-15T07:01:01Z' });
+        await vi.advanceTimersByTimeAsync(1);
+        expect(store.snapshot().state.now).toBe('2027-01-15T07:01:01Z');
+    });
+
+    it('leaves an answer to an earlier question that comes after a later one, also within the same second', async () => {
+        const store = open();
+        await store.join();
+        const waits: ((data: CallState) => void)[] = [];
+        requestJson.mockImplementation((url: string) =>
+            url === '/state'
+                ? new Promise((done) =>
+                      waits.push((data) => done(ok(data) as never)),
+                  )
+                : Promise.resolve(ok(null)),
+        );
+        void store.ask();
+        void store.ask();
+        waits[1]!({ ...talking, now: '2027-01-15T07:01:00Z' });
+        await vi.advanceTimersByTimeAsync(1);
+        waits[0]!({ ...waiting, now: '2027-01-15T07:01:00Z' });
+        await vi.advanceTimersByTimeAsync(1);
+
+        expect(lines.all[0]?.hears.at(-1)).toBe(true);
+    });
+
     it('takes no answer that is older than what it knows', async () => {
         const store = open();
         server.state = talking;
