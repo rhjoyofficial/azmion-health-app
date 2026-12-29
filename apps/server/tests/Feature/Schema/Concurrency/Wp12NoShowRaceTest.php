@@ -14,6 +14,7 @@ use App\Modules\Booking\Support\BookingPermissions;
 use App\Modules\Booking\Support\CancelBy;
 use App\Modules\Booking\Support\PatientLine;
 use App\Modules\Payments\Contracts\BookingDebts;
+use Database\Seeders\Core\NotificationTemplateSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
@@ -43,6 +44,8 @@ beforeEach(function (): void {
         }
     });
     $this->pair->committed(fn () => BookingFixtures::shop());
+    // Without the words of a notice every booking would report a fault of its own.
+    $this->pair->committed(fn () => (new NotificationTemplateSeeder)->run());
     // The clock reports what fails and goes on. Here every report is an error of its side: whoever comes second at REPEATABLE READ has to do
     // the work once more, and with the locks in place nobody runs into the guard that a changed row has besides them.
     Exceptions::fake()->throwOnReport();
