@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Settings\SettingsService;
 use App\Modules\Payments\Actions\Approvals\DecideApproval;
 use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
 use App\Modules\Payments\Actions\Refunds\TellPanel;
@@ -11,10 +12,12 @@ use App\Modules\Payments\Actions\Wallet\StopWalletPayout;
 use App\Modules\Payments\Actions\Wallet\TellPayoutPanel;
 use App\Modules\Payments\Gateway\PracticeRefund;
 use App\Modules\Payments\Models\MoneyApproval;
+use App\Modules\Payments\Models\MoneyDifference;
 use App\Modules\Payments\Models\WalletPayout;
 use App\Modules\Payments\Support\MoneyNotices;
 use App\Modules\Payments\Support\PayoutAccount;
 use App\Modules\Payments\Support\SumLists;
+use App\Modules\Payments\Support\WalletBalance;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -98,9 +101,9 @@ describe('back to the card', function (): void {
         expect(($this->rows)())->toBe([['failed', 500, true], ['requested', 500, false]]);
     })->with(['at once' => PracticeRefund::Refused, 'when it is asked, because it never heard of it' => PracticeRefund::Lost]);
 
-    it('asks two people what stands in the panel when the bank says nothing for days', function (bool $arrived): void {
+    it('asks two people what stands in the panel when the bank says nothing for days', function (bool $arrived, PracticeRefund $how): void {
         [$row] = ($this->ask)(500);
-        Back::play(PracticeRefund::OnItsWay, $this->payment);
+        Back::play($how, $this->payment);
         foreach (range(1, 60) as $ignored) {
             $this->clock->advance('6 hours');
             Back::due();
@@ -112,7 +115,66 @@ describe('back to the card', function (): void {
         app(DecideApproval::class)->handle($this->bob, $asked->id, true);
         expect(($this->rows)())->toBe([[$arrived ? 'paid' : 'failed', 500, true]])->and(Pay::balances())->toBe($arrived ? [] : [1100 => 500, 2200 => 500])
             ->and(Back::differences())->toBe([['refund_unknown', 'solved']]);
-    })->with(['arrived' => true, 'not arrived' => false]);
+    })->with(['arrived' => [true, PracticeRefund::OnItsWay], 'not arrived' => [false, PracticeRefund::Cancelled]]);
+
+    it('is asked of the bank once more before "not arrived" is written: the same money never leaves twice', function (PracticeRefund $now, string $problem, array $rows, array $balances, string $request): void {
+        [$row] = ($this->ask)(500);
+        Back::play(PracticeRefund::OnItsWay, $this->payment);
+        foreach (range(1, 60) as $ignored) {
+            $this->clock->advance('6 hours');
+            Back::due();
+        }
+        $asked = app(TellPayoutPanel::class)->ask($this->ann, $row->id, false, 'It does not stand in the panel.');
+        Back::play($now, $this->payment);
+
+        // The second person hears what the bank said; the wallet does not grow.
+        expect(Pay::problem(fn () => app(DecideApproval::class)->handle($this->bob, $asked->id, true)))->problem->toBe($problem)->status->toBe(409);
+        Pay::commitChecks();
+        expect(($this->rows)())->toBe($rows)->and(Pay::balances())->toBe($balances)->and($asked->refresh()->status)->toBe($request)->and(app(WalletBalance::class)->free($this->user->id))->toBe(0);
+    })->with([
+        'it has arrived' => [PracticeRefund::Refunded, 'bank_says_arrived', [['paid', 500, true]], [], 'expired'],
+        'it is on its way' => [PracticeRefund::OnItsWay, 'bank_still_working', [['initiated', 500, true]], [1100 => 500, 2210 => 500], 'pending'],
+        'it does not answer' => [PracticeRefund::NoAnswer, 'bank_gives_no_answer', [['initiated', 500, true]], [1100 => 500, 2210 => 500], 'pending'],
+    ]);
+
+    it('is a difference for finance when it arrives after two people said that it did not, and nothing is booked by itself', function (): void {
+        Back::play(PracticeRefund::NoAnswer, $this->payment);
+        [$row] = ($this->ask)(500);
+        foreach (range(1, 60) as $ignored) {
+            $this->clock->advance('6 hours');
+            Back::due();
+        }
+        // The bank never gave a number to ask with, so the two people decide.
+        app(DecideApproval::class)->handle($this->bob, app(TellPayoutPanel::class)->ask($this->ann, $row->id, false, 'It does not stand in the panel.')->id, true);
+        $inTheWallet = [1100 => 500, 2200 => 500];
+        expect(($this->rows)())->toBe([['failed', 500, true]])->and(Pay::balances())->toBe($inTheWallet);
+
+        Back::play(PracticeRefund::Refunded, $this->payment);
+        foreach (range(1, 3) as $ignored) {
+            $this->clock->advance('25 hours');
+            Back::due();
+        }
+        expect(Back::differences())->toBe([['refund_unknown', 'solved'], ['refund_amount', 'open']])
+            ->and(MoneyDifference::query()->where('kind', 'refund_amount')->sole())->wallet_payout_id->toBe($row->id)->expected_paisa->toBe(0)->found_paisa->toBe(50000)
+            ->and(($this->rows)())->toBe([['failed', 500, true]])->and(Pay::balances())->toBe($inTheWallet)->and(Back::told($this->ann))->toContain(MoneyNotices::FOR_FINANCE_DIFFERENCE)
+            ->and($row->refresh()->next_check_at)->toBeNull();
+    });
+
+    it('is asked about for some days after two people said that it did not arrive, and not for ever', function (): void {
+        [$row] = ($this->ask)(500);
+        Back::play(PracticeRefund::Cancelled, $this->payment);
+        $this->clock->advance('6 hours');
+        Back::due();
+        app(DecideApproval::class)->handle($this->bob, app(TellPayoutPanel::class)->ask($this->ann, $row->id, false, 'It does not stand in the panel.')->id, true);
+        $days = app(SettingsService::class)->int('refunds.on_its_way_days');
+        expect($row->refresh())->status->toBe('failed')->next_check_at->not->toBeNull();
+
+        foreach (range(0, $days) as $ignored) {
+            $this->clock->advance('25 hours');
+            Back::due();
+        }
+        expect($row->refresh()->next_check_at)->toBeNull()->and(Back::differences())->toBe([['refund_unknown', 'solved']]);
+    });
 });
 
 describe('to an account', function (): void {

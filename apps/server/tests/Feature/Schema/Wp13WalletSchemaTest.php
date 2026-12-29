@@ -99,6 +99,7 @@ describe('wallet money back to a card', function (): void {
         schemaRefuses(wp13b_write($id, ['gateway_refund_no' => 'R2']), 'never change');
         schemaRefuses(wp13b_write($id, ['status' => 'approved']), 'may not move from initiated to approved');
         schemaRefuses(wp13b_write($id, ['status' => 'paid', 'ended_at' => now(), 'next_check_at' => null]), 'wallet_payouts_end_check');
+        schemaRefuses(wp13b_write($id, ['status' => 'paid', 'ended_at' => now(), 'end_entry_id' => wp13b_entry('wallet_payout_sent')]), 'wallet_payouts_sent_check');
         schemaAccepts(wp13b_write($id, ['status' => 'paid', 'ended_at' => now(), 'end_entry_id' => wp13b_entry('wallet_payout_sent'), 'next_check_at' => null]));
         schemaRefuses(wp13b_write($id, ['status' => 'failed']), 'may not move from paid to failed');
         schemaRefuses(wp13b_write($id, ['returned_at' => now(), 'return_entry_id' => wp13b_entry('wallet_payout_failed')]), 'wallet_payouts_returned_check');
@@ -111,9 +112,9 @@ describe('wallet money back to a card', function (): void {
         $first = wp13b_to_card($payment, 150);
         schemaRefuses(fn () => wp13b_to_card($payment, 51), 'more than the 200 taka');
         schemaAccepts(fn () => wp13b_to_card($payment, 50));
-        // What the bank refused counts no more.
+        // What did not arrive counts no more. The bank may still be asked about it for some days.
         wp13b_write($first, ['status' => 'initiated', 'sent_at' => now(), 'gateway_refund_no' => 'R1'])();
-        wp13b_write($first, ['status' => 'failed', 'ended_at' => now(), 'end_entry_id' => wp13b_entry('wallet_payout_failed')])();
+        wp13b_write($first, ['status' => 'failed', 'ended_at' => now(), 'end_entry_id' => wp13b_entry('wallet_payout_failed'), 'next_check_at' => now()->addDay()])();
         schemaAccepts(fn () => wp13b_to_card($payment, 150));
         schemaRefuses(fn () => wp13b_to_card(wp13b_card(0), 1), 'more than the 0 taka');
     });
