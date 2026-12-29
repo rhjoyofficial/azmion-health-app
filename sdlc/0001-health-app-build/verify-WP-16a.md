@@ -85,6 +85,7 @@ All ten steps passed in one run on `cf47dfaaa` (log `journey17`, exit 0), before
 
 - Real phones, mobile networks, TURN, battery, a phone turned round, an ordinary call in the middle (list in the plan, "What only two real phones can show"). See FOR JOY.
 - Firefox and Safari. The two browsers were Chromium.
+- The live line together with two browsers. The journey runs without it, so the pages ask every ten seconds. That an event is sent, that only those of the consult may listen, and that a page asks at once when one comes is tested on each side by itself.
 - 20 rooms at the same time with real browsers.
 - The new Bangla has not been read by a native reader.
 
