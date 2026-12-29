@@ -362,6 +362,14 @@ try {
     // 4. The doctor starts, and the two hear and see each other.
     const start = doctor.button('call.doctor.start');
     await until('the doctor may start', () => start.isEnabled());
+    // What one empty question costs on this server: the seconds after "Start" are to be read beside it.
+    const empty = [];
+    for (let time = 0; time < 5; time += 1) {
+        const asked = Date.now();
+        await doctor.page.request.get('/up');
+        empty.push(Date.now() - asked);
+    }
+    console.log(`   An empty question to the server: ${empty.join(', ')} ms.`);
     const began = Date.now();
     await start.click();
     await Promise.all(
