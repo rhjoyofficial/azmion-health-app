@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from app.contract import JobAnswer
-from app.signature import VALID_SECONDS
+from app.signature import BODY_SECONDS, LEAD_SECONDS, VALID_SECONDS
 
 MOST_OPEN = 32
 MOST_KEPT = 512
@@ -22,8 +22,8 @@ MOST_SOUND_BYTES = 96 * 1_048_576
 MOST_BYTES = MOST_SOUND_BYTES + 32 * 1_048_576
 KEEP_SOUND_SECONDS = 120.0
 KEEP_ANSWER_SECONDS = 600.0
-# A signature is good for a minute before and after its time, so for two in all.
-KEEP_GONE_SECONDS = 2.0 * VALID_SECONDS + 30
+# Longer than any old call can matter: signed a little ahead, sent at the last second, its body as slow as it may be, and some to spare.
+KEEP_GONE_SECONDS = LEAD_SECONDS + VALID_SECONDS + BODY_SECONDS + 35
 
 
 class Busy(Exception):  # noqa: N818

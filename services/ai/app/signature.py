@@ -5,7 +5,11 @@ import hmac
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+# A call is good from a little before its time (the clock of our server may run ahead) to a minute after it, counted at its last byte.
+LEAD_SECONDS = 5
 VALID_SECONDS = 60
+# The whole body, from its first to its last byte. It belongs to the numbers above: app/store.py adds them up.
+BODY_SECONDS = 20.0
 SHORTEST_SECRET = 32
 
 
@@ -39,6 +43,10 @@ def sign_call(secrets: Secrets, method: str, path: str, timestamp: str, content_
     return _sign(secrets.request, method, path, timestamp, content_hash)
 
 
+def is_fresh(signed_at: int, now: int) -> bool:
+    return -LEAD_SECONDS <= now - signed_at <= VALID_SECONDS
+
+
 def check_call(secrets: Secrets, method: str, path: str, headers: Mapping[str, str], now: int) -> SignedCall | None:
     """Looks at the headers alone, so that nobody without the secret makes us read a body. The caller holds the body against body_hash."""
     timestamp = headers.get("x-timestamp", "")
@@ -46,7 +54,7 @@ def check_call(secrets: Secrets, method: str, path: str, headers: Mapping[str, s
     signature = headers.get("x-signature", "")
     if not (timestamp.isascii() and timestamp.isdigit() and len(timestamp) <= 12):  # noqa: PLR2004
         return None
-    if abs(now - int(timestamp)) > VALID_SECONDS:
+    if not is_fresh(int(timestamp), now):
         return None
     expected = sign_call(secrets, method, path, timestamp, content_hash)
     if not hmac.compare_digest(expected.encode(), signature.encode()):

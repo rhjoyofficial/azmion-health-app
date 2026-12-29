@@ -17,7 +17,7 @@ from app.adapters import practice
 from app.adapters.contracts import Adapter, Task
 from app.contract import INPUTS_OF, NEEDS_SOUND, JobAnswer, JobRequest, RefusalCode
 from app.runner import run
-from app.signature import Secrets, SignedCall, answer_headers, body_hash, check_call
+from app.signature import BODY_SECONDS, LEAD_SECONDS, Secrets, SignedCall, answer_headers, body_hash, check_call, is_fresh
 from app.sounds import MAX_BYTES as SOUND_BYTES
 from app.sounds import is_sound
 from app.store import MOST_BYTES, MOST_SOUND_BYTES, Busy, Gone, OtherContent, Room, Store
@@ -30,6 +30,7 @@ STATUS_OF: dict[RefusalCode, int] = {
     "bad_signature": 401,
     "unknown_job": 404,
     "other_content": 409,
+    "too_slow": 408,
     "no_sound": 409,
     "forgotten": 410,
     "too_big": 413,
@@ -53,8 +54,10 @@ class Service:
     store: Store
     wait_seconds: float = WAIT_SECONDS
     clock: Callable[[], float] = time.time
-    # A restart forgets which tasks were deleted, so nothing that was signed before it is listened to.
+    # A restart forgets which tasks were deleted, so no call that the one before may have taken is listened to: also not one that was
+    # signed a little ahead. For the first seconds that is every call; our server then signs anew and tries again.
     began: int = field(default_factory=lambda: int(time.time()))
+    body_seconds: float = BODY_SECONDS
 
 
 def say(job: str, kind: str, status: str, error: str | None, ms: int) -> None:
@@ -90,7 +93,7 @@ def create_app(service: Service) -> ASGIApp:  # noqa: C901 the five doors stand 
 
     def is_known(request: Request) -> SignedCall:
         call = check_call(service.secrets, request.method, request.url.path, request.headers, int(service.clock()))
-        if call is None or request.url.query != "" or call.signed_at < service.began:
+        if call is None or request.url.query != "" or call.signed_at <= service.began + LEAD_SECONDS:
             raise Refused("bad_signature")
         return call
 
@@ -102,15 +105,25 @@ def create_app(service: Service) -> ASGIApp:  # noqa: C901 the five doors stand 
         return signed(call, job, STATUS_OF[code], json.dumps({"error": code}).encode())
 
     async def read(request: Request, call: SignedCall, most: int, room: Room) -> bytes:
-        """Counted while it comes in: a wrong length in the head deceives nobody, and what is half here is in the account too."""
+        """Counted while it comes in: a wrong length in the head deceives nobody, and what is half here is in the account too.
+
+        One time limit for all of it, and the signature must still be good at the end. Else somebody with an old head could let its body
+        drip until the deleted id is forgotten. After this nothing waits any more before the store is asked.
+        """
         parts: list[bytes] = []
         size = 0
-        async for part in request.stream():
-            size += len(part)
-            if size > most:
-                raise Refused("too_big")
-            room.grow(len(part))
-            parts.append(part)
+        try:
+            async with asyncio.timeout(service.body_seconds):
+                async for part in request.stream():
+                    size += len(part)
+                    if size > most:
+                        raise Refused("too_big")
+                    room.grow(len(part))
+                    parts.append(part)
+        except TimeoutError:
+            raise Refused("too_slow") from None
+        if not is_fresh(call.signed_at, int(service.clock())):
+            raise Refused("too_slow")
         body = b"".join(parts)
         if body_hash(body) != call.body_hash:
             raise Refused("bad_signature")
