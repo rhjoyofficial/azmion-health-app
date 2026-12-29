@@ -44,7 +44,7 @@ Sources: `requirements.md`, `build-readiness.md`, `spec/01` to `spec/06`, the co
 - **Tables:** `backup_runs`, `service_checks`, `deletion_logs` (append-only), `fraud_signals`, `legal_holds`.
 - **Rights:** `foundation.backups.read_status` (ADM), `foundation.service_status.read` (OPS, ADM), `foundation.fraud.work` (ADM; FIN only refund and coupon signals). No new right.
 - **Data rights (WP-08):** `PersonDataMap` (every column that points at a person, with its rule), `PersonDataSection`, `UserDataSection`, `ErasureRun`, `LegalHolds`, `EraseAccount`, `HealthRecordYears`, `TombstoneLogin`.
-- **Jobs with a rule of their own:** `PurgeIntakeAfterYearsJob`, `PruneAuthRecords`, `PruneExportsJob`, `PurgeDeletedVaultFilesJob`, `PruneRejectedApplicationsJob`.
+- **Jobs with a rule of their own:** `PurgeIntakeAfterYearsJob`, `PruneAuthRecords`, `PruneExportsJob`, `PurgeDeletedVaultFilesJob`, `PruneRejectedApplicationsJob`; later `EndOldAiWords` (WP-20) and `EndOldTalks` (WP-21), which delete by themselves and get only a health line here.
 - **Settings:** 35 keys `retention.*`, `fraud.max_accounts_per_device` (8), `refunds.signal_count`.
 - **Health:** `HealthCheck`, `HealthReport`, `/api/v1/health` and twelve checks (database, cache, store, queue, call server, night of the money, files without a row, and so on). Nobody is told when one is red.
 - **Fraud:** `RaiseFraudSignal`, `WatchRepeatedRefunds` (WP-13). **Audit:** daily seals, `audit:verify-seals`. **Alarm:** the alarm phones of WP-15b (planned, not built yet).
@@ -98,7 +98,7 @@ Not tried: pgBackRest itself, the scanner, a restore at real size.
 
    | Built in 25b | Listed as "not yet" |
    |---|---|
-   | devices and sign-ins, service checks, backup runs, call quality, AI drafts and chats (when WP-19 to 21 are in), video events, reports of videos, fraud signals (2 years), closed accounts (+1 year), the whole health record (5 years after the last activity) | complaints, support, reviews (through `SupportRetentionDoor`), incidents, quality, perks, operations, doctors who left, data rights requests; finance, consent, audit and access logs, deletion log |
+   | devices and sign-ins, service checks, backup runs, call quality, video events, reports of videos, fraud signals (2 years), closed accounts (+1 year), the whole health record (5 years after the last activity) | complaints, support, reviews (through `SupportRetentionDoor`), incidents, quality, perks, operations, doctors who left, data rights requests; finance, consent, audit and access logs, deletion log |
 
    The health record is built now although it is due late, because FR-FND-09 is a "must" and the test clock can prove it.
 8. **A legal hold is asked twice:** in the list and again under the lock of the person's row, as `PurgeIntakeAfterYearsJob` does. The person's row is written without a change, so a new booking or a new hold at the same second is seen.

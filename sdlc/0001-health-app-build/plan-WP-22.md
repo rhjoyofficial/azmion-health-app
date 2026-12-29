@@ -19,7 +19,7 @@ Sources: `requirements.md`, `build-readiness.md`, `spec/01` to `spec/06`, the co
 | Part | What | Needs first |
 |---|---|---|
 | **22a, the main way** | partners and their logins, their prices, lab orders, medicine orders, payment, money back, partner page, office page, lab report into the vault | 13a, 15a, 18a. Medicines and "tests from the prescription" also need WP-17 |
-| **22b** | nursing and physio, clinics by area, visit request, packages, family plans, use of a package at a booking | 22a, 14a |
+| **22b** | nursing and physio, clinics by area, visit request, packages, family plans, use of a package at a booking, **paying the partners their share** (22) | 22a, 14a |
 | **22c** | insurance claims, company plans, messages to partner computers | 22b, a real partner that asks for it |
 
 22a works for a patient who chooses tests from the lab's own list, so it does not have to wait for WP-17. The switches of 22b and 22c stay off, and their tiles are hidden.
@@ -41,7 +41,7 @@ Sources: `requirements.md`, `build-readiness.md`, `spec/01` to `spec/06`, the co
 | FR-SVC-07 | family plan; company plan | 22b; 22c | `BuyPlan`, `ChangePlanMembers` | `PlanTest` |
 | FR-SVC-08 | claim to a sample insurer | 22c, switch | `FileClaim`, PA-69, AD-51 | `ClaimTest` |
 
-**Not in WP-22:** paying the partners their share (WP-24, payouts); orders by a health worker (WP-24, CR-42); lab values and the alarm on a dangerous value (18b); the app screens (WP-30); deletion after years (WP-25).
+**Not in WP-22:** orders for partners placed by a health worker (24c builds booking and joining only, nobody has these yet); lab values and the alarm on a dangerous value (18b); the app screens (WP-30); deletion after years (WP-25).
 
 ## What is there already and used again
 
@@ -151,8 +151,8 @@ The 22b table and the columns `wanted_*`, `visitor_*`, `contact_hidden_at`, `wit
 
 19. **A sale is a second kind of basket.** `PurposeFacts` gets a sale side (lines, partner, share), and the doctor's fields become optional. `BuyBasket`, `PriceLines` and `IssuePaper` branch on it; the consult path keeps its tests unchanged. `Postings::sale()` is the only new writer: 1,000 taka with a share of 10 % gives Dr 1100 1,000, Cr 2300 900, Cr 4140 100 (spec row 17). Our share is rounded down to whole taka; the partner gets the rest.
 20. **The share comes from** the partner's own value, else `services.commission_bp`. It is copied at payment. A change needs a second person (`SECOND_PERSON_KEYS`).
-21. **Money back** goes through `OpenRefund::forSale` in the same shares it came in: `partner_back_taka` and our part. 2300 may never go below zero. If WP-24 has already paid the partner, the missing part is booked as goodwill (5150), and the office sees it as owed by the partner.
-22. **The partner's money is "ready" only after the order is completed.** WP-24 reads `status = completed` and pays out. Nothing is paid out here.
+21. **Money back** goes through `OpenRefund::forSale` in the same shares it came in: `partner_back_taka` and our part. 2300 may never go below zero. If the partner was already paid (22), the missing part is booked as goodwill (5150), and the office sees it as owed by the partner.
+22. **The partner's money is "ready" only after the order is completed.** WP-13 pays only doctors and WP-24 pays nobody, so it is built here, in 22b, before real partners start: NEW table `partner_payouts` (partner, period, sum, bank reference, status `drafted`, `approved`, `paid`, made by, approved by; unique per partner and period) with `partner_payout_items` (order, unique). Finance makes a list of the completed orders of the month, a second person approves, the money is sent by hand at the bank, then the reference is typed in: Dr 2300, Cr 1000. The partner sees the list on its page. The right is that of the doctors' payouts (WP-13).
 23. **Who gets what back** (default 2): partner says no, stays silent, or the prescription was stopped: all. Patient leaves before the partner's yes: all. After it: default 2.
 24. **No health word leaves the house.** The bank sees "Dorodi service". SMS and notices say "your order SO-...". The receipt names the lines, because the patient needs it, and lies behind the login.
 25. **Payment too late, twice, or for an order that has ended:** the table of WP-13 (S1 and following) holds unchanged; `confirm()` says "no longer wanted" and all of it goes back.
@@ -294,7 +294,8 @@ A and C touch modules of others: each change there is a new door or branch, and 
 |---|---|---|---|
 | Can a pharmacist see the diagnosis | spec/03 9.4 "the sent prescription" | plan WP-17, decision 35 | no diagnosis |
 | Sale in the payment module | `checkouts` allows `service_order` | `BuyBasket` throws for all but `booking` | build it (19) |
-| Health worker orders | matrix gives HW the right S | CR-42: visits and orders in WP-24 | WP-24 |
+| Health worker orders | matrix gives HW the right S | plan WP-24 builds booking and joining only | open, not in 22a |
+| Who pays the partners | WP-13: doctors only | plan WP-24: payouts are WP-13's | here, 22b (22) |
 | `in_progress` to `cancelled` | the guard forbids it | a spoiled sample happens | allowed for the office |
 
 **Changes to the spec this plan carries (for the lead to number):** new columns and `order_numbers`, `purchase_intents`; `sent_at` as the border of the partner; one offer without other brands; withdrawal of a report; refund reasons.
@@ -336,6 +337,7 @@ All four are settings or stand in one place, and can be changed without a rebuil
 | A13 | A package is used and given back in the same second | MEDIUM | trigger, tried |
 | A14 | False medicine orders keep a pharmacy busy | LOW | 3 open per person, limit per login |
 | A15 | Address of a partner's computer points into our own network | MEDIUM | 33: HTTPS, no private addresses, admin only |
+| A17 | No plan paid the partners: 13, 22 and 24 each named another | HIGH | 22: built in 22b |
 | A16 | The way back leaves a constraint behind | MEDIUM | found in the trial; dropped by name, test |
 
 **Gate:** accepted (status line). Main reads the plan, then 22a can start after 13a, 15a and 18a are merged.
