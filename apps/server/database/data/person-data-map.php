@@ -134,6 +134,13 @@ return [
         'refund_requests.for_user_id' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => true],
         'refund_requests.reason' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'anonymise:reason', 'owner_wp' => 'WP-13', 'implemented' => true],
         'refund_requests.answer' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'anonymise:answer', 'owner_wp' => 'WP-13', 'implemented' => true],
+        // Wallet money that leaves (013020). Name and number of the account go with the login, and in any case some time after the last
+        // payout (WipeOldAccountsJob); the last digits stay with the money. Why we corrected a wallet by hand is our word about the payer.
+        'wallet_payouts.user_id' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => true],
+        'wallet_payouts.account_name' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'anonymise:account_name', 'owner_wp' => 'WP-13', 'implemented' => true],
+        'wallet_payouts.account_enc' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'anonymise:account_enc', 'owner_wp' => 'WP-13', 'implemented' => true],
+        'wallet_adjustments.user_id' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => true],
+        'wallet_adjustments.reason' => ['subject' => 'person', 'export' => 'none: words of the office about the payer; no page of the patient shows them', 'erase' => 'anonymise:reason', 'owner_wp' => 'WP-13', 'implemented' => true],
         'coupon_redemptions.user_id' => ['subject' => 'person', 'export' => 'perks.perks', 'erase' => 'keep_until_retention:retention.perks.years', 'owner_wp' => 'WP-14', 'implemented' => false],
         'invite_codes.user_id' => ['subject' => 'person', 'export' => 'perks.perks', 'erase' => 'delete', 'owner_wp' => 'WP-14', 'implemented' => false],
         'invite_redemptions.invitee_user_id' => ['subject' => 'person', 'export' => 'perks.perks', 'erase' => 'keep_until_retention:retention.perks.years', 'owner_wp' => 'WP-14', 'implemented' => false],
@@ -204,7 +211,7 @@ return [
         'intake_forms.submitted_by', 'journal_entries.created_by', 'legal_holds.placed_by', 'legal_holds.released_by',
         'medication_reminders.paused_by', 'medicine_import_batches.imported_by', 'money_approvals.decided_by',
         'money_approvals.requested_by', 'money_differences.solved_by', 'notification_templates.edited_by',
-        'observations.entered_by', 'patient_dues.waived_by', 'payout_runs.approved_by', 'payout_runs.created_by',
+        'observations.entered_by', 'patient_dues.waived_by', 'payout_holds.lifted_by', 'payout_holds.opened_by', 'payout_runs.approved_by', 'payout_runs.created_by',
         'person_allergies.recorded_by', 'person_conditions.recorded_by', 'person_identities.verified_by',
         'persons.created_by', 'phone_change_requests.approved_by', 'phone_change_requests.checked_by',
         'prescription_shares.shared_by', 'quality_reviews.reviewer_id', 'recording_mode_rules.set_by',
@@ -215,7 +222,8 @@ return [
         'settlement_rows.resolved_by', 'staff_approvals.decided_by', 'staff_approvals.requested_by',
         'staff_profiles.created_by', 'staff_profiles.updated_by', 'support_tasks.assigned_to',
         'support_threads.assigned_to', 'token_earn_rules.created_by', 'user_roles.granted_by',
-        'user_two_factor.enrol_opened_by', 'vault_items.uploaded_by', 'withdrawal_requests.decided_by',
+        'user_two_factor.enrol_opened_by', 'vault_items.uploaded_by', 'wallet_adjustments.agreed_by', 'wallet_adjustments.made_by',
+        'withdrawal_requests.decided_by',
     ],
 
     'identifying_columns' => [
@@ -227,5 +235,6 @@ return [
         'duty_shift_swap_requests.note', 'duty_shift_swap_requests.decided_reason', 'bookings.cancel_reason',
         'refund_requests.reason', 'refund_requests.answer',
         'payments.hold_note', 'refunds.rule_snapshot', 'patient_dues.waive_reason', 'money_approvals.reason', 'money_differences.note',
+        'wallet_payouts.account_name', 'wallet_payouts.account_enc', 'wallet_adjustments.reason',
     ],
 ];
