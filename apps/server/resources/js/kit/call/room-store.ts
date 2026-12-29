@@ -212,11 +212,23 @@ export class CallRoomStore {
     private follow(): void {
         const { room, isOver } = this.view.state;
 
+        if (isOver) {
+            // Nobody is seen or heard after the end, and no light of a camera stays on beside "the call is over".
+            this.wantsIn = false;
+
+            if (this.view.phase !== 'outside') {
+                this.goOutside(null);
+            }
+            this.closeDevices();
+
+            return;
+        }
+
         if (this.place === null || this.view.phase === 'entering') {
             return;
         }
 
-        if (room === null || isOver) {
+        if (room === null) {
             this.wantsIn = false;
             this.goOutside(null);
 
