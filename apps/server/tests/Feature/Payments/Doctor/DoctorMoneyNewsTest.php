@@ -15,9 +15,11 @@ use App\Modules\Payments\Http\Support\WaitingRows;
 use App\Modules\Payments\Jobs\PayShiftJob;
 use App\Modules\Payments\Jobs\ReleaseEarningsJob;
 use App\Modules\Payments\Models\MoneyDifference;
+use App\Modules\Payments\Support\Postings;
 use Database\Seeders\Core\NotificationTemplateSeeder;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Support\DoctorMoneyFixtures as Earn;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PayFixtures as Pay;
@@ -68,14 +70,14 @@ it('shows on the pages of finance what waits about a payout, and who may answer 
 });
 
 it('finds in the night money of a withdrawal that no request explains', function (): void {
-    $request = Earn::approved($this->one, $this->doctor, 1000);
+    Earn::approved($this->one, $this->doctor, 1000);
     app()->forgetScopedInstances();
     app(CompareSums::class)->handle();
     // The ready money came from nowhere in these tests; the list of the withdrawals agrees.
     $account = DB::table('ledger_accounts')->where('code', '2120-doctor-payable-in-payout')->value('id');
     expect(MoneyDifference::query()->where('ledger_account_id', $account)->exists())->toBeFalse();
 
-    DB::table('withdrawal_requests')->where('id', $request->id)->update(['amount_taka' => 900]);
+    app(Postings::class)->withdrawalApproved((string) Str::uuid7(), $this->doctor, 100);
     app(CompareSums::class)->handle();
 
     expect(MoneyDifference::query()->where('ledger_account_id', $account)->sole()->only(['kind', 'status']))->toBe(['kind' => 'ledger', 'status' => 'open']);

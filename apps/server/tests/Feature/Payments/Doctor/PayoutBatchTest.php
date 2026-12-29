@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Models\User;
 use App\Modules\Payments\Actions\Approvals\DecideApproval;
 use App\Modules\Payments\Actions\Payouts\ApproveBatch;
 use App\Modules\Payments\Actions\Payouts\CancelBatch;
@@ -39,10 +40,10 @@ beforeEach(function (): void {
 
 // Why a doctor may not be paid: the word, and what happened.
 dataset('payout stops', [
-    'the payouts are stopped' => ['payout_on_hold', fn () => fn (string $doctor) => PayoutHold::factory()->create(['doctor_id' => $doctor])],
-    'the account is new' => ['payout_account_new', fn () => fn (string $doctor) => Earn::account($doctor, daysAgo: 1)],
-    'there is no account' => ['payout_no_account', fn () => fn (string $doctor) => DB::table('doctors')->where('id', $doctor)->update(['payout_account_enc' => null])],
-    'a refund took more than was left' => ['payout_below_zero', fn () => fn (string $doctor) => Earn::ready($doctor, -501)],
+    'the payouts are stopped' => ['payout_on_hold', fn (string $doctor) => PayoutHold::factory()->create(['doctor_id' => $doctor])],
+    'the account is new' => ['payout_account_new', fn (string $doctor) => Earn::account($doctor, daysAgo: 1)],
+    'there is no account' => ['payout_no_account', fn (string $doctor) => DB::table('doctors')->where('id', $doctor)->update(['payout_account_enc' => null])],
+    'a refund took more than was left' => ['payout_below_zero', fn (string $doctor) => Earn::ready($doctor, -501)],
 ]);
 
 it('makes a draft with the accounts as they are now, and moves nothing in the books', function (): void {
@@ -99,8 +100,10 @@ it('keeps the account of the batch when the doctor changes it afterwards', funct
 it('needs two people, by login and by phone', function (): void {
     $run = Earn::batch($this->maker, ...$this->requests);
     expect(($this->problem)(ApproveBatch::class, $this->maker, $run->id))->toBe('batch_same_person');
-    Pay::samePhone($this->third, $this->maker);
-    expect(($this->problem)(ApproveBatch::class, $this->third, $run->id))->toBe('batch_same_person');
+    // Two logins of one kind cannot have one number, a login of another kind can.
+    $twin = User::factory()->withPhone()->create(['account_kind' => 'doctor']);
+    Pay::samePhone($twin, $this->maker);
+    expect(($this->problem)(ApproveBatch::class, $twin, $run->id))->toBe('batch_same_person');
 
     ($this->call)(ApproveBatch::class, $this->approver, $run->id);
 

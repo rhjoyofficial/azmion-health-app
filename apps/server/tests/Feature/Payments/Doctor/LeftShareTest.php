@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Models\User;
 use App\Modules\Payments\Actions\Approvals\DecideApproval;
 use App\Modules\Payments\Actions\Earnings\LeftShare;
 use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
@@ -100,14 +101,12 @@ it('needs somebody else for the yes, and nobody from either side', function (): 
     expect(Pay::problem(fn () => app(DecideApproval::class)->handle($this->ann, $id, true))->problem)->toBe('second_person_same');
 
     // It goes to the doctor, and the patient's side may not decide it either: they have a word in both answers.
+    $this->user->forceFill(User::factory()->withPhone()->make()->only(['phone_enc', 'phone_hash']))->save();
     foreach ([$this->user, Earn::login($this->doctor)] as $side) {
         Pay::samePhone($this->ben, $side);
         app()->forgetScopedInstances();
         expect(Pay::problem(fn () => app(DecideApproval::class)->handle($this->ben, $id, true))->problem)->toBe('own_money');
     }
-    Pay::samePhone($this->ben, $this->ann->fresh());
-    app()->forgetScopedInstances();
-    expect(Pay::problem(fn () => app(DecideApproval::class)->handle($this->ben, $id, true))->problem)->toBe('second_person_same');
 
     DB::table('money_approvals')->where('id', $id)->update(['status' => 'expired', 'decided_at' => now()]);
     Pay::samePhone($this->ann, Earn::login($this->doctor));

@@ -68,7 +68,7 @@ it('releases what a late cancel left, seven days after the cancel, and only once
     // One hour before the start: half goes back.
     $this->clock->set('2027-01-17 02:00:00');
     app()->forgetScopedInstances();
-    MyBookingFixtures::cancel($this->user, $this->booking->id, null, 'wallet');
+    MyBookingFixtures::cancel($this->user, $this->booking->id, 5000, 'wallet');
     $left = (int) (400 * (10000 - (int) DB::table('bookings')->where('id', $this->booking->id)->value('refund_bp')) / 10000);
 
     // The debt is not settled: the share waits, although its day has come.

@@ -42,7 +42,7 @@ function wp13c_login(string $doctorId): User
 function wp13c_same_human(User $user): User
 {
     $user->phone_hash === null && $user->forceFill(User::factory()->withPhone()->make()->only(['phone_enc', 'phone_hash']))->save();
-    $other = User::factory()->withPhone()->create();
+    $other = User::factory()->withPhone()->create(['account_kind' => 'staff']);
     Pay::samePhone($other, $user);
 
     return $other;
@@ -234,9 +234,9 @@ describe('the indexes and the way back', function (): void {
         };
         schemaRefuses($gone, 'only from a draft run');
         DB::select("SELECT set_config('dorodi.sample_reset', 'on', true)");
-        $login->update(['is_sample' => false]);
+        $login->forceFill(['is_sample' => false])->save();
         schemaRefuses($gone, 'only from a draft run');
-        $login->update(['is_sample' => true]);
+        $login->forceFill(['is_sample' => true])->save();
         $gone();
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
         expect(DB::table('withdrawal_requests')->count())->toBe(0);
