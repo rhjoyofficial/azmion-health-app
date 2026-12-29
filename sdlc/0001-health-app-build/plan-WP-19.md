@@ -295,7 +295,7 @@ Decided from the documents: difference of price (CR-08); same time and field onl
 
 ## Not checked
 
-No test of this plan ran. Checked by reading at a75825170: the names in "What stands today" but those of WP-12b, 13b, 13c, 15b, 16, 17, 18b, which are plans or half built; their doors may be named differently when they land. Tried: the SQL above, one session only, on the schema of 117 migrations.
+No test of this plan ran. Checked by reading at a75825170: the names in "What stands today" but those of WP-12b, 13b, 13c, 15b, 16, 17, 18b, which are plans or half built; their doors may be named differently when they land. Tried: the SQL above, one session only, on two schemas (before 13a, and with the money tables of 13a and 13b); on the newer one also the new indexes on `slots`, `emergency_accesses` and `critical_alerts` were made without an error (not the one on `booking_interventions`).
 
 ## Attack on this plan (own review, folded in)
 
