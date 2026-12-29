@@ -53,6 +53,7 @@ export type RefundStatus =
 export type PriceLineKind =
     | 'doctor_service'
     | 'platform_fee'
+    | 'fee_difference'
     | 'due'
     | 'wallet';
 

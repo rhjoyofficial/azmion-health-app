@@ -69,7 +69,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // 13a and 15a joined: 146.
 // 13a group E: the night reads payments.nightly_check_limit (CompareBatch): one less.
 // 13a group E: the line on the page of finance reads reconciliation.red_after_days (NightLine): one less.
-const SETTINGS_NOT_READ_YET_MAX = 144;
+// WP-13b: PassMoneyDesk asks whether a due is allowed and how much a person may owe: two less.
+const SETTINGS_NOT_READ_YET_MAX = 142;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -84,7 +85,6 @@ const SETTINGS_NOT_READ_YET = [
     'consult.types', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
     'doctor_chat.fee_taka',
-    'dues.allowed', 'dues.max_open_taka',
     'followup.report_window_days', 'fraud.max_accounts_per_device',
     'fraud.rewards_per_device_days', 'helper.doctor_finder', 'helper.general_info', 'helper.medicine_explainer',
     'helper.own_condition_to_duty_doctor', 'helper.report_reader', 'helper.triage', 'hw.assist_session_hours',

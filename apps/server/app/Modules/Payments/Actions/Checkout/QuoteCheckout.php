@@ -52,7 +52,7 @@ final class QuoteCheckout
         $living = Checkout::query()->where('purpose_type', $purposeType)->where('purpose_id', $purposeId)->whereIn('status', CheckoutStatus::LIVING)->first();
         $own = $living?->payer_user_id === $payer->id ? $living : null;
         $attempt = $living === null ? null : $this->attemptOf($living);
-        $dues = PatientDue::query()->where('person_id', $facts->personId)->where('status', 'open')->orderBy('id')->get();
+        $dues = PatientDue::openWith($facts)->orderBy('id')->get();
         $holder = $this->holderOf($dues->pluck('in_checkout_id')->filter()->all(), $own);
 
         $model = $own->money_model ?? $this->settings->enum('payments.money_model');

@@ -139,5 +139,6 @@
     "payments.reason.call_not_started": "কল শুরু হয়নি",
     "payments.reason.paid_twice": "দুবার টাকা দেওয়া হয়েছিল",
     "payments.reason.held_refused": "ব্যাংকের যাচাইয়ে টেকেনি",
-    "payments.reason.basket_changed": "পেমেন্টটি বদলে গিয়েছিল"
+    "payments.reason.basket_changed": "পেমেন্টটি বদলে গিয়েছিল",
+    "payments.line.fee_difference": "নতুন ডাক্তারের ফি-এর পার্থক্য"
 }

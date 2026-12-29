@@ -325,6 +325,19 @@ describe('a hold on the money of a doctor', function (): void {
         schemaRefuses(fn () => DB::table('payout_holds')->where('id', $id)->delete(), 'never removed');
         schemaAccepts(fn () => wp13b_hold(['doctor_id' => $doctor]));
     });
+
+    it('goes only with a sample doctor, and only while the samples are reset', function (): void {
+        $of = fn (bool $isSample): string => wp13b_hold(['doctor_id' => Doctor::factory()->create(['user_id' => User::factory()->kind('doctor')->create(['is_sample' => $isSample])->id])->id]);
+        [$sample, $real] = [$of(true), $of(false)];
+        $remove = fn (string $id): Closure => fn () => DB::table('payout_holds')->where('id', $id)->delete();
+
+        schemaRefuses($remove($sample), 'never removed');
+        DB::statement("SET LOCAL dorodi.sample_reset = 'on'");
+        schemaRefuses($remove($real), 'never removed');
+        schemaRefuses(fn () => DB::statement('TRUNCATE payout_holds'), 'never removed');
+        schemaAccepts($remove($sample));
+        expect(DB::table('payout_holds')->pluck('id')->all())->toBe([$real]);
+    });
 });
 
 describe('the account a doctor is paid to', function (): void {

@@ -52,6 +52,8 @@ final class BookingMoneyBack implements MoneyBack
         $ids = array_keys($shares);
         $baskets = DB::table('checkouts')->where('purpose_type', 'booking')->whereIn('purpose_id', $ids)->whereIn('status', CheckoutStatus::BOUGHT)
             ->orderBy('id')->get(['id', 'purpose_id', 'subtotal_taka'])->groupBy('purpose_id');
+        $passed = DB::table('checkouts as c')->join('booking_interventions as i', 'i.id', '=', 'c.purpose_id')->where('c.purpose_type', FeeDifferencePurpose::TYPE)
+            ->whereIn('i.booking_id', $ids)->whereIn('c.status', CheckoutStatus::BOUGHT)->groupBy('i.booking_id')->selectRaw('i.booking_id, sum(c.subtotal_taka) AS taka')->pluck('taka', 'booking_id');
         $charges = DB::table('checkout_lines')->whereIn('checkout_id', $baskets->map(static fn (Collection $own) => $own->first()->id)->values()->all())
             ->where('kind', 'platform_fee')->groupBy('checkout_id')->selectRaw('checkout_id, sum(amount_taka) AS taka')->pluck('taka', 'checkout_id');
         $dues = PatientDue::query()->whereIn('booking_id', $ids)->whereIn('status', ['open', 'paid'])->get(['booking_id', 'status', 'owed_taka'])->groupBy('booking_id');
@@ -65,7 +67,7 @@ final class BookingMoneyBack implements MoneyBack
             $own = $baskets->get($id) ?? new Collection;
             $ofBooking = $dues->get($id) ?? new Collection;
             $owed = (int) $ofBooking->where('status', 'open')->sum('owed_taka');
-            $paid = (int) $own->sum('subtotal_taka') + (int) $ofBooking->where('status', 'paid')->sum('owed_taka') - (int) ($given[$id] ?? 0);
+            $paid = (int) $own->sum('subtotal_taka') + (int) ($passed[$id] ?? 0) + (int) $ofBooking->where('status', 'paid')->sum('owed_taka') - (int) ($given[$id] ?? 0);
             $back = RefundParts::ofRule($fee + (int) ($charges[$own->first()?->id] ?? 0), $bp, $paid, $owed)['back'];
             $offers[$id] = ['backTaka' => $back - min($back, $owed), 'dueTaka' => min($back, $owed)];
         }

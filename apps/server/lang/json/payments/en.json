@@ -139,5 +139,6 @@
     "payments.reason.call_not_started": "The call did not start",
     "payments.reason.paid_twice": "It was paid twice",
     "payments.reason.held_refused": "The bank's check was not passed",
-    "payments.reason.basket_changed": "The payment had been changed"
+    "payments.reason.basket_changed": "The payment had been changed",
+    "payments.line.fee_difference": "Difference to the new doctor's fee"
 }

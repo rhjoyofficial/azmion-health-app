@@ -28,7 +28,8 @@ use RuntimeException;
  * - What the cancelled bookings give back, a payment that is held as risky, one with a wrong sum, one that came twice, and a patient who
  *   asks for money back. An amount still to pay comes with the consult that goes to a dearer doctor (WP-13b).
  * - A second seed adds nothing: a person who has a booking gets no more.
- * - A reset takes the money of every sample PERSON, also what was paid on the pages since. The books are never emptied: each entry is
+ * - A reset takes the money of every sample PERSON and login, also what was paid on the pages since, and a hold on the money of a sample
+ *   doctor. The books are never emptied: each entry is
  *   reversed, the newest first, so every balance is what it was. Money that did not come from the practice bank stops the reset.
  */
 final class MoneySample extends SamplePart
@@ -99,14 +100,19 @@ final class MoneySample extends SamplePart
         $earnings = $ids('doctor_earnings', 'booking_id', $bookings);
         $approvals = $ids('money_approvals', 'beneficiary_user_id', $logins);
         $papers = $ids('invoices', 'checkout_id', $baskets);
+        $payouts = $ids('wallet_payouts', 'user_id', $logins);
+        $byHand = $ids('wallet_adjustments', 'user_id', $logins);
 
         // A refund by hand books under the id of its request, which stands on the refund.
         $causes = array_values(DB::table('refunds')->whereIn('id', $refunds)->pluck('cause_ref')->map(strval(...))->all());
         $interventions = $ids('booking_interventions', 'booking_id', $bookings);
-        $this->reverseEntries([...$baskets, ...$payments, ...$refunds, ...$dues, ...$bookings, ...$earnings, ...$approvals, ...$causes, ...$interventions]);
+        $this->reverseEntries([...$baskets, ...$payments, ...$refunds, ...$dues, ...$bookings, ...$earnings, ...$approvals, ...$causes, ...$interventions, ...$payouts, ...$byHand]);
 
         $files = DB::table('invoices')->whereIn('id', $papers)->whereNotNull('pdf_file_id')->pluck('pdf_file_id')->all();
-        $this->delete($tally, 'money_differences', static fn (Builder $q) => $q->whereIn('payment_id', $payments)->orWhereIn('refund_id', $refunds)->orWhereIn('invoice_id', $papers));
+        $this->delete($tally, 'money_differences', static fn (Builder $q) => $q->whereIn('payment_id', $payments)->orWhereIn('refund_id', $refunds)->orWhereIn('invoice_id', $papers)->orWhereIn('wallet_payout_id', $payouts));
+        $this->delete($tally, 'wallet_payouts', static fn (Builder $q) => $q->whereIn('id', $payouts));
+        $this->delete($tally, 'wallet_adjustments', static fn (Builder $q) => $q->whereIn('id', $byHand));
+        $this->delete($tally, 'payout_holds', static fn (Builder $q) => $q->whereIn('doctor_id', DB::table('doctors as d')->join('users as u', 'u.id', '=', 'd.user_id')->where('u.is_sample', true)->select('d.id')));
         $this->delete($tally, 'refund_requests', static fn (Builder $q) => $q->whereIn('checkout_id', $baskets));
         $this->delete($tally, 'invoices', static fn (Builder $q) => $q->whereIn('id', $papers));
         foreach (StoredFile::query()->whereIn('id', $files)->orderBy('id')->get() as $file) {
