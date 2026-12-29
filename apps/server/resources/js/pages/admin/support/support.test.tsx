@@ -4,7 +4,13 @@ import { router } from '@inertiajs/react';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { LOOKS, applyTheme, lookName, setAdminPage } from '@/kit/test/admin';
+import {
+    LOOKS,
+    applyTheme,
+    lookName,
+    pageOf,
+    setAdminPage,
+} from '@/kit/test/admin';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import AlarmPhones from './alarm-phones';
@@ -96,6 +102,66 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
         );
     },
 );
+
+describe('what is about their own side', () => {
+    const ACTS = [
+        'I take it',
+        'End the conversation',
+        'Send the answer',
+        'Write the outcome',
+        'Show the whole number',
+    ];
+    const none = (names: string[]) =>
+        names.forEach((name) =>
+            expect(screen.queryAllByRole('button', { name })).toEqual([]),
+        );
+
+    it('is a row without a link, and says who does it', () => {
+        renderKit(
+            <SupportInbox {...inboxPage({ list: pageOf([threadRow({ url: null })]) })} />,
+        );
+        const table = within(screen.getByRole('table'));
+
+        expect(table.getByText('Rahima Begum')).toBeVisible();
+        expect(table.getByText('A colleague does this one')).toBeVisible();
+        expect(table.queryByRole('link')).toBeNull();
+    });
+
+    it('opens for the danger word alone: to see it and to call, not to answer', () => {
+        renderKit(
+            <SupportThread {...threadPage({ ...danger, isOwnSide: true })} />,
+        );
+
+        expect(button('I have seen it')).toBeVisible();
+        expect(button('Show the whole number')).toBeVisible();
+        expect(screen.getByText('A colleague does this one')).toBeVisible();
+        expect(screen.queryByRole('textbox')).toBeNull();
+        none(ACTS.slice(0, 3));
+    });
+
+    it('is a call with no button', () => {
+        renderKit(
+            <SupportTasks
+                {...tasksPage([
+                    taskRow({
+                        kind: 'call_back',
+                        phone: null,
+                        note: null,
+                        bookingUrl: null,
+                        isOwnSide: true,
+                    }),
+                ])}
+            />,
+        );
+
+        expect(
+            within(screen.getByRole('table')).getByText(
+                'A colleague does this one',
+            ),
+        ).toBeVisible();
+        none(ACTS);
+    });
+});
 
 describe('a danger word', () => {
     it('is seen only as the page showed it', async () => {

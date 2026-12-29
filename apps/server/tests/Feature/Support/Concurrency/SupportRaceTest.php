@@ -100,7 +100,7 @@ it('never counts a danger word as seen that arrives in the same moment', functio
 it('does not close a conversation while a danger word arrives in it', function (string $level): void {
     $this->pair->committed(fn (): bool => wp15bRaceSays('I cannot find my receipt'));
     $chat = wp15bRaceChat();
-    $answer = $this->pair->raceThenAgain($level, fn (): bool => wp15bRaceSays('chest pain'), fn () => app(CloseThread::class)->handle($chat->id));
+    $answer = $this->pair->raceThenAgain($level, fn (): bool => wp15bRaceSays('chest pain'), fn () => app(CloseThread::class)->handle($this->office, $chat->id));
 
     expect($answer)->toBe(['waited' => true, 'value' => null, 'error' => 'see_first'])->and(wp15bRaceChat()->status)->toBe('open');
 })->with(RacePair::LEVELS);
