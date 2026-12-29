@@ -630,6 +630,7 @@ describe('there and back', function (): void {
         $before = wp15bWorld();
         expect(fn () => $of($which)->down())->toThrow(RuntimeException::class, $says)->and(wp15bWorld())->toBe($before);
     })->with([
+        'a phone of the alarm' => [fn () => DB::table('alarm_phones')->insert(['phone_hash' => DB::raw("decode(repeat('aa', 32), 'hex')"), 'phone_enc' => 'sealed']), 0, 'phones of the alarm'],
         'a message of the contact page' => [fn () => wp15bContact(), 0, 'messages of the contact page'],
         'a task without a person' => [fn () => wp15bTask(), 0, 'tasks without a person'],
         'a complaint about our people' => [fn () => wp15bCase(['category' => 'staff_conduct']), 1, 'complaints about our people'],

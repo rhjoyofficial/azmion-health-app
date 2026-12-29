@@ -128,11 +128,11 @@ it('reads the per-IP count of the sign-in limiters from their own per_ip member,
     'two_factor' => ['two_factor', 'per_account', [5, 5]],
 ]);
 
-it('names exactly the 32 limiters of the settings catalogue', function (): void {
+it('names exactly the 33 limiters of the settings catalogue', function (): void {
     // The 15 of main, three of plan-WP-10 (site, site_search, site_video), four of plan-WP-08 decision 41, doctor_registration of
     // plan-WP-11 decision 5, upload_pages and vault_files of plan-WP-18 decision 47, danger_check of plan-WP-12 decision 11
-    // the three of plan-WP-23 decision 25, otp_number_day, support_write and contact of plan-WP-15 decisions 6 and 41.
-    expect(RateLimits::LIMITERS)->toHaveCount(32)
+    // the three of plan-WP-23 decision 25, otp_number_day, support_write, support_number and contact of plan-WP-15 decisions 6 and 41.
+    expect(RateLimits::LIMITERS)->toHaveCount(33)
         ->and(RateLimits::LIMITERS)->toBe(RateLimitShape::LIMITERS);
 });
 

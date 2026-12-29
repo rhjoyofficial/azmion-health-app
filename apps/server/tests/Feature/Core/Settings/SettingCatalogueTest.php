@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Core\Audit\AuditField;
 use App\Core\Settings\CrossSettingCheck;
 use App\Core\Settings\InvalidSettingValue;
+use App\Core\Settings\Models\Setting;
 use App\Core\Settings\Models\SettingDefinition;
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
@@ -149,6 +151,7 @@ const CATALOGUE_NEW_LIMITERS = [
     'video_reports' => 'plan-WP-23 decision 25: reports of a video, per person',
     'otp_number_day' => 'plan-WP-15 decisions 6 and 41: one-time codes to one number in 24 hours, all purposes together',
     'support_write' => 'plan-WP-15 decision 41: messages to support and complaints, per user',
+    'support_number' => 'plan-WP-15 decision 23: whole phone numbers shown to one of our people, chats and tasks together',
     'contact' => 'plan-WP-15 decisions 32 and 41: messages of the contact page, per IP',
 ];
 
@@ -204,6 +207,7 @@ const CATALOGUE_DEFAULT_CHANGES = [
     // plan-WP-15 decision 6: a new limiter, the ceiling of what one number may cost in a day.
     'rate_limits.otp_number_day' => ['per_phone' => [10, 1440]],
     'rate_limits.support_write' => [20, 60],
+    'rate_limits.support_number' => [60, 60],
     'rate_limits.contact' => [5, 60],
     // plan-WP-23 decisions 4 and 25: a film of 15 minutes from a phone is larger than the 500 MB of spec/08.
     'videos.max_upload_mb' => 2000,
@@ -435,7 +439,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 310 definitions with unique keys and every field', function (): void {
+it('holds 311 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -445,7 +449,7 @@ it('holds 310 definitions with unique keys and every field', function (): void {
     $problems = [];
     foreach ($rows as $i => $row) {
         $missing = array_diff($fields, array_keys($row));
-        $extra = array_diff(array_keys($row), $fields);
+        $extra = array_diff(array_keys($row), $fields, ['personal']);
         if ($missing !== [] || $extra !== []) {
             $problems[] = ($row['key'] ?? "row {$i}").': missing ['.implode(',', $missing).'] extra ['.implode(',', $extra).']';
         }
@@ -454,9 +458,28 @@ it('holds 310 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(310)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(310)
+    expect($rows)->toHaveCount(311)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(311)
         ->and($problems)->toBe([]);
+});
+
+it('names every setting that says something about a person, so that the logs and the history never hold it whole', function (): void {
+    $rows = catalogueRows();
+    $personal = array_keys(array_filter($rows, fn (array $row): bool => array_key_exists('personal', $row)));
+    // Looks like a person, a number or an address, and is none: each with its reason.
+    $public = [
+        'brand.name_en' => 'our own name', 'brand.name_bn' => 'our own name', 'brand.support_phone' => 'our public number',
+        'documents.issuer' => 'the company on its papers', 'sms.per_person' => 'a count', 'rate_limits.contact' => 'a count',
+    ];
+    $looks = array_keys(array_filter($rows, fn (array $row): bool => in_array($row['type'], ['text', 'text_list', 'json'], true)
+        && preg_match('/phone|mail|contact|address|name|person|owner|staff|people|issuer|holder/', $row['key']) === 1));
+
+    expect(array_values(array_diff($looks, array_keys($public), $personal)))->toBe([], 'say in the catalogue whether it is personal, or add it here with its reason')
+        ->and($personal)->toBe(Setting::PERSONAL);
+    foreach ($personal as $key) {
+        expect($rows[$key]['personal'])->toBeTrue()->and($rows[$key]['sensitive'])->toBeTrue()
+            ->and((new Setting)->newFromBuilder(['key' => $key])->auditFields()['value'])->toBe(AuditField::Personal);
+    }
 });
 
 it('has every spec row exactly once (the limiter row as its 14 keys) and nothing else but named departures', function (): void {
@@ -582,7 +605,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(310)
+        ->and(count(catalogueRows()))->toBe(311)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
@@ -595,9 +618,9 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
         // plan-WP-18 decision 48 and the review of the uploads, finding 2: eight new rows of class none (172 to 180).
         // plan-WP-12 decision 47: five rows, all of class none. plan-WP-23 decision 25: ten, all of class none.
         // plan-WP-13 decision 47: eleven, all of class money (44 to 55), and the days a refund may be on its way (56).
-        // plan-WP-15 decision 41, 15b: seven, all of class none.
+        // plan-WP-15 decision 41, 15b: seven, all of class none, and the limiter of the whole numbers.
         // All joined, counted from the file.
-        ->toBe(['brand' => 5, 'money' => 58, 'none' => 204, 'role' => 42, 'spec' => 1]);
+        ->toBe(['brand' => 5, 'money' => 58, 'none' => 205, 'role' => 42, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -779,7 +802,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 310 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 311 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -828,7 +851,7 @@ it('seeds exactly the 310 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(310)
+    expect($stored)->toHaveCount(311)
         ->and($problems)->toBe([]);
 });
 

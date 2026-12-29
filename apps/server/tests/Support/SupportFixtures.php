@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Core\Phone\BdPhone;
 use App\Core\RuleSets\RuleSetKind;
+use App\Core\Settings\AlarmPhoneNumbers;
 use App\Core\Settings\Checks\AlarmPhones;
 use App\Core\Time\TestClock;
 use App\Models\User;
@@ -110,7 +112,9 @@ final class SupportFixtures
     /** @param  int  $phones  how many of ours are woken */
     public static function wakes(int $phones): void
     {
-        MessageFixtures::setting(AlarmPhones::KEY, array_map(fn (string $phone): array => ['name' => 'On call', 'phone' => $phone, 'proof' => AlarmPhones::proofOf($phone)], array_slice(self::WAKES, 0, $phones)));
+        $wakes = array_slice(self::WAKES, 0, $phones);
+        array_map(app(AlarmPhoneNumbers::class)->keep(...), $wakes);
+        MessageFixtures::setting(AlarmPhones::KEY, array_map(fn (string $phone): array => ['name' => 'On call', 'phone' => BdPhone::mask($phone), 'proof' => AlarmPhones::proofOf($phone)], $wakes));
     }
 
     /** The texts of the alarm in the log, oldest first. @return list<string> */

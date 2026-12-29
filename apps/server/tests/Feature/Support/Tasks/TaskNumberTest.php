@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 use App\Core\Notify\MessageAbout;
 use App\Core\Phone\BdPhone;
+use App\Modules\Support\Actions\Chat\WriteMessage;
 use App\Modules\Support\Actions\Tasks\OpenSupportTask;
 use App\Modules\Support\Enums\TaskKind;
 use App\Modules\Support\Models\ContactMessage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\FlowsFixtures;
+use Tests\Support\MessageFixtures;
 use Tests\Support\SupportFixtures;
 
 /*
@@ -79,6 +81,23 @@ it('gives no number of a task that has ended, of a danger message, or of a login
         SupportFixtures::post($this->office, "/admin/support/tasks/{$task}/number")->assertOk()->assertExactJson(['phone' => null]);
     }
     expect(DB::table('audit_logs')->where('action', 'support.number_shown')->count())->toBe(0);
+});
+
+it('shows no more whole numbers in an hour than the limit says, chats and tasks together', function (): void {
+    MessageFixtures::setting('rate_limits.support_number', [2, 60]);
+    $user = SupportFixtures::patient();
+    app(WriteMessage::class)->handle($user, 'Please call me');
+    $task = ($this->open)(TaskKind::CallBack, 'support_thread', null, $user->id);
+    $thread = SupportFixtures::chatOf($user)->id;
+
+    SupportFixtures::post($this->office, "/admin/support/tasks/{$task}/number")->assertOk();
+    SupportFixtures::post($this->office, "/admin/support/threads/{$thread}/number")->assertOk();
+    SupportFixtures::post($this->office, "/admin/support/tasks/{$task}/number")->assertTooManyRequests();
+    SupportFixtures::post($this->office, "/admin/support/threads/{$thread}/number")->assertTooManyRequests();
+    expect(DB::table('audit_logs')->where('action', 'support.number_shown')->count())->toBe(2);
+
+    // Each of our people has a count of their own.
+    SupportFixtures::post(SupportFixtures::staff(name: 'Other Office'), "/admin/support/tasks/{$task}/number")->assertOk();
 });
 
 it('is closed to everybody without the right', function (): void {
