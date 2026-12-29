@@ -36,7 +36,7 @@ it('stands with nothing in the CMS and no doctor: every section is absent, the b
 
     expect(array_diff_key($props, array_flip(['site', 'seo', 'errors', 'brand', 'prefs', 'auth', 'sampleMode'])))->toBe([
         'hero' => null,
-        'actions' => ['findDoctor' => '/bn/doctors', 'seeDoctorNow' => null],
+        'actions' => ['findDoctor' => '/bn/doctors', 'seeDoctorNow' => '/app/instant'],
         'howItWorks' => null,
         'services' => null,
         'doctors' => [],
