@@ -13,13 +13,13 @@ import type {
     CancelOffer,
     Coverage,
     HelpNow,
-} from "./booking-pages";
+} from './booking-pages';
 
 /** App\Modules\Booking\Support\InstantState; only `open` can be bought. */
-export type InstantWord = "open" | "busy" | "no_doctor" | "closed";
+export type InstantWord = 'open' | 'busy' | 'no_doctor' | 'closed';
 
 /** The state of a patient in the line. `ended`: the page of the booking says how. */
-export type WaitWord = "waiting" | "assigned" | "ended";
+export type WaitWord = 'waiting' | 'assigned' | 'ended';
 
 /** One way to talk, with its price. */
 export type InstantMode = {
@@ -116,7 +116,7 @@ export type InstantWaitPage = {
 // ---------------------------------------------------------------- Group G, the duty desk
 
 /** The switch of the duty doctor (App\Modules\Doctors\Enums\DutyAvailability). */
-export type DutySwitch = "off" | "available" | "busy" | "away";
+export type DutySwitch = 'off' | 'available' | 'busy' | 'away';
 
 /** The one open offer of this doctor. No name, no age, no sign: that comes with the yes. */
 export type DutyOffer = {
@@ -189,7 +189,7 @@ export type LineRow = {
     /** Why: video or audio. Who: supervisor. Basis: RL-08. */
     mode: BookingMode;
     /** Why: waits, is offered, has a doctor. Who: supervisor. Basis: RL-08. */
-    state: "waiting" | "offered" | "assigned";
+    state: 'waiting' | 'offered' | 'assigned';
     /** Why: stands first; the word is "first", never a sign. Who: supervisor. Basis: D40. */
     isFirst: boolean;
     /** Why: how long already. Who: supervisor. Basis: RL-08. */
@@ -237,7 +237,7 @@ export type DutyLinePage = {
 /** What the rule found, on the page of the office; absent (null) when nobody was judged. */
 export type NoShowBlock = {
     /** Why: who did not come. Who: office. Basis: D41. */
-    party: "doctor" | "patient";
+    party: 'doctor' | 'patient';
     /** Why: when the rule found it. Who: office. Basis: D41. */
     detectedAt: string;
     /** Why: a person has overruled it, when. Who: office. Basis: D42. */

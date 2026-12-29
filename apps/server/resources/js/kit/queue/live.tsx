@@ -1,7 +1,7 @@
 // The live lines of "a doctor now": of the patient who waits, and of the duty doctor. A file of its own, loaded only by those pages and
 // only after they stand: Echo and Pusher weigh as much as a page. The events say that something changed and nothing of what, so the page
 // asks the server; it asks every ten seconds as well, so a lost connection costs seconds and not the consult.
-import { useEcho } from "@/lib/echo";
+import { useEcho } from '@/lib/echo';
 
 export function LiveBooking({
     bookingId,
@@ -10,7 +10,7 @@ export function LiveBooking({
     bookingId: string;
     onNews: () => void;
 }) {
-    useEcho(`bookings.${bookingId}`, ".queue.moved", onNews, [onNews]);
+    useEcho(`bookings.${bookingId}`, '.queue.moved', onNews, [onNews]);
 
     return null;
 }
@@ -22,7 +22,7 @@ export function LiveOffers({
     doctorId: string;
     onNews: () => void;
 }) {
-    useEcho(`doctors.${doctorId}`, ".offer.changed", onNews, [onNews]);
+    useEcho(`doctors.${doctorId}`, '.offer.changed', onNews, [onNews]);
 
     return null;
 }
