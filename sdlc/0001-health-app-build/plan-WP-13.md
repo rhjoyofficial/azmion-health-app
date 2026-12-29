@@ -897,6 +897,15 @@ Before real money (not before the build):
 
 **Also folded in, 26 Dec 2026, from the reading for "scaleable and changeable":** the queue `payments` (12), the night in batches (42, `night_runs`), the letters of a number (34, 013010), the company in the key of the bank's number (013005), smallest sum and account asked from the company (2, 7), the switch `payments.enabled` (2, 47), the time on each ledger line (013000). No answer of Joy changed. **These parts came after the trial on the database and were not tried:** `night_runs`, `journal_lines.occurred_at` with its trigger and its way back, the new CHECK on the number, the key with the company in it.
 
+### Departures of WP-13b (29 Dec 2026; the two of the database are accepted by the lead)
+
+- **A table for wallets by hand.** `wallet_adjustments` keeps each goodwill or correction of decision 30 with its reason, who wrote it and who agreed. A line of the ledger can hold no sentence that must be erasable one day (decision 48).
+- **One sum for the second person.** Refunds by hand, goodwill into a wallet and waived dues of one payer count together over 24 hours (decisions 26, 30 and 33), read under the lock of the payer's row. Apart, three gifts just below the limit would pass three times.
+- **`payout_holds` has the same door for samples as `wallet_payouts`:** a hold may go only while the samples are reset, and only with a sample doctor. Without it a hold on a sample doctor stops the reset.
+- **A due that is paid alone is a basket for the due, not for the pass.** `checkouts.purpose_id` of a `fee_difference` basket is the id of the due then; for a pass that is paid now it is the id of the intervention. A due that is waived, netted or paid elsewhere is so found by its own id.
+- **`PassMoney` has two ways for "yes" and one for the rest.** `pay()` asks the bank and therefore runs outside of the transaction of WP-19; the booking moves in `PassDeals::accept()` when the money is there. `settle()` (wallet first, then a due) and `credit()` run inside of it. `credit()` is called for a cheaper doctor and also for one of the same price, because the share must go to the new doctor either way.
+- **The credit of a pass may be several refund rows,** one for each basket that paid. The intervention names the first, all of them carry its id as their cause. When it only makes an open due smaller, there is no row and no settlement.
+
 ## When we grow
 
 The numbers are estimates, not measurements, until the builders have measured (Q1 to Q16, `SettleLoadTest`). "A day" means paid bookings a day; we start at about 100.
