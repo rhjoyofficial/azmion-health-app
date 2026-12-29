@@ -55,6 +55,8 @@
     "payments.wait.failed_body": "If the bank took money all the same, it comes back to you.",
     "payments.wait.held": "The bank wants us to look at this payment.",
     "payments.wait.held_body": "Your time is not kept. You hear from us within 24 hours, or all the money goes back.",
+    "payments.wait.wrong_sum": "The sum the bank reports does not match this payment.",
+    "payments.wait.wrong_sum_body": "Nothing was booked with this money, and it goes back to you by itself. If it is not paid yet and your time is still kept, you may pay again. That is then a new payment.",
     "payments.wait.unused": "The money has arrived, but nothing was booked with it.",
     "payments.wait.unused_body": "The time was gone, or it was paid already. All of this money goes back to you.",
     "payments.wait.over": "This payment has ended.",

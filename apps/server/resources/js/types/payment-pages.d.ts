@@ -173,8 +173,18 @@ export type WaitPage = {
 /** The JSON of `stateUrl`, and of GET /api/v1/payments/{payment} inside `data`. */
 export type PaymentStateAnswer = {
     status: PaymentStatus;
-    /** The words of the page. `asking`: the bank has not answered. `unused`: paid, but the time was gone; the money comes back. */
-    ends: 'asking' | 'paid' | 'failed' | 'held' | 'unused' | 'over';
+    /**
+     * The words of the page. `asking`: the bank has not answered. `wrong_sum`: another sum or currency than ours; it goes back, and paying
+     * again is right. `unused`: paid, but the time was gone; the money comes back.
+     */
+    ends:
+        | 'asking'
+        | 'paid'
+        | 'failed'
+        | 'held'
+        | 'wrong_sum'
+        | 'unused'
+        | 'over';
 };
 
 /** What became of the money of one basket; the word is `payments.basket.<value>`. `unused`: it came, bought nothing and goes back. */
