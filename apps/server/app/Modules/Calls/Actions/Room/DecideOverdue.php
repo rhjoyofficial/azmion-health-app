@@ -40,7 +40,7 @@ final class DecideOverdue
     private const int AT_ONCE = 200;
 
     /** Minutes after the start when the longest grace a booking can carry is over (`noshow.*_grace_minutes`, at most 30); a doctor in the call before has more. */
-    private const int GRACE_IS_OVER = 30;
+    public const int GRACE_IS_OVER = 30;
 
     /** So long the notice is tried again; afterwards the list itself tells. */
     private const int TELL_FOR_HOURS = 3;
