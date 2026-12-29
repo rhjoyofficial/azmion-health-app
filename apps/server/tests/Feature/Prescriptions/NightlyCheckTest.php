@@ -129,6 +129,7 @@ it('cries when the list was not written, and catches the missed nights up', func
     expect(Artisan::call('prescriptions:verify'))->toBe(1)
         ->and(Artisan::output())->toContain('the list of this night was not written');
     Log::shouldHaveReceived('critical')->once();
+    expect(DB::table('audit_logs')->where('action', 'prescription.seal_list_written')->count())->toBe(0);
 
     Storage::set('local', $whole);
     $this->clock->advance('3 days');
@@ -162,21 +163,79 @@ it('finds words that were changed and sealed anew with the right key, which the 
         ->and(Artisan::output())->toContain('has other hashes than in the list of');
 });
 
-it('finds a list that is gone or that nobody can read', function (string $what): void {
+it('writes one line into the audit log for each list: its name, how many lines, its hash, and no word', function (): void {
     Artisan::call('prescriptions:verify');
-    $first = Storage::disk('local')->files('rx-seals')[0];
-    if ($what === 'gone') {
-        $this->clock->advance('3 hours');
-        RxFixtures::signed(RxFixtures::writing()[0]);
-        Artisan::call('prescriptions:verify');
-        Storage::disk('local')->delete($first);
-    } else {
-        Storage::disk('local')->append($first, 'half a li');
+    expect(Artisan::output())->toContain('This was the first list');
+
+    $file = basename(Storage::disk('local')->files('rx-seals')[0]);
+    $entry = DB::table('audit_logs')->where('action', 'prescription.seal_list_written')->sole();
+    expect(json_decode($entry->after, true))->toEqualCanonicalizing([
+        'list_file' => $file, 'list_line_count' => 1, 'list_sha256' => hash('sha256', (string) Storage::disk('local')->get("rx-seals/{$file}")),
+    ]);
+
+    RxFixtures::signed(RxFixtures::writing()[0]);
+    Artisan::call('prescriptions:verify');
+    expect(Artisan::output())->not->toContain('This was the first list')
+        ->and(DB::table('audit_logs')->where('action', 'prescription.seal_list_written')->count())->toBe(2);
+});
+
+it('finds a list that is gone or was changed, every night anew', function (string $what, string $words): void {
+    Artisan::call('prescriptions:verify');
+    $file = Storage::disk('local')->files('rx-seals')[0];
+    match ($what) {
+        'gone' => Storage::disk('local')->delete($file),
+        'a line more' => Storage::disk('local')->append($file, lineOf($this->version)),
+        default => Storage::disk('local')->put($file, ''),
+    };
+
+    foreach ([1, 2] as $night) {
+        $this->clock->advance('1 day');
+        expect(Artisan::call('prescriptions:verify'))->toBe(1)
+            ->and(Artisan::output())->toContain('the list '.basename($file)." {$words}")->not->toContain('This was the first list');
     }
+    expect(DB::table('audit_logs')->where('action', 'prescription.seal_list_written')->count())->toBe(1);
+})->with(['gone, and it was the only one' => ['gone', 'is gone'], 'a line more' => ['a line more', 'was changed'], 'emptied' => ['emptied', 'was changed']]);
+
+it('does not believe a list that it did not write', function (): void {
+    Artisan::call('prescriptions:verify');
+    $second = RxFixtures::signed(RxFixtures::writing()[0])->current_version_id;
+    $false = 'rx-seals/'.$this->clock->now()->utc()->format('Y-m-d-His').'-abcdefgh.txt';
+    Storage::disk('local')->put($false, lineOf($second)."\n");
 
     expect(Artisan::call('prescriptions:verify'))->toBe(1)
-        ->and(Artisan::output())->toContain($what === 'gone' ? "version {$this->version}: was signed before the last list and stands in none" : basename($first).' cannot be read');
-})->with(['gone', 'half written']);
+        ->and(Artisan::output())->toContain('the list '.basename($false).' was not written by us');
+    Storage::disk('local')->delete($false);
+    expect(linesOfTheLists())->toEqualCanonicalizing([lineOf($this->version), lineOf($second)]);
+});
+
+it('keeps out of the lists what is suspicious, and says so every night', function (string $what, string $words): void {
+    Artisan::call('prescriptions:verify');
+    $second = RxFixtures::signed(RxFixtures::writing()[0])->current_version_id;
+    behindOurBack($second, $what === 'a broken seal' ? ['seal_key_id' => 'nobody'] : ['signed_at' => $this->clock->now()->subDays(2)]);
+
+    foreach ([1, 2] as $night) {
+        expect(Artisan::call('prescriptions:verify'))->toBe(1)
+            ->and(Artisan::output())->toContain("version {$second}: {$words}");
+        $this->clock->advance('1 day');
+    }
+    expect(linesOfTheLists())->toBe([lineOf($this->version)]);
+})->with(['a broken seal' => ['a broken seal', 'the seal does not fit the words'], 'dated back' => ['dated back', 'was signed before the last list and stands in none']]);
+
+it('takes a signature that was on its way while the last list was written', function (): void {
+    Artisan::call('prescriptions:verify');
+    $second = RxFixtures::signed(RxFixtures::writing()[0])->current_version_id;
+    behindOurBack($second, ['signed_at' => $this->clock->now()->subMinutes(5)]);
+
+    expect(Artisan::call('prescriptions:verify'))->toBe(0)
+        ->and(linesOfTheLists())->toEqualCanonicalizing([lineOf($this->version), lineOf($second)]);
+});
+
+it('writes nothing when it looks at some days only, or the older ones would seem forgotten', function (): void {
+    $today = $this->clock->now()->setTimezone('Asia/Dhaka')->format('Y-m-d');
+
+    expect(Artisan::call('prescriptions:verify', ['--since' => $today]))->toBe(0)
+        ->and(Storage::disk('local')->files('rx-seals'))->toBe([]);
+});
 
 it('reads only the lists since a day when asked', function (): void {
     Artisan::call('prescriptions:verify');
