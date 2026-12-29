@@ -104,6 +104,8 @@ $browser = function (User $user, Surface $surface): array {
 };
 
 echo json_encode([
+    // Our own live line: the only address beside ours and the call server that a call page may ask.
+    'live' => config()->string('services.live.public_url'),
     'consult' => $consult,
     'patient' => ['page' => "/app/people/{$person}/bookings/{$booking->id}", 'call' => "/app/people/{$person}/consults/{$consult}/call", 'cookie' => $browser($patient, Surface::PatientWeb)],
     // The same person, signed in on another device: two browsers with one cookie are one device to the server.

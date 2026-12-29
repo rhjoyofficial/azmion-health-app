@@ -566,6 +566,14 @@ try {
         '8. A second device said that the call runs elsewhere and stayed out, took it over when asked, and gave it back.',
     );
 
+    // Up to here not one fault. When a room is closed under it, the library itself writes that its two channels were cut.
+    assert.deepEqual(
+        both.flatMap((one) => one.faults),
+        [],
+    );
+    const cut =
+        /DataChannel error on \w+: User-Initiated Abort|publisher data channel '\w+' closed unexpectedly/;
+
     // 9. The doctor ends, and it is over for both.
     await doctor.button('call.doctor.end').first().click();
     const dialog = doctor.page
@@ -618,7 +626,11 @@ try {
         slowest < JOIN_LIMIT_MS,
         `the slowest came in after ${slowest} ms`,
     );
-    const own = new Set([new URL(origin).host, process.env.CALL_HOST]);
+    const own = new Set([
+        new URL(origin).host,
+        process.env.CALL_HOST,
+        new URL(scene.live).host,
+    ]);
     for (const one of both) {
         assert.deepEqual(
             [...one.hosts].filter((host) => host !== '' && !own.has(host)),
@@ -627,7 +639,7 @@ try {
         );
     }
     assert.deepEqual(
-        both.flatMap((one) => one.faults),
+        both.flatMap((one) => one.faults).filter((fault) => !cut.test(fault)),
         [],
     );
     say('10. No fault on either page, and nobody else was asked for anything.');
