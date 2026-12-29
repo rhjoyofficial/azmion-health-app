@@ -10,7 +10,7 @@ import {
     it,
     vi,
 } from 'vite-plus/test';
-import { forgetTimes } from '@/kit/booking/hold-clock';
+import { forgetTimes } from '@/kit/booking/held-seconds';
 import { LOOKS, applyTheme, lookName } from '@/kit/test/admin';
 import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
