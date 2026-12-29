@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Notify\Models;
 
+use App\Core\Audit\AuditField;
+use App\Core\Audit\DeclaresAuditFields;
 use App\Core\Ids\SystemActor;
 use App\Core\Notify\NotifyChannel;
 use App\Core\Notify\TemplateStatus;
@@ -28,7 +30,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
-final class NotificationTemplate extends Model
+final class NotificationTemplate extends Model implements DeclaresAuditFields
 {
     use HasUuids;
 
@@ -50,6 +52,16 @@ final class NotificationTemplate extends Model
             ->where('channel', $channel->value)
             ->where('locale', $locale)
             ->where('status', TemplateStatus::Published->value);
+    }
+
+    /**
+     * Which text it was. Its words are named nowhere here, so the audit log could only keep a hash of them.
+     *
+     * @return array<string, AuditField>
+     */
+    public function auditFields(): array
+    {
+        return ['key' => AuditField::Clear, 'channel' => AuditField::Clear];
     }
 
     /** @return array<string, string> */

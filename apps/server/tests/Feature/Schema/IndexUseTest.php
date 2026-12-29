@@ -2,9 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Models\User;
 use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Doctors\Models\Speciality;
+use App\Modules\Payments\Models\Checkout;
+use App\Modules\Payments\Models\Payment;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\IndexPlan;
 
@@ -21,6 +25,10 @@ it('serves each hot query with its own index', function (string $sql, array $bin
         // Consents of other people. On an empty table whose indexes still have pages (a race test wrote rows and took them away)
         // every index costs the same, and one that only filters can win the draw (26 Dec 2026).
         ConsentRecord::factory()->count(40)->create();
+    }
+    if ($index === 'payments_timeout_index') {
+        // Since plan-WP-13 a second index has the same condition (one open attempt per basket). With rows the right one is cheaper.
+        Payment::factory()->count(40)->create();
     }
     $plan = IndexPlan::of($sql, $bindings);
 
@@ -47,6 +55,41 @@ it('serves each hot query with its own index', function (string $sql, array $bin
     ],
     'WP-12: what is owed back and not settled' => [
         'SELECT id FROM bookings WHERE refund_decided_at IS NOT NULL AND refund_settled_at IS NULL ORDER BY refund_decided_at LIMIT 200', [], 'bookings_refund_due_index',
+    ],
+    // plan-WP-13, "Every real query and its index".
+    'WP-13 Q2: payments to ask the bank about' => [
+        'SELECT id FROM payments WHERE next_check_at <= now() ORDER BY next_check_at LIMIT 100', [], 'payments_next_check_at_index',
+    ],
+    'WP-13 Q2: refunds to ask the bank about' => [
+        'SELECT id FROM refunds WHERE next_check_at <= now() ORDER BY next_check_at LIMIT 100', [], 'refunds_next_check_at_index',
+    ],
+    'WP-13 Q3: the open attempt of a basket' => [
+        "SELECT * FROM payments WHERE checkout_id = ? AND status IN ('initiated','pending')", [INDEX_USE_ID],
+        ['payments_one_open_attempt_unique', 'payments_checkout_id_index'],
+    ],
+    'WP-13 Q6: my payments, newest first' => [
+        'SELECT * FROM checkouts WHERE payer_user_id = ? ORDER BY created_at DESC, id DESC LIMIT 21', [INDEX_USE_ID], 'checkouts_payer_created_index',
+    ],
+    'WP-13 Q9: held payments' => [
+        "SELECT * FROM payments WHERE status = 'on_hold' ORDER BY created_at LIMIT 51", [], 'payments_on_hold_index',
+    ],
+    'WP-13 Q10: earnings to release' => [
+        'SELECT id FROM doctor_earnings WHERE released_at IS NULL AND release_at <= now() ORDER BY release_at LIMIT 200', [], 'doctor_earnings_release_index',
+    ],
+    'WP-13 Q11: earnings of a doctor' => [
+        'SELECT * FROM doctor_earnings WHERE doctor_id = ? ORDER BY earned_at DESC, id DESC LIMIT 21', [INDEX_USE_ID], 'doctor_earnings_doctor_index',
+    ],
+    'WP-13 Q12: paid payments of some days' => [
+        "SELECT id FROM payments WHERE status IN ('paid','partially_refunded','refunded') AND paid_at >= now() - interval '1 day' ORDER BY paid_at", [], 'payments_paid_at_index',
+    ],
+    'WP-13 Q13: papers without a PDF' => [
+        'SELECT id FROM invoices WHERE pdf_file_id IS NULL AND issued_at < now() ORDER BY issued_at LIMIT 100', [], 'invoices_without_pdf_index',
+    ],
+    'WP-13 Q14: open differences' => [
+        "SELECT * FROM money_differences WHERE status = 'open' ORDER BY found_at LIMIT 51", [], 'money_differences_open_index',
+    ],
+    'WP-13 Q15: baskets past their end' => [
+        "SELECT id FROM checkouts WHERE status IN ('open','awaiting_payment') AND expires_at < now() ORDER BY expires_at LIMIT 200", [], 'checkouts_expires_at_index',
     ],
     'latest OTP code to verify (FR-FND-05)' => [
         "SELECT * FROM otp_codes WHERE phone_hash = '\\x00'::bytea AND purpose = 'login' ORDER BY created_at DESC LIMIT 1",
@@ -494,4 +537,32 @@ it('still shows the slot index when the table holds pages and no rows', function
     );
 
     expect($plan)->toContain('slots_open_index');
+});
+
+it('finds what a doctor is still owed without reading what was released long ago (plan-WP-13 decision 41)', function (): void {
+    // 1,600 earnings of 40 doctors; one in twenty is not released yet.
+    Doctor::factory()->count(40)->create();
+    DutyShift::factory()->count(40)->create(['created_by' => User::factory()->kind('staff')->create()->id]);
+    DB::statement("INSERT INTO doctor_earnings (doctor_id, kind, duty_shift_id, share_taka, earned_at, released_at)
+        SELECT d.id, 'shift', s.id, 0, now(), CASE WHEN row_number() OVER () % 20 = 0 THEN NULL ELSE now() END FROM doctors d CROSS JOIN duty_shifts s");
+    $doctorId = (string) DB::table('doctor_earnings')->whereNull('released_at')->value('doctor_id');
+
+    $one = IndexPlan::of('SELECT sum(share_taka - clawed_back_taka) FROM doctor_earnings WHERE doctor_id = ? AND released_at IS NULL', [$doctorId]);
+    $all = IndexPlan::of('SELECT doctor_id, sum(share_taka - clawed_back_taka) FROM doctor_earnings WHERE released_at IS NULL GROUP BY doctor_id');
+
+    expect($one)->toContain('doctor_earnings_not_released_index')->not->toContain('Filter')
+        ->and($all)->toContain('doctor_earnings_not_released_index')->not->toContain('Filter');
+});
+
+it('finds the paid payments the night has not compared yet without reading the compared ones (plan-WP-13 decision 41)', function (): void {
+    // 2,000 paid payments; one in a hundred is not compared yet.
+    DB::statement("INSERT INTO payments (checkout_id, amount_taka, currency, gateway, tran_id, status, paid_at, late_after_hold, unused_reason, session_key, compared_at)
+        SELECT ?, 500, 'BDT', 'sslcommerz', 'TRN-NIGHT-' || g, 'paid', now() - make_interval(mins => g), true, 'too_late', 'S' || g, CASE WHEN g % 100 = 0 THEN NULL ELSE now() END
+        FROM generate_series(1, 2000) g", [Checkout::factory()->create(['status' => 'expired'])->id]);
+
+    // The night keeps its place as one id, and the ids stand in the order of time.
+    $plan = IndexPlan::of("SELECT id FROM payments WHERE compared_at IS NULL AND session_key IS NOT NULL
+        AND status IN ('paid','partially_refunded','refunded') AND id > ? ORDER BY id LIMIT 200", [INDEX_USE_ID]);
+
+    expect($plan)->toContain('payments_not_compared_index')->not->toContain('Filter');
 });

@@ -6,8 +6,9 @@ use App\Core\Crypto\BlindIndex;
 use App\Core\Database\Casts\Bytea;
 use App\Core\Http\RateLimits;
 use App\Core\Notify\Models\MessageLog;
+use App\Core\Notify\Sms\NoSmsGateway;
 use App\Core\Notify\Sms\SmsBinding;
-use App\Core\Notify\Sms\SmsSender;
+use App\Core\Notify\Sms\SmsGateway;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\TestClock;
 use App\Models\User;
@@ -170,18 +171,7 @@ it('refuses a number that is not a Bangladesh mobile with 422 phone_invalid, fie
 });
 
 it('answers 503 sms_unavailable from the binding alone, before any account or code lookup (R3)', function (): void {
-    app()->bind(SmsSender::class, fn () => new class implements SmsSender
-    {
-        public function available(): bool
-        {
-            return false;
-        }
-
-        public function send(string $to, string $body, string $templateKey): void
-        {
-            throw new LogicException('never called');
-        }
-    });
+    app()->instance(SmsGateway::class, new NoSmsGateway);
     $request = app(RequestCode::class);
     User::factory()->withPhone($this->phone)->kind('staff')->create();
 

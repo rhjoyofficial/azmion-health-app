@@ -19,7 +19,7 @@ use App\Modules\Booking\Models\DangerSignCheck;
 use App\Modules\Booking\Models\IntakeForm;
 use App\Modules\Booking\Models\IntakeFormTemplate;
 use App\Modules\Booking\Models\VoiceNote;
-use App\Modules\Booking\Support\RefundShare;
+use App\Modules\Booking\Support\BookingRefunds;
 use App\Modules\Doctors\Support\BookedWith;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -33,6 +33,8 @@ use Illuminate\Support\Facades\DB;
  * office". What the office typed when it cancelled stands on no page of the patient's side, so it is not in the copy either.
  *
  * Every question is asked once for all bookings, however many there are.
+ *
+ * @phpstan-import-type RefundLine from BookingRefunds
  *
  * @phpstan-type Recording array{fileId: string, name: string, mime: string, seconds: int, recordedAt: CarbonImmutable}
  */
@@ -51,6 +53,7 @@ final class BookingCopy
         private readonly KnownToday $known,
         private readonly PersonNames $names,
         private readonly BookedWith $with,
+        private readonly BookingRefunds $refunds,
     ) {}
 
     public function write(string $key, string $personId, ExportBundle $bundle): void
@@ -67,6 +70,7 @@ final class BookingCopy
         $forms = IntakeForm::query()->whereIn('booking_id', $ids)->get()->keyBy('booking_id');
         $templates = IntakeFormTemplate::query()->whereIn('id', self::each($forms, 'template_id'))->get()->keyBy('id');
         $recordings = $this->recordings($ids);
+        $refunds = $this->refunds->of(array_values($bookings->all()));
         $who = $this->who($personId, [...self::each($bookings, 'booked_by_user_id'), ...self::each($bookings, 'cancelled_by'), ...self::each($moves->flatten(1), 'moved_by')]);
 
         foreach ($bookings as $booking) {
@@ -84,9 +88,8 @@ final class BookingCopy
             if ($booking->status === BookingStatus::Cancelled->value) {
                 $part->line('booking_cancelled', self::time($booking->cancelled_at), $booking->cancelled_by === null ? SectionPart::word('booking_by.system') : $who[$booking->cancelled_by]);
             }
-            if ($booking->refund_bp !== null && $booking->refund_reason !== null) {
-                $part->line('booking_refund', '৳'.RefundShare::takaOf($booking->fee_taka, $booking->refund_bp), SectionPart::word("booking_refund.{$booking->refund_reason}"),
-                    $booking->refund_to === null ? null : SectionPart::word("booking_refund_to.{$booking->refund_to}"));
+            if ($refunds[$booking->id] !== null) {
+                $part->line('booking_refund', ...self::refund($refunds[$booking->id]));
             }
             $form = $forms->get($booking->id);
             if ($form !== null) {
@@ -223,6 +226,26 @@ final class BookingCopy
         }
 
         return $who;
+    }
+
+    /**
+     * The sum as the pages say it, and none while it is not sure.
+     *
+     * @param  RefundLine  $refund
+     * @return list<string|array{word: string}|null>
+     */
+    private static function refund(array $refund): array
+    {
+        ['taka' => $taka, 'walletTaka' => $wallet, 'nettedTaka' => $netted] = $refund;
+
+        return [
+            $taka === null ? null : "৳{$taka}",
+            SectionPart::word("booking_refund_state.{$refund['state']}"),
+            $refund['reason'] === null ? null : SectionPart::word("booking_refund.{$refund['reason']}"),
+            $wallet > 0 ? SectionPart::word('booking_refund_to.wallet') : null,
+            $wallet > 0 && $wallet !== $taka ? "৳{$wallet}" : null,
+            ...($netted > 0 ? [SectionPart::word('booking_refund_netted'), "৳{$netted}"] : []),
+        ];
     }
 
     /** @return string|null day and time by the clock of Bangladesh, as the pages show it */

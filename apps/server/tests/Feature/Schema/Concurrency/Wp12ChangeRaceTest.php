@@ -182,7 +182,7 @@ it('R6: an unpaid time let go at the moment it is paid: the money goes back, or 
         return [$held, MyBookingFixtures::version($held->id)];
     });
     $cancel = fn (): string => wp12a_b_race_cancel($this->user, $held, $version, null);
-    $pay = fn (): string => app(ConfirmBooking::class)->handle($held->id, PaidBy::practice())->value;
+    $pay = fn (): string => app(ConfirmBooking::class)->handle($held->id, PaidBy::free())->value;
 
     $answer = $cancelFirst ? $this->pair->raceThenAgain($level, $cancel, $pay) : $this->pair->raceThenAgain($level, $pay, $cancel);
 

@@ -3,21 +3,41 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Broadcast;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Tests\Architecture\Support\SourceScan;
 
 // Verifier round 2, seen outside the plan (plan-WP-07 B-X2): the starter kit's private channel `App.Models.User.{id}`
-// is gone. Nothing in WP-07 broadcasts or listens, and a channel nobody uses is one more thing a signed-in session
-// can ask the server to authorise. The module that first needs live updates adds its channel with its own rule.
+// is gone. A channel nobody uses is one more thing a signed-in session can ask the server to authorise. A module that needs live
+// updates adds its channel (spec/05, the one list of channels) with its own rule, and its event to BROADCAST_EVENTS.
 
-it('registers no broadcast channel', function (): void {
-    expect(Broadcast::driver()->getChannels()->keys()->all())->toBe([]);
+/** Each event that goes out live. */
+const BROADCAST_EVENTS = ['app/Core/Notify/Events/NotificationCreated.php'];
+
+it('registers the channel of the notice centre and no other', function (): void {
+    expect(Broadcast::driver()->getChannels()->keys()->all())->toBe(['users.{id}']);
 });
 
-it('nothing on the server broadcasts: no event or notice implements a broadcast contract, nothing calls broadcast()', function (): void {
+it('has one route for the live line, and none that names a login to the live server (user-auth)', function (): void {
+    $uris = collect(Route::getRoutes()->getRoutes())->map(fn ($route): string => $route->uri())->filter(fn (string $uri): bool => str_starts_with($uri, 'broadcasting'))->values()->all();
+
+    expect($uris)->toBe(['broadcasting/auth']);
+});
+
+it('opens a live line only for a login that is signed in on a live device and has agreed to the text of now', function (): void {
+    $route = collect(Route::getRoutes()->getRoutes())->firstOrFail(fn ($route): bool => $route->uri() === 'broadcasting/auth');
+
+    expect($route->gatherMiddleware())->toBe(['web', 'auth', 'device-session', 'consent-current', 'throttle:api']);
+    $this->post('/broadcasting/auth', ['channel_name' => 'private-users.x', 'socket_id' => '1.1'], ['Accept' => 'application/json'])->assertUnauthorized();
+});
+
+it('nothing else on the server broadcasts: no event or notice implements a broadcast contract, nothing calls broadcast()', function (): void {
     $files = SourceScan::serverFiles(['app', 'routes', 'database']);
-    $hits = [...SourceScan::globalCalls($files, ['broadcast']), ...SourceScan::staticCalls($files, ['Broadcast'], ['channel', 'private', 'presence', 'on', 'event'])];
+    // The channels stand in routes/channels.php, and the test above names each of them.
+    $elsewhere = array_values(array_filter($files, fn (string $path): bool => ! Str::endsWith(str_replace('\\', '/', $path), 'routes/channels.php')));
+    $hits = [...SourceScan::globalCalls($files, ['broadcast']), ...SourceScan::staticCalls($files, ['Broadcast'], ['private', 'presence', 'on', 'event']), ...SourceScan::staticCalls($elsewhere, ['Broadcast'], ['channel'])];
     foreach ($files as $path) {
-        if (preg_match('/ShouldBroadcast|broadcastOn|toBroadcast|InteractsWithSockets/', (string) file_get_contents($path)) === 1) {
+        if (preg_match('/ShouldBroadcast|broadcastOn|toBroadcast|InteractsWithSockets/', (string) file_get_contents($path)) === 1 && ! Str::endsWith(str_replace('\\', '/', $path), BROADCAST_EVENTS)) {
             $hits[] = $path;
         }
     }
@@ -27,14 +47,20 @@ it('nothing on the server broadcasts: no event or notice implements a broadcast 
 
 // lib/echo.ts configures the Echo client for the modules that will need live updates and hands useEcho on. It is the one file that
 // may name it, and it subscribes to nothing itself; whoever takes useEcho from it is found here.
-it('nothing in the pages listens: no subscription and no channel name in resources/js', function (): void {
+it('only the notice centre listens, on the line of the own login, and nothing else names a channel in resources/js', function (): void {
     $hits = [];
     $client = resource_path('js/lib/echo.ts');
     expect((string) file_get_contents($client))->toContain('export { useEcho };')->not->toMatch('/useEcho\s*\(|\becho\(\)|\.private\(|\.listen\(/');
+    // WP-15a: this file alone, loaded by the notice centre when it stands (plan-WP-15 decision 16).
+    $centre = resource_path('js/kit/notices/live.tsx');
+    expect((string) file_get_contents($centre))->toContain('useEcho(`users.${userId}`, \'.notification.created\'')
+        ->and(substr_count((string) file_get_contents($centre), 'useEcho('))->toBe(1);
     $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(resource_path('js'), FilesystemIterator::SKIP_DOTS));
     /** @var SplFileInfo $file */
     foreach ($iterator as $file) {
-        if ($file->getPathname() !== $client && in_array($file->getExtension(), ['ts', 'tsx', 'js', 'jsx'], true)
+        // A test stands in for the line; it opens none.
+        if (! in_array(str_replace('\\', '/', $file->getPathname()), [str_replace('\\', '/', $client), str_replace('\\', '/', $centre)], true)
+            && in_array($file->getExtension(), ['ts', 'tsx', 'js', 'jsx'], true) && ! str_contains($file->getFilename(), '.test.')
             && preg_match('/useEcho|\becho\(\)|new Echo\b|window\.Echo|App\.Models\.User|\.private\(|\.listen\(/', (string) file_get_contents($file->getPathname())) === 1) {
             $hits[] = $file->getPathname();
         }

@@ -3,8 +3,11 @@
 declare(strict_types=1);
 
 use App\Core\Audit\AuditLogger;
-use App\Core\Notify\Sms\SmsSender;
-use App\Core\Notify\Sms\SmsUnavailable;
+use App\Core\Notify\Models\MessageLog;
+use App\Core\Notify\Sms\NoSmsGateway;
+use App\Core\Notify\Sms\SmsAnswer;
+use App\Core\Notify\Sms\SmsGateway;
+use App\Core\Notify\Sms\SmsMessage;
 use App\Models\User;
 use App\Modules\Accounts\Actions\DataRights\EraseAccount;
 use App\Modules\Accounts\Jobs\EraseDuePersonJob;
@@ -16,6 +19,8 @@ use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\DeletionChecks;
+use App\Modules\Accounts\Support\DeletionDates;
+use App\Modules\Accounts\Support\DeletionNotices;
 use App\Modules\Accounts\Support\Erasure\FailedDeletion;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +29,8 @@ use Illuminate\Support\Facades\Queue;
 use Tests\Support\AccessFixtures;
 use Tests\Support\DeletionFixtures;
 use Tests\Support\ErasureFixtures;
+use Tests\Support\FakeSmsGateway;
+use Tests\Support\MessageFixtures;
 use Tests\Support\MoveFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\RightsFixtures;
@@ -402,87 +409,111 @@ it('names no date in a text while something stands in the way: it stops with tha
     'nobody who can keep it: an open number move' => ['no_manager', fn (User $father, Person $child) => MoveFixtures::request($father)],
 ]);
 
+/** The job of every minute until the last try of a text is over. */
+function dueTriesOver(): void
+{
+    foreach (range(1, 15) as $_) {
+        test()->clock->advance('1 minute');
+        MessageFixtures::minute();
+    }
+}
+
+/** The people of a child whose texts go to a service. @return array{0: User, 1: User, 2: Person} father, mother, child */
+function dueParents(): array
+{
+    [$father, , $group, $child] = RightsFixtures::family();
+    [$mother, $motherPerson] = PeopleFixtures::patient('Salma Khatun');
+    PeopleFixtures::adult($group, $motherPerson);
+    DB::table('persons')->where('id', $child->id)->update(['is_sample' => false]);
+
+    return [$father, $mother, $child->refresh()];
+}
+
 it('stops and records nothing when no text can be sent, before or in the middle', function (bool $known): void {
     [, $person] = PeopleFixtures::patient();
     $request = DeletionFixtures::off($person);
     $end = $request->erase_after;
     $this->clock->advance('54 days');
-    app()->instance(SmsSender::class, new class($known) implements SmsSender
-    {
-        public function __construct(private readonly bool $known) {}
-
-        public function available(): bool
-        {
-            return ! $this->known;
-        }
-
-        public function send(string $to, string $body, string $templateKey): void
-        {
-            throw new SmsUnavailable;
-        }
-    });
+    if ($known) {
+        app()->instance(SmsGateway::class, new NoSmsGateway);
+    } else {
+        FakeSmsGateway::bind()->says(SmsAnswer::refused('no_connection'));
+    }
 
     dueJob(new SendDeletionNoticeJob($request->id));
+    if (! $known) {
+        // Nothing is decided while the text is still tried.
+        expect(dueState($request))->toBe(DUE_NO_NOTICE);
+        dueTriesOver();
+        dueJob(new SendDeletionNoticeJob($request->id));
+    }
 
-    expect(dueState($request))->toBe(['status' => 'switched_off', 'stopped_by' => 'sms_unavailable', 'notice' => false])
+    expect(dueState($request))->toBe(['status' => 'switched_off', 'stopped_by' => $known ? 'sms_unavailable' : 'failed', 'notice' => false])
         ->and($request->erase_after?->equalTo($end))->toBeTrue();
-})->with(['the gateway says so' => [true], 'the text fails' => [false]]);
+})->with(['there is no service' => [true], 'the service refuses it' => [false]]);
 
-/** A sender that hands over every text but those to this number, and counts what it was asked for. */
-function dueSenderWithout(string $phone, ArrayObject $sent, ?Throwable $why = null): SmsSender
-{
-    return new class($phone, $sent, $why ?? new RuntimeException('this number cannot be read')) implements SmsSender
-    {
-        public function __construct(private readonly string $phone, private readonly ArrayObject $sent, private readonly Throwable $why) {}
+it('records the notice with the moment of the text when it left only at a later try, and sends no second one', function (SmsAnswer $first, int $handed): void {
+    [$user, $person] = PeopleFixtures::patient();
+    $request = DeletionFixtures::off($person);
+    $this->clock->advance('54 days');
+    $sms = FakeSmsGateway::bind()->says($first, SmsAnswer::accepted('T-2'));
+    dueJob(new SendDeletionNoticeJob($request->id));
+    expect(dueState($request))->toBe(DUE_NO_NOTICE);
+    dueTriesOver();
+    $claimed = MessageLog::query()->where('template_key', 'accounts.deletion_last_notice')->sole()->claimed_at;
 
-        public function available(): bool
-        {
-            return true;
-        }
+    $this->clock->advance('45 minutes');
+    dueJob(new SendDeletionNoticeJob($request->id));
+    dueJob(new SendDeletionNoticeJob($request->id));
 
-        public function send(string $to, string $body, string $templateKey): void
-        {
-            $this->sent[$to] = ($this->sent[$to] ?? 0) + 1;
-            if ($to === $this->phone) {
-                throw $this->why;
-            }
-        }
-    };
-}
+    expect(dueState($request))->toBe(DUE_WAITS)
+        ->and($request->last_notice_at?->equalTo($claimed))->toBeTrue()
+        ->and($request->last_notice_to)->toBe([$user->id])
+        ->and($sms->handed)->toHaveCount($handed);
+})->with(['after a clear no' => [SmsAnswer::refused('no_credit'), 2], 'after "later"' => [SmsAnswer::later(5), 2], 'after silence' => [SmsAnswer::unknown(), 2]]);
 
-it('asks every parent once when the text to one of them fails, records nothing and stops with one word', function (bool $first, ?Throwable $why, string $word): void {
-    Exceptions::fake();
-    [$father, , $group, $child] = RightsFixtures::family();
-    [$mother, $motherPerson] = PeopleFixtures::patient('Salma Khatun');
-    PeopleFixtures::adult($group, $motherPerson);
+it('counts the full days from the text when the step after it came a day later', function (): void {
+    [, $person] = PeopleFixtures::patient();
+    $request = DeletionFixtures::off($person);
+    $end = $request->erase_after;
+    // The first day of the notice: the text of today still names the promised day.
+    $this->clock->set($end->subDays(7)->addSecond());
+    $dates = app(DeletionDates::class)->afterNotice($end, $this->clock->now());
+    app(DeletionNotices::class)->textLastNotice($request, User::query()->findOrFail($request->requested_by), $dates);
+
+    $this->clock->advance('1 day');
+    dueJob(new SendDeletionNoticeJob($request->id));
+
+    expect($request->refresh()->erase_after?->equalTo($dates))->toBeTrue()
+        ->and(AccessFixtures::texts((string) User::query()->findOrFail($request->requested_by)->phone_enc, 'accounts.deletion_last_notice'))->toHaveCount(1);
+});
+
+it('asks every parent when the text to one of them fails, records nothing and stops with one word', function (bool $first): void {
+    [$father, $mother, $child] = dueParents();
     $parents = [(string) $father->phone_enc, (string) $mother->phone_enc];
-    $sent = new ArrayObject;
-    app()->instance(SmsSender::class, dueSenderWithout($parents[$first ? 0 : 1], $sent, $why));
     $request = DeletionFixtures::off($child, $father);
     $end = $request->erase_after;
     $this->clock->advance('54 days');
+    $broken = $parents[$first ? 0 : 1];
+    $sms = FakeSmsGateway::bind()->says(fn (SmsMessage $message): SmsAnswer => $message->to === $broken ? SmsAnswer::refused('wrong_number') : SmsAnswer::accepted('T-1'));
 
     dueJob(new SendDeletionNoticeJob($request->id));
-    // The worker asks no second time: nothing was thrown, and a stopped request is left alone.
+    dueTriesOver();
+    dueJob(new SendDeletionNoticeJob($request->id));
+    // A stopped request is left alone.
     dueJob(new SendDeletionNoticeJob($request->id));
 
-    expect($sent->getArrayCopy())->toEqualCanonicalizing([$parents[0] => 1, $parents[1] => 1])
-        ->and(dueState($request))->toBe(['status' => 'switched_off', 'stopped_by' => $word, 'notice' => false])
+    expect(array_count_values($sms->numbers()))->toEqualCanonicalizing([$parents[$first ? 0 : 1] => 4, $parents[$first ? 1 : 0] => 1])
+        ->and(dueState($request))->toBe(['status' => 'switched_off', 'stopped_by' => 'failed', 'notice' => false])
         ->and($request->erase_after?->equalTo($end))->toBeTrue()
+        ->and(AccessFixtures::notices($father, 'accounts.dependant_deletion_last_notice'))->toBe(0)
         ->and(AccessFixtures::notices($this->ops, 'accounts.deletion_stopped'))->toBe(1);
-})->with([
-    'the first fails' => [true, null, 'failed'],
-    'the second fails' => [false, null, 'failed'],
-    'the gateway is off for one' => [false, new SmsUnavailable, 'sms_unavailable'],
-]);
+})->with(['the first fails' => [true], 'the second fails' => [false]]);
 
-it('gives up on a last notice after three mornings and leaves it to staff, so nobody gets the same text for ever', function (): void {
-    Exceptions::fake();
-    [$father, , $group, $child] = RightsFixtures::family();
-    [$mother, $motherPerson] = PeopleFixtures::patient('Salma Khatun');
-    PeopleFixtures::adult($group, $motherPerson);
-    $sent = new ArrayObject;
-    app()->instance(SmsSender::class, dueSenderWithout((string) $mother->phone_enc, $sent));
+it('gives up on a last notice after three mornings and leaves it to staff, and the parent who got it hears it once', function (): void {
+    [$father, $mother, $child] = dueParents();
+    $broken = (string) $mother->phone_enc;
+    $sms = FakeSmsGateway::bind()->says(fn (SmsMessage $message): SmsAnswer => $message->to === $broken ? SmsAnswer::refused('wrong_number') : SmsAnswer::accepted('T-1'));
     $request = DeletionFixtures::off($child, $father);
     $this->clock->advance('54 days');
 
@@ -490,11 +521,13 @@ it('gives up on a last notice after three mornings and leaves it to staff, so no
         foreach ([10, 11] as $hour) {
             dueHour($hour);
             dueRun($hour);
+            dueTriesOver();
         }
         $this->clock->advance('1 day');
     }
 
-    expect($sent[(string) $father->phone_enc])->toBe(3)
+    $toFather = count(array_filter($sms->numbers(), fn (string $to): bool => $to === (string) $father->phone_enc));
+    expect($toFather)->toBe(1)
         ->and(dueState($request))->toBe(['status' => 'switched_off', 'stopped_by' => 'notice_failed', 'notice' => false])
         ->and(dueErased($child))->toBeFalse()
         ->and(AccessFixtures::notices($this->ops, 'accounts.deletion_stopped'))->toBe(3);
@@ -523,19 +556,10 @@ it('records nothing for a person who came back or was stopped while the text wen
     [, $person] = PeopleFixtures::patient();
     $request = DeletionFixtures::off($person);
     $this->clock->advance('54 days');
-    app()->instance(SmsSender::class, new class(fn () => $meanwhile($request->refresh())) implements SmsSender
-    {
-        public function __construct(private readonly Closure $meanwhile) {}
+    FakeSmsGateway::bind()->says(function () use ($meanwhile, $request): SmsAnswer {
+        $meanwhile($request->refresh());
 
-        public function available(): bool
-        {
-            return true;
-        }
-
-        public function send(string $to, string $body, string $templateKey): void
-        {
-            ($this->meanwhile)();
-        }
+        return SmsAnswer::accepted('T-1');
     });
 
     dueJob(new SendDeletionNoticeJob($request->id));
@@ -556,25 +580,11 @@ it('holds no lock and no transaction of its own while the text goes out', functi
     $request = DeletionFixtures::off($person);
     $this->clock->advance('54 days');
     $outside = DB::transactionLevel();
-    $seen = new ArrayObject;
-    app()->instance(SmsSender::class, new class($seen) implements SmsSender
-    {
-        public function __construct(private readonly ArrayObject $seen) {}
-
-        public function available(): bool
-        {
-            return true;
-        }
-
-        public function send(string $to, string $body, string $templateKey): void
-        {
-            $this->seen->append(DB::transactionLevel());
-        }
-    });
+    $sms = FakeSmsGateway::bind();
 
     dueJob(new SendDeletionNoticeJob($request->id));
 
-    expect($seen->getArrayCopy())->toBe([$outside]);
+    expect($sms->levels)->toBe([$outside]);
 });
 
 // ---- the hourly run ----

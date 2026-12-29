@@ -9,9 +9,11 @@ use App\Modules\Booking\Models\IntakeForm;
 use App\Modules\Booking\Models\IntakeFormTemplate;
 use App\Modules\Booking\Models\VoiceNote;
 use App\Modules\Foundation\SignIn\Surface;
+use App\Modules\Payments\Jobs\SettleBookingDebtsJob;
 use Database\Seeders\Booking\IntakeTemplateSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\Support\BookingFixtures;
 use Tests\Support\BookingPagesContract;
@@ -41,12 +43,14 @@ beforeEach(function (): void {
 });
 
 it('cancels for the patient, gives the slot back, and says on the page what is owed and why', function (): void {
+    // The moment after the press: the job has not settled it yet.
+    Queue::fake([SettleBookingDebtsJob::class]);
     ($this->cancel)()->assertStatus(303)->assertSessionHasNoErrors();
     $props = OfficeFixtures::props($this->url);
 
     expect(BookingPagesContract::mismatchesFor('admin/bookings/show', $props))->toBe([])
         ->and($props['booking']['status'])->toBe('cancelled')
-        ->and($props['refund'])->toMatchArray(['taka' => 500, 'shareBp' => 10000, 'reason' => 'office_cancel'])
+        ->and($props['refund'])->toMatchArray(['state' => 'not_yet', 'taka' => null, 'reason' => 'office_cancel'])
         ->and([$props['cancelReason'], $props['cancel']])->toBe(['The patient asked us by phone.', null])
         ->and(array_column($props['steps'], 'to'))->toBe(['pending_payment', 'confirmed', 'cancelled'])
         ->and(last($props['steps'])['byStaffName'])->toBe('Nadia Office')

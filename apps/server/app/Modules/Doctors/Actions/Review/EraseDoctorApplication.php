@@ -84,8 +84,9 @@ final class EraseDoctorApplication
         // These two have no id of their own: the log names the speciality, and the doctor.
         $log->run('doctor_specialities', 'DELETE FROM doctor_specialities WHERE doctor_id = ? RETURNING speciality_id AS id', [$doctor->id]);
         $log->run('doctor_calendars', 'DELETE FROM doctor_calendars WHERE doctor_id = ? RETURNING doctor_id AS id', [$doctor->id]);
-        // What TombstoneLogin leaves of a login: the notices, and the answers kept for a repeated request.
+        // What TombstoneLogin leaves of a login: the notices, the reminders still planned, and the answers kept for a repeated request.
         $log->run('notifications', 'DELETE FROM notifications WHERE user_id = ? RETURNING id', [$doctor->user_id]);
+        $log->run('scheduled_notifications', 'DELETE FROM scheduled_notifications WHERE user_id = ? RETURNING id', [$doctor->user_id]);
         $log->run('idempotency_keys', 'DELETE FROM idempotency_keys WHERE user_id = ? RETURNING id', [$doctor->user_id]);
         $this->audit->audit('doctor.application_erased', $doctor, $before, ['erased_at' => $now], "{$run->ruleKey}: {$run->ruleValue}");
         $this->login->handle(User::query()->findOrFail($doctor->user_id), $run);

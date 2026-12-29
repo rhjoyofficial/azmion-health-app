@@ -93,14 +93,19 @@ export function NotificationsButton({
 }) {
     const { t } = useI18n();
     const format = useFormat();
+    // The server stops counting at a hundred.
+    const isMany = count > 99;
+    const shown = isMany ? `${format.number(99)}+` : format.number(count);
 
     return (
         <Link
             href={href}
             aria-label={
-                count > 0
-                    ? t('nav.notifications_unread', { count })
-                    : t('nav.notifications')
+                count === 0
+                    ? t('nav.notifications')
+                    : isMany
+                      ? t('nav.notifications_many', { count: 99 })
+                      : t('nav.notifications_unread', { count })
             }
             className="relative inline-flex size-touch shrink-0 items-center justify-center rounded-full text-icon-default hover:bg-surface-sunken"
         >
@@ -108,9 +113,9 @@ export function NotificationsButton({
             {count > 0 ? (
                 <span
                     aria-hidden="true"
-                    className="absolute top-1.5 right-1.5 min-w-4 rounded-full bg-surface-danger px-1 text-center text-small text-text-on-primary"
+                    className="absolute top-1 left-1/2 min-w-4 rounded-full bg-surface-danger px-1 text-center text-small text-text-on-danger"
                 >
-                    {format.number(count)}
+                    {shown}
                 </span>
             ) : null}
         </Link>

@@ -39,7 +39,7 @@ const OUTBOUND_LINK_ALLOWED = [
 ];
 
 /** Classes an allow-listed file may not mention: with them a request-built address could leave in a message. */
-const OUTBOUND_LINK_SENDERS = ['SmsSender', 'Notifier', 'TemplateRenderer', 'Mail', 'Mailable', 'Notification', 'NotificationTemplate', 'MessageLog'];
+const OUTBOUND_LINK_SENDERS = ['SmsSender', 'Outbox', 'OutgoingSms', 'SmsTexts', 'Notifier', 'TemplateRenderer', 'Mail', 'Mailable', 'Notification', 'NotificationTemplate', 'MessageLog'];
 
 /**
  * @param  list<string>  $files

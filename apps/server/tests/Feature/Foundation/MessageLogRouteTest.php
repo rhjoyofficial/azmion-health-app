@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 use App\Core\Http\RateLimits;
 use App\Core\Notify\Models\MessageLog;
-use App\Core\Notify\Sms\LogOnlySmsSender;
+use App\Core\Notify\Outbox;
+use App\Core\Notify\Pot;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\TestClock;
 use App\Http\Dev\DevMessageRoutes;
@@ -13,6 +14,7 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -42,7 +44,7 @@ function codesMessagesRegister(): void
 
 function codesMessagesSend(string $to, string $body, string $key = 'otp.sign_in'): void
 {
-    app(LogOnlySmsSender::class)->send($to, $body, $key);
+    app(Outbox::class)->code($to, $body, $key, Pot::CodeKnown, (string) Str::uuid7());
 }
 
 it('has no message log route in testing, as the app booted', function (): void {

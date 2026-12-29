@@ -132,7 +132,7 @@ it('the form before a consult: a save that comes after the end keeps the words, 
     );
 
     isSignedIn = false;
-    await press('Practice: the payment worked');
+    await press('Save what I wrote');
     await expectKept(STEPS);
     expect(screen.getByRole('dialog')).toHaveTextContent(
         w('en', 'auth.session.step_lost'),
@@ -146,7 +146,7 @@ it('the form before a consult: a save that comes after the end keeps the words, 
     expect(document.querySelector('textarea')).toHaveValue(WORDS);
     // The server takes it now, and the page goes on.
     answer = () => ({ page: pageOf('patient/other', '/app/other') });
-    await press('Practice: the payment worked');
+    await press('Save what I wrote');
     expect(await screen.findByText('The other page')).toBeVisible();
     expect(asked).toHaveLength(2);
 });

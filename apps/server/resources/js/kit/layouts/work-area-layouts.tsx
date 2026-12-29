@@ -22,6 +22,8 @@ import {
     TopBarSearch,
     WorkTopBar,
 } from '@/kit/navigation/top-bars';
+import { NoticesBell } from '@/kit/notices/bell';
+import type { NoticesHref } from '@/kit/notices/bell';
 import { LayoutBanners } from './slots';
 
 export type LayoutUser = { name: string; role: string; initials?: string };
@@ -113,13 +115,19 @@ function WorkArea({
     );
 }
 
-function notificationsOf(notifications: Common['notifications']) {
+/** A page of the gallery brings its own numbers; every real page has the bell of the shared props. */
+function notificationsOf(
+    notifications: Common['notifications'],
+    href: NoticesHref,
+) {
     return notifications ? (
         <NotificationsButton
             href={notifications.href}
             count={notifications.count}
         />
-    ) : null;
+    ) : (
+        <NoticesBell href={href} />
+    );
 }
 
 export function PatientWebLayout({
@@ -157,7 +165,7 @@ export function PatientWebLayout({
                     title={title}
                     actions={
                         <>
-                            {notificationsOf(notifications)}
+                            {notificationsOf(notifications, '/app/notices')}
                             {accountSwitcher}
                         </>
                     }
@@ -200,7 +208,7 @@ export function ConsoleLayout({
                     status={status}
                     actions={
                         <>
-                            {notificationsOf(notifications)}
+                            {notificationsOf(notifications, '/console/notices')}
                             <UserMenu
                                 name={rest.user.name}
                                 roleName={rest.user.role}
@@ -251,7 +259,7 @@ export function AdminLayout({
                     status={status}
                     actions={
                         <>
-                            {notificationsOf(notifications)}
+                            {notificationsOf(notifications, '/admin/notices')}
                             <UserMenu
                                 name={rest.user.name}
                                 roleName={rest.user.role}

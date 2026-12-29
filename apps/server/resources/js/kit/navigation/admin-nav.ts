@@ -142,7 +142,22 @@ export const adminNav: NavNode[] = [
         key: 'finance',
         labelKey: 'admin_nav.finance',
         icon: Wallet,
-        children: [],
+        children: [
+            // WP-13: payments, refunds and what waits for a second person.
+            {
+                key: 'money',
+                labelKey: 'admin_nav.money',
+                href: '/admin/money',
+                permissions: ['payments.ledger.read'],
+            },
+            // WP-13a: the receipts, invoices and credit notes.
+            {
+                key: 'money-papers',
+                labelKey: 'admin_nav.money_papers',
+                href: '/admin/money/papers',
+                permissions: ['payments.ledger.read'],
+            },
+        ],
     },
     {
         key: 'services',
@@ -195,6 +210,13 @@ export const adminNav: NavNode[] = [
                 labelKey: 'admin_nav.consent_texts',
                 href: '/admin/consent-texts',
                 permissions: ['accounts.consent_texts.publish'],
+            },
+            // WP-15: the texts of our messages (AD-37).
+            {
+                key: 'message-texts',
+                labelKey: 'admin_nav.message_texts',
+                href: '/admin/message-texts',
+                permissions: ['support.templates.edit'],
             },
         ],
     },
@@ -274,6 +296,13 @@ export const adminNav: NavNode[] = [
                 labelKey: 'admin_nav.consent_log',
                 href: '/admin/consent-log',
                 permissions: ['accounts.consent_log.read'],
+            },
+            // WP-15: which message went, and what became of it.
+            {
+                key: 'message-log',
+                labelKey: 'admin_nav.message_log',
+                href: '/admin/message-log',
+                permissions: ['support.message_log.read'],
             },
         ],
     },

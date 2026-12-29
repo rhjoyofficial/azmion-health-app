@@ -92,7 +92,7 @@ it('answers a hidden booking as one that does not exist, on every write that is 
     }
     expect($this->booking->refresh()->status)->toBe('pending_payment');
 })->with([
-    'pay' => ['pay', ['practice' => 'paid']],
+    'pay' => ['pay', ['use_wallet' => false, 'total' => 500]],
     'consent' => ['consent', ['consent' => true, 'version' => 1, 'shown_locale' => 'bn']],
 ]);
 
@@ -114,15 +114,14 @@ it('leaves a hidden consult out of the list and of every question about one book
         ->and($access()->openAsSide($this->user, $this->booking->id)->id)->toBe($this->booking->id);
 })->with(['from this caregiver' => ['caregiver'], 'from everybody' => [null]]);
 
-it('sends no notice about a hidden consult, and asks when it leaves', function (): void {
+it('sends no notice about a hidden consult, also when it was not hidden for the last one', function (): void {
     $sent = fn (User $user): int => AccessFixtures::notices($user, BookingNotices::MOVED);
     app(BookingNotices::class)->patient($this->booking, BookingNotices::MOVED);
     expect([$sent($this->user), $sent($this->caregiver)])->toBe([1, 1]);
 
-    DB::transaction(function (): void {
-        app(BookingNotices::class)->patient($this->booking, BookingNotices::MOVED);
-        wp12a_hide($this->booking, $this->caregiver);
-    });
+    // Another time, because the same change is told once. A text that waits is asked again when it leaves (BookingTextsTest).
+    wp12a_hide($this->booking, $this->caregiver);
+    app(BookingNotices::class)->patient($this->booking, BookingNotices::MOVED, $this->booking->scheduled_start?->addHour());
     expect([$sent($this->user), $sent($this->caregiver)])->toBe([2, 1]);
 });
 

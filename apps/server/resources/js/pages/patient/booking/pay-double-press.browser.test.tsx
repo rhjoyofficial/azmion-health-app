@@ -102,7 +102,7 @@ it('pays once after a double press, and never after another button', async () =>
     let letGo = () => {};
     let gate: Promise<void> | undefined;
     const asked = playServer(({ method, path }) => ({
-        after: method === 'GET' ? undefined : gate,
+        after: method === 'GET' && !path.endsWith('/pay') ? undefined : gate,
         page: path.endsWith('/pay')
             ? serverPage('patient/booking/show', STEPS, show)
             : path === HOME
@@ -143,7 +143,7 @@ it('pays once after a double press, and never after another button', async () =>
         if (asks) {
             await userEvent.click(button('voice.start'));
             await userEvent.click(button('voice.stop'));
-            await userEvent.click(button('pay.practice_paid'));
+            await userEvent.click(button('pay.go'));
             await expect.element(button('pay.unsent_send')).toBeVisible();
             // The window has come to its place.
             await wait(250);
@@ -195,11 +195,7 @@ it('pays once after a double press, and never after another button', async () =>
     for (const width of [360, 1280]) {
         await browser.viewport(width, width === 360 ? 780 : 900);
 
-        for (const key of [
-            'pay.practice_paid',
-            'pay.unsent_send',
-            'pay.unsent_without',
-        ]) {
+        for (const key of ['pay.go', 'pay.unsent_send', 'pay.unsent_without']) {
             for (const how of ['mouse', 'touch', 'keyboard'] as const) {
                 for (const gaps of [
                     [40],
@@ -211,7 +207,7 @@ it('pays once after a double press, and never after another button', async () =>
                 ]) {
                     const tried = `${width} px, ${key}, ${how}, ${gaps.join(' and ')} ms`;
 
-                    await opened(key !== 'pay.practice_paid');
+                    await opened(key !== 'pay.go');
                     await pressed(key, how, gaps);
                     expect(text(), tried).toContain(word('pay.saving'));
                     expect(text(), tried).not.toContain(word('leave.title'));

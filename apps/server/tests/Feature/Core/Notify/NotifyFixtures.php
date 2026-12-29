@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Feature\Core\Notify;
 
 use App\Core\Notify\Models\NotificationTemplate;
+use App\Models\User;
+use App\Modules\Accounts\Models\Person;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Support\Facades\DB;
 
@@ -55,6 +57,12 @@ final class NotifyFixtures
         self::template('push', 'en', 'Booking confirmed for {{starts}}.', 'Booking confirmed');
         self::template('email', 'en', "Dear patient,\nyour consult with {{doctor_name}} is confirmed for {{starts}}.", 'Your booking is confirmed');
         self::template('sms', 'bn', 'বুকিং নিশ্চিত: {{starts}}');
+    }
+
+    /** The person of this login: what is about a booking goes to the side of a person. Not a sample one, whom no service may text. */
+    public static function personOf(User $user): string
+    {
+        return Person::factory()->create(['user_id' => $user->id, 'is_sample' => false])->id;
     }
 
     /** @return array{doctor_name: string, starts: string, serial: int} */

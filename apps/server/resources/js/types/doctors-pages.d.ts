@@ -190,6 +190,8 @@ export type SignUpStartPageProps = {
     phoneMasked: string | null;
     codeLength: 6;
     resendAfterSeconds: number;
+    /** Many people ask for codes today, so one may not come; the same for every number (plan-WP-15 decision 6). */
+    manyAskForCodes?: boolean;
     problem: AuthProblem | null;
     /** `/dev/messages` on a developer PC in sample mode; null on every other server. */
     devMessagesUrl: string | null;

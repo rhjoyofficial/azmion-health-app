@@ -72,7 +72,10 @@ export type RefundReason =
     | 'queue_left'
     | 'hold_expired_paid'
     | 'doctor_no_show'
-    | 'patient_no_show';
+    | 'patient_no_show'
+    | 'call_not_enough'
+    | 'consent_refused'
+    | 'call_not_started';
 
 /** Where the money of a cancel goes (`bookings.refund_to`). */
 export type RefundTo = 'original_method' | 'wallet';
@@ -88,7 +91,7 @@ export type QuestionType = 'text' | 'long_text' | 'choice';
 export type ConsentState = 'given' | 'due' | 'later';
 
 /** App\Modules\Booking\Contracts\PaymentStep. */
-export type PayKind = 'practice' | 'redirect';
+export type PayKind = 'redirect';
 
 export type BookingTab = 'upcoming' | 'past';
 
@@ -238,18 +241,28 @@ export type BookingFacts = {
     feeTaka: number;
 };
 
-/** What was owed back, once it was decided. For the side and the office: a reader is not told of money that goes back. */
+/** Where the money that goes back is: how much is not worked out yet, a second person has to agree, on its way, arrived, or none goes back. */
+export type RefundState =
+    | 'not_yet'
+    | 'second_person'
+    | 'on_its_way'
+    | 'given_back'
+    | 'nothing';
+
+/** The money that goes back, read from the refunds and never worked out from a share. For the side and the office: a reader is not told of it. */
 export type RefundLine = {
-    /** Why: "you get back 250 of 500 taka". Who: side; office. Basis: D29. */
-    taka: number;
-    /** Why: the share in basis points, for the words "half" and "all". Who: side; office. Basis: D29. */
-    shareBp: number;
-    /** Why: why it is owed. Who: side; office. Basis: D29. */
-    reason: RefundReason;
+    /** Why: "we are checking how much comes back", "on its way", "given back". Who: side; office. Basis: WP-13 D20 to 23. */
+    state: RefundState;
+    /** Why: "you get back 250 of 500 taka"; null while `not_yet` or `second_person`: no sum is promised that may still change. Who: side; office. Basis: D29. */
+    taka: number | null;
+    /** Why: how much of it goes into the wallet. Who: side; office. Basis: WP-13 D23. */
+    walletTaka: number;
+    /** Why: what paid an open amount of this booking, beside `taka`. Who: side; office. Basis: WP-13 D27. */
+    nettedTaka: number;
+    /** Why: why it is owed; null for money the office gave back without a cancel. Who: side; office. Basis: D29. */
+    reason: RefundReason | null;
     /** Why: when it was decided. Who: side; office. Basis: D29. */
     decidedAt: string;
-    /** Why: where it goes; null when nobody was asked. Who: side; office. Basis: D29. */
-    to: RefundTo | null;
 };
 
 /** The rules this booking was sold with (RuleSnapshot), never today's settings. */
@@ -381,14 +394,12 @@ export type ConsentStep = {
 };
 
 /**
- * POST `url` with { practice: 'paid' | 'failed' }; goes back to the page of the booking (303) with a toast
- * `booking.paid.<answer>`. Built by the lead. Refusals in errors.form: `payments_not_open`, `consult_consent_due` (the page shows
- * the tick), `practice_failed`.
+ * GET `url`: the page with the sum (`patient/payments/pay`, types/payment-pages.d.ts). Nothing is paid from the steps.
  */
 export type PayStep = {
-    /** Why: the practice buttons, or a page of the payment service (WP-13). Who: side. Basis: D23. */
+    /** Why: how it is paid; one way today. Who: side. Basis: D23. */
     kind: PayKind;
-    /** Why: pays; null for a caregiver without the scope `payments`, who is told that the patient pays. Who: side. Basis: route table. */
+    /** Why: leads to paying; null for a caregiver without the scope `payments`, who is told that the patient pays. Who: side. Basis: route table. */
     url: string | null;
 };
 
@@ -426,8 +437,12 @@ export type CancelOffer = {
     shareBp: number | null;
     /** Why: "you get back 250 of 500 taka", before the button. Null for an unpaid booking. Who: side. Basis: D29. */
     shareTaka: number | null;
+    /** Why: an open amount of this booking that is paid with it first; it is not in `shareTaka`. Who: side. Basis: WP-13 D27. */
+    dueTaka: number;
     /** Why: "card or bKash" or "wallet" is asked in the same dialog. Who: side. Basis: D29 (`refunds.destination`). */
     asksRefundTo: boolean;
+    /** Why: the money goes back to the login that paid, whoever cancels: "into your wallet" is said to nobody else. Without a name: nameless, or two logins paid. Null for an unpaid booking. Who: side. Basis: WP-13 T12. */
+    paidBy: ActedBy | null;
 };
 
 /** Who did something with the booking (FR-ACC-04: acting for somebody can be seen). */
@@ -643,6 +658,8 @@ export type BookingStepsPage = {
     booking: BookingFacts;
     /** Why: the clock runs to this moment. Who: side. Basis: D16. */
     payBy: string;
+    /** Why: money for it is looked at, until then at the latest; no clock and nothing to pay meanwhile. Who: side. Basis: WP-13 D15. */
+    checkedUntil: string | null;
     /** Why: the clock counts by the time of the server, not of the phone. Who: side. Basis: D16. */
     serverNow: string;
     /** Why: one line above form and recorder when somebody else can read them; null when nobody can or the viewer is a caregiver. Who: side. Basis: D6. */
@@ -673,6 +690,8 @@ export type BookingStepsPage = {
 export type BookingRowOwn = {
     /** Why: "pay before 10:12"; null unless it waits for a payment. Who: side. Basis: D16. */
     payBy: string | null;
+    /** Why: money for it is looked at, until then at the latest; meanwhile nobody is asked to pay. Who: side. Basis: WP-13 D15. */
+    checkedUntil: string | null;
 };
 
 /** One consult of the list. */
@@ -709,6 +728,8 @@ export type BookingOwnPart = {
     movedBy: ActedBy | null;
     /** Why: "cancelled by Karim"; null when it is not cancelled. Who: side. Basis: FR-ACC-04. */
     cancelledBy: ActedBy | null;
+    /** Why: money for it is still looked at, until then at the latest, also after the kept time is over; null for a consult that is paid. Who: side. Basis: WP-13 D15. */
+    checkedUntil: string | null;
     /** Why: what is owed back; null when nothing was decided. Who: side. Basis: D29. */
     refund: RefundLine | null;
     /** Why: another time; null when the state allows none. Who: side. Basis: D28. */
@@ -900,6 +921,8 @@ export type OfficeBookingPage = {
     cancelReason: string | null;
     /** Why: cancel; null when it is over or the viewer may not. Who: office with `booking.bookings.change`. Basis: D29. */
     cancel: OfficeCancel | null;
+    /** Why: where "the patient wants money back" is written down; null without the right, without money that could go back, with an open request, and for the own side. Who: office with `payments.refunds.request`. Basis: WP-13 D26. */
+    askRefundUrl: string | null;
     /** Why: back to the list. Who: office. Basis: route table. */
     listUrl: string;
 };
@@ -935,7 +958,7 @@ export type OfficeBookingPage = {
 //   GET  /bookings/{id}/voice-notes/{note}       { data: ApiVoiceNote }                  side, doctor
 //   GET  /bookings/{id}/voice-notes/{note}/sound the sound itself, with the token       side, doctor
 //   POST /bookings/{id}/consent { consent, version, shown_locale }  201 { data: { consent_record_id } }                built
-//   POST /bookings/{id}/pay { practice }         { data: { answer, booking: ApiHeldBooking } }                          built
+//   GET and POST /bookings/{id}/pay: module Payments (types/payment-pages.d.ts, openapi.yaml)
 
 /** One free time (schema FreeSlot). */
 export type ApiFreeSlot = {
@@ -1009,8 +1032,12 @@ export type ApiBooking = {
     pay_by?: string | null;
     /** Why: what a cancel gives back now, sent back with it. Who: side. ABSENT for a reader. Basis: D29. */
     cancel_share_bp?: number | null;
-    /** Why: what is owed back in taka; null when nothing was decided. Who: side. ABSENT for a reader. Basis: D29. */
+    /** Why: that share in taka, an open amount of the booking taken off. Who: side. ABSENT for a reader. Basis: D29; WP-13 D27. */
+    cancel_taka?: number | null;
+    /** Why: what comes back in taka; null when nothing was decided, and while `refund_state` is `not_yet` or `second_person`. Who: side. ABSENT for a reader. Basis: D29. */
     refund_taka?: number | null;
+    /** Why: where that money is; null when nothing was decided. Who: side. ABSENT for a reader. Basis: WP-13 D20 to 23. */
+    refund_state?: RefundState | null;
 };
 
 /** Schema DoctorBooking: what the doctor of the booking gets. No money, no number, no id of the person. */

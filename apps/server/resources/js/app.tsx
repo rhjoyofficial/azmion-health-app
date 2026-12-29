@@ -1,7 +1,7 @@
 import { createInertiaApp } from '@inertiajs/react';
 import { initializeTheme } from '@/hooks/use-appearance';
 import { currentBrandName } from '@/kit/theme/brand-theme';
-import { wordSurfaceOf } from '@/kit/i18n/surfaces';
+import { wordSurfaceOf } from '@/kit/i18n/area-of-page';
 import { KitRoot, preloadMessages } from '@/kit/theme/kit-root';
 import { keepSwitchesOnBack } from '@/kit/theme/switch-cookies';
 import { loadStylesOf } from '@/lib/area-styles';

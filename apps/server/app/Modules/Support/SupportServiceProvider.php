@@ -4,10 +4,17 @@ declare(strict_types=1);
 
 namespace App\Modules\Support;
 
+use App\Core\Notify\AskAgain;
+use App\Core\Notify\Circle;
+use App\Core\Notify\Contracts\MayStillHear;
+use App\Core\Notify\Contracts\ReminderRound;
 use App\Core\RuleSets\RuleSetService;
+use App\Modules\Support\Messages\LoginThatPaid;
+use App\Modules\Support\Reminders\BookingReminders;
 use App\Modules\Support\RuleData\DangerSignEntries;
 use App\Modules\Support\RuleData\HelplineEntries;
 use App\Modules\Support\RuleData\HospitalEntries;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -19,11 +26,26 @@ final class SupportServiceProvider extends ServiceProvider
 {
     private const array HANDLERS = [DangerSignEntries::class, HelplineEntries::class, HospitalEntries::class];
 
+    public function boot(): void
+    {
+        if ($this->app->routesAreCached()) {
+            return;
+        }
+        foreach (['web.php', 'console.php', 'admin.php'] as $file) {
+            Route::middleware('web')->group(__DIR__.'/routes/'.$file);
+        }
+        Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/api.php');
+    }
+
     public function register(): void
     {
         foreach (self::HANDLERS as $handler) {
             $this->app->singleton($handler);
         }
         $this->app->tag(self::HANDLERS, RuleSetService::ENTRY_HANDLERS);
+        // plan-WP-15 decision 12: `reminders:run` asks every round of this tag.
+        $this->app->tag([BookingReminders::class], ReminderRound::TAG);
+        // plan-WP-15 decisions 8 and 9.
+        $this->app->afterResolving(AskAgain::class, fn (AskAgain $ask) => $ask->circle(Circle::Payer, fn (): MayStillHear => new LoginThatPaid));
     }
 }

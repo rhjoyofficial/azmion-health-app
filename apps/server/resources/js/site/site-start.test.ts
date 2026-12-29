@@ -101,6 +101,7 @@ const NEVER: readonly [RegExp, string][] = [
         'the blocks around 999; the number alone is kit/feedback/emergency-number.ts',
     ],
     [/^work-areas\.ts$/, 'the pages and words of the other areas'],
+    [/^kit\/i18n\/surfaces\.ts$/, 'the lists of the word files of every area'],
 ];
 
 const pages = readdirSync(join(jsRoot, 'pages/website'))

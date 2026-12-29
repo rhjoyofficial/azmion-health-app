@@ -3,8 +3,21 @@
 // other language, and the page of an area only the words of that area (surfaces.ts).
 import { loadOtherAreas } from '@/lib/other-areas';
 import type { Locale, Messages } from './i18n';
-import { surfaceLoads } from './surfaces';
+import siteWords from './site-words.json';
 import type { WordSurface } from './surfaces';
+
+/** Says which word files an area loads. A visitor of the website does not carry the lists of the other areas: they come with work-areas.ts. */
+async function filesOf(
+    surface: WordSurface,
+): Promise<(wordFile: string) => boolean> {
+    if (surface === 'site') {
+        return (wordFile) => siteWords.includes(wordFile);
+    }
+
+    const { surfaceLoads } = await loadOtherAreas();
+
+    return (wordFile) => surfaceLoads(surface, wordFile);
+}
 
 type FileLoader = () => Promise<{ default: Messages }>;
 
@@ -60,10 +73,11 @@ export function createMessageLoader(
     };
 
     return async (locale, surface = 'all') => {
+        const isWanted = await filesOf(surface);
         const wanted = Object.keys(files).filter((path) => {
             const [folder, file] = path.split('/').slice(-2);
 
-            return file === `${locale}.json` && surfaceLoads(surface, folder!);
+            return file === `${locale}.json` && isWanted(folder!);
         });
 
         return Object.assign(

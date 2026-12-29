@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Foundation\Http;
 
 use App\Core\Http\RateLimits;
+use App\Core\Notify\Pot;
+use App\Core\Notify\Pots;
 use App\Core\Phone\BdPhone;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
@@ -74,6 +76,17 @@ final class AuthPages
         $at = $request->session()->get(WebSignIn::RESEND_AT);
 
         return is_int($at) ? max(0, $at - app(Clock::class)->now()->getTimestamp()) : 0;
+    }
+
+    /**
+     * The pots of the patient codes are nearly empty: every code page then says the same sentence to every number (plan-WP-15
+     * decision 6). Said only to some, it would show whose number has a login.
+     */
+    public static function manyAskForCodes(): bool
+    {
+        $pots = app(Pots::class);
+
+        return $pots->isNearlyFull(Pot::CodeKnown) || $pots->isNearlyFull(Pot::CodeNew);
     }
 
     public static function codeValidMinutes(): int

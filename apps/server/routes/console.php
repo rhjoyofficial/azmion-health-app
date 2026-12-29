@@ -9,6 +9,8 @@ use App\Modules\Accounts\Jobs\ConsentVersionCheckJob;
 use App\Modules\Accounts\Jobs\ExpireCaregiverLinksJob;
 use App\Modules\Accounts\Jobs\ExpireInvitationsJob;
 use App\Modules\Accounts\Jobs\LookAgainAtStoppedDeletionsJob;
+use App\Modules\Accounts\Jobs\NoteInvitationTextedJob;
+use App\Modules\Accounts\Jobs\NoteOwnerWarnedJob;
 use App\Modules\Accounts\Jobs\OwnAccountAgeJob;
 use App\Modules\Accounts\Jobs\PruneExportsJob;
 use App\Modules\Accounts\Jobs\PurgePhoneMoveEvidenceJob;
@@ -29,6 +31,17 @@ use App\Modules\Education\Jobs\RemoveShownFilmsJob;
 use App\Modules\Education\Jobs\StartFilmRunsJob;
 use App\Modules\Foundation\Jobs\PruneAuthRecords;
 use App\Modules\Foundation\Jobs\TwoStepRoleGuardJob;
+use App\Modules\Payments\Jobs\AskOpenPaymentsJob;
+use App\Modules\Payments\Jobs\CountLatePapersJob;
+use App\Modules\Payments\Jobs\DueRefundsJob;
+use App\Modules\Payments\Jobs\IssueMissingPapersJob;
+use App\Modules\Payments\Jobs\NightlyCompareJob;
+use App\Modules\Payments\Jobs\NightlySumsJob;
+use App\Modules\Payments\Jobs\RefuseOldHeldPaymentsJob;
+use App\Modules\Payments\Jobs\RenderPaperJob;
+use App\Modules\Payments\Jobs\SettleBookingDebtsJob;
+use App\Modules\Payments\Jobs\SweepMoneyJob;
+use App\Modules\Payments\Support\NightRuns;
 use App\Modules\Vault\Jobs\ExpireUploadSessionsJob;
 use App\Modules\Vault\Jobs\PurgeDeletedVaultFilesJob;
 use App\Modules\Vault\Jobs\SweepVaultFilesJob;
@@ -58,6 +71,11 @@ Schedule::job(new TwoStepRoleGuardJob)->dailyAt('03:15')->timezone('Asia/Dhaka')
 // CMS (plan-WP-09 decision 41): fold due schedules into the published pointer; the reader already serves them.
 Schedule::job(new PromoteScheduledCms)->everyMinute()->withoutOverlapping();
 
+// Messages (plan-WP-15 decision 2): what waits, what was lost, what has no answer.
+Schedule::command('messages:run')->everyMinute()->withoutOverlapping(5);
+// The reminders (plan-WP-15 decisions 12 and 15): what is due this minute goes to the queue.
+Schedule::command('reminders:run')->everyMinute()->withoutOverlapping(5);
+
 // Accounts (plan-WP-08 decision 15): tidy up passed invitations and caregiver links, and repair the FAD and CG roles.
 Schedule::job(new ExpireInvitationsJob)->hourly()->withoutOverlapping();
 Schedule::job(new ExpireCaregiverLinksJob)->hourly()->withoutOverlapping();
@@ -69,6 +87,9 @@ Schedule::job(new ConsentVersionCheckJob)->dailyAt('03:45')->timezone('Asia/Dhak
 Schedule::job(new PruneExportsJob)->hourly()->withoutOverlapping();
 // Accounts, group D2 (plan-WP-08 decision 37): close the lost-number requests nobody decided for 14 days.
 Schedule::job(new CloseOldNumberMovesJob)->hourly()->withoutOverlapping();
+// Messages (plan-WP-15 decision 1): a warning that left later, or whose worker died before the next step.
+Schedule::job(new NoteOwnerWarnedJob)->everyFiveMinutes()->withoutOverlapping();
+Schedule::job(new NoteInvitationTextedJob)->everyFiveMinutes()->withoutOverlapping();
 
 // Accounts, group D2 (plan-WP-08 decision 37): delete the ID photos of lost-number requests past accounts.phone_move_evidence_days.
 Schedule::job(new PurgePhoneMoveEvidenceJob)->dailyAt('03:45')->timezone('Asia/Dhaka')->withoutOverlapping();
@@ -99,6 +120,22 @@ Schedule::job(new TellPatientsDoctorIsOutJob)->everyFiveMinutes()->withoutOverla
 // Decision 48: the forms and recordings of people whose years of the health record are over.
 Schedule::job(new PurgeIntakeAfterYearsJob)->dailyAt('04:25')->timezone('Asia/Dhaka')->withoutOverlapping();
 
+// Payments (plan-WP-13 decisions 14 and 21): baskets past their end let go, and what a booking owes back becomes a refund.
+Schedule::job(new SweepMoneyJob)->everyFiveMinutes()->withoutOverlapping();
+Schedule::job(new SettleBookingDebtsJob)->everyFiveMinutes()->withoutOverlapping();
+// Decisions 15 and 24: refunds that leave or are asked about, and held payments nobody decided about in time.
+Schedule::job(new DueRefundsJob)->everyFiveMinutes()->withoutOverlapping();
+Schedule::job(new RefuseOldHeldPaymentsJob)->everyFiveMinutes()->withoutOverlapping();
+// Decision 12: the bank is asked about every payment that has no answer yet, by the plan of the setting.
+Schedule::job(new AskOpenPaymentsJob)->everyMinute()->withoutOverlapping();
+// Decision 42: every night our payments are held against what the bank says.
+Schedule::job(new NightlyCompareJob)->dailyAt(NightRuns::START)->timezone('Asia/Dhaka');
+Schedule::job(new NightlySumsJob)->dailyAt(NightRuns::START)->timezone('Asia/Dhaka');
+// Decisions 34 and 36: papers that were never written, and papers whose file was never made.
+Schedule::job(new IssueMissingPapersJob)->everyFiveMinutes()->withoutOverlapping();
+Schedule::job(new RenderPaperJob)->everyFiveMinutes()->withoutOverlapping();
+Schedule::job(new CountLatePapersJob)->dailyAt('08:15')->timezone('Asia/Dhaka')->withoutOverlapping();
+
 // The duty roster (plan-WP-11 decision 44): starts and closes published shifts. Who is on duty is read by the clock, never from this.
 Schedule::job(new ShiftTickJob)->everyMinute()->withoutOverlapping();
 
@@ -118,3 +155,6 @@ Schedule::job(new EndOldUploadsJob)->hourlyAt(35)->withoutOverlapping();
 
 // Failed jobs: a payload may hold a number or a text (sealed), and it stays when its person is erased (review W8F2, L9).
 Schedule::command('queue:prune-failed --hours=720')->dailyAt('04:00')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// Messages, notices and planned reminders whose days are over (plan-WP-15 decision 40). Last in this file: nothing of its minute waits for it.
+Schedule::command('messages:end-old')->dailyAt('03:20')->timezone('Asia/Dhaka')->withoutOverlapping(120);

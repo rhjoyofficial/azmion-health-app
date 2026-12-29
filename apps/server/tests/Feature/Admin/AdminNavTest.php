@@ -49,6 +49,10 @@ const ADMIN_NAV_LEAVES = [
     'medicine-rules' => ['clinical > medicine-rules', '/admin/rule-data/medicine-rules', ['admin.clinical_rules.read']],
     'danger-signs' => ['clinical > danger-signs', '/admin/rule-data/danger-signs', ['admin.clinical_rules.read']],
     'critical-values' => ['clinical > critical-values', '/admin/rule-data/critical-values', ['admin.clinical_rules.read']],
+    // WP-13: money, for finance.
+    'money' => ['finance > money', '/admin/money', ['payments.ledger.read']],
+    // WP-13a: the receipts, invoices and credit notes.
+    'money-papers' => ['finance > money-papers', '/admin/money/papers', ['payments.ledger.read']],
     'pages' => ['content > pages', '/admin/cms/pages', ['admin.web_pages.edit']],
     'blog' => ['content > blog', '/admin/cms/posts', ['admin.web_pages.edit']],
     // WP-10 (decision 22a): the topics of the blog.
@@ -57,6 +61,8 @@ const ADMIN_NAV_LEAVES = [
     'videos' => ['content > videos', '/admin/videos', ['education.reports.read']],
     'video-reviews' => ['content > video-reviews', '/admin/videos/review', ['education.doctor_videos.decide']],
     'consent-texts' => ['content > consent-texts', '/admin/consent-texts', ['accounts.consent_texts.publish']],
+    // WP-15: the texts of our messages, and which message went (below, with the reports).
+    'message-texts' => ['content > message-texts', '/admin/message-texts', ['support.templates.edit']],
     'settings-all' => ['settings > settings-all', '/admin/settings', [
         'settings.edit', 'settings.edit_clinical', 'settings.edit_medical_lead', 'settings.edit_content',
         'admin.settings.read_money', 'admin.settings.read_history',
@@ -69,6 +75,7 @@ const ADMIN_NAV_LEAVES = [
     'hospitals' => ['settings > hospitals', '/admin/rule-data/hospitals', ['admin.clinical_rules.read']],
     'brand' => ['settings > brand', '/admin/brand', ['admin.brand.set']],
     'consent-log' => ['reports > consent-log', '/admin/consent-log', ['accounts.consent_log.read']],
+    'message-log' => ['reports > message-log', '/admin/message-log', ['support.message_log.read']],
     'security' => ['security', '/admin/settings/security', ['accounts.security.manage_own']],
 ];
 

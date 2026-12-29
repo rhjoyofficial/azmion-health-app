@@ -67,7 +67,7 @@ return [
     // wp11-wp12a-wp23-wp18-1: the bookings beside them (plan-WP-12): the consent of a consult, the notices about bookings, the general form.
     // wp11-wp12a-wp23-wp18-1: the videos of the sample doctors in every state (plan-WP-23).
     'sample' => [
-        'seed_version' => 'wp11-wp12a-wp23-wp18-1',
+        'seed_version' => 'wp11-wp12a-wp13a-wp23-wp18-1',
         // The sample login PIN (plan-WP-05 decision 24, plan-WP-07 decision 41 and R27: no password any more): only from
         // the environment, never in git. scripts/setup-local.ps1 draws one the PIN rules accept into apps/server/.env;
         // phpunit.xml carries a throwaway test value. The seed refuses a missing or too-easy PIN and stores it only as
@@ -104,6 +104,14 @@ return [
         // Uploads worked on at the same time, all servers together: pictures redrawn (about 36 MiB each) and original PDFs
         // checked (about 19 MiB for a scan of 10 MB, more for a hostile file). Each one holds a PHP worker.
         'reencode_parallel' => (int) env('FILES_REENCODE_PARALLEL', 2),
+    ],
+
+    // The container that makes a PDF of our own pages (plan-WP-13 decision 36, service `pdf` of infra/local/compose.yaml).
+    'pdf' => [
+        'url' => env('PDF_MAKER_URL', 'http://pdf:3000'),
+        'connect_seconds' => 2,
+        // Longer than the container works on one page (--api-timeout), shorter than the job that waits for it.
+        'total_seconds' => 20,
     ],
 
     // The folder PHP and the film cutter share: `in`, `out` and `signs` (plan-WP-23 decision 6, infra/local/compose.yaml).

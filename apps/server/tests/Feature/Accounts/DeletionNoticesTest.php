@@ -3,21 +3,28 @@
 declare(strict_types=1);
 
 use App\Core\Audit\AuditContext;
+use App\Core\Notify\MessageState;
 use App\Core\Notify\Models\Notification;
 use App\Core\Notify\Models\NotificationTemplate;
-use App\Core\Notify\Sms\SmsSender;
-use App\Core\Notify\Sms\SmsUnavailable;
+use App\Core\Notify\Sms\NoSmsGateway;
+use App\Core\Notify\Sms\SmsAnswer;
+use App\Core\Notify\Sms\SmsGateway;
+use App\Core\Notify\Sms\SmsMessage;
 use App\Models\User;
 use App\Modules\Accounts\Actions\DataRights\MakeDataRequest;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\AcceptTakenBack;
 use App\Modules\Accounts\Support\DeletionNotices;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Queue;
 use Tests\Support\AccessFixtures;
 use Tests\Support\DeletionFixtures;
+use Tests\Support\FakeSmsGateway;
+use Tests\Support\MessageFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\RightsFixtures;
 
@@ -60,6 +67,8 @@ function dnotFamily(): array
     [$aunt, $own] = PeopleFixtures::patient('Salma Khatun');
     PeopleFixtures::adult($group, $own);
     DB::table('users')->whereIn('id', [$father->id, $aunt->id])->update(['locale' => 'en']);
+    // A text about a sample person never reaches a service.
+    DB::table('persons')->where('id', $child->id)->update(['is_sample' => false]);
 
     return [$father->refresh(), $aunt->refresh(), $child];
 }
@@ -68,6 +77,33 @@ function dnotFamily(): array
 function dnotSent(User $user, string $key): array
 {
     return AccessFixtures::texts((string) $user->phone_enc, $key);
+}
+
+/** The last notice as SendDeletionNoticeJob gives it. @return list<string> the user ids whose text was handed over */
+function dnotLast(DataRightsRequest $request, ?CarbonImmutable $date = null): array
+{
+    $notices = app(DeletionNotices::class);
+    $receivers = $notices->receivers($request);
+    $date ??= $request->erase_after;
+    $given = [];
+    foreach ($receivers as $user) {
+        $row = $notices->textLastNotice($request, $user, $date);
+        if ($row !== null && MessageState::from($row->status)->handedOver()) {
+            $given[] = $user->id;
+        }
+    }
+    $notices->lastNoticeGiven($request, $receivers, $date);
+
+    return $given;
+}
+
+/** The job of every minute for a quarter of an hour: the last try of a text is over then. */
+function dnotWait(): void
+{
+    foreach (range(1, 15) as $_) {
+        test()->clock->advance('1 minute');
+        MessageFixtures::minute();
+    }
 }
 
 function dnotRemoved(User $father, Person $child): void
@@ -114,7 +150,7 @@ it('tells the person of the accept and before the end by text alone, with the st
     $request = DeletionFixtures::off($person);
 
     $this->notices->accepted($request);
-    $given = $this->notices->lastNotice($request, $this->notices->receivers($request), CarbonImmutable::parse('2027-03-20 23:59:59', 'Asia/Dhaka'));
+    $given = dnotLast($request, CarbonImmutable::parse('2027-03-20 23:59:59', 'Asia/Dhaka'));
 
     // The clock stands on 15 Jan 2027, 12:00 in Dhaka: 60 days later is 16 March.
     expect(dnotSent($user, 'accounts.deletion_accepted'))->toBe(['Dorodi: Your account is switched off. To keep it, sign in by 16/03/2027 and press Keep. After that day your data is deleted for good.'])
@@ -128,7 +164,7 @@ it('tells every manager of a dependant of the accept and before the end, in the 
     $request = DeletionFixtures::off($child, $father);
 
     $this->notices->accepted($request);
-    $given = $this->notices->lastNotice($request, $this->notices->receivers($request), $request->erase_after);
+    $given = dnotLast($request);
 
     foreach ([$father, $aunt] as $manager) {
         foreach (['accounts.dependant_deletion_accepted' => 'To keep it, open My data rights by 16/03/2027 and press Keep.', 'accounts.dependant_deletion_last_notice' => 'After 16/03/2027'] as $key => $words) {
@@ -142,59 +178,52 @@ it('tells every manager of a dependant of the accept and before the end, in the 
     expect($given)->toEqualCanonicalizing([$father->id, $aunt->id]);
 });
 
-/** An SMS service that gives this answer to every text. */
-function dnotSender(Closure $send): void
-{
-    app()->instance(SmsSender::class, new class($send) implements SmsSender
-    {
-        public function __construct(private readonly Closure $answer) {}
-
-        public function available(): bool
-        {
-            return true;
-        }
-
-        public function send(string $phone, string $text, string $templateKey): void
-        {
-            ($this->answer)($phone);
-        }
-    });
-}
-
 // Review RW8F1, L5: the person is signed out and has no notice in the app, so nobody knew.
-it('tells operations when the text of an accept was not handed over, without a name', function (string $case, int $told): void {
+it('tells operations when the text of an accept did not arrive, without a name', function (string $case, int $told): void {
     [$user, $person] = PeopleFixtures::patient('Rahima Begum');
     $request = DeletionFixtures::off($person, $user);
     if ($case === 'no number') {
         DB::table('users')->where('id', $user->id)->update(['phone_enc' => null, 'phone_hash' => null, 'email' => 'rahima@example.test']);
     }
-    dnotSender(fn (string $phone) => match ($case) {
-        'no service' => throw new SmsUnavailable('off'),
-        default => null,
+    $case === 'no service' ? app()->instance(SmsGateway::class, new NoSmsGateway) : FakeSmsGateway::bind()->says(match ($case) {
+        'refused' => SmsAnswer::refused('no_credit'),
+        'silence' => SmsAnswer::unknown(),
+        'refused at first' => fn (SmsMessage $message): SmsAnswer => now()->equalTo(CarbonImmutable::parse('2027-01-15 06:00:00', 'UTC')) ? SmsAnswer::refused('no_credit') : SmsAnswer::accepted('T-1'),
+        default => SmsAnswer::accepted('T-1'),
     });
 
     app(DeletionNotices::class)->accepted($request);
+    dnotWait();
 
     expect(AccessFixtures::notices($this->ops, 'accounts.deletion_accept_untexted'))->toBe($told);
     if ($told === 1) {
         $notice = Notification::query()->where('user_id', $this->ops->id)->where('template_key', 'accounts.deletion_accept_untexted')->sole();
         expect($notice->body_enc)->not->toContain('Rahima')->and($notice->person_id)->toBeNull();
     }
-})->with(['no service' => ['no service', 1], 'no number' => ['no number', 1], 'handed over' => ['handed over', 0]]);
+})->with(['no service' => ['no service', 1], 'no number' => ['no number', 1], 'refused' => ['refused', 1], 'silence' => ['silence', 1],
+    'refused at first' => ['refused at first', 0], 'handed over' => ['handed over', 0]]);
 
-it('tells operations once when one of two managers got no text, and the other still gets theirs', function (): void {
+it('tells operations once when no manager got the text, and the managers still find it in the app', function (): void {
     [$father, $aunt, $child] = dnotFamily();
-    $tried = new ArrayObject;
-    dnotSender(function (string $phone) use ($father, $tried): void {
-        $tried->append($phone);
-        $phone !== (string) $father->phone_enc || throw new SmsUnavailable('off');
-    });
+    $sms = FakeSmsGateway::bind()->says(SmsAnswer::refused('no_credit'));
 
     app(DeletionNotices::class)->accepted(DeletionFixtures::off($child, $father));
+    dnotWait();
 
-    expect($tried->getArrayCopy())->toEqualCanonicalizing([(string) $father->phone_enc, (string) $aunt->phone_enc])
+    expect(array_unique($sms->numbers()))->toEqualCanonicalizing([(string) $father->phone_enc, (string) $aunt->phone_enc])
         ->and(AccessFixtures::notices($this->ops, 'accounts.deletion_accept_untexted'))->toBe(1)
         ->and(AccessFixtures::notices($father, 'accounts.dependant_deletion_accepted'))->toBe(1);
+});
+
+it('sends no text of an accept that was taken back before it left, and calls nobody for it', function (): void {
+    [$user, $person] = PeopleFixtures::patient('Rahima Begum');
+    $request = DeletionFixtures::off($person, $user);
+    $sms = FakeSmsGateway::bind();
+    Queue::fakeFor(fn () => app(DeletionNotices::class)->accepted($request));
+    app(AcceptTakenBack::class)->handle($request, 'asked by the person');
+    dnotWait();
+
+    expect($sms->handed)->toBe([])->and(AccessFixtures::notices($this->ops, 'accounts.deletion_accept_untexted'))->toBe(0);
 });
 
 it('tells the managers a removed child was taken from, and operations when nobody of them is left', function (): void {
@@ -209,7 +238,7 @@ it('tells the managers a removed child was taken from, and operations when nobod
 
     DB::table('users')->whereIn('id', [$father->id, $aunt->id])->update(['status' => 'locked']);
     $this->notices->accepted($request);
-    $given = $this->notices->lastNotice($request, $this->notices->receivers($request), $request->erase_after);
+    $given = dnotLast($request);
 
     expect(AccessFixtures::notices($this->ops, 'accounts.removed_deletion_accepted'))->toBe(1)
         ->and(AccessFixtures::notices($this->ops, 'accounts.removed_deletion_last_notice'))->toBe(1)
@@ -217,58 +246,38 @@ it('tells the managers a removed child was taken from, and operations when nobod
         ->and(AccessFixtures::notices($father, 'accounts.removed_deletion_accepted'))->toBe(1);
 });
 
-it('never passes a last notice off as given: no text, or nobody to tell, is an error', function (): void {
-    [$father, , $child] = dnotFamily();
-    $request = DeletionFixtures::off($child, $father);
-
-    expect(fn () => $this->notices->lastNotice($request, [], $request->erase_after))->toThrow(LogicException::class);
-
-    $this->app->instance(SmsSender::class, new class implements SmsSender
-    {
-        public function available(): bool
-        {
-            return false;
-        }
-
-        public function send(string $phone, string $text, string $templateKey): void
-        {
-            throw new SmsUnavailable('off');
-        }
-    });
-    $notices = $this->app->make(DeletionNotices::class);
-
-    expect(fn () => $notices->lastNotice($request, $notices->receivers($request), $request->erase_after))->toThrow(SmsUnavailable::class)
-        ->and(Notification::query()->where('template_key', 'accounts.dependant_deletion_last_notice')->count())->toBe(0);
-});
-
-it('tells everybody else when one text goes wrong after the commit, and reports the fault (review RW8F0, L5)', function (): void {
+it('says of a last notice only that it was handed over when it was', function (?SmsAnswer $answer, bool $given): void {
     [$father, $aunt, $child] = dnotFamily();
     $request = DeletionFixtures::off($child, $father);
-    Exceptions::fake();
-    $sender = new class implements SmsSender
-    {
-        /** @var list<string> */
-        public array $tried = [];
+    $answer === null ? app()->instance(SmsGateway::class, new NoSmsGateway) : FakeSmsGateway::bind()->says($answer);
 
-        public function available(): bool
-        {
-            return true;
-        }
+    expect(MessageState::from((string) app(DeletionNotices::class)->textLastNotice($request, $father, $request->erase_after)?->status)->handedOver())->toBe($given)
+        // The notice in the app comes with the record, never with a text that may not count.
+        ->and(Notification::query()->where('template_key', 'accounts.dependant_deletion_last_notice')->count())->toBe(0);
+})->with(['no service' => [null, false], 'a clear no' => [SmsAnswer::refused('no_credit'), false], 'silence' => [SmsAnswer::unknown(), false], 'taken' => [SmsAnswer::accepted('T-1'), true]]);
 
-        public function send(string $phone, string $text, string $templateKey): void
-        {
-            $this->tried[] = $phone;
-            count($this->tried) > 1 || throw new RuntimeException('the gateway answered nonsense');
-        }
-    };
-    $this->app->instance(SmsSender::class, $sender);
+it('tells everybody else when the service breaks at one text (review RW8F0, L5)', function (): void {
+    [$father, $aunt, $child] = dnotFamily();
+    $request = DeletionFixtures::off($child, $father);
+    $sms = FakeSmsGateway::bind()->says(fn (SmsMessage $message): SmsAnswer => throw new RuntimeException('the gateway answered nonsense'), SmsAnswer::accepted('T-2'));
 
-    $this->app->make(DeletionNotices::class)->accepted($request);
+    app(DeletionNotices::class)->accepted($request);
 
-    expect($sender->tried)->toEqualCanonicalizing([(string) $father->phone_enc, (string) $aunt->phone_enc])
+    expect($sms->numbers())->toEqualCanonicalizing([(string) $father->phone_enc, (string) $aunt->phone_enc])
         ->and(AccessFixtures::notices($father, 'accounts.dependant_deletion_accepted'))->toBe(1)
         ->and(AccessFixtures::notices($aunt, 'accounts.dependant_deletion_accepted'))->toBe(1);
-    Exceptions::assertReportedCount(1);
+});
+
+it('reports a text that has no words, and what it tells of stands', function (): void {
+    [$father, $aunt, $child] = dnotFamily();
+    NotificationTemplate::query()->where('key', 'accounts.dependant_deletion_accepted')->where('channel', 'sms')->update(['status' => 'retired']);
+    Exceptions::fake();
+
+    app(DeletionNotices::class)->accepted(DeletionFixtures::off($child, $father));
+
+    expect(AccessFixtures::notices($father, 'accounts.dependant_deletion_accepted'))->toBe(1)
+        ->and(AccessFixtures::notices($this->ops, 'accounts.deletion_accept_untexted'))->toBe(1);
+    Exceptions::assertReportedCount(2);
 });
 
 it('says that a record was kept: to the person, or to every manager with the name', function (): void {
@@ -341,6 +350,29 @@ it('tells nobody else when a person asks for the own deletion', function (): voi
 
     expect(Notification::query()->where('template_key', 'accounts.dependant_deletion_requested')->count())->toBe(0);
 });
+
+/*
+ * A manager who left the family between the writing and the sending hears nothing about the child any more; the one who stays does.
+ */
+it('asks again who may hear of the deletion of a child when a text leaves', function (string $key, Closure $write): void {
+    [$father, $aunt, $child] = dnotFamily();
+    $sms = FakeSmsGateway::bind();
+    $request = str_ends_with($key, 'requested') ? DataRightsRequest::factory()->create(['person_id' => $child->id, 'requested_by' => $father->id, 'type' => 'deletion']) : DeletionFixtures::off($child, $father);
+    [$third, $own] = PeopleFixtures::patient('Nasrin Akter');
+    PeopleFixtures::adult(FamilyGroup::query()->sole(), $own);
+    Queue::fakeFor(fn () => $write($request, $father));
+    DB::table('family_members')->where('person_id', Person::query()->where('user_id', $aunt->id)->sole()->id)->update(['left_at' => now()]);
+    app()->forgetScopedInstances();
+    dnotWait();
+
+    $end = fn (User $user): string => trim(implode(' ', (array) DB::table('message_logs')->where('user_id', $user->id)->where('template_key', $key)->sole(['status', 'reason'])));
+    expect($end($aunt))->toBe('skipped not_in_circle')->and($end($third))->toBe('sent')->and($sms->numbers())->not->toContain((string) $aunt->phone_enc)
+        ->and(AccessFixtures::notices(test()->ops, DeletionNotices::UNTEXTED))->toBe(0);
+})->with([
+    'asked for' => ['accounts.dependant_deletion_requested', fn (DataRightsRequest $request, User $by) => app(DeletionNotices::class)->requested($request, $by)],
+    'switched off' => ['accounts.dependant_deletion_accepted', fn (DataRightsRequest $request) => app(DeletionNotices::class)->accepted($request)],
+    'accept undone' => ['accounts.deletion_accept_undone', fn (DataRightsRequest $request) => app(DeletionNotices::class)->acceptUndone($request)],
+]);
 
 it('gives the waiting deletion back when operations ask for the same person again, and closes nothing', function (): void {
     [$father, , $child] = dnotFamily();

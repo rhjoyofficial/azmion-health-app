@@ -27,6 +27,8 @@ export type SendOptions = {
     only?: string[];
     /** The person has decided to leave (pay, let the time go): whatever page comes is shown. */
     leaves?: boolean;
+    /** The server sends the browser to a page outside of ours, at the bank. This page goes at once, so nothing may hold it. */
+    onAway?: () => void;
     /** Another visit of the page took its place: nobody knows an answer, and none will come. */
     onInterrupted?: () => void;
     /**
@@ -54,6 +56,12 @@ export type Send = {
         options?: SendOptions,
     ) => void;
 };
+
+/** What `Inertia::location()` answers. Inertia itself then changes the address of the browser. */
+const isSentAway = ({ status, headers }: HttpResponse) =>
+    status === 409 && Boolean(headers['x-inertia-location']);
+
+const pathOf = (url: string) => new URL(url, window.location.origin).pathname;
 
 /** The page of Inertia in an answer, as the server wrote it. */
 function pageIn({ data }: HttpResponse): Page | null {
@@ -100,6 +108,7 @@ export function useSend(): Send {
                 onDone,
                 onRefused,
                 onInterrupted,
+                onAway,
             } = {},
         ) => {
             if (underWay.current) {
@@ -171,7 +180,7 @@ export function useSend(): Send {
                     : null;
             };
             // Read before Inertia shows it: a visit that is stopped now changes nothing on the page. The server has done its part.
-            const unwatch = http.onResponse((response) => {
+            const unwatchAnswers = http.onResponse((response) => {
                 const page = takingAway(response);
 
                 if (page !== null) {
@@ -190,6 +199,19 @@ export function useSend(): Send {
                 }
 
                 return response;
+            });
+
+            // The client gives a 409 to nobody who listens for answers: it is an error there (lib/forget-history.ts). The browser leaves
+            // after this, and the visit ends while this page still stands: that is no lost answer.
+            const unwatchErrors = http.onError((error) => {
+                if (
+                    'response' in error &&
+                    isSentAway(error.response) &&
+                    pathOf(error.url ?? '') === pathOf(url)
+                ) {
+                    isAnswered = true;
+                    onAway?.();
+                }
             });
 
             router.visit(
@@ -221,7 +243,8 @@ export function useSend(): Send {
                                 return false;
                             },
                             onFinish: () => {
-                                unwatch();
+                                unwatchAnswers();
+                                unwatchErrors();
                                 done();
 
                                 if (!isAnswered) {

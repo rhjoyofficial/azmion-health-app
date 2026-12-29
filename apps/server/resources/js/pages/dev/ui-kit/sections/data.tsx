@@ -562,18 +562,24 @@ export default function DataSection() {
                     />
                 </div>
             </Row>
-            <Row title="RefundLine: a part, all, nothing">
-                <div className="grid max-w-3xl gap-5 sm:grid-cols-3">
-                    {[600, 1200, 0].map((taka) => (
+            <Row title="RefundLine: a part, all, nothing, not sure yet">
+                <div className="grid max-w-3xl gap-5 sm:grid-cols-2">
+                    {[600, 1200, 0, null].map((taka) => (
                         <RefundLine
-                            key={taka}
+                            key={String(taka)}
                             feeTaka={1200}
                             refund={{
+                                state:
+                                    taka === null
+                                        ? 'second_person'
+                                        : taka === 0
+                                          ? 'nothing'
+                                          : 'on_its_way',
                                 taka,
-                                shareBp: (taka * 10000) / 1200,
+                                walletTaka: 0,
+                                nettedTaka: 0,
                                 reason: 'patient_cancel',
                                 decidedAt: '2027-01-15T06:00:00Z',
-                                to: 'original_method',
                             }}
                         />
                     ))}

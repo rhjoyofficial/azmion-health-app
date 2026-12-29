@@ -5,7 +5,7 @@ declare(strict_types=1);
 /*
  * The setting definitions: the one source of truth (plan-WP-05 decision 17). SettingDefinitionSeeder reads only this
  * file; SettingCatalogueTest compares every row with spec/08 section 2 through tests/Schema/spec08-settings.json.
- * 196 spec rows = 286 definitions: the row `rate_limits.<limiter>` is its 14 limiters, the limiter media of plan-WP-09,
+ * 196 spec rows = 297 definitions: the row `rate_limits.<limiter>` is its 14 limiters, the limiter media of plan-WP-09,
  * the limiters site, site_search and site_video of plan-WP-10, the four of plan-WP-08, doctor_registration of plan-WP-11,
  * danger_check of plan-WP-12, upload_pages and vault_files of plan-WP-18, the three video_* of plan-WP-23,
  * plus the rows with spec_row null, each named below or beside its row.
@@ -66,7 +66,7 @@ declare(strict_types=1);
  *   dates of a caregiver link and the restore window set how long someone may act in another person's record, and the
  *   look-up alarm guards an insider; so those four are class role.
  * - NEW limiters, spec_row rate_limits.<limiter>, sensitive like their siblings: rate_limits.invites ([10, 1440] per
- *   inviter), rate_limits.invite_sms ({per_phone: [1, 1440]}, counted only by the Action through hitPhone, never by a
+ *   inviter), rate_limits.invite_sms ({per_phone: [1, 1440]}, counted only by InvitationTexts from its rows, never by a
  *   route), rate_limits.nid_save ([3, 1440] per account), all class none; rate_limits.patient_lookup ([30, 60] per staff
  *   user, class role, O2).
  *
@@ -2426,5 +2426,146 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Largest intake voice note, in megabytes.',
+    ],
+    // Messages (plan-WP-15 decision 41; no spec/08 rows: named departures, and one new limiter)
+    [
+        'key' => 'notifications.sms_by_notice', 'spec_row' => null, 'type' => 'json',
+        'default' => [
+            'booking_confirmed' => true, 'booking_changed' => true, 'reminder_minutes' => [60], 'payment' => false,
+            'complaint_answer' => true, 'support' => false, 'doctor_booking' => true, 'consult_without_prescription' => true,
+        ],
+        'min' => null, 'max' => null, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'Which notices also go out as SMS. Every notice stays in the app. Warnings about the account, money and medicines cannot be switched off.',
+    ],
+    [
+        'key' => 'sms.per_second', 'spec_row' => null, 'type' => 'int',
+        'default' => 0,
+        'min' => 0, 'max' => 1000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'The most ordinary SMS we send in one second. 0 means no limit. Codes and urgent messages never wait.',
+    ],
+    [
+        'key' => 'sms.daily_parts', 'spec_row' => null, 'type' => 'json',
+        'default' => ['code_staff' => 300, 'code_known' => 2000, 'code_new' => 700, 'critical' => 200, 'urgent' => 500, 'night_alarm' => 100, 'normal' => 2000],
+        'min' => 1, 'max' => 1000000, 'allowed' => ['required_keys' => ['code_staff', 'code_known', 'code_new', 'critical', 'urgent', 'night_alarm', 'normal']],
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'SMS parts we may send in one day (Asia/Dhaka), for each kind of message. When a kind is used up, its messages stay in the app. Codes for doctors and staff are counted and never refused.',
+    ],
+    [
+        'key' => 'sms.per_person', 'spec_row' => null, 'type' => 'json',
+        'default' => ['normal_hour' => 5, 'normal_day' => 12, 'urgent_hour' => 10],
+        'min' => 1, 'max' => 1000, 'allowed' => ['required_keys' => ['normal_hour', 'normal_day', 'urgent_hour']],
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'SMS to one person: ordinary ones in an hour and in a day, urgent ones in an hour. Codes and dangerous values are not counted here.',
+    ],
+    [
+        'key' => 'rate_limits.otp_number_day', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
+        'default' => ['per_phone' => [10, 1440]],
+        'min' => 1, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'role',
+        'description' => 'One-time codes to one phone number in a day, all kinds together: [count, minutes].',
+    ],
+    // Payments (plan-WP-13 decision 47; no spec/08 rows: named departures, all of class money)
+    [
+        'key' => 'payments.enabled', 'spec_row' => null, 'type' => 'bool',
+        'default' => true,
+        'min' => null, 'max' => null, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'Takes new payments. Off: no new payment starts; checks and refunds go on.',
+    ],
+    [
+        'key' => 'payments.min_minutes_left', 'spec_row' => null, 'type' => 'int',
+        'default' => 2,
+        'min' => 0, 'max' => 30, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'A payment starts only while at least this many minutes of the kept time are left.',
+    ],
+    [
+        'key' => 'payments.check_plan', 'spec_row' => null, 'type' => 'json',
+        'default' => ['hourly_hours' => 24, 'minutes' => [2, 5, 15, 60], 'nightly_days' => 7],
+        'min' => 1, 'max' => 1440, 'allowed' => ['required_keys' => ['minutes', 'hourly_hours', 'nightly_days']],
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'When the bank is asked again about a payment that is not paid: after these minutes, then every hour for so many hours, then once a night for so many days.',
+    ],
+    [
+        'key' => 'payments.unknown_after_minutes', 'spec_row' => null, 'type' => 'int',
+        'default' => 15,
+        'min' => 5, 'max' => 1440, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'A payment the bank does not know after this many minutes counts as not made.',
+    ],
+    [
+        'key' => 'payments.held_hours', 'spec_row' => null, 'type' => 'int',
+        'default' => 24,
+        'min' => 1, 'max' => 168, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'A payment the bank calls risky goes back by itself when nobody has decided within this many hours.',
+    ],
+    [
+        'key' => 'payments.nightly_check_limit', 'spec_row' => null, 'type' => 'int',
+        'default' => 5000,
+        'min' => 100, 'max' => 100000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'Payments the bank is asked about in one night at most.',
+    ],
+    [
+        'key' => 'refunds.retry_count', 'spec_row' => null, 'type' => 'int',
+        'default' => 3,
+        'min' => 1, 'max' => 10, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'How often a refund that the bank refuses is sent, one day apart, before finance has to look at it.',
+    ],
+    [
+        'key' => 'refunds.signal_count', 'spec_row' => null, 'type' => 'int',
+        'default' => 3,
+        'min' => 2, 'max' => 50, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'Refunds by hand and late cancels of one payer in 30 days that raise a fraud signal. It blocks nothing.',
+    ],
+    [
+        'key' => 'refunds.send_after_minutes', 'spec_row' => null, 'type' => 'int',
+        'default' => 10,
+        'min' => 0, 'max' => 1440, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'A refund of our own making waits this many minutes before it is sent, so that the patient can choose the wallet instead.',
+    ],
+    [
+        'key' => 'refunds.on_its_way_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 10,
+        'min' => 1, 'max' => 60, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'A refund that was sent this many days ago and has not arrived is shown to finance. The bank is still asked every day.',
+    ],
+    [
+        'key' => 'documents.issuer', 'spec_row' => null, 'type' => 'json',
+        'default' => ['address' => 'Dhaka', 'bin' => '', 'name' => 'Dorodi', 'phone' => ''],
+        'min' => null, 'max' => null, 'allowed' => ['required_keys' => ['name', 'address', 'phone', 'bin']],
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'Name, address, telephone and BIN on receipts and credit notes. Telephone and BIN may be empty.',
+    ],
+    [
+        'key' => 'reconciliation.red_after_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 2,
+        'min' => 1, 'max' => 30, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'A difference with the bank that is older than this many days turns red on the money page.',
     ],
 ];

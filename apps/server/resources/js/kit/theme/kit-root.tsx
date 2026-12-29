@@ -7,7 +7,7 @@ import { syncAppearance } from '@/hooks/use-appearance';
 import { I18nProvider } from '@/kit/i18n/i18n';
 import type { Messages } from '@/kit/i18n/i18n';
 import { loadMessages } from '@/kit/i18n/messages';
-import { wordSurfaceOf } from '@/kit/i18n/surfaces';
+import { wordSurfaceOf } from '@/kit/i18n/area-of-page';
 import type { WordSurface } from '@/kit/i18n/surfaces';
 import type { Locale } from '@/types/ui-kit';
 import { ToastRegion } from '@/kit/feedback/toast-region';

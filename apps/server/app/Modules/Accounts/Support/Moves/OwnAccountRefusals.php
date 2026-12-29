@@ -109,7 +109,9 @@ final class OwnAccountRefusals
     /**
      * (d) Anything in another work package: a row in any column of the person-data map that names the person or the login,
      * whether that package's section is built or not. A column that is no id, or that the database does not have, counts as used:
-     * a merge cannot be undone. Only words are passed over, when the `person_id` beside them is asked here and so finds their row.
+     * a merge cannot be undone. Only words are passed over, when a column beside them in the same table is asked here and so finds
+     * their row: one that is never empty and is by itself a foreign key to `persons` or `users`, as the database says. Or when the map
+     * names the columns that find their person (PersonDataMap::foundThrough) and every one of them is asked here.
      */
     private function isUsedElsewhere(string $personId, string $userId): bool
     {
@@ -119,14 +121,21 @@ final class OwnAccountRefusals
         }
         $columns = array_keys($rows);
         $marks = implode(',', array_fill(0, count($columns), '?'));
-        /** @var array<string, string> $types */
-        $types = array_column(DB::select("SELECT table_name || '.' || column_name AS col, udt_name AS type FROM information_schema.columns
-            WHERE table_schema = current_schema() AND table_name || '.' || column_name IN ({$marks})", $columns), 'type', 'col');
-        $uuids = array_keys($types, 'uuid', true);
+        $found = DB::select("SELECT c.relname || '.' || a.attname AS col, a.atttypid = 'uuid'::regtype AS is_id, a.attnotnull AND EXISTS (
+                SELECT 1 FROM pg_constraint k WHERE k.contype = 'f' AND k.conrelid = c.oid AND k.conkey = ARRAY[a.attnum]
+                AND k.confrelid IN ('persons'::regclass, 'users'::regclass)) AS leads
+            FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+            WHERE c.relnamespace = current_schema()::regnamespace AND c.relkind IN ('r', 'p') AND c.relname || '.' || a.attname IN ({$marks})", $columns);
+        $known = array_column($found, 'col');
+        $uuids = array_column(array_filter($found, fn (object $column): bool => (bool) data_get($column, 'is_id')), 'col');
+        $asked = array_map(fn (string $column): string => explode('.', $column, 2)[0],
+            array_column(array_filter($found, fn (object $column): bool => (bool) data_get($column, 'leads')), 'col'));
         foreach (array_diff($columns, $uuids) as $column) {
             [$table, $name] = explode('.', $column, 2);
-            $isWords = isset($types[$column]) && $rows[$column]['erase'] === "anonymise:{$name}";
-            if (! $isWords || ! in_array("{$table}.person_id", $uuids, true)) {
+            $isWords = in_array($column, $known, true) && $rows[$column]['erase'] === "anonymise:{$name}";
+            $through = $this->map->foundThrough($column);
+            $isFound = in_array($table, $asked, true) || ($through !== [] && array_diff($through, $uuids) === []);
+            if (! $isWords || ! $isFound) {
                 return true;
             }
         }

@@ -93,6 +93,8 @@ it('keys every app table by a uuid id made by uuidv7(), or by a composite key na
         'cms_entry_topics', // PK (entry_id, topic_id): the topics of a post (plan-WP-10 decision 22a)
         'doctor_calendars', // PK doctor_id: one meeting point per doctor (plan-WP-11 decision 31)
         'health_video_upload_pieces', // PK (upload_id, number): the same piece sent twice is one piece (plan-WP-23, 023010)
+        'notice_keys', // PK key: a notice that may go out once has one key (plan-WP-15, 015005)
+        'sms_day_pots', // PK (day, pot): the SMS parts of a day (plan-WP-15, 015005)
     ];
     $problems = [];
 

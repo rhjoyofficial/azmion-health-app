@@ -1,0 +1,30 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Payments\Support;
+
+/**
+ * The addresses of paying, as paths: the browser puts its own host in front, so nothing is built from a request (OutboundLinksTest). The
+ * routes are in routes/web-pay.php.
+ */
+final class PayAddress
+{
+    /** Decide how to pay, with the lines and the sum. */
+    public static function pay(string $personId, string $bookingId): string
+    {
+        return "/app/people/{$personId}/bookings/{$bookingId}/pay";
+    }
+
+    /** "We are asking the bank": where a payer lands after the page of the bank. */
+    public static function wait(string $paymentId): string
+    {
+        return "/app/payments/{$paymentId}/wait";
+    }
+
+    /** The bank page of our own, for a developer's computer. */
+    public static function practiceBank(string $paymentId): string
+    {
+        return "/practice-bank/{$paymentId}";
+    }
+}

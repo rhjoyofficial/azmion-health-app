@@ -56,7 +56,20 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-23 decision 25: its ten definitions join, videos.min_free_gb is read at once (Education FilmRoom), and the groups A to C
 // read the upload, the film cutter and the pages of the videos.
 // All joined, counted from the list: 155.
-const SETTINGS_NOT_READ_YET_MAX = 155;
+// WP-15a: 156. rate_limits.otp_number_day is new and is read by its name at run time like the other limits (Core/Http/RateLimits).
+// The quiet hours are read by Core/Notify/QuietHours: 155.
+// The check of notifications.sms_by_notice reads reminders.before_consult_minutes: 154. Its effect comes with the reminders (group A).
+// The reminders read the minutes of "remind me again", the nightly clean-up the days of the messages and the notices: 151.
+// plan-WP-13 step 1: seven of its eleven definitions wait for the groups; the model of money, who bears a discount and the threshold
+// of the second person are read now: 155 to 159.
+// 13a group A: NoticeController reads payments.sslcommerz_ipn_ips (ForgedNoticeTest shows what a changed list does): 159 to 158.
+// WP-13a group C reads four of them, and refunds.on_its_way_days is read from its first day: four less.
+// plan-WP-13 group D: the papers read who issues them, the letters of their numbers and the purposes with an invoice,
+// and the grouping of long numbers by its name: four less.
+// 13a and 15a joined: 146.
+// 13a group E: the night reads payments.nightly_check_limit (CompareBatch): one less.
+// 13a group E: the line on the page of finance reads reconciliation.red_after_days (NightLine): one less.
+const SETTINGS_NOT_READ_YET_MAX = 144;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -71,27 +84,26 @@ const SETTINGS_NOT_READ_YET = [
     'consult.types', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
     'doctor_chat.fee_taka',
-    'documents.invoice_purposes', 'documents.number_prefix', 'dues.allowed', 'dues.max_open_taka',
+    'dues.allowed', 'dues.max_open_taka',
     'followup.report_window_days', 'fraud.max_accounts_per_device',
     'fraud.rewards_per_device_days', 'helper.doctor_finder', 'helper.general_info', 'helper.medicine_explainer',
     'helper.own_condition_to_duty_doctor', 'helper.report_reader', 'helper.triage', 'hw.assist_session_hours',
     'invite.reward_tokens', 'invite.reward_tokens_new_user',
-    'lang.number_grouping',
     'low_data.video_off_by_default', 'loyalty.enabled',
-    'loyalty.stack_with_perk', 'loyalty.window_days', 'money.two_person_threshold_taka',
+    'loyalty.stack_with_perk', 'loyalty.window_days',
     'noshow.doctor_flag_after_count',
-    'notifications.lock_screen_detail', 'notifications.quiet_hours',
-    'pass.decision_minutes', 'payments.discount_borne_by',
-    'payments.gateway_fee_on_refund', 'payments.money_model',
-    'payments.sslcommerz_ipn_ips', 'payouts.bank_change_cooloff_hours', 'payouts.earnings_hold_days',
+    'notifications.lock_screen_detail',
+    'pass.decision_minutes',
+    'payments.gateway_fee_on_refund',
+    'payouts.bank_change_cooloff_hours', 'payouts.earnings_hold_days',
     'payouts.min_withdrawal_taka', 'payouts.run_weekday', 'payouts.schedule', 'perks.enabled',
     'quality.review_criteria', 'quality.sample_bp', 'queue.instant.accept_seconds', 'queue.instant.max_wait_minutes',
     'rate_limits.ai_helper', 'rate_limits.api', 'rate_limits.booking_write', 'rate_limits.exports',
-    'rate_limits.hw_lookup', 'rate_limits.media', 'rate_limits.otp_send', 'rate_limits.otp_verify', 'rate_limits.pin_verify',
+    'rate_limits.hw_lookup', 'rate_limits.media', 'rate_limits.otp_number_day', 'rate_limits.otp_send', 'rate_limits.otp_verify', 'rate_limits.pin_verify',
     'rate_limits.public', 'rate_limits.qr_verify', 'rate_limits.second_step', 'rate_limits.site',
     'rate_limits.site_search', 'rate_limits.site_video', 'rate_limits.two_factor', 'rate_limits.upload',
     'rate_limits.webhooks', 'recordings.patient_replay_days', 'refunds.not_enough_service_bp',
-    'reminders.before_consult_minutes', 'reminders.medicine_default_times', 'reminders.snooze_minutes',
+    'reminders.medicine_default_times',
     'reports.min_cell_size', 'retention.access_logs.years', 'retention.accounts.years_after_close',
     'retention.ai_chat.days', 'retention.ai_chat_danger.years', 'retention.ai_jobs.days',
     'retention.audit_logs.years', 'retention.backup_runs.days', 'retention.call_quality.days',
@@ -99,7 +111,7 @@ const SETTINGS_NOT_READ_YET = [
     'retention.deletion_logs.years', 'retention.device_sessions.days_after_revoke',
     'retention.doctors.years_after_leave', 'retention.finance.years',
     'retention.fraud_signals.years',
-    'retention.incidents.years', 'retention.message_logs.days', 'retention.notifications.days',
+    'retention.incidents.years',
     'retention.operations.years', 'retention.perks.years', 'retention.quality.years', 'retention.recordings.years',
     'retention.recordings_video.years', 'retention.reviews.years', 'retention.stats.years',
     'retention.support.years', 'retention.transcripts.years', 'retention.video_events.days',
@@ -120,6 +132,7 @@ const SETTINGS_NOT_READ_YET = [
     // plan-WP-23 decision 25.
     'videos.source_keep_days', 'videos.unused_keep_days', 'retention.video_reports.years',
     'rate_limits.video_upload', 'rate_limits.video_play', 'rate_limits.video_reports',
+    // plan-WP-13 decision 47: read by the groups of 13a (A to E).
 ];
 
 /**

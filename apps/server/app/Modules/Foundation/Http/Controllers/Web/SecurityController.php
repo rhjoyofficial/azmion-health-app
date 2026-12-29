@@ -119,7 +119,8 @@ final class SecurityController
     public function enableTwoStepCode(Request $request, string $surface, RequestCode $requestCode): RedirectResponse
     {
         $at = Surface::fromPrefix($surface) ?? abort(404);
-        $requestCode->handle((string) self::user($request)->phone_enc, SignInFlow::signInPurpose($at), $at, app()->getLocale());
+        $user = self::user($request);
+        $requestCode->handle((string) $user->phone_enc, SignInFlow::signInPurpose($at), $at, app()->getLocale(), $user);
 
         return back(303);
     }

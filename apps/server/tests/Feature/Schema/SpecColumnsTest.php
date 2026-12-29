@@ -109,9 +109,34 @@ const SPEC_COLUMN_DEPARTURES = [
         'cancel_reason' => 'WP-11 40', 'hourly_rate_taka' => 'WP-11 40',
     ],
     // plan-WP-04 review item R7: the cause a rule-made refund is for, so the same cause is never refunded twice.
-    'refunds' => ['cause_ref' => 'WP-04 R7'],
+    // plan-WP-13: the number the bank knows, the try before, the entry of the debt, the booking, where the money came from, the
+    // base, what is still to send, the second person, and when to ask the bank again (013010).
+    'refunds' => [
+        'cause_ref' => 'WP-04 R7', 'gateway_refund_no' => 'WP-13 24', 'retry_of_id' => 'WP-13 25', 'debt_entry_id' => 'WP-13 17',
+        'booking_id' => 'WP-13 22', 'from_payment_taka' => 'WP-13 G1', 'base_taka' => 'WP-13 20', 'to_send_taka' => 'WP-13 17',
+        'second_person_needed' => 'WP-13 44', 'next_check_at' => 'WP-13 24', 'checks' => 'WP-13 24',
+    ],
+    // plan-WP-13: why a payment is held and what the bank confirmed, how to ask again, why its money was not used (013005).
+    'payments' => [
+        'hold_reason' => 'WP-13 15', 'confirmed_paisa' => 'WP-13 15', 'session_key' => 'WP-13 6', 'page_address_enc' => 'WP-13 6',
+        'unused_reason' => 'WP-13 13', 'unused_entry_id' => 'WP-13 13', 'next_check_at' => 'WP-13 12', 'checks' => 'WP-13 12', 'compared_at' => 'WP-13 42',
+    ],
+    // WP-13a: which due a line asks for, so that a late payment finds the very dues it was for (013010).
+    'checkout_lines' => ['patient_due_id' => 'WP-13 13'],
+    // plan-WP-13: the basket that holds a due, the part a refund has eaten, the rest (013010).
+    'patient_dues' => ['in_checkout_id' => 'WP-13 31', 'netted_taka' => 'WP-13 27', 'owed_taka' => 'WP-13 27'],
     // plan-WP-05 departure 35 (R1): the expiring UPDATE stamps what the lot held, for the expiry debit check.
     'token_lots' => ['expired_tokens' => 'WP-05 35', 'expired_at' => 'WP-05 35'],
+    // plan-WP-15, migrations 015000 and 015010: the row is the order, the state and the proof of a message (decisions 1, 2, 4, 6,
+    // 7, 9); to_enc is a number that is no login, while the row is open; whom a planned reminder is about.
+    'message_logs' => [
+        'pot' => 'WP-15 6', 'circle' => 'WP-15 9', 'user_id' => 'WP-15 9', 'person_id' => 'WP-15 9', 'about_type' => 'WP-15 13', 'about_id' => 'WP-15 13',
+        'once_key' => 'WP-15 3', 'notification_id' => 'WP-15 1', 'notification_at' => 'WP-15 1', 'template_version' => 'WP-15 1', 'to_enc' => 'WP-15 1',
+        'parts' => 'WP-15 5', 'attempts' => 'WP-15 2', 'again_after_unknown' => 'WP-15 2', 'due_at' => 'WP-15 2', 'valid_until' => 'WP-15 7',
+        'claimed_at' => 'WP-15 2', 'sent_at' => 'WP-15 1', 'delivered_at' => 'WP-15 4', 'must_arrive' => 'WP-15 7', 'followed_up_at' => 'WP-15 7',
+        'reason' => 'WP-15 7',
+    ],
+    'scheduled_notifications' => ['person_id' => 'WP-15 15'],
 ];
 
 /**
@@ -126,6 +151,11 @@ const SPEC_COLUMN_CHANGES = [
     'consults.doctor_id' => ['type' => 'uuid', 'nullable' => true, 'why' => 'D5'],
     // The row of a health video exists before its film has arrived (plan-WP-23 decision 3).
     'health_videos.source_file_id' => ['type' => 'uuid', 'nullable' => true, 'why' => 'WP-23 D3'],
+    // A row waits before its number is read and before a service takes it; a code and an erased text are empty (plan-WP-15).
+    'message_logs.to_hash' => ['type' => 'bytea', 'nullable' => true, 'why' => 'WP-15 1'],
+    'message_logs.to_masked' => ['type' => 'text', 'nullable' => true, 'why' => 'WP-15 1'],
+    'message_logs.body_enc' => ['type' => 'text', 'nullable' => true, 'why' => 'WP-15 18'],
+    'message_logs.provider' => ['type' => 'text', 'nullable' => true, 'why' => 'WP-15 4'],
 ];
 
 /** @return array<string, array{append_only: bool, has_id: bool, columns: array<string, array{type: string, nullable: bool}>}> */

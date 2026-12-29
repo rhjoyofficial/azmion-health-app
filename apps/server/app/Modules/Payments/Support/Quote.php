@@ -1,0 +1,78 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Payments\Support;
+
+/** The price lines of one basket (plan-WP-13 decision 4). Always worked out by the server, never taken from a browser. */
+final readonly class Quote
+{
+    /**
+     * @param  int  $chargeTaka  our service charge on top of the fee; only with `pass_through` (decision 18)
+     * @param  list<DueLine>  $dues
+     * @param  int  $walletTaka  what the wallet pays of it
+     */
+    public function __construct(
+        public string $moneyModel,
+        public int $feeTaka,
+        public int $chargeTaka,
+        public array $dues,
+        public int $walletTaka,
+    ) {}
+
+    /** The price of what is bought, without dues. */
+    public function priceTaka(): int
+    {
+        return $this->feeTaka + $this->chargeTaka;
+    }
+
+    public function duesTaka(): int
+    {
+        return array_sum(array_column($this->dues, 'taka'));
+    }
+
+    /** What the bank is asked for. */
+    public function toPayTaka(): int
+    {
+        return $this->priceTaka() + $this->duesTaka() - $this->walletTaka;
+    }
+
+    /**
+     * The rows of `checkout_lines`. The descriptions are words for finance; a page and a paper take theirs from the kind.
+     *
+     * @return list<array<string, string|int|null>>
+     */
+    public function lines(?string $doctorId): array
+    {
+        $lines = [['kind' => 'doctor_service', 'description' => 'consult', 'amount_taka' => $this->feeTaka, 'vat_class' => 'exempt',
+            'payee_type' => $doctorId === null ? 'platform' : 'doctor', 'payee_id' => $doctorId]];
+        if ($this->chargeTaka > 0) {
+            $lines[] = ['kind' => 'platform_fee', 'description' => 'service charge', 'amount_taka' => $this->chargeTaka, 'vat_class' => 'taxable', 'payee_type' => 'platform'];
+        }
+        foreach ($this->dues as $due) {
+            $lines[] = ['kind' => 'due', 'description' => 'fee difference of before', 'amount_taka' => $due->taka, 'vat_class' => 'none', 'patient_due_id' => $due->dueId];
+        }
+        if ($this->walletTaka > 0) {
+            $lines[] = ['kind' => 'wallet', 'description' => 'paid from the wallet', 'amount_taka' => -$this->walletTaka, 'vat_class' => 'none'];
+        }
+
+        return $lines;
+    }
+
+    /** @return array{lines: list<array{kind: string, taka: int}>, to_pay_taka: int} */
+    public function toArray(): array
+    {
+        $lines = [['kind' => 'doctor_service', 'taka' => $this->feeTaka]];
+        if ($this->chargeTaka > 0) {
+            $lines[] = ['kind' => 'platform_fee', 'taka' => $this->chargeTaka];
+        }
+        foreach ($this->dues as $due) {
+            $lines[] = ['kind' => 'due', 'taka' => $due->taka];
+        }
+        if ($this->walletTaka > 0) {
+            $lines[] = ['kind' => 'wallet', 'taka' => -$this->walletTaka];
+        }
+
+        return ['lines' => $lines, 'to_pay_taka' => $this->toPayTaka()];
+    }
+}

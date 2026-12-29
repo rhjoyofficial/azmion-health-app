@@ -117,7 +117,7 @@ function wp12a_e_pay(string $bookingId): Closure
     return function () use ($bookingId): string {
         app()->forgetScopedInstances();
 
-        return app(ConfirmBooking::class)->handle($bookingId, PaidBy::practice())->value;
+        return app(ConfirmBooking::class)->handle($bookingId, PaidBy::free())->value;
     };
 }
 

@@ -7,6 +7,7 @@ namespace App\Core\Database;
 use App\Core\Time\Clock;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -21,6 +22,8 @@ use InvalidArgumentException;
 final class Partitions
 {
     private const NAME = '/^[a-z_][a-z0-9_]{0,50}$/';
+
+    private const string LOCK_NOT_AVAILABLE = '55P03';
 
     public function __construct(private readonly Clock $clock) {}
 
@@ -99,6 +102,65 @@ final class Partitions
         }
 
         return $created;
+    }
+
+    /**
+     * Every month of the table that was wholly over at $before and holds no row leaves by DETACH + DROP. Deleting the rows is the work
+     * of whoever owns the table; a month with one row that stays, stays.
+     *
+     * Both steps need the table for themselves for a moment. A run that does not get it within two seconds leaves the month for the
+     * next night, so that nobody who writes meanwhile waits longer than that behind it.
+     *
+     * @return list<string> names of the partitions dropped now
+     */
+    public function dropEmptyBefore(string $table, CarbonInterface $before): array
+    {
+        $this->assertPartitioned($table);
+
+        $dropped = [];
+        foreach (DB::select('SELECT c.relname AS name FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid WHERE i.inhparent = ?::regclass ORDER BY c.relname', [$table]) as $partition) {
+            // Only what ensure() named; anything else was made by hand and is not ours to drop.
+            if (preg_match('/^'.$table.'_(\d{4})_(\d{2})$/', $partition->name, $month) !== 1) {
+                continue;
+            }
+            $isOver = CarbonImmutable::create((int) $month[1], (int) $month[2], 1, 0, 0, 0, 'UTC')->addMonthNoOverflow()->lessThanOrEqualTo($before);
+            if ($isOver && ! $this->hasRows($partition->name) && $this->drop($table, $partition->name)) {
+                $dropped[] = $partition->name;
+            }
+        }
+
+        return $dropped;
+    }
+
+    private function hasRows(string $partition): bool
+    {
+        return (bool) DB::scalar(sprintf('SELECT EXISTS (SELECT 1 FROM "%s")', $partition));
+    }
+
+    private function drop(string $table, string $partition): bool
+    {
+        try {
+            return DB::transaction(function () use ($table, $partition): bool {
+                DB::statement("SET LOCAL lock_timeout = '2s'");
+                // The table first, as every INSERT takes them; then nobody can write into the month while it is looked at once more.
+                DB::statement(sprintf('LOCK TABLE ONLY "%s" IN ACCESS EXCLUSIVE MODE', $table));
+                DB::statement(sprintf('LOCK TABLE "%s" IN ACCESS EXCLUSIVE MODE', $partition));
+                $isEmpty = ! $this->hasRows($partition);
+                if ($isEmpty) {
+                    DB::statement(sprintf('ALTER TABLE "%s" DETACH PARTITION "%s"', $table, $partition));
+                    DB::statement(sprintf('DROP TABLE "%s"', $partition));
+                }
+                DB::statement('SET LOCAL lock_timeout TO DEFAULT');
+
+                return $isEmpty;
+            });
+        } catch (QueryException $fault) {
+            if ($fault->getCode() !== self::LOCK_NOT_AVAILABLE) {
+                throw $fault;
+            }
+
+            return false;
+        }
     }
 
     public static function nameFor(string $table, CarbonInterface $month): string

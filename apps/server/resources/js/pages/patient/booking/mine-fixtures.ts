@@ -34,6 +34,7 @@ export const own: BookingOwnPart = {
     bookedBy: { who: 'viewer', name: null },
     movedBy: null,
     cancelledBy: null,
+    checkedUntil: null,
     refund: null,
     move: {
         url: '/app/people/p1/bookings/b1/move',
@@ -64,7 +65,9 @@ export const own: BookingOwnPart = {
         url: '/app/people/p1/bookings/b1/cancel',
         shareBp: 5000,
         shareTaka: 600,
+        dueTaka: 0,
         asksRefundTo: true,
+        paidBy: { who: 'viewer', name: null },
     },
     rules: {
         fullRefundHours: 24,
@@ -120,11 +123,12 @@ export const cancelled: BookingShowPage = {
         ...own,
         cancelledBy: { who: 'viewer', name: null },
         refund: {
+            state: 'on_its_way',
             taka: 600,
-            shareBp: 5000,
+            walletTaka: 0,
+            nettedTaka: 0,
             reason: 'patient_cancel',
             decidedAt: '2027-01-15T06:00:00Z',
-            to: 'original_method',
         },
         move: null,
         cancel: null,
@@ -140,7 +144,7 @@ export const list: BookingListViewPage = {
                 booking: consult,
                 doctorCannotCome: false,
                 url: '/app/people/p1/bookings/b1',
-                own: { payBy: null },
+                own: { payBy: null, checkedUntil: null },
             },
             {
                 booking: {
@@ -150,7 +154,7 @@ export const list: BookingListViewPage = {
                 },
                 doctorCannotCome: false,
                 url: '/app/people/p1/bookings/b2',
-                own: { payBy: '2027-01-15T06:10:00Z' },
+                own: { payBy: '2027-01-15T06:10:00Z', checkedUntil: null },
             },
         ],
         meta: { limit: 20, next_cursor: null },

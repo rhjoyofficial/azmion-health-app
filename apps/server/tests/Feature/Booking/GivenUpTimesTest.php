@@ -126,7 +126,7 @@ it('does not count what the office ended', function (): void {
 it('does not count a booking that was confirmed once, whoever ended it', function (string $who): void {
     for ($i = 0; $i < 6; $i++) {
         $held = wp12a_gave_hold();
-        app(ConfirmBooking::class)->handle($held->id, PaidBy::practice(), $this->user);
+        app(ConfirmBooking::class)->handle($held->id, PaidBy::free(), $this->user);
         if ($who === 'patient') {
             MyBookingFixtures::cancel($this->user, $held->id, 10000);
         } else {

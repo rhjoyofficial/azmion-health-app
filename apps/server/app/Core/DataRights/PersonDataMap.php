@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\DataRights;
 
+use App\Core\Ledger\OwnerBalances;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -18,6 +19,18 @@ final class PersonDataMap
      * files: a deleted file is a row without content and stays for ever, and the exports are erased by accounts.requests.
      */
     private const array LET_GO = ['files.owner_person_id' => "deleted_at IS NOT NULL OR bucket = 'exports'"];
+
+    /**
+     * Free words in a table where not every row names a person: the columns that find the person they are about, on the same ways as
+     * the erasure of these words. A decision without a beneficiary is about a limit of the office.
+     */
+    private const array FOUND_THROUGH = [
+        'payments.hold_note' => ['checkouts.payer_user_id'],
+        'refunds.rule_snapshot' => ['checkouts.payer_user_id'],
+        // Through its payment, refund, paper or bank line to the basket, or through the account of a wallet.
+        'money_differences.note' => ['checkouts.payer_user_id', OwnerBalances::TABLE.'.owner_id'],
+        'money_approvals.reason' => ['money_approvals.beneficiary_user_id'],
+    ];
 
     /** @var array{rows: array<string, array{subject: string, export: string, erase: string, owner_wp: string, implemented: bool}>, actor_reference: list<string>, identifying_columns: list<string>}|null */
     private ?array $data = null;
@@ -34,6 +47,12 @@ final class PersonDataMap
     public function row(string $column): ?array
     {
         return $this->rows()[$column] ?? null;
+    }
+
+    /** @return list<string> the columns that together find the person these words are about; none when nobody said so */
+    public function foundThrough(string $words): array
+    {
+        return self::FOUND_THROUGH[$words] ?? [];
     }
 
     /** @return list<string> */

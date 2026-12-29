@@ -67,7 +67,7 @@ const WP12A_FIELDS = [
         'status' => 'BookingStatus',
         'feeTaka' => 'number',
     ],
-    'RefundLine' => ['taka' => 'number', 'shareBp' => 'number', 'reason' => 'RefundReason', 'decidedAt' => 'string', 'to' => 'RefundTo | null'],
+    'RefundLine' => ['state' => 'RefundState', 'taka' => 'number | null', 'walletTaka' => 'number', 'nettedTaka' => 'number', 'reason' => 'RefundReason | null', 'decidedAt' => 'string'],
     'CancelRules' => ['fullRefundHours' => 'number', 'lateRefundBp' => 'number', 'lastHours' => 'number', 'maxMoves' => 'number'],
     'IntakeOption' => ['id' => 'string', 'labelBn' => 'string', 'labelEn' => 'string'],
     'IntakeQuestion' => [
@@ -107,7 +107,7 @@ const WP12A_FIELDS = [
         'days' => 'FreeDay[]',
         'times' => 'FreeTime[]',
     ],
-    'CancelOffer' => ['url' => 'string', 'shareBp' => 'number | null', 'shareTaka' => 'number | null', 'asksRefundTo' => 'boolean'],
+    'CancelOffer' => ['url' => 'string', 'shareBp' => 'number | null', 'shareTaka' => 'number | null', 'dueTaka' => 'number', 'asksRefundTo' => 'boolean', 'paidBy' => 'ActedBy | null'],
     'ActedBy' => ['who' => 'ActedByWhom', 'name' => 'string | null'],
     'OtherReaders' => ['names' => 'string[]', 'personName' => 'string | null'],
     'EarlierTime' => ['from' => 'string', 'to' => 'string', 'movedAt' => 'string', 'doctorCouldNotCome' => 'boolean'],
@@ -166,6 +166,7 @@ const WP12A_FIELDS = [
         'barName' => 'string | null',
         'booking' => 'BookingFacts',
         'payBy' => 'string',
+        'checkedUntil' => 'string | null',
         'serverNow' => 'string',
         'readers' => 'OtherReaders | null',
         'intake' => 'IntakeStep | null',
@@ -178,7 +179,7 @@ const WP12A_FIELDS = [
         'timesUrl' => 'string',
         'emergencyUrl' => 'string',
     ],
-    'BookingRowOwn' => ['payBy' => 'string | null'],
+    'BookingRowOwn' => ['payBy' => 'string | null', 'checkedUntil' => 'string | null'],
     'BookingRow' => ['booking' => 'BookingFacts', 'doctorCannotCome' => 'boolean', 'url' => 'string', 'own?' => 'BookingRowOwn'],
     'BookingListViewPage' => ['barName' => 'string | null', 'tab' => 'BookingTab', 'bookings' => 'BookingListPage<BookingRow>', 'bookUrl' => 'string | null'],
     'BookingOwnPart' => [
@@ -186,6 +187,7 @@ const WP12A_FIELDS = [
         'bookedBy' => 'ActedBy',
         'movedBy' => 'ActedBy | null',
         'cancelledBy' => 'ActedBy | null',
+        'checkedUntil' => 'string | null',
         'refund' => 'RefundLine | null',
         'move' => 'MoveOffer | null',
         'cancel' => 'CancelOffer | null',
@@ -259,6 +261,7 @@ const WP12A_FIELDS = [
         'refund' => 'RefundLine | null',
         'cancelReason' => 'string | null',
         'cancel' => 'OfficeCancel | null',
+        'askRefundUrl' => 'string | null',
         'listUrl' => 'string',
     ],
     'ApiFreeSlot' => ['id' => 'string', 'starts_at' => 'string', 'ends_at' => 'string', 'modes' => 'BookingMode[]'],
@@ -287,7 +290,9 @@ const WP12A_FIELDS = [
         'fee_taka' => 'number',
         'pay_by?' => 'string | null',
         'cancel_share_bp?' => 'number | null',
+        'cancel_taka?' => 'number | null',
         'refund_taka?' => 'number | null',
+        'refund_state?' => 'RefundState | null',
     ],
     'ApiDoctorBooking' => [
         'id' => 'string',
@@ -412,7 +417,7 @@ it('sees a reader who gets the group of the side, and a side that misses it', fu
 });
 
 it('gives the doctor of a booking nothing in the app that the console does not show', function (): void {
-    expect(array_intersect(array_keys(WP12A_FIELDS['ApiDoctorBooking']), ['number', 'person_id', 'doctor', 'pay_by', 'fee_taka', 'cancel_share_bp', 'refund_taka']))->toBe([]);
+    expect(array_intersect(array_keys(WP12A_FIELDS['ApiDoctorBooking']), ['number', 'person_id', 'doctor', 'pay_by', 'fee_taka', 'cancel_share_bp', 'cancel_taka', 'refund_taka', 'refund_state']))->toBe([]);
 });
 
 it('fits what the door to the emergency numbers gives', function (): void {

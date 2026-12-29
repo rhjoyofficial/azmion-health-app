@@ -1,6 +1,7 @@
 // The visits a part asked of the (mocked) Inertia router, and the server's answers to them, for tests only.
+import { HttpResponseError } from '@inertiajs/core';
 import type { VisitOptions } from '@inertiajs/core';
-import { router } from '@inertiajs/react';
+import { http, router } from '@inertiajs/react';
 import { act } from '@testing-library/react';
 import { vi } from 'vite-plus/test';
 
@@ -24,6 +25,54 @@ export function serverAnswers(
     act(() => {
         options.onSuccess?.({ component, props } as never);
         options.onFinish?.({} as never);
+    });
+}
+
+/**
+ * `Inertia::location()`: the browser is sent to a page outside of ours. The client gives a 409 to whoever listens for errors, not for
+ * answers, changes the address, and ends the visit while this page still stands (seen in pay.browser.test.tsx).
+ */
+export async function sentAway(
+    address = 'https://bank.example/door',
+): Promise<void> {
+    const [url, options] = lastVisit();
+
+    await act(async () => {
+        await http.processError(
+            new HttpResponseError(
+                'Request failed with status 409',
+                {
+                    status: 409,
+                    data: '',
+                    headers: { 'x-inertia-location': address },
+                },
+                new URL(url, window.location.origin).href,
+            ),
+        );
+        options.onFinish?.({} as never);
+    });
+}
+
+/** What the page listens for before another visit starts. */
+export function anotherVisit(method: 'get' | 'post', path: string) {
+    const event = {
+        detail: {
+            visit: {
+                method,
+                url: new URL(path, window.location.origin),
+                async: false,
+                prefetch: false,
+            },
+        },
+    };
+
+    act(() => {
+        // oxlint-disable-next-line typescript/unbound-method
+        vi.mocked(router.on).mock.calls.forEach(([name, hears]) => {
+            if (name === 'before') {
+                (hears as (one: object) => unknown)(event);
+            }
+        });
     });
 }
 

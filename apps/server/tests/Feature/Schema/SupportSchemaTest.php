@@ -73,11 +73,11 @@ describe('scheduled_notifications', function (): void {
         schemaRefuses(fn () => ScheduledNotification::factory()->snoozeOf($first)->create(['snooze_count' => 0]), 'scheduled_notifications_snooze_chain_check');
     });
 
-    it('schedules one reminder per thing, template and moment', function (): void {
+    it('schedules one reminder per thing, template, moment and login', function (): void {
         $first = ScheduledNotification::factory()->create();
-        $same = ['ref_type' => $first->ref_type, 'ref_id' => $first->ref_id, 'template_key' => $first->template_key, 'fire_at' => $first->fire_at];
+        $same = ['user_id' => $first->user_id, 'ref_type' => $first->ref_type, 'ref_id' => $first->ref_id, 'template_key' => $first->template_key, 'fire_at' => $first->fire_at];
 
-        schemaRefuses(fn () => ScheduledNotification::factory()->create($same), 'scheduled_notifications_ref_fire_unique');
+        schemaRefuses(fn () => ScheduledNotification::factory()->create($same), 'scheduled_notifications_ref_fire_user_unique');
         schemaAccepts(fn () => ScheduledNotification::factory()->create(['fire_at' => $first->fire_at->addMinute()] + $same));
         schemaAccepts(fn () => ScheduledNotification::factory()->create(['template_key' => 'booking.confirmed'] + $same));
     });
@@ -108,8 +108,8 @@ describe('message_logs', function (): void {
         schemaRefuses(fn () => MessageLog::factory()->create($values), $constraint);
     })->with([
         'channel' => [['channel' => 'push'], 'message_logs_channel_check'],
-        'provider' => [['provider' => 'twilio'], 'message_logs_provider_check'],
-        'status' => [['status' => 'queued'], 'message_logs_status_check'],
+        'a service that is no plain word' => [['provider' => 'Any Company Ltd.'], 'message_logs_provider_check'],
+        'status' => [['status' => 'on its way'], 'message_logs_status_check'],
         'short blind index' => [['to_hash' => random_bytes(16)], 'message_logs_to_hash_check'],
         'sms through smtp' => [['provider' => 'smtp'], 'message_logs_provider_fits_channel_check'],
         'email through the sms gateway' => [['channel' => 'email', 'provider' => 'sms_gateway'], 'message_logs_provider_fits_channel_check'],
@@ -117,7 +117,7 @@ describe('message_logs', function (): void {
 
     it('accepts every provider that fits its channel', function (): void {
         schemaAccepts(function (): void {
-            MessageLog::factory()->create(['provider' => 'sms_gateway', 'status' => 'sent', 'provider_ref' => 'GW-1']);
+            MessageLog::factory()->create(['provider' => 'any_sms_company', 'provider_ref' => 'GW-1']);
             foreach (['log_only', 'mail_catcher', 'smtp'] as $provider) {
                 MessageLog::factory()->create(['channel' => 'email', 'provider' => $provider, 'to_masked' => 'r***@example.com']);
             }

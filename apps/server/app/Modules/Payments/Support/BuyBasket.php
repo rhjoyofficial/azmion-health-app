@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Payments\Support;
+
+use App\Core\Time\Clock;
+use App\Modules\Payments\Contracts\PurposeFacts;
+use App\Modules\Payments\Enums\CheckoutStatus;
+use App\Modules\Payments\Events\CheckoutPaid;
+use App\Modules\Payments\Models\Checkout;
+use App\Modules\Payments\Models\DoctorEarning;
+use App\Modules\Payments\Models\PatientDue;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
+use LogicException;
+
+/**
+ * Line S7 of plan-WP-13: what the basket is for was given, so the basket is paid. The dues take their part of the purse first (P11), the
+ * consult the rest (P2, P3), and the doctor's share gets its row. Used with the bank by SettlePayment and without it by StartPayment.
+ */
+final class BuyBasket
+{
+    public function __construct(private readonly Postings $postings, private readonly Clock $clock) {}
+
+    /**
+     * Inside the transaction that confirmed the purpose, with the basket and its dues locked.
+     *
+     * @param  Collection<string, PatientDue>  $dues  those of the basket, open
+     * @return string|null the entry of the payment or of the share; null when nothing was paid (a price of 0)
+     */
+    public function handle(Checkout $basket, PurposeFacts $facts, Collection $dues, Purse $purse): ?string
+    {
+        $paid = $purse->total();
+        foreach ($dues as $due) {
+            $entryId = $this->postings->duePaid($due->id, $due->payer_user_id, $due->owed_taka, $purse);
+            $due->forceFill(['status' => 'paid', 'paid_checkout_id' => $basket->id, 'settled_entry_id' => $entryId, 'in_checkout_id' => null])->save();
+        }
+        $entryId = match ($basket->purpose_type) {
+            'booking' => $this->consult($basket, $facts, $purse),
+            default => throw new LogicException("no entry is known for the purpose {$basket->purpose_type}"),
+        };
+        if (! $purse->isEmpty()) {
+            throw new LogicException("basket {$basket->id} was paid with {$purse->total()} taka more than it costs");
+        }
+
+        $basket->forceFill(['status' => ($paid === 0 ? CheckoutStatus::Free : CheckoutStatus::Paid)->value, 'money_paid_taka' => $paid])->save();
+        $checkoutId = $basket->id;
+        DB::afterCommit(static fn () => CheckoutPaid::dispatch($checkoutId));
+
+        return $entryId;
+    }
+
+    private function consult(Checkout $basket, PurposeFacts $facts, Purse $purse): ?string
+    {
+        $price = $basket->subtotal_taka;
+        if ($price === 0) {
+            return null;
+        }
+        $passThrough = $basket->money_model === PriceLines::PASS_THROUGH;
+        $taka = PriceLines::doctorTaka($facts, $basket->money_model);
+        $share = $facts->byTheHour ? ConsultShare::none() : new ConsultShare($facts->doctorId, $taka, $passThrough);
+        $entryId = $this->postings->consultPaid($basket->id, $price, $purse, $share);
+        if ($share->doctorId !== null) {
+            DoctorEarning::query()->create([
+                'doctor_id' => $share->doctorId, 'kind' => 'consult', 'booking_id' => $basket->purpose_id, 'share_taka' => $share->taka,
+                'earned_at' => $this->clock->now(), 'posted_entry_id' => $share->taka === 0 ? null : $entryId,
+            ]);
+        }
+
+        return $entryId;
+    }
+}

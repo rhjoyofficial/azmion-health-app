@@ -23,16 +23,17 @@ enum Bucket: string
     case HealthVideos = 'health-videos';
 
     /**
-     * How a new object in this bucket is encrypted, per spec/01 section 9.1: uploaded health files and exports get a
-     * data key of their own on top of bucket encryption; generated PDFs (re-renderable) and recordings (written by
-     * LiveKit egress directly, so the app never holds the bytes) rely on bucket encryption; only public-media has none.
+     * How a new object in this bucket is encrypted, per spec/01 section 9.1: uploaded health files, prescriptions, invoices
+     * (plan-WP-13 decision 36: made once and kept, never drawn again) and exports get a data key of their own on top of
+     * bucket encryption; recordings (written by LiveKit egress directly, so the app never holds the bytes) rely on bucket
+     * encryption; only public-media has none.
      */
     public function encryption(): Encryption
     {
         return match ($this) {
-            self::Vault, self::Exports => Encryption::Envelope,
+            self::Vault, self::ClinicalDocs, self::Exports => Encryption::Envelope,
             self::PublicMedia => Encryption::None,
-            self::ClinicalDocs, self::Recordings, self::ReplayCache, self::Staging, self::Backups, self::HealthVideos => Encryption::Bucket,
+            self::Recordings, self::ReplayCache, self::Staging, self::Backups, self::HealthVideos => Encryption::Bucket,
         };
     }
 

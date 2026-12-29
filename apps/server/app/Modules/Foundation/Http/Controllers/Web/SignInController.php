@@ -52,6 +52,7 @@ final class SignInController
             'codeLength' => 6,
             'resendAfterSeconds' => $step === 'code' ? AuthPages::resendAfterSeconds($request) : 0,
             'codeValidMinutes' => AuthPages::codeValidMinutes(),
+            'manyAskForCodes' => AuthPages::manyAskForCodes(),
             'problem' => AuthPages::problem($request),
             'devMessagesUrl' => AuthPages::devMessagesUrl(),
             'accounts' => is_array($accounts) ? array_map(fn (mixed $kind): array => [
@@ -81,7 +82,7 @@ final class SignInController
             throw CodeProblem::phoneInvalid();
         }
 
-        $requested = $this->flow->requestCode($at, $phone, app()->getLocale());
+        $requested = $this->flow->requestCode($at, $phone, app()->getLocale(), device: DeviceInfo::fromRequest($request, $at));
         self::keepPhone($request, $at, $requested->e164, 'sign_in', $this->clock->now()->getTimestamp());
         $session->put(WebSignIn::STEP, SignInStep::Code->value);
 

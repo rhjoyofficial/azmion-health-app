@@ -454,7 +454,7 @@ it('writes one log row a record with the values of the run, and none for what it
         ->and($rows->pluck('files_deleted')->unique()->all())->toBe([0])
         ->and($rows->where('data_type', 'person_identities')->pluck('record_id')->all())->toBe([$identity])
         ->and($rows->where('method', 'tombstoned')->pluck('record_id', 'data_type')->sortKeys()->all())->toBe(['persons' => $person->id, 'users' => $user->id])
-        ->and($rows->pluck('data_type')->intersect(['consent_records', 'access_grants', 'caregiver_links', 'family_members', 'auth_events', 'access_logs', 'message_logs'])->all())->toBe([]);
+        ->and($rows->pluck('data_type')->intersect(['consent_records', 'access_grants', 'caregiver_links', 'family_members', 'auth_events', 'access_logs'])->all())->toBe([]);
 });
 
 it('writes in the audit that it happened, with ids and times and no name', function (): void {
@@ -473,7 +473,7 @@ it('writes in the audit that it happened, with ids and times and no name', funct
 const ERASE_ELSEWHERE = [
     // Rows of a parent that is mapped: while the parent's work package has not built its part, a person with a row there is not erased.
     'ai_chat_messages' => 'ai_chat_sessions', 'ai_draft_items' => 'ai_drafts', 'ai_live_prompts' => 'consults', 'complaint_events' => 'complaints', 'consult_notes' => 'consults',
-    'critical_alerts' => 'consults', 'incident_events' => 'incidents', 'intake_forms' => 'bookings', 'payment_events' => 'checkouts', 'prescription_tests' => 'prescriptions',
+    'critical_alerts' => 'consults', 'incident_events' => 'incidents', 'intake_forms' => 'bookings', 'payment_events' => 'checkouts', 'payments' => 'checkouts', 'prescription_tests' => 'prescriptions',
     'prescription_versions' => 'prescriptions', 'quality_reviews' => 'consults', 'referrals' => 'consults', 'service_order_events' => 'service_orders', 'transcript_segments' => 'consults',
     'bionic_customers' => 'bionic_links',
     // No patient: a text, a product, a company, a role of staff, or a queue of the framework.
@@ -547,7 +547,7 @@ it('says for every table it kept why, with the line of the plan that keeps it', 
     $kept = array_filter(array_merge(...array_values($outcome)), fn (string $line): bool => str_contains($line, ' kept'));
     expect(count($kept))->toBeGreaterThan(12);
     foreach ($kept as $line) {
-        expect($line)->toMatch('/plan-WP-(08|12|18) decisions? \d+/');
+        expect($line)->toMatch('/plan-WP-(08|12|13|18) decisions? \d+/');
     }
 });
 
@@ -580,15 +580,19 @@ it('counts what it keeps by every column that leads to the person, and says so a
 
 /**
  * Text somebody typed, in the tables of WP-08: each column is emptied, goes with its row, or stays for a reason the outcome
- * gives (the sealed texts of message_logs carry no name; the reasons of staff stay as typed). Of the bookings, the words the
+ * gives (the reason of a message is a word of the program; the reasons of staff stay as typed). Of the bookings, the words the
  * office typed are emptied and the form stays with the health record; the other two reasons are words of the program.
  */
 const ERASE_TYPED = [
     'audit_logs' => ['reason'], 'booking_status_history' => ['reason'], 'bookings' => ['cancel_reason', 'refund_reason'], 'intake_forms' => ['answers_enc'],
     'data_rights_requests' => ['details_enc', 'outcome_enc'], 'family_groups' => ['name'], 'legal_holds' => ['reason', 'release_reason'],
-    'message_logs' => ['body_enc'], 'notifications' => ['body_enc'], 'person_allergies' => ['reaction_enc', 'substance', 'substance_generic'], 'person_conditions' => ['text_enc'],
+    'message_logs' => ['body_enc', 'reason', 'to_enc'], 'notifications' => ['body_enc'], 'person_allergies' => ['reaction_enc', 'substance', 'substance_generic'], 'person_conditions' => ['text_enc'],
     'person_identities' => ['address_enc', 'nid_number_enc'], 'persons' => ['display_name'], 'phone_change_requests' => ['check_note', 'new_phone_enc'],
     'users' => ['email', 'phone_enc'],
+    // WP-13: the answer of the office beside it goes too (RefundRequestDataTest); its name is no name this search knows.
+    'refund_requests' => ['reason'],
+    // What the office wrote about a payer (MoneyDataTest); the note of a refund lies inside its snapshot.
+    'money_approvals' => ['reason'], 'money_differences' => ['note'], 'patient_dues' => ['waive_reason'], 'payments' => ['hold_note'],
     // WP-18: the name of a file is emptied by the section of the vault, whichever module stored it.
     'files' => ['original_name_enc'],
 ];
@@ -600,6 +604,10 @@ const ERASE_SECRETS = [
     // WP-18: a word of the program; it goes with the upload.
     'upload_sessions' => ['refuse_reason'],
 ];
+// WP-13: words of the program in the records of the money, which stay. The page of the bank is empty when an attempt ends (a CHECK), and an open one blocks the deletion.
+const ERASE_NOBODY_WROTE = [
+    'ledger_accounts' => ['name'], 'payments' => ['hold_reason', 'page_address_enc', 'unused_reason'], 'refunds' => ['reason_code'],
+];
 
 it('goes red for a column of its own tables in which somebody can write and that has no rule here', function (): void {
     $tables = array_merge(...array_map(fn (PersonDataSection $section): array => $section->tables(), app(PersonDataRegistry::class)->sections()));
@@ -609,7 +617,7 @@ it('goes red for a column of its own tables in which somebody can write and that
         ORDER BY 1, 2", ['{'.implode(',', $tables).'}']));
 
     $ruled = [];
-    foreach ([ERASE_TYPED, ERASE_SECRETS] as $list) {
+    foreach ([ERASE_TYPED, ERASE_SECRETS, ERASE_NOBODY_WROTE] as $list) {
         foreach ($list as $table => $columns) {
             array_push($ruled, ...array_map(fn (string $column): string => "{$table}.{$column}", $columns));
         }

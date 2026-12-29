@@ -27,7 +27,7 @@ import { formatClock } from '@/kit/booking/clock';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { VoiceNote, VoiceStep } from '@/types/booking-pages';
 import type { Waiting } from './intake-section';
-import { useLeaveGuard, useUnsaved } from './leave-guard';
+import { useUnsaved } from './leave-guard';
 import { LostLine } from './lost-line';
 import { partOf, useSend } from './use-send';
 
@@ -69,11 +69,14 @@ export type VoiceHandle = {
 export function VoiceRecorder({
     step,
     saveWords,
+    isLeaving = false,
     ref,
 }: {
     step: VoiceStep;
     /** Saves the typed words of the page, when they can be saved. The recording goes either way. */
     saveWords?: (waiting: Waiting) => void;
+    /** Another page is on its way: nothing new is recorded, for it would be taken away. */
+    isLeaving?: boolean;
     /** For a page with a button that leaves it ("Pay"). */
     ref?: Ref<VoiceHandle>;
 }) {
@@ -96,6 +99,7 @@ export function VoiceRecorder({
                     step={step}
                     uploadUrl={step.uploadUrl}
                     saveWords={saveWords}
+                    isLeaving={isLeaving}
                     handle={ref}
                 />
             )}
@@ -107,11 +111,13 @@ function Recorder({
     step,
     uploadUrl,
     saveWords = ({ next }) => void next(false),
+    isLeaving,
     handle,
 }: {
     step: VoiceStep;
     uploadUrl: string;
     saveWords?: (waiting: Waiting) => void;
+    isLeaving: boolean;
     handle?: Ref<VoiceHandle>;
 }) {
     const { t, digits } = useI18n();
@@ -122,10 +128,15 @@ function Recorder({
     const [trouble, setTrouble] = useState<Trouble | null>(null);
     const recorder = useRef<MediaRecorder | null>(null);
     const gone = useRef(false);
+    const leaves = useRef(isLeaving);
     const { busy: isSending, lost, errors, clear, send } = useSend();
     /** The words go first. */
     const [isWaiting, setIsWaiting] = useState(false);
     const busy = isSending || isWaiting;
+
+    useEffect(() => {
+        leaves.current = isLeaving;
+    }, [isLeaving]);
 
     // Leaving the page switches the microphone off.
     useEffect(() => {
@@ -176,7 +187,6 @@ function Recorder({
         }
     }, [phase, taken, busy]);
 
-    const { unsavedNow } = useLeaveGuard();
     const unsent = taken !== null || phase === 'recording';
 
     useUnsaved('recording', unsent);
@@ -234,8 +244,8 @@ function Recorder({
             return;
         }
 
-        // A payment went out while the phone asked: the page that comes would take away what is said now (WALK-W12A-4, 5).
-        if (unsavedNow().payment) {
+        // "Pay" was pressed while the phone asked: the page that comes would take away what is said now (WALK-W12A-4, 5).
+        if (leaves.current) {
             stream.getTracks().forEach((track) => track.stop());
             setPhase('idle');
 

@@ -6,6 +6,8 @@ import type { ComponentType } from 'react';
 import type { Messages } from '@/kit/i18n/i18n';
 import { createMessageLoader } from '@/kit/i18n/messages';
 
+export { surfaceLoads } from '@/kit/i18n/surfaces';
+
 export type PageModule = { default: ComponentType };
 
 // R11: the dev gallery pages ship only in a build made with VITE_DEV_UI_KIT=true. The message log
@@ -22,7 +24,10 @@ export const workPages: Record<string, () => Promise<PageModule>> = {
         '!./pages/**/parts/**',
         '!./pages/**/cards/**',
         '!./pages/**/tabs/**',
+        '!./pages/admin/bookings/ask-refund.tsx',
         '!./pages/admin/doctors/{credential-judge,marks}.tsx',
+        '!./pages/admin/message-texts/{our-name,text-side,use-text-write}.tsx',
+        '!./pages/admin/money/{night,request}.tsx',
         '!./pages/admin/roster/{sheets,shift-card,swap-requests}.tsx',
         '!./pages/admin/specialities/entry-sheet.tsx',
         '!./pages/console/shifts/{swap-answer,swap-request}.tsx',

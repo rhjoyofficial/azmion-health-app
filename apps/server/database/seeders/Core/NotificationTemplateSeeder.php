@@ -19,6 +19,23 @@ final class NotificationTemplateSeeder extends Seeder
 {
     public const string KEY = 'system.test_message';
 
+    /** The name as the first versions of some texts hold it. */
+    private const array OUR_NAME = ['দরদী', 'Dorodi'];
+
+    /**
+     * New titles of texts whose first version names a child in the title. It is read alone by a parent who no longer sees the
+     * child (NoticeRules::valuesInTitle), so the name stands only in the text below. Five steps, told apart in a list.
+     *
+     * @var array<string, array{bn: string, en: string}>
+     */
+    private const array TITLES_WITHOUT_A_NAME = [
+        'accounts.own_account_offer' => ['bn' => 'পরিবারের একজন এখন নিজের অ্যাকাউন্ট খুলতে পারবেন', 'en' => 'Someone in your family can now open their own account'],
+        'accounts.own_account_move_started' => ['bn' => 'রেকর্ড নিজের অ্যাকাউন্টে সরানো শুরু হয়েছে', 'en' => 'A record is being moved to its owner\'s account'],
+        'accounts.own_account_move_refused' => ['bn' => 'রেকর্ড নিজের অ্যাকাউন্টে সরানো যায়নি', 'en' => 'A record was not moved to its owner\'s account'],
+        'accounts.own_account_move_stopped' => ['bn' => 'রেকর্ড নিজের অ্যাকাউন্টে সরানো থামানো হয়েছে', 'en' => 'Moving a record to its owner\'s account was stopped'],
+        'accounts.own_account_move_done' => ['bn' => 'রেকর্ড এখন নিজের অ্যাকাউন্টে আছে', 'en' => 'A record is now in its owner\'s account'],
+    ];
+
     /** @var array<string, array{0: string, 1: string, 2: string, 3: string}> key => [bn title, bn body, en title, en body] */
     public const array SECURITY = [
         'security.new_sign_in' => ['নতুন ডিভাইসে সাইন ইন', '{{device}} থেকে আপনার অ্যাকাউন্টে সাইন ইন হয়েছে। আপনি না হলে ডিভাইসটি সাইন আউট করুন।', 'New sign-in', 'Your account was signed in on {{device}}. If this was not you, sign that device out.'],
@@ -330,6 +347,60 @@ final class NotificationTemplateSeeder extends Seeder
     ];
 
     /**
+     * The clock before a consult (plan-WP-15 decisions 12 and 14), in the app: a day, an hour and ten minutes. {{hours}} is the
+     * time before the start in which a cancelled booking gives no money back.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array REMINDERS = [
+        'booking.reminder_day' => ['আগামীকাল আপনার পরামর্শ', '{{doctor}}-এর সাথে {{date}} তারিখে {{time}}-এ। শুরুর আগের {{hours}} ঘণ্টার মধ্যে বাতিল করলে টাকা ফেরত নেই।', 'Your consult is tomorrow', 'With {{doctor}} on {{date}} at {{time}}. If you cancel in the last {{hours}} hours before it, no money comes back.'],
+        'booking.reminder_hour' => ['এক ঘণ্টা পর আপনার পরামর্শ', '{{doctor}}-এর সাথে {{time}}-এ। একটু আগে অ্যাপ খুলে রাখুন।', 'Your consult is in an hour', 'With {{doctor}} at {{time}}. Open the app a little earlier.'],
+        'booking.reminder_soon' => ['একটু পর আপনার পরামর্শ', '{{minutes}} মিনিট পর শুরু। এখনই অপেক্ষার ঘরে আসতে পারেন।', 'Your consult begins soon', 'It begins in {{minutes}} minutes. You can come to the waiting room now.'],
+        // A mark of the setting that is none of the three: no word about how long it still takes.
+        'booking.reminder' => ['আপনার পরামর্শ আছে', '{{doctor}}-এর সাথে {{date}} তারিখে {{time}}-এ।', 'You have a consult', 'With {{doctor}} on {{date}} at {{time}}.'],
+    ];
+
+    /** The mail to the doctor (plan-WP-15 decision 10): a date and a time, never a patient. key => as SECURITY. */
+    public const array DOCTOR_BOOKING_MAIL = [
+        'booking.doctor_new' => ['{{brand}}: নতুন বুকিং', '{{date}} তারিখে {{time}}-এ একজন রোগী আপনার সময় নিয়েছেন। বিস্তারিত অ্যাপে।', '{{brand}}: new booking', 'A patient booked your time on {{date}} at {{time}}. The details are in the app.'],
+        'booking.doctor_moved' => ['{{brand}}: একটি বুকিং সরানো হয়েছে', 'একজন রোগী নতুন সময় নিয়েছেন: {{date}} তারিখে {{time}}। বিস্তারিত অ্যাপে।', '{{brand}}: a booking was moved', 'A patient chose another time: {{date}} at {{time}}. The details are in the app.'],
+        'booking.doctor_cancelled' => ['{{brand}}: একটি বুকিং বাতিল হয়েছে', '{{date}} তারিখের {{time}}-এর বুকিং বাতিল হয়েছে।', '{{brand}}: a booking was cancelled', 'The booking on {{date}} at {{time}} is cancelled.'],
+    ];
+
+    /**
+     * The SMS of the notices (plan-WP-15 decisions 5 and 10), key => [bn, en]. Each fits into one part with the longest values.
+     * Only the time and "open the app": no doctor, no patient, nothing about an illness. Some are off until an admin switches them
+     * on (`notifications.sms_by_notice`). `payment.news` and `support.news` are shared: NoticeRule::$words names them.
+     *
+     * @var array<string, array{0: string, 1: string}>
+     */
+    public const array NOTICE_SMS = [
+        'booking.confirmed' => ['{{brand}}: পরামর্শ ঠিক হয়েছে: {{date}}, {{time}}। অ্যাপে দেখুন।', '{{brand}}: your consult is booked for {{date}} at {{time}}. Open the app to see it.'],
+        'booking.moved' => ['{{brand}}: পরামর্শের নতুন সময় {{date}}, {{time}}। অ্যাপে দেখুন।', '{{brand}}: your consult has a new time: {{date}} at {{time}}. Open the app to see it.'],
+        'booking.cancelled' => ['{{brand}}: {{date}}, {{time}}-এর পরামর্শ বাতিল। অ্যাপে দেখুন।', '{{brand}}: your consult on {{date}} at {{time}} is cancelled. Open the app to see more.'],
+        'booking.doctor_cannot_come' => ['{{brand}}: {{date}}, {{time}}-এ ডাক্তার নেই। অন্য সময় নিন।', '{{brand}}: the doctor cannot come on {{date}} at {{time}}. Choose another time in the app.'],
+        'booking.reminder_day' => ['{{brand}}: আপনার পরামর্শ {{date}}, {{time}}। অ্যাপ খুলুন।', '{{brand}}: your consult is on {{date}} at {{time}}. Open the app.'],
+        'booking.reminder_hour' => ['{{brand}}: আপনার পরামর্শ {{time}}-এ শুরু। অ্যাপ খুলুন।', '{{brand}}: your consult begins at {{time}}. Open the app.'],
+        'booking.reminder_soon' => ['{{brand}}: {{minutes}} মিনিট পর আপনার পরামর্শ। অ্যাপ খুলুন।', '{{brand}}: your consult begins in {{minutes}} minutes. Open the app.'],
+        'booking.doctor_new' => ['{{brand}}: নতুন বুকিং {{date}}, {{time}}। অ্যাপে দেখুন।', '{{brand}}: a new booking on {{date}} at {{time}}. Open the app to see it.'],
+        'booking.doctor_moved' => ['{{brand}}: একটি বুকিং সরে এখন {{date}}, {{time}}। অ্যাপে দেখুন।', '{{brand}}: a booking was moved to {{date}} at {{time}}. Open the app to see it.'],
+        'booking.doctor_cancelled' => ['{{brand}}: {{date}}, {{time}}-এর বুকিং বাতিল। অ্যাপে দেখুন।', '{{brand}}: the booking on {{date}} at {{time}} is cancelled. Open the app to see more.'],
+        'payment.news' => ['{{brand}}: একটি পেমেন্টের খবর আছে। অ্যাপে দেখুন।', '{{brand}}: there is news about a payment. Open the app.'],
+        'support.news' => ['{{brand}}: আমাদের একটি বার্তা আছে। অ্যাপে দেখুন।', '{{brand}}: a message from us is waiting. Open the app.'],
+    ];
+
+    /**
+     * To the staff who read the message log (plan-WP-15 decision 6), in the app and by mail. {{pot}} is the name that the setting
+     * `sms.daily_parts` gives it. As SECURITY.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array SMS_POTS = [
+        'staff.sms_pot_nearly_full' => ['আজকের এসএমএস প্রায় শেষ', '"{{pot}}" ভাগের আজকের এসএমএসের ৮০ শতাংশ খরচ হয়ে গেছে। মেসেজ লগ দেখুন; দরকার হলে সেটিংস থেকে সীমা বাড়ান।', 'The SMS of today are nearly used up', '80 percent of the SMS of today in the part "{{pot}}" are used. Look at the message log, and raise the limit in the settings if it is needed.'],
+        'staff.sms_pot_full' => ['আজকের এসএমএস শেষ', '"{{pot}}" ভাগের আজকের সীমা পার হয়েছে। এই ভাগের এসএমএস আর যাচ্ছে না বা শিগগির থামবে। এখনই মেসেজ লগ দেখুন।', 'The SMS of today are used up', 'The limit of today in the part "{{pot}}" is reached. SMS of this part do not go out any more, or soon will not. Look at the message log now.'],
+    ];
+
+    /**
      * plan-WP-23 decision 28: the health videos, in-app only, general words. No title, no reason and no note.
      *
      * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
@@ -342,6 +413,28 @@ final class NotificationTemplateSeeder extends Seeder
         'doctor.video_taken_off' => ['আপনার একটি ভিডিও সরানো হয়েছে', 'রোগীরা এটি আর দেখতে পারেন না। কারণ "আমার ভিডিও" পাতায় আছে।', 'A video of yours was taken off', 'Patients no longer see it. The reason is on the page My videos.'],
         'staff.video_waiting' => ['একটি ভিডিও অনুমোদনের অপেক্ষায়', 'একজন ডাক্তার একটি স্বাস্থ্য ভিডিও পাঠিয়েছেন। দেখে সিদ্ধান্ত দিন।', 'A video waits for approval', 'A doctor has sent a health video. Watch it and decide.'],
         'staff.video_reported' => ['একটি ভিডিও নিয়ে রিপোর্ট এসেছে', 'একটি স্বাস্থ্য ভিডিও নিয়ে জরুরি রিপোর্ট আছে। আজই দেখুন।', 'A video was reported', 'There is an urgent report about a health video. Look at it today.'],
+    ];
+
+    /**
+     * plan-WP-13 decision 49, in-app only. No sum, no doctor, no speciality and no health word: whoever holds the phone may read it.
+     * MoneyNotices sends them to the payer and to finance.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array MONEY = [
+        'money.paid' => ['পেমেন্ট হয়ে গেছে', 'আপনার পেমেন্ট পেয়েছি। বিস্তারিত দেখতে পেমেন্টটি খুলুন।', 'Payment received', 'We have your payment. Open it to see the details.'],
+        'money.checking' => ['আমরা একটি পেমেন্ট যাচাই করছি', 'আপনার একটি পেমেন্ট আমাদের একজন কর্মী দেখছেন। আবার টাকা দেবেন না, শেষ হলে আমরা জানাব।', 'We are checking a payment', 'One of our staff is looking at your payment. Do not pay again: we tell you when it is done.'],
+        'money.wrong_sum' => ['একটি পেমেন্টের টাকা মেলেনি', 'ব্যাংক যে টাকার কথা জানিয়েছে, তা আপনার পেমেন্টের সঙ্গে মেলে না। এই টাকা নিজে থেকেই আপনার কাছে ফেরত যাবে। এখনো পেমেন্ট না হয়ে থাকলে আর আপনার সময়টি রাখা থাকলে আবার টাকা দিতে পারেন।', 'The sum of a payment did not match', 'The sum the bank reports does not match your payment. That money goes back to you by itself. If it is not paid yet and your time is still kept, you may pay again.'],
+        'money.refund_on_its_way' => ['টাকা ফেরত আসছে', 'আপনার টাকা ফেরত দেওয়ার সিদ্ধান্ত হয়েছে, টাকা রওনা হচ্ছে। কত এবং কোথায়, তা পেমেন্টটি খুলে দেখুন।', 'Money is coming back', 'A refund was decided and is on its way. Open the payment to see how much and where to.'],
+        'money.refund_arrived' => ['টাকা ফেরত দেওয়া হয়েছে', 'ব্যাংক জানিয়েছে, আপনার টাকা ফেরত পাঠানো হয়েছে। হিসাবে দেখাতে কয়েক দিন লাগতে পারে।', 'Money was sent back', 'The bank says your refund was sent. It can take some days until your account shows it.'],
+        'money.refund_in_wallet' => ['টাকা আপনার ওয়ালেটে এসেছে', 'ফেরতের টাকা এখন আপনার দরদী ওয়ালেটে আছে।', 'Money is in your wallet', 'Your refund is in your Dorodi wallet now.'],
+        'money.refund_delayed' => ['টাকা ফেরত দিতে দেরি হচ্ছে', 'ব্যাংক এখনো টাকা ফেরত নেয়নি। আমরা কাজটি করছি, আপনাকে কিছু করতে হবে না।', 'A refund takes longer', 'The bank has not taken your refund yet. We are on it, there is nothing you need to do.'],
+        'money.request_answered' => ['আপনার অনুরোধের উত্তর এসেছে', 'টাকা ফেরতের অনুরোধের উত্তর দেওয়া হয়েছে। পেমেন্টটি খুলে দেখুন।', 'Your request was answered', 'There is an answer to your refund request. Open the payment to read it.'],
+        'money.receipt_ready' => ['রসিদ তৈরি', 'আপনার পেমেন্টের রসিদ তৈরি হয়েছে। পেমেন্টটি খুলে নামিয়ে নিন।', 'Your receipt is ready', 'The receipt of your payment is ready. Open the payment to download it.'],
+        'money.finance_held' => ['একটি পেমেন্ট আটকে আছে', 'একটি পেমেন্ট আপনার সিদ্ধান্তের অপেক্ষায় আছে। টাকার পাতায় দেখুন।', 'A payment is held', 'A payment waits for your decision. See the money pages.'],
+        'money.finance_difference' => ['হিসাবে একটি গরমিল', 'আমাদের হিসাব আর ব্যাংকের হিসাব মিলছে না। টাকার পাতায় দেখুন।', 'A difference in the books', 'Our books and those of the bank do not agree. See the money pages.'],
+        'money.finance_request' => ['একটি অনুরোধ অপেক্ষায়', 'টাকার একটি বিষয়ে আপনার উত্তর দরকার। টাকার পাতায় দেখুন।', 'A request is waiting', 'A request about money needs an answer. See the money pages.'],
+        'money.finance_refund_stuck' => ['একটি ফেরত আটকে আছে', 'ব্যাংক একটি টাকা ফেরত নিচ্ছে না। টাকার পাতায় দেখুন।', 'A refund is stuck', 'The bank does not take a refund. See the money pages.'],
     ];
 
     /**
@@ -431,7 +524,7 @@ final class NotificationTemplateSeeder extends Seeder
         // number after a phone move, with the single-use freeze link (R12); it also has an in_app row like every key.
         // SECURITY_SMS adds the sms rows of the notices spec/03 sends by SMS (B-V5).
         $security = [];
-        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::REMINDERS, ...self::SMS_POTS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
                 $security[] = ['key' => $key, 'channel' => 'in_app', 'locale' => $locale, 'title' => $title, 'body' => $body];
                 if ($key === 'security.phone_change_not_me') {
@@ -439,10 +532,14 @@ final class NotificationTemplateSeeder extends Seeder
                 }
             }
         }
-        foreach ([...self::SECURITY_SMS, ...self::STAFF_SMS, ...self::ACCOUNTS_SMS] as $key => [$bnBody, $enBody]) {
+        foreach ([...self::SECURITY_SMS, ...self::STAFF_SMS, ...self::ACCOUNTS_SMS, ...self::NOTICE_SMS] as $key => [$bnBody, $enBody]) {
             foreach (['bn' => $bnBody, 'en' => $enBody] as $locale => $body) {
                 $security[] = ['key' => $key, 'channel' => 'sms', 'locale' => $locale, 'title' => null, 'body' => $body];
             }
+        }
+        foreach ([...self::DOCTOR_BOOKING_MAIL, ...self::SMS_POTS] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+            $security[] = ['key' => $key, 'channel' => 'email', 'locale' => 'bn', 'title' => $bnTitle, 'body' => $bnBody];
+            $security[] = ['key' => $key, 'channel' => 'email', 'locale' => 'en', 'title' => $enTitle, 'body' => $enBody];
         }
         // STAFF_MAIL: the same words by email (and the in_app row the Notifier needs), R1-L1.
         foreach (self::STAFF_MAIL as $key => [$bnTitle, $enTitle]) {
@@ -460,5 +557,34 @@ final class NotificationTemplateSeeder extends Seeder
             'created_at' => DB::raw('now()'),
             'updated_at' => DB::raw('now()'),
         ], $security));
+        $this->replaceOldTexts();
+    }
+
+    /**
+     * plan-WP-15 decision 5: no text holds our name as letters, so a new name is in every message at once; and decision 16: no title
+     * names a person. Where our own first version still stands with one of them, the new words become the next free version: somebody may
+     * have a draft with a newer number already, and it stays as it is. A text that somebody has changed since is left alone.
+     */
+    private function replaceOldTexts(): void
+    {
+        $old = DB::table('notification_templates')->where('version', 1)->where('status', 'published')->where('edited_by', NotificationTemplate::SEEDED_BY)
+            ->where(fn ($q) => $q->where('body', '~', implode('|', self::OUR_NAME))->orWhere('title', '~', implode('|', self::OUR_NAME))
+                ->orWhere(fn ($title) => $title->where('channel', 'in_app')->whereIn('key', array_keys(self::TITLES_WITHOUT_A_NAME))))->get();
+        foreach ($old as $row) {
+            DB::transaction(function () use ($row): void {
+                // Somebody else may have published a newer text since the list was read: then there is nothing left to do.
+                if (DB::table('notification_templates')->where('id', $row->id)->where('status', 'published')->update(['status' => 'retired', 'updated_at' => DB::raw('now()')]) === 0) {
+                    return;
+                }
+                $text = ['key' => $row->key, 'channel' => $row->channel, 'locale' => $row->locale];
+                // A plain insert: when it is refused, the change above is undone with it and the old text stays published.
+                DB::table('notification_templates')->insert([
+                    ...$text, 'version' => (int) DB::table('notification_templates')->where($text)->max('version') + 1, 'status' => 'published',
+                    'title' => ($row->channel === 'in_app' ? self::TITLES_WITHOUT_A_NAME[$row->key][$row->locale] ?? null : null) ?? ($row->title === null ? null : str_replace(self::OUR_NAME, '{{brand}}', $row->title)),
+                    'body' => str_replace(self::OUR_NAME, '{{brand}}', $row->body),
+                    'edited_by' => NotificationTemplate::SEEDED_BY, 'created_at' => DB::raw('now()'), 'updated_at' => DB::raw('now()'),
+                ]);
+            });
+        }
     }
 }

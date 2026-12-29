@@ -26,6 +26,7 @@ use Database\Sample\CatalogueSample;
 use Database\Sample\DoctorsSample;
 use Database\Sample\LoginsSample;
 use Database\Sample\MedicineSample;
+use Database\Sample\MoneySample;
 use Database\Sample\PartnerSample;
 use Database\Sample\PeopleSample;
 use Database\Sample\RuleDataSample;
@@ -48,7 +49,8 @@ use Tests\Support\SettingsFixtures;
  * The sample data set of WP-05 (plan-WP-05 decisions 21 to 27, R7, R8, R15, R16, R23): reference data from db:seed,
  * then `php artisan sample:seed` in tag order Catalogue > Partner > Logins > People > Doctors > Medicine > RuleData > Admin
  * (plan-WP-09 decision 51: the staff profiles and the website entries) > Website (plan-WP-10 decision 25; what it adds is
- * proven in WebsiteSampleTest) > Video > Booking (plan-WP-12: BookingSampleTest) > Vault (plan-WP-18 decision 55: VaultSampleTest).
+ * proven in WebsiteSampleTest) > Video > Booking (plan-WP-12: BookingSampleTest) > Money
+ * (plan-WP-13: MoneySampleTest) > Vault (plan-WP-18 decision 55: VaultSampleTest).
  * The login secrets come from phpunit.xml (throwaway test values), never from git.
  */
 
@@ -66,6 +68,7 @@ const SAMPLE_DATA_TABLES = [
     'staff_profiles', 'cms_entries', 'cms_entry_versions', 'cms_topics', 'cms_entry_topics',
     'health_videos', 'health_video_renditions',
     'bookings', 'booking_status_history', 'booking_moves', 'consults', 'intake_forms', 'danger_sign_checks', 'schedule_exceptions', 'slots',
+    'checkouts', 'checkout_lines', 'payments', 'payment_events', 'refunds', 'refund_requests', 'money_differences', 'doctor_earnings',
     'vault_items', 'vault_item_pages', 'timeline_entries', 'access_grants',
 ];
 
@@ -76,27 +79,29 @@ const SAMPLE_DATA_TABLES = [
  */
 const SAMPLE_DATA_MENUS = [
     'PAT' => null, 'FAD' => null, 'CG' => null, 'DOC' => null, 'DUT' => null, 'SUP' => null,
-    // The consent log has a key of its own (accounts.consent_log.read): operations and admins only (plan-WP-08 decision 28).
+    // The consent log has a key of its own (accounts.consent_log.read): operations and admins only (plan-WP-08 decision 28). So has
+    // the message log (support.message_log.read, plan-WP-15 decision 18). The texts of our messages: content editors and admins.
+    // Money and its papers: finance, admins and approvers (payments.ledger.read, plan-WP-13).
     'HW' => ['home', 'security'],
     'PU' => ['home', 'security'],
     'OPS' => [
         'home', 'bookings', 'patient-lookup', 'phone-moves', 'data-requests', 'doctors', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values',
-        'staff', 'areas', 'helplines', 'hospitals', 'consent-log', 'security',
+        'staff', 'areas', 'helplines', 'hospitals', 'consent-log', 'message-log', 'security',
     ],
-    'FIN' => ['home', 'bookings', 'settings-all', 'security'],
-    'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'blog-topics', 'videos', 'settings-all', 'helplines', 'hospitals', 'security'],
+    'FIN' => ['home', 'bookings', 'money', 'money-papers', 'settings-all', 'security'],
+    'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'blog-topics', 'videos', 'message-texts', 'settings-all', 'helplines', 'hospitals', 'security'],
     'ML' => [
         'home', 'data-requests', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-rules', 'danger-signs',
         'critical-values', 'videos', 'video-reviews', 'settings-all', 'helplines', 'hospitals', 'security',
     ],
     'ADM' => [
         'home', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'doctor-applications', 'doctors', 'specialities', 'duty-roster',
-        'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'blog-topics', 'videos', 'video-reviews', 'consent-texts',
-        'settings-all', 'roles', 'staff',
-        'staff-approvals', 'areas', 'helplines', 'hospitals', 'brand', 'consent-log', 'security',
+        'medicine-rules', 'danger-signs', 'critical-values', 'money', 'money-papers', 'pages', 'blog', 'blog-topics', 'videos', 'video-reviews', 'consent-texts',
+        'message-texts', 'settings-all', 'roles', 'staff',
+        'staff-approvals', 'areas', 'helplines', 'hospitals', 'brand', 'consent-log', 'message-log', 'security',
     ],
     // The key of the library is held by all four roles of the back office (plan-WP-23); approving stays with ML and ADM.
-    'APR' => ['home', 'videos', 'settings-all', 'security'],
+    'APR' => ['home', 'money', 'money-papers', 'videos', 'settings-all', 'security'],
 ];
 
 beforeEach(function (): void {
@@ -375,10 +380,10 @@ describe('sample:seed', function (): void {
             ->and(DB::table('settings')->count())->toBe($settings);
     });
 
-    it('writes the seed version of WP-10, WP-11, WP-12 and WP-18 on the run', function (): void {
+    it('writes the seed version of WP-10, WP-11, WP-12, WP-13 and WP-18 on the run', function (): void {
         sampleDataSeed();
 
-        expect(SampleDataRun::query()->where('action', 'seed')->sole()->seed_version)->toBe('wp11-wp12a-wp23-wp18-1');
+        expect(SampleDataRun::query()->where('action', 'seed')->sole()->seed_version)->toBe('wp11-wp12a-wp13a-wp23-wp18-1');
     });
 
     it('adds no row on a second seed (idempotent, R8: no new rule set version)', function (): void {
@@ -399,9 +404,10 @@ describe('sample:reset', function (): void {
         $adm = sampleDataUserOf('ADM');
         $patients = array_map(fn (string $code): string => sampleDataUserOf($code)->id, ['PAT', 'FAD', 'CG']);
         $pinned = DB::table('medicine_rules')->whereNotNull('medicine_id')->pluck('medicine_id')->all();
-        // The consent to a sample consult goes with its consult, through the door of the reset (plan-WP-12, "Sample data").
+        // The consent to a sample consult goes with its consult, through the door of the reset (plan-WP-12, "Sample data"): of the two that
+        // are over, and of the nine that were paid.
         $consents = DB::table('consent_records')->whereNull('consult_id')->count();
-        expect(DB::table('consent_records')->whereNotNull('consult_id')->count())->toBe(2);
+        expect(DB::table('consent_records')->whereNotNull('consult_id')->count())->toBe(11);
         expect($consents)->toBeGreaterThan(0);
 
         sampleDataReset();
@@ -422,10 +428,13 @@ describe('sample:reset', function (): void {
 
         // Every other table is back to its reference count.
         $r8Tables = ['users', 'user_two_factor', 'persons', 'rule_sets', 'medicine_rules', 'danger_signs', 'helplines', 'hospitals',
-            'critical_value_rules', 'medicines', 'medicine_import_batches'];
+            'critical_value_rules', 'medicines', 'medicine_import_batches',
+            // The books are never emptied: an account of a sample patient or doctor stays, and stands at 0 (MoneySampleTest).
+            'ledger_accounts'];
         foreach (array_diff(SAMPLE_DATA_TABLES, $r8Tables) as $table) {
             expect($kept[$table])->toBe($reference[$table], "table {$table}");
         }
+        expect(DB::table('ledger_balances')->where('balance', '<>', 0)->count())->toBe(0);
         expect($kept['users'])->toBe($reference['users'] + 4)
             // PAT, FAD, CG, and the child the parent answered for.
             ->and($kept['persons'])->toBe($reference['persons'] + 4);
@@ -433,12 +442,14 @@ describe('sample:reset', function (): void {
 
     it('seeds again after a reset with no new rule set version, and the author signs in again', function (): void {
         sampleDataSeed();
-        $before = sampleDataCounts();
+        // New logins get new accounts in the books, and those of before stay.
+        $counts = fn (): array => array_diff_key(sampleDataCounts(), ['ledger_accounts' => 0]);
+        $before = $counts();
         sampleDataReset();
 
         sampleDataSeed();
 
-        expect(sampleDataCounts())->toBe($before)
+        expect($counts())->toBe($before)
             ->and(sampleDataUserOf('ADM')->status)->toBe('active');
     });
 });
@@ -524,7 +535,7 @@ describe('production guards (decision 26, RT-07)', function (): void {
         app(SettingsService::class)->set('system.sample_mode', false, SettingScope::global(), 'Going live in the test');
 
         expect(fn () => app($class)->seed(new SampleTally))->toThrow(SampleModeRefusal::class);
-    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, VaultSample::class]);
+    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, VaultSample::class]);
 
     it('refuses when a login secret is missing or malformed, and rolls every part back', function (string $key, ?string $value): void {
         config(["core.sample.{$key}" => $value]);
@@ -540,8 +551,8 @@ describe('production guards (decision 26, RT-07)', function (): void {
         'PIN all one digit' => ['login_pin', '777777'],
     ]);
 
-    it('registers the twelve parts in tag order in local and testing, and nothing in production', function (): void {
-        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, VaultSample::class];
+    it('registers the thirteen parts in tag order in local and testing, and nothing in production', function (): void {
+        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, VaultSample::class];
 
         expect(SampleDataServiceProvider::partsFor('production'))->toBe([])
             ->and(SampleDataServiceProvider::partsFor('staging'))->toBe([])

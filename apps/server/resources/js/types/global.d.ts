@@ -6,6 +6,7 @@ import type {
     SharedNotices,
     SharedPickedPerson,
     SharedStepUp,
+    SharedUnreadNotices,
 } from '@/types/auth';
 import type { BrandProp, SidebarState, UiPrefs } from '@/types/ui-kit';
 
@@ -25,6 +26,7 @@ declare module '@inertiajs/core' {
             problem: SharedAuthProblem;
             pickedPerson: SharedPickedPerson;
             menuCounts?: SharedMenuCounts;
+            unreadNotices?: SharedUnreadNotices;
         };
     }
 }

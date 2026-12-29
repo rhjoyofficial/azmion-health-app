@@ -138,6 +138,8 @@ services:
       - films_in:/var/films/in
       - films_out:/var/films/out
       - films_signs:/var/films/signs
+    # Only the workers reach the PDF maker, and it reaches nobody else.
+    networks: [default, pdf]
     healthcheck:
       test: ["CMD", "php", "artisan", "horizon:status"]
       interval: 30s
@@ -183,6 +185,56 @@ services:
       - films_out:/out
       - films_signs:/signs
     restart: unless-stopped
+
+  # Makes a page of ours into a PDF (plan-WP-13 decision 36): a Chromium that can open no address and no file and runs no script. MIT
+  # licence. The image is held by its digest, the tag beside it is for the reader. PdfContainerTest proves the switches on the real thing.
+  pdf:
+    image: gotenberg/gotenberg:9.12.0-chromium@sha256:ba65b2fee2749b6e55e3bdb60d4ea5f55f970a0182cd06dd37e54527f0550a49
+    command:
+      - gotenberg
+      # No address outside, none of our own services, and of the files only the folder that the page itself came in.
+      - --chromium-deny-public-ips=true
+      - --chromium-deny-private-ips=true
+      - --chromium-deny-list=^file:(?!//\/tmp/).*
+      - --chromium-disable-javascript=true
+      # Every other way in or out: PDF tools, answers sent to an address, files fetched from an address.
+      - --pdf-disable-routes=true
+      - --pdf-disable-stages=true
+      - --webhook-disable=true
+      - --api-disable-download-from=true
+      # One page at a time, three may wait, nobody waits for ever. PHP gives up after core.pdf.total_seconds.
+      - --chromium-auto-start=true
+      - --chromium-max-concurrency=1
+      - --chromium-max-queue-size=3
+      - --chromium-max-memory=380MB
+      - --api-timeout=15s
+      - --api-body-limit=2MB
+      - --log-level=warn
+    # A network without a way out and without our database: only horizon stands in it too.
+    networks: [pdf]
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m
+      # Chromium does not start without a home it can write to.
+      - /home/gotenberg:size=64m,uid=1001,gid=1001
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 1
+    cpu_shares: 128
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+
+networks:
+  pdf:
+    internal: true
 
 volumes:
   vendor:

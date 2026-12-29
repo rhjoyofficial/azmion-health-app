@@ -1,6 +1,11 @@
 <?php
 
-// Broadcast channels. None yet, on purpose (plan-WP-07 B-X2): nothing in the build broadcasts or subscribes, and the
-// starter kit's private channel `App.Models.User.{id}` was removed. The module that first needs live updates adds its
-// channel here with its own authorisation rule (who may listen) and a test for it;
-// tests/Feature/Foundation/BroadcastChannelsTest.php then lists it.
+declare(strict_types=1);
+
+use App\Models\User;
+use Illuminate\Support\Facades\Broadcast;
+
+// Broadcast channels: each with its own rule (who may listen) and a line in tests/Feature/Foundation/BroadcastChannelsTest.php.
+
+// plan-WP-15 decision 16: "you have something new", to the login itself and nobody else.
+Broadcast::channel('users.{id}', fn (User $user, string $id): bool => $user->status === 'active' && $user->id === strtolower($id));

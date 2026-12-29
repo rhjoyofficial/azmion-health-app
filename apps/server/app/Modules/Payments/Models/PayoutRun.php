@@ -6,6 +6,7 @@ namespace App\Modules\Payments\Models;
 
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Factories\Payments\PayoutRunFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -17,6 +18,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * A batch of approved withdrawal requests (spec/02 payout_runs, FR-PAY-07, RT-10), approved by a second person.
  * At commit its total equals the sum of its items; once approved the batch is frozen (plan-WP-04 R2).
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property string $id
+ * @property CarbonImmutable $scheduled_for
+ * @property string $status
+ * @property string $created_by
+ * @property string|null $approved_by
+ * @property CarbonImmutable|null $paid_at
+ * @property int $total_taka
+ * @property CarbonImmutable $created_at
+ * @property CarbonImmutable $updated_at
  */
 #[UseFactory(PayoutRunFactory::class)]
 final class PayoutRun extends Model

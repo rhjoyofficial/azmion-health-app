@@ -26,6 +26,7 @@ const PDM_README_NO_FK = [
     'notifications.person_id', 'deletion_logs.person_id', 'recording_access_logs.user_id', 'health_video_events.user_id',
     'sessions.user_id', 'personal_access_tokens.tokenable_id', 'access_grants.grantee_id', 'bookings.cancelled_by',
     'booking_status_history.changed_by', 'fraud_signals.subject_id', 'message_logs.to_hash',
+    'message_logs.user_id', 'message_logs.person_id', 'message_logs.once_key',
 ];
 
 /** M01 Foundation, M02 Accounts and the Core logs the erasure of decision 33 handles: their rows are WP-08's. */
@@ -104,6 +105,39 @@ it('gives every row exactly the five fields, each in its shape', function (): vo
         }
     }
 
+    expect($problems)->toBe([]);
+});
+
+it('knows for words without a person beside them which columns find the person, and the keys of the database lead there', function (): void {
+    $map = app(PersonDataMap::class);
+    $rows = $map->rows();
+    // The words of the later packages, in a table where no column of the map names a person in every row: a new one needs its line too.
+    $sure = array_column(DB::select("SELECT c.relname || '.' || a.attname AS col FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = k.conkey[1]
+        WHERE k.contype = 'f' AND cardinality(k.conkey) = 1 AND a.attnotnull AND k.confrelid IN ('persons'::regclass, 'users'::regclass) AND k.connamespace = current_schema()::regnamespace"), 'col');
+    $sureTables = array_map(fn (string $column): string => explode('.', $column, 2)[0], array_filter($sure, fn (string $column): bool => ($rows[$column]['subject'] ?? null) === 'person'));
+    $words = array_filter(array_keys($rows), function (string $column) use ($rows, $sureTables): bool {
+        [$table, $name] = explode('.', $column, 2);
+
+        return $rows[$column]['subject'] === 'person' && $rows[$column]['owner_wp'] !== 'WP-08' && $rows[$column]['erase'] === "anonymise:{$name}" && ! in_array($table, $sureTables, true);
+    });
+    $told = array_filter(array_keys($rows), fn (string $column): bool => $map->foundThrough($column) !== []);
+    expect($told)->toEqualCanonicalizing($words)->toContain('payments.hold_note', 'refunds.rule_snapshot', 'money_differences.note', 'money_approvals.reason');
+
+    $keys = [];
+    foreach (DB::select("SELECT k.conrelid::regclass::text AS of, k.confrelid::regclass::text AS to FROM pg_constraint k WHERE k.contype = 'f' AND k.connamespace = current_schema()::regnamespace") as $key) {
+        $keys[(string) data_get($key, 'of')][] = (string) data_get($key, 'to');
+    }
+    $problems = [];
+    foreach ($told as $column) {
+        // One key or two: a difference hangs on its payment, the payment on its basket.
+        $near = [$from = explode('.', $column, 2)[0], ...($keys[$from] ?? [])];
+        $far = array_merge($near, ...array_map(fn (string $table): array => $keys[$table] ?? [], $near));
+        foreach ($map->foundThrough($column) as $person) {
+            if (($rows[$person]['subject'] ?? null) !== 'person' || ! in_array(explode('.', $person, 2)[0], $far, true)) {
+                $problems[] = "{$column} through {$person}";
+            }
+        }
+    }
     expect($problems)->toBe([]);
 });
 

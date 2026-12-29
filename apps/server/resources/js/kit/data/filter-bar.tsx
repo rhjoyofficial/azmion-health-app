@@ -164,6 +164,8 @@ export function FilterBar({
                             <div key={def.name} className="w-auto">
                                 <Select
                                     aria-label={def.label}
+                                    // Long words go on in a second line on a phone: a box cuts them at its end and says nothing.
+                                    className="whitespace-normal"
                                     placeholder={false}
                                     value={value}
                                     onChange={(event) =>

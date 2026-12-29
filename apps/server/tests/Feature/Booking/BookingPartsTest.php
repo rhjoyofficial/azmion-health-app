@@ -13,6 +13,7 @@ use Tests\Support\BookingFixtures;
 use Tests\Support\BookingPagesContract;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\FlowsFixtures;
+use Tests\Support\MyBookingFixtures;
 
 uses(RefreshDatabase::class);
 
@@ -68,13 +69,14 @@ it('asks for a list once: twenty bookings cost as many queries as one', function
 
 it('says what a cancel gives back before the button: nothing for an unpaid one, all, half, nothing', function (): void {
     $parts = ($this->parts)();
-    expect($parts->cancelOffer($this->booking))->toMatchArray(['shareBp' => null, 'shareTaka' => null, 'asksRefundTo' => false]);
+    expect($parts->cancelOffer($this->user, $this->booking))->toMatchArray(['shareBp' => null, 'shareTaka' => null, 'asksRefundTo' => false]);
 
     $paid = wp12a_paid($this->booking);
+    MyBookingFixtures::basket($paid);
     $at = function (int $hoursBefore) use ($paid): ?array {
         $this->clock->set($this->start->subHours($hoursBefore));
 
-        return ($this->parts)()->cancelOffer($paid);
+        return ($this->parts)()->cancelOffer($this->user, $paid);
     };
 
     expect($at(24))->toMatchArray(['shareBp' => 10000, 'shareTaka' => 500, 'asksRefundTo' => true])
@@ -86,20 +88,21 @@ it('says what a cancel gives back before the button: nothing for an unpaid one, 
 
 it('gives everything back while the doctor cannot come, whatever the hour', function (): void {
     $paid = wp12a_paid($this->booking);
+    MyBookingFixtures::basket($paid);
     DB::table('doctors')->where('id', $this->doctor)->update(['status' => 'suspended', 'is_bookable' => false]);
     $this->clock->set($this->start->subHour());
 
     expect(($this->parts)()->doctorCannotCome($paid))->toBeTrue()
-        ->and(($this->parts)()->cancelOffer($paid))->toMatchArray(['shareBp' => 10000, 'shareTaka' => 500]);
+        ->and(($this->parts)()->cancelOffer($this->user, $paid))->toMatchArray(['shareBp' => 10000, 'shareTaka' => 500]);
 });
 
-it('says what is owed back, why and where it goes', function (): void {
+it('says that something is owed back and why, and no sum before the money itself is worked out', function (): void {
     DB::table('bookings')->where('id', $this->booking->id)->update([
         'refund_bp' => 5000, 'refund_reason' => 'patient_cancel', 'refund_decided_at' => now(), 'refund_to' => 'wallet',
     ]);
     $refund = ($this->parts)()->refund($this->booking->refresh());
 
-    expect($refund)->toMatchArray(['taka' => 250, 'shareBp' => 5000, 'reason' => 'patient_cancel', 'to' => 'wallet'])
+    expect($refund)->toMatchArray(['state' => 'not_yet', 'taka' => null, 'walletTaka' => 0, 'nettedTaka' => 0, 'reason' => 'patient_cancel'])
         ->and(BookingPagesContract::typeMismatches('RefundLine', $refund))->toBe([]);
 });
 
@@ -141,9 +144,9 @@ it('shows the tick and the payment to the person, and neither to a caregiver wit
     expect(BookingPagesContract::typeMismatches('ConsentStep', $consent))->toBe([])
         ->and($consent['state'])->toBe('due')
         ->and($consent['giveUrl'])->toEndWith("/bookings/{$this->booking->id}/consent")
-        ->and($pay)->toBe(['kind' => 'practice', 'url' => "/app/people/{$this->person->id}/bookings/{$this->booking->id}/pay"])
+        ->and($pay)->toBe(['kind' => 'redirect', 'url' => "/app/people/{$this->person->id}/bookings/{$this->booking->id}/pay"])
         ->and($parts->consent($caregiver, $this->booking))->toBe(['state' => 'later', 'text' => null, 'giveUrl' => null])
-        ->and($parts->pay($caregiver, $this->booking))->toBe(['kind' => 'practice', 'url' => null]);
+        ->and($parts->pay($caregiver, $this->booking))->toBe(['kind' => 'redirect', 'url' => null]);
 });
 
 it('says who booked each row of a list in as many queries for twenty as for one', function (): void {

@@ -56,6 +56,18 @@ describe('HoldClock', () => {
         expect(screen.getByRole('timer')).toHaveTextContent('8:00');
     });
 
+    // "Back" of the browser: Inertia draws the page from the history, with the time of the server as it was then.
+    it('goes on, and not from the beginning, when the page comes back with its old props', () => {
+        const old = '2027-01-15T06:00:07.000Z';
+        const view = renderKit(<HoldClock payBy={payBy} serverNow={old} />);
+        pass(60);
+        view.unmount();
+        pass(120);
+        renderKit(<HoldClock payBy={payBy} serverNow={old} />);
+
+        expect(screen.getByRole('timer')).toHaveTextContent('6:53');
+    });
+
     it('goes on from what the server says next', () => {
         const view = renderKit(
             <HoldClock payBy={payBy} serverNow={serverNow} />,

@@ -308,15 +308,14 @@ describe('checkout settle check at commit (plan R6)', function (): void {
         }, 'added 0 taka of dues but the dues it paid sum to 100 taka');
     });
 
-    it('refuses a booking checkout settling (paid or free) while the person still has an open due', function (): void {
+    it('asks for the open dues of a booking where the money goes to the bank, or where it closes without the bank (plan-WP-13 G2)', function (): void {
         $paid = Checkout::factory()->create();
-        Payment::factory()->paid()->create(['checkout_id' => $paid->id]);
         PatientDue::factory()->create(['person_id' => $paid->person_id]);
         $free = Checkout::factory()->create(['subtotal_taka' => 0, 'total_taka' => 0]);
         PatientDue::factory()->create(['person_id' => $free->person_id]);
 
-        paymentsRefusesAtCommit(fn () => $paid->refresh()->update(['status' => 'paid', 'money_paid_taka' => 500]), 'is still open');
-        paymentsRefusesAtCommit(fn () => $free->refresh()->update(['status' => 'free']), 'is still open');
+        paymentsRefusesAtCommit(fn () => Payment::factory()->create(['checkout_id' => $paid->id]), 'leaves out the open due');
+        paymentsRefusesAtCommit(fn () => $free->refresh()->update(['status' => 'free']), 'leaves out the open due');
     });
 
     it('lets a non-booking checkout settle while a due is open (the dues rule is for booking checkouts)', function (): void {
@@ -423,7 +422,7 @@ describe('payments', function (): void {
 
         schemaRefuses(fn () => $pending->refresh()->update(['status' => 'refunded']), 'was never paid');
         schemaRefuses(fn () => $pending->refresh()->update(['status' => 'partially_refunded']), 'was never paid');
-        schemaAccepts(fn () => $expired->refresh()->update(['status' => 'paid', 'late_after_hold' => true, 'paid_at' => CarbonImmutable::now()]));
+        schemaAccepts(fn () => $expired->refresh()->update(['status' => 'paid', 'late_after_hold' => true, 'unused_reason' => 'too_late', 'paid_at' => CarbonImmutable::now()]));
     });
 
     it('keeps a checkout while a payment points at it (RESTRICT)', function (): void {
@@ -460,7 +459,8 @@ describe('refunds', function (): void {
     })->with([
         'zero amount' => [['amount_taka' => 0, 'cash_taka' => 0], 'refunds_amount_taka_check'],
         'negative cash' => [['cash_taka' => -1, 'wallet_taka' => 101], 'refunds_cash_taka_check'],
-        'negative wallet' => [['wallet_taka' => -1, 'cash_taka' => 101], 'refunds_wallet_taka_check'],
+        // More cash than the refund itself: since plan-WP-13 the origin of the money says it first, by its name.
+        'negative wallet' => [['wallet_taka' => -1, 'cash_taka' => 101], 'refunds_from_payment_check'],
         'parts do not add up' => [['wallet_taka' => 5], 'refunds_parts_check'],
         'zero fraction' => [['fraction_bp' => 0], 'refunds_fraction_bp_check'],
         'fraction over 100%' => [['fraction_bp' => 10001], 'refunds_fraction_bp_check'],
@@ -517,8 +517,8 @@ describe('refunds never return more than was paid (plan decision 8, R1)', functi
         $checkout = paymentsPaidCheckout();
         $refund = paymentsCashRefund($checkout, 100);
 
-        schemaRefuses(fn () => $refund->refresh()->update(['amount_taka' => 501, 'cash_taka' => 501]), 'more than the 500 taka paid');
-        schemaAccepts(fn () => $refund->refresh()->update(['amount_taka' => 500, 'cash_taka' => 500]));
+        schemaRefuses(fn () => $refund->refresh()->update(['amount_taka' => 501, 'cash_taka' => 501, 'from_payment_taka' => 501]), 'more than the 500 taka paid');
+        schemaAccepts(fn () => $refund->refresh()->update(['amount_taka' => 500, 'cash_taka' => 500, 'from_payment_taka' => 500]));
     });
 
     it('does not count failed or rejected refunds, and never revives them', function (): void {
@@ -591,14 +591,13 @@ describe('refunds never return more than was paid (plan decision 8, R1)', functi
 });
 
 describe('refund causes (plan R7)', function (): void {
-    it('refuses the same automatic cause twice while live, even on another checkout', function (string $reason): void {
+    it('refuses the same automatic cause twice while live on one checkout; another basket of the same debt has its own row (plan-WP-13 G5)', function (string $reason): void {
         $cause = paymentsMissingId();
         $first = paymentsCashRefund(paymentsPaidCheckout(), 100, ['reason_code' => $reason, 'cause_ref' => $cause]);
 
         schemaRefuses(fn () => paymentsCashRefund(Checkout::query()->findOrFail($first->checkout_id), 100, ['reason_code' => $reason, 'cause_ref' => $cause]),
             'refunds_one_live_per_cause_unique');
-        schemaRefuses(fn () => paymentsCashRefund(paymentsPaidCheckout(), 100, ['reason_code' => $reason, 'cause_ref' => $cause]),
-            'refunds_one_live_per_cause_unique');
+        schemaAccepts(fn () => paymentsCashRefund(paymentsPaidCheckout(), 100, ['reason_code' => $reason, 'cause_ref' => $cause]));
     })->with(['doctor_no_show', 'hold_expired_paid', 'call_not_enough', 'consent_refused']);
 
     it('lets human reasons repeat, with or without a cause', function (string $reason): void {
@@ -689,7 +688,7 @@ describe('refund status machine and freeze (plan R1)', function (): void {
     it('still lets a requested refund be corrected, and an approved one record its gateway progress', function (): void {
         $refund = Refund::factory()->create();
 
-        schemaAccepts(fn () => $refund->refresh()->update(['amount_taka' => 50, 'cash_taka' => 50, 'fraction_bp' => 1000]));
+        schemaAccepts(fn () => $refund->refresh()->update(['amount_taka' => 50, 'cash_taka' => 50, 'from_payment_taka' => 50, 'fraction_bp' => 1000]));
         schemaAccepts(fn () => $refund->refresh()->update(['status' => 'approved', 'approved_by' => User::factory()->create()->id]));
         schemaAccepts(fn () => $refund->refresh()->update(['status' => 'initiated', 'gateway_refund_ref' => 'SSL-REF-1']));
     });
@@ -790,7 +789,7 @@ describe('invoices and invoice numbers', function (): void {
         'kind' => [['kind' => 'bill'], 'invoices_kind_check'],
         'negative total' => [['total_taka' => -1], 'invoices_total_taka_check'],
         'credit note without a refund' => [['kind' => 'credit_note', 'number' => 'CRN-2026-000001'], 'invoices_credit_note_refund_check'],
-        'number of another series' => [['number' => 'INV-2026-000001'], 'invoices_number_series_check'],
+        'number of no series' => [['number' => 'RCT-26-1'], 'invoices_number_series_check'],
     ]);
 
     it('keeps numbers unique, one receipt and one invoice per payment, one credit note per refund', function (): void {
@@ -1238,7 +1237,7 @@ describe('verifier round 3 (WP-04)', function (): void {
         Payment::factory()->paid()->create(['checkout_id' => $checkout->id, 'amount_taka' => 50]);
         $pending = Payment::factory()->create(['checkout_id' => $checkout->id, 'amount_taka' => 10, 'status' => 'pending']);
         Refund::factory()->create(['checkout_id' => $checkout->id, 'payment_id' => $pending->id,
-            'amount_taka' => 50, 'cash_taka' => 0, 'wallet_taka' => 50, 'destination' => 'wallet']);
+            'amount_taka' => 50, 'cash_taka' => 0, 'wallet_taka' => 50, 'from_payment_taka' => 0, 'destination' => 'wallet']);
 
         schemaRefuses(fn () => $pending->refresh()->update(['late_after_hold' => true]), 'late_after_hold is frozen while a refund names it');
     });

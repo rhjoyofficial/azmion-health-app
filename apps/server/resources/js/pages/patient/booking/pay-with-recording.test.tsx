@@ -66,7 +66,7 @@ describe('paying with a recording that is not sent', () => {
     it('asks, with "send it" first, and pays nothing meanwhile', async () => {
         const user = await recorded();
 
-        await user.click(button('pay.practice_paid'));
+        await user.click(button('pay.go'));
 
         expect(visit).not.toHaveBeenCalled();
         const buttons = within(question()!).getAllByRole('button');
@@ -87,7 +87,7 @@ describe('paying with a recording that is not sent', () => {
             screen.getByRole('textbox', { name: /What is wrong/ }),
             'Fever',
         );
-        await user.click(button('pay.practice_paid'));
+        await user.click(button('pay.go'));
         await user.dblClick(button('pay.unsent_send'));
         expect(sentTo()).toEqual([`${PAGE}/intake`]);
 
@@ -100,10 +100,7 @@ describe('paying with a recording that is not sent', () => {
         });
         expect(sentTo()).toEqual([`${PAGE}/intake`, `${PAGE}/voice-note`]);
         serverAnswers();
-        expect(lastVisit()).toMatchObject([
-            `${PAGE}/pay`,
-            { data: { practice: 'paid' } },
-        ]);
+        expect(lastVisit()).toMatchObject([`${PAGE}/pay`, { method: 'get' }]);
         expect(visit).toHaveBeenCalledTimes(3);
         expect(question()).toBeNull();
     });
@@ -125,7 +122,7 @@ describe('paying with a recording that is not sent', () => {
     ])('pays nothing when %s, and says so', async (_when, answer, says) => {
         const user = await recorded();
 
-        await user.click(button('pay.practice_paid'));
+        await user.click(button('pay.go'));
         await user.click(button('pay.unsent_send'));
         answer();
 
@@ -151,7 +148,7 @@ describe('paying with a recording that is not sent', () => {
         PlayedRecorder.bytes = 3 * 1_048_576 + 1;
         const user = await recorded();
 
-        await user.click(button('pay.practice_paid'));
+        await user.click(button('pay.go'));
         await user.click(button('pay.unsent_send'));
 
         expect(visit).not.toHaveBeenCalled();
@@ -167,7 +164,7 @@ describe('paying with a recording that is not sent', () => {
             'Fever',
         );
         await user.click(button('form.save'));
-        await user.click(button('pay.practice_paid'));
+        await user.click(button('pay.go'));
         expect(sentTo()).toEqual([`${PAGE}/intake`]);
         serverAnswers();
         expect(sentTo()).toEqual([`${PAGE}/intake`, `${PAGE}/pay`]);
@@ -181,7 +178,7 @@ describe('paying with a recording that is not sent', () => {
             screen.getByRole('textbox', { name: /What is wrong/ }),
             'Fever',
         );
-        await user.click(button('pay.practice_paid'));
+        await user.click(button('pay.go'));
         await user.click(button('pay.unsent_send'));
         expect(sentTo()).toEqual([`${PAGE}/intake`]);
         visitEnds();
@@ -192,7 +189,7 @@ describe('paying with a recording that is not sent', () => {
         expect(screen.getByText(word('pay.stopped_by_page'))).toBeVisible();
 
         // The recording alone, and it is interrupted as well.
-        await user.click(button('pay.practice_paid'));
+        await user.click(button('pay.go'));
         await user.click(button('pay.unsent_send'));
         serverAnswers();
         expect(sentTo().at(-1)).toBe(`${PAGE}/voice-note`);
@@ -214,7 +211,7 @@ describe('paying with a recording that is not sent', () => {
             screen.getByRole('textbox', { name: /What is wrong/ }),
             'Fever',
         );
-        await user.click(button('pay.practice_paid'));
+        await user.click(button('pay.go'));
         await user.click(button('pay.unsent_without'));
         await user.click(button('voice.send'));
         expect(sentTo()).toEqual([`${PAGE}/intake`]);
@@ -228,7 +225,7 @@ describe('paying with a recording that is not sent', () => {
     it('pays without it when the person says so', async () => {
         const user = await recorded();
 
-        await user.click(button('pay.practice_paid'));
+        await user.click(button('pay.go'));
         await user.click(button('pay.unsent_without'));
 
         expect(sentTo()).toEqual([`${PAGE}/pay`]);
@@ -237,7 +234,7 @@ describe('paying with a recording that is not sent', () => {
     it('pays nothing on Escape', async () => {
         const user = await recorded();
 
-        await user.click(button('pay.practice_paid'));
+        await user.click(button('pay.go'));
         await user.keyboard('{Escape}');
 
         expect(question()).toBeNull();
@@ -249,7 +246,7 @@ describe('paying with a recording that is not sent', () => {
 
         renderKit(<BookingSteps {...given} />);
         await user.click(button('voice.start'));
-        await user.click(button('pay.practice_paid'));
+        await user.click(button('pay.go'));
         expect(question()).toBeVisible();
 
         await user.click(button('pay.unsent_send'));
@@ -260,7 +257,7 @@ describe('paying with a recording that is not sent', () => {
         const user = await recorded();
 
         await user.click(button('voice.send'));
-        await user.click(button('pay.practice_paid'));
+        await user.click(button('pay.go'));
         await user.click(button('pay.unsent_send'));
         expect(sentTo()).toEqual([`${PAGE}/voice-note`]);
 
@@ -273,7 +270,7 @@ describe('paying with a recording that is not sent', () => {
         const user = userEvent.setup();
 
         renderKit(<BookingSteps {...given} />);
-        await user.click(button('pay.practice_paid'));
+        await user.click(button('pay.go'));
 
         expect(sentTo()).toEqual([`${PAGE}/pay`]);
     });

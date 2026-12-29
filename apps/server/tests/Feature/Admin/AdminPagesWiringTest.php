@@ -27,7 +27,7 @@ use Tests\Support\SettingsFixtures;
  * Shared props (SharedPropsTest pins that set) are left out, unless the page type names one itself.
  */
 
-const ADMIN_WIRING_SHARED_PROPS = ['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices', 'stepUp', 'problem', 'pickedPerson'];
+const ADMIN_WIRING_SHARED_PROPS = ['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices', 'stepUp', 'problem', 'pickedPerson', 'unreadNotices'];
 
 /** Every component this file visits; the contract may list no page this file does not visit. */
 const ADMIN_WIRING_COMPONENTS = [

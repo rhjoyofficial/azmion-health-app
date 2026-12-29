@@ -128,6 +128,33 @@ describe('brand page', () => {
         expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     });
 
+    it('says what a longer name costs, also in the dialog, and still saves', async () => {
+        const warning =
+            'With this name 4 messages need more than one SMS: booking.moved (2).';
+        vi.stubGlobal(
+            'fetch',
+            answer(200, {
+                cssVars: {},
+                contrast: props.contrast,
+                warnings: [warning],
+            }),
+        );
+        const user = userEvent.setup();
+        renderKit(<BrandIndex {...props} />);
+
+        await user.type(screen.getByLabelText(/^Bangla name/), ' বাংলাদেশ');
+        expect(await screen.findByText(warning)).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: 'Save' }));
+
+        const dialog = await screen.findByRole('alertdialog');
+        expect(within(dialog).getByText(warning)).toBeInTheDocument();
+        await user.type(within(dialog).getByRole('textbox'), 'New name');
+        await user.click(
+            within(dialog).getByRole('button', { name: 'Save brand' }),
+        );
+        expect(visit).toHaveBeenCalledTimes(1);
+    });
+
     it('asks the server for a new preview when a colour changes', async () => {
         const fetchMock = answer(200, {
             cssVars: { '--color-surface-primary': '#4FC3B8' },

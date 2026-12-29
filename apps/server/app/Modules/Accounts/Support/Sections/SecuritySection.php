@@ -11,6 +11,7 @@ use App\Core\DataRights\ErasureContext;
 use App\Core\DataRights\ErasureReport;
 use App\Core\DataRights\ExportBundle;
 use App\Core\DataRights\PersonDataSection;
+use App\Core\Notify\EndMessagesOf;
 use App\Core\Notify\Models\Notification;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
@@ -43,6 +44,7 @@ final class SecuritySection implements PersonDataSection
 
     public function __construct(
         private readonly OpenMoves $moves,
+        private readonly EndMessagesOf $messages,
         private readonly HeldFamilies $held,
         private readonly AuditActorReader $trail,
         private readonly SettingsService $settings,
@@ -58,7 +60,7 @@ final class SecuritySection implements PersonDataSection
     {
         return [
             'users', 'user_roles', 'user_two_factor', 'device_sessions', 'sessions', 'personal_access_tokens', 'auth_tickets', 'otp_codes', 'auth_events',
-            'phone_change_requests', 'phone_change_evidence', 'idempotency_keys', 'notifications', 'message_logs', 'access_logs', AuditActorReader::TABLE, 'deletion_logs',
+            'phone_change_requests', 'phone_change_evidence', 'idempotency_keys', 'notifications', 'message_logs', 'scheduled_notifications', 'access_logs', AuditActorReader::TABLE, 'deletion_logs',
             'fraud_signals',
         ];
     }
@@ -103,8 +105,8 @@ final class SecuritySection implements PersonDataSection
         $notices = ErasureLog::delete($ctx, 'notifications', 'DELETE FROM notifications WHERE user_id = ? OR person_id = ? RETURNING id', [$ctx->userId, $personId]);
         $report->deleted('notifications', $notices + $this->otherPeoplesNotices($personId, $user, FamilyNames::namesOf($name), $ctx));
 
-        $hash = $user === null ? null : self::phoneHash($user->id);
-        $report->kept('message_logs', $hash === null ? 0 : DB::table('message_logs')->where('to_hash', $hash)->count(), 'texts to the last number, no name in them, retention.message_logs.days, plan-WP-08 decision 33 (R20)');
+        $this->messages($personId, $user, $ctx, $report);
+        $report->deleted('scheduled_notifications', ErasureLog::delete($ctx, 'scheduled_notifications', 'DELETE FROM scheduled_notifications WHERE user_id = ? OR person_id = ? RETURNING id', [$ctx->userId, $personId]));
         $opened = DB::table('access_logs')->where('person_id', $personId)->when($ctx->userId !== null, fn ($rows) => $rows->orWhere('user_id', $ctx->userId))->count();
         $report->kept('access_logs', $opened, 'who opened the record and which records they opened, retention.access_logs.years, plan-WP-08 decision 31');
         $report->kept(AuditActorReader::TABLE, $this->trail->countOf($personId, $user?->id), 'personal values are keyed hashes, the reasons staff typed stay as typed, retention.'.AuditActorReader::TABLE.'.years, plan-WP-08 decision 33 (R20)');
@@ -113,6 +115,20 @@ final class SecuritySection implements PersonDataSection
         $report->kept('deletion_logs', DB::table('deletion_logs')->where('person_id', $personId)->count(), 'the proof of the erasure, retention.deletion_logs.years, plan-WP-08 decision 33');
 
         return $report;
+    }
+
+    /** The SMS and mails (plan-WP-15 decision 9): what is ended, emptied and deleted is counted from the rows, and what stays. */
+    private function messages(string $personId, ?User $user, ErasureContext $ctx, ErasureReport $report): void
+    {
+        $done = $this->messages->erased($personId, $user?->id, is_string($user?->phone_hash) ? $user->phone_hash : null);
+        ErasureLog::write($ctx, 'message_logs', $done['deleted'], 'deleted');
+        ErasureLog::write($ctx, 'message_logs', [...$done['emptied'], ...$done['held']], 'anonymised');
+        $report->deleted('message_logs', count($done['deleted']));
+        $report->anonymised('message_logs', count($done['emptied']), ['user_id', 'person_id', 'about_type', 'about_id', 'once_key', 'notification_id', 'body_enc', 'to_enc']);
+        $report->kept('message_logs', $done['kept'], 'the keyed hash and the masked form of the number, retention.message_logs.days, plan-WP-08 decision 33 (R20)');
+        if ($done['held'] !== []) {
+            $report->kept('message_logs', count($done['held']), 'about somebody else who is under a legal hold: this login went out of them, person and text stay until the hold ends, plan-WP-15 decision 9');
+        }
     }
 
     /**

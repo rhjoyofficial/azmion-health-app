@@ -22,8 +22,11 @@ use InvalidArgumentException;
  */
 final class LedgerPoster
 {
-    /** Accounts allowed below zero (spec/02 ledger_balances). Same list as the database trigger. */
-    public const array MAY_GO_NEGATIVE = ['1100-gateway-clearing', '2110-doctor-payable-available'];
+    /**
+     * Accounts allowed below zero (spec/02 ledger_balances). Same list as the database trigger. The bank account since
+     * plan-WP-13 G6: the books do not know what was in it before they began.
+     */
+    public const array MAY_GO_NEGATIVE = ['1000-bank', '1100-gateway-clearing', '2110-doctor-payable-available'];
 
     public function __construct(
         private readonly Clock $clock,
@@ -97,11 +100,12 @@ final class LedgerPoster
         self::assertBalanced($lines);
 
         $now = $this->clock->now();
+        $at = self::timestamp($occurredAt ?? $now);
         $entryId = (string) Str::uuid7();
 
         $this->db->connection()->transaction(function (ConnectionInterface $db) use (
             $book, $kind, $sourceType, $sourceId, $lines, $businessRef, $memo, $createdBy,
-            $occurredAt, $reversesEntryId, $now, $entryId,
+            $at, $reversesEntryId, $now, $entryId,
         ): void {
             $accounts = $this->loadAccounts($db, $book, $lines);
 
@@ -113,7 +117,7 @@ final class LedgerPoster
                 'business_ref' => $businessRef,
                 'source_type' => $sourceType,
                 'source_id' => $sourceId,
-                'occurred_at' => self::timestamp($occurredAt ?? $now),
+                'occurred_at' => $at,
                 'memo' => $memo,
                 'reverses_entry_id' => $reversesEntryId,
                 'created_by' => $createdBy,
@@ -125,6 +129,7 @@ final class LedgerPoster
                 'account_id' => $line->accountId,
                 'debit_amount' => $line->debit,
                 'credit_amount' => $line->credit,
+                'occurred_at' => $at,
             ], $lines));
 
             $this->applyToBalances($db, $accounts, $lines, $entryId, $now);

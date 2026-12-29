@@ -117,7 +117,19 @@ arch('controllers stay thin: no direct database queries')
     ->expect('App\Http\Controllers')
     ->not->toUse('Illuminate\Support\Facades\DB');
 
-arch()->preset()->security();
+// The bank SSLCommerz signs its notices with md5 and with nothing else, so one class needs it. That signature is only a filter against noise,
+// never the proof of a payment. ignoring() takes the class out of the whole preset, so the two rules below close the door again beside it.
+arch()->preset()->security()->ignoring('App\Modules\Payments\Gateway\SslCommerzSign');
+
+arch('the class with md5 uses nothing else of the security preset')
+    ->expect('App\Modules\Payments\Gateway\SslCommerzSign')
+    ->not->toUse(['sha1', 'uniqid', 'rand', 'mt_rand', 'tempnam', 'str_shuffle', 'shuffle', 'array_rand', 'eval', 'exec', 'shell_exec', 'system',
+        'passthru', 'create_function', 'unserialize', 'extract', 'mb_parse_str', 'dl', 'assert']);
+
+arch('md5 stands in no other class')
+    ->expect('App')
+    ->not->toUse('md5')
+    ->ignoring('App\Modules\Payments\Gateway\SslCommerzSign');
 
 /*
  * Module model rules (WP-03, plan-WP-03 "Architecture rules"). Each was proven by a planted violation (verify-WP-03.md).
@@ -498,11 +510,14 @@ const ARCH_ERASED_FILTERS = [
     'app/Modules/Accounts/Support/FormerFamily.php' => 'who managed a removed dependant: the person is removed on purpose',
     'app/Modules/Accounts/Support/PersonFacts.php' => 'answers about a switched-off person too (a doctor with an open alert must be able to call)',
     'app/Modules/Accounts/Actions/Family/RestoreDependant.php' => 'looks for a removed dependant',
+    'app/Modules/Accounts/Support/Families.php' => 'managersOfIds() answers as managersOfId(): removed and switched-off people go on, so that basis() can judge them',
     'app/Modules/Accounts/Support/FamilyLists.php' => 'the removed dependants of the family page',
     'app/Modules/Accounts/Support/CaregiverLists.php' => 'the links to removed and to switched-off people',
     'app/Modules/Accounts/Support/FamiliesSinceMove.php' => 'takes back what a taken number did, whatever the account is now',
     'app/Modules/Accounts/Support/DataRightsLists.php' => 'the data rights page shows switched-off people with their date (F1)',
     'app/Modules/Accounts/Support/Sections/FamilySection.php' => 'the names of the family in an export',
+    'app/Core/Notify/EndMessagesOf.php' => 'was the person of this message erased while it was written? It looks for erased people on purpose, and shows nobody',
+    'app/Core/Notify/LateRows.php' => 'the rows that still name an erased person: it looks for erased people on purpose, and shows nobody',
     'app/Modules/Payments/Support/FeeRows.php' => 'doctors.erased_at, the fee list of the doctors: no person is read',
 ];
 

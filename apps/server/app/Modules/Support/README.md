@@ -4,6 +4,23 @@ Complaints and their history, support threads and messages, support tasks (care 
 
 The two notification tables of M09 live elsewhere: `notification_templates` and `notifications` (WP-02) and `scheduled_notifications` and `message_logs` (WP-04) belong to the Core Notify tool (`app/Core/Notify/Models`, plan-WP-04 decision 10).
 
+## Messages (WP-15a)
+
+How a message leaves stands in `app/Core/Notify` (see `app/Core/README.md`). This module has the pages about it: the notice centre of patients, doctors and staff (`NoticeController`), the texts (AD-37, `support.templates.edit` and, for publishing, `support.templates.publish` with a fresh step-up) and the message log (`support.message_log.read`). The routes stand; `NoticeController` answers 404 until its group fills it. `Messages\LoginThatPaid` answers for the circle `payer`: only the login that paid hears about a payment.
+
+- **A text** (`Actions/Texts`) is one key, channel and language. `TextVersions` locks it for every change and gives the one number of the page for the published words and the draft together: `SaveText`, `PublishText` and `RestoreText` refuse any other number with 409, so nobody writes over or publishes words they have not seen. A published row never changes: a change is a new version, and going back publishes the old words as a new version too.
+- **What a text may say** is asked in `TextRules` when it is saved and again when it is published: only values that the versions sent so far have named (a value nobody gives would stop the message), the code and the link stay, a text of `otp.` and `security.` keeps all its values, no typed address, our name only as `{{brand}}`, and in SMS, mail and push no word of `FixedWords` (specialities, generic names, a short list). An ordinary or critical SMS of more than one part needs a yes to that number.
+- **The message log** (`Actions/Log`) never reads the column with the words. A number is searched for by POST: `NumberSearches` keeps its blind index and its masked form in the session for as long as a step-up lasts, and only a random id stands in the address. The audit log says that somebody searched, not for whom.
+- A message without the title of a notice has its plain name in `lang/json/message_texts` (`message_texts.name.<key>`), for staff only.
+
+### The notice centre
+
+One list for patients, doctors and staff, newest first, on the website and in the app (`Actions/Notices`). Every reading asks `ReadableNotices` again whether this login may still read a notice whole, by what the notice is about and with the rights of today. If not, only its title and its time go out. A new kind of notice is closed until it has a line there. The address is made by `NoticeAddresses` from the type of the thing, for the website of the reader; no notice brings one along.
+
+The bell takes its number from the shared prop `unreadNotices` (`BellCount`): one statement by `notifications_unread_index`, which stops at a hundred. A count that fails is reported and costs no page.
+
+`Reminders\BookingReminders` tells the side of a person of a consult that begins, at the marks of `reminders.before_consult_minutes`. Which bookings, how they stand under a lock, who is told and who gets the one SMS comes from `Booking\Support\BookingsToRemind`. Why nobody hears it twice: one key in `notice_keys` for the booking, its time and the mark, and one for each login, in the same commit as the notice. A worker that dies leaves neither, and the next minute hands the booking out again, up to 15 minutes late.
+
 ## What the database already refuses
 
 - `complaint_events` and `support_messages` are append-only (UPDATE, DELETE, TRUNCATE refused). A complaint or thread that has history cannot be deleted.

@@ -62,6 +62,14 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'admin/history',
         'admin/home',
         'admin/legal-holds',
+        'admin/message-log/index',
+        'admin/message-texts/index',
+        'admin/message-texts/show',
+        'admin/money/index',
+        'admin/money/papers',
+        'admin/money/payment',
+        'admin/money/payments',
+        'admin/money/refunds',
         'admin/roles/index',
         'admin/roles/show',
         'admin/roster/index',
@@ -121,6 +129,10 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'patient/booking/steps',
         'patient/booking/times',
         'patient/home',
+        'patient/payments/index',
+        'patient/payments/pay',
+        'patient/payments/show',
+        'patient/payments/wait',
         'patient/settings/security',
         'patient/vault/add',
         'patient/vault/index',
@@ -128,6 +140,10 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'patient/vault/share-new',
         'patient/vault/shares',
         'patient/vault/timeline',
+        // WP-15a: the notice centre, one page file per website.
+        'shared/notices/admin',
+        'shared/notices/console',
+        'shared/notices/patient',
     ];
 
     /**

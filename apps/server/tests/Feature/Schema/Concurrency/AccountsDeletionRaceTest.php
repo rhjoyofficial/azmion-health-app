@@ -6,6 +6,9 @@ use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Auth\Contracts\StepUpGate;
 use App\Core\Crypto\BlindIndex;
 use App\Core\Crypto\InviteCodeMac;
+use App\Core\Notify\Jobs\SendMessage;
+use App\Core\Notify\MessageAbout;
+use App\Core\Notify\Outbox;
 use App\Core\Notify\Sms\SmsBinding;
 use App\Core\Time\TestClock;
 use App\Models\User;
@@ -20,6 +23,7 @@ use App\Modules\Accounts\Actions\Family\RemoveDependant;
 use App\Modules\Accounts\Actions\Invitations\AcceptInvitation;
 use App\Modules\Accounts\Actions\Moves\ApproveSupportNumberMove;
 use App\Modules\Accounts\Actions\Support\SyncPatientSideRoles;
+use App\Modules\Accounts\Jobs\NoteOwnerWarnedJob;
 use App\Modules\Accounts\Jobs\OpenSupportNumberMoveJob;
 use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Models\DataRightsRequest;
@@ -528,6 +532,11 @@ function waitRaceWayBack(User $user, FamilyGroup $group): array
     });
     waitRaceCommitted(waitRaceMoveJob($user->id, $old, $old, returns: true));
     $id = (string) waitRaceValue(test()->a, 'SELECT id FROM phone_change_requests WHERE user_id = ? AND returns', [$user->id]);
+    // The queue of this file stands still: the warning leaves and is written on the request here, or the wait before an approval never begins.
+    waitRaceCommitted(function () use ($id): void {
+        app()->call([new SendMessage((string) app(Outbox::class)->lastAbout(new MessageAbout('phone_move', $id))?->id), 'handle']);
+        app()->call([new NoteOwnerWarnedJob($id), 'handle']);
+    });
     $checker = waitRaceCommitted(fn (): User => AccessFixtures::staff(['OPS'], 'Ops Checker'));
     waitRaceCommitted(fn () => MoveFixtures::check($checker, $id));
     waitRaceCommitted(fn () => MoveFixtures::age($id, 72));

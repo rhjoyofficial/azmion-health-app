@@ -27,24 +27,12 @@ import { expectNoAxeViolations } from '@/kit/test/setup';
 import type { BookingStepsPage } from '@/types/booking-pages';
 import BookingSteps from './steps';
 
-/** The box that says nobody knows whether the money arrived: a doubt in orange, never a failure in red. */
-function doubt(): HTMLElement {
-    const box = screen
-        .getByText(w('en', 'booking_steps.doubt.payment'))
-        .closest<HTMLElement>('[role="status"]')!;
-
-    expect(box).toHaveAttribute('data-tone', 'warning');
-
-    return box;
-}
-
 const given: BookingStepsPage = {
     ...stepsPage,
     consent: { ...consentStep, state: 'given', giveUrl: null },
 };
 
-const pay = () =>
-    screen.getByRole('button', { name: 'Practice: the payment worked' });
+const pay = () => screen.getByRole('button', { name: 'Go to payment' });
 const problem = () => screen.getByRole('textbox', { name: /What is wrong/ });
 
 beforeEach(() => {
@@ -88,7 +76,8 @@ describe('BookingSteps', () => {
         expect(visit).toHaveBeenCalledTimes(1);
         expect(lastVisit()).toMatchObject([
             `${PAGE}/pay`,
-            { method: 'post', data: { practice: 'paid' } },
+            // The page with the sum: nothing is paid from here.
+            { method: 'get' },
         ]);
     });
 
@@ -132,54 +121,42 @@ describe('BookingSteps', () => {
         ).toBeVisible();
     });
 
-    it('says when nobody knows whether the payment arrived', async () => {
-        const user = userEvent.setup();
+    // Nothing was sent, so nothing is in doubt.
+    it.each([
+        ['the line dies', () => lineDies(), 'lost.try_again'],
+        ['the server fails', () => serverFails(), 'failed.try_again'],
+    ])(
+        'says so when %s before the page with the sum came',
+        async (_how, ends, words) => {
+            const user = userEvent.setup();
 
-        renderKit(<BookingSteps {...given} />);
-        await user.click(pay());
-        lineDies();
+            renderKit(<BookingSteps {...given} />);
+            await user.click(pay());
+            ends();
 
-        expect(doubt()).toHaveTextContent(
-            w('en', 'booking_steps.lost.payment'),
-        );
-        expect(pay()).toBeEnabled();
-    });
-
-    // WALK-W12A-2, finding A: after an answer that is a failure nobody knows it either.
-    it('claims nothing about the money when the server failed, and offers to look', async () => {
-        const user = userEvent.setup();
-
-        const view = renderKit(<BookingSteps {...given} />);
-        await user.click(pay());
-        expect(serverFails()).toBe(true);
-
-        const box = doubt();
-        expect(box).toHaveTextContent(w('en', 'booking_steps.failed.payment'));
-        expect(document.body).not.toHaveTextContent(/nothing was paid/i);
-
-        await user.click(
-            within(box).getByRole('button', {
-                name: w('en', 'booking_steps.failed.look'),
-            }),
-        );
-
-        // The same page came back: the booking still waits for its payment.
-        expect(lastVisit()[1]).toMatchObject({ method: 'get' });
-        serverAnswers({ ...given });
-        view.rerender(<BookingSteps {...given} />);
-        const answer = w('en', 'booking_steps.failed.not_paid');
-        expect(screen.getByText(answer)).toBeVisible();
-        expect(screen.queryByRole('alert')).toBeNull();
-        await user.click(pay());
-        expect(screen.queryByText(answer)).toBeNull();
-    });
+            expect(screen.getByRole('alert')).toHaveTextContent(
+                w('en', `booking_steps.${words}`),
+            );
+            expect(document.body).not.toHaveTextContent(
+                w('en', 'booking_steps.failed.look'),
+            );
+            expect(
+                screen.getByRole('button', {
+                    name: w('en', 'booking_steps.let_go.button'),
+                }),
+            ).toBeEnabled();
+            await user.click(pay());
+            expect(visit).toHaveBeenCalledTimes(2);
+            expect(screen.queryByRole('alert')).toBeNull();
+        },
+    );
 
     it('tells a caregiver who may not pay that the patient pays', () => {
         renderKit(
             <BookingSteps
                 {...given}
                 barName="Rahima Begum"
-                pay={{ kind: 'practice', url: null }}
+                pay={{ kind: 'redirect', url: null }}
             />,
         );
         expect(screen.getByText(/You may not pay/)).toBeVisible();
@@ -200,6 +177,27 @@ describe('BookingSteps', () => {
         ).toBeVisible();
         expect(screen.queryByRole('textbox')).toBeNull();
         expect(pay()).toBeEnabled();
+    });
+
+    // VERIFY-13a M1.
+    it('asks for no money while money for it is looked at, and says until when', async () => {
+        renderKit(
+            <BookingSteps {...given} checkedUntil="2027-01-16T06:00:00Z" />,
+        );
+
+        expect(screen.getByText(/by 16\/01\/2027 12:00/)).toHaveTextContent(
+            /Do not pay again/,
+        );
+        expect(
+            screen.queryByRole('button', { name: 'Go to payment' }),
+        ).toBeNull();
+        expect(screen.queryByRole('timer')).toBeNull();
+        expect(screen.queryByText('This time is held for you')).toBeNull();
+        expect(
+            screen.getByRole('button', { name: 'Let this time go' }),
+        ).toBeVisible();
+        expect(problem()).toBeVisible();
+        await expectNoAxeViolations();
     });
 
     it('lets the time go after a question', async () => {
@@ -284,7 +282,9 @@ describe('BookingSteps', () => {
         view.rerender(
             <BookingSteps {...given} serverNow="2027-01-15T06:10:00.000Z" />,
         );
-        expect(screen.queryByRole('button', { name: /Practice/ })).toBeNull();
+        expect(
+            screen.queryByRole('button', { name: 'Go to payment' }),
+        ).toBeNull();
         expect(problem()).toHaveValue('Fever');
         expect(screen.queryByText('This time is held for you')).toBeNull();
 

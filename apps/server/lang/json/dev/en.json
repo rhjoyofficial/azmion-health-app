@@ -21,8 +21,22 @@
     "dev.sections.data": "Data and display",
     "dev.sections.booking_find": "Before a booking",
     "dev.sections.booking_steps": "The steps of a booking",
+    "dev.sections.payments": "The money of a patient",
     "dev.sections.doctors": "Doctors and their documents",
     "dev.sections.navigation": "Navigation",
     "dev.sections.schedule": "Schedule",
-    "dev.sections.pending": "This section is built by its group next."
+    "dev.sections.pending": "This section is built by its group next.",
+    "dev.bank.title": "Practice bank",
+    "dev.bank.badge": "Practice, no real money",
+    "dev.bank.warning_title": "No money moves here",
+    "dev.bank.warning_body": "This page stands in for the page of the payment company. It exists only on a developer PC.",
+    "dev.bank.sum": "To pay: {amount}. The time is kept until {time}.",
+    "dev.bank.back": "Go back without paying",
+    "dev.bank.button.paid": "Pay",
+    "dev.bank.button.failed": "The payment fails",
+    "dev.bank.button.late": "Pay, but the bank tells us too late",
+    "dev.bank.button.twice": "Pay twice",
+    "dev.bank.button.risky": "Pay, and the bank calls it risky",
+    "dev.bank.button.wrong_amount": "Pay one taka less",
+    "dev.bank.button.says_nothing": "Pay, but the bank does not answer"
 }
