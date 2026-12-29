@@ -8,6 +8,7 @@ use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Notify\AskAgain;
 use App\Core\Notify\Contracts\StillTrue;
 use App\Core\Settings\Contracts\SecondPerson;
+use App\Core\Ui\WaitingWork;
 use App\Modules\Booking\Contracts\HeldMoney;
 use App\Modules\Booking\Contracts\MoneyBack;
 use App\Modules\Booking\Contracts\OwnMoney;
@@ -37,6 +38,7 @@ use App\Modules\Payments\Support\BasketStillSays;
 use App\Modules\Payments\Support\BookingMoneyBack;
 use App\Modules\Payments\Support\DatabaseFeeLookup;
 use App\Modules\Payments\Support\GatewayDoor;
+use App\Modules\Payments\Support\HeldMoneyWaits;
 use App\Modules\Payments\Support\MoneyBeingChecked;
 use App\Modules\Payments\Support\OwnBookingMoney;
 use App\Modules\Payments\Support\SettingSecondPerson;
@@ -64,6 +66,7 @@ final class PaymentsServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->tag(MoneySection::class, PersonDataRegistry::SECTIONS);
+        $this->app->tag(HeldMoneyWaits::class, WaitingWork::TAG);
         // plan-WP-15 decision 13. Who may hear it: only the login that paid (Support\Messages\LoginThatPaid).
         $this->app->afterResolving(AskAgain::class, fn (AskAgain $ask) => $ask->about('checkout', fn (): StillTrue => new BasketStillSays));
         $this->app->tag([WalletMoneyBlocker::class, OpenDueBlocker::class, MoneyUnderWayBlocker::class], PersonDataRegistry::BLOCKERS);

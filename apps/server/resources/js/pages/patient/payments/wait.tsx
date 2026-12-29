@@ -18,6 +18,7 @@ const icons: Record<PaymentStateAnswer['ends'], typeof Clock> = {
     paid: CircleCheck,
     failed: TriangleAlert,
     held: Clock,
+    wrong_sum: TriangleAlert,
     unused: Clock,
     over: TriangleAlert,
 };

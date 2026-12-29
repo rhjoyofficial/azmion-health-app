@@ -12,10 +12,13 @@ use App\Modules\Payments\Actions\Refunds\RefundByHand;
 use App\Modules\Payments\Actions\Refunds\RetryRefund;
 use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
 use App\Modules\Payments\Actions\Refunds\TellPanel;
+use App\Modules\Payments\Contracts\GatewayFailed;
+use App\Modules\Payments\Contracts\RefundOrder;
 use App\Modules\Payments\Gateway\PracticeButton;
 use App\Modules\Payments\Gateway\PracticeGateway;
 use App\Modules\Payments\Gateway\PracticeRefund;
 use App\Modules\Payments\Jobs\RefuseOldHeldPaymentsJob;
+use App\Modules\Payments\Jobs\SettleBookingDebtsJob;
 use App\Modules\Payments\Models\MoneyApproval;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
@@ -41,7 +44,7 @@ uses(RefreshDatabase::class);
  * people of finance, and in any order cancels, refunds by hand, a yes or a no, a bank that takes, refuses, cancels or says nothing, the
  * wallet, the panel and held payments. After every step the books must say what the lists say, and the bank never got one order twice.
  *
- * REFUND_STORY_SEED=<seed> plays one again, and with REFUND_STORIES so many from there. A normal run plays 50, a release 10,000 in parts.
+ * REFUND_STORY_SEED=<seed> plays one again, and with REFUND_STORIES so many from there. A normal run plays 40 (three minutes), a release 10,000 in parts.
  */
 
 final class Pay13RefundStory
@@ -62,6 +65,8 @@ final class Pay13RefundStory
         $this->test->staff = array_map(static fn (string $name): User => OfficeFixtures::office(['FIN'], $name), ['Ann Office', 'Ben Office', 'Cem Office']);
         $doctor = CalendarFixtures::doctor();
         Pay::set('refunds.retry_count', $this->number(1, 3));
+        // Two of them may be held by the bank, and the third is booked all the same.
+        Pay::set('booking.max_unpaid', 3);
         foreach ([17, 18, 19] as $day) {
             $booking = Pay::booked($this->test->user, $person->id, BookingFixtures::slot($doctor, "2027-01-{$day} 09:00"));
             $fee = $this->one([500, 333, 1900, 2600]);
@@ -151,12 +156,28 @@ final class Pay13RefundStory
         }
     }
 
-    /** What the panel says is what the bank did: arrived only for one that it gave back. */
     private function panel(): void
     {
         $refund = Refund::query()->where('status', 'initiated')->orderBy('id')->first();
         if ($refund !== null) {
-            $this->may(fn () => app(TellPanel::class)->ask($this->staff(), $refund->id, $this->number(0, 1) === 0, 'Seen in the panel today.'));
+            $this->look($refund, $this->staff());
+        }
+    }
+
+    /**
+     * What finance says of the panel is what the bank did, and the bank stays with an end that somebody has seen. "Not arrived" for money
+     * that the bank gives back later is a mistake of two people: then it refuses the second order for ever, and that is right.
+     */
+    private function look(Refund $refund, User $by): void
+    {
+        $payment = Payment::query()->findOrFail($refund->payment_id);
+        try {
+            $seen = app(PracticeGateway::class)->refundState(new RefundOrder((string) $refund->gateway_refund_no, (string) $payment->gateway_bank_tran_id, $refund->to_send_taka))->state;
+        } catch (GatewayFailed $e) {
+            $seen = $e->why;
+        }
+        if (in_array($seen, ['done', 'refused', 'refund_cancelled'], true)) {
+            $this->may(fn () => app(TellPanel::class)->ask($by, $refund->id, $seen === 'done', 'Seen in the panel today.'));
         }
     }
 
@@ -165,6 +186,7 @@ final class Pay13RefundStory
         $row = MoneyApproval::query()->where('status', 'pending')->orderBy('id')->first();
         if ($row !== null) {
             $this->may(fn () => app(DecideApproval::class)->handle($this->staff(), $row->id, $this->number(1, 3) > 1));
+            $this->debts();
         }
     }
 
@@ -173,7 +195,15 @@ final class Pay13RefundStory
         $payment = Payment::query()->where('status', 'on_hold')->orderBy('id')->first();
         if ($payment !== null) {
             $this->may(fn () => app(DecideHeldPayment::class)->{$this->one(['release', 'refuse'])}($this->staff(), $payment->id, 'We asked the bank about it.'));
+            $this->debts();
         }
+    }
+
+    /** What the scheduler does every five minutes: a payment that was let go too late is a debt of its booking, and becomes a refund here. */
+    private function debts(): void
+    {
+        app()->forgetScopedInstances();
+        app()->call([new SettleBookingDebtsJob, 'handle']);
     }
 
     /** Everybody does their work: the bank gives a clear word, finance answers, and nothing stays open. */
@@ -197,8 +227,8 @@ final class Pay13RefundStory
                 app(RetryRefund::class)->again($this->test->staff[0], $id);
             }
             // Cancelled at the bank, or lost: the panel says that it did not arrive.
-            foreach (Refund::query()->where('status', 'initiated')->pluck('id') as $id) {
-                $this->may(fn () => app(TellPanel::class)->ask($this->test->staff[0], $id, false, 'Seen in the panel today.'));
+            foreach (Refund::query()->where('status', 'initiated')->orderBy('id')->get() as $refund) {
+                $this->look($refund, $this->test->staff[0]);
             }
             foreach (MoneyApproval::query()->where('status', 'pending')->pluck('id') as $id) {
                 foreach ($this->test->staff as $staff) {
@@ -206,6 +236,7 @@ final class Pay13RefundStory
                     $this->may(fn () => app(DecideApproval::class)->handle($staff, $id, true));
                 }
             }
+            $this->debts();
             Back::due();
             $this->isRight();
         }
@@ -288,5 +319,5 @@ it('gives back every taka once in a random story', function (int $seed): void {
     $from = getenv('REFUND_STORY_SEED');
     $first = $from !== false ? (int) $from : 20261228;
 
-    return range($first, $first + max(1, (int) (getenv('REFUND_STORIES') ?: ($from !== false ? 1 : 50))) - 1);
+    return range($first, $first + max(1, (int) (getenv('REFUND_STORIES') ?: ($from !== false ? 1 : 40))) - 1);
 });

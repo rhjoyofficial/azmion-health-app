@@ -70,7 +70,7 @@ final class PaymentPages
             'state' => self::state($payment),
             'stateUrl' => self::address($payment->id).'/state',
             'bookingUrl' => $sees ? self::booking($basket->person_id, $basket->purpose_id) : null,
-            'payAgainUrl' => $sees && in_array($end, ['failed', 'over'], true) && $this->mayStart($payment) ? PayAddress::pay($basket->person_id, $basket->purpose_id) : null,
+            'payAgainUrl' => $sees && in_array($end, ['failed', 'over', 'wrong_sum'], true) && $this->mayStart($payment) ? PayAddress::pay($basket->person_id, $basket->purpose_id) : null,
             'paymentUrl' => self::address($basket->id),
         ];
     }

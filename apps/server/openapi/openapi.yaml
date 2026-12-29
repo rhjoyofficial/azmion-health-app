@@ -1172,7 +1172,7 @@ paths:
         get:
             operationId: showPaymentState
             summary: 'What the server knows about a payment, for the app that waits for the bank.'
-            description: 'Ask every 3 seconds for 2 minutes and then slowly. ends: asking = the bank has not answered, paid, failed, held = the bank wants us to look at it, unused = it came but bought nothing and goes back, over = it was ended here. Only the login that pays may ask.'
+            description: 'Ask every 3 seconds for 2 minutes and then slowly. ends: asking = the bank has not answered, paid, failed, held = the bank wants us to look at it, wrong_sum = another sum or currency than ours came: it goes back and paying again is right, unused = it came but bought nothing and goes back, over = it was ended here. Only the login that pays may ask.'
             tags: [Payments]
             security:
                 - bearer: []
@@ -6731,7 +6731,16 @@ components:
                 ends:
                     {
                         type: string,
-                        enum: [asking, paid, failed, held, unused, over],
+                        enum:
+                            [
+                                asking,
+                                paid,
+                                failed,
+                                held,
+                                wrong_sum,
+                                unused,
+                                over,
+                            ],
                     }
                 checkout_id: { type: string, format: uuid }
         MyPayment:
