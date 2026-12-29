@@ -40,6 +40,7 @@ final class ListThreads
         $urgent = array_values(SupportThread::query()->whereNotNull('urgent_at')->whereNull('urgent_seen_at')->orderBy('urgent_at')->limit(self::MOST_URGENT)->get()->all());
 
         $names = LoginNames::of(array_merge(...array_map(fn (SupportThread $one): array => [$one->user_id, $one->assigned_to], [...$page->data, ...$urgent])));
+        /** @var callable(SupportThread): array<string, mixed> $row */
         $row = fn (SupportThread $one): array => [
             'id' => $one->id,
             'kind' => $one->kind,

@@ -6,6 +6,7 @@ namespace App\Modules\Support\Models;
 
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Factories\Support\ComplaintFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -20,6 +21,34 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * The database keeps what was filed, the way of the states and who may handle it (015025): a new one is read again with
  * refresh(), because the guard writes the doctor of the visit into it.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property string $id
+ * @property string $number
+ * @property string|null $person_id
+ * @property string $raised_by
+ * @property string $category
+ * @property string|null $consult_id
+ * @property string|null $booking_id
+ * @property string $description_enc
+ * @property string $status
+ * @property string|null $assigned_to
+ * @property CarbonImmutable $due_at
+ * @property string|null $resolution_enc
+ * @property CarbonImmutable|null $closed_at
+ * @property CarbonImmutable $created_at
+ * @property CarbonImmutable $updated_at
+ * @property string|null $about_doctor_id
+ * @property string|null $about_user_id
+ * @property string|null $contact_message_id
+ * @property bool $clinical
+ * @property CarbonImmutable|null $urgent_at
+ * @property CarbonImmutable|null $urgent_seen_at
+ * @property string|null $urgent_seen_by
+ * @property CarbonImmutable|null $first_reply_at
+ * @property CarbonImmutable|null $resolved_at
+ * @property int $reopened_count
+ * @property CarbonImmutable|null $soon_told_at
+ * @property CarbonImmutable|null $late_told_at
  */
 #[UseFactory(ComplaintFactory::class)]
 final class Complaint extends Model

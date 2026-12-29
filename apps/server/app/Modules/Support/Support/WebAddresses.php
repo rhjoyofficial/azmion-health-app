@@ -66,9 +66,10 @@ final class WebAddresses
 
     private static function ourDoor(): string
     {
-        $ours = parse_url(PublicUrl::base());
+        // base() is always scheme://name[:port], a path behind it at most.
+        [$scheme, $rest] = explode('://', PublicUrl::base(), 2);
 
-        return self::door((string) ($ours['scheme'] ?? ''), ($ours['host'] ?? '').(isset($ours['port']) ? ":{$ours['port']}" : ''));
+        return self::door($scheme, explode('/', $rest, 2)[0]);
     }
 
     /** What cannot be read counts as an address: better one refusal too many. */

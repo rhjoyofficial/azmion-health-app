@@ -7,6 +7,7 @@ namespace App\Modules\Support\Models;
 use App\Core\Database\Casts\Bytea;
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Factories\Support\ContactMessageFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -17,6 +18,32 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * A message of the public contact page (plan-WP-15 decision 32): written without a login, so the number in it is only what
  * somebody typed. What was written never changes (015025). video_id points at Videos: a uuid attribute (module rule).
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property string $id
+ * @property string $number
+ * @property string $topic
+ * @property int $place
+ * @property string $name_enc
+ * @property string|null $phone_enc
+ * @property string|null $phone_hash
+ * @property string|null $email_enc
+ * @property string $body_enc
+ * @property string|null $video_id
+ * @property string $locale
+ * @property bool $is_sample
+ * @property string $status
+ * @property CarbonImmutable|null $urgent_at
+ * @property CarbonImmutable|null $urgent_seen_at
+ * @property string|null $urgent_seen_by
+ * @property string|null $assigned_to
+ * @property CarbonImmutable $due_at
+ * @property CarbonImmutable|null $late_told_at
+ * @property CarbonImmutable|null $handed_over_at
+ * @property string|null $outcome_note_enc
+ * @property CarbonImmutable|null $done_at
+ * @property string|null $done_by
+ * @property CarbonImmutable $created_at
+ * @property CarbonImmutable $updated_at
  */
 #[UseFactory(ContactMessageFactory::class)]
 final class ContactMessage extends Model
