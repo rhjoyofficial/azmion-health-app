@@ -12,6 +12,7 @@ import {
 } from '@/kit/booking/test-fixtures';
 import { sendAction } from '@/kit/auth/step-up-dialog';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
+import { pressByHand } from '@/kit/test/browser-hand';
 import { w } from '@/kit/test/lang-words';
 import { playServer } from '@/kit/test/played-server';
 import type { Asked, PlayedAnswer } from '@/kit/test/played-server';
@@ -102,7 +103,7 @@ afterAll(() => {
 });
 
 const press = (name: string | RegExp) =>
-    userEvent.click(screen.getByRole('button', { name }));
+    pressByHand(browser.elementLocator(screen.getByRole('button', { name })));
 
 /** The window over the page, with the words of the page under it. */
 async function expectKept(url: string) {

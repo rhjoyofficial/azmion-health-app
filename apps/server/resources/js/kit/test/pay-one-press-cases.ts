@@ -450,7 +450,7 @@ async function pressBusy(
     how: 'finger' | Key,
     times: 'once' | 'twice' | 'held',
 ) {
-    const place = middleOf('pay.go');
+    const place = middleOf('pay.practice_paid');
 
     for (let count = times === 'twice' ? 2 : 1; count > 0; count--) {
         if (how === 'finger') {
@@ -475,8 +475,10 @@ export function casesOfTheBusyButton(width: number) {
         useApp(width);
 
         /** The page saves, and the press that began it is long over. */
-        const saving = async (by: 'pay.go' | 'pay.unsent_without') => {
-            if (by === 'pay.go') {
+        const saving = async (
+            by: 'pay.practice_paid' | 'pay.unsent_without',
+        ) => {
+            if (by === 'pay.practice_paid') {
                 await openPage(HOME);
                 await openPage(STEPS);
                 await userEvent.fill(
@@ -495,21 +497,22 @@ export function casesOfTheBusyButton(width: number) {
             await press('Enter');
             await expect.poll(question).toBeNull();
             await wait(550);
-            focusOn('pay.go');
+            focusOn('pay.practice_paid');
             expect(text()).toContain(word('pay.saving'));
-            expect(button('pay.go').element()).toHaveAttribute(
+            expect(button('pay.practice_paid').element()).toHaveAttribute(
                 'aria-disabled',
                 'true',
             );
         };
 
         it.each(
-            (['pay.go', 'pay.unsent_without'] as const).flatMap((by) =>
-                (['finger', 'Enter', 'Space'] as const).flatMap((how) =>
-                    (['once', 'twice', 'held'] as const).map(
-                        (times) => [by, how, times] as const,
+            (['pay.practice_paid', 'pay.unsent_without'] as const).flatMap(
+                (by) =>
+                    (['finger', 'Enter', 'Space'] as const).flatMap((how) =>
+                        (['once', 'twice', 'held'] as const).map(
+                            (times) => [by, how, times] as const,
+                        ),
                     ),
-                ),
             ),
         )(
             'the wish of %s, then %s %s: it goes on, and pays once',
@@ -528,11 +531,11 @@ export function casesOfTheBusyButton(width: number) {
                 });
                 gate = second;
                 await expect.poll(paid).toBe(1);
-                expect(text()).toContain(word('pay.opening'));
+                expect(text()).toContain(word('pay.paying'));
                 await pressBusy(how, times);
-                expect(text()).toContain(word('pay.opening'));
+                expect(text()).toContain(word('pay.paying'));
                 await answers();
-                await expect.poll(text).not.toContain(word('pay.opening'));
+                await expect.poll(text).not.toContain(word('pay.paying'));
                 expect(paid()).toBe(1);
             },
             LIMIT,
@@ -543,7 +546,7 @@ export function casesOfTheBusyButton(width: number) {
             async (how) => {
                 fails = true;
                 await saving('pay.unsent_without');
-                const place = middleOf('pay.go');
+                const place = middleOf('pay.practice_paid');
                 // One call for a key: the driver lets it go between two calls. It goes out with `then`.
                 const pressed =
                     how === 'finger'
@@ -558,15 +561,15 @@ export function casesOfTheBusyButton(width: number) {
                 await wait(100);
                 await answers();
                 await expect.poll(text).toContain(word('pay.form_not_saved'));
-                expect(button('pay.go').element()).not.toHaveAttribute(
-                    'aria-disabled',
-                );
-                focusOn('pay.go');
+                expect(
+                    button('pay.practice_paid').element(),
+                ).not.toHaveAttribute('aria-disabled');
+                focusOn('pay.practice_paid');
                 await act(async () => {
                     await pressed;
                 });
                 if (how === 'finger') {
-                    act(() => clickAt(middleOf('pay.go')));
+                    act(() => clickAt(middleOf('pay.practice_paid')));
                 }
                 await wait(300);
                 expect(asked).toHaveLength(1);
@@ -575,7 +578,7 @@ export function casesOfTheBusyButton(width: number) {
 
                 // Only that press was none.
                 await wait(550);
-                focusOn('pay.go');
+                focusOn('pay.practice_paid');
                 await press('Enter');
                 await expect.poll(question).not.toBeNull();
                 await leave();
