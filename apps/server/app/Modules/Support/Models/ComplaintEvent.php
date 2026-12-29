@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Support\Models;
 
+use App\Core\Database\Casts\PgArray;
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
 use Database\Factories\Support\ComplaintEventFactory;
@@ -14,7 +15,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * One status move or note on a complaint (spec/02 complaint_events). APPEND-ONLY: the database refuses UPDATE,
- * DELETE and TRUNCATE. from_status is empty on the first event; the note is encrypted.
+ * DELETE and TRUNCATE. from_status is empty on the first event; the note is encrypted. `changed` names the fields that this line
+ * accounts for, `seq` is the order in which the lines were written (015025).
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
  */
 #[UseFactory(ComplaintEventFactory::class)]
@@ -36,6 +38,8 @@ final class ComplaintEvent extends Model
         return [
             'note_enc' => 'encrypted',
             'visible_to_patient' => 'boolean',
+            'changed' => PgArray::class,
+            'seq' => 'integer',
             'at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
         ];

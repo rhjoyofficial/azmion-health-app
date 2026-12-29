@@ -33,10 +33,19 @@ final class SupportTask extends Model
     {
         return [
             'outcome_note_enc' => 'encrypted',
+            'tries' => 'integer',
             'due_at' => 'immutable_datetime',
+            'done_at' => 'immutable_datetime',
+            'late_told_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
+    }
+
+    /** @return BelongsTo<User, $this> The login the task is about, for whoever has no person (plan-WP-15 decision 23). */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
     }
 
     /** @return BelongsTo<User, $this> */
