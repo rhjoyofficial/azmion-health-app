@@ -49,7 +49,8 @@ it('rings in the app at once, and by SMS after thirty seconds', function (): voi
     Event::assertDispatched(ConsultRing::class, fn (ConsultRing $event): bool => $event->consultId === $this->scene->consultId);
 
     expect(($this->notices)())->toBe([$this->scene->patient->id])->and(($this->wait)(15))->toBe(0)->and(($this->wait)(20))->toBe(1)
-        ->and($this->sms->handed[0]->text)->toContain('Farhana Haque');
+        // It lies on a locked screen: no name of the doctor (plan-WP-15 decision 10).
+        ->and($this->sms->handed[0]->text)->not->toContain('Farhana')->not->toContain('Haque');
     ($this->wait)(120);
     expect(count($this->sms->handed))->toBe(1);
 });
