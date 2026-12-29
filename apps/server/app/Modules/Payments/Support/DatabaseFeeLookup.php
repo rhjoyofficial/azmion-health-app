@@ -9,6 +9,7 @@ use App\Core\Settings\SettingsService;
 use App\Modules\Payments\Contracts\FeeLookup;
 use App\Modules\Payments\Contracts\FeeQuote;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
@@ -28,6 +29,14 @@ final class DatabaseFeeLookup implements FeeLookup
     public function forSpeciality(string $specialityId, string $bookingKind, string $mode, CarbonImmutable $at): ?FeeQuote
     {
         return $this->read(null, $specialityId, $bookingKind, $mode, $at);
+    }
+
+    public function hasPrice(string $specialityId, string $bookingKind, array $modes, CarbonImmutable $at): bool
+    {
+        $moment = FeeRows::text($at);
+
+        return DB::table('fee_schedules')->where('speciality_id', $specialityId)->where('booking_kind', $bookingKind)->whereIn('mode', $modes)->whereNull('doctor_id')
+            ->where('valid_from', '<=', $moment)->where(static fn (Builder $end) => $end->whereNull('valid_to')->orWhere('valid_to', '>', $moment))->exists();
     }
 
     /** Without a doctor the statement compares with NULL and finds only the prices of the speciality. */

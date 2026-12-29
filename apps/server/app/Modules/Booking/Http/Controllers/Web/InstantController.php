@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Booking\Http\Controllers\Web;
 
+use App\Core\Directory\DoctorNow;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Booking\Actions\Booking\CancelBooking;
@@ -29,14 +30,24 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 final class InstantController
 {
     /** The menu and the website name no person: on to the one who was picked last. */
-    public function menu(Request $request, ChosenPerson $chosen): RedirectResponse
+    public function menu(Request $request, ChosenPerson $chosen, DoctorNow $offer): RedirectResponse
     {
-        return redirect(BookingWay::instant($chosen->idFor($request, AccountPages::user($request))));
+        $personId = $chosen->idFor($request, AccountPages::user($request));
+
+        return redirect($offer->isOffered() ? BookingWay::instant($personId) : BookingWay::start($personId));
     }
 
-    public function start(Request $request, InstantPages $pages): Response
+    /** Not sold: the usual booking. Whoever stands in the line already keeps this page, it leads back to their place. */
+    public function start(Request $request, BookingAccess $access, DoctorNow $offer, RunningInstant $running, InstantPages $pages): Response|RedirectResponse
     {
-        return AuthPages::render('patient/instant/start', $pages->start(AccountPages::user($request), BindPerson::person($request)->id));
+        $viewer = AccountPages::user($request);
+        $personId = BindPerson::person($request)->id;
+        $access->side($viewer, $personId);
+        if (! $offer->isOffered() && $running->of($personId) === null) {
+            return redirect(BookingWay::start($personId));
+        }
+
+        return AuthPages::render('patient/instant/start', $pages->start($viewer, $personId));
     }
 
     /** On to the payment, or straight into the line when there is nothing to pay. */

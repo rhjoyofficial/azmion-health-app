@@ -24,8 +24,6 @@ use App\Modules\Support\Actions\EmergencyHelp;
 /** The props of `patient/instant/start` and `patient/instant/wait` (types/queue-pages.d.ts). They only show: JoinQueue asks everything again. */
 final class InstantPages
 {
-    private const array MODES = ['video', 'audio'];
-
     public function __construct(
         private readonly BookingAccess $access,
         private readonly BookingParts $parts,
@@ -114,7 +112,7 @@ final class InstantPages
         $specialityId = GpSpeciality::id();
         $now = $this->clock->now();
         $modes = [];
-        foreach ($specialityId === null ? [] : self::MODES as $mode) {
+        foreach ($specialityId === null ? [] : InstantDesk::MODES as $mode) {
             $quote = $this->fees->forSpeciality($specialityId, BookingKind::Instant->value, $mode, $now);
             if ($quote !== null) {
                 $modes[] = ['mode' => $mode, 'feeTaka' => $quote->feeTaka];

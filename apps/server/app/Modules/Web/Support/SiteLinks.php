@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Web\Support;
 
+use App\Core\Directory\DoctorNow;
 use App\Modules\Admin\Actions\ReadLiveCms;
 use App\Modules\Education\Actions\ReadPublicVideos;
 
@@ -108,10 +109,10 @@ final class SiteLinks
         return self::build($locale, ['page' => [], 'legal' => [], 'videos' => []]);
     }
 
-    /** "See a doctor now", or null until the instant queue exists: no promise the product cannot keep (lead decision K6). */
+    /** "See a doctor now", or null while it is not sold: no promise the product cannot keep (lead decision K6). */
     public static function seeDoctorNow(): ?string
     {
-        return SiteUrl::other(self::INSTANT_ROUTE);
+        return app(DoctorNow::class)->isOffered() ? SiteUrl::other(self::INSTANT_ROUTE) : null;
     }
 
     /** "Book" on a doctor: the booking of that doctor, until it exists the patient home, where a guest meets sign-in. */

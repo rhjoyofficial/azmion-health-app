@@ -14,6 +14,9 @@ use App\Modules\Doctors\Support\DutySeats;
  */
 final class InstantDesk
 {
+    /** The ways to talk that are sold. */
+    public const array MODES = ['video', 'audio'];
+
     /** The priority of a patient who ticked a danger sign (decision 40). The browser cannot send one. */
     public const int DANGER = 10;
 

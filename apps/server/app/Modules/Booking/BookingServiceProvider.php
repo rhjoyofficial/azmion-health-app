@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Booking;
 
 use App\Core\DataRights\PersonDataRegistry;
+use App\Core\Directory\DoctorNow;
 use App\Core\Notify\AskAgain;
 use App\Core\Notify\Contracts\MayStillHear;
 use App\Core\Notify\Contracts\StillTrue;
@@ -24,6 +25,7 @@ use App\Modules\Booking\Support\BookingMoney;
 use App\Modules\Booking\Support\BookingPurpose;
 use App\Modules\Booking\Support\BookingStillSays;
 use App\Modules\Booking\Support\BookingStillShown;
+use App\Modules\Booking\Support\DoctorNowOffer;
 use App\Modules\Doctors\Events\DoctorScheduleClashFound;
 use App\Modules\Doctors\Events\DutyStatusChanged;
 use App\Modules\Payments\Contracts\BookingDebts;
@@ -53,6 +55,8 @@ final class BookingServiceProvider extends ServiceProvider
             $ask->about('booking', fn (): StillTrue => new BookingStillSays);
             $ask->shownTo('booking', fn (): MayStillHear => new BookingStillShown($app->make(BookingAccess::class)));
         });
+        // The website and the menu ask whether "a doctor now" is sold.
+        $this->app->bind(DoctorNow::class, DoctorNowOffer::class);
         // What the Payments module asks a booking (plan-WP-13, "Interfaces").
         $this->app->bind(BookingDebts::class, BookingMoney::class);
         $this->app->bind(RefundDoor::class, BookingMoney::class);

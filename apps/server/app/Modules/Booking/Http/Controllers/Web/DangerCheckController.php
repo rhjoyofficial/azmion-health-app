@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Booking\Http\Controllers\Web;
 
 use App\Core\Areas\AreaTree;
+use App\Core\Directory\DoctorNow;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Booking\Actions\Danger\CheckDangerSigns;
@@ -43,7 +44,7 @@ final class DangerCheckController
         return $verdict->checkId === null ? $answer : $answer->with(self::JUST_ANSWERED, $verdict->checkId);
     }
 
-    public function emergency(Request $request, BookingAccess $access, BookingParts $parts, EmergencyHelp $help, AreaTree $areas, LeaveEmergency $leave, DangerGate $gate, InstantDesk $desk): Response
+    public function emergency(Request $request, BookingAccess $access, BookingParts $parts, EmergencyHelp $help, AreaTree $areas, LeaveEmergency $leave, DangerGate $gate, InstantDesk $desk, DoctorNow $offer): Response
     {
         $user = AccountPages::user($request);
         $personId = BindPerson::person($request)->id;
@@ -62,7 +63,7 @@ final class DangerCheckController
             'help' => $help->handle($place?->upazila->id),
             'place' => $place === null ? null : ['id' => $place->upazila->id, 'nameBn' => $place->upazila->nameBn, 'nameEn' => $place->upazila->nameEn],
             // Whoever ticked the sign may still want a doctor of ours: they go first (plan-WP-12 decision 40). 999 stays above it.
-            'doctorNowUrl' => $gate->urgentCheck($personId, $user->id) !== null && $desk->state(InstantDesk::DANGER, $user->id, $personId)->isOpen() ? BookingWay::instant($personId) : null,
+            'doctorNowUrl' => $gate->urgentCheck($personId, $user->id) !== null && $offer->isOffered() && $desk->state(InstantDesk::DANGER, $user->id, $personId)->isOpen() ? BookingWay::instant($personId) : null,
             'areasUrl' => '/api/v1/emergency-help/areas',
             'leftUrl' => is_string($checkId) && $leave->isOpen($user, $personId, $checkId) ? "/app/people/{$personId}/danger-checks/{$checkId}/left" : null,
             'homeUrl' => '/app',
