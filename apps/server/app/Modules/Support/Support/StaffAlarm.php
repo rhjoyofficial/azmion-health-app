@@ -14,7 +14,6 @@ use App\Core\Notify\Pot;
 use App\Core\Notify\Pots;
 use App\Core\Notify\TemplateRenderer;
 use App\Core\Settings\AlarmPhoneNumbers;
-use App\Core\Settings\Checks\AlarmPhones;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use Carbon\CarbonImmutable;
@@ -93,7 +92,7 @@ final class StaffAlarm
     /** @return list<string> */
     public function phones(): array
     {
-        return array_values(AlarmPhoneNumbers::of(array_column($this->settings->json(AlarmPhones::KEY), 'proof')));
+        return array_values(AlarmPhoneNumbers::of(array_column($this->settings->json('support.alarm_phones'), 'proof')));
     }
 
     /** A hit that no round has told of yet, or one that nobody has looked at 15 minutes after it came and that had no second round. */
