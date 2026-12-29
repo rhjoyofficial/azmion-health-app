@@ -25,6 +25,8 @@
     "payments.pay.over_body": "Open the booking and choose a time again.",
     "payments.pay.paused": "Paying is paused for a moment.",
     "payments.pay.paused_body": "You cannot pay right now. Look again in a few minutes.",
+    "payments.pay.first.title": "A first payment for this did not count.",
+    "payments.pay.first.body": "That money goes back by itself to whoever paid it. What you pay here is a new payment.",
     "payments.pay.running.title": "You have started a payment for this already.",
     "payments.pay.running.body": "If you have paid, do not pay again. See first what became of it.",
     "payments.pay.running.look": "See what became of it",

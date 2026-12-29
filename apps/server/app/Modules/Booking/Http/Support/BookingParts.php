@@ -14,6 +14,7 @@ use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Accounts\Support\PersonNames;
 use App\Modules\Accounts\Support\PersonSide;
 use App\Modules\Accounts\Support\Scope;
+use App\Modules\Booking\Contracts\HeldMoney;
 use App\Modules\Booking\Contracts\MoneyBack;
 use App\Modules\Booking\Contracts\PaymentDoor;
 use App\Modules\Booking\Models\Booking;
@@ -28,6 +29,7 @@ use App\Modules\Calls\Actions\NameConsent;
 use App\Modules\Calls\Support\ConsultFacts;
 use App\Modules\Doctors\Support\BookedWith;
 use App\Modules\Doctors\Support\CannotCome;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\App;
 use LogicException;
 
@@ -51,6 +53,7 @@ final class BookingParts
         private readonly BookingAccess $access,
         private readonly PaymentDoor $payments,
         private readonly MoneyBack $money,
+        private readonly HeldMoney $held,
         private readonly BookingRefunds $refunds,
         private readonly SettingsService $settings,
         private readonly Clock $clock,
@@ -135,10 +138,10 @@ final class BookingParts
      * What the patient's side gets back when it cancels now, said before the button (decisions 29 and 30). An open due of the booking is
      * taken off already, so what is shown is what comes.
      *
-     * @return array{url: string, shareBp: int|null, shareTaka: int|null, dueTaka: int, asksRefundTo: bool}|null CancelOffer; null once
-     *                                                                                                           it has started or is over
+     * @return array{url: string, shareBp: int|null, shareTaka: int|null, dueTaka: int, asksRefundTo: bool,
+     *     paidBy: array{who: string, name: string|null}|null}|null CancelOffer; null once it has started or is over
      */
-    public function cancelOffer(Booking $booking): ?array
+    public function cancelOffer(User $viewer, Booking $booking): ?array
     {
         $start = $booking->scheduled_start;
         $now = $this->clock->now();
@@ -156,19 +159,39 @@ final class BookingParts
             'shareTaka' => $offer['backTaka'],
             'dueTaka' => $offer['dueTaka'],
             'asksRefundTo' => $offer['backTaka'] > 0 && $this->settings->enum('refunds.destination') === 'patient_choice',
+            'paidBy' => match (count($offer['payerIds'])) {
+                0 => null,
+                1 => $this->actedBy($viewer, $booking, $offer['payerIds'][0]),
+                // Two logins paid a part each, and each gets its own back: no name would be true.
+                default => ['who' => 'helper', 'name' => null],
+            },
         ];
     }
 
-    /** @return array{backTaka: int|null, dueTaka: int} what this share comes to in money now; null for an unpaid booking */
+    /**
+     * Money for a booking that is still looked at: until when at the latest. Only where that money may still buy it or has nothing to buy
+     * any more; a consult that is paid is not in question.
+     *
+     * @param  list<Booking>  $bookings
+     * @return array<string, string> by booking id; one without such money is not in it
+     */
+    public function checkedUntilOf(array $bookings): array
+    {
+        $open = array_filter($bookings, static fn (Booking $one): bool => in_array($one->status, ['pending_payment', 'expired', 'cancelled'], true));
+
+        return array_map(static fn (CarbonImmutable $until): string => $until->toIso8601ZuluString(), $this->held->until(array_values(array_map(static fn (Booking $one): string => $one->id, $open))));
+    }
+
+    /** @return array{backTaka: int|null, dueTaka: int, payerIds: list<string>} what this share comes to in money now; null for an unpaid booking */
     public function offeredBack(Booking $booking, ?RefundShare $share): array
     {
-        return $this->offeredBackOf([$booking], [$booking->id => $share?->bp])[$booking->id] ?? ['backTaka' => null, 'dueTaka' => 0];
+        return $this->offeredBackOf([$booking], [$booking->id => $share?->bp])[$booking->id] ?? ['backTaka' => null, 'dueTaka' => 0, 'payerIds' => []];
     }
 
     /**
      * @param  list<Booking>  $bookings
      * @param  array<string, int|null>  $shares  basis points by booking id; null: nothing was paid
-     * @return array<string, array{backTaka: int, dueTaka: int}> by booking id, for those with a share
+     * @return array<string, array{backTaka: int, dueTaka: int, payerIds: list<string>}> by booking id, for those with a share
      */
     public function offeredBackOf(array $bookings, array $shares): array
     {
