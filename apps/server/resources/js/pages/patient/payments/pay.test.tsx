@@ -1,5 +1,6 @@
 // The page with the sum (plan-WP-13 decisions 4 to 9). What is on the button is what is sent, a changed price is shown and never paid by
 // itself, and every refusal has its words and one way on. What the browser itself does is in pay.browser.test.tsx.
+import { router } from '@inertiajs/react';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
@@ -12,6 +13,7 @@ import {
 } from 'vite-plus/test';
 import { forgetPayments } from '@/kit/booking/pay-desk';
 import {
+    anotherVisit,
     lastVisit,
     lineDies,
     sentAway,
@@ -55,6 +57,8 @@ function refuses(
 
 beforeEach(() => {
     visit.mockReset();
+    // oxlint-disable-next-line typescript/unbound-method
+    vi.mocked(router.on).mockClear();
     signedIn({}, PAY_AT);
 });
 afterEach(() => {
@@ -257,12 +261,68 @@ describe('a press', () => {
     it('claims nothing when the page was too old to be read', async () => {
         const user = userEvent.setup();
 
-        renderKit(<Pay {...payPage} />);
+        const view = renderKit(<Pay {...payPage} />);
         await user.click(pay());
         serverRefuses({ expired: '' });
 
         expect(screen.queryByRole('alert')).toBeNull();
         expect(pay()).toBeEnabled();
+
+        // Nothing went out, so nothing is in doubt when the page is opened again.
+        view.unmount();
+        renderKit(<Pay {...payPage} />);
+        expect(screen.queryByText(step('pay.left'))).toBeNull();
+        expect(pay()).toBeEnabled();
+    });
+
+    it('is told to whoever wants to leave before its answer', async () => {
+        const user = userEvent.setup();
+
+        renderKit(<Pay {...payPage} />);
+        await user.click(pay());
+        anotherVisit('get', '/app');
+
+        expect(
+            screen.getByRole('alertdialog', { name: step('leave.title') }),
+        ).toHaveTextContent(step('leave.payment'));
+        expect(document.body).not.toHaveTextContent(/nothing was paid/i);
+    });
+
+    it('does not run out with the time: the answer comes to this page', async () => {
+        const user = userEvent.setup();
+        const view = renderKit(<Pay {...payPage} />);
+        const late = <Pay {...payPage} serverNow="2027-01-15T06:10:00.000Z" />;
+
+        await user.click(pay());
+        view.rerender(late);
+        expect(screen.getByText(step('pay.paying'))).toBeVisible();
+        expect(screen.queryByText(mine('over'))).toBeNull();
+
+        // Nobody knows: "The time is over" would say that nothing was paid.
+        lineDies();
+        view.rerender(late);
+        expect(screen.getByText(step('doubt.payment'))).toBeVisible();
+        expect(screen.queryByText(mine('over'))).toBeNull();
+        expect(pay()).toBeDisabled();
+        expect(button(step('failed.look'))).toBeEnabled();
+    });
+
+    it('takes the answer to the press before it away', async () => {
+        const user = userEvent.setup();
+        const view = renderKit(<Pay {...payPage} />);
+
+        await user.click(pay());
+        refuses(view, 'no_bank_page', 'The bank gave no page.');
+        // The button was shut meanwhile, and the browser took the focus off it.
+        expect(document.activeElement).toContainElement(
+            screen.getByText('The bank gave no page.'),
+        );
+
+        await user.click(pay());
+        expect(screen.queryByText('The bank gave no page.')).toBeNull();
+        lineDies();
+        expect(screen.getByText(step('doubt.payment'))).toBeVisible();
+        expect(screen.queryByText('The bank gave no page.')).toBeNull();
     });
 });
 
