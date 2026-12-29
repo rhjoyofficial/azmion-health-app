@@ -541,16 +541,12 @@ try {
     );
     await patient.shot('8-taken-over');
     await second.context.close();
-    await patient.button('call.devices.check').click();
-    await patient.button('call.join').click();
-    const again = patient.button('call.problem.here');
-    await until('the first device is back', async () => {
-        if (await again.isVisible()) {
-            await again.click();
-        }
-
-        return (await patient.heard()).sound > 0;
-    });
+    // It still stands on "you are in this call on another device", with one button to bring the call back.
+    await patient.button('call.problem.here').click();
+    await until(
+        'the first device is back',
+        async () => (await patient.heard()).sound > 0,
+    );
     say(
         '8. A second device said that the call runs elsewhere and stayed out, took it over when asked, and gave it back.',
     );
