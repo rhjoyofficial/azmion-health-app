@@ -614,6 +614,29 @@ describe('a break', () => {
         expect(lines.all).toHaveLength(1);
     });
 
+    it('goes on trying by itself when its own tries have used up the places of this minute', async () => {
+        const store = await inside();
+        server.tokenFails = refusal(429, null, 'Too many tries');
+        lines.all[0]?.on.gone('lost');
+        await vi.advanceTimersByTimeAsync(20_000);
+        expect(store.snapshot().phase).toBe('coming_back');
+
+        server.tokenFails = null;
+        await vi.advanceTimersByTimeAsync(5_000);
+        expect(store.snapshot().phase).toBe('inside');
+    });
+
+    it('says it at once when somebody pressed too often', async () => {
+        const store = open();
+        server.tokenFails = refusal(429, null, 'Too many tries');
+        await store.join();
+
+        expect(store.snapshot()).toMatchObject({
+            phase: 'outside',
+            problem: { code: 'refused', words: 'Too many tries' },
+        });
+    });
+
     it('gives up after many tries, and somebody has to press again', async () => {
         const store = await inside();
         server.tokenFails = refusal(0, null, null);
