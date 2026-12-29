@@ -4,9 +4,16 @@ import type { CallPage } from '@/types/calls-pages';
 import { CallRoomStore } from './room-store';
 import type { CallView } from './room-store';
 
-export function useCallRoom(page: CallPage): { view: CallView; room: CallRoomStore } {
+export function useCallRoom(page: CallPage): {
+    view: CallView;
+    room: CallRoomStore;
+} {
     const [room] = useState(() => new CallRoomStore(page, page.state));
-    const view = useSyncExternalStore(room.subscribe, room.snapshot, room.snapshot);
+    const view = useSyncExternalStore(
+        room.subscribe,
+        room.snapshot,
+        room.snapshot,
+    );
 
     useEffect(() => room.start(), [room]);
     useStaysAwake(view.phase === 'inside');

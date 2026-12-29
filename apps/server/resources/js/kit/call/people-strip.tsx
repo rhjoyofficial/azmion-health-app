@@ -10,7 +10,10 @@ export function PeopleStrip({ state }: { state: CallState }) {
     const nameOf = useNames();
 
     return (
-        <section aria-label={t('call.people')} className="flex min-w-0 flex-wrap items-center gap-2 text-body">
+        <section
+            aria-label={t('call.people')}
+            className="flex min-w-0 flex-wrap items-center gap-2 text-body"
+        >
             <span className="inline-flex items-center gap-2 text-text-secondary">
                 <Icon icon={Users} size="sm" />
                 {t('call.people')}
@@ -20,9 +23,14 @@ export function PeopleStrip({ state }: { state: CallState }) {
             ) : (
                 <ul className="flex min-w-0 flex-wrap gap-2">
                     {state.people.map((person) => (
-                        <li key={person.place} className="max-w-full min-w-0 rounded-md bg-surface-sunken px-3 py-1 break-words text-text-primary">
+                        <li
+                            key={person.place}
+                            className="max-w-full min-w-0 rounded-md bg-surface-sunken px-3 py-1 break-words text-text-primary"
+                        >
                             {person.isMe ? t('call.you') : nameOf(person)}{' '}
-                            <span className="text-caption text-text-secondary">{t(`call.role.${person.role}`)}</span>
+                            <span className="text-caption text-text-secondary">
+                                {t(`call.role.${person.role}`)}
+                            </span>
                         </li>
                     ))}
                 </ul>

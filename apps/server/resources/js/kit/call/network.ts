@@ -46,12 +46,7 @@ type Way = { picture: Picture; weak: number; good: number };
 
 const START: Way = { picture: 'on', weak: 0, good: 0 };
 
-function step(
-    way: Way,
-    isWeak: boolean,
-    seconds: number,
-    after: number,
-): Way {
+function step(way: Way, isWeak: boolean, seconds: number, after: number): Way {
     const weak = isWeak ? way.weak + seconds : 0;
     const good = isWeak ? 0 : way.good + seconds;
 

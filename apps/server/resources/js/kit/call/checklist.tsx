@@ -3,7 +3,15 @@ import { useI18n } from '@/kit/i18n/i18n';
 import { Checkbox } from '@/kit/forms/checkbox';
 import type { CallForDoctor, CallPoint } from '@/types/calls-pages';
 
-export function Checklist({ points, isBusy, onTick }: { points: CallForDoctor['checklist']; isBusy: boolean; onTick: (key: CallPoint['key'], state: CallPoint['state']) => void }) {
+export function Checklist({
+    points,
+    isBusy,
+    onTick,
+}: {
+    points: CallForDoctor['checklist'];
+    isBusy: boolean;
+    onTick: (key: CallPoint['key'], state: CallPoint['state']) => void;
+}) {
     const { t } = useI18n();
 
     if (points.length === 0) {
@@ -11,15 +19,22 @@ export function Checklist({ points, isBusy, onTick }: { points: CallForDoctor['c
     }
 
     return (
-        <section aria-label={t('call.checklist.title')} className="flex min-w-0 flex-col gap-3 rounded-lg border border-border-default bg-surface-card p-4">
-            <h2 className="text-h3 text-text-primary">{t('call.checklist.title')}</h2>
+        <section
+            aria-label={t('call.checklist.title')}
+            className="flex min-w-0 flex-col gap-3 rounded-lg border border-border-default bg-surface-card p-4"
+        >
+            <h2 className="text-h3 text-text-primary">
+                {t('call.checklist.title')}
+            </h2>
             {points.map(({ key, state }) => (
                 <Checkbox
                     key={key}
                     label={t(`call.checklist.${key}`)}
                     checked={state === 'done'}
                     disabled={isBusy || state === 'not_applicable'}
-                    onCheckedChange={(isTicked) => onTick(key, isTicked === true ? 'done' : 'open')}
+                    onCheckedChange={(isTicked) =>
+                        onTick(key, isTicked === true ? 'done' : 'open')
+                    }
                 />
             ))}
         </section>

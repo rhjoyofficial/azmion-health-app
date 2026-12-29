@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react';
 import { Button } from '@/kit/actions/button';
 import { Avatar } from '@/kit/display/avatar';
 import { useI18n } from '@/kit/i18n/i18n';
+import { doctorName } from './head';
 import type { CallDoctor } from '@/types/calls-pages';
 
 const PAUSE_MS = 2500;
@@ -22,7 +23,10 @@ function useBell(): void {
             }
             void audio.resume().catch(() => undefined);
 
-            for (const [at, tone] of [[0, 660], [0.35, 880]] as const) {
+            for (const [at, tone] of [
+                [0, 660],
+                [0.35, 880],
+            ] as const) {
                 const sound = audio.createOscillator();
                 const volume = audio.createGain();
                 const from = audio.currentTime + at;
@@ -46,10 +50,20 @@ function useBell(): void {
     }, []);
 }
 
-export function Ring({ doctor, onAccept, onDecline, isBusy }: { doctor: CallDoctor; onAccept: () => void; onDecline: () => void; isBusy: boolean }) {
+export function Ring({
+    doctor,
+    onAccept,
+    onDecline,
+    isBusy,
+}: {
+    doctor: CallDoctor;
+    onAccept: () => void;
+    onDecline: () => void;
+    isBusy: boolean;
+}) {
     const { t } = useI18n();
     const box = useRef<HTMLDivElement>(null);
-    const name = doctor.name ?? t('call.role.doctor');
+    const name = doctorName({ doctor }, t('call.role.doctor'));
     useBell();
 
     useEffect(() => {
@@ -66,12 +80,24 @@ export function Ring({ doctor, onAccept, onDecline, isBusy }: { doctor: CallDoct
             className="flex min-w-0 flex-col items-center gap-4 rounded-lg border-2 border-border-focus bg-surface-card p-6 text-center outline-none"
         >
             <Avatar name={name} src={doctor.photoSmallUrl} size="l" />
-            <p className="text-h2 text-text-primary">{t('call.ring.title', { name })}</p>
+            <p className="text-h2 text-text-primary">
+                {t('call.ring.title', { name })}
+            </p>
             <div className="flex w-full flex-wrap justify-center gap-3">
-                <Button icon={Phone} loading={isBusy} onClick={onAccept} className="max-sm:w-full">
+                <Button
+                    icon={Phone}
+                    loading={isBusy}
+                    onClick={onAccept}
+                    className="max-sm:w-full"
+                >
                     {t('call.ring.accept')}
                 </Button>
-                <Button variant="secondary" icon={PhoneOff} onClick={onDecline} className="max-sm:w-full">
+                <Button
+                    variant="secondary"
+                    icon={PhoneOff}
+                    onClick={onDecline}
+                    className="max-sm:w-full"
+                >
                     {t('call.ring.decline')}
                 </Button>
             </div>

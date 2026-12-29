@@ -13,7 +13,14 @@ import type {
     CallState,
     CallTriedReason,
 } from '@/types/calls-pages';
-import type { CallLine, Devices, Fault, Goodbye, LineView, Picture } from './line';
+import type {
+    CallLine,
+    Devices,
+    Fault,
+    Goodbye,
+    LineView,
+    Picture,
+} from './line';
 
 type LineFile = typeof import('./line');
 
@@ -61,6 +68,8 @@ export type CallView = {
 };
 
 const ASK_EVERY_MS = 10_000;
+/** Both are there and the doctor has started: only the last look of the server is missing. Nobody should sit in silence for it. */
+const ASK_AT_THE_GATE_MS = 1_500;
 /** Pauses between two tries to come back; the last one is used again and again. */
 const COME_BACK_MS = [0, 1500, 3000, 5000];
 /** After so many tries somebody has to press the button: the phone may lie in a tunnel for an hour. */
@@ -88,6 +97,8 @@ export class CallRoomStore {
     private wantsIn = false;
     private tries = 0;
     private timer = 0;
+    private gateTimer = 0;
+    private opening: Promise<boolean> | null = null;
     private comeBackTimer = 0;
     private asked = 0;
     private isOpen = false;
@@ -130,6 +141,7 @@ export class CallRoomStore {
         return () => {
             this.isOpen = false;
             window.clearInterval(this.timer);
+            window.clearTimeout(this.gateTimer);
             document.removeEventListener('visibilitychange', seen);
             this.wantsIn = false;
             void this.closeLine();
@@ -140,7 +152,11 @@ export class CallRoomStore {
     // ------------------------------------------------------------ The state
 
     ask = async (): Promise<void> => {
-        if (this.view.state.isOver && this.view.phase === 'outside' && this.view.state.doctor?.question == null) {
+        if (
+            this.view.state.isOver &&
+            this.view.phase === 'outside' &&
+            this.view.state.doctor?.question == null
+        ) {
             return;
         }
         const turn = ++this.asked;
@@ -168,6 +184,14 @@ export class CallRoomStore {
         }
         this.set({ state });
         this.follow();
+        window.clearTimeout(this.gateTimer);
+
+        if (state.waitsFor === 'gate' && this.view.phase === 'inside') {
+            this.gateTimer = window.setTimeout(
+                () => void this.ask(),
+                ASK_AT_THE_GATE_MS,
+            );
+        }
     }
 
     /** The room follows what the server says. */
@@ -199,14 +223,24 @@ export class CallRoomStore {
     // ------------------------------------------------------------ The devices
 
     /** From a tap. Without a picture one can still talk; without a sound one cannot. */
-    openDevices = async (): Promise<boolean> => {
-        if (this.view.mine.isOpening) {
-            return false;
-        }
+    openDevices = (): Promise<boolean> => {
+        // "Join" right after "Check": the browser still asks, and the second press waits for the same answer.
+        this.opening ??= this.openThem().finally(() => {
+            this.opening = null;
+        });
+
+        return this.opening;
+    };
+
+    private async openThem(): Promise<boolean> {
         this.mine({ isOpening: true, soundFault: null, pictureFault: null });
 
         if (typeof navigator.mediaDevices?.getUserMedia !== 'function') {
-            this.mine({ isOpening: false, soundFault: 'no_browser', pictureFault: 'no_browser' });
+            this.mine({
+                isOpening: false,
+                soundFault: 'no_browser',
+                pictureFault: 'no_browser',
+            });
             this.tell('no_browser');
 
             return false;
@@ -241,7 +275,7 @@ export class CallRoomStore {
         this.mine({ isOpening: false, hasSound: this.devices.sound !== null });
 
         return this.devices.sound !== null;
-    };
+    }
 
     private async openCamera(file: LineFile): Promise<void> {
         if (this.devices.picture !== null) {
@@ -249,7 +283,10 @@ export class CallRoomStore {
         }
 
         try {
-            const track = await file.openCamera(this.page.media, this.view.mine.facing);
+            const track = await file.openCamera(
+                this.page.media,
+                this.view.mine.facing,
+            );
             this.devices.picture = track;
             this.mine({ picture: file.drawable(track), pictureFault: null });
         } catch (error) {
@@ -259,14 +296,22 @@ export class CallRoomStore {
 
     setSound = async (isOn: boolean): Promise<void> => {
         this.mine({ soundOn: isOn });
-        await (this.line !== null ? this.line.microphone(isOn) : isOn ? this.devices.sound?.unmute() : this.devices.sound?.mute());
+        await (this.line !== null
+            ? this.line.microphone(isOn)
+            : isOn
+              ? this.devices.sound?.unmute()
+              : this.devices.sound?.mute());
     };
 
     setPicture = async (isOn: boolean): Promise<void> => {
         this.mine({ pictureOn: isOn });
 
         if (this.devices.picture !== null) {
-            await (this.line !== null ? this.line.camera(isOn) : isOn ? this.devices.picture.unmute() : this.devices.picture.mute());
+            await (this.line !== null
+                ? this.line.camera(isOn)
+                : isOn
+                  ? this.devices.picture.unmute()
+                  : this.devices.picture.mute());
 
             return;
         }
@@ -284,10 +329,13 @@ export class CallRoomStore {
     };
 
     turnCamera = async (): Promise<void> => {
-        const facing = this.view.mine.facing === 'user' ? 'environment' : 'user';
+        const facing =
+            this.view.mine.facing === 'user' ? 'environment' : 'user';
 
         try {
-            await (this.line !== null ? this.line.turn(facing) : this.reopenCamera(facing));
+            await (this.line !== null
+                ? this.line.turn(facing)
+                : this.reopenCamera(facing));
             this.mine({ facing });
         } catch {
             // A device with one camera keeps the one it has.
@@ -355,7 +403,9 @@ export class CallRoomStore {
         this.set({ phase: isBack ? 'coming_back' : 'entering' });
         await this.closeLine();
         const [answer, file] = await Promise.all([
-            requestJson<CallPlace>(this.page.urls.token, { body: takeOver || isBack ? { take_over: true } : {} }),
+            requestJson<CallPlace>(this.page.urls.token, {
+                body: takeOver || isBack ? { take_over: true } : {},
+            }),
             this.load(),
         ]);
 
@@ -375,12 +425,17 @@ export class CallRoomStore {
             return;
         }
         this.place = answer.data;
-        const line: CallLine = new file.CallLine(this.page.media, this.devices, {
-            change: (view) => this.line === line && this.set({ line: view }),
-            published: () => void this.published(),
-            gone: (why) => this.line === line && this.gone(why),
-            minute: (numbers) => void this.countMinute(numbers),
-        });
+        const line: CallLine = new file.CallLine(
+            this.page.media,
+            this.devices,
+            {
+                change: (view) =>
+                    this.line === line && this.set({ line: view }),
+                published: () => void this.published(),
+                gone: (why) => this.line === line && this.gone(why),
+                minute: (numbers) => void this.countMinute(numbers),
+            },
+        );
         this.line = line;
 
         try {
@@ -402,14 +457,19 @@ export class CallRoomStore {
         await this.published();
     }
 
-    private refused(answer: Extract<JsonResult<CallPlace>, { ok: false }>): void {
+    private refused(
+        answer: Extract<JsonResult<CallPlace>, { ok: false }>,
+    ): void {
         if (answer.status === 0 || answer.status >= 500) {
             this.tryAgain('no_line', answer.message);
 
             return;
         }
         this.wantsIn = false;
-        this.goOutside({ code: answer.code === 'other_device' ? 'other_device' : 'refused', words: answer.message });
+        this.goOutside({
+            code: answer.code === 'other_device' ? 'other_device' : 'refused',
+            words: answer.message,
+        });
         void this.ask();
     }
 
@@ -435,7 +495,12 @@ export class CallRoomStore {
         void this.ask().then(() => {
             const { room, isOver, me } = this.view.state;
 
-            if (this.wantsIn && !isOver && room !== null && me?.takenOut !== 'right_lost') {
+            if (
+                this.wantsIn &&
+                !isOver &&
+                room !== null &&
+                me?.takenOut !== 'right_lost'
+            ) {
                 this.tryAgain('lost');
             } else {
                 this.wantsIn = false;
@@ -455,10 +520,14 @@ export class CallRoomStore {
 
             return;
         }
-        const pause = COME_BACK_MS[Math.min(this.tries, COME_BACK_MS.length - 1)];
+        const pause =
+            COME_BACK_MS[Math.min(this.tries, COME_BACK_MS.length - 1)];
         this.tries += 1;
         this.set({ phase: 'coming_back', problem: { code, words } });
-        this.comeBackTimer = window.setTimeout(() => void this.enter(true), pause);
+        this.comeBackTimer = window.setTimeout(
+            () => void this.enter(true),
+            pause,
+        );
     }
 
     private goOutside(problem: Problem | null): void {
@@ -479,10 +548,16 @@ export class CallRoomStore {
         await this.ask();
     }
 
-    private async countMinute(numbers: Parameters<ConstructorParameters<LineFile['CallLine']>[2]['minute']>[0]): Promise<void> {
+    private async countMinute(
+        numbers: Parameters<
+            ConstructorParameters<LineFile['CallLine']>[2]['minute']
+        >[0],
+    ): Promise<void> {
         const at = new Date(Date.parse(this.view.state.now));
         at.setUTCSeconds(0, 0);
-        await requestJson(this.page.urls.numbers, { body: { minute: at.toISOString(), ...numbers } });
+        await requestJson(this.page.urls.numbers, {
+            body: { minute: at.toISOString(), ...numbers },
+        });
     }
 
     /** "I wanted to come in and could not": nobody pays for it (decision 11). */
@@ -521,19 +596,41 @@ export class CallRoomStore {
     /** A write of the doctor. The answer brings the new state, so nothing is asked twice. */
     act = async (
         url: string | null,
-        { method = 'POST', body, headers }: { method?: 'POST' | 'PUT'; body?: Record<string, unknown>; headers?: Record<string, string> } = {},
+        {
+            method = 'POST',
+            body,
+            headers,
+        }: {
+            method?: 'POST' | 'PUT';
+            body?: Record<string, unknown>;
+            headers?: Record<string, string>;
+        } = {},
     ): Promise<JsonResult<CallDoctorAnswer> | null> => {
         if (url === null || this.view.isBusy) {
             return null;
         }
         this.set({ isBusy: true, problem: null });
-        const answer = await requestJson<CallDoctorAnswer>(url, { method, body, headers });
+        const answer = await requestJson<CallDoctorAnswer>(url, {
+            method,
+            body,
+            headers,
+        });
         this.set({ isBusy: false });
 
         if (answer.ok) {
             this.take(answer.data.state);
         } else {
-            this.set({ problem: { code: answer.status === 0 ? 'no_line' : answer.code === null ? 'failed' : 'refused', words: answer.message } });
+            this.set({
+                problem: {
+                    code:
+                        answer.status === 0
+                            ? 'no_line'
+                            : answer.code === null
+                              ? 'failed'
+                              : 'refused',
+                    words: answer.message,
+                },
+            });
             void this.ask();
         }
 

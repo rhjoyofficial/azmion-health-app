@@ -67,7 +67,10 @@ export type LineView = {
     needsTap: boolean;
 };
 
-export type Devices = { sound: LocalAudioTrack | null; picture: LocalVideoTrack | null };
+export type Devices = {
+    sound: LocalAudioTrack | null;
+    picture: LocalVideoTrack | null;
+};
 
 export type Fault = 'denied' | 'missing' | 'busy' | 'no_browser' | 'other';
 
@@ -83,39 +86,73 @@ const OUT: LineView = {
 export function faultOf(error: unknown): Fault {
     const name = error instanceof Error ? error.name : '';
 
-    if (['NotAllowedError', 'SecurityError', 'PermissionDeniedError'].includes(name)) {
+    if (
+        ['NotAllowedError', 'SecurityError', 'PermissionDeniedError'].includes(
+            name,
+        )
+    ) {
         return 'denied';
     }
 
-    if (['NotFoundError', 'DevicesNotFoundError', 'OverconstrainedError'].includes(name)) {
+    if (
+        [
+            'NotFoundError',
+            'DevicesNotFoundError',
+            'OverconstrainedError',
+        ].includes(name)
+    ) {
         return 'missing';
     }
 
-    return ['NotReadableError', 'TrackStartError', 'AbortError'].includes(name) ? 'busy' : 'other';
+    return ['NotReadableError', 'TrackStartError', 'AbortError'].includes(name)
+        ? 'busy'
+        : 'other';
 }
 
 /** H.264 where the browser can send it, else VP8 (decision 14). */
 function pictureCodec(): 'h264' | 'vp8' {
     const codecs = RTCRtpSender.getCapabilities?.('video')?.codecs ?? [];
 
-    return codecs.some(({ mimeType }) => mimeType.toLowerCase() === 'video/h264') ? 'h264' : 'vp8';
+    return codecs.some(
+        ({ mimeType }) => mimeType.toLowerCase() === 'video/h264',
+    )
+        ? 'h264'
+        : 'vp8';
 }
 
-function cameraOf(media: CallMedia, facing: 'user' | 'environment'): VideoCaptureOptions {
+function cameraOf(
+    media: CallMedia,
+    facing: 'user' | 'environment',
+): VideoCaptureOptions {
     return {
         facingMode: facing,
         frameRate: PICTURES_A_SECOND,
-        resolution: { width: Math.round((media.lines * 16) / 9), height: media.lines, frameRate: PICTURES_A_SECOND },
+        resolution: {
+            width: Math.round((media.lines * 16) / 9),
+            height: media.lines,
+            frameRate: PICTURES_A_SECOND,
+        },
     };
 }
 
 export const openMicrophone = (): Promise<LocalAudioTrack> =>
-    createLocalAudioTrack({ echoCancellation: true, noiseSuppression: true, autoGainControl: true });
+    createLocalAudioTrack({
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+    });
 
-export const openCamera = (media: CallMedia, facing: 'user' | 'environment' = 'user'): Promise<LocalVideoTrack> =>
-    createLocalVideoTrack(cameraOf(media, facing));
+export const openCamera = (
+    media: CallMedia,
+    facing: 'user' | 'environment' = 'user',
+): Promise<LocalVideoTrack> => createLocalVideoTrack(cameraOf(media, facing));
 
-export const drawable = (track: { sid?: string; mediaStreamTrack: MediaStreamTrack; attach: (e: HTMLMediaElement) => HTMLMediaElement; detach: (e: HTMLMediaElement) => HTMLMediaElement }): Picture => ({
+export const drawable = (track: {
+    sid?: string;
+    mediaStreamTrack: MediaStreamTrack;
+    attach: (e: HTMLMediaElement) => HTMLMediaElement;
+    detach: (e: HTMLMediaElement) => HTMLMediaElement;
+}): Picture => ({
     id: track.sid ?? track.mediaStreamTrack.id,
     attach: (element) => void track.attach(element),
     detach: (element) => void track.detach(element),
@@ -125,7 +162,10 @@ export class CallLine {
     private readonly room: Room;
     private readonly judge = new NetworkJudge();
     private readonly sounds = new Map<string, HTMLMediaElement>();
-    private readonly pictures = new Map<string, { of: object; picture: Picture }>();
+    private readonly pictures = new Map<
+        string,
+        { of: object; picture: Picture }
+    >();
     private view: LineView = OUT;
     private mayHear = false;
     private isClosed = false;
@@ -158,14 +198,17 @@ export class CallLine {
                 simulcast: false,
                 backupCodec: false,
                 videoCodec: pictureCodec(),
-                videoEncoding: { maxBitrate: media.kbps * 1000, maxFramerate: PICTURES_A_SECOND },
+                videoEncoding: {
+                    maxBitrate: media.kbps * 1000,
+                    maxFramerate: PICTURES_A_SECOND,
+                },
                 degradationPreference: 'maintain-resolution',
                 audioPreset: { maxBitrate: SOUND_BITS },
                 red: true,
                 dtx: true,
             },
         });
-        this.listen();
+        this.follow();
     }
 
     async open(url: string, token: string): Promise<void> {
@@ -237,7 +280,7 @@ export class CallLine {
         this.look();
     }
 
-    private listen(): void {
+    private follow(): void {
         const look = () => this.look();
         const subscribe = () => this.subscribe();
         this.room
@@ -253,17 +296,26 @@ export class CallLine {
             .on(RoomEvent.ParticipantDisconnected, look)
             .on(RoomEvent.TrackPublished, subscribe)
             .on(RoomEvent.TrackUnpublished, look)
-            .on(RoomEvent.TrackSubscribed, (track, _publication, { identity }) => {
-                if (track.kind === Track.Kind.Audio) {
-                    this.sounds.set(`${identity} ${track.sid}`, track.attach());
-                }
-                look();
-            })
-            .on(RoomEvent.TrackUnsubscribed, (track, _publication, { identity }) => {
-                track.detach().forEach((element) => element.remove());
-                this.sounds.delete(`${identity} ${track.sid}`);
-                look();
-            })
+            .on(
+                RoomEvent.TrackSubscribed,
+                (track, _publication, { identity }) => {
+                    if (track.kind === Track.Kind.Audio) {
+                        this.sounds.set(
+                            `${identity} ${track.sid}`,
+                            track.attach(),
+                        );
+                    }
+                    look();
+                },
+            )
+            .on(
+                RoomEvent.TrackUnsubscribed,
+                (track, _publication, { identity }) => {
+                    track.detach().forEach((element) => element.remove());
+                    this.sounds.delete(`${identity} ${track.sid}`);
+                    look();
+                },
+            )
             .on(RoomEvent.ParticipantPermissionsChanged, (_before, who) => {
                 if (who.identity === this.room.localParticipant.identity) {
                     void this.send();
@@ -287,7 +339,9 @@ export class CallLine {
         this.on.gone(
             reason === DisconnectReason.DUPLICATE_IDENTITY
                 ? 'other_device'
-                : reason === DisconnectReason.PARTICIPANT_REMOVED || reason === DisconnectReason.ROOM_DELETED || reason === DisconnectReason.ROOM_CLOSED
+                : reason === DisconnectReason.PARTICIPANT_REMOVED ||
+                    reason === DisconnectReason.ROOM_DELETED ||
+                    reason === DisconnectReason.ROOM_CLOSED
                   ? 'taken_out'
                   : 'lost',
         );
@@ -310,7 +364,11 @@ export class CallLine {
             return;
         }
 
-        if (this.isClosed || this.room.state !== ConnectionState.Connected || me.permissions?.canPublish !== true) {
+        if (
+            this.isClosed ||
+            this.room.state !== ConnectionState.Connected ||
+            me.permissions?.canPublish !== true
+        ) {
             return;
         }
         this.isPublishing = true;
@@ -320,7 +378,10 @@ export class CallLine {
                 [Track.Source.Microphone, this.devices.sound],
                 [Track.Source.Camera, this.devices.picture],
             ] as const) {
-                if (track !== null && me.getTrackPublication(source) === undefined) {
+                if (
+                    track !== null &&
+                    me.getTrackPublication(source) === undefined
+                ) {
                     await me.publishTrack(track, { source });
                     this.on.published();
                 }
@@ -339,12 +400,16 @@ export class CallLine {
     }
 
     private subscribe(): void {
-        const may = this.mayHear && this.room.localParticipant.permissions?.canSubscribe === true;
+        const may =
+            this.mayHear &&
+            this.room.localParticipant.permissions?.canSubscribe === true;
         const wantsPicture = this.judge.verdict().down === 'on';
 
         for (const other of this.room.remoteParticipants.values()) {
             for (const publication of other.trackPublications.values() as IterableIterator<RemoteTrackPublication>) {
-                const isWanted = may && (publication.kind === Track.Kind.Audio || wantsPicture);
+                const isWanted =
+                    may &&
+                    (publication.kind === Track.Kind.Audio || wantsPicture);
 
                 if (publication.isDesired !== isWanted) {
                     publication.setSubscribed(isWanted);
@@ -360,9 +425,18 @@ export class CallLine {
         }
         const { state, localParticipant: me } = this.room;
         this.view = {
-            status: state === ConnectionState.Connected ? 'in' : state === ConnectionState.Disconnected || state === ConnectionState.Connecting ? 'out' : 'reconnecting',
-            others: [...this.room.remoteParticipants.values()].map((other) => this.seen(other)),
-            isSending: me.getTrackPublication(Track.Source.Microphone) !== undefined,
+            status:
+                state === ConnectionState.Connected
+                    ? 'in'
+                    : state === ConnectionState.Disconnected ||
+                        state === ConnectionState.Connecting
+                      ? 'out'
+                      : 'reconnecting',
+            others: [...this.room.remoteParticipants.values()].map((other) =>
+                this.seen(other),
+            ),
+            isSending:
+                me.getTrackPublication(Track.Source.Microphone) !== undefined,
             network: this.judge.verdict(),
             needsTap: this.sounds.size > 0 && !this.room.canPlaybackAudio,
         };
@@ -378,13 +452,21 @@ export class CallLine {
             isSpeaking: other.isSpeaking,
             sendsPicture: camera !== undefined && !camera.isMuted,
             hasSound: isHeard(other),
-            isWeak: [ConnectionQuality.Poor, ConnectionQuality.Lost].includes(other.connectionQuality),
-            picture: track === undefined || camera?.isMuted === true ? null : this.picture(other.identity, track),
+            isWeak: [ConnectionQuality.Poor, ConnectionQuality.Lost].includes(
+                other.connectionQuality,
+            ),
+            picture:
+                track === undefined || camera?.isMuted === true
+                    ? null
+                    : this.picture(other.identity, track),
         };
     }
 
     /** The same object for the same track, so a page does not attach it anew with every look. */
-    private picture(place: string, track: Parameters<typeof drawable>[0]): Picture {
+    private picture(
+        place: string,
+        track: Parameters<typeof drawable>[0],
+    ): Picture {
         const known = this.pictures.get(place);
 
         if (known?.of === track) {
@@ -438,33 +520,77 @@ export class CallLine {
         const { devices, room } = this;
         const quality = room.localParticipant.connectionQuality;
         this.on.minute({
-            kbps: Math.round(((sample.receivedBytes - start.receivedBytes + sample.sentBytes - start.sentBytes) * 8) / (sample.at - start.at)),
+            kbps: Math.round(
+                ((sample.receivedBytes -
+                    start.receivedBytes +
+                    sample.sentBytes -
+                    start.sentBytes) *
+                    8) /
+                    (sample.at - start.at),
+            ),
             lost: lostOfThousand(start, sample),
-            delay_ms: sample.delayMs === null ? null : Math.round(sample.delayMs),
+            delay_ms:
+                sample.delayMs === null ? null : Math.round(sample.delayMs),
             quality: quality === ConnectionQuality.Unknown ? null : quality,
             video_on: devices.picture !== null && !devices.picture.isMuted,
         });
     }
 
     private async sample(): Promise<Sample> {
-        const sample: Sample = { at: performance.now(), received: 0, receivedLost: 0, receivedBytes: 0, sentBytes: 0, sentLostShare: null, delayMs: null, isHeldBack: false, isPaused: false };
+        const sample: Sample = {
+            at: performance.now(),
+            received: 0,
+            receivedLost: 0,
+            receivedBytes: 0,
+            sentBytes: 0,
+            sentLostShare: null,
+            delayMs: null,
+            isHeldBack: false,
+            isPaused: false,
+        };
         const me = this.room.localParticipant;
         const mine = [...me.trackPublications.values()].map((one) => one.track);
-        const theirs = [...this.room.remoteParticipants.values()].flatMap((one) => [...one.trackPublications.values()]);
-        sample.isPaused = theirs.some(({ track }) => track?.streamState === Track.StreamState.Paused);
-        const reports = await Promise.all([...mine, ...theirs.map((one) => one.track)].map(async (track) => {
-            try {
-                return await (track as { getRTCStatsReport?: () => Promise<RTCStatsReport | undefined> } | undefined)?.getRTCStatsReport?.();
-            } catch {
-                // The track ended while we asked.
-                return undefined;
-            }
-        }));
+        const theirs = [...this.room.remoteParticipants.values()].flatMap(
+            (one) => [...one.trackPublications.values()],
+        );
+        sample.isPaused = theirs.some(
+            ({ track }) => track?.streamState === Track.StreamState.Paused,
+        );
+        const reports = await Promise.all(
+            [...mine, ...theirs.map((one) => one.track)].map(async (track) => {
+                try {
+                    return await (
+                        track as
+                            | {
+                                  getRTCStatsReport?: () => Promise<
+                                      RTCStatsReport | undefined
+                                  >;
+                              }
+                            | undefined
+                    )?.getRTCStatsReport?.();
+                } catch {
+                    // The track ended while we asked.
+                    return undefined;
+                }
+            }),
+        );
 
-        reports.forEach((report) => report?.forEach((row: Record<string, unknown>) => read(sample, row)));
+        reports.forEach((report) =>
+            report?.forEach((row: Record<string, unknown>) =>
+                read(sample, row),
+            ),
+        );
 
         // A track that ended takes its counters with it: then they begin anew, and nothing was lost.
-        return this.last !== null && sample.received < this.last.received ? { ...sample, receivedLost: Math.min(sample.receivedLost, this.last.receivedLost) } : sample;
+        return this.last !== null && sample.received < this.last.received
+            ? {
+                  ...sample,
+                  receivedLost: Math.min(
+                      sample.receivedLost,
+                      this.last.receivedLost,
+                  ),
+              }
+            : sample;
     }
 }
 
@@ -474,7 +600,8 @@ function isHeard(who: Participant): boolean {
     return sound !== undefined && !sound.isMuted;
 }
 
-const number = (value: unknown): number => (typeof value === 'number' ? value : 0);
+const number = (value: unknown): number =>
+    typeof value === 'number' ? value : 0;
 
 /** "Keep the size, drop pictures": less than this is no longer a moving face. A line that is only a little too small is not weak. */
 const isStarved = (row: Record<string, unknown>): boolean =>
@@ -494,10 +621,16 @@ function read(sample: Sample, row: Record<string, unknown>): void {
             sample.isHeldBack ||= isStarved(row);
             break;
         case 'remote-inbound-rtp':
-            sample.sentLostShare = Math.max(sample.sentLostShare ?? 0, number(row.fractionLost));
+            sample.sentLostShare = Math.max(
+                sample.sentLostShare ?? 0,
+                number(row.fractionLost),
+            );
 
             if (typeof row.roundTripTime === 'number') {
-                sample.delayMs = Math.max(sample.delayMs ?? 0, row.roundTripTime * 1000);
+                sample.delayMs = Math.max(
+                    sample.delayMs ?? 0,
+                    row.roundTripTime * 1000,
+                );
             }
             break;
     }

@@ -59,7 +59,9 @@ export function Tile({
                         aria-hidden="true"
                         className={cn(
                             'inline-flex items-center justify-center rounded-full bg-surface-primary-subtle text-text-link',
-                            isSmall ? 'size-12 text-body-strong' : 'size-20 text-h1',
+                            isSmall
+                                ? 'size-12 text-body-strong'
+                                : 'size-20 text-h1',
                         )}
                     >
                         {initials(name)}
@@ -78,17 +80,27 @@ export function Tile({
                     playsInline
                     muted
                     aria-label={t('call.picture_of', { name })}
-                    className={cn('size-full object-contain', isMirrored && '-scale-x-100')}
+                    className={cn(
+                        'size-full object-contain',
+                        isMirrored && '-scale-x-100',
+                    )}
                 />
             )}
             <figcaption className="absolute inset-x-2 bottom-2 flex min-w-0">
                 <span className="inline-flex max-w-full min-w-0 items-center gap-2 rounded-md bg-surface-card px-2 py-1 text-caption text-text-primary">
                     {hasSound ? null : (
-                        <Icon icon={MicOff} size="sm" label={t('call.sound_is_off')} className="text-text-warning" />
+                        <Icon
+                            icon={MicOff}
+                            size="sm"
+                            label={t('call.sound_is_off')}
+                            className="text-text-warning"
+                        />
                     )}
                     <span className="truncate">{name}</span>
                     {role === undefined || isSmall ? null : (
-                        <span className="shrink-0 text-text-secondary">{role}</span>
+                        <span className="shrink-0 text-text-secondary">
+                            {role}
+                        </span>
                     )}
                 </span>
             </figcaption>

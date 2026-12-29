@@ -31,9 +31,14 @@ export default function PatientCall(page: CallPage) {
     const title = t('call.title');
 
     return (
-        <AuthWorkArea surface="patient_web" title={title} activeKey="bookings" actingFor={null}>
+        <AuthWorkArea
+            surface="patient_web"
+            title={title}
+            activeKey="bookings"
+            actingFor={null}
+        >
             <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-6">
-                <CallHead page={page} title={title} />
+                <CallHead page={page} title={title} isInside={isInside} />
                 <Suspense fallback={null}>
                     <LiveCall channel={page.channel} onNews={news} />
                 </Suspense>
@@ -42,7 +47,9 @@ export default function PatientCall(page: CallPage) {
                 ) : (
                     <>
                         <ProblemLine view={view} room={room} />
-                        {state.ring?.isRinging === true && !isInside && page.isPatientSide ? (
+                        {state.ring?.isRinging === true &&
+                        !isInside &&
+                        page.isPatientSide ? (
                             <Ring
                                 doctor={page.doctor}
                                 isBusy={phase === 'entering'}
@@ -52,10 +59,17 @@ export default function PatientCall(page: CallPage) {
                         ) : null}
                         <Held state={state} isDoctor={false} />
                         {state.waitsFor === null || isPaused ? null : (
-                            <p role="status" className="text-body-strong text-text-primary">
+                            <p
+                                role="status"
+                                className="text-body-strong text-text-primary"
+                            >
                                 {opensAt !== null && !isOpen ? (
                                     <>
-                                        {t('call.opens_at')} <DateText value={opensAt} mode="datetime" />
+                                        {t('call.opens_at')}{' '}
+                                        <DateText
+                                            value={opensAt}
+                                            mode="datetime"
+                                        />
                                     </>
                                 ) : (
                                     t(`call.waits.${state.waitsFor}`)
@@ -69,12 +83,24 @@ export default function PatientCall(page: CallPage) {
                             </>
                         ) : (
                             <>
-                                <NetworkBar view={view} room={room} isVideo={false} />
+                                <NetworkBar
+                                    view={view}
+                                    room={room}
+                                    isVideo={false}
+                                />
                                 <PeopleStrip state={state} />
                                 {isPaused ? (
-                                    <p className="text-body text-text-secondary">{t('call.paused')}</p>
+                                    <p className="text-body text-text-secondary">
+                                        {t('call.paused')}
+                                    </p>
                                 ) : (
-                                    <DeviceCheck page={page} view={view} room={room} mayJoin={isOpen} joinLabel={t('call.join')} />
+                                    <DeviceCheck
+                                        page={page}
+                                        view={view}
+                                        room={room}
+                                        mayJoin={isOpen}
+                                        joinLabel={t('call.join')}
+                                    />
                                 )}
                             </>
                         )}

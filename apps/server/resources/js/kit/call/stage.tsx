@@ -25,7 +25,11 @@ import { Tile } from './tile';
 type Face = { person: CallPerson; seen: Seen | null };
 
 /** Who is in the room besides me: names from our server, pictures from the line. The one the call is with stands first. */
-export function facesOf(state: CallState, others: Seen[], isDoctor: boolean): Face[] {
+export function facesOf(
+    state: CallState,
+    others: Seen[],
+    isDoctor: boolean,
+): Face[] {
     const weight = ({ person }: Face) =>
         isDoctor
             ? ['patient', 'guardian', 'caregiver'].indexOf(person.role) + 1 || 9
@@ -51,14 +55,11 @@ export function useNames(): (person: CallPerson) => string {
 function Control({
     icon,
     label,
-    isOff = false,
     onPress,
     variant = 'secondary',
 }: {
     icon: LucideIcon;
     label: string;
-    /** The thing this button switches is off now. */
-    isOff?: boolean;
     onPress: () => void;
     variant?: 'secondary' | 'danger';
 }) {
@@ -66,7 +67,6 @@ function Control({
         <Button
             variant={variant}
             icon={icon}
-            aria-pressed={variant === 'danger' ? undefined : isOff}
             onClick={onPress}
             className="h-auto min-h-touch min-w-0 flex-1 flex-col gap-1 px-2 py-2 text-caption whitespace-normal sm:flex-none sm:flex-row sm:px-4 sm:text-button"
         >
@@ -83,19 +83,27 @@ export function CallClock({ state }: { state: CallState }) {
     if (since === null || since === undefined) {
         return null;
     }
-    const left = state.room?.endsAt === null || state.room === null ? null : secondsBetween(now, state.room.endsAt);
+    const left =
+        state.room?.endsAt === null || state.room === null
+            ? null
+            : secondsBetween(now, state.room.endsAt);
 
     return (
         <p className="flex flex-wrap items-baseline gap-x-3 text-body text-text-secondary">
             <span>
                 {t('call.clock')}{' '}
-                <strong role="timer" className="text-body-strong text-text-primary tabular-nums">
+                <strong
+                    role="timer"
+                    className="text-body-strong text-text-primary tabular-nums"
+                >
                     {formatClock(secondsBetween(since, now), digits)}
                 </strong>
             </span>
             {left !== null && left <= 300 ? (
                 <span role="status" className="text-text-warning">
-                    {t('call.ends_soon', { minutes: Math.max(1, Math.ceil(left / 60)) })}
+                    {t('call.ends_soon', {
+                        minutes: Math.max(1, Math.ceil(left / 60)),
+                    })}
                 </span>
             ) : null}
         </p>
@@ -133,7 +141,10 @@ export function Stage({
                 : t('call.no_picture.paused');
 
     return (
-        <section aria-label={t('call.room')} className="flex min-w-0 flex-col gap-4">
+        <section
+            aria-label={t('call.room')}
+            className="flex min-w-0 flex-col gap-4"
+        >
             <CallClock state={state} />
             <div className="relative h-[60svh] max-h-[40rem] min-h-72 min-w-0">
                 {first === undefined ? (
@@ -154,7 +165,11 @@ export function Stage({
                 <div className="absolute top-2 right-2 h-32 w-24 sm:h-40 sm:w-32">
                     <Tile
                         name={t('call.you')}
-                        picture={mine.pictureOn && line?.network.up !== 'off' ? mine.picture : null}
+                        picture={
+                            mine.pictureOn && line?.network.up !== 'off'
+                                ? mine.picture
+                                : null
+                        }
                         hasSound={mine.soundOn}
                         isMirrored={mine.facing === 'user'}
                         isSmall
@@ -163,7 +178,10 @@ export function Stage({
                 </div>
             </div>
             {rest.length === 0 ? null : (
-                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label={t('call.others')}>
+                <ul
+                    className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+                    aria-label={t('call.others')}
+                >
                     {rest.map(({ person, seen }) => (
                         <li key={person.place} className="h-32 min-w-0">
                             <Tile
@@ -184,29 +202,50 @@ export function Stage({
                 </Button>
             ) : null}
             <NetworkBar view={view} room={room} isVideo={isVideo} />
-            <div className="flex flex-wrap items-stretch gap-2" role="group" aria-label={t('call.buttons')}>
+            <div
+                className="flex flex-wrap items-stretch gap-2"
+                role="group"
+                aria-label={t('call.buttons')}
+            >
                 <Control
                     icon={mine.soundOn ? Mic : MicOff}
-                    label={t(mine.soundOn ? 'call.control.sound_off' : 'call.control.sound_on')}
-                    isOff={!mine.soundOn}
+                    label={t(
+                        mine.soundOn
+                            ? 'call.control.sound_off'
+                            : 'call.control.sound_on',
+                    )}
                     onPress={() => void room.setSound(!mine.soundOn)}
                 />
                 {isVideo ? (
                     <Control
                         icon={mine.pictureOn ? Camera : CameraOff}
-                        label={t(mine.pictureOn ? 'call.control.picture_off' : 'call.control.picture_on')}
-                        isOff={!mine.pictureOn}
+                        label={t(
+                            mine.pictureOn
+                                ? 'call.control.picture_off'
+                                : 'call.control.picture_on',
+                        )}
                         onPress={() => void room.setPicture(!mine.pictureOn)}
                     />
                 ) : null}
                 {isVideo && mine.picture !== null && mine.pictureOn ? (
-                    <Control icon={SwitchCamera} label={t('call.control.turn')} onPress={() => void room.turnCamera()} />
+                    <Control
+                        icon={SwitchCamera}
+                        label={t('call.control.turn')}
+                        onPress={() => void room.turnCamera()}
+                    />
                 ) : null}
-                <Control icon={LogOut} label={t('call.control.leave')} onPress={() => void room.leave()} />
+                <Control
+                    icon={LogOut}
+                    label={t('call.control.leave')}
+                    onPress={() => void room.leave()}
+                />
                 {ending}
             </div>
             {mine.soundOn ? null : (
-                <p role="status" className="flex items-center gap-2 text-body text-text-warning">
+                <p
+                    role="status"
+                    className="flex items-center gap-2 text-body text-text-warning"
+                >
                     <Icon icon={MicOff} size="sm" />
                     {t('call.muted')}
                 </p>

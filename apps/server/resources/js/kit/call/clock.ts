@@ -24,8 +24,12 @@ export function useServerNow(serverNow: string): number {
 }
 
 /** Whole seconds from one moment to another, never below 0. */
-export const secondsBetween = (from: number | string, to: number | string): number => {
-    const at = (moment: number | string) => (typeof moment === 'string' ? Date.parse(moment) : moment);
+export const secondsBetween = (
+    from: number | string,
+    to: number | string,
+): number => {
+    const at = (moment: number | string) =>
+        typeof moment === 'string' ? Date.parse(moment) : moment;
 
     return Math.max(0, Math.floor((at(to) - at(from)) / 1000));
 };

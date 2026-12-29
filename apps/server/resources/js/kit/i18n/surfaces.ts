@@ -58,12 +58,10 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
     patient_call: [
         'accounts',
         'auth',
-        'auth_errors',
         'call',
         'common',
         'data',
         'feedback',
-        'forms',
         'nav',
         'notices',
         'vault_pages',
@@ -71,7 +69,6 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
     console_call: [
         'accounts',
         'auth',
-        'auth_errors',
         'call',
         'common',
         'console_vault',
@@ -79,12 +76,9 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'doctors',
         'feedback',
         'fees',
-        'forms',
         'nav',
         'notices',
         'roster',
-        'schedule',
-        'videos_common',
     ],
     // Doctors.
     console: [

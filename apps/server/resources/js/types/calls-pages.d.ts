@@ -39,11 +39,20 @@ export type CallStatus =
 
 /** The first thing that is missing before the two can hear each other; the word is `call.waits.<value>`. */
 export type CallWaitsFor =
-    'doctor' | 'patient' | 'consent' | 'adult' | 'start' | 'gate';
+    | 'doctor'
+    | 'patient'
+    | 'consent'
+    | 'adult'
+    | 'start'
+    | 'gate';
 
 /** Why the page says it could not come in (`tried`). */
 export type CallTriedReason =
-    'no_microphone' | 'no_camera' | 'no_network' | 'no_browser' | 'other';
+    | 'no_microphone'
+    | 'no_camera'
+    | 'no_network'
+    | 'no_browser'
+    | 'other';
 
 export type CallPage = {
     /** Why: what this call is. Who: all. Basis: routes. */
@@ -260,7 +269,10 @@ export type CallForDoctor = {
 
 export type CallPoint = {
     /** Why: names the point in the write. Who: doctor. Basis: D18. */
-    key: 'said_name_degree' | 'confirmed_age_identity' | 'adult_present_for_child';
+    key:
+        | 'said_name_degree'
+        | 'confirmed_age_identity'
+        | 'adult_present_for_child';
     /** Why: ticked, does not apply, open. Who: doctor. Basis: D18. */
     state: 'open' | 'done' | 'not_applicable';
 };

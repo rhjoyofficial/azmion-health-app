@@ -6,7 +6,11 @@ import { useEcho } from '@/lib/echo';
 export type CallNews = 'state' | 'messages' | 'papers';
 
 const EVENTS = {
-    state: ['.consult.state_changed', '.consult.ring', '.consult.ring_declined'],
+    state: [
+        '.consult.state_changed',
+        '.consult.ring',
+        '.consult.ring_declined',
+    ],
     messages: ['.consult.message_created'],
     papers: ['.consult.file_shared'],
 };

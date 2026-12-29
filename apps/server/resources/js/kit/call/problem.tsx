@@ -4,7 +4,13 @@ import { Alert } from '@/kit/feedback/alert';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { CallRoomStore, CallView } from './room-store';
 
-export function ProblemLine({ view, room }: { view: CallView; room: CallRoomStore }) {
+export function ProblemLine({
+    view,
+    room,
+}: {
+    view: CallView;
+    room: CallRoomStore;
+}) {
     const { t } = useI18n();
     const { problem, phase } = view;
 
@@ -14,9 +20,18 @@ export function ProblemLine({ view, room }: { view: CallView; room: CallRoomStor
     }
 
     return (
-        <Alert tone={problem.code === 'other_device' ? 'warning' : 'danger'} announce title={problem.words ?? t(`call.problem.${problem.code}`)}>
+        <Alert
+            tone={problem.code === 'other_device' ? 'warning' : 'danger'}
+            announce
+            title={problem.words ?? t(`call.problem.${problem.code}`)}
+        >
             {problem.code === 'other_device' ? (
-                <Button size="sm" variant="secondary" className="mt-2" onClick={() => void room.join(true)}>
+                <Button
+                    size="sm"
+                    variant="secondary"
+                    className="mt-2"
+                    onClick={() => void room.join(true)}
+                >
                     {t('call.problem.here')}
                 </Button>
             ) : null}
