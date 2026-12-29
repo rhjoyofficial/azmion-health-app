@@ -99,6 +99,25 @@ describe('what waits for a second person', () => {
         expect(sent().url).toBe(asked.refuseUrl);
     });
 
+    it('says after a no-show what a no leaves: the share of the rule', async () => {
+        renderKit(
+            <MoneyHome
+                {...home}
+                waiting={{
+                    rows: [{ ...asked, asks: 'no_show' }],
+                    hasMore: false,
+                }}
+            />,
+        );
+        await press(`Say no: ${w('en', 'money_office.asks.no_show')}, 3,000৳`);
+
+        expect(
+            dialog().getByText(
+                w('en', 'money_office.waiting.refuse_no_show_body'),
+            ),
+        ).toBeInTheDocument();
+    });
+
     it('has no button for the one who asked, and says why', () => {
         renderKit(
             <MoneyHome

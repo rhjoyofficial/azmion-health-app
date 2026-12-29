@@ -69,7 +69,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // 13a and 15a joined: 146.
 // 13a group E: the night reads payments.nightly_check_limit (CompareBatch): one less.
 // 13a group E: the line on the page of finance reads reconciliation.red_after_days (NightLine): one less.
-const SETTINGS_NOT_READ_YET_MAX = 142;
+// plan-WP-12 decision 42: CheckNoShows reads noshow.doctor_flag_after_count: one less.
+const SETTINGS_NOT_READ_YET_MAX = 141;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -91,7 +92,6 @@ const SETTINGS_NOT_READ_YET = [
     'invite.reward_tokens', 'invite.reward_tokens_new_user',
     'low_data.video_off_by_default', 'loyalty.enabled',
     'loyalty.stack_with_perk', 'loyalty.window_days',
-    'noshow.doctor_flag_after_count',
     'notifications.lock_screen_detail',
     'pass.decision_minutes',
     'payments.gateway_fee_on_refund',

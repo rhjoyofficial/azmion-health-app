@@ -8,10 +8,13 @@ use App\Core\Http\ETag;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Booking\Contracts\CallPresence;
+use App\Modules\Booking\Contracts\OwnMoney;
 use App\Modules\Booking\Http\Support\BookingParts;
 use App\Modules\Booking\Http\Support\OfficeRows;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\Booking\Models\NoShowRecord;
 use App\Modules\Booking\Policies\BookingPolicy;
+use App\Modules\Booking\Support\BookingPermissions;
 use App\Modules\Booking\Support\RefundRule;
 use App\Modules\Payments\Contracts\RefundRequestDoor;
 use Carbon\CarbonImmutable;
@@ -29,6 +32,7 @@ final class ShowOfficeBooking
         private readonly Clock $clock,
         private readonly RefundRequestDoor $askRefund,
         private readonly CallPresence $presence,
+        private readonly OwnMoney $ownMoney,
     ) {}
 
     /**
@@ -61,8 +65,30 @@ final class ShowOfficeBooking
             // Only the words of the office: what the patient's side wrote is not for it.
             'cancelReason' => $byOffice ? $booking->cancel_reason : null,
             'cancel' => $this->cancel($viewer, $booking),
+            'noShow' => $this->noShow($viewer, $booking),
             'askRefundUrl' => $this->askRefund->of($viewer, $booking->id),
             'listUrl' => '/admin/bookings',
+        ];
+    }
+
+    /** @return array<string, string|bool|null>|null NoShowBlock */
+    private function noShow(User $viewer, Booking $booking): ?array
+    {
+        $record = NoShowRecord::query()->where('booking_id', $booking->id)->orderByDesc('detected_at')->first();
+        if ($record === null) {
+            return null;
+        }
+        $mayOverrule = $booking->refund_settled_at === null && $viewer->can(BookingPermissions::NO_SHOW_OVERRIDE) && ! $this->ownMoney->isOwn($viewer, $booking->id);
+
+        return [
+            'party' => $record->party,
+            'detectedAt' => $record->detected_at->toIso8601ZuluString(),
+            'overriddenAt' => $record->overridden_at?->toIso8601ZuluString(),
+            'overriddenBy' => OfficeRows::staffNames([$record->overridden_by])[$record->overridden_by] ?? null,
+            'overrideReason' => $record->override_reason,
+            'overrideUrl' => $mayOverrule ? "/admin/bookings/{$booking->id}/no-show" : null,
+            'isSettled' => $booking->refund_settled_at !== null,
+            'refundUrl' => $booking->refund_settled_at === null ? null : $this->askRefund->byHand($viewer, $booking->id),
         ];
     }
 

@@ -41,6 +41,7 @@
 // - A NAME is the name somebody gave, or null: never a masked phone in its place.
 import type { DoctorCardData } from '@/kit/display/doctor-card';
 import type { CursorMeta } from '@/kit/data/list-query';
+import type { NoShowBlock } from './queue-pages';
 
 // ---------------------------------------------------------------- Shared words
 
@@ -927,6 +928,8 @@ export type OfficeBookingPage = {
     cancelReason: string | null;
     /** Why: cancel; null when it is over or the viewer may not. Who: office with `booking.bookings.change`. Basis: D29. */
     cancel: OfficeCancel | null;
+    /** Why: who did not come, and where that is put right; null for every other booking. Who: office. Basis: D42. */
+    noShow: NoShowBlock | null;
     /** Why: where "the patient wants money back" is written down; null without the right, without money that could go back, with an open request, and for the own side. Who: office with `payments.refunds.request`. Basis: WP-13 D26. */
     askRefundUrl: string | null;
     /** Why: back to the list. Who: office. Basis: route table. */

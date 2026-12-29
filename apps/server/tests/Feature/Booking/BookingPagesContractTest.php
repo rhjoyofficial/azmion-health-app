@@ -264,6 +264,7 @@ const WP12A_FIELDS = [
         'refund' => 'RefundLine | null',
         'cancelReason' => 'string | null',
         'cancel' => 'OfficeCancel | null',
+        'noShow' => 'NoShowBlock | null',
         'askRefundUrl' => 'string | null',
         'listUrl' => 'string',
     ],

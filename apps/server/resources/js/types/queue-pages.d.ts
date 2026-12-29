@@ -248,6 +248,10 @@ export type NoShowBlock = {
     overriddenBy: string | null;
     /** Why: the reason. Who: office. Basis: D42. */
     overrideReason: string | null;
-    /** Why: POST { party, refund_bp, reason }; null once the money is settled or without the key. Who: office. Basis: D42. */
+    /** Why: POST { party, refund_bp, reason }; null once the money is settled, without the key, and for the own side. Who: office. Basis: D42. */
     overrideUrl: string | null;
+    /** Why: too late to overrule: more money back is a refund of its own. Who: office. Basis: D42. */
+    isSettled: boolean;
+    /** Why: the payment, where finance gives money back by hand; null before that and without the right. Support asks with `askRefundUrl` of the page. Who: office with `payments.refunds.issue`. Basis: D42, WP-13 D26. */
+    refundUrl: string | null;
 };
