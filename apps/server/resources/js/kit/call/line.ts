@@ -70,6 +70,9 @@ export type LineView = {
 export type Devices = {
     sound: LocalAudioTrack | null;
     picture: LocalVideoTrack | null;
+    /** Where the switches of the page stand. Nothing goes into the room against them. */
+    soundOn: boolean;
+    pictureOn: boolean;
 };
 
 export type Fault = 'denied' | 'missing' | 'busy' | 'no_browser' | 'other';
@@ -242,6 +245,7 @@ export class CallLine {
     async microphone(isOn: boolean): Promise<void> {
         const { sound } = this.devices;
         await (isOn ? sound?.unmute() : sound?.mute());
+        await this.send();
         this.look();
     }
 
@@ -252,6 +256,7 @@ export class CallLine {
             this.judge.switchOn('up');
         }
         await (isOn ? picture?.unmute() : picture?.mute());
+        await this.send();
         this.look();
     }
 
@@ -374,12 +379,20 @@ export class CallLine {
         this.isPublishing = true;
 
         try {
-            for (const [source, track] of [
-                [Track.Source.Microphone, this.devices.sound],
-                [Track.Source.Camera, this.devices.picture],
+            for (const [source, kind] of [
+                [Track.Source.Microphone, 'sound'],
+                [Track.Source.Camera, 'picture'],
             ] as const) {
+                // Asked anew for each: the first one took its time, and somebody may have pressed a switch.
+                const track = this.devices[kind];
+                const isOn =
+                    kind === 'sound'
+                        ? this.devices.soundOn
+                        : this.devices.pictureOn;
+
                 if (
                     track !== null &&
+                    isOn &&
                     me.getTrackPublication(source) === undefined
                 ) {
                     await me.publishTrack(track, { source });
