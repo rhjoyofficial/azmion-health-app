@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Booking\Models;
 
 use App\Core\Database\ModuleRecord;
+use Carbon\CarbonImmutable;
 use Database\Factories\Booking\NoShowRecordFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,6 +17,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * values the rule used; one record per booking and party. refund_id points at refunds (WP-04), journal_entry_id at
  * the Core ledger: uuid attributes.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property string $id
+ * @property string $booking_id
+ * @property 'patient'|'doctor' $party
+ * @property CarbonImmutable $detected_at
+ * @property array<string, int> $rule_snapshot
+ * @property int $fee_taka
+ * @property CarbonImmutable|null $overridden_at
+ * @property string|null $overridden_by
+ * @property string|null $override_reason
  */
 #[UseFactory(NoShowRecordFactory::class)]
 final class NoShowRecord extends Model
