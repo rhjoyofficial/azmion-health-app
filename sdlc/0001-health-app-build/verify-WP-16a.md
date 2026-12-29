@@ -1,0 +1,79 @@
+# Verify: WP-16a, the video and sound call
+
+- Reads `plan-WP-16.md`. This is the call itself: the room, the gate, the ring, the breaks, the end, the two pages. Recording is 16b, watching 16c. What stands beside the call (messages, papers, guests, numbers, the office pages, my data) is built by group D on top of this and adds its own part here.
+- Branch `wp/16-calls`, built 28 to 30 Dec 2026. PHP ran only in one-off containers on databases whose names begin with `dorodi_test_wp16a`; the call server was a container of its own (LiveKit 1.14.1).
+- Logs are named without their folder and beginning: `H:/WORK/AZMION/wp08-scratch/out/W16-<name>.txt`.
+
+## What was checked
+
+RESULTS_TABLE
+
+## Two browsers in one call
+
+`scripts/call-journeys.sh`: a patient on a phone-sized page and a doctor on a wide one, made-up camera and microphone, a real call server, every step by a press of a button.
+
+JOURNEY_TABLE
+
+## Where we depart from the plan
+
+| # | Plan | Built | Why |
+|---|---|---|---|
+| D1 | `call_sessions` without the name of the server | a column `node` | "the new start of one call server says nothing about the people on another" cannot be asked without it |
+| D2 | `call_sessions.started_at` unused | the moment the doctor pressed "Start"; `created_at` is when the room was opened | one moment, one meaning |
+| D3 | an end before the gate has a row of its own | `CallPresence` answers "the doctor was missing" | the no-show rule of WP-12b then does rows 1 and 3 alone, and there is one rule |
+| D4 | `call_participants.device_session_id` a bare id | a foreign key (`ON DELETE SET NULL`) with an index | nothing points into the empty |
+| D5 | one address for everybody on the patient's side | a guest has addresses without the person | the id of the person is none of a guest's business |
+| D6 | `call_invites.invited_user_id` NOT NULL | may be empty, with a hash and the last three digits of the number | a number without an account gets a row too; else the page would say who has an account |
+| D7 | an exception in `IdleTimeout` | none | the question without `X-Dorodi-Poll` counts as activity already |
+| D8 | some writes answer with a visit | every write answers JSON | a visit would take the page and the room with it |
+| D9 | the page asks every 10 seconds | every 1.5 seconds while only the last look before the gate is missing | seen with two browsers: up to 9 seconds of silence after "Start" |
+| D10 | the journeys as `npx playwright test calls/...` | one script, `tests/site/call-journeys.mjs`, like the other journeys of the house | the tree has no Playwright test runner, only the library |
+
+## Threat model of 16a, with its tests
+
+| Danger | What stops it | Test |
+|---|---|---|
+| A stranger in the room | a place belongs to one login; random rooms, new for each try; a removed person's tokens die, also the one LiveKit gave | `TokenTest`, `CallIdorTest`, `RemovedTest` (real server) |
+| Somebody hears before both are there | nobody may send or hear before the gate; the page subscribes to nothing before it | `GateTest`; journeys step 3 |
+| A faked notice of the call server | signature with the hash of the body, a token of a patient is no signature; a true one only starts a question | `HookTest`, `LiveKitServerTest` |
+| A page that lies | rights in the token, names from our server, numbers without an effect on money | `TokenTest`, `GateTest` |
+| A real patient before the recording exists | two locks: never under `APP_ENV=production`, never without sample mode; `calls.enabled` is off | `PracticeLockTest` |
+| "Not there" because our side stood still | unknown is an answer of its own; nobody loses money on it | `PresenceTest`, `EveryEndTest` |
+| Two do one thing at the same time | the rows are locked in one order; the loser gets a clean answer | `Wp16RaceTest` C1 to C11 |
+| The camera on another page | `Permissions-Policy` gives the camera to the call pages alone; no other page of the app asks for it (checked by hand with git grep: only the microphone for the voice form, no `capture` field) | `CallPageTest` |
+| Names on a locked screen | the SMS of a ring names nobody | `RingTest` |
+| The secret of the call server | one class signs, in `Core/Crypto`; never in a page or a log | `tests/Architecture` |
+
+## Not checked
+
+- Real phones, mobile networks, TURN, battery, a phone turned round, an ordinary call in the middle (list in the plan, "What only two real phones can show"). See FOR JOY.
+- Firefox and Safari. The two browsers were Chromium.
+- 20 rooms at the same time with real browsers.
+- The new Bangla has not been read by a native reader.
+
+## TO CONNECT
+
+| With | What | Where |
+|---|---|---|
+| WP-12b | the end of "a doctor now": `PatientLine::end()` and `backInLine()`; the no-show job asks `CallPresence` | `Booking\Support\CallBooking::finish()`, `callOff()` |
+| WP-14 | the credit after a final consult | `Calls\Support\FinishConsult` |
+| WP-19 | is the yes still good after a pass, is an offer open | `Booking\Support\ConsentHolds`, asked by the gate, "Start" and the token |
+| WP-16b | the condition of the recorder in `OpenGate`; the two locks of `PracticeLock` go; consent by voice | |
+| WP-24 | the way in of the health worker | `Calls\Support\MayEnter` |
+
+## FOR JOY: the afternoon with two real phones
+
+Everything is prepared in `H:/WORK/AZMION/wp08-scratch/w16/phones`. No patient data; it is a page of its own beside the app. The PC opens four ports in your WLAN only while the script runs.
+
+1. Take an iPhone and an Android phone, both in the same WLAN as this PC, and charge them. A cheap phone with Android 10 comes third.
+2. Find the address of the PC: `ipconfig`, the line "IPv4 Address" of the WLAN, for example 192.168.1.4.
+3. In Git Bash: `sh H:/WORK/AZMION/wp08-scratch/w16/phones/phones.sh 192.168.1.4`. When Windows asks about node, allow private networks.
+4. On each phone open `http://192.168.1.4:57899` and install the certificate it gives. iPhone: Settings, General, VPN and Device Management, install; then General, About, Certificate Trust Settings, switch it on. Android: Settings, Security, install a CA certificate.
+5. Phone one opens `https://192.168.1.4:57898/?who=1`, phone two the same with `who=2`. Both press "Join". Hold them in two rooms, or they howl.
+6. Talk for two minutes. Then turn one phone round, press "Turn camera", lock the screen for ten seconds, let an ordinary call come in, plug a headset in and out.
+7. Switch one phone from WLAN off and on again. It should come back by itself within 20 seconds.
+8. Press "Leave", then "Join, UDP shut" on both: does the talk still come about?
+9. Leave both in the call for 15 minutes and note battery and warmth before and after.
+10. Stop with Ctrl+C, take the certificate off the phones again, and tell Claude "phones done". The answers are in `phones.log` in the same folder.
+
+Two different mobile networks and TURN need a server that the internet can reach; that part comes with the test server (WP-25).
