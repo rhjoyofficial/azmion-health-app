@@ -32,6 +32,8 @@ final class SupportFixtures
     public static function boot(string $at = '2027-01-15 06:00:00'): TestClock
     {
         $clock = FlowsFixtures::boot($at);
+        // What the pages are given is what counts here, not their built files.
+        test()->withoutVite();
         self::dangerList();
 
         return $clock;
@@ -92,6 +94,12 @@ final class SupportFixtures
     public static function chatOf(User $user, string $kind = 'chat'): SupportThread
     {
         return SupportThread::query()->where('user_id', $user->id)->where('kind', $kind)->orderByDesc('created_at')->firstOrFail();
+    }
+
+    /** The danger word that the page of this conversation shows now; it goes back with "I have seen it" and with an answer. */
+    public static function shown(User $reader, SupportThread $chat): ?string
+    {
+        return self::page($reader, "/admin/support/threads/{$chat->id}")['thread']['urgentAt'];
     }
 
     public static function task(string $kind): SupportTask

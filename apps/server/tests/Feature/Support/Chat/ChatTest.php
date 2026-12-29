@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Notify\SmsByNotice;
 use App\Modules\Support\Jobs\CloseQuietThreadsJob;
 use App\Modules\Support\Models\SupportMessage;
 use App\Modules\Support\Models\SupportThread;
@@ -27,6 +28,8 @@ function wp15bChatLines(): array
 }
 
 it('takes a message, shows it, and brings our answer to the person with one notice', function (): void {
+    // Its SMS is off until the office wants it.
+    MessageFixtures::setting(SmsByNotice::KEY, ['support' => true]);
     expect(SupportFixtures::page($this->patient, '/app/support')['chat'])->toBeNull();
 
     SupportFixtures::post($this->patient, '/app/support/messages', ['body' => 'I cannot find my receipt'])->assertRedirect();

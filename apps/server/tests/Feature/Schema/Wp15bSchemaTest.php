@@ -600,6 +600,7 @@ it('answers its questions from an index', function (string $sql, array $indexes)
     'Q10 my open one' => ["SELECT id FROM support_threads WHERE user_id = '01900000-0000-7000-8000-000000000001' AND kind = 'chat' AND status <> 'closed'", ['support_threads_one_open_unique', 'support_threads_user_created_index']],
     'Q10 the inbox' => ["SELECT id FROM support_threads WHERE status = 'open' ORDER BY created_at LIMIT 21", ['support_threads_status_created_at_index']],
     'quiet ones' => ["SELECT id FROM support_threads WHERE status = 'waiting_user' AND last_message_at < now() ORDER BY last_message_at LIMIT 500", ['support_threads_quiet_index']],
+    'Q18 the other messages about one booking' => ["SELECT id FROM message_logs WHERE must_arrive AND about_type = 'booking' AND about_id = '01900000-0000-7000-8000-000000000001' AND status = 'sent'", ['message_logs_must_arrive_about_index', '_about_id_created_at_idx']],
     'Q11 tasks' => ["SELECT id FROM support_tasks WHERE status = 'open' ORDER BY due_at LIMIT 21", ['support_tasks_status_due_at_index']],
     'Q11 complaints' => ["SELECT id FROM complaints WHERE status = 'open' ORDER BY due_at LIMIT 21", ['complaints_status_due_at_index']],
     'Q12 about a doctor' => ["SELECT id FROM complaints WHERE about_doctor_id = '01900000-0000-7000-8000-000000000001' ORDER BY created_at DESC LIMIT 21", ['complaints_about_doctor_index']],

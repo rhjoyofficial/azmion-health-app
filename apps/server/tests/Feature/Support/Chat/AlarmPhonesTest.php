@@ -49,7 +49,7 @@ it('adds a phone after its code, and shows it masked', function (): void {
     expect($page['phones'][0]['name'])->toBe('On call')
         ->and(json_encode($page['phones']))->not->toContain('1711000001')
         // The number stands neither in the history of the setting nor in the audit log.
-        ->and(json_encode(DB::table('audit_logs')->get()))->not->toContain('1711000001');
+        ->and(DB::table('audit_logs')->get()->map(fn (object $line): string => implode(' ', array_filter((array) $line, is_scalar(...))))->implode(' '))->not->toContain('1711000001');
     // Its code is used up.
     wp15bPhones('post', '/confirm', ['code' => $code]);
     expect(wp15bStored())->toHaveCount(1);

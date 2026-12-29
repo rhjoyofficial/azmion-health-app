@@ -174,6 +174,7 @@ it('writes the text of a booking that was cancelled after its start, too', funct
 });
 
 it('puts a booking whose doctor cannot come on the call list of the office, also when no SMS goes', function (): void {
+    $this->withoutVite();
     MessageFixtures::setting('notifications.sms_by_notice', ['booking_changed' => false]);
     $booking = MyBookingFixtures::paid($this->user, $this->person->id, $this->slot);
     OfficeFixtures::leave($booking);
@@ -181,7 +182,9 @@ it('puts a booking whose doctor cannot come on the call list of the office, also
     app()->call([new TellPatientsDoctorIsOutJob, 'handle']);
     OfficeFixtures::signIn(OfficeFixtures::office());
 
-    expect(textedTo(BookingNotices::DOCTOR_CANNOT_COME))->toBe([])
+    // One row says that the SMS is switched off (15b); nothing leaves.
+    expect(MessageLog::query()->where('channel', 'sms')->where('template_key', BookingNotices::DOCTOR_CANNOT_COME)->pluck('reason')->all())->toBe(['sms_off'])
+        ->and($this->sms->numbers())->not->toContain($this->user->phone_enc)
         ->and(AccessFixtures::notices($this->user, BookingNotices::DOCTOR_CANNOT_COME))->toBe(1)
         ->and(array_column(OfficeFixtures::rows('?filter[doctor_out]=1'), 'number'))->toBe([$booking->number]);
 });

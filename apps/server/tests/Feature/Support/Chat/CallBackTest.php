@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Phone\BdPhone;
 use App\Modules\Support\Models\SupportTask;
 use App\Modules\Support\Support\OpenHours;
 use Illuminate\Support\Facades\DB;
@@ -39,9 +40,9 @@ it('puts a call-back on the list at the time the person chose, one at a time', f
 
     $row = SupportFixtures::page($this->office, '/admin/support/tasks')['list']['data'];
     expect($row)->toHaveCount(1)
-        ->and([$row[0]['kind'], $row[0]['dueAt'], $row[0]['name'], $row[0]['phone'], $row[0]['isLate']])->toBe(['call_back', '2027-01-16T04:00:00Z', 'Rahima Begum', $this->patient->phone_enc, false])
+        ->and([$row[0]['kind'], $row[0]['dueAt'], $row[0]['name'], $row[0]['phone'], $row[0]['isLate']])->toBe(['call_back', '2027-01-16T04:00:00Z', 'Rahima Begum', BdPhone::mask((string) $this->patient->phone_enc), false])
         ->and(json_encode($row))->not->toContain('About my booking')
-        // The number stood in full on the page.
+        // The name of a person stood on the page.
         ->and(DB::table('access_logs')->where('subject_type', 'support_tasks')->where('user_id', $this->office->id)->count())->toBe(1)
         ->and(SupportFixtures::page($this->patient, '/app/support')['callBack'])->toBe(['at' => '2027-01-16T04:00:00Z', 'isOpen' => true]);
 });

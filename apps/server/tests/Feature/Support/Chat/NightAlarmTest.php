@@ -49,7 +49,8 @@ it('finds the phrases of the published list in both languages and any spelling, 
     'in the middle of another word' => ['the orchest pain', false],
     'something else' => ['I cannot find my receipt', false],
     'nothing' => ['', false],
-    'broken letters' => ["chest \xFF pain", false],
+    // A sign that cannot be read is a blank: better one alarm too many.
+    'broken letters' => ["chest \xFF pain", true],
 ]);
 
 it('compares nothing while no list is published', function (): void {
@@ -93,6 +94,7 @@ it('rings one round in ten minutes for the whole house, and what comes between i
     SupportFixtures::wakes(2);
     wp15bWrites('chest pain');
     foreach (range(1, 5) as $one) {
+        $this->clock->advance('1 second');
         SupportFixtures::post(SupportFixtures::patient("Person {$one}"), '/app/support/messages', ['body' => 'chest pain']);
     }
     $rounds = fn (): int => intdiv(DB::table('message_logs')->where('template_key', 'staff.danger_words')->count(), 2);
@@ -129,7 +131,7 @@ it('rings once more after a quarter of an hour, then it is a task for the mornin
     $row = SupportFixtures::page($this->office, '/admin/support/tasks')['list']['data'][0];
     expect([$row['name'], $row['phone'], $row['caseUrl']])->toBe([null, null, '/admin/support/threads/'.SupportFixtures::chatOf($this->patient)->id]);
     SupportFixtures::post($this->office, "/admin/support/tasks/{$task->id}/outcome", ['reached' => true, 'note' => 'fine'])->assertSessionHasErrors('form');
-    SupportFixtures::post($this->office, $row['caseUrl'].'/seen')->assertSessionHasNoErrors();
+    SupportFixtures::post($this->office, $row['caseUrl'].'/seen', ['urgent_at' => SupportFixtures::shown($this->office, SupportFixtures::chatOf($this->patient))])->assertSessionHasNoErrors();
     expect($task->refresh()->status)->toBe('done')->and(SupportFixtures::chatOf($this->patient)->urgent_seen_by)->toBe($this->office->id);
 });
 
@@ -145,7 +147,7 @@ it('begins again with a second danger word after "seen", also when the task has 
     wp15bWrites('chest pain');
     wp15bMinutes(15);
     $chat = SupportFixtures::chatOf($this->patient);
-    SupportFixtures::post($this->office, "/admin/support/threads/{$chat->id}/seen");
+    SupportFixtures::post($this->office, "/admin/support/threads/{$chat->id}/seen", ['urgent_at' => SupportFixtures::shown($this->office, $chat)]);
     expect($chat->refresh()->urgent_seen_at)->not->toBeNull();
     $rung = DB::table('message_logs')->where('template_key', 'staff.danger_words')->count();
     wp15bMinutes(30);
@@ -162,7 +164,7 @@ it('counts our answer as seen', function (): void {
     wp15bWrites('chest pain');
     $chat = SupportFixtures::chatOf($this->patient);
     SupportFixtures::post($this->office, "/admin/support/threads/{$chat->id}/close")->assertSessionHasErrors('form');
-    SupportFixtures::post($this->office, "/admin/support/threads/{$chat->id}/messages", ['body' => 'Call 999 now']);
+    SupportFixtures::post($this->office, "/admin/support/threads/{$chat->id}/messages", ['body' => 'Call 999 now', 'urgent_at' => SupportFixtures::shown($this->office, $chat)]);
     expect($chat->refresh()->urgent_seen_at)->not->toBeNull();
 });
 
