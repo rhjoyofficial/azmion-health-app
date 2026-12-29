@@ -6338,7 +6338,16 @@ components:
                 ends:
                     {
                         type: string,
-                        enum: [asking, paid, failed, held, wrong_sum, unused, over],
+                        enum:
+                            [
+                                asking,
+                                paid,
+                                failed,
+                                held,
+                                wrong_sum,
+                                unused,
+                                over,
+                            ],
                     }
                 checkout_id: { type: string, format: uuid }
         MyPayment:
