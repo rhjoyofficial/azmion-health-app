@@ -184,8 +184,10 @@ export class CallLine {
         private readonly on: {
             /** Something of the view is new. */
             change: (view: LineView) => void;
-            /** One of our own tracks has arrived: the server may look now. */
+            /** Our own tracks have arrived: the server may look now. */
             published: () => void;
+            /** The call server lets us hear the others. That alone plays nothing: the page asks our own server and calls hear(). */
+            allowed: () => void;
             gone: (why: Goodbye) => void;
             /** One whole minute of our own numbers. */
             minute: (numbers: Omit<CallMinute, 'minute'>) => void;
@@ -325,6 +327,10 @@ export class CallLine {
                 if (who.identity === this.room.localParticipant.identity) {
                     void this.send();
                     subscribe();
+
+                    if (who.permissions?.canSubscribe === true) {
+                        this.on.allowed();
+                    }
                 }
             })
             .on(RoomEvent.Reconnected, () => {
@@ -377,6 +383,7 @@ export class CallLine {
             return;
         }
         this.isPublishing = true;
+        let isNew = false;
 
         try {
             for (const [source, kind] of [
@@ -396,7 +403,7 @@ export class CallLine {
                     me.getTrackPublication(source) === undefined
                 ) {
                     await me.publishTrack(track, { source });
-                    this.on.published();
+                    isNew = true;
                 }
             }
         } catch {
@@ -404,6 +411,10 @@ export class CallLine {
         } finally {
             this.isPublishing = false;
             this.look();
+
+            if (isNew) {
+                this.on.published();
+            }
         }
 
         if (this.hasMissed) {

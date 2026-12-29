@@ -530,6 +530,8 @@ export class CallRoomStore {
                 change: (view) =>
                     this.line === line && this.set({ line: view }),
                 published: () => void this.published(),
+                // Nobody waits for the next question while the other one already talks.
+                allowed: () => void this.ask(),
                 gone: (why) => this.line === line && this.gone(why),
                 minute: (numbers) => void this.countMinute(numbers),
             },
@@ -552,6 +554,12 @@ export class CallRoomStore {
         }
         this.tries = 0;
         this.set({ phase: 'inside', problem: null });
+        const { room } = this.view.state;
+
+        // Back in a call whose gate is open: the page knew that before it came in.
+        if (room?.id === answer.data.session && room.hearsSince !== null) {
+            line.hear(true);
+        }
         await this.published();
     }
 
