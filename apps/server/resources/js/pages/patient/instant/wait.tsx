@@ -109,10 +109,11 @@ function Leave({
     const [isOpen, setIsOpen] = useState(false);
     const send = (refundTo: RefundTo | null) => {
         if (!visit.busy) {
-            router.delete(
+            router.visit(
                 offer.url,
                 nextPage(
                     visit.options({
+                        method: 'delete',
                         data: {
                             share_bp: offer.shareBp,
                             ...(refundTo === null
