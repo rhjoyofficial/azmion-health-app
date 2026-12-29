@@ -219,6 +219,10 @@ describe('the indexes and the way back', function (): void {
             ->toContain('journal_lines_account_newest_index');
     });
 
+    it('finds the accounts of doctors that are old enough to go by their index', function (): void {
+        expect(IndexPlan::of('SELECT id FROM payout_items WHERE account_enc IS NOT NULL AND marked_at <= now() ORDER BY marked_at LIMIT 500'))->toContain('payout_items_account_to_wipe_index');
+    });
+
     it('reads the answered differences, the last answer first, by their index', function (): void {
         expect(IndexPlan::of("SELECT id FROM money_differences WHERE status <> 'open' ORDER BY solved_at DESC, id DESC LIMIT 51"))->toContain('money_differences_closed_index');
     });
