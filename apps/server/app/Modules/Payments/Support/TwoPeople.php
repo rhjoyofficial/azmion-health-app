@@ -167,7 +167,7 @@ final class TwoPeople
         if ($beneficiaryId !== null) {
             $this->assertNotOwn($by, $beneficiaryId, $personId);
         }
-        $this->assertHolds($by, $kind);
+        $this->assertHolds($by, $kind, MoneyRights::OF_KIND[$kind] ?? null);
 
         $now = $this->clock->now();
         try {
@@ -205,7 +205,7 @@ final class TwoPeople
         } elseif ($this->isSamePerson($row->requested_by, $by->id)) {
             throw new PaymentProblem('second_person_same');
         }
-        $this->assertHolds($by, $row->kind);
+        $this->assertHolds($by, $row->kind, MoneyRights::toAgree($row->kind));
         if ($agrees) {
             if ($row->beneficiary_user_id !== null) {
                 $this->assertAskerIsNotOwn($row->requested_by, $row->beneficiary_user_id, $personId);
@@ -231,9 +231,8 @@ final class TwoPeople
             ->orderBy('id')->get();
     }
 
-    private function assertHolds(User $user, string $kind): void
+    private function assertHolds(User $user, string $kind, ?string $key): void
     {
-        $key = MoneyRights::OF_KIND[$kind] ?? null;
         if ($key === null || ! MoneyRights::holds($user->id, $key)) {
             throw new AuthorizationException("{$kind} needs the permission ".($key ?? 'of nobody').'.');
         }
