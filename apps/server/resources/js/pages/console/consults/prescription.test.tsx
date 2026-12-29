@@ -59,7 +59,10 @@ const preview: RxPreview = {
         lines: [
             {
                 name: 'PARATEST',
-                contents: ['paracetamol'],
+                contents: [
+                    { name: 'paracetamol', strength: '500 mg' },
+                    { name: 'caffeine', strength: null },
+                ],
                 strength: '500 mg',
                 route: 'oral',
                 typed: false,
@@ -376,6 +379,10 @@ describe('signing', () => {
             screen.queryByRole('button', { name: en('sign.sign') }),
         ).toBeNull();
         await lookAtIt();
+        // Every content by its name, with its own strength where we have one.
+        expect(
+            screen.getByText(/^paracetamol 500 mg \+ caffeine, /),
+        ).toBeVisible();
         await userEvent.dblClick(button(en('sign.sign')));
         const signed = sentTo('/console/prescriptions/p1/sign');
         expect(signed).toHaveLength(1);

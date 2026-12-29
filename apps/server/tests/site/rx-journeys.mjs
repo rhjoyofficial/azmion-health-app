@@ -69,6 +69,11 @@ async function whole(page, name) {
     assert.ok(wide <= 0, `${name}: ${wide} px stick out sideways`);
     const text = await page.locator('body').innerText();
     assert.doesNotMatch(text, /\brx_[a-z]+\.[a-z]/, `${name}: a bare key`);
+    assert.doesNotMatch(
+        text,
+        /\[object|undefined|NaN/,
+        `${name}: no words but a thing of the program`,
+    );
     await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
 }
 

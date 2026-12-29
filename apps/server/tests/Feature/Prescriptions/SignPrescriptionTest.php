@@ -95,6 +95,15 @@ it('gives one signature for two taps, with one key and with two', function (): v
     expect(DB::table('audit_logs')->where('action', 'prescription.signed')->count())->toBe(1);
 });
 
+it('shows every content of a line with its name and its strength, as the page reads it (RxWordsLine)', function (): void {
+    $contents = $this->postJson("/console/consults/{$this->consult->id}/prescription/preview", ['version' => $this->saved->json('version')])
+        ->assertOk()->json('words.lines.0.contents');
+
+    expect($contents)->toHaveCount(1)
+        ->and(array_keys($contents[0]))->toBe(['name', 'strength'])
+        ->and($contents[0]['name'])->toBe('paracetamol');
+});
+
 it('refuses words that changed after the preview', function (): void {
     $hash = ($this->hash)();
     RxFixtures::save($this->consult, $this->saved->json('lines'), $this->saved->json('version'), ['diagnosis' => 'Something else'])->assertOk();
