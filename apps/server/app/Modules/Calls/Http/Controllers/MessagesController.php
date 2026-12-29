@@ -26,7 +26,7 @@ final class MessagesController
     {
         $call = CallRequest::of($request);
         $request->validate(['after' => ['bail', 'nullable', 'string', 'uuid']]);
-        [$lines, $hasMore] = $read->handle($call->consult, $call->role, $request->filled('after') ? strtolower($request->string('after')->toString()) : null);
+        [$lines, $hasMore] = $read->handle($call->user, $call->consult, $call->role, $request->filled('after') ? strtolower($request->string('after')->toString()) : null);
 
         return new JsonResponse(['messages' => $this->rows($lines, $call->user->id), 'isOpen' => $beside->isOpen($call->consult, $call->role), 'hasMore' => $hasMore], 200, self::NOT_KEPT);
     }

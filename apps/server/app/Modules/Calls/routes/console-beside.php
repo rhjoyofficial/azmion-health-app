@@ -6,7 +6,7 @@ use App\Modules\Calls\Http\Controllers\MessagesController;
 use App\Modules\Calls\Support\CallPermissions;
 use Illuminate\Support\Facades\Route;
 
-// What stands beside a call, for its doctor (plan-WP-16, routes). The page itself stands in the access log, before any of it is asked.
+// What stands beside a call, for its doctor (plan-WP-16, routes). Whoever reads leaves a line in the access log (CallReads).
 Route::prefix('console/consults/{consult}/call')->middleware(['auth', 'device-session', 'surface:console', 'idle', 'auth-page'])
     ->name('console.consults.call.')->whereUuid('consult')->group(function (): void {
         Route::middleware('can:'.CallPermissions::CHAT)->group(function (): void {

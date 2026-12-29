@@ -6,15 +6,20 @@ namespace App\Modules\Calls\Support;
 
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
+use App\Models\User;
 use App\Modules\Booking\Support\CallBooking;
 use App\Modules\Booking\Support\ConsentHolds;
 use App\Modules\Calls\Enums\CallRole;
 use App\Modules\Calls\Enums\ConsultStatus;
+use App\Modules\Calls\Models\CallInvite;
 use App\Modules\Calls\Models\Consult;
+use Carbon\CarbonImmutable;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * When the lines and the papers beside a call may be read and written (plan-WP-16 decision 19): from `calls.chat_before_minutes` before
- * the start until the consult is closed. After that they are only read.
+ * the start until the consult is closed. After that they are only read, and by a guest not even that: they were asked into one call. A guest
+ * also sees only what was sent since their own yes (since()).
  *
  * Who asks is somebody MayEnter let in. One thing more counts for the doctor: a consult that was passed on shows the next doctor nothing
  * before the patient has said yes to them (plan-WP-19 decision 16).
@@ -30,6 +35,9 @@ final class BesideTheCall
 
     public function mayRead(Consult $consult, CallRole $role): bool
     {
+        if ($role->isGuest()) {
+            return $this->isTime($consult);
+        }
         if ($role !== CallRole::Doctor || $this->consent->holds($consult->booking_id, $consult->consent_record_id)) {
             return true;
         }
@@ -40,14 +48,34 @@ final class BesideTheCall
 
     public function isOpen(Consult $consult, CallRole $role): bool
     {
+        return $this->isTime($consult) && $this->mayRead($consult, $role);
+    }
+
+    /**
+     * From when on this reader sees what was sent: a guest since they took the invitation, everybody else from the first line (null).
+     *
+     * @throws NotFoundHttpException the invitation was taken back in this moment
+     */
+    public function since(User $reader, Consult $consult, CallRole $role): ?CarbonImmutable
+    {
+        if (! $role->isGuest()) {
+            return null;
+        }
+        $invite = CallInvite::query()->where('consult_id', $consult->id)->where('invited_user_id', $reader->id)
+            ->whereNotNull('accepted_at')->whereNull('revoked_at')->first(['id', 'accepted_at']);
+
+        return $invite->accepted_at ?? throw new NotFoundHttpException;
+    }
+
+    private function isTime(Consult $consult): bool
+    {
         if (! in_array($consult->status, [...ConsultStatus::OPEN, ConsultStatus::Ended->value], true)) {
             return false;
         }
         // "A doctor now" without a doctor yet: nobody would read it.
         $from = $this->bookings->facts($consult->booking_id)->from;
 
-        return $from !== null && $this->clock->now()->greaterThanOrEqualTo($from->subMinutes($this->settings->int('calls.chat_before_minutes')))
-            && $this->mayRead($consult, $role);
+        return $from !== null && $this->clock->now()->greaterThanOrEqualTo($from->subMinutes($this->settings->int('calls.chat_before_minutes')));
     }
 
     /** @throws CallProblem */
