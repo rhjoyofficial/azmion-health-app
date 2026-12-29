@@ -6,6 +6,7 @@ use App\Core\Ledger\EntryKind;
 use App\Models\User;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Payments\Models\DoctorEarning;
+use App\Modules\Payments\Models\MoneyApproval;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\PayoutItem;
 use App\Modules\Payments\Models\PayoutRun;
@@ -208,6 +209,11 @@ describe('the indexes and the way back', function (): void {
             [(string) Str::uuid7()]))->toContain('doctor_earnings_no_day_index');
     });
 
+    it('finds the shares that two people decide about by their index', function (): void {
+        expect(IndexPlan::of('SELECT id FROM doctor_earnings WHERE needs_decision_at IS NOT NULL AND released_at IS NULL AND release_at IS NULL AND share_taka > clawed_back_taka
+            ORDER BY needs_decision_at, id LIMIT 51'))->toContain('doctor_earnings_needs_decision_index');
+    });
+
     it('finds money that went back by the number of the bank', function (string $table): void {
         expect(IndexPlan::of("SELECT id FROM {$table} WHERE gateway_refund_ref = ANY(?)", ['{A1,B2}']))->toContain("{$table}_gateway_refund_ref_index");
     })->with(['refunds', 'wallet_payouts']);
@@ -232,6 +238,7 @@ describe('the indexes and the way back', function (): void {
         expect(fn () => wp13c_migration()->down())->toThrow(RuntimeException::class, $what);
     })->with([
         'an item that was marked' => [fn () => wp13c_approved_item()->update(wp13c_paid()), '1 payout items with the person who marked them'],
+        'a question about a left share' => [fn () => MoneyApproval::factory()->create(['kind' => 'left_share']), '1 questions about a share that nobody earned'],
         'a file with its sum' => [fn () => SettlementImport::factory()->create(['net_paisa' => 5]), '1 bank files with their sum'],
         'paisa' => [fn () => SettlementRow::factory()->create(['amount_taka' => null, 'amount_paisa' => 12_345]), '1 rows of a bank file with a refund or with paisa'],
     ]);
