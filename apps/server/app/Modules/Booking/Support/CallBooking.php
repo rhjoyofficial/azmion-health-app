@@ -140,6 +140,9 @@ final class CallBooking
             $this->slots->lock($seen->slot_id);
         }
 
-        return Booking::query()->whereKey($bookingId)->lockForUpdate()->firstOrFail();
+        // Written without a change, not only locked: at REPEATABLE READ the later of two would otherwise go on with what it read before.
+        DB::update('UPDATE bookings SET updated_at = updated_at WHERE id = ?', [$bookingId]);
+
+        return Booking::query()->findOrFail($bookingId);
     }
 }

@@ -27,13 +27,14 @@ use Illuminate\Support\Collection;
  * who came early and left before was not there, who left during the grace was.
  *
  * `Unknown` as soon as anything speaks against a judgement: nobody looked for a minute, the door was shut, the last good look is old, or
- * a side tried to come in and was never seen. Then no money moves and nobody gets a mark; the office decides.
+ * a side tried to come in and was never seen, or the doctor is still held up in the call before (DoctorStillBusy). Then no money moves and nobody gets a mark; the office decides.
  */
 final class CallTablePresence implements CallPresence
 {
     public function __construct(
         private readonly CallBooking $bookings,
         private readonly Sides $sides,
+        private readonly DoctorStillBusy $busy,
         private readonly SettingsService $settings,
         private readonly Clock $clock,
     ) {}
@@ -57,7 +58,9 @@ final class CallTablePresence implements CallPresence
             return Presence::Unknown;
         }
 
-        return $this->judge($consult, $facts, $facts->from, $now, $sessions);
+        $answer = $this->judge($consult, $facts, $facts->from, $now, $sessions);
+
+        return $answer === Presence::DoctorMissing && $this->busy->holdsUp($consult, $facts) ? Presence::Unknown : $answer;
     }
 
     /** @param  Collection<int, CallSession>  $sessions */

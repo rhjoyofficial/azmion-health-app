@@ -75,7 +75,10 @@ final class FinishConsult
             $this->notices->office($consult);
         }
         if ($outcome === 'not_enough') {
-            $this->refunds->owe($consult->booking_id, $this->settings->int('refunds.not_enough_service_bp'), 'call_not_enough');
+            $part = $this->settings->int('refunds.not_enough_service_bp');
+            if ($part > 0) {
+                $this->refunds->owe($consult->booking_id, $part, 'call_not_enough');
+            }
         }
         $this->audit->audit('call.decided', $session, $before, ['decision' => $decision->value, 'service_outcome' => $outcome, 'by_system' => $by === null], $reason);
         ConsultMoved::after($consult);

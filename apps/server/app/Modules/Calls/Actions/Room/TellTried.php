@@ -34,7 +34,7 @@ final class TellTried
     {
         $role = $this->mayEnter->assert($user, Consult::query()->findOrFail($consultId));
         DB::transaction(function () use ($user, $consultId, $reason, $role): void {
-            $consult = $this->rows->lock($consultId);
+            $consult = $this->rows->lockForPresence($consultId);
             if (! in_array($consult->status, ConsultStatus::OPEN, true)) {
                 throw CallProblem::over();
             }

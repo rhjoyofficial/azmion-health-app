@@ -6,6 +6,7 @@ namespace App\Modules\Calls\Http\Support;
 
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
+use App\Modules\Booking\Support\CallBooking;
 use App\Modules\Booking\Support\ConsentHolds;
 use App\Modules\Calls\Actions\Room\EndCall;
 use App\Modules\Calls\Enums\CallRole;
@@ -19,6 +20,7 @@ use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Calls\Models\ConsultChecklistItem;
 use App\Modules\Calls\Support\CallChecklist;
+use App\Modules\Calls\Support\DoctorStillBusy;
 use App\Modules\Calls\Support\MayEnter;
 use App\Modules\Calls\Support\Sides;
 use Carbon\CarbonImmutable;
@@ -38,6 +40,8 @@ final class CallState
         private readonly Sides $sides,
         private readonly MayEnter $mayEnter,
         private readonly ConsentHolds $consent,
+        private readonly CallBooking $bookings,
+        private readonly DoctorStillBusy $busy,
         private readonly EndCall $end,
         private readonly SettingsService $settings,
         private readonly Clock $clock,
@@ -62,7 +66,7 @@ final class CallState
                 'hearsSince' => self::iso($open->gate_opened_at),
                 'endsAt' => $open->gate_opened_at === null ? null : self::iso($open->gate_opened_at->addMinutes($this->settings->int('calls.max_minutes'))),
             ],
-            'waitsFor' => $isOver ? null : $this->waitsFor($consult, $open, $there),
+            'waitsFor' => $isOver ? null : $this->waitsFor($consult, $open, $there, $role),
             'people' => $this->people($there, $userId, $consult),
             'me' => $this->me($people, $userId),
             'ring' => $this->ring($open),
@@ -78,14 +82,15 @@ final class CallState
      * The first thing that is missing before the two can hear each other; null when they can.
      *
      * @param  Collection<int, CallParticipant>  $there
-     * @return 'doctor'|'start'|'consent'|'patient'|'adult'|'gate'|null
+     * @return 'doctor'|'doctor_late'|'start'|'consent'|'patient'|'adult'|'gate'|null
      */
-    private function waitsFor(Consult $consult, ?CallSession $open, Collection $there): ?string
+    private function waitsFor(Consult $consult, ?CallSession $open, Collection $there, CallRole $role): ?string
     {
         $isDoctorThere = $this->sides->doctor($there)->isNotEmpty();
 
         return match (true) {
-            ! $isDoctorThere => 'doctor',
+            // Late, and not why: nothing here speaks of another patient.
+            ! $isDoctorThere => $role !== CallRole::Doctor && $consult->started_at === null && $this->busy->holdsUp($consult, $this->bookings->facts($consult->booking_id)) ? 'doctor_late' : 'doctor',
             $this->sides->patient($there, $consult)->isEmpty() => 'patient',
             $open?->gate_opened_at !== null => null,
             ! $this->consent->holds($consult->booking_id, $consult->consent_record_id) => 'consent',

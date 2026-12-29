@@ -32,6 +32,15 @@ final class ConsultRows
         return $this->lock($consultId);
     }
 
+    /**
+     * For whoever writes who is there: seen, asked for a place, could not come in. While the call has not begun that decides about a
+     * no-show, and the no-show is judged under the lock of the booking; so the booking comes first here too (race C13).
+     */
+    public function lockForPresence(string $consultId): Consult
+    {
+        return Consult::query()->findOrFail($consultId, ['id', 'started_at'])->started_at === null ? $this->lockWithBooking($consultId) : $this->lock($consultId);
+    }
+
     /** The consult alone: for whoever writes only what lies behind it. */
     public function lock(string $consultId): Consult
     {

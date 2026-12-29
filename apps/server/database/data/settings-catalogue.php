@@ -2591,6 +2591,14 @@ return [
         'description' => 'A call that ended without an answer counts as held after so many minutes together. Below it the office decides, and the money waits.',
     ],
     [
+        'key' => 'noshow.doctor_busy_extra_minutes', 'spec_row' => null, 'type' => 'int',
+        'default' => 15,
+        'min' => 0, 'max' => 30, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'So many minutes after the doctor grace a doctor who is still in the call before does not count as missing. 0: no extra time.',
+    ],
+    [
         'key' => 'calls.office_answer_hours', 'spec_row' => null, 'type' => 'int',
         'default' => 24,
         'min' => 1, 'max' => 72, 'allowed' => null,
