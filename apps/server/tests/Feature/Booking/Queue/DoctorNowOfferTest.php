@@ -33,7 +33,7 @@ beforeEach(function (): void {
 });
 
 /** What the website and the menu of a signed-in patient show. @return array{0: string|null, 1: mixed} */
-function w12b_offered(): array
+function w12b_shownOffer(): array
 {
     app()->forgetScopedInstances();
 
@@ -60,7 +60,7 @@ function w12b_shut(): void
 it('is offered on the website and in the menu while it has a price', function (string $mode): void {
     Q::price(mode: $mode);
 
-    expect(w12b_offered())->toBe(['/app/instant', true]);
+    expect(w12b_shownOffer())->toBe(['/app/instant', true]);
     PeopleFixtures::visit('/app/instant')->assertRedirect($this->start);
     PeopleFixtures::visit($this->start)->assertOk();
 })->with(['video', 'audio']);
@@ -68,7 +68,7 @@ it('is offered on the website and in the menu while it has a price', function (s
 it('is offered nowhere without a price or without a way to pay, and its address leads to the usual booking', function (Closure $make): void {
     $make();
 
-    expect(w12b_offered())->toBe([null, null]);
+    expect(w12b_shownOffer())->toBe([null, null]);
     PeopleFixtures::visit('/app/instant')->assertRedirect($this->book);
     PeopleFixtures::visit($this->start)->assertRedirect($this->book);
 })->with([
@@ -93,7 +93,7 @@ it('is still offered while no shift runs: the page says when the next begins', f
     Q::price();
     DB::table('duty_shifts')->update(['ends_at' => now()]);
 
-    expect(w12b_offered())->toBe(['/app/instant', true]);
+    expect(w12b_shownOffer())->toBe(['/app/instant', true]);
     PeopleFixtures::visit($this->start)->assertOk();
 });
 
@@ -102,7 +102,7 @@ it('keeps the page of somebody who stands in the line when the price ends, for t
     $booking = Q::paid(Q::unpaid($this->user, $this->person));
     Q::newPrice(null);
 
-    expect(w12b_offered())->toBe([null, null])
+    expect(w12b_shownOffer())->toBe([null, null])
         ->and(PeopleFixtures::page($this->start)[1])->toMatchArray(['joinUrl' => null, 'runningUrl' => "/app/people/{$this->person->id}/bookings/{$booking->id}/queue"])
         ->and(Booking::query()->count())->toBe(1);
 });
