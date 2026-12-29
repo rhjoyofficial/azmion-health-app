@@ -39,6 +39,6 @@ final class NotTheirDoctor
         $logins = $doctorIds === [] ? [] : DB::table('doctors')->whereIn('id', $doctorIds)->pluck('id', 'user_id')->all();
         $close = $this->beside->among(array_map(strval(...), array_keys($logins)), array_values(array_unique($payers)), $personId);
 
-        return array_values(array_map(static fn (string $login): string => $logins[$login], $close));
+        return array_map(static fn (string $login): string => $logins[$login], $close);
     }
 }
