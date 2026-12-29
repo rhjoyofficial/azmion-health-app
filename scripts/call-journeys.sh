@@ -17,6 +17,8 @@ public=$(sed -n 's/^LIVEKIT_PUBLIC_URL=//p' "$CALL_ENV")
 name=${CALL_APP_NAME:-dorodi-call-journeys-$$}
 override=; [ -f "$root/infra/local/compose.worktree.yaml" ] && override="-f $root/infra/local/compose.worktree.yaml"
 
+# The code does not change during a journey, as on a real server: without this every question looks at thousands of files of the PC and
+# takes one to two seconds (measured 30 Dec: a bare /up 1.0 to 2.3 s), and the seconds of the journey say nothing about the call.
 stop() { docker rm -f "$name" >/dev/null 2>&1; }
 trap 'stop' EXIT
 trap 'exit 143' TERM INT
@@ -28,7 +30,7 @@ docker compose -p dorodi -f "$root/infra/local/compose.yaml" $override --env-fil
   -e APP_ENV=local -e APP_DEBUG=false -e APP_URL="$origin" -e DB_DATABASE="$db" -e LARAVEL_STORAGE_PATH=/tmp/site \
   -e CACHE_STORE=file -e SESSION_DRIVER=file -e LOG_CHANNEL=stderr -e QUEUE_CONNECTION=sync -e BROADCAST_CONNECTION=null \
   -e MAIL_MAILER=array -e PHP_CLI_SERVER_WORKERS=6 \
-  app sh -c 'mkdir -p /tmp/site/framework/cache/data /tmp/site/framework/sessions /tmp/site/framework/views /tmp/site/logs && cd public && exec timeout 1800 php -d opcache.enable_cli=1 -S 0.0.0.0:8000 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php' >/dev/null || exit 1
+  app sh -c 'mkdir -p /tmp/site/framework/cache/data /tmp/site/framework/sessions /tmp/site/framework/views /tmp/site/logs && cd public && exec timeout 1800 php -d opcache.enable_cli=1 -d opcache.validate_timestamps=0 -d opcache.max_accelerated_files=30000 -d realpath_cache_size=16M -d realpath_cache_ttl=3600 -S 0.0.0.0:8000 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php' >/dev/null || exit 1
 
 tries=0
 until curl -s -o /dev/null -f "$origin/up"; do
