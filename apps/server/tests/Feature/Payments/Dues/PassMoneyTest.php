@@ -167,7 +167,7 @@ describe('yes, and the difference later (P9)', function (): void {
 
         Pay::press((string) $started->paymentId);
         Pay::check((string) $started->paymentId);
-        expect(Pay::refunds())->toBe([['hold_expired_paid', 'approved', 150, 0, 150]])
+        expect(Pay::refunds())->toBe([['basket_changed', 'approved', 150, 0, 150]])
             ->and(Pay::balances())->toBe([1000 => 50, 1100 => 650, 1200 => 150, 2100 => 560, 2210 => 150, 4110 => 140]);
     });
 });
