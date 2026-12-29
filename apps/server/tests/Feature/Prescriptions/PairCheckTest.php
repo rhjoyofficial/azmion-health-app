@@ -7,8 +7,10 @@ use App\Core\Time\DhakaTime;
 use App\Modules\Prescriptions\Checks\Finding;
 use App\Modules\Prescriptions\Checks\Level;
 use App\Modules\Prescriptions\Models\MedicineInteraction;
+use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use App\Modules\Prescriptions\Support\RunningMedicines;
 use Database\Factories\Prescriptions\IngredientFactory;
+use Database\Factories\Prescriptions\PrescriptionVersionFactory;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\RxFixtures;
 
@@ -69,6 +71,20 @@ it('looks at what still runs elsewhere on Dorodi, and not at what is over', func
     expect(($this->found)())->toHaveCount(1);
     $this->clock->advance('1 day');
     expect(($this->found)())->toBe([]);
+});
+
+it('goes on looking at it after a change, with the lines of the change', function (): void {
+    ($this->pair)('aspirin', 'warfarin', 'major');
+    $other = RxFixtures::signedFor($this->consult->person_id, 'paracetamol');
+    RxFixtures::line($this->version, 'aspirin');
+    expect(($this->found)())->toBe([]);
+
+    $change = PrescriptionVersion::factory()->create(['prescription_id' => $other->id, 'version_no' => 2, 'amend_reason' => 'Another medicine']);
+    RxFixtures::line($change, 'warfarin');
+    PrescriptionVersion::query()->whereKey($other->current_version_id)->update(['status' => 'superseded']);
+    PrescriptionVersionFactory::sign($change);
+
+    expect($other->refresh()->status)->toBe('amended')->and(($this->found)())->toHaveCount(1);
 });
 
 it('gives the same answer, numbers and all, when the running medicine is hidden as when there is none', function (bool $fromAll): void {
