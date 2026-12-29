@@ -103,6 +103,15 @@ it('puts two lines of one moment one behind the other, so none is missed by "aft
     expect(array_column(chat16($this->scene->patient, $this->side."?after={$first}")->json('messages'), 'id'))->toBe([$second]);
 });
 
+it('misses no line that has the very same time as the last one', function (): void {
+    $ids = array_map(fn (string $line): string => CallMessage::factory()->create(['consult_id' => $this->scene->consultId, 'sender_user_id' => $this->scene->patient->id,
+        'body_enc' => $line, 'sent_at' => $this->scene->clock->now()])->id, ['One', 'Two', 'Three']);
+    sort($ids);
+    $after = fn (string $id): array => array_column(chat16($this->scene->patient, $this->side."?after={$id}")->json('messages'), 'id');
+
+    expect($after($ids[0]))->toBe([$ids[1], $ids[2]])->and($after($ids[1]))->toBe([$ids[2]])->and($after($ids[2]))->toBe([]);
+});
+
 it('takes no line of another consult as a place to go on from', function (): void {
     $other = CallMessage::factory()->create(['consult_id' => $this->scene->another()->consultId]);
     $answers = array_map(fn (string $after): array => [($answer = chat16($this->scene->patient, $this->side."?after={$after}"))->getStatusCode(), $answer->json('errors')], [$other->id, (string) Str::uuid7(), 'no-id']);
@@ -156,12 +165,77 @@ it('lets a guest write and read in their one call, and tells them no id of the p
         ->and((string) $seen->getContent())->not->toContain($this->scene->person->id)->not->toContain($this->scene->bookingId)->not->toContain($this->scene->patient->id);
 });
 
+it('shows a guest only what was written since their own yes, also when they ask for what came after an older line', function (): void {
+    $old = chat16($this->scene->patient, $this->side, CHAT16_LINE)->assertCreated()->json('id');
+    $this->scene->clock->advance('1 minute');
+    $guest = chat16_guest($this->scene);
+    $url = "/app/calls/{$this->scene->consultId}/call/messages";
+    expect(chat16($guest, $url)->assertOk()->json('messages'))->toBe([]);
+    $this->scene->clock->advance('1 minute');
+    chat16($this->scene->patient, $this->side, 'Hello uncle')->assertCreated();
+
+    expect(array_column(chat16($guest, $url)->json('messages'), 'body'))->toBe(['Hello uncle'])
+        // An older line is as unknown to them as one that does not exist.
+        ->and(chat16($guest, $url."?after={$old}")->assertStatus(422)->json('errors'))->toBe(chat16($guest, $url.'?after='.Str::uuid7())->json('errors'))
+        ->and(chat16($this->scene->patient, $this->side)->json('messages'))->toHaveCount(2);
+});
+
+it('shuts the lines for a guest with the consult, while the patient and the doctor still read them', function (string $end): void {
+    $guest = chat16_guest($this->scene);
+    $url = "/app/calls/{$this->scene->consultId}/call/messages";
+    $consult = DB::table('consults')->where('id', $this->scene->consultId);
+    chat16($guest, $url, 'I am here')->assertCreated();
+    if ($end === 'closed') {
+        $this->scene->talking(15);
+        $now = $this->scene->clock->now();
+        $consult->clone()->update(['status' => 'ended', 'ended_at' => $now, 'service_outcome' => 'enough']);
+        expect(chat16($guest, $url)->json('messages'))->toHaveCount(1);
+        $consult->clone()->update(['status' => 'closed', 'closed_at' => $now, 'checklist_done_at' => $now, 'close_kind' => 'signed']);
+    } else {
+        $consult->clone()->update(['status' => 'cancelled']);
+    }
+
+    expect(chat16($guest, $url)->assertOk()->json())->toBe(['messages' => [], 'isOpen' => false, 'hasMore' => false])
+        ->and(chat16($guest, $url, 'Hello?')->assertStatus(409)->json('code'))->toBe('chat_closed')
+        ->and(chat16($this->scene->patient, $this->side)->json('messages'))->toHaveCount(1)
+        ->and(chat16($this->scene->doctorLogin, $this->desk)->json('messages'))->toHaveCount(1);
+})->with(['closed', 'cancelled']);
+
+it('knows a guest no more whose invitation was taken back', function (): void {
+    $guest = chat16_guest($this->scene);
+    $url = "/app/calls/{$this->scene->consultId}/call/messages";
+    chat16($guest, $url, 'I am here')->assertCreated();
+    DB::table('call_invites')->where('invited_user_id', $guest->id)->update(['revoked_at' => $this->scene->clock->now()]);
+
+    chat16($guest, $url)->assertNotFound();
+    chat16($guest, $url, 'Hello?')->assertNotFound();
+});
+
+it('writes down that a doctor read the lines, once in 15 minutes, and "after" keeps no reading out', function (): void {
+    $line = chat16($this->scene->patient, $this->side, CHAT16_LINE)->json('id');
+    $read = [$this->scene->person->id, 'consult', 'DOC', $this->scene->consultId];
+    $reads = fn (): array => OfficeFixtures::reads($this->scene->doctorLogin);
+    chat16($this->scene->doctorLogin, $this->desk."?after={$line}")->assertOk();
+    expect($reads())->toBe([$read]);
+    $this->scene->clock->advance('14 minutes');
+    chat16($this->scene->doctorLogin, $this->desk)->assertOk();
+    expect($reads())->toBe([$read]);
+    $this->scene->clock->advance('2 minutes');
+    chat16($this->scene->doctorLogin, $this->desk)->assertOk();
+
+    expect($reads())->toBe([$read, $read])
+        // The own side reads its own: nobody is told about it.
+        ->and(DB::table('access_logs')->where('subject_id', $this->scene->consultId)->where('user_id', $this->scene->patient->id)->count())->toBe(0);
+});
+
 it('shows the next doctor nothing of it before the patient has said yes to them', function (): void {
     chat16($this->scene->patient, $this->side, CHAT16_LINE)->assertCreated();
     $next = RosterFixtures::doctor(['DUT'], 'Nasrin Jahan');
     $login = RosterFixtures::login($next);
     $this->scene->passTo($next);
-    expect(chat16($login, $this->desk)->assertOk()->json())->toBe(['messages' => [], 'isOpen' => false, 'hasMore' => false]);
+    expect(chat16($login, $this->desk)->assertOk()->json())->toBe(['messages' => [], 'isOpen' => false, 'hasMore' => false])
+        // Nothing was shown, so nothing was read.
+        ->and(OfficeFixtures::reads($login))->toBe([]);
     chat16($login, $this->desk, 'Hello')->assertStatus(409)->assertJsonPath('code', 'chat_closed');
 
     app(GiveBookingConsent::class)->handle($this->scene->patient, $this->scene->person->id, $this->scene->bookingId, 1, 'en');
