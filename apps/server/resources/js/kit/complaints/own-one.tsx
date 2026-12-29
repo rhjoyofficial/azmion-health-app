@@ -15,7 +15,8 @@ import { useI18n } from '@/kit/i18n/i18n';
 import { NotEmergency } from '@/kit/support/not-emergency';
 import { useKeyedSend } from '@/kit/support/use-keyed-send';
 import type { OwnComplaintLine, OwnComplaintPage } from '@/types/complaint-pages';
-import { BackLink, OwnState } from './parts';
+import { OwnState } from './own-state';
+import { BackLink } from './parts';
 
 const MOST_LETTERS = 2000;
 const CARD =

@@ -11,8 +11,9 @@ import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard, useAdminRun } from '@/kit/layouts/admin-page';
 import type { ComplaintLine, ComplaintPage } from '@/types/complaint-pages';
 import { AddVisit, ChangeCase } from './desk-change';
+import { DeskState } from './desk-state';
 import { Questions, WriteInCase } from './desk-write';
-import { DeskState, Fact } from './parts';
+import { Fact } from './parts';
 import type { DeskFrame } from './parts';
 
 export function DeskComplaint({

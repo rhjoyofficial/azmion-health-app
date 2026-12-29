@@ -7,7 +7,7 @@ import { problemOf, problemText } from '@/kit/auth/code-step';
 import { sendAction } from '@/kit/auth/step-up-dialog';
 import { errorWords } from '@/kit/forms/other-errors';
 import { useI18n } from '@/kit/i18n/i18n';
-import { newKey } from '@/kit/media/video-send';
+import { newKey } from '@/lib/new-key';
 import { isBehindWrite } from '@/lib/who-asked';
 
 export type KeyedWrite = {

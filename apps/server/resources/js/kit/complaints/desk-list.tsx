@@ -14,7 +14,7 @@ import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard } from '@/kit/layouts/admin-page';
 import { useFresh } from '@/kit/support/use-fresh';
 import type { ComplaintRow, ComplaintsPage } from '@/types/complaint-pages';
-import { DeskState } from './parts';
+import { DeskState } from './desk-state';
 import type { DeskFrame } from './parts';
 
 const EVERY_MS = 60_000;

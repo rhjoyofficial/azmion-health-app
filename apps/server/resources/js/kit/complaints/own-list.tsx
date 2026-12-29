@@ -21,7 +21,7 @@ import type {
     OwnComplaintRow,
     OwnComplaintsPage,
 } from '@/types/complaint-pages';
-import { OwnState } from './parts';
+import { OwnState } from './own-state';
 
 const MOST_LETTERS = 2000;
 const CARD =

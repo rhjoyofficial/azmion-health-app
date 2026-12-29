@@ -15,7 +15,7 @@ import { toast } from '@/kit/feedback/toast';
 import { errorWords } from '@/kit/forms/other-errors';
 import { useI18n } from '@/kit/i18n/i18n';
 import { useAdminStepUp } from '@/kit/layouts/admin-page';
-import { newKey } from '@/kit/media/video-send';
+import { newKey } from '@/lib/new-key';
 import { isBehindWrite } from '@/lib/who-asked';
 
 export type TextWrite = {

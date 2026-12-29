@@ -1,43 +1,9 @@
-// What the pages of complaints share: a state in words with a colour, a labelled value, and what a frame of the desk takes.
+// What the pages of complaints share: a labelled value, the way back, and what a frame of the desk takes. No words stand here: a patient
+// does not load those of the desk.
 import { Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import type { ComponentType, ReactNode } from 'react';
-import type { BadgeTone } from '@/kit/display/badge';
-import { Badge } from '@/kit/display/badge';
 import { Icon } from '@/kit/icons/icon';
-import { useI18n } from '@/kit/i18n/i18n';
-import type { ComplaintState, OwnComplaintState } from '@/types/complaint-pages';
-
-const OWN_TONES: Record<OwnComplaintState, BadgeTone> = {
-    received: 'warning',
-    in_review: 'info',
-    closed: 'success',
-};
-
-const TONES: Record<ComplaintState, BadgeTone> = {
-    open: 'warning',
-    acknowledged: 'info',
-    investigating: 'info',
-    escalated: 'danger',
-    resolved: 'success',
-    closed: 'neutral',
-};
-
-export function OwnState({ state }: { state: OwnComplaintState }) {
-    const { t } = useI18n();
-
-    return (
-        <Badge tone={OWN_TONES[state]}>{t(`complaints.state.${state}`)}</Badge>
-    );
-}
-
-export function DeskState({ state }: { state: ComplaintState }) {
-    const { t } = useI18n();
-
-    return (
-        <Badge tone={TONES[state]}>{t(`complaints_desk.state.${state}`)}</Badge>
-    );
-}
 
 export function Fact({
     label,
