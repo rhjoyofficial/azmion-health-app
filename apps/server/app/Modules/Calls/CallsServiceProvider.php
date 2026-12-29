@@ -10,6 +10,7 @@ use App\Core\Notify\Contracts\MayStillHear;
 use App\Core\Notify\Contracts\StillTrue;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
+use App\Modules\Booking\Contracts\CallDoor;
 use App\Modules\Booking\Contracts\CallPresence;
 use App\Modules\Calls\Support\CallTablePresence;
 use App\Modules\Calls\Support\DoctorOfConsult;
@@ -19,6 +20,7 @@ use App\Modules\Calls\Support\LiveKit\CallToken;
 use App\Modules\Calls\Support\LiveKit\LiveKitServer;
 use App\Modules\Calls\Support\RingStillRings;
 use App\Modules\Calls\Support\RingStillShown;
+use App\Modules\Calls\Support\WayToCall;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -32,6 +34,7 @@ final class CallsServiceProvider extends ServiceProvider
     {
         // Who was there, for the no-show rule of Booking; whose doctor reads a person, for every policy (RL-01).
         $this->app->bind(CallPresence::class, CallTablePresence::class);
+        $this->app->bind(CallDoor::class, WayToCall::class);
         $this->app->bind(ConsultAccessResolver::class, DoctorOfConsult::class);
         // plan-WP-15 decision 13: asked again when the SMS of a ring leaves.
         $this->app->afterResolving(AskAgain::class, function (AskAgain $ask, Application $app): void {

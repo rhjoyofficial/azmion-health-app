@@ -10,6 +10,7 @@ use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Booking\Actions\Booking\ListBookings;
+use App\Modules\Booking\Contracts\CallDoor;
 use App\Modules\Booking\Enums\BookingStatus;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Doctors\Support\CannotCome;
@@ -26,6 +27,7 @@ final class MyBookingPages
         private readonly IntakeParts $intake,
         private readonly MoveOffers $moves,
         private readonly CannotCome $cannotCome,
+        private readonly CallDoor $call,
         private readonly Clock $clock,
     ) {}
 
@@ -109,6 +111,7 @@ final class MyBookingPages
             'formClosed' => $this->parts->formClosed($viewer, $booking->person_id),
             'consent' => $isOver && $consent['state'] !== 'given' ? null : $consent,
             'bookAgainUrl' => $isOver ? "/app/people/{$booking->person_id}/book?doctor={$booking->doctor_id}" : null,
+            'callUrl' => $this->call->forPatient($booking->id, $booking->person_id),
         ];
     }
 
