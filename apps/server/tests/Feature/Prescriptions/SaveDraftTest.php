@@ -145,12 +145,13 @@ it('lets the doctor write after "no prescription" by mistake', function (): void
 });
 
 it('is not there for another doctor, before the call, or after the days of reading', function (): void {
-    [$other] = RxFixtures::writing();
+    [$other, $doctor] = RxFixtures::writing();
     RxFixtures::save($this->consult, [])->assertNotFound();
     $this->getJson("/console/consults/{$this->consult->id}/prescription")->assertNotFound();
     RxFixtures::save($other, [])->assertOk();
 
     $this->clock->advance('15 days');
+    RxFixtures::freshLogin($doctor);
     RxFixtures::save($other, [])->assertNotFound();
 });
 

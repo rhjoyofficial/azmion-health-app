@@ -92,7 +92,7 @@ it('is closed by the office for a doctor who does not sign, and the patient gets
     Booking::query()->whereKey($this->consult->booking_id)->update(['status' => 'completed', 'pay_by' => null]);
     $url = "/admin/consults/{$this->consult->id}/close-for-doctor";
     $body = ['reason' => 'The doctor is in hospital'];
-    RxFixtures::post($url, $body)->assertNotFound();
+    RxFixtures::post($url, $body)->assertForbidden()->assertJsonPath('code', 'wrong_surface');
 
     AccessFixtures::actor(['SUP'], stepUp: false);
     RxFixtures::post($url, $body)->assertStatus(403);
