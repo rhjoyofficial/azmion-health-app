@@ -8,6 +8,7 @@ use App\Modules\Booking\Models\Booking;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Foundation\Models\UserRole;
+use App\Modules\Payments\Contracts\RefundDoor;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Prescriptions\Events\ConsultClosed;
 use App\Modules\Prescriptions\Events\PrescriptionCancelled;
@@ -121,6 +122,32 @@ it('is closed by the office for a doctor who does not sign, and the patient gets
         ->and(Prescription::query()->count())->toBe(0)
         ->and(Booking::query()->findOrFail($this->consult->booking_id)->only(['refund_bp', 'refund_reason']))->toBe(['refund_bp' => 10000, 'refund_reason' => 'call_not_enough']);
 })->with(['SUP', 'ML']);
+
+it('gives the part back whatever the office said about the call: the talk may have been enough, and there is still no paper (plan-WP-13 Interfaces, plan-WP-17 24)', function (?string $outcome): void {
+    $this->consult->update(['service_outcome' => $outcome, 'service_outcome_note' => $outcome === 'not_enough' ? 'No sound' : null]);
+    Booking::query()->whereKey($this->consult->booking_id)->update(['status' => 'completed', 'pay_by' => null]);
+    RxFixtures::supervisor();
+    RxFixtures::post(($this->office)('console/office'), $this->why)->assertOk();
+
+    expect(Booking::query()->findOrFail($this->consult->booking_id)->only(['refund_bp', 'refund_reason']))->toBe(['refund_bp' => 10000, 'refund_reason' => 'call_not_enough'])
+        ->and($this->consult->refresh()->service_outcome)->toBe($outcome);
+})->with(['the call was enough' => ['enough'], 'the call was not enough' => ['not_enough'], 'nobody has said it yet' => [null]]);
+
+it('leaves a part that is owed already as it is, and is itself the only one when it came first', function (bool $callFirst): void {
+    $this->consult->update(['service_outcome' => 'not_enough', 'service_outcome_note' => 'No sound']);
+    Booking::query()->whereKey($this->consult->booking_id)->update(['status' => 'completed', 'pay_by' => null]);
+    // What the end of the call does with "not enough", with another part so that the two can be told apart.
+    $call = fn (): bool => app(RefundDoor::class)->owe($this->consult->booking_id, 5000, 'call_not_enough');
+    if ($callFirst) {
+        expect($call())->toBeTrue();
+    }
+    RxFixtures::supervisor();
+    RxFixtures::post(($this->office)('console/office'), $this->why)->assertOk();
+
+    expect($call())->toBeFalse()
+        ->and(Booking::query()->findOrFail($this->consult->booking_id)->refund_bp)->toBe($callFirst ? 5000 : 10000)
+        ->and(DB::table('audit_logs')->where('action', 'booking.refund_owed')->where('subject_id', $this->consult->booking_id)->count())->toBe(1);
+})->with(['the call first' => true, 'the closing first' => false]);
 
 it('is never closed by a supervisor for their own side: that would be their own word about the money', function (Closure $tie): void {
     Booking::query()->whereKey($this->consult->booking_id)->update(['status' => 'completed', 'pay_by' => null]);

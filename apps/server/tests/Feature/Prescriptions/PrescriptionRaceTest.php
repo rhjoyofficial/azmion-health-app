@@ -13,6 +13,7 @@ use App\Modules\Calls\Models\Consult;
 use App\Modules\Doctors\Models\Slot;
 use App\Modules\Foundation\Actions\SignOutOtherDevices;
 use App\Modules\Foundation\Models\DeviceSession;
+use App\Modules\Payments\Contracts\RefundDoor;
 use App\Modules\Prescriptions\Actions\CancelPrescription;
 use App\Modules\Prescriptions\Actions\CloseConsult;
 use App\Modules\Prescriptions\Actions\CloseForDoctor;
@@ -33,7 +34,7 @@ use Tests\Support\RacePair;
 use Tests\Support\RxFixtures;
 
 /*
- * The races of a prescription (plan-WP-17, "Races", R1 to R7 and R11 to R13): two connections that commit, both orders, at READ COMMITTED
+ * The races of a prescription (plan-WP-17, "Races", R1 to R7 and R11 to R14): two connections that commit, both orders, at READ COMMITTED
  * and at REPEATABLE READ, ordered by what the database says and never by a pause.
  */
 
@@ -222,6 +223,31 @@ it('R7 and R13: ends a consult once, whoever else ends it', function (string $le
         ->and($consult->close_kind)->toBe($endFirst ? ($who === 'the doctor' ? 'no_prescription' : 'unable_to_complete') : 'signed')
         ->and(($this->state)())->toBe($endFirst ? null : 'signed');
 })->with(RacePair::LEVELS)->with(['the doctor', 'the office'])->with(['the end first' => true, 'the signature first' => false]);
+
+it('R14: owes the part of a call that was not enough once, when the end of the call and the closing for the doctor meet', function (string $level, bool $callFirst): void {
+    $bookingId = $this->consult->booking_id;
+    $this->pair->committed(fn (): int => Booking::query()->whereKey($bookingId)->update(['status' => 'completed', 'pay_by' => null]));
+    // As the end of the call does it: the booking first, then the consult ("Lock order"), with another part so that the two can be told apart.
+    $call = fn (): bool => DB::transaction(function () use ($bookingId): bool {
+        Booking::query()->whereKey($bookingId)->lockForUpdate()->sole();
+        Consult::query()->whereKey($this->consult->id)->lockForUpdate()->sole()->update(['service_outcome' => 'not_enough', 'service_outcome_note' => 'No sound']);
+
+        return app(RefundDoor::class)->owe($bookingId, 5000, 'call_not_enough');
+    });
+    $close = function (): bool {
+        ($this->as)($this->office);
+
+        return app(CloseForDoctor::class)->handle($this->office, $this->consult->id, 'The doctor is in hospital')->closed_for_doctor;
+    };
+    $answer = $callFirst ? $this->pair->raceThenAgain($level, $call, $close) : $this->pair->raceThenAgain($level, $close, $call);
+    $consult = ($this->consultNow)();
+
+    // The second one waits for the booking, does its own part and owes nothing more.
+    expect($answer)->toBe(['waited' => true, 'value' => $callFirst, 'error' => null])
+        ->and($this->pair->on(fn (): ?int => Booking::query()->findOrFail($bookingId)->refund_bp))->toBe($callFirst ? 5000 : 10000)
+        ->and($this->pair->on(fn (): int => DB::table('audit_logs')->where('action', 'booking.refund_owed')->where('subject_id', $bookingId)->count()))->toBe(1)
+        ->and($consult->only(['status', 'closed_for_doctor', 'service_outcome']))->toBe(['status' => 'closed', 'closed_for_doctor' => true, 'service_outcome' => 'not_enough']);
+})->with(RacePair::LEVELS)->with(['the call first' => true, 'the closing first' => false]);
 
 it('R11: signs nothing with a login that is signed out everywhere in the same instant', function (string $level, bool $outFirst): void {
     ($this->ready)();

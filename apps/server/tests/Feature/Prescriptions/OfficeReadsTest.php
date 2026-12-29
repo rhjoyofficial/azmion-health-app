@@ -4,11 +4,17 @@ declare(strict_types=1);
 
 use App\Core\Http\PublicUrl;
 use App\Models\User;
+use App\Modules\Accounts\Models\Person;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Payments\Models\Checkout;
+use App\Modules\Prescriptions\Models\Prescription;
 use Database\Factories\Prescriptions\IngredientFactory;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Page;
 use Tests\Support\AccessFixtures;
+use Tests\Support\BookingFixtures;
+use Tests\Support\PayFixtures;
 use Tests\Support\RosterFixtures;
 use Tests\Support\RxFixtures;
 
@@ -29,6 +35,18 @@ beforeEach(function (): void {
     $this->reader = fn (string $role): User => $role === 'SUP' ? RxFixtures::supervisor(stepUp: false) : AccessFixtures::actor([$role], stepUp: false);
     $this->reads = fn (): int => DB::table('access_logs')->where('person_id', $this->consult->person_id)->where('basis', 'staff_permission')->count();
     $this->why = ['reason' => 'The patient complains about the dose'];
+    // Refused, and the refusal is written down: who and which one, and not a word of what stands in it or of the reason.
+    $this->refused = function (string $role, Prescription $prescription, User $reader): void {
+        $answer = $this->postJson(str_replace($this->prescription->id, $prescription->id, ($this->url)($role)).'/read', $this->why)
+            ->assertStatus(409)->assertJsonPath('code', 'office_decides')->assertJsonMissingPath('versions');
+        $line = DB::table('audit_logs')->where('action', 'prescription.read_refused')->sole();
+
+        expect($answer->getContent())->not->toContain('Fever')
+            ->and(DB::table('access_logs')->where('basis', 'staff_permission')->count())->toBe(0)
+            ->and(DB::table('audit_logs')->where('action', 'prescription.read_by_office')->count())->toBe(0)
+            ->and([$line->subject_type, $line->subject_id, $line->actor_user_id, $line->reason])->toBe(['prescriptions', $prescription->id, $reader->id, null])
+            ->and($line->before.$line->after)->not->toContain('Fever', 'dose', 'pregnan');
+    };
 });
 
 it('shows only the number until a reason is written', function (string $role, string $component, bool $mayCancel): void {
@@ -84,6 +102,52 @@ it('has one door for each: nobody comes in by the door of the other', function (
     $this->postJson(($this->url)('SUP').'/read', $this->why)->assertForbidden()->assertJsonPath('code', 'wrong_surface');
     expect(($this->reads)())->toBe(0);
 });
+
+it('gives a supervisor every signed prescription for a reason, not only those of an own shift (spec/03 M06: R, without a note)', function (): void {
+    $reader = ($this->reader)('SUP');
+    expect(DB::table('duty_shift_members')->whereIn('doctor_id', Doctor::query()->where('user_id', $reader->id)->select('id'))->count())->toBe(0);
+    $this->postJson(($this->url)('SUP').'/read', $this->why)->assertOk();
+    expect(($this->reads)())->toBe(1);
+
+    // A number that does not exist, and nothing is written about anybody.
+    $url = str_replace($this->prescription->id, (string) Str::uuid7(), ($this->url)('SUP'));
+    $this->get($url)->assertNotFound();
+    $this->postJson("{$url}/read", $this->why)->assertNotFound();
+    expect(DB::table('access_logs')->where('basis', 'staff_permission')->count())->toBe(1);
+});
+
+it('gives nobody of the office the record of their own side: another medical lead reads it (decision 20)', function (string $role, Closure $tie): void {
+    $reader = ($this->reader)($role);
+    $tie->call($this, $reader);
+    ($this->refused)($role, $this->prescription, $reader);
+
+    AccessFixtures::actor(['ML'], stepUp: false);
+    $this->postJson(($this->url)('ML').'/read', $this->why)->assertOk()->assertJsonPath('versions.0.words.diagnosis', 'Fever');
+})->with(['SUP', 'ML'])->with([
+    'they are the patient, with another login' => [function (User $reader): void {
+        DB::update('UPDATE users SET (phone_enc, phone_hash) = (SELECT me.phone_enc, me.phone_hash FROM users me WHERE me.id = ?) WHERE id = ?',
+            [$reader->id, Person::query()->findOrFail($this->consult->person_id)->user_id]);
+    }],
+    'they care for the patient' => [function (User $reader): void {
+        PayFixtures::samePhone($reader, BookingFixtures::caregiver(Person::query()->findOrFail($this->consult->person_id), ['bookings']));
+    }],
+    'they paid' => [function (User $reader): void {
+        $payer = User::factory()->withPhone()->create();
+        Checkout::factory()->paid()->create(['person_id' => $this->consult->person_id, 'payer_user_id' => $payer->id, 'purpose_type' => 'booking', 'purpose_id' => $this->consult->booking_id]);
+        PayFixtures::samePhone($reader, $payer);
+    }],
+    'they are the doctor who signed' => [function (User $reader): void {
+        PayFixtures::samePhone($reader, $this->doctor);
+    }],
+]);
+
+it('does not tell a parent in the office what the child told the doctor', function (string $role): void {
+    [$parent, $holder] = BookingFixtures::signedUp();
+    $ofChild = RxFixtures::signedFor(BookingFixtures::child($holder)->id, 'paracetamol');
+    $reader = ($this->reader)($role);
+    PayFixtures::samePhone($reader, $parent);
+    ($this->refused)($role, $ofChild, $reader);
+})->with(['SUP', 'ML']);
 
 it('never shows a draft', function (string $role): void {
     [$other] = RxFixtures::writing();
