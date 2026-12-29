@@ -16,6 +16,7 @@ const BROADCAST_EVENTS = [
     'app/Core/Notify/Events/NotificationCreated.php',
     // plan-WP-16: in a call, "ask again": a state, a bell, a word. No name, no text.
     'app/Modules/Calls/Events/ConsultMoved.php', 'app/Modules/Calls/Events/ConsultRing.php', 'app/Modules/Calls/Events/ConsultRingDeclined.php',
+    'app/Modules/Calls/Events/ConsultMessageCreated.php', 'app/Modules/Calls/Events/ConsultFileShared.php',
 ];
 
 it('registers the channel of the notice centre, the one of a call and no other', function (): void {

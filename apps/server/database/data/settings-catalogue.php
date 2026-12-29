@@ -91,7 +91,7 @@ declare(strict_types=1);
  *
  * Named departure of plan-WP-16 (decision 5): calls.token_minutes at most 20 instead of spec/08's 60. The call server forgets after
  * 30 minutes who was taken out of a call, so no token may live as long (TokenLifeTest). The seeder brings a saved larger value down.
- * Decision 42, at the end of this file: nine rows with spec_row null (calls.enough_minutes needs step-up, class money: it decides
+ * Decision 42, at the end of this file: eleven rows with spec_row null (calls.enough_minutes needs step-up, class money: it decides
  * whether a consult counts as held) and the limiters call_token, call_write, call_numbers, call_code and webhook_calls.
  *
  * Named departures of plan-WP-18 (decision 48, by CR; 230 become 236), all class none:
@@ -2613,6 +2613,22 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Minutes before the start from which a patient may come into the waiting room.',
+    ],
+    [
+        'key' => 'calls.chat_before_minutes', 'spec_row' => null, 'type' => 'int',
+        'default' => 30,
+        'min' => 0, 'max' => 120, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Minutes before the start from which patient and doctor may write to each other and send papers.',
+    ],
+    [
+        'key' => 'calls.guest_read_after_minutes', 'spec_row' => null, 'type' => 'int',
+        'default' => 60,
+        'min' => 0, 'max' => 1440, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Minutes after the end of a call in which an invited guest may still read what was sent since they came in.',
     ],
     [
         'key' => 'calls.max_people', 'spec_row' => null, 'type' => 'int',

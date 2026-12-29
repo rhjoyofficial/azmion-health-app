@@ -64,7 +64,7 @@ it('does not send what is of no use after the quiet hours', function (): void {
 it('never holds what cannot wait', function (string $key, Pot $pot): void {
     expect(quietSend('2027-01-16 02:00:00', $key, $pot, '2027-01-17 20:00:00'))->toBe('sent');
 })->with([
-    'a dangerous value' => ['health.critical_value', Pot::Critical], 'the ring of a doctor' => ['call.ringing', Pot::Urgent],
+    'a dangerous value' => ['health.critical_value', Pot::Critical], 'the ring of a doctor' => ['call.ringing', Pot::Urgent], 'the code of an invitation' => ['call.invited', Pot::Urgent],
     'the alarm for danger words' => ['support.alarm', Pot::NightAlarm], 'a warning about the login' => ['security.pin_locked', Pot::Urgent],
     'a consult just confirmed' => ['booking.confirmed', Pot::Normal], 'the reminder of an hour' => ['booking.reminder_hour', Pot::Normal],
     'the reminder of ten minutes' => ['booking.reminder_soon', Pot::Normal], 'a doctor with a new booking' => ['booking.doctor_new', Pot::Normal],
