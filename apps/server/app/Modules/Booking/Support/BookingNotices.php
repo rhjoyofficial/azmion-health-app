@@ -132,11 +132,11 @@ final class BookingNotices
     /** @return list<string> the staff who may read the list of bookings and cancel one */
     private static function officeLogins(): array
     {
-        return array_map(strval(...), DB::table('users as u')->where('u.account_kind', 'staff')->where('u.status', 'active')
+        return array_values(array_map(strval(...), DB::table('users as u')->where('u.account_kind', 'staff')->where('u.status', 'active')
             ->whereExists(fn ($q) => $q->selectRaw('1')->from('user_roles as ur')
                 ->join('role_permissions as rp', 'rp.role_id', '=', 'ur.role_id')->join('permissions as p', 'p.id', '=', 'rp.permission_id')
                 ->whereColumn('ur.user_id', 'u.id')->whereNull('ur.revoked_at')->where('p.key', BookingPermissions::CHANGE))
-            ->orderBy('u.id')->pluck('u.id')->all());
+            ->orderBy('u.id')->pluck('u.id')->all()));
     }
 
     /**
