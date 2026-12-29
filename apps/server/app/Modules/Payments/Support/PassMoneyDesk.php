@@ -18,6 +18,7 @@ use App\Modules\Payments\Enums\CheckoutStatus;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\CheckoutLine;
 use App\Modules\Payments\Models\PatientDue;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use LogicException;
 
@@ -35,6 +36,7 @@ final class PassMoneyDesk implements PassMoney
         private readonly LetGoOfBasket $letGo,
         private readonly WalletBalance $wallet,
         private readonly SettingsService $settings,
+        private readonly MoneyNotices $notices,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
     ) {}
@@ -80,6 +82,8 @@ final class PassMoneyDesk implements PassMoney
             'booking_intervention_id' => $pass->id, 'amount_taka' => $owed, 'status' => 'open', 'raised_entry_id' => $entryId]);
         if ($due !== null) {
             $this->audit->audit('due.raised', $due, after: ['amount_taka' => $owed, 'booking_id' => $pass->bookingId, 'status' => 'open']);
+            [$userId, $id] = [$payer->id, $due->id];
+            DB::afterCommit(fn () => $this->notices->wallet($userId, MoneyNotices::DUE_ADDED, $id, 'patient_due'));
         }
         $this->passes->settled($pass->id, match (true) {
             $due === null => 'wallet',

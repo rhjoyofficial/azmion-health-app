@@ -235,6 +235,12 @@ final class Postings
         return $this->move(EntryKind::WalletAdjusted, 'wallet_adjustment', $sourceId, [self::GOODWILL, null], [self::WALLET, $userId], $taka, $by);
     }
 
+    /** P19 the other way: what was put into a wallet by mistake goes out of it again. */
+    public function walletCorrected(string $sourceId, string $userId, int $taka, ?string $by = null): string
+    {
+        return $this->move(EntryKind::WalletAdjusted, 'wallet_adjustment', $sourceId, [self::WALLET, $userId], [self::GOODWILL, null], $taka, $by);
+    }
+
     /**
      * "Our line" of P6 to P10: what is missing on the debit side is ours, but only as much as this booking still leaves to us; the rest
      * is goodwill. No booking takes from our revenue what another one left there. Too much on the debit side is revenue.

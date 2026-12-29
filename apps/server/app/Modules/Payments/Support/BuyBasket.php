@@ -22,7 +22,7 @@ use LogicException;
  */
 final class BuyBasket
 {
-    public function __construct(private readonly Postings $postings, private readonly PassBooks $books, private readonly PassDeals $passes, private readonly Clock $clock) {}
+    public function __construct(private readonly Postings $postings, private readonly PassBooks $books, private readonly PassDeals $passes, private readonly MoneyNotices $notices, private readonly Clock $clock) {}
 
     /**
      * Inside the transaction that confirmed the purpose, with the basket and its dues locked.
@@ -37,6 +37,10 @@ final class BuyBasket
         foreach ($dues as $due) {
             $ofDue = $this->postings->duePaid($due->id, $due->payer_user_id, $due->owed_taka, $purse);
             $due->forceFill(['status' => 'paid', 'paid_checkout_id' => $basket->id, 'settled_entry_id' => $ofDue, 'in_checkout_id' => null])->save();
+            if ($due->payer_user_id !== $basket->payer_user_id) {
+                [$ownerId, $id] = [$due->payer_user_id, $due->id];
+                DB::afterCommit(fn () => $this->notices->wallet($ownerId, MoneyNotices::DUE_PAID, $id, 'patient_due'));
+            }
         }
         $entryId = match ($basket->purpose_type) {
             'booking' => $this->consult($basket, $facts, $purse),
