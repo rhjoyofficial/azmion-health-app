@@ -104,7 +104,7 @@ async function write(lang, viewport, consult) {
     });
     const hits = page.getByRole('list', { name: t('rx_page.search.hits') });
     await search.fill('codeine');
-    await hits.getByText(t('rx_page.search.never')).waitFor();
+    await hits.getByText(t('rx_page.search.never')).first().waitFor();
     assert.ok(await hits.getByRole('button').first().isDisabled());
 
     const add = async (words) => {
@@ -127,6 +127,7 @@ async function write(lang, viewport, consult) {
             .fill('1');
         await page
             .getByRole('textbox', { name: start(t('rx_page.line.how_long')) })
+            .first()
             .fill('5');
         await page
             .getByRole('button', { name: t('rx_page.line.done') })
@@ -163,6 +164,19 @@ async function write(lang, viewport, consult) {
         .fill('Drink enough water');
     await page.getByText(t('rx_page.save.unsaved_hint')).waitFor();
     await whole(page, `cut-${name}`);
+    // At the end of a long sheet the warning still stands in sight, under the bar of the console and not over it.
+    await page.getByText(t('rx_page.end.title')).scrollIntoViewIfNeeded();
+    const places = await page
+        .getByText(t('rx_page.save.unsaved_hint'))
+        .evaluate((hint) => ({
+            warning: hint.closest('[role]').getBoundingClientRect().top,
+            bar: document.querySelector('header').getBoundingClientRect()
+                .bottom,
+        }));
+    if (places.warning < places.bar || places.warning > viewport.height / 2) {
+        wrong.push(`${name}: the warning is at ${JSON.stringify(places)}`);
+    }
+    await page.screenshot({ path: `${shots}/under-bar-${name}.png` });
     await context.setOffline(false);
     await savedMark.first().waitFor({ timeout: 30_000 });
     page.isOffline = false;
