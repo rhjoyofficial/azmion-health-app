@@ -73,6 +73,12 @@ it('breaks the seal when one letter of the words changes behind our back', funct
         $changed->{$part} = str_replace('1', '2', (string) $version->{$part});
         expect(app(WordsSeal::class)->holds($changed))->toBeFalse();
     }
+    // The words are whole and only the hash beside them says something else: the lists of the night copy that hash.
+    foreach (['content_hash', 'record_hash'] as $hash) {
+        $changed = clone $version;
+        $changed->{$hash} = str_repeat('a', 32);
+        expect(app(WordsSeal::class)->holds($changed))->toBeFalse();
+    }
     $other = clone $version;
     $other->id = (string) Str::uuid7();
     expect(app(WordsSeal::class)->holds($other))->toBeFalse();
