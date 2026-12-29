@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Core\Database\Bytea;
 use App\Core\Ledger\EntryKind;
 use App\Models\User;
 use App\Modules\Doctors\Models\Doctor;
@@ -41,6 +40,7 @@ function wp13c_login(string $doctorId): User
 /** A staff login of the same human: another account, the same phone number. */
 function wp13c_same_human(User $user): User
 {
+    $user->phone_hash === null && $user->forceFill(User::factory()->withPhone()->make()->only(['phone_enc', 'phone_hash']))->save();
     $other = User::factory()->create();
     Pay::samePhone($other, $user);
 
@@ -138,15 +138,15 @@ describe('the end of an item and of a batch', function (): void {
 describe('the file of the bank (decision 43)', function (): void {
     it('takes the same file once', function (): void {
         $hash = random_bytes(32);
-        SettlementImport::factory()->create(['file_sha256' => Bytea::literal($hash)]);
+        SettlementImport::factory()->create(['file_sha256' => $hash]);
 
-        schemaRefuses(fn () => SettlementImport::factory()->create(['file_sha256' => Bytea::literal($hash)]), 'settlement_imports_file_sha256_unique');
-        schemaRefuses(fn () => SettlementImport::factory()->create(['file_sha256' => Bytea::literal('short')]), 'settlement_imports_file_sha256_check');
-        schemaAccepts(fn () => SettlementImport::factory()->create(['file_sha256' => Bytea::literal(random_bytes(32))]));
+        schemaRefuses(fn () => SettlementImport::factory()->create(['file_sha256' => $hash]), 'settlement_imports_file_sha256_unique');
+        schemaRefuses(fn () => SettlementImport::factory()->create(['file_sha256' => 'short']), 'settlement_imports_file_sha256_check');
+        schemaAccepts(fn () => SettlementImport::factory()->create(['file_sha256' => random_bytes(32)]));
     });
 
     it('leaves a file alone once it is in the books, and gives each file its own entry', function (): void {
-        $import = SettlementImport::factory()->create(['net_paisa' => 49_050, 'file_sha256' => Bytea::literal(random_bytes(32))]);
+        $import = SettlementImport::factory()->create(['net_paisa' => 49_050, 'file_sha256' => random_bytes(32)]);
         $entry = PatientDueFactory::sampleEntryId(EntryKind::GatewaySettlement);
         schemaAccepts(fn () => $import->refresh()->update(['journal_entry_id' => $entry]));
 
@@ -185,7 +185,7 @@ describe('the file of the bank (decision 43)', function (): void {
     })->with([
         'kind' => [['kind' => 'gift'], 'settlement_rows_kind_check'],
         'a refund above zero' => [['kind' => 'refund'], 'settlement_rows_paisa_amount_check'],
-        'a fee below zero' => [['fee_paisa' => -100], 'settlement_rows_paisa_fee_check'],
+        'a fee below zero' => [['fee_paisa' => -1], 'settlement_rows_paisa_fee_check'],
         'a refund that matched nothing' => [['kind' => 'refund', 'amount_paisa' => -100, 'match_status' => 'matched'], 'settlement_rows_matched_payment_check'],
     ]);
 
