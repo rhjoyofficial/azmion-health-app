@@ -79,7 +79,7 @@ it('writes the whole end once: record, time, consult, history, log, notice and t
         ->and(AccessFixtures::notices($this->user, $notice))->toBe(1);
     Event::assertDispatchedTimes(BookingCancelled::class, 1);
 })->with([
-    'the doctor' => [Presence::DoctorMissing, 'doctor', ['noshow.doctor_grace_minutes' => 5, 'refunds.doctor_no_show_bp' => 10000], 'booking.no_show_doctor'],
+    'the doctor' => [Presence::DoctorMissing, 'doctor', ['refunds.doctor_no_show_bp' => 10000, 'noshow.doctor_grace_minutes' => 5], 'booking.no_show_doctor'],
     'the patient' => [Presence::PatientMissing, 'patient', ['noshow.patient_fee_kept_bp' => 10000, 'noshow.patient_grace_minutes' => 10], 'booking.no_show_patient'],
 ]);
 

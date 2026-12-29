@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Booking\Contracts\Presence;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Support\BookingMoney;
+use App\Modules\Foundation\Support\PermissionSet;
 use App\Modules\Payments\Actions\Refunds\DecideRefund;
 use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
 use App\Modules\Payments\Events\RefundDecided;
@@ -115,6 +116,7 @@ describe('a gift above the sum of one person', function (): void {
 
     it('needs the right of whoever overruled still to stand', function (): void {
         DB::table('user_roles')->where('user_id', $this->ann->id)->update(['revoked_at' => now()]);
+        app(PermissionSet::class)->flush();
         expect(Pay::problem(fn () => ($this->answer)($this->booking, true))->problem)->toBe('asker_may_not');
     });
 
