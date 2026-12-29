@@ -12,6 +12,7 @@ import type { PendingVisit } from '@inertiajs/core';
 import {
     BadgeCheck,
     Banknote,
+    BellRing,
     CalendarDays,
     CalendarClock,
     Clapperboard,
@@ -451,6 +452,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             href: '/console/shifts',
             permission: 'doctors.duty_status.set_own',
         },
+        // WP-12b: the page a duty doctor works on.
+        {
+            key: 'duty',
+            labelKey: 'duty_desk.menu',
+            icon: BellRing,
+            href: '/console/duty',
+            permission: 'doctors.duty_status.set_own',
+        },
         // WP-12: the own booked consults of a doctor.
         {
             key: 'bookings',
@@ -564,6 +573,7 @@ export function AuthWorkArea({
         | 'vault'
         | 'account'
         | 'shifts'
+        | 'duty'
         | 'application'
         | 'schedule'
         | 'shared-records'
