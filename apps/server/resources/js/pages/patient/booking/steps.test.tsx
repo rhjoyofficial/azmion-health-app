@@ -27,6 +27,17 @@ import { expectNoAxeViolations } from '@/kit/test/setup';
 import type { BookingStepsPage } from '@/types/booking-pages';
 import BookingSteps from './steps';
 
+/** The box that says nobody knows whether the money arrived: a doubt in orange, never a failure in red. */
+function doubt(): HTMLElement {
+    const box = screen
+        .getByText(w('en', 'booking_steps.doubt.payment'))
+        .closest<HTMLElement>('[role="status"]')!;
+
+    expect(box).toHaveAttribute('data-tone', 'warning');
+
+    return box;
+}
+
 const given: BookingStepsPage = {
     ...stepsPage,
     consent: { ...consentStep, state: 'given', giveUrl: null },
@@ -128,8 +139,8 @@ describe('BookingSteps', () => {
         await user.click(pay());
         lineDies();
 
-        expect(screen.getByRole('alert')).toHaveTextContent(
-            'nothing is taken twice',
+        expect(doubt()).toHaveTextContent(
+            w('en', 'booking_steps.lost.payment'),
         );
         expect(pay()).toBeEnabled();
     });
@@ -142,14 +153,12 @@ describe('BookingSteps', () => {
         await user.click(pay());
         expect(serverFails()).toBe(true);
 
-        const alert = screen.getByRole('alert');
-        expect(alert).toHaveTextContent(
-            w('en', 'booking_steps.failed.payment'),
-        );
+        const box = doubt();
+        expect(box).toHaveTextContent(w('en', 'booking_steps.failed.payment'));
         expect(document.body).not.toHaveTextContent(/nothing was paid/i);
 
         await user.click(
-            within(alert).getByRole('button', {
+            within(box).getByRole('button', {
                 name: w('en', 'booking_steps.failed.look'),
             }),
         );

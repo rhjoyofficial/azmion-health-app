@@ -36,6 +36,17 @@ const given: BookingStepsPage = {
     consent: { ...consentStep, state: 'given', giveUrl: null },
 };
 const word = (key: string) => w('en', `booking_steps.${key}`);
+
+/** The box that says nobody knows whether the money arrived: a doubt in orange, never a failure in red. */
+function doubt(): HTMLElement {
+    const box = screen
+        .getByText(w('en', 'booking_steps.doubt.payment'))
+        .closest<HTMLElement>('[role="status"]')!;
+
+    expect(box).toHaveAttribute('data-tone', 'warning');
+
+    return box;
+}
 const button = (key: string) => screen.getByRole('button', { name: word(key) });
 const problem = () => screen.getByRole('textbox', { name: /What is wrong/ });
 const paid = () =>
@@ -642,9 +653,7 @@ describe('a payment that is out', () => {
         // The time is over: nothing can be paid any more, only looked at.
         expect(button('pay.practice_paid')).toBeDisabled();
         expect(button('failed.look')).toBeEnabled();
-        expect(screen.getByRole('alert')).toHaveTextContent(
-            word('lost.payment'),
-        );
+        expect(doubt()).toHaveTextContent(word('lost.payment'));
         expect(document.body).not.toHaveTextContent(/nothing was paid/i);
         expect(
             screen.queryByRole('button', { name: word('let_go.button') }),
@@ -659,14 +668,14 @@ describe('a payment that is out', () => {
         const { user } = await out();
 
         ends();
-        const alert = screen.getByRole('alert');
+        const box = doubt();
         expect(document.body).not.toHaveTextContent(/nothing was paid/i);
         expect(
             screen.queryByRole('button', { name: word('let_go.button') }),
         ).toBeNull();
 
         await user.click(
-            within(alert).getByRole('button', { name: word('failed.look') }),
+            within(box).getByRole('button', { name: word('failed.look') }),
         );
         expect(lastVisit()).toMatchObject([
             window.location.pathname,
@@ -687,8 +696,6 @@ describe('a payment that is out', () => {
         await user.click(button('pay.stop'));
 
         expect(document.body).not.toHaveTextContent(/nothing was paid/i);
-        expect(screen.getByRole('alert')).toHaveTextContent(
-            word('failed.payment'),
-        );
+        expect(doubt()).toHaveTextContent(word('failed.payment'));
     });
 });

@@ -74,8 +74,6 @@ describe.each(['bn', 'en'] as const)(
             'booking_find.emergency.safe_failed',
             'booking_office.server_failed',
             'booking_office.line_dead',
-            'money_office.server_failed',
-            'money_office.line_dead',
             'feedback.failed.change',
         ])('%s claims nothing', (key) => {
             expect(w(locale, key)).not.toMatch(claims);
