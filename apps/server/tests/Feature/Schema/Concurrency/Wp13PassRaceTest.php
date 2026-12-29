@@ -138,6 +138,17 @@ it('the offer ends while its money comes: the pass stands, or the difference goe
         ->and(($this->books)())->toBe($moneyFirst ? [1100 => 700, 2100 => 560, 4110 => 140] : [1100 => 700, 2100 => 400, 2210 => 200, 4110 => 100]);
 })->with(RacePair::LEVELS)->with(['the money first' => true, 'the end first' => false]);
 
+it('the booking is cancelled while the money of its pass comes: a cancelled consult goes to nobody, and the difference goes back alone', function (string $level): void {
+    $passId = ($this->pass)(700);
+    $paymentId = ($this->atTheBank)($passId);
+
+    $answer = $this->pair->raceThenAgain($level, fn () => MyBookingFixtures::cancel($this->user, $this->booking->id, 10000), ($this->settle)($paymentId));
+
+    expect($answer)->toBe(['waited' => true, 'value' => 'paid too_late', 'error' => null])
+        ->and($this->pair->on(fn (): array => array_values((array) DB::table('bookings')->where('id', $this->booking->id)->first(['status', 'fee_taka']))))->toBe(['cancelled', 500])
+        ->and(($this->books)())->toBe([1100 => 700, 2100 => 400, 2210 => 200, 4110 => 100]);
+})->with(RacePair::LEVELS);
+
 it('the share is released between the question whether the pass is open and its entry: the difference goes back alone, once', function (string $level): void {
     $passId = ($this->pass)(700);
     $paymentId = ($this->atTheBank)($passId);
