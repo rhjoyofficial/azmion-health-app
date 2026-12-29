@@ -74,7 +74,7 @@ it('stores a line sealed, and neither the audit log nor the live line holds a wo
 
     expect($row['body_enc'])->not->toContain('Metformin')->and(CallMessage::query()->sole()->body_enc)->toBe(CHAT16_LINE)
         ->and($row['id'])->toBe($id)->and($row['sender_user_id'])->toBe($this->scene->patient->id)
-        ->and(json_encode(DB::table('audit_logs')->get()))->not->toContain('Metformin')
+        ->and((string) DB::table('audit_logs')->selectRaw("string_agg(row_to_json(audit_logs)::text, ' ') AS line")->value('line'))->toContain('call.message_sent')->not->toContain('Metformin')
         ->and(DB::table('audit_logs')->where('action', 'call.message_sent')->where('subject_id', $id)->count())->toBe(1);
     Event::assertDispatchedTimes(ConsultMessageCreated::class, 1);
     Event::assertDispatched(ConsultMessageCreated::class, fn (ConsultMessageCreated $told): bool => $told->broadcastWith() === ['message' => $id]
