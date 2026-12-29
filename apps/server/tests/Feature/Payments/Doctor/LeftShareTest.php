@@ -109,6 +109,8 @@ it('needs somebody else for the yes, and nobody from either side', function (): 
     }
 
     DB::table('money_approvals')->where('id', $id)->update(['status' => 'expired', 'decided_at' => now()]);
+    // One login of a kind has the number: it goes from the one to the other.
+    $this->ben->forceFill(User::factory()->withPhone()->make()->only(['phone_enc', 'phone_hash']))->save();
     Pay::samePhone($this->ann, Earn::login($this->doctor));
     expect(Pay::problem(fn () => ($this->ask)(LeftShare::TO_PATIENT))->problem)->toBe('own_money');
 });

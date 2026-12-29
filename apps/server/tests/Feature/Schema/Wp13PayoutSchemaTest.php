@@ -239,6 +239,7 @@ describe('the indexes and the way back', function (): void {
         $login->forceFill(['is_sample' => true])->save();
         $gone();
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+        DB::statement('SET CONSTRAINTS ALL DEFERRED');
         expect(DB::table('withdrawal_requests')->count())->toBe(0);
         $real = SettlementImport::factory()->create();
         $real->update(['journal_entry_id' => PatientDueFactory::sampleEntryId(EntryKind::GatewaySettlement)]);

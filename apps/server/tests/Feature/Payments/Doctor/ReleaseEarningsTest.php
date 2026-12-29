@@ -65,8 +65,8 @@ it('releases nothing when the doctor did not come, whatever the consult says', f
 });
 
 it('releases what a late cancel left, seven days after the cancel, and only once the refund is settled', function (): void {
-    // One hour before the start: half goes back.
-    $this->clock->set('2027-01-17 02:00:00');
+    // Seven hours before the start: half goes back.
+    $this->clock->set('2027-01-16 20:00:00');
     app()->forgetScopedInstances();
     MyBookingFixtures::cancel($this->user, $this->booking->id, 5000, 'wallet');
     $left = (int) (400 * (10000 - (int) DB::table('bookings')->where('id', $this->booking->id)->value('refund_bp')) / 10000);
