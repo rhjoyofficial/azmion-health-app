@@ -84,6 +84,11 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'admin/staff/approvals',
         'admin/staff/index',
         'admin/staff/show',
+        // WP-15b: the support desk.
+        'admin/support/alarm-phones',
+        'admin/support/index',
+        'admin/support/tasks',
+        'admin/support/thread',
         'admin/videos/index',
         'admin/videos/review',
         'admin/videos/show',
@@ -144,6 +149,9 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'shared/notices/admin',
         'shared/notices/console',
         'shared/notices/patient',
+        // WP-15b: writing to us.
+        'shared/support/console',
+        'shared/support/patient',
     ];
 
     /**

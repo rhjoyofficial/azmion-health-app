@@ -8,12 +8,15 @@ use App\Core\Notify\AskAgain;
 use App\Core\Notify\Circle;
 use App\Core\Notify\Contracts\MayStillHear;
 use App\Core\Notify\Contracts\ReminderRound;
+use App\Core\Notify\Contracts\StillTrue;
 use App\Core\RuleSets\RuleSetService;
 use App\Modules\Support\Messages\LoginThatPaid;
+use App\Modules\Support\Messages\ThreadStillSays;
 use App\Modules\Support\Reminders\BookingReminders;
 use App\Modules\Support\RuleData\DangerSignEntries;
 use App\Modules\Support\RuleData\HelplineEntries;
 use App\Modules\Support\RuleData\HospitalEntries;
+use App\Modules\Support\Support\DangerWords;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -46,6 +49,10 @@ final class SupportServiceProvider extends ServiceProvider
         // plan-WP-15 decision 12: `reminders:run` asks every round of this tag.
         $this->app->tag([BookingReminders::class], ReminderRound::TAG);
         // plan-WP-15 decisions 8 and 9.
-        $this->app->afterResolving(AskAgain::class, fn (AskAgain $ask) => $ask->circle(Circle::Payer, fn (): MayStillHear => new LoginThatPaid));
+        $this->app->afterResolving(AskAgain::class, function (AskAgain $ask): void {
+            $ask->circle(Circle::Payer, fn (): MayStillHear => new LoginThatPaid);
+            $ask->about('support_thread', fn (): StillTrue => new ThreadStillSays);
+        });
+        $this->app->singleton(DangerWords::class);
     }
 }

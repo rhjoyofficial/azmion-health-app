@@ -18,6 +18,7 @@ import {
     FileText,
     FolderHeart,
     House,
+    MessageCircle,
     ShieldCheck,
     Stethoscope,
     TimerReset,
@@ -429,6 +430,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: UserRound,
             href: '/app/account',
         },
+        // WP-15b: writing to us, as the login itself.
+        {
+            key: 'support',
+            labelKey: 'nav.support',
+            icon: MessageCircle,
+            href: '/app/support',
+            permission: 'support.chat.use',
+        },
         {
             key: 'security',
             labelKey: 'auth.security.title',
@@ -511,6 +520,13 @@ const menus: Record<AuthSurface, NavNode[]> = {
             href: '/console/fee-offers',
         },
         {
+            key: 'support',
+            labelKey: 'nav.support',
+            icon: MessageCircle,
+            href: '/console/support',
+            permission: 'support.chat.use',
+        },
+        {
             key: 'security',
             labelKey: 'auth.security.title',
             icon: ShieldCheck,
@@ -572,6 +588,7 @@ export function AuthWorkArea({
         | 'fee-offers'
         | 'videos'
         | 'notices'
+        | 'support'
         | 'security';
     /**
      * Patient web only, the bar above the page: left out = the person picked on the home page,

@@ -1,0 +1,161 @@
+// The props contracts of support (plan-WP-15, 15b), read by the tests of the controllers through SupportPagesContract. A time is ISO
+// 8601 in UTC. What a reader may not see is null, never an empty text.
+import type { Paginated } from '@/kit/data/list-query';
+import type { HelpLine } from './booking-pages';
+
+export type SupportLine = {
+    id: string;
+    isOurs: boolean;
+    body: string;
+    at: string;
+    /** Who of our people wrote it. Always null on the page of the person: they read only "Support". */
+    by: string | null;
+};
+
+/** `shared/support/patient` and `shared/support/console`: the login itself, nobody else. */
+export type SupportPage = {
+    /** Every day in Dhaka, "09:00". */
+    hours: { from: string; to: string };
+    isOpen: boolean;
+    /** Our number, when the office has set one. */
+    phone: string | null;
+    help: { number: string; helplines: HelpLine[] };
+    chat: {
+        isClosed: boolean;
+        lines: SupportLine[];
+        /** The oldest line shown, for `?before=`. Null: there is nothing older. */
+        before: string | null;
+    } | null;
+    /** The newest wish for a call. Not open: called, or nobody was reached. */
+    callBack: { at: string; isOpen: boolean } | null;
+    /** When we can call: today, tomorrow and the day after, inside our hours. */
+    callTimes: { from: string; to: string }[];
+    /** A danger word stands in what this login wrote and the conversation is open. It never means that somebody was told. */
+    isDanger: boolean;
+    /** POST { body } with an Idempotency-Key. */
+    writeUrl: string;
+    /** POST { at, note } with an Idempotency-Key. */
+    callUrl: string;
+};
+
+/** What stands above every field a person can write to us in (decision 22), before the first letter. */
+export type NotAnEmergencyService = Pick<
+    SupportPage,
+    'hours' | 'isOpen' | 'phone' | 'help'
+>;
+
+export type SupportThreadState = 'waiting' | 'answered' | 'closed';
+
+export type SupportThreadRow = {
+    id: string;
+    kind: 'chat' | 'call_back';
+    name: string | null;
+    state: SupportThreadState;
+    lastAt: string;
+    callAt: string | null;
+    isUrgent: boolean;
+    handledBy: string | null;
+    url: string;
+};
+
+/** `admin/support/index` (AD-17). The words stand only on the page of one conversation. */
+export type SupportInboxPage = {
+    list: Paginated<SupportThreadRow>;
+    /** Danger words nobody has looked at, oldest first, whatever the list shows. */
+    urgent: SupportThreadRow[];
+    /** No phone is on the list of decision 34. */
+    wakesNobody: boolean;
+    /** Null: this reader may not change the list. */
+    phonesUrl: string | null;
+};
+
+/** `admin/support/thread`. Each opening is one line in the access log. */
+export type SupportThreadPage = {
+    thread: {
+        id: string;
+        kind: 'chat' | 'call_back';
+        name: string | null;
+        who: string;
+        /** Masked; the whole number comes from `urls.number`. */
+        phone: string | null;
+        state: SupportThreadState;
+        isUrgent: boolean;
+        seenBy: string | null;
+        handledBy: string | null;
+        callAt: string | null;
+        /** Of the task of a call-back. */
+        taskState: SupportTaskState | null;
+        createdAt: string;
+        lines: SupportLine[];
+        before: string | null;
+    };
+    /** `write` takes { body } with an Idempotency-Key. `number` answers JSON { phone }. All by POST. */
+    urls: {
+        take: string;
+        write: string;
+        close: string;
+        seen: string;
+        number: string;
+    };
+    listUrl: string;
+};
+
+export type SupportTaskState =
+    | 'open'
+    | 'in_progress'
+    | 'done'
+    | 'unreachable'
+    | 'cancelled';
+
+export type SupportTaskRow = {
+    id: string;
+    kind: string;
+    state: SupportTaskState;
+    dueAt: string;
+    isLate: boolean;
+    name: string | null;
+    /** In full while the task is open, and then written down. */
+    phone: string | null;
+    isForPerson: boolean;
+    tries: number;
+    /** What our people wrote about each try. */
+    note: string | null;
+    handledBy: string | null;
+    isMine: boolean;
+    endedBy: string | null;
+    endedAt: string | null;
+    caseUrl: string | null;
+    bookingUrl: string | null;
+};
+
+/** `admin/support/tasks` (AD-18). POST `{tasksUrl}/{id}/take`, `{tasksUrl}/{id}/outcome` { reached, note }. */
+export type SupportTasksPage = {
+    list: Paginated<SupportTaskRow>;
+    tasksUrl: string;
+};
+
+/** `admin/support/alarm-phones` (decision 34): admins with a fresh second step. */
+export type AlarmPhonesPage = {
+    phones: {
+        place: number;
+        name: string;
+        /** Masked; it goes back with DELETE `{phonesUrl}/{place}`. */
+        phone: string;
+        isLoginClosed: boolean;
+    }[];
+    most: number;
+    /** A code was sent to this number and waits to be typed: POST `{phonesUrl}/confirm` { code }. */
+    waiting: { name: string; phone: string } | null;
+    /** POST { name, phone } sends the code. */
+    phonesUrl: string;
+};
+
+/** Every page of this file by its component, for SupportPagesContract. */
+export type SupportPageComponents = {
+    'shared/support/patient': SupportPage;
+    'shared/support/console': SupportPage;
+    'admin/support/index': SupportInboxPage;
+    'admin/support/thread': SupportThreadPage;
+    'admin/support/tasks': SupportTasksPage;
+    'admin/support/alarm-phones': AlarmPhonesPage;
+};

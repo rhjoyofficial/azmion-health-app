@@ -34,6 +34,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'forms',
         'nav',
         'notices',
+        'support',
         'vault_pages',
     ],
     // The pages about money. In the list above, their words would make every page of a patient heavier.
@@ -76,6 +77,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'schedule',
         // The player of a video.
         'site_videos',
+        'support',
         'videos_common',
     ],
     // Staff. The names of settings and permissions come from the server as text.
@@ -113,6 +115,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'roster_swaps',
         'schedule',
         'site_videos',
+        'support_office',
         'videos_common',
     ],
 };

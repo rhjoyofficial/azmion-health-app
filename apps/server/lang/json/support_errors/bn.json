@@ -1,0 +1,17 @@
+{
+    "support_errors.foreign_link": "শুধু আমাদের নিজের পাতার ঠিকানা দেওয়া যায়।",
+    "support_errors.call_time": "এই সময়ে আমরা ফোন করতে পারি না। তালিকা থেকে সময় বেছে নিন।",
+    "support_errors.call_waits": "আপনি আগেই ফোন চেয়েছেন। আমরা ওই সময়ে ফোন করব।",
+    "support_errors.thread_closed": "এই কথোপকথন শেষ হয়ে গেছে।",
+    "support_errors.see_first": "এই বার্তায় বিপদের শব্দ আছে। আগে \"দেখেছি\" চাপুন বা উত্তর দিন।",
+    "support_errors.call_first": "এই ব্যক্তি ফোন চেয়েছেন। কাজের তালিকায় ফোনের ফল লিখুন, তাহলে কথোপকথন নিজে থেকেই শেষ হবে।",
+    "support_errors.task_taken": "কাজটি আরেকজন নিয়েছেন।",
+    "support_errors.task_ended": "কাজটি আগেই শেষ হয়েছে।",
+    "support_errors.see_the_message": "আগে বার্তাটি খুলুন এবং \"দেখেছি\" চাপুন। তাহলে কাজটিও শেষ হবে।",
+    "support_errors.phone_invalid": "সঠিক মোবাইল নম্বর লিখুন, যেমন 01711 000000।",
+    "support_errors.code_not_sent": "এখন কোড পাঠানো গেল না। একটু পরে আবার চেষ্টা করুন।",
+    "support_errors.code_wrong": "কোডটি ভুল, বা এর সময় শেষ।",
+    "support_errors.phones_changed": "তালিকাটি এর মধ্যে বদলেছে। আবার দেখুন, তারপর চাপুন।",
+    "support_errors.phone_there": "এই নম্বর তালিকায় আছে।",
+    "support_errors.phones_full": "তালিকায় সর্বোচ্চ {n}টি নম্বর রাখা যায়।"
+}

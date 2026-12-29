@@ -47,6 +47,12 @@ final class NoticeAddresses
         // What the night found. The first page of finance counts it; the list with this one in it comes with WP-13b.
         'money_difference' => ['admin' => '/admin/money'],
         'patient_due' => [],
+        'support_thread' => [
+            'app' => '/app/support',
+            'console' => '/console/support',
+            'admin' => '/admin/support/threads/{id}',
+        ],
+        'support_task' => ['admin' => '/admin/support/tasks?filter[task]={id}'],
     ];
 
     public static function knows(string $type): bool

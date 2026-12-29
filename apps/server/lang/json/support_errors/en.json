@@ -1,0 +1,17 @@
+{
+    "support_errors.foreign_link": "Only addresses of our own pages may be sent.",
+    "support_errors.call_time": "We cannot call at this time. Choose a time from the list.",
+    "support_errors.call_waits": "You have already asked for a call. We will call at that time.",
+    "support_errors.thread_closed": "This conversation has ended.",
+    "support_errors.see_first": "This conversation has a danger word. Press \"I have seen it\" or answer first.",
+    "support_errors.call_first": "This person asked for a call. Write in the task list what became of it, and the conversation ends by itself.",
+    "support_errors.task_taken": "Somebody else has taken this task.",
+    "support_errors.task_ended": "This task has already ended.",
+    "support_errors.see_the_message": "Open the message and press \"I have seen it\". Then this task ends too.",
+    "support_errors.phone_invalid": "Type a correct mobile number, such as 01711 000000.",
+    "support_errors.code_not_sent": "The code could not be sent now. Try again a little later.",
+    "support_errors.code_wrong": "This code is wrong or has expired.",
+    "support_errors.phones_changed": "The list has changed meanwhile. Look again, then press.",
+    "support_errors.phone_there": "This number is on the list already.",
+    "support_errors.phones_full": "The list holds {n} numbers at most."
+}

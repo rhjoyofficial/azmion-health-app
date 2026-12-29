@@ -58,5 +58,7 @@
     "admin_nav.duty_roster": "Duty roster",
     "admin_nav.specialities_fees": "Specialities and fees",
     "admin_nav.message_texts": "Message texts",
-    "admin_nav.message_log": "Message log"
+    "admin_nav.message_log": "Message log",
+    "admin_nav.support_tasks": "Task list",
+    "admin_nav.alarm_phones": "Phones for the night"
 }

@@ -58,5 +58,7 @@
     "admin_nav.duty_roster": "ডিউটি রোস্টার",
     "admin_nav.specialities_fees": "বিশেষত্ব ও ফি",
     "admin_nav.message_texts": "বার্তার লেখা",
-    "admin_nav.message_log": "বার্তার তালিকা"
+    "admin_nav.message_log": "বার্তার তালিকা",
+    "admin_nav.support_tasks": "কাজের তালিকা",
+    "admin_nav.alarm_phones": "রাতের ফোন নম্বর"
 }

@@ -130,5 +130,6 @@
     "nav.sidebar.drawer_description": "এই পাতার প্রধান মেনু।",
     "nav.console.application": "আমার আবেদন",
     "nav.console.shifts": "আমার শিফট",
-    "nav.console.credentials": "আমার সনদ"
+    "nav.console.credentials": "আমার সনদ",
+    "nav.support": "সাপোর্ট"
 }
