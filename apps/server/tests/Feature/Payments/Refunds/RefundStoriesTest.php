@@ -18,6 +18,7 @@ use App\Modules\Payments\Gateway\PracticeButton;
 use App\Modules\Payments\Gateway\PracticeGateway;
 use App\Modules\Payments\Gateway\PracticeRefund;
 use App\Modules\Payments\Jobs\RefuseOldHeldPaymentsJob;
+use App\Modules\Payments\Jobs\SettleBookingDebtsJob;
 use App\Modules\Payments\Models\MoneyApproval;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
@@ -185,6 +186,7 @@ final class Pay13RefundStory
         $row = MoneyApproval::query()->where('status', 'pending')->orderBy('id')->first();
         if ($row !== null) {
             $this->may(fn () => app(DecideApproval::class)->handle($this->staff(), $row->id, $this->number(1, 3) > 1));
+            $this->debts();
         }
     }
 
@@ -193,7 +195,15 @@ final class Pay13RefundStory
         $payment = Payment::query()->where('status', 'on_hold')->orderBy('id')->first();
         if ($payment !== null) {
             $this->may(fn () => app(DecideHeldPayment::class)->{$this->one(['release', 'refuse'])}($this->staff(), $payment->id, 'We asked the bank about it.'));
+            $this->debts();
         }
+    }
+
+    /** What the scheduler does every five minutes: a payment that was let go too late is a debt of its booking, and becomes a refund here. */
+    private function debts(): void
+    {
+        app()->forgetScopedInstances();
+        app()->call([new SettleBookingDebtsJob, 'handle']);
     }
 
     /** Everybody does their work: the bank gives a clear word, finance answers, and nothing stays open. */
@@ -226,6 +236,7 @@ final class Pay13RefundStory
                     $this->may(fn () => app(DecideApproval::class)->handle($staff, $id, true));
                 }
             }
+            $this->debts();
             Back::due();
             $this->isRight();
         }
