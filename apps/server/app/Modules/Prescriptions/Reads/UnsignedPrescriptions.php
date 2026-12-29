@@ -20,7 +20,7 @@ final readonly class UnsignedPrescriptions
     /** @return Builder<Consult> */
     public function for(string $doctorId): Builder
     {
-        return $this->since(0)->where('doctor_id', $doctorId);
+        return $this->open()->where('doctor_id', $doctorId);
     }
 
     /** @return Builder<Consult> */
@@ -38,6 +38,13 @@ final readonly class UnsignedPrescriptions
     /** @return Builder<Consult> */
     private function since(int $minutes): Builder
     {
-        return Consult::query()->where('status', 'ended')->where('ended_at', '<=', $this->clock->now()->subMinutes($minutes))->orderBy('ended_at')->orderBy('id');
+        // Written out: a time that goes through the query builder loses its microseconds.
+        return $this->open()->where('ended_at', '<=', $this->clock->now()->subMinutes($minutes)->format('Y-m-d H:i:s.uP'));
+    }
+
+    /** @return Builder<Consult> */
+    private function open(): Builder
+    {
+        return Consult::query()->where('status', 'ended')->orderBy('ended_at')->orderBy('id');
     }
 }

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Http\Middleware\Idempotency;
+use App\Modules\Prescriptions\Http\Controllers\Admin\OfficePrescriptionController;
 use App\Modules\Prescriptions\Http\Controllers\Console\MedicineSearchController;
 use App\Modules\Prescriptions\Http\Controllers\Console\OwnPrescriptionController;
 use App\Modules\Prescriptions\Http\Controllers\Console\SignPrescriptionController;
@@ -29,4 +30,16 @@ Route::prefix('console')->middleware(['auth', 'device-session', 'surface:console
             Route::post('prescriptions/{prescription}/change', [SignPrescriptionController::class, 'change'])->middleware('can:'.RxPermissions::CHANGE)->name('prescriptions.change');
             Route::post('prescriptions/{prescription}/cancel', [SignPrescriptionController::class, 'cancel'])->middleware('can:'.RxPermissions::CANCEL)->name('prescriptions.cancel');
         });
+    });
+
+// A supervisor is a doctor and has no way into the admin area: the two things they do for the office stand here (plan-WP-17 decisions 20
+// and 24). The controller asks the role behind the key, because a doctor holds the key to read for the own consults.
+Route::prefix('console/office')->middleware(['auth', 'device-session', 'surface:console', 'idle', 'auth-page'])->name('console.office.')
+    ->whereUuid(['consult', 'prescription'])->group(function (): void {
+        Route::middleware(['can:'.RxPermissions::READ, 'throttle:api'])->name('prescriptions.')->group(function (): void {
+            Route::get('prescriptions/{prescription}', [OfficePrescriptionController::class, 'show'])->name('show');
+            Route::post('prescriptions/{prescription}/read', [OfficePrescriptionController::class, 'read'])->name('read');
+        });
+        Route::post('consults/{consult}/close-for-doctor', [OfficePrescriptionController::class, 'closeForDoctor'])
+            ->middleware(['can:'.RxPermissions::CLOSE_FOR_DOCTOR, 'step_up', 'throttle:rx_write', Idempotency::class])->name('consults.close-for-doctor');
     });

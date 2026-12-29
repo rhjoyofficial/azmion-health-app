@@ -9,6 +9,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Database\Factories\Calls\ConsultFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -80,6 +81,17 @@ final class Consult extends Model
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
+    }
+
+    /**
+     * The call is over and nobody has said yet whether it gave care: the money waits, and the office has to answer. Closing the consult
+     * answers nothing, so the status is not asked (plan-WP-17 decision 24). The one question for the list, its count and its alarm.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeWaitsForAnswer(Builder $query): void
+    {
+        $query->whereNotNull('ended_at')->whereNull('service_outcome');
     }
 
     /** @return BelongsTo<User, $this> */

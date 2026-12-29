@@ -37,7 +37,7 @@ final class DropOldChangesJob implements ShouldQueue
     public function handle(RxLocks $locks, DropDraft $drafts, AuditLogger $audit, Clock $clock): void
     {
         $old = $clock->now()->subHours(self::HOURS);
-        $changes = PrescriptionVersion::query()->where('status', 'draft')->where('version_no', '>', 1)->where('updated_at', '<=', $old)
+        $changes = PrescriptionVersion::query()->where('status', 'draft')->where('version_no', '>', 1)->where('updated_at', '<=', $old->format('Y-m-d H:i:s.uP'))
             ->orderBy('updated_at')->limit(self::AT_ONCE)->with('prescription:id,person_id,consult_id')->get();
         foreach ($changes as $change) {
             try {
