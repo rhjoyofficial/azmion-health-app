@@ -128,15 +128,16 @@ describe('the sum', () => {
         const wallet = screen.getByRole('switch', { name: mine('wallet') });
 
         expect(wallet).toBeChecked();
-        await user.click(button(mine('go_on', { taka: '350৳' })));
-        expect(lastVisit()[1]).toMatchObject({
-            data: { use_wallet: true, total: 350 },
-        });
-        visitEnds();
+        expect(button(mine('go_on', { taka: '350৳' }))).toBeEnabled();
         await user.click(wallet);
         view.rerender(<Pay {...running} />);
         expect(wallet).not.toBeChecked();
         expect(button(mine('go_on', { taka: '550৳' }))).toBeEnabled();
+        await user.click(wallet);
+        await user.click(button(mine('go_on', { taka: '350৳' })));
+        expect(lastVisit()[1]).toMatchObject({
+            data: { use_wallet: true, total: 350 },
+        });
     });
 
     it('is looked at first when the server switches the wallet', async () => {
