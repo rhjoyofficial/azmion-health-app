@@ -21,6 +21,7 @@ use App\Modules\Calls\Models\CallDrop;
 use App\Modules\Calls\Models\CallParticipant;
 use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Support\MayEnter;
+use App\Modules\Payments\Contracts\RefundDoor;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
@@ -29,7 +30,7 @@ use Tests\Support\MyBookingFixtures;
 use Tests\Support\RacePair;
 
 /*
- * The races of a call (plan-WP-16, C1 to C4, C6, C9 to C11) with the REAL Actions on two connections that commit, at READ COMMITTED and at
+ * The races of a call (plan-WP-16, C1 to C4, C6, C9 to C12) with the REAL Actions on two connections that commit, at READ COMMITTED and at
  * REPEATABLE READ. The first one has written and holds its locks; the second one waits, and must see what the first one left.
  */
 
@@ -289,3 +290,58 @@ it('C11: a call-back at the moment its clock runs out runs or is over, never bot
         ->and($session->ended_at === null)->toBe(! $clockFirst)
         ->and($session->gate_opened_at === null)->toBe($clockFirst);
 })->with(RacePair::LEVELS)->with(['the clock first' => true, 'the gate first' => false]);
+
+/** The clock has run out and the consult waits for the office. */
+function call16_race_with_office(CallScene $scene): User
+{
+    call16_race_overdue($scene);
+    app(DecideOverdue::class)->handle();
+    expect($scene->state())->toBe(['ended', null, 'completed', 'to_office']);
+
+    return User::factory()->kind('staff')->create();
+}
+
+/**
+ * The office closes the consult for a doctor who never did (plan-WP-17, CloseForDoctor): person, booking, consult, then the part of the
+ * money through the same door. It is written here by hand until both stand in one tree.
+ */
+function call16_race_close_for_doctor(CallScene $scene): bool
+{
+    return DB::transaction(function () use ($scene): bool {
+        $row = $scene->consultRow();
+        foreach (['persons' => $row->person_id, 'bookings' => $row->booking_id, 'consults' => $row->id] as $table => $id) {
+            DB::update("UPDATE {$table} SET updated_at = updated_at WHERE id = ?", [$id]);
+        }
+        DB::table('consults')->where('id', $row->id)->update(['status' => 'closed', 'closed_at' => now(), 'checklist_done_at' => now(), 'close_kind' => 'unable_to_complete']);
+
+        return app(RefundDoor::class)->owe($row->booking_id, 5000, 'call_not_enough');
+    });
+}
+
+it('C12: two of the office answer at once, and one answer and one debt stand', function (string $level, bool $enoughFirst): void {
+    $scene = $this->scene;
+    $office = $this->pair->committed(fn (): User => call16_race_with_office($scene));
+    $say = fn (bool $isEnough): Closure => fn () => app(AnswerEnough::class)->byOffice($office, $scene->consultId, $isEnough, 'We spoke with both.');
+
+    $answer = $this->pair->raceThenAgain($level, $say($enoughFirst), $say(! $enoughFirst));
+
+    expect($answer['waited'])->toBeTrue()->and($answer['error'])->toBe('already_decided')
+        ->and(($this->state)()[1])->toBe($enoughFirst ? 'enough' : 'not_enough')
+        ->and($this->pair->on(fn (): int => DB::table('audit_logs')->where('action', 'booking.refund_owed')->where('subject_id', $scene->bookingId)->count()))->toBe($enoughFirst ? 0 : 1);
+})->with(RacePair::LEVELS)->with(['enough first' => true, 'not enough first' => false]);
+
+it('C12: the office answers while the consult is closed for the doctor, and the part is owed once', function (string $level, bool $answerFirst): void {
+    $scene = $this->scene;
+    $office = $this->pair->committed(fn (): User => call16_race_with_office($scene));
+    $say = fn () => app(AnswerEnough::class)->byOffice($office, $scene->consultId, false, 'The patient heard nothing.');
+    $close = fn (): bool => call16_race_close_for_doctor($scene);
+
+    $answer = $this->pair->raceThenAgain($level, $answerFirst ? $say : $close, $answerFirst ? $close : $say);
+
+    [$owed, $debt] = $this->pair->on(fn (): array => [
+        DB::table('audit_logs')->where('action', 'booking.refund_owed')->where('subject_id', $scene->bookingId)->count(), MyBookingFixtures::debt($scene->bookingId),
+    ]);
+    expect($answer['waited'])->toBeTrue()->and($answer['error'])->toBeNull()->and($owed)->toBe(1)
+        ->and(array_slice($debt, 0, 2))->toBe([$answerFirst ? 10000 : 5000, 'call_not_enough'])
+        ->and(($this->state)())->toBe(['closed', 'not_enough', 'completed', 'not_enough']);
+})->with(RacePair::LEVELS)->with(['the answer first' => true, 'the closing first' => false]);

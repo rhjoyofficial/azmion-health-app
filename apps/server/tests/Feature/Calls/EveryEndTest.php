@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Core\Settings\SettingScope;
+use App\Core\Settings\SettingsService;
 use App\Modules\Booking\Contracts\CallPresence;
 use App\Modules\Booking\Contracts\Presence;
 use App\Modules\Calls\Actions\Room\AnswerEnough;
@@ -10,6 +12,7 @@ use App\Modules\Calls\Actions\Room\EndCall;
 use App\Modules\Calls\Models\CallDrop;
 use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Support\CallProblem;
+use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\CalendarFixtures;
@@ -273,6 +276,15 @@ it('row 19: the office answers, and what the doctor says too late stands beside 
     app(AnswerEnough::class)->byOffice($office, $this->scene->consultId, false, 'The patient says there was no sound.');
     expect($this->scene->state())->toBe(['ended', 'not_enough', 'completed', 'not_enough'])->and(MyBookingFixtures::debt($this->scene->bookingId)[1])->toBe('call_not_enough')
         ->and(fn () => app(AnswerEnough::class)->byOffice($office, $this->scene->consultId, true, 'Again.'))->toThrow(CallProblem::class, 'already_decided');
+});
+
+it('row 18: "not enough" is an answer also when the part that goes back is set to nothing', function (): void {
+    $this->seed(SettingDefinitionSeeder::class);
+    app(SettingsService::class)->asSystem()->set('refunds.not_enough_service_bp', 0, SettingScope::global(), 'Nothing goes back');
+    $this->scene->talking(60);
+    call16_end($this->scene);
+    expect(call16_answer($this->scene, false, 'The line was bad.'))->toBeTrue()
+        ->and($this->scene->state())->toBe(['ended', 'not_enough', 'completed', 'not_enough'])->and(MyBookingFixtures::debt($this->scene->bookingId)[0])->toBeNull();
 });
 
 it('ends once when "End" is pressed twice, and answers nothing before the end', function (): void {
