@@ -37,6 +37,15 @@ final readonly class DoctorBalance
         return $this->balances->ofMany(self::READY, $doctorIds);
     }
 
+    /**
+     * @param  list<string>  $doctorIds
+     * @return array<string, int> by doctor; one without an account in the books is missing
+     */
+    public function waitingOf(array $doctorIds): array
+    {
+        return $this->balances->ofMany(self::WAITING, $doctorIds);
+    }
+
     public function inPayout(string $doctorId): int
     {
         return $this->balances->of(self::IN_PAYOUT, $doctorId);
