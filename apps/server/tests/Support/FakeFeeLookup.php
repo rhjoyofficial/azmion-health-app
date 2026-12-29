@@ -38,6 +38,11 @@ final class FakeFeeLookup implements FeeLookup
         return $this->quotes[self::key(null, $specialityId, $bookingKind, $mode)] ?? null;
     }
 
+    public function hasPrice(string $specialityId, string $bookingKind, array $modes, CarbonImmutable $at): bool
+    {
+        return array_any($modes, fn (string $mode): bool => isset($this->quotes[self::key(null, $specialityId, $bookingKind, $mode)]));
+    }
+
     private static function key(?string $doctorId, string $specialityId, string $bookingKind, string $mode): string
     {
         return implode('|', [$doctorId ?? '-', $specialityId, $bookingKind, $mode]);
