@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Prescriptions\Support;
 
 use App\Models\User;
-use App\Modules\Booking\Contracts\OwnMoney;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Payments\Support\ConsultMoneyReader;
 use App\Modules\Payments\Support\TwoPeople;
 
 /**
@@ -17,12 +17,13 @@ use App\Modules\Payments\Support\TwoPeople;
  */
 final readonly class OwnSide
 {
-    public function __construct(private TwoPeople $people, private OwnMoney $money) {}
+    public function __construct(private TwoPeople $people, private ConsultMoneyReader $money) {}
 
     public function isOwn(User $by, Consult $consult): bool
     {
         $doctorUserId = Doctor::query()->whereKey($consult->doctor_id)->valueOrFail('user_id');
 
-        return $this->people->isOwn($by, $doctorUserId, $consult->person_id) || $this->money->isOwn($by, $consult->booking_id);
+        return $this->people->isOwn($by, $doctorUserId, $consult->person_id)
+            || array_any($this->money->payersOf($consult->booking_id), fn (string $payerId): bool => $this->people->isOwn($by, $payerId));
     }
 }
