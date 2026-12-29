@@ -14,6 +14,20 @@ RESULTS_TABLE
 
 JOURNEY_TABLE
 
+**From "Start" to the first sound: what took so long, and what was changed.** The first journeys heard each other 5.2 to 7 seconds after "Start", 10 seconds after a reload. The goal is under 3 seconds.
+
+| Cause | Change |
+|---|---|
+| the page waited for its own "I send now" to be answered before it listened, and asked again only then | the call server's word that sending is allowed makes the page ask at once; after a reload it listens as soon as it is in, because it knows the gate is open |
+| answers of a slow line came back in another order, and the page threw good ones away | an answer is dropped only when a LATER one was taken before it |
+| the practice server read every PHP file again for each question (an empty question cost about a second) | the journey runs the server as production does, with the code kept in memory; an empty question costs 0.2 to 0.5 seconds, and that is still in the numbers |
+
+**What the journeys found, repaired with a test first:**
+
+- Camera and microphone stayed on after the doctor had ended the call, also while the doctor still had to answer "was it enough?" (up to 15 minutes). They go off as soon as the room is closed.
+- The way back into a broken call stopped when its own tries had used up the 12 places of a minute (`rate_limits.call_token`). It goes on by itself; only a press of a person is told to wait.
+- Found while reading for WP-17, not by a journey: with the share 0 the answer "not enough" failed. It goes through and nothing is owed.
+
 ## Where we depart from the plan
 
 | # | Plan | Built | Why |
@@ -28,6 +42,8 @@ JOURNEY_TABLE
 | D8 | some writes answer with a visit | every write answers JSON | a visit would take the page and the room with it |
 | D9 | the page asks every 10 seconds | every 1.5 seconds while only the last look before the gate is missing | seen with two browsers: up to 9 seconds of silence after "Start" |
 | D10 | the journeys as `npx playwright test calls/...` | one script, `tests/site/call-journeys.mjs`, like the other journeys of the house | the tree has no Playwright test runner, only the library |
+| D11 | who is there is written under the lock of the consult | as long as the call has not begun, under the lock of the booking too (plan decision 11, added 30 Dec) | race C13 without it: the doctor was seen and the no-show was written all the same |
+| D12 | decision 11 knows no doctor who is still in the call before | `unknown` up to grace + 15 minutes, and one neutral sentence for the patient | decided by main on 30 Dec; else the next booking would be ended, paid back and counted against the doctor |
 
 ## Threat model of 16a, with its tests
 
@@ -39,12 +55,19 @@ JOURNEY_TABLE
 | A page that lies | rights in the token, names from our server, numbers without an effect on money | `TokenTest`, `GateTest` |
 | A real patient before the recording exists | two locks: never under `APP_ENV=production`, never without sample mode; `calls.enabled` is off | `PracticeLockTest` |
 | "Not there" because our side stood still | unknown is an answer of its own; nobody loses money on it | `PresenceTest`, `EveryEndTest` |
-| Two do one thing at the same time | the rows are locked in one order; the loser gets a clean answer | `Wp16RaceTest` C1 to C11 |
+| Two do one thing at the same time | the rows are locked in one order; the loser gets a clean answer | `Wp16RaceTest` C1 to C13 |
+| A no-show beside a call | seen, token and "I could not get in" take the booking first; the no-show of WP-12b judges under the same lock | `Wp16RaceTest` C13 (the no-show written by hand after `CheckNoShows::end` until both stand in one tree) |
+| A booking held by an empty room | only a call that really runs counts as "still busy", and never past grace + `noshow.doctor_busy_extra_minutes` | `PresenceTest` |
+| The doctor of a consult reads the record of the patient | the right comes from the consult and goes with it: after a pass the new doctor reads nothing before a new yes; an item the patient hid stays hidden | `DoctorReadsVaultTest` |
 | The camera on another page | `Permissions-Policy` gives the camera to the call pages alone; no other page of the app asks for it (checked by hand with git grep: only the microphone for the voice form, no `capture` field) | `CallPageTest` |
 | Names on a locked screen | the SMS of a ring names nobody | `RingTest` |
 | The secret of the call server | one class signs, in `Core/Crypto`; never in a page or a log | `tests/Architecture` |
 
 ## Not checked
+
+- The seven tests of "the call before runs late" were never seen red for the rule itself: in their first run they failed on their setup. The test with the setting 0 plays the same scene without the rule and gives "doctor missing".
+- The two stand-ins in the races (closing for the doctor of WP-17, the no-show of WP-12b) against the real actions: to be done where the trees meet.
+- For the doctor of the consult there is no page yet with a LIST of the papers of the patient, and an emergency access is still refused by `PrivacyFilter` (both WP-19).
 
 - Real phones, mobile networks, TURN, battery, a phone turned round, an ordinary call in the middle (list in the plan, "What only two real phones can show"). See FOR JOY.
 - Firefox and Safari. The two browsers were Chromium.
