@@ -39,9 +39,9 @@ beforeEach(function (): void {
 /** @return array<string, mixed> the props of an address, which fit the type of the page */
 function w12b_page(string $url, string $component, string $type): array
 {
-    $page = PeopleFixtures::form('get', $url)->assertOk()->json();
-    expect($page['component'])->toBe($component);
-    $props = array_intersect_key($page['props'], array_flip(array_keys((new PagesContract(['types/queue-pages.d.ts', 'types/booking-pages.d.ts'], true))->membersOf($type))));
+    [$name, $all] = PeopleFixtures::page($url);
+    expect($name)->toBe($component);
+    $props = array_intersect_key($all, array_flip(array_keys((new PagesContract(['types/queue-pages.d.ts', 'types/booking-pages.d.ts'], true))->membersOf($type))));
     expect((new PagesContract(['types/queue-pages.d.ts', 'types/booking-pages.d.ts'], true))->mismatches($type, $props))->toBe([]);
 
     return $props;
@@ -80,19 +80,19 @@ it('asks the danger questions first, and a clear answer leads back here', functi
 
 it('leads whoever ticked a sign from the emergency page to the front of the line', function (): void {
     $check = w12b_ticked($this->user);
-    $emergency = PeopleFixtures::form('get', "/app/people/{$this->person->id}/emergency")->assertOk()->json('props');
+    [, $emergency] = PeopleFixtures::page("/app/people/{$this->person->id}/emergency");
     expect($emergency['doctorNowUrl'])->toBe($this->start)->and($emergency['help']['number'])->toBe('999')
         ->and(w12b_startPage())->isUrgent->toBeTrue()->dangerCheckId->toBe($check)->joinUrl->toBe($this->start);
 
     Q::seats($this->shift, 'away');
-    expect(PeopleFixtures::form('get', "/app/people/{$this->person->id}/emergency")->json('props.doctorNowUrl'))->toBeNull();
+    expect(PeopleFixtures::page("/app/people/{$this->person->id}/emergency")[1]['doctorNowUrl'])->toBeNull();
 });
 
 it('does not tell a caregiver that somebody else ticked a sign', function (): void {
     w12b_ticked($this->user);
     PeopleFixtures::web(BookingFixtures::caregiver($this->person, ['bookings']));
     expect(w12b_startPage())->isUrgent->toBeFalse()->dangerCheckId->toBeNull()->dangerUrl->not->toBeNull()
-        ->and(PeopleFixtures::form('get', "/app/people/{$this->person->id}/emergency")->json('props.doctorNowUrl'))->toBeNull();
+        ->and(PeopleFixtures::page("/app/people/{$this->person->id}/emergency")[1]['doctorNowUrl'])->toBeNull();
 });
 
 it('says why nothing can be bought', function (string $state, Closure $make): void {
@@ -112,13 +112,13 @@ it('goes to the payment, and after it to the waiting page', function (): void {
     $page = "/app/people/{$this->person->id}/bookings/{$booking->id}";
 
     // Not paid: the steps, which can be let go of, and the way back leads here and to no doctor.
-    PeopleFixtures::form('get', "{$page}/queue")->assertRedirect($page);
-    $steps = PeopleFixtures::form('get', $page)->assertOk()->json();
-    expect($steps['component'])->toBe('patient/booking/steps')->and($steps['props']['timesUrl'])->toBe($this->start)->and($steps['props']['cancel']['url'])->toBe("{$page}/cancel")
+    PeopleFixtures::visit("{$page}/queue")->assertRedirect($page);
+    [$name, $steps] = PeopleFixtures::page($page);
+    expect($name)->toBe('patient/booking/steps')->and($steps['timesUrl'])->toBe($this->start)->and($steps['cancel']['url'])->toBe("{$page}/cancel")
         ->and(w12b_startPage())->runningUrl->toBe($page)->joinUrl->toBeNull();
 
     Q::paid($booking);
-    expect(PeopleFixtures::form('get', $page)->json('props.own.waitUrl'))->toBe("{$page}/queue")
+    expect(PeopleFixtures::page($page)[1]['own']['waitUrl'])->toBe("{$page}/queue")
         ->and(w12b_startPage())->runningUrl->toBe("{$page}/queue");
 });
 
@@ -164,9 +164,9 @@ it('gives nobody less back than the page showed', function (): void {
 it('is not there for whoever does not act for the patient', function (Closure $who): void {
     [$booking, $url] = w12b_waiting();
     PeopleFixtures::web($who($this->person));
-    PeopleFixtures::form('get', $this->start)->assertNotFound();
+    PeopleFixtures::visit($this->start)->assertNotFound();
     PeopleFixtures::form('post', $this->start, ['mode' => 'video', 'fee_shown_taka' => Q::FEE])->assertNotFound();
-    PeopleFixtures::form('get', $url)->assertNotFound();
+    PeopleFixtures::visit($url)->assertNotFound();
     PeopleFixtures::form('delete', $url, ['share_bp' => 10_000])->assertNotFound();
     expect(Q::state($booking)[0])->toBe('in_queue');
 })->with([
@@ -178,11 +178,11 @@ it('is not there for whoever does not act for the patient', function (Closure $w
 it('has no waiting page for a booked time', function (): void {
     $booking = Booking::factory()->create(['person_id' => $this->person->id, 'booked_by_user_id' => $this->user->id, 'status' => 'confirmed']);
     $url = "/app/people/{$this->person->id}/bookings/{$booking->id}/queue";
-    PeopleFixtures::form('get', $url)->assertNotFound();
+    PeopleFixtures::visit($url)->assertNotFound();
     PeopleFixtures::form('delete', $url, ['share_bp' => 10_000])->assertNotFound();
     expect($booking->refresh()->status)->toBe('confirmed');
 });
 
 it('leads the menu and the website to the person who was picked', function (): void {
-    PeopleFixtures::form('get', '/app/instant')->assertRedirect($this->start);
+    PeopleFixtures::visit('/app/instant')->assertRedirect($this->start);
 });

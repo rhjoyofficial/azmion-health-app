@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\RuleSets\RuleSetKind;
 use App\Models\User;
+use App\Modules\Booking\Actions\Booking\CancelBooking;
 use App\Modules\Booking\Actions\Queue\JoinQueue;
 use App\Modules\Booking\Contracts\PaymentDoor;
 use App\Modules\Booking\Contracts\PaymentStep;
@@ -11,6 +12,7 @@ use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\DangerSignCheck;
 use App\Modules\Booking\Models\QueueEntry;
 use App\Modules\Booking\Support\BookingProblem;
+use App\Modules\Booking\Support\CancelBy;
 use App\Modules\Booking\Support\InstantOrder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -92,8 +94,7 @@ it('sells an instant consult without a doctor and without a time, and nobody sta
 });
 
 it('puts a patient into the line at once when there is nothing to pay', function (): void {
-    DB::table('fee_schedules')->where('booking_kind', 'instant')->delete();
-    Q::price(0);
+    Q::newPrice(0);
     expect(Q::state(w12b_join(['feeShownTaka' => 0])))->toBe(['in_queue', 'waiting', null, 'waiting']);
 });
 
@@ -102,6 +103,24 @@ describe('the danger check', function (): void {
         $booking = w12b_join(['dangerCheckId' => w12b_sign(), 'isUrgent' => true]);
         expect(Q::entry(Q::paid($booking))->priority)->toBe(10)
             ->and((string) DB::table('audit_logs')->where('action', 'booking.created')->sole()->after)->toContain('"danger_check": "sign_ticked"');
+    });
+
+    it('puts a patient first once for each sign that was ticked', function (): void {
+        $sign = w12b_sign();
+        // Not paid, so nobody has stood first with it yet.
+        DB::table('bookings')->where('id', w12b_join(['dangerCheckId' => $sign, 'isUrgent' => true])->id)->update(['status' => 'expired']);
+        $first = Q::paid(w12b_join(['dangerCheckId' => $sign, 'isUrgent' => true]));
+        expect(Q::entry($first)->priority)->toBe(10);
+        app(CancelBooking::class)->handle($first->id, CancelBy::leave($this->user, 10000, null));
+
+        expect(w12b_joinNo(['dangerCheckId' => $sign, 'isUrgent' => true])->problem)->toBe('danger_check_due');
+        // The first booking is paid after all: a place, and not the first one a second time.
+        $late = Booking::query()->where('danger_check_id', $sign)->whereKeyNot($first->id)->sole();
+        expect(Q::entry(Q::paid($late))->priority)->toBe(0);
+        app(CancelBooking::class)->handle($late->id, CancelBy::leave($this->user, 10000, null));
+        // Who still has the sign ticks it again and is first again.
+        $this->clock->advance('1 minute');
+        expect(Q::entry(Q::paid(w12b_join(['dangerCheckId' => w12b_sign(), 'isUrgent' => true])))->priority)->toBe(10);
     });
 
     it('sells nothing without an answer that counts', function (Closure $order): void {
@@ -146,14 +165,13 @@ it('is not sold to a doctor when no other doctor is there', function (): void {
 });
 
 it('refuses a price that is not the one of the speciality now', function (Closure $make, ?int $now): void {
-    DB::table('fee_schedules')->where('booking_kind', 'instant')->delete();
-    $make($this);
+    $make();
     $problem = w12b_joinNo();
     expect([$problem->problem, $problem->facts])->toBe(['price_changed', ['fee_taka' => $now]]);
 })->with([
-    'changed' => [fn () => Q::price(350), 350],
-    'gone' => [fn () => null, null],
-    'only for the other way to talk' => [fn () => Q::price(mode: 'audio'), null],
+    'changed' => [fn () => Q::newPrice(350), 350],
+    'gone' => [fn () => Q::newPrice(null), null],
+    'only for the other way to talk' => [fn () => Q::newPrice(300, 'audio'), null],
 ]);
 
 it('sells one person one place', function (string $status): void {

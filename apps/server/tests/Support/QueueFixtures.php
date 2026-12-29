@@ -50,10 +50,19 @@ final class QueueFixtures
         return is_string($id) ? $id : Speciality::factory()->create(['is_gp' => true, 'is_active' => true, 'sort' => 1])->id;
     }
 
-    /** What "a doctor now" costs; without it nothing is sold. */
-    public static function price(int $taka = self::FEE, string $mode = 'video'): string
+    /** What "a doctor now" costs; without it nothing is sold. @param array<string, mixed> $values */
+    public static function price(int $taka = self::FEE, string $mode = 'video', array $values = []): string
     {
-        return CalendarFixtures::fee(self::gp(), $mode, ['booking_kind' => 'instant', 'fee_taka' => $taka]);
+        return CalendarFixtures::fee(self::gp(), $mode, ['booking_kind' => 'instant', 'fee_taka' => $taka, ...$values]);
+    }
+
+    /** The price ends at this moment, and this one takes its place; null: nothing does. A price that has begun is never deleted. */
+    public static function newPrice(?int $taka, string $mode = 'video'): void
+    {
+        DB::table('fee_schedules')->where('booking_kind', 'instant')->update(['valid_to' => now()]);
+        if ($taka !== null) {
+            self::price($taka, $mode, ['valid_from' => now()]);
+        }
     }
 
     /** A running shift with these doctors, every one switched on. */

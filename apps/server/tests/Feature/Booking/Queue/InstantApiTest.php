@@ -86,15 +86,18 @@ it('shows the place, then the doctor with the BMDC number', function (): void {
     expect($taken->json('data.state'))->toBe('assigned')->and($taken->json('data.doctor.bmdc_number'))->toBe($this->doctor->refresh()->bmdc_number);
 });
 
-it('leaves with the share that was shown, and with no other', function (): void {
+it('leaves with the share that was shown, and never with less than that', function (): void {
     $booking = Q::paid(Q::unpaid($this->user, $this->person));
-    $wrong = w12b_app($this->user, 'DELETE', W12B_ENTRIES."/{$booking->id}", ['share_bp' => 5000])->assertStatus(409);
+    Q::tick();
+    app(AcceptOffer::class)->handle(Q::login($this->doctor), Q::entry($booking)->id);
+    // The page still showed the whole fee of a moment before the doctor said yes.
+    $wrong = w12b_app($this->user, 'DELETE', W12B_ENTRIES."/{$booking->id}", ['share_bp' => 10000])->assertStatus(409);
     OpenApiAnswer::assertMatches(W12B_ENTRY, 'delete', $wrong);
-    expect($wrong->json('code'))->toBe('share_changed')->and($booking->refresh()->status)->toBe('in_queue');
+    expect($wrong->json('code'))->toBe('share_changed')->and($booking->refresh()->status)->toBe('assigned');
 
-    $left = w12b_app($this->user, 'DELETE', W12B_ENTRIES."/{$booking->id}", ['share_bp' => 10000])->assertOk();
+    $left = w12b_app($this->user, 'DELETE', W12B_ENTRIES."/{$booking->id}", ['share_bp' => 5000])->assertOk();
     OpenApiAnswer::assertMatches(W12B_ENTRY, 'delete', $left);
-    expect(Q::state($booking))->toBe(['cancelled', 'left', 'queue_left 10000', 'cancelled']);
+    expect(Q::state($booking))->toBe(['cancelled', 'left', 'queue_left 5000', 'cancelled']);
 });
 
 it('makes one consult of one key, and names the running one for another', function (): void {

@@ -2,10 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Core\Settings\SettingsService;
+use App\Modules\Booking\Actions\Queue\AcceptOffer;
 use App\Modules\Booking\Support\InstantDesk;
 use App\Modules\Booking\Support\InstantState;
 use App\Modules\Booking\Support\WaitEstimate;
 use App\Modules\Payments\Contracts\FeeLookup;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -38,7 +41,7 @@ function w12b_desk(int $priority = 0): InstantState
 /** The setting that speaks until there are 50 consults, and the longest wait that is sold. */
 function w12b_minutes(string $key): int
 {
-    return app(App\Core\Settings\SettingsService::class)->int("queue.instant.{$key}");
+    return app(SettingsService::class)->int("queue.instant.{$key}");
 }
 
 it('is closed without a shift and names the next one', function (): void {
@@ -92,7 +95,7 @@ it('shares the wait between the doctors, and learns from fifty consults', functi
 });
 
 it('takes the price of the speciality and never that of one doctor', function (): void {
-    $quote = fn () => app(FeeLookup::class)->forSpeciality(Q::gp(), 'instant', 'video', Carbon\CarbonImmutable::now());
+    $quote = fn () => app(FeeLookup::class)->forSpeciality(Q::gp(), 'instant', 'video', CarbonImmutable::now());
     CalendarFixtures::fee(Q::gp(), 'video', ['booking_kind' => 'instant', 'fee_taka' => 900, 'doctor_id' => $this->doctor->id]);
     expect($quote())->toBeNull();
     Q::price();
@@ -103,7 +106,7 @@ it('queue:close ends the wait of everybody, owes the whole fee and leaves a pati
     Q::shift($this->doctor);
     $with = Q::inLine();
     Q::tick();
-    app(App\Modules\Booking\Actions\Queue\AcceptOffer::class)->handle(Q::login($this->doctor), Q::entry($with)->id);
+    app(AcceptOffer::class)->handle(Q::login($this->doctor), Q::entry($with)->id);
     $waiting = [Q::inLine(), Q::inLine()];
 
     $this->artisan('queue:close', ['--force' => true])->expectsOutputToContain('Ended: 2.')->assertSuccessful();
