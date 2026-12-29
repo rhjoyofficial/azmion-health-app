@@ -61,6 +61,8 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'auth_errors',
         'booking',
         'booking_office',
+        // The clock of an offer (kit/booking/hold-clock) stands in one file with words of the steps.
+        'booking_steps',
         'common',
         'console_vault',
         'console_videos',
