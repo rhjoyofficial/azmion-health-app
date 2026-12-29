@@ -10,6 +10,7 @@ use App\Core\Http\Paginated;
 use App\Models\User;
 use App\Modules\Support\Models\SupportThread;
 use App\Modules\Support\Support\LoginNames;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
@@ -40,7 +41,7 @@ final class ListThreads
         $urgent = array_values(SupportThread::query()->whereNotNull('urgent_at')->whereNull('urgent_seen_at')->orderBy('urgent_at')->limit(self::MOST_URGENT)->get()->all());
 
         $names = LoginNames::of(array_merge(...array_map(fn (SupportThread $one): array => [$one->user_id, $one->assigned_to], [...$page->data, ...$urgent])));
-        /** @var callable(SupportThread): array<string, mixed> $row */
+        /** @var Closure(SupportThread): array<string, mixed> $row */
         $row = fn (SupportThread $one): array => [
             'id' => $one->id,
             'kind' => $one->kind,
