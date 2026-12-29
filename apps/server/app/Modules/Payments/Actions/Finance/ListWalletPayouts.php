@@ -43,7 +43,7 @@ final readonly class ListWalletPayouts
      */
     public function handle(User $viewer, Request $request): array
     {
-        $open = $this->needsAHand()->orderBy('created_at')->orderBy('id')->limit(self::AT_ONCE + 1)->get();
+        $open = $this->needsAHand();
         $page = ListQuery::from($request)->filters([
             'status' => static fn (Builder $query, string $status) => $query->where('status', in_array($status, self::STATES, true) ? $status : throw InvalidListQuery::filter('status', 'Not a state of a payout.')),
         ])->defaultSort('-id')->cursor(WalletPayout::query());
@@ -54,12 +54,19 @@ final readonly class ListWalletPayouts
         ];
     }
 
-    /** @return Builder<WalletPayout> to an account and not ended, or to a card and nobody knows how it ends */
-    private function needsAHand(): Builder
+    /**
+     * To an account and not ended, or to a card and nobody knows how it ends; the oldest first, one more than are shown. Two questions,
+     * for each has its index: one question with an "or" would read the whole table.
+     *
+     * @return Collection<int, WalletPayout>
+     */
+    private function needsAHand(): Collection
     {
-        return WalletPayout::query()->where(static fn (Builder $query) => $query
-            ->where(static fn (Builder $account) => $account->whereNull('payment_id')->whereIn('status', ['requested', 'approved']))
-            ->orWhere(static fn (Builder $card) => $card->where('status', 'initiated')->whereIn('id', self::unclear()->select('wallet_payout_id'))));
+        $oldest = static fn (Builder $query): Collection => $query->orderBy('created_at')->orderBy('id')->limit(self::AT_ONCE + 1)->get();
+
+        return $oldest(WalletPayout::query()->whereNull('payment_id')->whereIn('status', ['requested', 'approved']))
+            ->concat($oldest(WalletPayout::query()->where('status', 'initiated')->whereIn('id', self::unclear()->select('wallet_payout_id'))))
+            ->sortBy([['created_at', 'asc'], ['id', 'asc']])->take(self::AT_ONCE + 1)->values();
     }
 
     /**
