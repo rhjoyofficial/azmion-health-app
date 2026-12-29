@@ -122,6 +122,13 @@ describe('the wallet of a patient', function (): void {
         'something more' => [['swift' => 'SAMPLE'], 'account'],
     ]);
 
+    it('keeps no part of the account in the session after a refused form', function (): void {
+        ($this->intoWallet)();
+        ($this->post)('/app/wallet/payouts', ['taka' => 500, 'account' => [...$this->form, 'name' => '']])->assertSessionHasErrors('account.name');
+        expect(session('_old_input'))->toBe(['taka' => 500])
+            ->and(json_encode(session()->all()))->not->toMatch('/Mirpur|Sample Bank|5678/');
+    });
+
     it('is stopped by nobody else', function (): void {
         Pay::wallet($this->user->id, 120);
         $row = app(AskWalletPayout::class)->handle($this->user, 120, new PayoutAccount('Rahima Begum', 'Sample Bank', 'Mirpur', '1234567890123'))[0];
@@ -257,11 +264,11 @@ describe('finance', function (): void {
         expect($page['open']['rows'])->toBe([])->and($page['payouts']['data'][0])->toMatchArray(['status' => 'paid', 'reference' => 'BEFTN 4711', 'accountUrl' => null, 'asks' => 'returned']);
     });
 
-    it('gives the whole account number for one payout, to whoever pays it now, and writes down who read it', function (): void {
+    it('gives the whole account number for one payout after the PIN, to whoever pays it now, and writes down who read it', function (): void {
         Pay::wallet($this->user->id, 120);
         $row = app(AskWalletPayout::class)->handle($this->user, 120, new PayoutAccount('Rahima Begum', 'Sample Bank', 'Mirpur', '1234567890123'))[0];
-        $read = function (?User $who = null, ?string $id = null) use ($row): TestResponse {
-            Back::signIn($who ?? $this->ann, stepUp: false);
+        $read = function (?User $who = null, ?string $id = null, bool $stepUp = true) use ($row): TestResponse {
+            Back::signIn($who ?? $this->ann, $stepUp);
 
             return $this->postJson('/admin/money/wallet-payouts/'.($id ?? $row->id).'/account');
         };
@@ -270,7 +277,8 @@ describe('finance', function (): void {
         app(DecideApproval::class)->handle($this->bob, app(DecideWalletPayout::class)->ask($this->ann, $row->id, 'pay', 'The name on the account is right.')->id, true);
         $read()->assertStatus(409)->assertJsonPath('code', 'payout_too_early');
         $this->clock->advance('48 hours');
-        expect(AccessFixtures::audits('wallet_payout.account_read'))->toHaveCount(0);
+        expect($read(stepUp: false)->assertJsonPath('code', 'step_up_required')->getContent())->not->toContain('567890')
+            ->and(AccessFixtures::audits('wallet_payout.account_read'))->toHaveCount(0);
 
         $answer = $read()->assertOk()->assertExactJson(['bank' => 'Sample Bank', 'branch' => 'Mirpur', 'number' => '1234567890123']);
         expect($answer->headers->get('Cache-Control'))->toContain('no-store')->and(AccessFixtures::audits('wallet_payout.account_read'))->toHaveCount(1)

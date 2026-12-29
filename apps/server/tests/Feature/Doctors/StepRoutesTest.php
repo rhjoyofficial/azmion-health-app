@@ -28,6 +28,7 @@ const WP11W12_STEP_ROUTES = [
     // Wallets and what is still to pay (WP-13b).
     'POST app/wallet/payouts', 'POST admin/money/dues/{due}/waive', 'POST admin/money/wallets/{user}/adjust', 'POST admin/money/wallet-payouts/{payout}/ask',
     'POST admin/money/wallet-payouts/{payout}/refuse', 'POST admin/money/wallet-payouts/{payout}/paid', 'POST admin/money/wallet-payouts/{payout}/panel',
+    'POST admin/money/wallet-payouts/{payout}/account',
 ];
 
 /** @return array<string, RoutingRoute> "METHOD uri" => the route, those of the Doctors and the Payments module */

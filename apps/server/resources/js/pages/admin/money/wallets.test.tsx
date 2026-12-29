@@ -4,6 +4,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { STEP_UP, answer } from '@/kit/test/accounts-admin';
 import { LOOKS, applyTheme, lookName, setAdminPage } from '@/kit/test/admin';
 import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
@@ -173,6 +174,45 @@ describe('money out of a wallet', () => {
         expect(screen.queryByText('It is over.')).toBeNull();
         expect(ask).toHaveBeenCalledTimes(2);
         expect(ask.mock.lastCall?.[0]).toBe(toPayOut.accountUrl);
+        ask.mockRestore();
+    });
+
+    it('asks for the PIN before the number, and shows it after, without a second press', async () => {
+        setAdminPage('/admin/money/wallet-payouts', {
+            permissions: RIGHTS,
+            stepUp: STEP_UP,
+        });
+        const ask = vi.spyOn(globalThis, 'fetch');
+        ask.mockResolvedValueOnce(
+            Response.json(
+                { code: 'step_up_required', detail: 'Confirm it is you.' },
+                { status: 403 },
+            ),
+        ).mockResolvedValueOnce(
+            Response.json({
+                bank: 'Sample Bank',
+                branch: 'Mirpur',
+                number: '1234567890123',
+            }),
+        );
+        renderKit(only(toPayOut));
+        await press(/^Show the whole number/);
+        const box = await screen.findByRole('alertdialog', {
+            name: 'Confirm it is you',
+        });
+        // The box says it all: no refusal stands behind it.
+        expect(screen.queryByText('Confirm it is you.')).toBeNull();
+        expect(ask).toHaveBeenCalledTimes(1);
+
+        await userEvent.type(
+            box.querySelector('input') as HTMLInputElement,
+            '482913',
+        );
+        expect(sent()).toEqual({ url: STEP_UP.url, data: { pin: '482913' } });
+        answer('post', { problem: null });
+        expect(await screen.findByText('1234567890123')).toBeInTheDocument();
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        expect(ask).toHaveBeenCalledTimes(2);
         ask.mockRestore();
     });
 
