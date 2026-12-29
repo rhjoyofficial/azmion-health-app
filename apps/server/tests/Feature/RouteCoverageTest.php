@@ -62,6 +62,7 @@ const PERMS_ROUTE_PUBLIC = [
     '#^POST api/v1/danger-checks$#' => 'the danger check of a guest: judged, never stored (throttle danger_check; decisions 7 and 11)',
     // plan-WP-13, "Routes": the bank and a browser that comes from it. Nothing that is sent there is believed; it only makes us ask the bank.
     '#^POST webhooks/sslcommerz/ipn$#' => 'the notice of the payment company (throttle webhooks; decision 11)',
+    '#^POST webhooks/livekit$#' => 'the notice of the call server, signed over its own body and believed in nothing (throttle webhook_calls; plan-WP-16 decision 9)',
     '#^(GET|POST) payments/sslcommerz/return/\{result\}$#' => 'the way back from the page of the bank, sent without our cookie (throttle public; decision 10)',
     '#^(GET|POST) console/sign-up(/.*)?$#' => 'the public doctor sign-up: a number, a code, then the account with the single-use ticket (guest-surface; plan-WP-11 decision 5)',
     '#^GET doctor-media/\{file\}(/small)?$#' => 'the photo of a bookable doctor (public-media, no session, no cookie; decision 18)',

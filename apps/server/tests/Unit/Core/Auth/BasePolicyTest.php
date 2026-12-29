@@ -13,6 +13,7 @@ use App\Core\Auth\Defaults\NoEmergencyAccess;
 use App\Core\Auth\Defaults\NoShares;
 use App\Models\User;
 use App\Modules\Accounts\Support\PersonAccess;
+use App\Modules\Calls\Support\DoctorOfConsult;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Tests\Fixtures\Core\KitNote;
@@ -54,7 +55,7 @@ it('binds acting for and shares to the PersonAccess of the request (plan-WP-08 d
 
     expect(app(ActingForResolver::class))->toBe($access)
         ->and(app(ShareResolver::class))->toBe($access)
-        ->and(app(ConsultAccessResolver::class))->toBeInstanceOf(NoConsultAccess::class)
+        ->and(app(ConsultAccessResolver::class))->toBeInstanceOf(DoctorOfConsult::class)
         ->and(app(EmergencyAccessResolver::class))->toBeInstanceOf(NoEmergencyAccess::class);
 
     app()->forgetScopedInstances();

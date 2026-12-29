@@ -1,0 +1,206 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Support;
+
+use App\Core\Time\TestClock;
+use App\Models\User;
+use App\Modules\Accounts\Models\Person;
+use App\Modules\Booking\Actions\Booking\ConfirmBooking;
+use App\Modules\Booking\Actions\Booking\GiveBookingConsent;
+use App\Modules\Booking\Models\Booking;
+use App\Modules\Booking\Support\PaidBy;
+use App\Modules\Calls\Actions\Room\AskToken;
+use App\Modules\Calls\Actions\Room\StartCall;
+use App\Modules\Calls\Jobs\DecideOverdueJob;
+use App\Modules\Calls\Jobs\LookAtRoomsJob;
+use App\Modules\Calls\Jobs\RingJob;
+use App\Modules\Calls\Models\CallParticipant;
+use App\Modules\Calls\Models\CallSession;
+use App\Modules\Calls\Models\Consult;
+use App\Modules\Calls\Support\CallPlace;
+use App\Modules\Doctors\Models\Doctor;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
+
+/**
+ * One booked, paid and agreed consult at one o'clock in Dhaka, its doctor, its patient, and a call server that does as it is told
+ * (plan-WP-16). Everything goes through the real Actions; only the call server is a stand-in.
+ */
+final class CallScene
+{
+    public const string AT = '2027-01-15 13:00';
+
+    private function __construct(
+        public readonly TestClock $clock,
+        public readonly FakeCallServer $server,
+        public readonly User $patient,
+        public readonly Person $person,
+        public readonly Doctor $doctor,
+        public readonly User $doctorLogin,
+        public readonly string $bookingId,
+        public readonly string $consultId,
+    ) {}
+
+    /** The world, and the consult. The clock stands ten minutes before the start. */
+    public static function booked(bool $agreed = true, bool $child = false): self
+    {
+        $clock = self::world();
+        [$patient, $person] = BookingFixtures::signedUp();
+        if ($child) {
+            $person = BookingFixtures::child($person);
+            PeopleFixtures::sync(Person::query()->where('user_id', $patient->id)->sole());
+        }
+
+        return self::consult($clock, FakeCallServer::bind(), $patient, $person, $agreed);
+    }
+
+    /** A second consult of other people beside this one, on the same call server. */
+    public function another(): self
+    {
+        [$patient, $person] = BookingFixtures::signedUp();
+
+        return self::consult($this->clock, $this->server, $patient, $person, true);
+    }
+
+    public static function world(string $at = '2027-01-15 06:50:00'): TestClock
+    {
+        $clock = FlowsFixtures::boot($at);
+        BookingFixtures::shop();
+        MessageFixtures::setting('calls.enabled', true);
+
+        return $clock;
+    }
+
+    /**
+     * The same scene with rows that commit, for two connections (RacePair). Its jobs are called by hand: the queue is a fake one.
+     * Whoever uses it calls afterTheRace() before `$pair->down()`.
+     */
+    public static function inARace(RacePair $pair, bool $child = false): self
+    {
+        $clock = TestClock::install('2027-01-15 06:50:00');
+        Queue::fake();
+
+        return $pair->committed(static function () use ($clock, $child): self {
+            BookingFixtures::shop();
+            MessageFixtures::setting('calls.enabled', true);
+            [$patient, $person] = BookingFixtures::patient();
+
+            return self::consult($clock, FakeCallServer::bind(), $patient, $child ? BookingFixtures::child($person) : $person, true);
+        });
+    }
+
+    /** What RacePair cannot find: rows without an id of their own, and the switch. */
+    public static function afterTheRace(RacePair $pair): void
+    {
+        $pair->committed(static function (): void {
+            DB::table('call_look_state')->delete();
+            DB::table('user_two_factor')->where('created_at', '>=', now()->subYears(5))->whereIn('user_id', DB::table('doctors')->select('user_id'))->delete();
+            MessageFixtures::setting('calls.enabled', false);
+        });
+    }
+
+    private static function consult(TestClock $clock, FakeCallServer $server, User $patient, Person $person, bool $agreed): self
+    {
+        $doctor = RosterFixtures::doctor(['DUT'], 'Farhana Haque');
+        app()->forgetScopedInstances();
+        $booking = BookingFixtures::held($patient, $person->id, BookingFixtures::slot($doctor->id, self::AT));
+        if ($agreed) {
+            app(GiveBookingConsent::class)->handle($patient, $person->id, $booking->id, 1, 'en');
+        }
+        app(ConfirmBooking::class)->handle($booking->id, PaidBy::free(), $patient);
+        app()->forgetScopedInstances();
+
+        return new self($clock, $server, $patient->refresh(), $person->refresh(), $doctor, RosterFixtures::login($doctor), $booking->id,
+            (string) DB::table('consults')->where('booking_id', $booking->id)->value('id'));
+    }
+
+    /** This person's browser asks for a place and comes in. */
+    public function enter(User $user, bool $sends = true): CallPlace
+    {
+        app()->forgetScopedInstances();
+        $place = app(AskToken::class)->handle($user, $this->consultId);
+        $room = $this->session()->livekit_room;
+        $this->server->join($room, $this->place($user)->livekit_identity, sound: $sends, picture: $sends);
+
+        return $place;
+    }
+
+    /** The browser of this person is gone from the call server. */
+    public function drop(User $user): void
+    {
+        $this->server->leave($this->session()->livekit_room, $this->place($user)->livekit_identity);
+    }
+
+    /** What the scheduler does: a look every 15 seconds, the bell and the overdue ones every minute. */
+    public function run(int $seconds): self
+    {
+        for ($left = $seconds; $left > 0; $left -= 15) {
+            $this->clock->advance(min(15, $left).' seconds');
+            $this->look();
+        }
+
+        return $this;
+    }
+
+    /** One round of the jobs at this moment. */
+    public function look(): void
+    {
+        app()->forgetScopedInstances();
+        LookAtRoomsJob::dispatchSync();
+        RingJob::dispatchSync();
+        DecideOverdueJob::dispatchSync();
+    }
+
+    public function start(): void
+    {
+        app()->forgetScopedInstances();
+        app(StartCall::class)->handle($this->doctorLogin, $this->consultId);
+    }
+
+    /** Both are in, the doctor has started, the gate is open; $talked: and so many seconds have gone by. */
+    public function talking(int $talked = 0): self
+    {
+        $this->clock->set(CalendarFixtures::at(self::AT));
+        $this->enter($this->doctorLogin);
+        $this->enter($this->patient);
+        $this->run(15);
+        $this->clock->advance('1 second');
+        $this->start();
+        if ($this->session()->gate_opened_at === null) {
+            $this->run(15);
+        }
+
+        return $talked === 0 ? $this : $this->run($talked);
+    }
+
+    /** The newest try. */
+    public function session(): CallSession
+    {
+        return CallSession::query()->where('consult_id', $this->consultId)->orderByDesc('attempt_no')->firstOrFail();
+    }
+
+    public function consultRow(): Consult
+    {
+        return Consult::query()->findOrFail($this->consultId);
+    }
+
+    public function bookingRow(): Booking
+    {
+        return Booking::query()->findOrFail($this->bookingId);
+    }
+
+    public function place(User $user): CallParticipant
+    {
+        return CallParticipant::query()->where('call_session_id', $this->session()->id)->where('user_id', $user->id)->firstOrFail();
+    }
+
+    /** @return array{0: string, 1: string|null, 2: string, 3: string|null} consult, its outcome, booking, decision of the newest try */
+    public function state(): array
+    {
+        $consult = $this->consultRow();
+
+        return [$consult->status, $consult->service_outcome, $this->bookingRow()->status, CallSession::query()->where('consult_id', $this->consultId)->orderByDesc('attempt_no')->value('decision')];
+    }
+}

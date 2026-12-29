@@ -58,7 +58,7 @@ function codesLimitSetting(string $key, mixed $value): void
     app(SettingsService::class)->forget([$key]);
 }
 
-it('registers all 29 limiters (spec/03 8.3, media, the three of the website, the four of WP-08, doctor_registration, the two of the vault, danger_check and the three of the videos), each read from its rate_limits setting', function (string $name, array $expected): void {
+it('registers all 34 limiters (spec/03 8.3, media, the three of the website, the four of WP-08, doctor_registration, the two of the vault, danger_check the three of the videos and the five of the calls), each read from its rate_limits setting', function (string $name, array $expected): void {
     $limits = codesLimitsFor($name, codesLimitRequest(headers: ['X-Device-Id' => 'install-1'], input: ['phone' => '01712345678']));
 
     expect(array_map(fn (Limit $l): array => [$l->maxAttempts, $l->decaySeconds], $limits))->toBe($expected);
@@ -95,6 +95,11 @@ it('registers all 29 limiters (spec/03 8.3, media, the three of the website, the
     'video_upload (pieces of a film, per person; plan-WP-23 decision 25)' => ['video_upload', [[600, 3600]]],
     'video_play (pieces a signed-in person watches; plan-WP-23 decision 25)' => ['video_play', [[240, 60]]],
     'video_reports (reports of a video, per person; plan-WP-23 decision 25)' => ['video_reports', [[10, 3600]]],
+    'call_token (a place in a call, per person; plan-WP-16)' => ['call_token', [[12, 60]]],
+    'call_write (what a page of a call says, per person; plan-WP-16)' => ['call_write', [[60, 60]]],
+    'call_numbers (the numbers of a call, per person; plan-WP-16)' => ['call_numbers', [[10, 60]]],
+    'call_code (the code of a guest; without a login per IP only; plan-WP-16)' => ['call_code', [[60, 3600]]],
+    'webhook_calls (the notices of the call server, per IP; plan-WP-16)' => ['webhook_calls', [[600, 60]]],
 ]);
 
 it('counts invitation SMS per invitee phone through hitPhone, apart from the sign-in code budget (plan-WP-08 decision 14)', function (): void {

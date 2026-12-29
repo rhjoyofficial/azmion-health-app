@@ -69,6 +69,7 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // 13a and 15a joined: 146.
 // 13a group E: the night reads payments.nightly_check_limit (CompareBatch): one less.
 // 13a group E: the line on the page of finance reads reconciliation.red_after_days (NightLine): one less.
+// plan-WP-16 step 1: the call reads six rows that waited (138), its five limiters and calls.office_answer_hours join.
 const SETTINGS_NOT_READ_YET_MAX = 144;
 
 const SETTINGS_NOT_READ_YET = [
@@ -78,9 +79,8 @@ const SETTINGS_NOT_READ_YET = [
     'ai.adapter.stt_batch', 'ai.adapter.stt_live', 'ai.breaker_failures', 'ai.confidence_bands',
     'ai.daily_budget_usd_micros', 'ai.helper.rule_text', 'ai.indicator', 'ai.live_batch_ms',
     'ai.prompt_min_gap_seconds', 'ai.usd_to_bdt_rate', 'ai.vendor_mode', 'alerts.critical_ack_minutes',
-    'api.v1_sunset_days', 'app.min_version', 'app_lock.background_seconds', 'booking.doctor_drop_hold_minutes',
-    'calls.invite_code.expiry_minutes', 'calls.ring_seconds', 'calls.room_empty_seconds',
-    'calls.sms_fallback_seconds', 'calls.token_minutes', 'complaints.resolve_days',
+    'api.v1_sunset_days', 'app.min_version', 'app_lock.background_seconds',
+    'calls.invite_code.expiry_minutes', 'calls.office_answer_hours', 'complaints.resolve_days',
     'consult.types', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
     'doctor_chat.fee_taka',
@@ -102,7 +102,7 @@ const SETTINGS_NOT_READ_YET = [
     'rate_limits.hw_lookup', 'rate_limits.media', 'rate_limits.otp_number_day', 'rate_limits.otp_send', 'rate_limits.otp_verify', 'rate_limits.pin_verify',
     'rate_limits.public', 'rate_limits.qr_verify', 'rate_limits.second_step', 'rate_limits.site',
     'rate_limits.site_search', 'rate_limits.site_video', 'rate_limits.two_factor', 'rate_limits.upload',
-    'rate_limits.webhooks', 'recordings.patient_replay_days', 'refunds.not_enough_service_bp',
+    'rate_limits.webhooks', 'recordings.patient_replay_days',
     'reminders.medicine_default_times',
     'reports.min_cell_size', 'retention.access_logs.years', 'retention.accounts.years_after_close',
     'retention.ai_chat.days', 'retention.ai_chat_danger.years', 'retention.ai_jobs.days',
@@ -127,7 +127,8 @@ const SETTINGS_NOT_READ_YET = [
     // plan-WP-11 decision 53: the 15 rows of the Doctors work, read by its later rounds.
     'rate_limits.doctor_registration',
     'payments.fee.min_taka', 'payments.fee.max_taka',
-    // plan-WP-12 decision 47: the limiter is read at run time by name.
+    // plan-WP-12 decision 47: the limiter is read at run time by name. plan-WP-16: so are these five.
+    'rate_limits.call_token', 'rate_limits.call_write', 'rate_limits.call_numbers', 'rate_limits.call_code', 'rate_limits.webhook_calls',
     'rate_limits.danger_check',
     // plan-WP-23 decision 25.
     'videos.source_keep_days', 'videos.unused_keep_days', 'retention.video_reports.years',

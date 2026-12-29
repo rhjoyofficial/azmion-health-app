@@ -12,10 +12,14 @@ use Tests\Architecture\Support\SourceScan;
 // updates adds its channel (spec/05, the one list of channels) with its own rule, and its event to BROADCAST_EVENTS.
 
 /** Each event that goes out live. */
-const BROADCAST_EVENTS = ['app/Core/Notify/Events/NotificationCreated.php'];
+const BROADCAST_EVENTS = [
+    'app/Core/Notify/Events/NotificationCreated.php',
+    // plan-WP-16: in a call, "ask again": a state, a bell, a word. No name, no text.
+    'app/Modules/Calls/Events/ConsultMoved.php', 'app/Modules/Calls/Events/ConsultRing.php', 'app/Modules/Calls/Events/ConsultRingDeclined.php',
+];
 
-it('registers the channel of the notice centre and no other', function (): void {
-    expect(Broadcast::driver()->getChannels()->keys()->all())->toBe(['users.{id}']);
+it('registers the channel of the notice centre, the one of a call and no other', function (): void {
+    expect(Broadcast::driver()->getChannels()->keys()->all())->toBe(['users.{id}', 'consults.{consult}']);
 });
 
 it('has one route for the live line, and none that names a login to the live server (user-auth)', function (): void {
