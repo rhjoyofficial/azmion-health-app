@@ -145,7 +145,9 @@ it.each(combinations)(
         );
         await userEvent.fill(
             page.getByRole('textbox', {
+                // The mark of a required field belongs to its name.
                 name: w(locale, 'booking_office.no_show.share'),
+                exact: false,
             }),
             '50',
         );
