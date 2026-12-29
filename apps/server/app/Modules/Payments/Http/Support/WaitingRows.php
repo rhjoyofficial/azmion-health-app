@@ -8,10 +8,14 @@ use App\Core\Time\Clock;
 use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Payments\Actions\Checkout\DecideHeldPayment;
+use App\Modules\Payments\Actions\Dues\WaiveDue;
 use App\Modules\Payments\Actions\Refunds\TellPanel;
+use App\Modules\Payments\Actions\Wallet\AdjustWallet;
+use App\Modules\Payments\Actions\Wallet\DecideWalletPayout;
 use App\Modules\Payments\Enums\RefundStatus;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\MoneyApproval;
+use App\Modules\Payments\Models\PatientDue;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
 use App\Modules\Payments\Support\MoneyRights;
@@ -34,7 +38,7 @@ final class WaitingRows
     public const int AT_ONCE = 50;
 
     /** Kinds about a payment. A change of a setting is shown only to whoever may change settings. */
-    private const array MONEY_KINDS = [DecideHeldPayment::KIND, TellPanel::KIND];
+    private const array MONEY_KINDS = [DecideHeldPayment::KIND, TellPanel::KIND, DecideWalletPayout::KIND, AdjustWallet::KIND, WaiveDue::KIND];
 
     public function __construct(private readonly OwnSide $ownSide, private readonly Clock $clock) {}
 
@@ -98,6 +102,7 @@ final class WaitingRows
         $payments = Payment::query()->with('checkout')->whereKey($approvals->where('kind', DecideHeldPayment::KIND)->pluck('subject_id'))->get()->keyBy('id');
         $onTheirWay = Refund::query()->with('checkout')->whereKey($approvals->where('kind', TellPanel::KIND)->pluck('subject_id'))->get()->keyBy('id');
 
+        $persons = PatientDue::query()->whereKey($approvals->where('kind', WaiveDue::KIND)->pluck('subject_id'))->pluck('person_id', 'id');
         /** @var list<array<string, mixed>> $rows */
         $rows = [];
         foreach ($first as $refund) {
@@ -105,13 +110,15 @@ final class WaitingRows
             $rows[] = ['id' => $refund->id, 'asks' => $refund->reason_code === 'office_cancel' ? 'office_cancel' : 'refund',
                 'amountTaka' => (int) ($sums->get("{$refund->booking_id}|{$refund->reason_code}|{$refund->cause_ref}") ?? throw new LogicException("refund {$refund->id} waits without a sum")), 'setting' => null,
                 'weAlone' => isset($said['we_alone']) ? (bool) $said['we_alone'] : null, 'by' => $refund->requested_by, 'note' => isset($said['note']) ? (string) $said['note'] : null,
-                'at' => $refund->created_at, 'endsAt' => null, 'paymentId' => $refund->payment_id, 'basket' => $refund->checkout, 'key' => MoneyRights::HAND_REFUND, 'isRefund' => true];
+                'at' => $refund->created_at, 'endsAt' => null, 'paymentId' => $refund->payment_id, 'side' => self::side($refund->checkout), 'key' => MoneyRights::HAND_REFUND, 'isRefund' => true];
         }
         foreach ($approvals as $row) {
             $about = $payments->get($row->subject_id) ?? $onTheirWay->get($row->subject_id);
             $rows[] = ['id' => $row->id, 'asks' => self::asks($row), 'amountTaka' => $row->kind === SettingSecondPerson::KIND ? null : $row->amount_taka, 'setting' => self::setting($row),
                 'weAlone' => null, 'by' => $row->requested_by, 'note' => $row->reason, 'at' => $row->created_at, 'endsAt' => $row->expires_at,
-                'paymentId' => $about instanceof Refund ? $about->payment_id : $about?->id, 'basket' => $about?->checkout, 'key' => MoneyRights::OF_KIND[$row->kind], 'isRefund' => false];
+                'paymentId' => $about instanceof Refund ? $about->payment_id : $about?->id,
+                // A wallet and a due have no basket of their own: the request names who gets the money.
+                'side' => self::side($about?->checkout) ?? ($row->beneficiary_user_id === null ? null : [$row->beneficiary_user_id, $persons->get($row->subject_id)]), 'key' => MoneyRights::OF_KIND[$row->kind], 'isRefund' => false];
         }
 
         return $this->finish($viewer, self::oldestFirst($rows));
@@ -139,16 +146,15 @@ final class WaitingRows
         $names = StaffNames::of($rows->pluck('by'));
         $mine = User::query()->whereKey($viewer->id)->orWhere(static fn ($query) => $query->whereNotNull('phone_hash')
             ->whereRaw('phone_hash = (SELECT me.phone_hash FROM users me WHERE me.id = ?)', [$viewer->id]))->pluck('id');
-        $baskets = $rows->pluck('basket')->filter();
-        $own = $this->ownSide->of($viewer, $baskets->map(static fn (Checkout $basket): array => [$basket->payer_user_id, $basket->person_id])->values()->all());
+        $own = $this->ownSide->of($viewer, $rows->pluck('side')->filter()->values()->all());
         $holds = $rows->pluck('key')->unique()->mapWithKeys(static fn (string $key): array => [$key => Gate::forUser($viewer)->allows($key)]);
         $mayRead = Gate::forUser($viewer)->allows('payments.ledger.read');
 
         return array_values($rows->map(static function (array $row) use ($names, $mine, $own, $holds, $mayRead): array {
-            $basket = $row['basket'];
+            $side = $row['side'];
             $whyNot = match (true) {
                 ! $holds[$row['key']] => 'no_right',
-                $basket !== null && $own[OwnSide::key($basket->payer_user_id, $basket->person_id)] => 'own_side',
+                $side !== null && $own[OwnSide::key(...$side)] => 'own_side',
                 $mine->contains($row['by']) => 'asked_yourself',
                 default => null,
             };
@@ -169,11 +175,24 @@ final class WaitingRows
         return $row['isRefund'] ? MoneyAddress::refund($row['id'], $what) : MoneyAddress::approval($row['id'], $what);
     }
 
+    /** @return array{0: string, 1: string}|null who gets the money, and the patient it was for */
+    private static function side(?Checkout $basket): ?array
+    {
+        return $basket === null ? null : [$basket->payer_user_id, $basket->person_id];
+    }
+
     private static function asks(MoneyApproval $row): string
     {
         return match ($row->kind) {
             DecideHeldPayment::KIND => ($row->payload['release'] ?? false) === true ? 'release' : 'refuse',
             TellPanel::KIND => ($row->payload['arrived'] ?? false) === true ? 'arrived' : 'not_arrived',
+            DecideWalletPayout::KIND => match ($row->payload['what'] ?? null) {
+                'failed' => 'payout_failed',
+                'returned' => 'payout_returned',
+                default => 'payout',
+            },
+            AdjustWallet::KIND => ($row->payload['direction'] ?? null) === 'down' ? 'wallet_down' : 'wallet_up',
+            WaiveDue::KIND => 'waive',
             default => 'setting',
         };
     }

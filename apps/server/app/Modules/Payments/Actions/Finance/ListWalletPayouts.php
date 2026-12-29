@@ -19,15 +19,14 @@ use App\Modules\Payments\Models\MoneyDifference;
 use App\Modules\Payments\Models\WalletPayout;
 use App\Modules\Payments\Support\MoneyRights;
 use App\Modules\Payments\Support\OwnSide;
-use App\Modules\Payments\Support\PayoutAccount;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Wallet money on its way out, for finance (plan-WP-13 decision 29): what needs a hand first, then all of it by cursor. The whole number of
- * an account stands here only while it has to be paid, and for nobody on the side of its owner.
+ * Wallet money on its way out, for finance (plan-WP-13 decision 29): what needs a hand first, then all of it by cursor. Of an account
+ * only the last four digits stand here; the whole number has an address of its own (DecideWalletPayout::account).
  */
 final readonly class ListWalletPayouts
 {
@@ -93,7 +92,7 @@ final readonly class ListWalletPayouts
 
             return [
                 'id' => $one->id, 'status' => $one->status, 'taka' => $one->amount_taka, 'payerName' => $names[$one->user_id] ?? null, 'isToCard' => ! $isByHand,
-                'accountName' => $one->account_name, 'lastFour' => $one->account_last4, 'account' => $may && $isToPay ? PayoutAccount::read($one->account_enc) : null,
+                'accountName' => $one->account_name, 'lastFour' => $one->account_last4,
                 'bankNumber' => $one->gateway_refund_no, 'reference' => $one->reference, 'at' => $one->created_at->toIso8601ZuluString(),
                 'payAfter' => in_array($one->status, ['requested', 'approved'], true) ? $one->pay_after?->toIso8601ZuluString() : null,
                 'endedAt' => ($one->returned_at ?? $one->ended_at)?->toIso8601ZuluString(), 'isReturned' => $one->returned_at !== null,
@@ -102,6 +101,7 @@ final readonly class ListWalletPayouts
                 'askUrl' => $may && ! $isAsked && in_array(true, $mayAsk, true) ? MoneyAddress::payout($one->id, 'ask') : null,
                 'asks' => array_search(true, $mayAsk, true) ?: null,
                 'refuseUrl' => $may && $one->status === 'requested' ? MoneyAddress::payout($one->id, 'refuse') : null,
+                'accountUrl' => $may && $isToPay ? MoneyAddress::payout($one->id, 'account') : null,
                 'paidUrl' => $may && $isToPay ? MoneyAddress::payout($one->id, 'paid') : null,
                 'panelUrl' => $mayPanel && ! $isOwn && ! $isAsked && $unclear->contains($one->id) ? MoneyAddress::payout($one->id, 'panel') : null,
             ];

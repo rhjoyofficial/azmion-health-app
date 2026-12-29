@@ -13,6 +13,7 @@ use App\Modules\Payments\Models\WalletPayout;
 use App\Modules\Payments\Support\MoneyNotices;
 use App\Modules\Payments\Support\MoneyRights;
 use App\Modules\Payments\Support\PaymentProblem;
+use App\Modules\Payments\Support\PayoutAccount;
 use App\Modules\Payments\Support\Postings;
 use App\Modules\Payments\Support\TwoPeople;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -127,13 +128,32 @@ final class DecideWalletPayout
         DB::transaction(function () use ($by, $payoutId, $reference): void {
             $row = $this->locked($payoutId);
             $this->people->assertNotOwn($by, $row->user_id);
-            $this->assertStands($row, 'failed');
-            if ($row->pay_after === null || $row->pay_after->greaterThan($this->clock->now())) {
-                throw new PaymentProblem('payout_too_early');
-            }
+            $this->assertToPay($row);
             $row->reference = $reference;
             MoneyApproval::query()->where('kind', self::KIND)->where('subject_id', $row->id)->where('status', 'pending')->update(['status' => 'expired']);
             $this->end($row, 'paid', MoneyNotices::PAYOUT_PAID, $this->postings->walletPayoutSent($row->id, null, $row->amount_taka, $by->id));
+        }, 3);
+    }
+
+    /**
+     * The whole account number, for one payout, to somebody who pays it now. Who read it is written down with it.
+     *
+     * @return array{bank: string, branch: string, number: string}
+     *
+     * @throws PaymentProblem nothing_waits, own_money, payout_too_early (409)
+     * @throws AuthorizationException
+     */
+    public function account(User $by, string $payoutId): array
+    {
+        Gate::forUser($by)->authorize(MoneyRights::OF_KIND[self::KIND]);
+
+        return DB::transaction(function () use ($by, $payoutId): array {
+            $row = $this->locked($payoutId);
+            $this->people->assertNotOwn($by, $row->user_id);
+            $this->assertToPay($row);
+            $this->audit->audit('wallet_payout.account_read', $row, after: ['account_last4' => $row->account_last4]);
+
+            return PayoutAccount::read($row->account_enc) ?? throw new PaymentProblem('nothing_waits');
         }, 3);
     }
 
@@ -171,6 +191,15 @@ final class DecideWalletPayout
     {
         if ($row->payment_id !== null || $row->status !== (self::ASKS[$what] ?? null) || $row->returned_at !== null) {
             throw new PaymentProblem('nothing_waits');
+        }
+    }
+
+    /** @throws PaymentProblem nothing_waits, payout_too_early (409) */
+    private function assertToPay(WalletPayout $row): void
+    {
+        $this->assertStands($row, 'failed');
+        if ($row->pay_after === null || $row->pay_after->greaterThan($this->clock->now())) {
+            throw new PaymentProblem('payout_too_early');
         }
     }
 

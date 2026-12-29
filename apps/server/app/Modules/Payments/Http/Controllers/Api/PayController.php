@@ -8,6 +8,7 @@ use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Payments\Actions\Checkout\StartPayment;
 use App\Modules\Payments\Actions\Checkout\StopPayment;
 use App\Modules\Payments\Http\Requests\PayRequest;
+use App\Modules\Payments\Support\StartedPayment;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -18,6 +19,11 @@ final class PayController
     {
         $started = $start->handle(AccountPages::user($request), 'booking', $booking, $request->useWallet(), $request->totalTaka(), $request->instead());
 
+        return self::started($started);
+    }
+
+    public static function started(StartedPayment $started): JsonResponse
+    {
         return new JsonResponse(['data' => [
             'checkout_id' => $started->checkoutId, 'payment_id' => $started->paymentId, 'is_paid' => $started->isPaid(), 'address' => $started->address,
         ]], 201);

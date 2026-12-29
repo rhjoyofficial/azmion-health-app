@@ -1,4 +1,4 @@
-// What the finance pages share (plan-WP-13 decisions 15, 24 to 27 and 44): the three tabs, one write
+// What the finance pages share (plan-WP-13 decisions 15, 24 to 27 and 44): the tabs, one write
 // with its refusals, the dialog that asks why, the cards of what waits for a second person, and the
 // card of one refund. Every state is words with a badge, never a colour alone.
 import { Link, usePage } from '@inertiajs/react';
@@ -26,14 +26,22 @@ import type {
 
 export const PAYMENTS = '/admin/money/payments';
 export const REFUNDS = '/admin/money/refunds';
+export const DUES = '/admin/money/dues';
+export const PAYOUTS = '/admin/money/wallet-payouts';
 
-const cardClass =
+export const cardClass =
     'flex flex-col gap-3 rounded-lg border border-border-default bg-surface-card p-6 max-sm:p-4';
 
 const tabs = [
     { key: 'home', href: '/admin/money', permission: 'payments.ledger.read' },
     { key: 'payments', href: PAYMENTS, permission: 'payments.ledger.read' },
     { key: 'refunds', href: REFUNDS, permission: 'payments.refunds.issue' },
+    { key: 'dues', href: DUES, permission: 'payments.dues.read' },
+    {
+        key: 'payouts',
+        href: PAYOUTS,
+        permission: 'payments.balances.adjust',
+    },
 ] as const;
 
 /** The pages about money, each only for whoever may open it. */
