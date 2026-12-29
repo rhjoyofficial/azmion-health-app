@@ -56,7 +56,7 @@ final class RunQueue
     public function handle(): void
     {
         $this->pulse->beat();
-        if (! QueueEntry::query()->whereIn('status', QueueStatus::LIVE)->exists()) {
+        if (! $this->hasWork()) {
             return;
         }
         $this->takeBackOffers();
@@ -70,6 +70,13 @@ final class RunQueue
         }
         $this->offer();
         $this->askForHelp($shifts);
+    }
+
+    /** Two questions, not one: each has an index of its own, and together they had none (this is asked every 5 seconds, for ever). */
+    private function hasWork(): bool
+    {
+        return QueueEntry::query()->whereIn('status', QueueStatus::IN_LINE)->exists()
+            || QueueEntry::query()->where('status', QueueStatus::Assigned->value)->exists();
     }
 
     /** Everybody who still waits is told and gets the money back: no shift runs, or the queue is closed by hand. @return int how many */

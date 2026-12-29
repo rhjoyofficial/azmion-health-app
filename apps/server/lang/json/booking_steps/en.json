@@ -18,6 +18,8 @@
     "booking_steps.over.times": "Choose a time again",
     "booking_steps.over.not_saved": "What you wrote could not be saved. It is still on this page.",
     "booking_steps.over.leave": "Go on without saving it",
+    "booking_steps.checked.title": "We are looking at a payment for this consult.",
+    "booking_steps.checked.body": "Do not pay again. Your time is not kept meanwhile. You hear from us by {time}, or all the money goes back.",
     "booking_steps.emergency.label": "Emergency help",
     "booking_steps.emergency.more": "Danger signs and hospitals",
     "booking_steps.form.title": "Tell the doctor why",
@@ -125,5 +127,13 @@
     "booking_steps.leave.both": "What you wrote is not saved and your recording is not sent. Both are lost if you leave.",
     "booking_steps.leave.payment": "Your payment is on its way. If you leave now, look under \"My consults\" whether it is paid.",
     "booking_steps.leave.stay": "Stay here",
-    "booking_steps.leave.go": "Leave"
+    "booking_steps.leave.go": "Leave",
+    "booking_steps.now.held.title": "Your place is held until you pay",
+    "booking_steps.now.held.title_over": "A doctor now",
+    "booking_steps.now.held.doctor": "The next free duty doctor",
+    "booking_steps.now.over.body": "If it was not paid, nothing was taken from you. You can ask for a doctor again. What you wrote is saved first.",
+    "booking_steps.now.over.times": "Ask for a doctor again",
+    "booking_steps.now.let_go.button": "Do not go on",
+    "booking_steps.now.let_go.title": "Stop here?",
+    "booking_steps.now.let_go.body": "You are not in the line yet. If it is not paid yet, nothing is owed."
 }

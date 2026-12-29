@@ -5,12 +5,16 @@ import { formatMoney } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { RefundLine as Refund } from '@/types/booking-pages';
 
-/** The reasons of a booked time. Those of the line for an instant doctor get their words with WP-12b; until then no reason is shown. */
+/** The reasons that have words here. */
 const reasons = [
     'patient_cancel',
     'doctor_unavailable',
     'office_cancel',
     'hold_expired_paid',
+    'instant_queue_timeout',
+    'queue_left',
+    'doctor_no_show',
+    'patient_no_show',
 ];
 
 export function RefundLine({

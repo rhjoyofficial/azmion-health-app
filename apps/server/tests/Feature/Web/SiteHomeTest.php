@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Directory\EmptyDoctorDirectory;
 use App\Core\Directory\PublicDoctorDirectory;
-use App\Modules\Web\Support\SiteLinks;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Route;
 use Tests\Support\CmsFixtures;
 use Tests\Support\ContentFixtures;
 use Tests\Support\SiteFixtures;
@@ -38,7 +36,7 @@ it('stands with nothing in the CMS and no doctor: every section is absent, the b
 
     expect(array_diff_key($props, array_flip(['site', 'seo', 'errors', 'brand', 'prefs', 'auth', 'sampleMode'])))->toBe([
         'hero' => null,
-        'actions' => ['findDoctor' => '/bn/doctors', 'seeDoctorNow' => null],
+        'actions' => ['findDoctor' => '/bn/doctors', 'seeDoctorNow' => '/app/instant'],
         'howItWorks' => null,
         'services' => null,
         'doctors' => [],
@@ -189,12 +187,7 @@ it('links a store only for an address the rule accepts, and never says why one i
     expect(SiteFixturesCms::props('/bn')['apps'])->toBe(['android' => 'https://play.google.com/store/apps/details?id=com.azmion.dorodi', 'ios' => null]);
 });
 
-it('offers "see a doctor now" only once the instant queue exists (lead decision K6)', function (): void {
-    expect(SiteFixturesCms::props('/bn')['actions']['seeDoctorNow'])->toBeNull();
-
-    Route::get('/app/instant', fn (): string => '')->name(SiteLinks::INSTANT_ROUTE);
-    Route::getRoutes()->refreshNameLookups();
-
+it('offers "see a doctor now" which exists since WP-12b (lead decision K6)', function (): void {
     expect(SiteFixturesCms::props('/bn')['actions']['seeDoctorNow'])->toBe('/app/instant');
 });
 

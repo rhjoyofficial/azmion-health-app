@@ -550,6 +550,137 @@ paths:
                 '409': { $ref: '#/components/responses/Problem' }
                 '422': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
+    /instant-queue/entries:
+        post:
+            operationId: joinInstantQueue
+            summary: 'Hold a consult with a duty doctor until it is paid; the payment brings the place in the line.'
+            description: 'Problems: payments_not_open, consent_due, already_in_line (with booking_id, when this login may open it), too_many_unpaid, instant_closed, instant_no_doctor, instant_busy and price_changed (with fee_taka) (409); outside_coverage and danger_check_due (422; help brings 999 and the helplines). A price of 0 stands in the line at once.'
+            tags: [Bookings]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [mode, fee_shown_taka]
+                            properties:
+                                mode: { type: string, enum: [video, audio] }
+                                fee_shown_taka: { type: integer, minimum: 0 }
+                                danger_check_id:
+                                    { type: [string, 'null'], format: uuid }
+                                urgent:
+                                    type: boolean
+                                    description: The login ticked a danger sign a moment ago and still wants to talk to a doctor. The stored check decides.
+                                person_id:
+                                    type: [string, 'null']
+                                    format: uuid
+                                    description: Without it the own person.
+            responses:
+                '201':
+                    description: The consult is held.
+                    headers:
+                        ETag: { $ref: '#/components/headers/RowVersion' }
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/HeldBooking',
+                                        }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /instant-queue/entries/{booking}:
+        get:
+            operationId: readInstantQueue
+            summary: 'Where the patient stands: the place, the minutes, then the doctor.'
+            tags: [Bookings]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/BookingId' }
+            responses:
+                '200':
+                    description: The place in the line.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/QueuePlace',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+        delete:
+            operationId: leaveInstantQueue
+            summary: 'Leave the line, or let an unpaid consult go.'
+            description: 'share_bp is the share that was shown (leave_share_bp), null for an unpaid one. Problems: share_changed and not_open_any_more (409).'
+            tags: [Bookings]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/BookingId' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [share_bp]
+                            properties:
+                                share_bp:
+                                    {
+                                        type: [integer, 'null'],
+                                        minimum: 0,
+                                        maximum: 10000,
+                                    }
+                                refund_to:
+                                    {
+                                        type: [string, 'null'],
+                                        enum: [original_method, wallet, null],
+                                    }
+            responses:
+                '200':
+                    description: The place is given up.
+                    headers:
+                        ETag: { $ref: '#/components/headers/RowVersion' }
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/HeldBooking',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
     /bookings/{booking}:
         get:
             operationId: getBooking
@@ -957,7 +1088,7 @@ paths:
         post:
             operationId: payBooking
             summary: 'Pay a held booking: open the page of the bank.'
-            description: 'total is the sum the app showed, without the wallet part; another sum of now is price_changed (409) with the new lines in quote. Open address in a browser with a signed-in web session; the way back leads to the website. address is null when nothing was left to pay: the booking is confirmed. Problems: below_minimum (422), no_bank_page (503), and with 409 payments_not_open, consult_consent_due, nothing_to_pay, too_little_time, price_changed, attempt_replaced, due_in_other_payment (an open amount of before is part of a payment that still runs) and being_paid_by_another (send instead: true to pay in the place of somebody of the family). A caregiver needs the scope payments as well.'
+            description: 'total is the sum the app showed, without the wallet part; another sum of now is price_changed (409) with the new lines in quote. Open address in a browser with a signed-in web session; the way back leads to the website. address is null when nothing was left to pay: the booking is confirmed. Problems: below_minimum (422), no_bank_page (503), and with 409 payments_not_open, consult_consent_due, nothing_to_pay, being_checked (money for it is being looked at), too_little_time, price_changed, attempt_replaced, due_in_other_payment (an open amount of before is part of a payment that still runs) and being_paid_by_another (send instead: true to pay in the place of somebody of the family). A caregiver needs the scope payments as well.'
             tags: [Payments]
             security:
                 - bearer: []
@@ -5526,6 +5657,50 @@ components:
                         type: array,
                         items: { type: string, enum: [video, audio] },
                     }
+        QueuePlace:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    booking_id,
+                    person_id,
+                    state,
+                    status,
+                    ahead,
+                    wait_minutes,
+                    wait_until,
+                    doctor,
+                    fee_taka,
+                    leave_share_bp,
+                    leave_taka,
+                ]
+            properties:
+                booking_id: { type: string, format: uuid }
+                person_id: { type: string, format: uuid }
+                state:
+                    { type: string, enum: [unpaid, waiting, assigned, ended] }
+                status: { type: string }
+                ahead: { type: [integer, 'null'], minimum: 0 }
+                wait_minutes:
+                    type: [integer, 'null']
+                    minimum: 0
+                    description: null while no doctor is there who could take this patient.
+                wait_until:
+                    type: [string, 'null']
+                    format: date-time
+                    description: Without a doctor by then the whole fee goes back by itself.
+                doctor:
+                    type: [object, 'null']
+                    additionalProperties: false
+                    required: [name, degrees, bmdc_number]
+                    properties:
+                        name: { type: string }
+                        degrees: { type: [string, 'null'] }
+                        bmdc_number: { type: string }
+                fee_taka: { type: integer, minimum: 0 }
+                leave_share_bp:
+                    { type: [integer, 'null'], minimum: 0, maximum: 10000 }
+                leave_taka: { type: [integer, 'null'], minimum: 0 }
         HeldBooking:
             type: object
             additionalProperties: false
@@ -6266,8 +6441,11 @@ components:
             required:
                 [
                     pay_by,
+                    checked_until,
+                    first_goes_back,
                     is_open,
                     wallet_taka,
+                    uses_wallet,
                     with_wallet,
                     without_wallet,
                     is_paid_by_another,
@@ -6278,8 +6456,24 @@ components:
                 ]
             properties:
                 pay_by: { type: [string, 'null'], format: date-time }
+                checked_until:
+                    {
+                        type: [string, 'null'],
+                        format: date-time,
+                        description: 'Money for this booking is being checked, until then at the latest. Ask for no other payment meanwhile: it is refused with being_checked. Say that the time is not kept, and that all the money goes back if the check fails.',
+                    }
+                first_goes_back:
+                    {
+                        type: boolean,
+                        description: 'Money came for this booking that can not pay it (another amount or currency, or refused after a check). It goes back by itself; say that this is a new payment.',
+                    }
                 is_open: { type: boolean }
                 wallet_taka: { type: integer, minimum: 0 }
+                uses_wallet:
+                    {
+                        type: boolean,
+                        description: 'The own payment that runs takes a part from the wallet: show the choice as it was made.',
+                    }
                 with_wallet:
                     {
                         oneOf:

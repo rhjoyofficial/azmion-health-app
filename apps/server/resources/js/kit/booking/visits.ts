@@ -53,6 +53,29 @@ export async function sentAway(
     });
 }
 
+/** What the page listens for before another visit starts. */
+export function anotherVisit(method: 'get' | 'post', path: string) {
+    const event = {
+        detail: {
+            visit: {
+                method,
+                url: new URL(path, window.location.origin),
+                async: false,
+                prefetch: false,
+            },
+        },
+    };
+
+    act(() => {
+        // oxlint-disable-next-line typescript/unbound-method
+        vi.mocked(router.on).mock.calls.forEach(([name, hears]) => {
+            if (name === 'before') {
+                (hears as (one: object) => unknown)(event);
+            }
+        });
+    });
+}
+
 /** Another visit of the page took the place of this one: Inertia ends it without an answer. */
 export function visitEnds(): void {
     const [, options] = lastVisit();

@@ -8,12 +8,17 @@ use App\Models\User;
 use App\Modules\Booking\Actions\Booking\CancelBooking;
 use App\Modules\Booking\Actions\Booking\ConfirmBooking;
 use App\Modules\Booking\Actions\Queue\AcceptOffer;
+use App\Modules\Booking\Actions\Queue\JoinQueue;
+use App\Modules\Booking\Actions\Queue\RunQueue;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Support\BookingPermissions;
 use App\Modules\Booking\Support\CancelBy;
+use App\Modules\Booking\Support\InstantOrder;
 use App\Modules\Booking\Support\PaidBy;
 use App\Modules\Booking\Support\PatientLine;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Support\DutySeats;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\BookingFixtures;
@@ -102,6 +107,38 @@ it('R7: two runners give one patient to one doctor, and one doctor one patient',
     expect($offered)->toHaveCount(1)->and($this->pair->on(fn (): int => DB::table('queue_entries')->count()))->toBe($patients);
 })->with(RacePair::LEVELS)->with(['one patient, two doctors' => [1, 2], 'two patients, one doctor' => [2, 1]]);
 
+/*
+ * The seat is free again for whoever comes one moment later, so SKIP LOCKED alone does not protect it: the runner has read that the doctor
+ * holds nobody, a patient is given to them by hand and committed, and only then the runner takes the seat. The advisory lock stops the
+ * runner exactly between the two.
+ */
+it('R7: a doctor who is given a patient while the runner is on its way to them gets no second one', function (string $level): void {
+    w12b_only($this, $this->one);
+    [$first, $byHand] = $this->pair->committed(fn (): array => [Q::inLine(), Q::inLine()]);
+    $hand = function () use ($byHand): bool {
+        DB::select('SELECT pg_advisory_xact_lock(1207)');
+
+        return app(RunQueue::class)->give(Q::entry($byHand)->id, app(DutySeats::class)->lock($this->shift->id, $this->one->id));
+    };
+    $runner = function (): string {
+        $looks = 0;
+        DB::listen(function (QueryExecuted $query) use (&$looks): void {
+            // The first look counts the free doctors, the second belongs to the first patient.
+            if (str_contains($query->sql, 'UNION SELECT assigned_doctor_id') && ++$looks === 2) {
+                DB::select('SELECT pg_advisory_xact_lock(1207)');
+            }
+        });
+        Q::tick();
+
+        return "looked {$looks} times";
+    };
+    $answer = $this->pair->race($level, $hand, $runner);
+
+    expect($answer['waited'])->toBeTrue()->and($answer['error'])->toBeNull()
+        ->and($this->pair->on(fn (): array => DB::table('queue_entries')->where('status', 'offered')->pluck('booking_id')->all()))->toBe([$byHand->id])
+        ->and($this->pair->on(fn (): ?string => Q::state($first)[1]))->toBe('waiting');
+})->with(RacePair::LEVELS);
+
 it('R8: a yes against the end of the seconds is one of the two', function (string $level, bool $yesFirst): void {
     $booking = w12b_offered($this);
     $yes = fn (): string => w12b_accept($this, $booking);
@@ -187,4 +224,24 @@ it('R16: two bookings of one person that are paid at one moment give one place i
     expect($answer)->toBe(['waited' => true, 'value' => 'too_late', 'error' => null])
         ->and($this->pair->on(fn (): int => DB::table('queue_entries')->count()))->toBe(1)
         ->and($this->pair->on(fn (): ?string => Q::state($new)[2]))->toBe('hold_expired_paid 10000');
+})->with(RacePair::LEVELS);
+
+it('R16: two who tap for one person at one moment get one place, and the later one is shown it', function (string $level): void {
+    [$person, $orders] = $this->pair->committed(function (): array {
+        [$user, $person] = BookingFixtures::patient();
+        Q::price();
+        // The link of a caregiver that gives this right is not what is raced: the same login taps on two phones.
+        $order = fn (): array => [$user, new InstantOrder('video', Q::FEE, BookingFixtures::clearCheck($user, $person->id))];
+
+        return [$person, [$order(), $order()]];
+    });
+    $join = fn (array $one): Closure => function () use ($one, $person): string {
+        app()->forgetScopedInstances();
+
+        return app(JoinQueue::class)->handle($one[0], $person->id, $one[1])->status;
+    };
+    $answer = $this->pair->raceThenAgain($level, $join($orders[0]), $join($orders[1]));
+
+    expect($answer)->toBe(['waited' => true, 'value' => null, 'error' => 'already_in_line'])
+        ->and($this->pair->on(fn (): int => Booking::query()->where('person_id', $person->id)->count()))->toBe(1);
 })->with(RacePair::LEVELS);

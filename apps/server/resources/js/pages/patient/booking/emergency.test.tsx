@@ -66,6 +66,7 @@ const page: BookingEmergencyPage = {
     },
     place: { id: 'u1', nameBn: 'বরগুনা সদর', nameEn: 'Barguna Sadar' },
     areasUrl: '/api/v1/emergency-help/areas',
+    doctorNowUrl: null,
     leftUrl: '/app/people/p1/danger-checks/c1/left',
     homeUrl: '/app',
 };
@@ -365,5 +366,28 @@ describe('a session that ends while somebody reads or calls', () => {
                     .map((one) => one.getAttribute('href')),
             ).toEqual(expect.arrayContaining(['tel:999', 'tel:16263']));
         }
+    });
+});
+
+describe('a duty doctor, after 999', () => {
+    const talk = () =>
+        screen.queryByRole('link', {
+            name: w('en', 'booking_find.emergency.doctor_now'),
+        });
+
+    it('offers one only when the server gives the address, and below the numbers', () => {
+        const { unmount } = show();
+
+        expect(talk()).toBeNull();
+        unmount();
+        show({ doctorNowUrl: '/app/people/p1/instant' });
+        expect(talk()).toHaveAttribute('href', '/app/people/p1/instant');
+        const call = screen
+            .getAllByRole('link')
+            .find((one) => one.getAttribute('href') === 'tel:999')!;
+        expect(
+            call.compareDocumentPosition(talk()!) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
     });
 });

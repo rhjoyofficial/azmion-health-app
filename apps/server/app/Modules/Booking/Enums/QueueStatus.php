@@ -14,9 +14,6 @@ enum QueueStatus: string
     case Left = 'left';
     case TimedOut = 'timed_out';
 
-    /** Still under way: the patient has a place, an offer is out, or a doctor said yes. */
-    public const array LIVE = ['waiting', 'offered', 'assigned'];
-
     /** Nobody has said yes yet. */
     public const array IN_LINE = ['waiting', 'offered'];
 }
