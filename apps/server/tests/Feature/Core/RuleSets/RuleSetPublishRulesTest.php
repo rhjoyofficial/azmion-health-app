@@ -88,16 +88,15 @@ it('checks every entry against its kind again, and names the entry that fails', 
     'a hospital with an empty English name' => [RuleSetKind::Hospitals, ['name_en' => '', 'name_bn' => 'নমুনা'], '', 'name_en'],
 ]);
 
-it('refuses a medicine rule whose generic left the medicine list after the draft was written', function (): void {
-    $amoxicillin = RuleDataFixtures::medicine('amoxicillin');
+it('refuses a medicine list with a content that came in after the draft was written and has no rule', function (): void {
+    RuleDataFixtures::medicine('amoxicillin');
     $draft = $this->rules->createDraft(RuleSetKind::MedicineRules, 'List', 'note');
     $this->rules->writeEntry($draft, null, RuleDataFixtures::validEntry(RuleSetKind::MedicineRules, ['generic_name' => 'amoxicillin']));
     $this->rules->submit($draft);
 
-    // A new medicine import sets the old rows inactive (medicines are never deleted).
-    DB::table('medicines')->where('id', $amoxicillin)->update(['is_active' => false]);
+    RuleDataFixtures::medicine('ibuprofen');
 
-    expect(implode(' ', ($this->problems)($draft->refresh())))->toContain('amoxicillin');
+    expect(implode(' ', ($this->problems)($draft->refresh())))->toContain('ibuprofen')->not->toContain('amoxicillin');
 });
 
 it('publishes a valid version, retires the one before and records the sample mode', function (): void {

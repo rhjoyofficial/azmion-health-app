@@ -69,7 +69,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // 13a and 15a joined: 146.
 // 13a group E: the night reads payments.nightly_check_limit (CompareBatch): one less.
 // 13a group E: the line on the page of finance reads reconciliation.red_after_days (NightLine): one less.
-const SETTINGS_NOT_READ_YET_MAX = 144;
+// plan-WP-17 decision 41: its thirteen definitions join, and writing, checking, signing and the list of what waits read nine of them and five of before: 144 to 143.
+const SETTINGS_NOT_READ_YET_MAX = 143;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -85,7 +86,7 @@ const SETTINGS_NOT_READ_YET = [
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
     'doctor_chat.fee_taka',
     'dues.allowed', 'dues.max_open_taka',
-    'followup.report_window_days', 'fraud.max_accounts_per_device',
+    'fraud.max_accounts_per_device',
     'fraud.rewards_per_device_days', 'helper.doctor_finder', 'helper.general_info', 'helper.medicine_explainer',
     'helper.own_condition_to_duty_doctor', 'helper.report_reader', 'helper.triage', 'hw.assist_session_hours',
     'invite.reward_tokens', 'invite.reward_tokens_new_user',
@@ -102,7 +103,7 @@ const SETTINGS_NOT_READ_YET = [
     'rate_limits.hw_lookup', 'rate_limits.media', 'rate_limits.otp_number_day', 'rate_limits.otp_send', 'rate_limits.otp_verify', 'rate_limits.pin_verify',
     'rate_limits.public', 'rate_limits.qr_verify', 'rate_limits.second_step', 'rate_limits.site',
     'rate_limits.site_search', 'rate_limits.site_video', 'rate_limits.two_factor', 'rate_limits.upload',
-    'rate_limits.webhooks', 'recordings.patient_replay_days', 'refunds.not_enough_service_bp',
+    'rate_limits.webhooks', 'recordings.patient_replay_days',
     'reminders.medicine_default_times',
     'reports.min_cell_size', 'retention.access_logs.years', 'retention.accounts.years_after_close',
     'retention.ai_chat.days', 'retention.ai_chat_danger.years', 'retention.ai_jobs.days',
@@ -115,8 +116,7 @@ const SETTINGS_NOT_READ_YET = [
     'retention.operations.years', 'retention.perks.years', 'retention.quality.years', 'retention.recordings.years',
     'retention.recordings_video.years', 'retention.reviews.years', 'retention.stats.years',
     'retention.support.years', 'retention.transcripts.years', 'retention.video_events.days',
-    'reviews.ask_after_minutes', 'reviews.ratings_enabled', 'rx.amend_reason_min_chars',
-    'rx.list_a_min_video_seconds', 'rx.paper_size', 'rx.sign_session_max_hours',
+    'reviews.ask_after_minutes', 'reviews.ratings_enabled',
     'support.first_reply_hours', 'tokens.default_earn_per_taka',
     'tokens.expiry_days', 'tokens.max_redeem_bp', 'tokens.per_taka',
     'vault.ocr',
@@ -133,6 +133,11 @@ const SETTINGS_NOT_READ_YET = [
     'videos.source_keep_days', 'videos.unused_keep_days', 'retention.video_reports.years',
     'rate_limits.video_upload', 'rate_limits.video_play', 'rate_limits.video_reports',
     // plan-WP-13 decision 47: read by the groups of 13a (A to E).
+    // plan-WP-17 decision 41: read by its groups (A to E).
+    'rx.changed_unread_minutes',
+    'rx.check_address',
+    'followup.report_answer_hours', 'reminders.medicine_end_notice_days',
+    'rate_limits.qr_check_number',
 ];
 
 /**

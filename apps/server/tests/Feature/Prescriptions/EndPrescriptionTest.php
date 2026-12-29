@@ -1,0 +1,108 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Booking\Models\Booking;
+use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Prescriptions\Events\ConsultClosed;
+use App\Modules\Prescriptions\Events\PrescriptionCancelled;
+use App\Modules\Prescriptions\Models\Prescription;
+use App\Modules\Prescriptions\Models\PrescriptionVersion;
+use Database\Factories\Prescriptions\IngredientFactory;
+use Illuminate\Support\Facades\Event;
+use Tests\Support\AccessFixtures;
+use Tests\Support\RxFixtures;
+
+/*
+ * Cancelling and closing (plan-WP-17 decisions 24 and 26): what is dangerous can always be stopped by the one who signed it, a consult ends
+ * once and with a reason, and only the office gives money back.
+ */
+
+beforeEach(function (): void {
+    $this->clock = RxFixtures::bootWithRoles();
+    RxFixtures::rules(['paracetamol']);
+    IngredientFactory::named('paracetamol');
+    [$this->consult, $this->doctor] = RxFixtures::writing();
+    $this->close = fn (string $kind, string $reason = 'The talk was enough for her') => RxFixtures::post("/console/consults/{$this->consult->id}/close", ['kind' => $kind, 'reason' => $reason]);
+});
+
+it('cancels at once, also after the days of reading and with papers that ran out, and takes the open change along', function (): void {
+    $prescription = RxFixtures::signed($this->consult);
+    RxFixtures::post("/console/prescriptions/{$prescription->id}/change", ['reason' => 'The dose was too high'])->assertCreated();
+    Event::fake([PrescriptionCancelled::class]);
+    $this->clock->advance('20 days');
+    Doctor::query()->whereKey($this->consult->doctor_id)->update(['credentials_valid_until' => $this->clock->now()->subDay()->toDateString()]);
+    RxFixtures::freshLogin($this->doctor);
+
+    RxFixtures::post("/console/prescriptions/{$prescription->id}/cancel", ['reason' => 'She must not take it any more'])->assertOk()->assertJsonPath('status', 'cancelled');
+    expect(PrescriptionVersion::query()->sole()->only(['status', 'cancel_reason', 'cancelled_by']))
+        ->toBe(['status' => 'cancelled', 'cancel_reason' => 'She must not take it any more', 'cancelled_by' => $this->doctor->id]);
+    RxFixtures::post("/console/prescriptions/{$prescription->id}/cancel", ['reason' => 'She must not take it any more'])->assertOk();
+    Event::assertDispatchedTimes(PrescriptionCancelled::class, 1);
+});
+
+it('lets a new one be written after a cancel, with a new number, and leaves the end of the consult as it was', function (): void {
+    $first = RxFixtures::signed($this->consult);
+    $closedAt = $this->consult->refresh()->closed_at;
+    RxFixtures::post("/console/prescriptions/{$first->id}/cancel", ['reason' => 'It was for somebody else'])->assertOk();
+    $this->clock->advance('1 minute');
+    $second = RxFixtures::signed($this->consult);
+
+    expect($second->number)->not->toBe($first->number)
+        ->and($second->status)->toBe('signed')
+        ->and($this->consult->refresh()->closed_at)->toEqual($closedAt);
+});
+
+it('neither changes nor cancels a draft, and changes nothing after the days of reading', function (): void {
+    $saved = RxFixtures::save($this->consult, [RxFixtures::lineInput()])->assertOk();
+    foreach (['change', 'cancel'] as $what) {
+        RxFixtures::post("/console/prescriptions/{$saved->json('prescriptionId')}/{$what}", ['reason' => 'A reason long enough'])->assertStatus(409)->assertJsonPath('code', 'not_signed');
+    }
+    RxFixtures::post("/console/prescriptions/{$saved->json('prescriptionId')}/sign", ['wordsHash' => RxFixtures::hash($this->consult, $saved->json('version'))])->assertOk();
+    $this->clock->advance('15 days');
+    RxFixtures::freshLogin($this->doctor);
+
+    RxFixtures::post("/console/prescriptions/{$saved->json('prescriptionId')}/change", ['reason' => 'A reason long enough'])->assertStatus(409)->assertJsonPath('code', 'too_late');
+});
+
+it('closes without a prescription, with a reason, and throws the draft away', function (): void {
+    Event::fake([ConsultClosed::class]);
+    RxFixtures::save($this->consult, [RxFixtures::lineInput()])->assertOk();
+    ($this->close)('no_prescription', 'short')->assertStatus(422);
+    ($this->close)('no_prescription')->assertOk()->assertJsonPath('closeKind', 'no_prescription');
+    ($this->close)('no_prescription')->assertOk();
+
+    expect(Prescription::query()->count())->toBe(0)
+        ->and($this->consult->refresh()->only(['status', 'close_reason_enc', 'closed_by']))
+        ->toBe(['status' => 'closed', 'close_reason_enc' => 'The talk was enough for her', 'closed_by' => $this->doctor->id])
+        ->and(Booking::query()->findOrFail($this->consult->booking_id)->refund_bp)->toBeNull();
+    Event::assertDispatchedTimes(ConsultClosed::class, 1);
+});
+
+it('leaves "the call could not give care" to the office, unless that is settled already', function (): void {
+    ($this->close)('unable_to_complete')->assertStatus(409)->assertJsonPath('code', 'office_decides');
+
+    $this->consult->update(['service_outcome' => 'not_enough', 'service_outcome_note' => 'No sound']);
+    ($this->close)('unable_to_complete')->assertOk();
+    expect($this->consult->refresh()->checklist_done_at)->toBeNull();
+});
+
+it('is closed by the office for a doctor who does not sign, and the patient gets the part of the setting back, once', function (): void {
+    RxFixtures::save($this->consult, [RxFixtures::lineInput()])->assertOk();
+    Booking::query()->whereKey($this->consult->booking_id)->update(['status' => 'completed', 'pay_by' => null]);
+    $url = "/admin/consults/{$this->consult->id}/close-for-doctor";
+    $body = ['reason' => 'The doctor is in hospital'];
+    RxFixtures::post($url, $body)->assertNotFound();
+
+    AccessFixtures::actor(['SUP'], stepUp: false);
+    RxFixtures::post($url, $body)->assertStatus(403);
+    expect($this->consult->refresh()->status)->toBe('ended');
+
+    $supervisor = AccessFixtures::actor(['SUP']);
+    RxFixtures::post($url, $body)->assertOk();
+    RxFixtures::post($url, $body)->assertOk();
+    expect($this->consult->refresh()->only(['close_kind', 'closed_for_doctor', 'closed_by']))
+        ->toBe(['close_kind' => 'unable_to_complete', 'closed_for_doctor' => true, 'closed_by' => $supervisor->id])
+        ->and(Prescription::query()->count())->toBe(0)
+        ->and(Booking::query()->findOrFail($this->consult->booking_id)->only(['refund_bp', 'refund_reason']))->toBe(['refund_bp' => 10000, 'refund_reason' => 'call_not_enough']);
+});

@@ -95,6 +95,10 @@ it('keys every app table by a uuid id made by uuidv7(), or by a composite key na
         'health_video_upload_pieces', // PK (upload_id, number): the same piece sent twice is one piece (plan-WP-23, 023010)
         'notice_keys', // PK key: a notice that may go out once has one key (plan-WP-15, 015005)
         'sms_day_pots', // PK (day, pot): the SMS parts of a day (plan-WP-15, 015005)
+        'ingredient_names', // PK name: another name belongs to one content (plan-WP-17, 017000)
+        'medicine_ingredients', // PK (medicine_id, ingredient_id): what a medicine holds (plan-WP-17, 017000)
+        'medicine_batch_members', // PK (batch_id, medicine_id): which medicines a list has (plan-WP-17, 017000)
+        'prescription_item_ingredients', // PK (item_id, ingredient_id): what a line holds (plan-WP-17, 017010)
     ];
     $problems = [];
 
@@ -139,6 +143,7 @@ it('indexes every foreign key column (as the first column of some index)', funct
  */
 const SCHEMA_NUMERIC_NOT_MONEY = [
     'prescription_items.dose_morning', 'prescription_items.dose_noon', 'prescription_items.dose_night',
+    'prescription_items.dose_amount', 'prescription_items.max_per_day',
     'observations.value_num', 'observations.ref_low', 'observations.ref_high',
     'critical_value_rules.low_critical', 'critical_value_rules.high_critical',
     'hospitals.lat', 'hospitals.lng',

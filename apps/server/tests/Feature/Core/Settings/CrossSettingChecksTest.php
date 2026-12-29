@@ -20,6 +20,7 @@ use App\Core\Settings\Checks\PhoneFormat;
 use App\Core\Settings\Checks\QueueWaitAllowsThreeOffers;
 use App\Core\Settings\Checks\RateLimitShape;
 use App\Core\Settings\Checks\ReplayBelowRecordingRetention;
+use App\Core\Settings\Checks\RxCheckAddress;
 use App\Core\Settings\Checks\SampleModeNeedsPublishedRules;
 use App\Core\Settings\Checks\SemanticVersions;
 use App\Core\Settings\Checks\SmsAmounts;
@@ -41,6 +42,8 @@ use App\Modules\Doctors\Settings\ReapplyWithinRetention;
 use App\Modules\Doctors\Settings\SlotsCoverBookingDays;
 use App\Modules\Education\Settings\LowDataBelowStandard;
 use App\Modules\Education\Settings\VersionsFitTheFolder;
+use App\Modules\Prescriptions\Enums\DoseUnit;
+use App\Modules\Prescriptions\Settings\RxNumbers;
 use App\Modules\Vault\Settings\ShareCustomMaxCoversPresets;
 use App\Modules\Vault\Settings\UploadTargetReadable;
 use App\Modules\Web\Settings\StoreAddress;
@@ -94,7 +97,7 @@ it('registers the spec/08 section 4 checks and the format checks in the Core pro
         DeviceAccountsCoverFamily::class, TriageOnWhileHelpersOn::class, SampleModeNeedsPublishedRules::class,
         BrandColourTokenFormat::class, BrandColoursPassContrast::class, BrandNameBnLength::class, PhoneFormat::class,
         BilingualTextFilled::class, IpOrCidrList::class, ClockTimes::class, SemanticVersions::class,
-        DocumentNumberPrefixes::class, DocumentIssuer::class, PaymentCheckPlan::class, ConfidenceBandsOrdered::class, RateLimitShape::class,
+        DocumentNumberPrefixes::class, RxCheckAddress::class, DocumentIssuer::class, PaymentCheckPlan::class, ConfidenceBandsOrdered::class, RateLimitShape::class,
         // plan-WP-15 decision 41: which notices go as SMS, and how many parts and messages.
         SmsByNotice::class, SmsAmounts::class,
         // AccountsServiceProvider (plan-WP-08 decision 47), then AIServiceProvider and EducationServiceProvider, after
@@ -106,6 +109,8 @@ it('registers the spec/08 section 4 checks and the format checks in the Core pro
         // DoctorsServiceProvider: the fee range, the days free times are made ahead (plan-WP-11 decision 53) and the wait
         // after a rejection (R7 (5)).
         FeeRangeInOrder::class, SlotsCoverBookingDays::class, ReapplyWithinRetention::class,
+        // PrescriptionsServiceProvider (plan-WP-17 decision 41).
+        RxNumbers::class,
         // VaultServiceProvider (plan-WP-18 decision 48).
         ShareCustomMaxCoversPresets::class, UploadTargetReadable::class,
         // WebServiceProvider: the store addresses of the app are links to the two stores (plan-WP-10 decision 36).
@@ -341,7 +346,8 @@ it('allows good minimum app versions', function (): void {
 });
 
 it('checks document number prefixes are 2 to 6 capital letters', function (): void {
-    $good = ['receipt' => 'RCT', 'invoice' => 'INV', 'credit_note' => 'CRN'];
+    $good = ['receipt' => 'RCT', 'invoice' => 'INV', 'credit_note' => 'CRN', 'prescription' => 'RX'];
+    crossCheckRefused('documents.number_prefix', [...$good, 'prescription' => 'rx'], 'prescription must be 2 to 6 capital letters');
     crossCheckRefused('documents.number_prefix', [...$good, 'receipt' => 'R'], 'receipt must be 2 to 6 capital letters');
     crossCheckRefused('documents.number_prefix', [...$good, 'invoice' => 'inv'], 'invoice must be 2 to 6 capital letters');
     crossCheckRefused('documents.number_prefix', [...$good, 'credit_note' => 'CREDITN'], 'credit_note must be 2 to 6 capital letters');
@@ -353,14 +359,47 @@ it('checks document number prefixes are 2 to 6 capital letters', function (): vo
 
 // plan-WP-13 decision 34: every number of a paper is unique, and each kind counts for itself.
 it('gives no two kinds of paper the same letters, now or later', function (): void {
-    $good = ['receipt' => 'RCT', 'invoice' => 'INV', 'credit_note' => 'CRN'];
+    $good = ['receipt' => 'RCT', 'invoice' => 'INV', 'credit_note' => 'CRN', 'prescription' => 'RX'];
     crossCheckRefused('documents.number_prefix', [...$good, 'invoice' => 'RCT'], 'two kinds of paper must not have the same letters');
 
     crossCheckSave('documents.number_prefix', [...$good, 'receipt' => 'DRC']);
-    crossCheckRefused('documents.number_prefix', ['receipt' => 'DRC', 'invoice' => 'RCT', 'credit_note' => 'CRN'], 'RCT was used for receipt before, so invoice cannot take it');
+    crossCheckRefused('documents.number_prefix', ['receipt' => 'DRC', 'invoice' => 'RCT', 'credit_note' => 'CRN', 'prescription' => 'RX'], 'RCT was used for receipt before, so invoice cannot take it');
     $this->clock->advance('1 minute');
     crossCheckSave('documents.number_prefix', $good);
-    crossCheckRefused('documents.number_prefix', ['receipt' => 'RCT', 'invoice' => 'INV', 'credit_note' => 'DRC'], 'DRC was used for receipt before, so credit_note cannot take it');
+    crossCheckRefused('documents.number_prefix', ['receipt' => 'RCT', 'invoice' => 'INV', 'credit_note' => 'DRC', 'prescription' => 'RX'], 'DRC was used for receipt before, so credit_note cannot take it');
+});
+
+// plan-WP-17 decision 1: a value saved before WP-17 has no letters for prescriptions; the next save asks for all four.
+it('asks for the letters of prescriptions too', function (): void {
+    crossCheckRefused('documents.number_prefix', ['receipt' => 'RCT', 'invoice' => 'INV', 'credit_note' => 'CRN'], 'prescription');
+});
+
+// plan-WP-17 decision 31: a typing error here would send every pharmacy to a stranger.
+it('takes only an address of our own for the check of a prescription', function (): void {
+    config(['app.trusted_hosts' => ['check.dorodi.test'], 'app.url' => 'https://dorodi.test']);
+    foreach (['http://check.dorodi.test', 'https://check.dorodi.test/', 'https://check.dorodi.test/rx', 'https://check.dorodi.test:8443', 'https://Check.dorodi.test', 'https://a@check.dorodi.test', 'check.dorodi.test'] as $wrong) {
+        crossCheckRefused('rx.check_address', $wrong, 'must look like https://check.example.com');
+    }
+    crossCheckRefused('rx.check_address', "https://check.dorodi.test\n", 'must not hold control characters');
+    crossCheckRefused('rx.check_address', 'https://check.dorodl.test', 'does not answer to that name');
+    foreach (['https://check.dorodi.test', 'https://dorodi.test', ''] as $good) {
+        $this->clock->advance('1 minute');
+        crossCheckSave('rx.check_address', $good);
+        expect($this->settings->fresh('rx.check_address'))->toBe($good);
+    }
+});
+
+// plan-WP-17 decision 41.
+it('keeps the numbers of prescriptions in order', function (): void {
+    crossCheckRefused('rx.pregnancy_from_age', 56, 'rx.pregnancy_from_age (56) must not be above rx.pregnancy_to_age (55)');
+    crossCheckRefused('rx.unsigned_office_minutes', 29, 'rx.unsigned_remind_minutes (30) must not be above rx.unsigned_office_minutes (29)');
+    crossCheckSave('rx.unsigned_office_minutes', 30);
+
+    $units = $this->settings->json('rx.ask_above_units');
+    crossCheckRefused('rx.ask_above_units', [...$units, 'spoon' => 2], 'may not have the key spoon');
+    crossCheckRefused('rx.ask_above_units', [...$units, 'tablet' => 0.5], 'tablet must be a whole number, 1 or more');
+    crossCheckSave('rx.ask_above_units', [...$units, 'tablet' => 6]);
+    expect(array_diff(array_column(DoseUnit::cases(), 'value'), array_keys($units)))->toBe([]);
 });
 
 // plan-WP-13 decision 35.
