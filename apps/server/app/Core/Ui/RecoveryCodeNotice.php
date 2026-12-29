@@ -129,6 +129,8 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'patient/booking/steps',
         'patient/booking/times',
         'patient/home',
+        'patient/instant/start',
+        'patient/instant/wait',
         'patient/payments/index',
         'patient/payments/pay',
         'patient/payments/show',

@@ -114,6 +114,7 @@ function Steps(props: BookingStepsPage) {
                     />
                     {isOver ? (
                         <TimeIsOver
+                            kind={kindOf(props.booking)}
                             timesUrl={props.timesUrl}
                             saveFirst={saveFirst}
                         />
@@ -178,7 +179,10 @@ function Steps(props: BookingStepsPage) {
                         {isPaying ||
                         desk.doubt !== null ||
                         desk.ended === 'changed' ? null : (
-                            <LetGo cancel={props.cancel} />
+                            <LetGo
+                                cancel={props.cancel}
+                                kind={kindOf(props.booking)}
+                            />
                         )}
                     </>
                 )}
@@ -186,6 +190,10 @@ function Steps(props: BookingStepsPage) {
         </AuthWorkArea>
     );
 }
+
+/** "A doctor now" holds no time and has no doctor yet, so its words are others: `booking_steps.now.*`. */
+const kindOf = (booking: BookingFacts): '' | 'now.' =>
+    booking.startsAt === null ? 'now.' : '';
 
 function Held({
     booking,
@@ -198,19 +206,20 @@ function Held({
 }) {
     const { t } = useI18n();
     const { doctor } = booking;
+    const kind = kindOf(booking);
 
     return (
         <AccountCard
             title={t(
                 isOver
-                    ? 'booking_steps.held.title_over'
-                    : 'booking_steps.held.title',
+                    ? `booking_steps.${kind}held.title_over`
+                    : `booking_steps.${kind}held.title`,
             )}
         >
             <div className="flex min-w-0 flex-col gap-1">
                 <p className="text-h2 break-words text-text-primary">
                     {[doctor.title, doctor.name].filter(Boolean).join(' ') ||
-                        t('booking_steps.held.doctor')}
+                        t(`booking_steps.${kind}held.doctor`)}
                 </p>
                 {doctor.speciality === null ? null : (
                     <p className="text-body text-text-secondary">
@@ -238,9 +247,11 @@ function Held({
 type SaveWords = (waiting: Waiting, options?: SaveOptions) => void;
 
 function TimeIsOver({
+    kind,
     timesUrl,
     saveFirst,
 }: {
+    kind: ReturnType<typeof kindOf>;
     timesUrl: string;
     saveFirst: SaveWords;
 }) {
@@ -273,7 +284,7 @@ function TimeIsOver({
     return (
         <div className="flex flex-col items-start gap-3">
             <p className="text-body text-text-primary">
-                {t('booking_steps.over.body')}
+                {t(`booking_steps.${kind}over.body`)}
             </p>
             {failed ? (
                 <Alert
@@ -303,7 +314,7 @@ function TimeIsOver({
                 {t(
                     failed
                         ? 'booking_steps.over.leave'
-                        : 'booking_steps.over.times',
+                        : `booking_steps.${kind}over.times`,
                 )}
             </Button>
         </div>
@@ -474,7 +485,13 @@ function PayCard({
 }
 
 /** An unpaid time goes back at once and costs nothing (decision 30). */
-function LetGo({ cancel }: { cancel: CancelOffer }) {
+function LetGo({
+    cancel,
+    kind,
+}: {
+    cancel: CancelOffer;
+    kind: ReturnType<typeof kindOf>;
+}) {
     const { t } = useI18n();
     const [asking, setAsking] = useState(false);
     const { busy, lost, errors, clear, send } = useSend();
@@ -509,7 +526,7 @@ function LetGo({ cancel }: { cancel: CancelOffer }) {
                     setAsking(true);
                 }}
             >
-                {t('booking_steps.let_go.button')}
+                {t(`booking_steps.${kind}let_go.button`)}
             </Button>
             <ConfirmDialog
                 open={asking}
@@ -522,9 +539,9 @@ function LetGo({ cancel }: { cancel: CancelOffer }) {
                     }
                 }}
                 tone="danger"
-                title={t('booking_steps.let_go.title')}
-                description={t('booking_steps.let_go.body')}
-                confirmLabel={t('booking_steps.let_go.button')}
+                title={t(`booking_steps.${kind}let_go.title`)}
+                description={t(`booking_steps.${kind}let_go.body`)}
+                confirmLabel={t(`booking_steps.${kind}let_go.button`)}
                 cancelLabel={t('booking_steps.let_go.keep')}
                 busy={busy}
                 onConfirm={() =>

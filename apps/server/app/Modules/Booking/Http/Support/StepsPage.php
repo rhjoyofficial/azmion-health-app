@@ -47,7 +47,7 @@ final class StepsPage
             'consent' => $this->parts->consent($viewer, $booking),
             'pay' => $this->parts->pay($viewer, $booking),
             'cancel' => $this->parts->cancelOffer($booking),
-            'timesUrl' => "/app/people/{$personId}/book/doctors/{$booking->doctor_id}",
+            'timesUrl' => $booking->doctor_id === null ? BookingWay::instant($personId) : BookingWay::times($personId, $booking->doctor_id),
             'emergencyUrl' => $this->parts->emergencyUrl($personId),
         ];
     }

@@ -8,6 +8,7 @@ use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Notify\AskAgain;
 use App\Core\Notify\Contracts\MayStillHear;
 use App\Core\Notify\Contracts\StillTrue;
+use App\Modules\Booking\Console\QueueCloseCommand;
 use App\Modules\Booking\Contracts\CallPresence;
 use App\Modules\Booking\DataRights\BookingSection;
 use App\Modules\Booking\DataRights\LiveBookingBlocker;
@@ -38,7 +39,9 @@ use Illuminate\Support\ServiceProvider;
 /** The Booking module: its route files (one per group of WP-12), its Policy and the door a later package takes over. */
 final class BookingServiceProvider extends ServiceProvider
 {
-    private const array WEB = ['web-book.php', 'web-bookings.php', 'console.php', 'console-duty.php', 'admin.php'];
+    private const array WEB = ['web-book.php', 'web-bookings.php', 'web-queue.php', 'console.php', 'console-duty.php', 'admin.php'];
+
+    private const array API = ['api.php', 'api-queue.php'];
 
     public function register(): void
     {
@@ -65,12 +68,18 @@ final class BookingServiceProvider extends ServiceProvider
         Event::listen(DoctorScheduleClashFound::class, LookForClash::class);
         Event::listen(DutyStatusChanged::class, LookAtTheLine::class);
 
+        if ($this->app->runningInConsole()) {
+            $this->commands([QueueCloseCommand::class]);
+        }
+
         if ($this->app->routesAreCached()) {
             return;
         }
         foreach (self::WEB as $file) {
             Route::middleware('web')->group(__DIR__.'/routes/'.$file);
         }
-        Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/api.php');
+        foreach (self::API as $file) {
+            Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/'.$file);
+        }
     }
 }

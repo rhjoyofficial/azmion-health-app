@@ -510,6 +510,8 @@ export type BookingStartPage = {
     nextUrl: string | null;
     /** Why: the doctor picked on the website goes with the answer; null without one. Who: side. Basis: route table. */
     doctorId: string | null;
+    /** Why: goes with the answer when "a doctor now" sent the person here, and leads back there; else null. Who: side. Basis: D40. */
+    to: 'instant' | null;
     /** Why: the emergency page, always one tap away. Who: side. Basis: BR-10. */
     emergencyUrl: string;
     /** Why: 999 and the helplines, whatever fails. A caregiver without `act_for` gets no hospitals: they would tell where the person lives. Who: side. Basis: D9, D11. */
@@ -541,6 +543,8 @@ export type BookingEmergencyPage = {
      * say which of the two it is. Who: side. Basis: D9.
      */
     place: HelpPlace | null;
+    /** Why: this login ticked the sign and a duty doctor is there: "talk to a duty doctor", under 999 and the hospitals; else null. Who: the login that ticked. Basis: D40, FL-07. */
+    doctorNowUrl: string | null;
     /** Why: the names for the picker of another place (the public area list). Who: side. Basis: FR-NTF-08. */
     areasUrl: string;
     /** Why: "I am safe" writes that they left. Only on the visit right after the own tick, never from an older check; else null. Who: side. Basis: FL-07 step 6. */
@@ -728,6 +732,8 @@ export type BookingOwnPart = {
     move: MoveOffer | null;
     /** Why: cancel, with the result before the button; null from the start of the consult on. Who: side. Basis: D30. */
     cancel: CancelOffer | null;
+    /** Why: the waiting page of "a doctor now", while the patient stands in the line or has a doctor; else null. Who: side. Basis: D38. */
+    waitUrl: string | null;
     /** Why: the rules it was sold with, beside move and cancel. Somebody who only reads cannot cancel and needs none. Who: side. Basis: D29. */
     rules: CancelRules;
     /** Why: one line above form and recorder when somebody else can read them; null when nobody can or the viewer is a caregiver. Who: side. Basis: D6. */

@@ -103,6 +103,8 @@ export type InstantWaitPage = {
     doctor: QueueDoctor | null;
     /** Why: the room of the call; null until WP-16 gives one. Who: side. Basis: WP-16. */
     callUrl: string | null;
+    /** Why: what was paid, beside what comes back. Who: side. Basis: D29. */
+    feeTaka: number;
     /** Why: what leaving gives back now; DELETE its `url` with { share_bp, refund_to? }. Null when it cannot be left any more. Who: side. Basis: D29. */
     leave: CancelOffer | null;
     /** Why: the page of the booking: the form, the receipt, how it ended. Who: side. Basis: D27. */

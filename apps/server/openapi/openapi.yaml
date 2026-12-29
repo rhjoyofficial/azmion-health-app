@@ -550,6 +550,137 @@ paths:
                 '409': { $ref: '#/components/responses/Problem' }
                 '422': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
+    /instant-queue/entries:
+        post:
+            operationId: joinInstantQueue
+            summary: 'Hold a consult with a duty doctor until it is paid; the payment brings the place in the line.'
+            description: 'Problems: payments_not_open, consent_due, already_in_line (with booking_id, when this login may open it), too_many_unpaid, instant_closed, instant_no_doctor, instant_busy and price_changed (with fee_taka) (409); outside_coverage and danger_check_due (422; help brings 999 and the helplines). A price of 0 stands in the line at once.'
+            tags: [Bookings]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [mode, fee_shown_taka]
+                            properties:
+                                mode: { type: string, enum: [video, audio] }
+                                fee_shown_taka: { type: integer, minimum: 0 }
+                                danger_check_id:
+                                    { type: [string, 'null'], format: uuid }
+                                urgent:
+                                    type: boolean
+                                    description: The login ticked a danger sign a moment ago and still wants to talk to a doctor. The stored check decides.
+                                person_id:
+                                    type: [string, 'null']
+                                    format: uuid
+                                    description: Without it the own person.
+            responses:
+                '201':
+                    description: The consult is held.
+                    headers:
+                        ETag: { $ref: '#/components/headers/RowVersion' }
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/HeldBooking',
+                                        }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /instant-queue/entries/{booking}:
+        get:
+            operationId: readInstantQueue
+            summary: 'Where the patient stands: the place, the minutes, then the doctor.'
+            tags: [Bookings]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/BookingId' }
+            responses:
+                '200':
+                    description: The place in the line.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/QueuePlace',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+        delete:
+            operationId: leaveInstantQueue
+            summary: 'Leave the line, or let an unpaid consult go.'
+            description: 'share_bp is the share that was shown (leave_share_bp), null for an unpaid one. Problems: share_changed and not_open_any_more (409).'
+            tags: [Bookings]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/BookingId' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [share_bp]
+                            properties:
+                                share_bp:
+                                    {
+                                        type: [integer, 'null'],
+                                        minimum: 0,
+                                        maximum: 10000,
+                                    }
+                                refund_to:
+                                    {
+                                        type: [string, 'null'],
+                                        enum: [original_method, wallet, null],
+                                    }
+            responses:
+                '200':
+                    description: The place is given up.
+                    headers:
+                        ETag: { $ref: '#/components/headers/RowVersion' }
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/HeldBooking',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
     /bookings/{booking}:
         get:
             operationId: getBooking
@@ -5526,6 +5657,50 @@ components:
                         type: array,
                         items: { type: string, enum: [video, audio] },
                     }
+        QueuePlace:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    booking_id,
+                    person_id,
+                    state,
+                    status,
+                    ahead,
+                    wait_minutes,
+                    wait_until,
+                    doctor,
+                    fee_taka,
+                    leave_share_bp,
+                    leave_taka,
+                ]
+            properties:
+                booking_id: { type: string, format: uuid }
+                person_id: { type: string, format: uuid }
+                state:
+                    { type: string, enum: [unpaid, waiting, assigned, ended] }
+                status: { type: string }
+                ahead: { type: [integer, 'null'], minimum: 0 }
+                wait_minutes:
+                    type: [integer, 'null']
+                    minimum: 0
+                    description: null while no doctor is there who could take this patient.
+                wait_until:
+                    type: [string, 'null']
+                    format: date-time
+                    description: Without a doctor by then the whole fee goes back by itself.
+                doctor:
+                    type: [object, 'null']
+                    additionalProperties: false
+                    required: [name, degrees, bmdc_number]
+                    properties:
+                        name: { type: string }
+                        degrees: { type: [string, 'null'] }
+                        bmdc_number: { type: string }
+                fee_taka: { type: integer, minimum: 0 }
+                leave_share_bp:
+                    { type: [integer, 'null'], minimum: 0, maximum: 10000 }
+                leave_taka: { type: [integer, 'null'], minimum: 0 }
         HeldBooking:
             type: object
             additionalProperties: false

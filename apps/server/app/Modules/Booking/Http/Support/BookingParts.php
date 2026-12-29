@@ -14,10 +14,13 @@ use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Accounts\Support\PersonNames;
 use App\Modules\Accounts\Support\PersonSide;
 use App\Modules\Accounts\Support\Scope;
+use App\Modules\Booking\Contracts\CallPresence;
 use App\Modules\Booking\Contracts\MoneyBack;
 use App\Modules\Booking\Contracts\PaymentDoor;
+use App\Modules\Booking\Enums\BookingKind;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\BookingMove;
+use App\Modules\Booking\Models\QueueEntry;
 use App\Modules\Booking\Support\BookingAccess;
 use App\Modules\Booking\Support\BookingRefunds;
 use App\Modules\Booking\Support\RefundRule;
@@ -50,6 +53,7 @@ final class BookingParts
         private readonly PersonNames $names,
         private readonly BookingAccess $access,
         private readonly PaymentDoor $payments,
+        private readonly CallPresence $presence,
         private readonly MoneyBack $money,
         private readonly BookingRefunds $refunds,
         private readonly SettingsService $settings,
@@ -141,6 +145,10 @@ final class BookingParts
     public function cancelOffer(Booking $booking): ?array
     {
         $start = $booking->scheduled_start;
+        if ($booking->kind === BookingKind::Instant->value) {
+            // Out of the line leads the waiting page (leaveOffer()).
+            return $booking->status === 'pending_payment' ? $this->offer('cancel', $booking, null) : null;
+        }
         $now = $this->clock->now();
         if (! in_array($booking->status, ['pending_payment', 'confirmed'], true) || $start === null || $now->greaterThanOrEqualTo($start)) {
             return null;
@@ -148,10 +156,34 @@ final class BookingParts
         $share = $booking->status === 'confirmed'
             ? RefundRule::patientCancels($booking, $booking->moves()->get(), $now, $this->doctorCannotCome($booking)) : null;
 
+        return $this->offer('cancel', $booking, $share);
+    }
+
+    /**
+     * What leaving the line of "a doctor now" gives back at this moment.
+     *
+     * @return array{url: string, shareBp: int|null, shareTaka: int|null, dueTaka: int, asksRefundTo: bool}|null CancelOffer; null when it
+     *                                                                                                           cannot be left any more
+     */
+    public function leaveOffer(Booking $booking, ?QueueEntry $entry): ?array
+    {
+        return in_array($booking->status, ['in_queue', 'assigned'], true)
+            ? $this->offer('queue', $booking, RefundRule::leavesQueue($booking, $entry, $this->clock->now(), $this->presence->of($booking->id))) : null;
+    }
+
+    /** The waiting page of an instant consult that stands in the line or has its doctor; null for every other booking. */
+    public static function waitUrl(Booking $booking): ?string
+    {
+        return $booking->kind === BookingKind::Instant->value && in_array($booking->status, ['in_queue', 'assigned', 'in_call'], true) ? self::address('queue', $booking) : null;
+    }
+
+    /** @return array{url: string, shareBp: int|null, shareTaka: int|null, dueTaka: int, asksRefundTo: bool} CancelOffer */
+    private function offer(string $what, Booking $booking, ?RefundShare $share): array
+    {
         $offer = $this->offeredBack($booking, $share);
 
         return [
-            'url' => self::address('cancel', $booking),
+            'url' => self::address($what, $booking),
             'shareBp' => $share?->bp,
             'shareTaka' => $offer['backTaka'],
             'dueTaka' => $offer['dueTaka'],

@@ -96,5 +96,7 @@
     "booking_mine.done.cancelled": "পরামর্শটি বাতিল হয়েছে।",
     "booking_mine.lost.title": "সংযোগ কেটে গেছে। আপনার বদলটি পৌঁছেছে কি না, জানা যায়নি।",
     "booking_mine.lost.failed": "কোনো একটা সমস্যা হয়েছে। আপনার পরিবর্তন পৌঁছেছে কি না আমরা জানি না।",
-    "booking_mine.lost.look": "বুকিং আবার দেখুন"
+    "booking_mine.lost.look": "বুকিং আবার দেখুন",
+    "booking_mine.wait.title": "আপনি ডাক্তারের জন্য সারিতে আছেন।",
+    "booking_mine.wait.open": "অপেক্ষার পাতায় যান"
 }

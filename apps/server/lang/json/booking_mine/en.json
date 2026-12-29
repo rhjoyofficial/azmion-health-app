@@ -96,5 +96,7 @@
     "booking_mine.done.cancelled": "The consult is cancelled.",
     "booking_mine.lost.title": "The connection broke. We do not know whether your change arrived.",
     "booking_mine.lost.failed": "Something went wrong. We do not know whether your change arrived.",
-    "booking_mine.lost.look": "Look at the booking again"
+    "booking_mine.lost.look": "Look at the booking again",
+    "booking_mine.wait.title": "You are in the line for a doctor.",
+    "booking_mine.wait.open": "Go to the waiting page"
 }
