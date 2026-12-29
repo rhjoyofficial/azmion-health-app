@@ -9,13 +9,22 @@ use App\Modules\Booking\Support\BookingProblem;
 use App\Modules\Booking\Support\CancelBy;
 use App\Modules\Payments\Actions\Checkout\LetGoOfBasket;
 use App\Modules\Payments\Actions\Checkout\SettlePayment;
+use App\Modules\Payments\Actions\Checkout\StartPayment;
 use App\Modules\Payments\Actions\Checkout\StopPayment;
 use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
+use App\Modules\Payments\Actions\Wallet\AskBankAboutWalletPayout;
+use App\Modules\Payments\Actions\Wallet\AskWalletPayout;
+use App\Modules\Payments\Actions\Wallet\StopWalletPayout;
 use App\Modules\Payments\Contracts\GatewayFailed;
 use App\Modules\Payments\Gateway\PracticeButton;
+use App\Modules\Payments\Gateway\PracticeRefund;
 use App\Modules\Payments\Models\Checkout;
+use App\Modules\Payments\Models\PatientDue;
 use App\Modules\Payments\Models\Payment;
+use App\Modules\Payments\Models\WalletPayout;
 use App\Modules\Payments\Support\PaymentProblem;
+use App\Modules\Payments\Support\PayoutAccount;
+use App\Modules\Payments\Support\WalletOut;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -26,7 +35,9 @@ use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\MyBookingFixtures;
 use Tests\Support\OfficeFixtures;
+use Tests\Support\PassStandIn;
 use Tests\Support\PayFixtures as Pay;
+use Tests\Support\RefundFixtures as Back;
 use Tests\Support\SumsFixtures as Sums;
 
 uses(RefreshDatabase::class);
@@ -36,8 +47,8 @@ uses(RefreshDatabase::class);
  * bank, cancels, times that run out, a dearer doctor, debts. After every step the money must be right, and at the end every taka is
  * somewhere. A story that breaks says its seed and its steps: MONEY_STORY_SEED=<seed> plays it again.
  *
- * MONEY_STORIES says how many (the daily run plays 200). Not played here: two connections (Wp13MoneyRaceTest), a second person, and what
- * later pieces add (refunds sent to the bank and by hand, wallet payouts, the pass itself with its offer).
+ * MONEY_STORIES says how many (the daily run plays 200). Not played here: two connections (Wp13MoneyRaceTest), a second person, refunds
+ * that are sent to the bank or by hand, and a pass that is paid at the bank (PassMoneyTest).
  */
 
 const PAY13_STORY_STEPS = 14;
@@ -62,6 +73,7 @@ final class Pay13Story
 
     public function play(object $test): void
     {
+        $test->passes = PassStandIn::bind();
         [$test->user, $test->person] = BookingFixtures::signedUp();
         $test->office = OfficeFixtures::office();
         $doctors = [CalendarFixtures::doctor(), CalendarFixtures::doctor()];
@@ -76,7 +88,7 @@ final class Pay13Story
         }
         $this->book($test);
         for ($step = 0; $step < PAY13_STORY_STEPS; $step++) {
-            $what = $this->one(['book', 'tap', 'tap', 'tap', 'press', 'press', 'press', 'ask', 'ask', 'ask', 'cancel', 'office', 'time', 'long', 'debts', 'pass', 'stop', 'held']);
+            $what = $this->one(['book', 'tap', 'tap', 'tap', 'press', 'press', 'press', 'ask', 'ask', 'ask', 'cancel', 'office', 'time', 'long', 'debts', 'pass', 'pass', 'due', 'out', 'out', 'stop', 'held']);
             $this->said[] = $what;
             $this->{$what}($test);
             $this->isRight($test);
@@ -178,14 +190,59 @@ final class Pay13Story
         }
     }
 
-    /** A dearer doctor, the difference as a due. With `pass_through` the price of a passed consult belongs to WP-13b. */
-    private function pass(): void
+    /** Another doctor: a dearer one with the difference as a due, a cheaper one with the difference back. `pass_through` is in PassMoneyTest. */
+    private function pass(object $test): void
     {
         $booking = Booking::query()->where('status', 'confirmed')->whereNull('refund_bp')->where('fee_taka', '>', 0)
             ->whereNotExists(fn ($query) => $query->from('booking_interventions')->whereColumn('booking_id', 'bookings.id'))->orderBy('id')->first();
-        if ($booking !== null && ! $this->passThrough) {
-            Pay::pass($booking, $booking->fee_taka + $this->number(1, 400));
+        if ($booking === null || $this->passThrough) {
+            return;
         }
+        $isDearer = $this->chance(60);
+        $passId = PassStandIn::pass($booking, $isDearer ? $booking->fee_taka + $this->number(1, 400) : $this->number(0, $booking->fee_taka));
+        $this->said[] = $isDearer ? 'dearer' : 'not dearer';
+        app()->forgetScopedInstances();
+        $this->may(fn () => $isDearer ? $test->passes->yesAndOwe($passId, $test->user) : $test->passes->handOver($passId));
+    }
+
+    /** An open due is paid alone, at the bank or from the wallet. */
+    private function due(object $test): void
+    {
+        $due = PatientDue::query()->where('status', 'open')->orderBy('id')->first();
+        if ($due === null) {
+            return;
+        }
+        $useWallet = $this->chance(50);
+        $pay = function (int $shown) use ($test, $due, $useWallet): void {
+            app()->forgetScopedInstances();
+            app(StartPayment::class)->handle($test->user, 'fee_difference', $due->id, $useWallet, $shown);
+        };
+        $problem = $this->may(fn () => $pay(1));
+        if ($problem instanceof PaymentProblem && $problem->problem === 'price_changed') {
+            $this->may(fn () => $pay($problem->facts['quote']['to_pay_taka']));
+        }
+    }
+
+    /** Money out of the wallet: what is on its way hears from the bank, a request that waits is stopped, and there is a new one. */
+    private function out(object $test): void
+    {
+        foreach (WalletPayout::query()->whereIn('status', WalletOut::RUNNING)->orderBy('id')->get() as $row) {
+            app()->forgetScopedInstances();
+            if ($row->status === 'requested') {
+                $this->may(fn () => app(StopWalletPayout::class)->handle($test->user, $row->id));
+
+                continue;
+            }
+            app(AskBankAboutWalletPayout::class)->handle($row->id);
+        }
+        app()->forgetScopedInstances();
+        $most = app(WalletOut::class)->mostTaka($test->user->id);
+        foreach (array_keys(app(WalletOut::class)->toCards($test->user->id)) as $paymentId) {
+            Back::play($this->one([PracticeRefund::Refunded, PracticeRefund::Refunded, PracticeRefund::Refused, PracticeRefund::Lost]), Payment::query()->findOrFail($paymentId));
+        }
+        $taka = $this->number(1, $most + 1);
+        $this->said[] = "asks {$taka} of {$most}";
+        $this->may(fn () => app(AskWalletPayout::class)->handle($test->user, $taka, new PayoutAccount('Rahima Khatun', 'Sample Bank', 'Mirpur', '1234567890123')));
     }
 
     private function stop(object $test): void
@@ -243,9 +300,10 @@ final class Pay13Story
         $this->same('both sides of the books', $debit, array_sum($balances) - $debit);
         $this->same('nothing below zero', [], array_filter($balances, fn (int $taka): bool => $taka < 0));
         $this->same('the bank gave what stands as paid or held for its risk', (int) Payment::query()->where(fn ($query) => $query->where('status', 'paid')
-            ->orWhere(fn ($query) => $query->where('status', 'on_hold')->where('hold_reason', 'risk')))->sum('amount_taka'), $balances[1100] ?? 0);
+            ->orWhere(fn ($query) => $query->where('status', 'on_hold')->where('hold_reason', 'risk')))->sum('amount_taka')
+            - (int) WalletPayout::query()->whereNotNull('payment_id')->where('status', 'paid')->sum('amount_taka'), $balances[1100] ?? 0);
         $this->same('what we owe back is on a list', (int) DB::table('refunds')->sum('to_send_taka') + (int) Payment::query()->where('status', 'on_hold')->where('hold_reason', 'risk')->sum('amount_taka')
-            + $this->lateMoneyOnABooking(), $balances[2210] ?? 0);
+            + $this->lateMoneyOnABooking() + (int) WalletPayout::query()->whereIn('status', ['approved', 'initiated'])->sum('amount_taka'), $balances[2210] ?? 0);
         $this->same('the open dues', (int) DB::table('patient_dues')->where('status', 'open')->sum(DB::raw('amount_taka - netted_taka')), $balances[1200] ?? 0);
         $this->same('the wallet put aside is in living baskets', (int) Checkout::query()->where('status', 'awaiting_payment')->sum('wallet_used_taka'), $balances[2220] ?? 0);
         $this->same('the doctors wait for their shares', (int) DB::table('doctor_earnings')->sum(DB::raw('share_taka - clawed_back_taka')), $balances[2100] ?? 0);

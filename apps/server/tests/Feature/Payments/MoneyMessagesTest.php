@@ -39,6 +39,8 @@ const MONEY_NEWS = [
 /** In the app alone, whatever the setting says: a second SMS for one payment, and news for the desk of finance. */
 const MONEY_IN_THE_APP = [
     MoneyNotices::RECEIPT_READY,
+    MoneyNotices::PAYOUT_SENT, MoneyNotices::PAYOUT_PAID, MoneyNotices::PAYOUT_REFUSED, MoneyNotices::PAYOUT_BACK, MoneyNotices::WALLET_CHANGED,
+    MoneyNotices::DUE_ADDED, MoneyNotices::DUE_PAID, MoneyNotices::DUE_WAIVED,
     MoneyNotices::FOR_FINANCE_HELD, MoneyNotices::FOR_FINANCE_DIFFERENCE, MoneyNotices::FOR_FINANCE_REQUEST, MoneyNotices::FOR_FINANCE_REFUND_STUCK,
 ];
 
@@ -91,15 +93,17 @@ it('texts the login that paid, and says only that there is news', function (stri
         ->and($this->sms->handed[0]->body)->toMatch('/there is news about a payment|একটি পেমেন্টের খবর আছে/u')->not->toMatch('/[0-9০-৯]/u');
 })->with(MONEY_NEWS);
 
-it('writes no SMS for the receipt and for finance, also when it is switched on', function (): void {
+it('writes no SMS for the receipt, for the wallet and for finance, also when it is switched on', function (): void {
     ($this->switchOn)();
     $finance = OfficeFixtures::office(['FIN'], 'Ann Office');
     moneyTold($this->basket, MoneyNotices::RECEIPT_READY);
     foreach (array_slice(MONEY_IN_THE_APP, 1) as $key) {
-        app(MoneyNotices::class)->finance('payments.ledger.read', $key, new NotificationLink('payment', (string) Str::uuid7()));
+        str_starts_with($key, 'money.finance_') ? app(MoneyNotices::class)->finance('payments.ledger.read', $key, new NotificationLink('payment', (string) Str::uuid7()))
+            : app(MoneyNotices::class)->wallet($this->payer->id, $key, (string) Str::uuid7());
     }
 
-    expect(Notification::query()->where('user_id', $finance->id)->count())->toBe(4)->and(moneyRows())->toBe([]);
+    expect(Notification::query()->where('user_id', $finance->id)->count())->toBe(4)
+        ->and(Notification::query()->where('user_id', $this->payer->id)->count())->toBe(count(MONEY_IN_THE_APP) - 4)->and(moneyRows())->toBe([]);
 });
 
 it('tells one event once, however often it is told, and the next event again', function (): void {

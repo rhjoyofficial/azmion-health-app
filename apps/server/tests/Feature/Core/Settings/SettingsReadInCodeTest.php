@@ -70,7 +70,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // 13a group E: the night reads payments.nightly_check_limit (CompareBatch): one less.
 // 13a group E: the line on the page of finance reads reconciliation.red_after_days (NightLine): one less.
 // WP-13b: PassMoneyDesk asks whether a due is allowed and how much a person may owe: two less.
-const SETTINGS_NOT_READ_YET_MAX = 142;
+// WP-13b: money of a wallet waits as long as a new account of a doctor: one less.
+const SETTINGS_NOT_READ_YET_MAX = 141;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -95,7 +96,7 @@ const SETTINGS_NOT_READ_YET = [
     'notifications.lock_screen_detail',
     'pass.decision_minutes',
     'payments.gateway_fee_on_refund',
-    'payouts.bank_change_cooloff_hours', 'payouts.earnings_hold_days',
+    'payouts.earnings_hold_days',
     'payouts.min_withdrawal_taka', 'payouts.run_weekday', 'payouts.schedule', 'perks.enabled',
     'quality.review_criteria', 'quality.sample_bp', 'queue.instant.accept_seconds', 'queue.instant.max_wait_minutes',
     'rate_limits.ai_helper', 'rate_limits.api', 'rate_limits.booking_write', 'rate_limits.exports',

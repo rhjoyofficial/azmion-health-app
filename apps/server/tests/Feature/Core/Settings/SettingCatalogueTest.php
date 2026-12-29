@@ -93,6 +93,7 @@ const CATALOGUE_DEPARTURES = [
     'doctors.account_recovery.second_admin_hours' => 'plan-WP-11 decision 53: the window of the two-admin rule on a doctor login (decision 50), class role',
     'retention.doctor_applications.rejected_days' => 'plan-WP-11 decision 53: how long a rejected application is kept (decision 11)',
     'retention.doctor_applications.max_keep_years' => 'plan-WP-11 decision 53: the longest an admin may keep one (decision 11)',
+    'retention.payout_accounts.days' => 'plan-WP-13 decision 48: how long the account of a payout is kept',
     'payments.fee.min_taka' => 'plan-WP-11 decision 53: the smallest fee (decision 28), class money',
     'payments.fee.max_taka' => 'plan-WP-11 decision 53: the largest fee (decision 28), class money',
     'shifts.max_hours' => 'plan-WP-11 decision 53: the longest duty shift',
