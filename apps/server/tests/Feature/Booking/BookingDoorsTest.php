@@ -71,6 +71,7 @@ it('has a key and a limiter before every route of the module, and the person whe
         'admin.bookings.cancel' => 'can:booking.bookings.read_office throttle:api can:booking.bookings.change',
         'admin.bookings.index' => 'can:booking.bookings.read_office throttle:api',
         'admin.bookings.show' => 'can:booking.bookings.read_office throttle:api',
+        'admin.bookings.no-show' => 'can:booking.bookings.read_office throttle:api can:booking.no_shows.override',
         'api.bookings.cancel' => 'can:booking.bookings.change throttle:api if-match',
         'api.bookings.consent' => 'can:calls.consult_consent.give throttle:api',
         'api.bookings.index' => 'can:booking.bookings.change throttle:api',
@@ -108,6 +109,13 @@ it('has a key and a limiter before every route of the module, and the person whe
         'console.bookings.index' => 'can:booking.intake.read throttle:api',
         'console.bookings.show' => 'can:booking.intake.read throttle:api',
         'console.bookings.voice-notes.show' => 'can:booking.intake.read throttle:api signed',
+        'console.duty.accept' => 'throttle:api can:doctor_portal.offers.respond',
+        'console.duty.decline' => 'throttle:api can:doctor_portal.offers.respond',
+        'console.duty.index' => 'throttle:api can:doctor_portal.queue.read_own',
+        'console.duty.queue' => 'throttle:api can:doctor_portal.queue.assign',
+        'console.duty.queue.back' => 'throttle:api can:doctor_portal.queue.assign',
+        'console.duty.queue.not-taken-place' => 'throttle:api can:doctor_portal.queue.assign',
+        'console.duty.queue.offer' => 'throttle:api can:doctor_portal.queue.assign',
     ]);
 });
 
