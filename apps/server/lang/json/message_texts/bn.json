@@ -44,6 +44,7 @@
     "message_texts.name.support.news": "সাপোর্টের বার্তা",
     "message_texts.name.staff.phone_changed_old": "কর্মীর নম্বর বদল: পুরোনো নম্বরে",
     "message_texts.name.staff.phone_changed_new": "কর্মীর নম্বর বদল: নতুন নম্বরে",
+    "message_texts.name.otp.alarm_phone": "রাতে জাগানোর ফোনের কোড",
     "message_texts.name.otp.sign_up": "কোড: অ্যাকাউন্ট খোলা",
     "message_texts.name.otp.sign_in": "কোড: সাইন ইন",
     "message_texts.name.otp.staff_sign_in": "কোড: কর্মীর সাইন ইন",
