@@ -602,6 +602,7 @@ ASSUMPTION for the sums: 100 prescriptions a day at the start, 3 lines each, 40 
 7. Whether medicines for blood pressure and sugar may be continued for a patient never seen in person.
 8. Four sentences to sign: "Do not stop this medicine suddenly" (10); the two about private medicines (17); the end of "until the next visit" (37).
 9. What a parent may learn of what a child under 16 told the doctor (with the lawyer).
+10. **The answer "no" to "Did the patient see you in person?" (12).** As built it is written into the signed record and does not stop the signature; the doctor has ticked the warning. Shall "no" refuse the medicine instead? One line of the rules would change.
 
 ## For the lawyer, before real patients
 
