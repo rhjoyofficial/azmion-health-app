@@ -6,6 +6,7 @@ use App\Core\Http\PublicUrl;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Foundation\Models\UserRole;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Prescriptions\Models\Prescription;
 use Database\Factories\Prescriptions\IngredientFactory;
@@ -118,7 +119,7 @@ it('gives a supervisor every signed prescription for a reason, not only those of
 
 it('gives nobody of the office the record of their own side: another medical lead reads it (decision 20)', function (string $role, Closure $tie): void {
     $reader = ($this->reader)($role);
-    $tie->call($this, $reader);
+    $reader = $tie->call($this, $reader) ?? $reader;
     ($this->refused)($role, $this->prescription, $reader);
 
     AccessFixtures::actor(['ML'], stepUp: false);
@@ -136,8 +137,15 @@ it('gives nobody of the office the record of their own side: another medical lea
         Checkout::factory()->paid()->create(['person_id' => $this->consult->person_id, 'payer_user_id' => $payer->id, 'purpose_type' => 'booking', 'purpose_id' => $this->consult->booking_id]);
         PayFixtures::samePhone($reader, $payer);
     }],
-    'they are the doctor who signed' => [function (User $reader): void {
-        PayFixtures::samePhone($reader, $this->doctor);
+    'they are the doctor who signed' => [function (User $reader): ?User {
+        if ($reader->account_kind !== 'doctor') {
+            PayFixtures::samePhone($reader, $this->doctor);
+
+            return null;
+        }
+        UserRole::factory()->code('SUP')->create(['user_id' => $this->doctor->id]);
+
+        return RxFixtures::onConsole($this->doctor, stepUp: false);
     }],
 ]);
 
