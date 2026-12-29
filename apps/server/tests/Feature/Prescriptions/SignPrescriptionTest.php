@@ -16,8 +16,8 @@ use Database\Factories\Prescriptions\IngredientFactory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
+use Tests\Support\MessageFixtures;
 use Tests\Support\RxFixtures;
-use Tests\Support\SettingsFixtures;
 
 /*
  * The signature (plan-WP-17 decisions 20 to 25): what is signed is what the preview showed, one tap or ten give one signature, and
@@ -150,8 +150,8 @@ it('signs with an old login once the second step is fresh', function (): void {
 
 it('is locked on a real website until everything is there', function (): void {
     $hash = ($this->hash)();
-    SettingsFixtures::set('system.sample_mode', false);
-    SettingsFixtures::set('rx.signing_enabled', true);
+    MessageFixtures::setting('system.sample_mode', false);
+    MessageFixtures::setting('rx.signing_enabled', true);
 
     $refused = ($this->sign)(['wordsHash' => $hash])->assertStatus(409)->assertJsonPath('code', 'signing_locked');
     expect($refused->json('missing'))->toContain('sample_medicines', 'rules_not_real', 'patient_side_missing')->not->toContain('switched_off');
