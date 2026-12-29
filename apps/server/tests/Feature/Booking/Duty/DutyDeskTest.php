@@ -134,7 +134,7 @@ it('is empty without a shift that runs', function (string $why): void {
 })->with(['after the shift', 'suspended', 'taken off', 'another kind of shift']);
 
 it('is a 404 for a login without a doctor and a 403 without the right', function (): void {
-    OfficeFixtures::signIn(AccessFixtures::staff(['DUT'], kind: 'doctor'), Surface::Console);
+    OfficeFixtures::signIn(AccessFixtures::staff(['DUT'], null, 'doctor'), Surface::Console);
     OfficeFixtures::visit(Duty::DESK)->assertNotFound();
     DB::table('user_roles')->where('user_id', $this->login->id)->delete();
     OfficeFixtures::signIn($this->login, Surface::Console);
