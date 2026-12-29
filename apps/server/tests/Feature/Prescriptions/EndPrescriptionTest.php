@@ -140,13 +140,13 @@ it('is never closed by a supervisor for their own side: that would be their own 
     }],
     'they are the patient, with another login' => [function (): User {
         $boss = RxFixtures::supervisor();
-        PayFixtures::samePhone($boss, User::query()->findOrFail($this->consult->person->user_id));
+        PayFixtures::samePhone($boss, User::query()->findOrFail(Person::query()->findOrFail($this->consult->person_id)->user_id));
 
         return $boss;
     }],
     'they care for the patient' => [function (): User {
         $boss = RxFixtures::supervisor();
-        PayFixtures::samePhone($boss, BookingFixtures::caregiver($this->consult->person, ['bookings']));
+        PayFixtures::samePhone($boss, BookingFixtures::caregiver(Person::query()->findOrFail($this->consult->person_id), ['bookings']));
 
         return $boss;
     }],

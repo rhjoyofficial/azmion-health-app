@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\Models\Notification;
 use App\Models\User;
+use App\Modules\Accounts\Models\Person;
 use App\Modules\Prescriptions\Jobs\ChaseUnsignedJob;
 use App\Modules\Prescriptions\Jobs\DropOldChangesJob;
 use App\Modules\Prescriptions\Models\Prescription;
@@ -86,7 +87,7 @@ it('tells the patient by app and SMS that our office closed the consult, without
     RxFixtures::supervisor();
     RxFixtures::post("/console/office/consults/{$this->consult->id}/close-for-doctor", ['reason' => 'The doctor is in hospital'])->assertOk();
 
-    $patient = User::query()->findOrFail($this->consult->refresh()->person->user_id);
+    $patient = User::query()->findOrFail(Person::query()->findOrFail($this->consult->person_id)->user_id);
     $notice = ($this->told)($patient, 'consult.closed_for_doctor')->sole();
     $sms = MessageLog::query()->where('template_key', 'consult.closed_for_doctor')->where('channel', 'sms')->sole();
     expect($notice->data)->toMatchArray(['type' => 'booking', 'id' => $this->consult->booking_id])

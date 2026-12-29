@@ -14,6 +14,7 @@ use App\Modules\Calls\Models\Consult;
 use App\Modules\Calls\Models\ConsultChecklistItem;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\Slot;
+use App\Modules\Foundation\Models\UserRole;
 use App\Modules\Prescriptions\Checks\CheckedCase;
 use App\Modules\Prescriptions\Checks\CheckedLine;
 use App\Modules\Prescriptions\Checks\CheckPrescription;
@@ -82,7 +83,10 @@ final class RxFixtures
     /** A supervisor: a doctor, who works on the console and never in the admin area. Signed in, with a fresh second step when $stepUp. */
     public static function supervisor(bool $stepUp = true): User
     {
-        return self::onConsole(RosterFixtures::login(RosterFixtures::doctor(['SUP'], 'Shift Boss')), $stepUp);
+        $doctor = ApplyFixtures::doctor();
+        UserRole::factory()->code('SUP')->create(['user_id' => $doctor->user_id]);
+
+        return self::onConsole(User::query()->findOrFail($doctor->user_id), $stepUp);
     }
 
     /** This login on the console, with a fresh second step when $stepUp. */

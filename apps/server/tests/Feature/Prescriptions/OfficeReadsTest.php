@@ -48,7 +48,7 @@ it('gives both signed parts for a reason, and writes down who read and why, each
         ->and($answer->json('versions.0.words.diagnosis'))->toBe('Fever')
         ->and($answer->json('versions.0.record.facts'))->toHaveKeys(['allergies', 'pregnancy', 'weight'])
         ->and(($this->reads)())->toBe(2)
-        ->and(DB::table('access_logs')->where('basis', 'staff_permission')->distinct()->pluck('actor_user_id')->all())->toBe([$reader->id])
+        ->and(DB::table('access_logs')->where('basis', 'staff_permission')->distinct()->pluck('user_id')->all())->toBe([$reader->id])
         ->and(DB::table('audit_logs')->where('action', 'prescription.read_by_office')->where('subject_id', $this->prescription->id)->pluck('actor_user_id')->all())
         ->toBe([$reader->id, $reader->id]);
 })->with(['SUP', 'ML']);
@@ -70,7 +70,7 @@ it('is closed on the console to every doctor who is no supervisor, also to the o
     'a duty doctor' => [fn (): User => RosterFixtures::login(RosterFixtures::doctor(['DUT'], 'Duty'))],
     'a supervisor who is no approved doctor any more' => [function (): User {
         $boss = RosterFixtures::doctor(['SUP'], 'Former boss');
-        Doctor::query()->whereKey($boss->id)->update(['status' => 'suspended']);
+        Doctor::query()->whereKey($boss->id)->update(['status' => 'suspended', 'is_bookable' => false]);
 
         return RosterFixtures::login($boss);
     }],

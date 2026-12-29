@@ -26,7 +26,7 @@ beforeEach(function (): void {
 
 it('lets in only who may change the rules of medicines, and asks the second step before a question and an answer', function (): void {
     $this->get('/admin/contents')->assertOk();
-    foreach (['OPS', 'CS'] as $role) {
+    foreach (['OPS', 'FIN'] as $role) {
         AccessFixtures::actor([$role]);
         $this->get('/admin/contents')->assertForbidden();
         $this->post("/admin/contents/{$this->alpha}/forbid", ['source' => 'A letter', 'reason' => 'The law has changed'])->assertForbidden();
