@@ -6,14 +6,18 @@ use App\Modules\Booking\Contracts\CallPresence;
 use App\Modules\Booking\Contracts\Presence;
 use App\Modules\Calls\Actions\Room\EndCall;
 use App\Modules\Calls\Actions\Room\TellTried;
+use App\Modules\Calls\Enums\CallRole;
 use App\Modules\Calls\Enums\TriedReason;
+use App\Modules\Calls\Http\Support\CallState;
 use App\Modules\Calls\Models\CallInvite;
 use App\Modules\Calls\Models\CallLookState;
+use App\Modules\Calls\Support\CallNotices;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\CallScene;
 use Tests\Support\MessageFixtures;
+use Tests\Support\OfficeFixtures;
 use Tests\Support\PeopleFixtures;
 
 uses(RefreshDatabase::class);
@@ -193,4 +197,100 @@ it('gives the doctor five minutes to come back before the doctor is missing', fu
 
 it('answers "both" for a consult whose call has begun', function (): void {
     expect(call16_there($this->scene->talking(30)))->toBe(Presence::Both);
+});
+
+/*
+ * The call before runs late (plan-WP-16 decision 11, added 30 Dec): the doctor of this booking still talks with the patient before, or
+ * did a moment ago. That is nobody's no-show, for `noshow.doctor_busy_extra_minutes` after the grace of the doctor and no longer.
+ */
+describe('a doctor who is still in the call before', function (): void {
+    beforeEach(function (): void {
+        $this->before = $this->scene->before();
+        $this->before->talking();
+        $this->before->until('2027-01-15 12:55');
+        $this->scene->enter($this->scene->patient);
+        $this->waits = function (CallRole $role = CallRole::Patient): ?string {
+            app()->forgetScopedInstances();
+            $who = $role === CallRole::Patient ? $this->scene->patient : $this->scene->doctorLogin;
+
+            return app(CallState::class)->of($this->scene->consultRow(), $who->id, $role)['waitsFor'];
+        };
+    });
+
+    it('is not missing for twenty minutes, and is after them', function (): void {
+        $this->before->until('2027-01-15 13:06');
+        expect(call16_there($this->scene))->toBe(Presence::Unknown);
+        $this->before->until('2027-01-15 13:19:59');
+        expect(call16_there($this->scene))->toBe(Presence::Unknown);
+        $this->before->until('2027-01-15 13:20');
+
+        expect(call16_there($this->scene))->toBe(Presence::DoctorMissing);
+    });
+
+    it('has their own grace to come over when the call before ends, and is missing after it', function (): void {
+        $this->before->until('2027-01-15 13:08');
+        app(EndCall::class)->byDoctor($this->before->consultId, $this->before->doctorLogin);
+        $this->before->until('2027-01-15 13:12:59');
+        expect(call16_there($this->scene))->toBe(Presence::Unknown)->and(($this->waits)())->toBe('doctor_late');
+        $this->before->until('2027-01-15 13:13');
+
+        expect(call16_there($this->scene))->toBe(Presence::DoctorMissing);
+    });
+
+    it('is missing after twenty minutes also when the call before has only just ended', function (): void {
+        $this->before->until('2027-01-15 13:18');
+        app(EndCall::class)->byDoctor($this->before->consultId, $this->before->doctorLogin);
+        $this->before->until('2027-01-15 13:20');
+
+        expect(call16_there($this->scene))->toBe(Presence::DoctorMissing);
+    });
+
+    it('holds no booking by sitting alone in the other room', function (): void {
+        $this->before->until('2027-01-15 13:04');
+        $this->before->drop($this->before->patient);
+        $this->before->until('2027-01-15 13:06');
+
+        expect($this->before->consultRow()->status)->toBe('interrupted')->and(call16_there($this->scene))->toBe(Presence::DoctorMissing);
+    });
+
+    it('is missing as before when the setting is nothing', function (): void {
+        MessageFixtures::setting('noshow.doctor_busy_extra_minutes', 0);
+        $this->before->until('2027-01-15 13:06');
+
+        expect(call16_there($this->scene))->toBe(Presence::DoctorMissing)->and(($this->waits)())->toBe('doctor');
+    });
+
+    it('tells the patient that the doctor is late, and nothing about another patient', function (): void {
+        $this->before->until('2027-01-15 12:59');
+        expect(($this->waits)())->toBe('doctor');
+        $this->before->until('2027-01-15 13:01');
+        expect(($this->waits)())->toBe('doctor_late')->and(($this->waits)(CallRole::Doctor))->toBe('doctor');
+        $this->before->until('2027-01-15 13:20');
+
+        expect(($this->waits)())->toBe('doctor');
+    });
+});
+
+it('is missing when the doctor has only opened another room, without a patient', function (): void {
+    $before = $this->scene->before();
+    $before->clock->set(CalendarFixtures::at('2027-01-15 12:45'));
+    $before->enter($before->doctorLogin);
+    $before->until('2027-01-15 12:55');
+    $this->scene->enter($this->scene->patient);
+    $before->until('2027-01-15 13:06');
+
+    expect(call16_there($this->scene))->toBe(Presence::DoctorMissing);
+});
+
+it('calls the office for an unknown presence only when nobody can be waiting any more', function (): void {
+    OfficeFixtures::office();
+    $told = fn (): int => DB::table('notifications')->where('template_key', CallNotices::OFFICE_WAITS)->count();
+    ($this->toStart)();
+    $this->scene->clock->advance('5 minutes');
+    // Nobody looked in the first minutes: unknown for good. Told after the longest grace (30) and the longest a doctor may be late (15).
+    $this->scene->until('2027-01-15 13:44');
+    expect(call16_there($this->scene))->toBe(Presence::Unknown)->and($told())->toBe(0);
+    $this->scene->until('2027-01-15 13:46');
+
+    expect($told())->toBeGreaterThan(0);
 });

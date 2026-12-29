@@ -6,7 +6,12 @@ use App\Core\Auth\Contracts\PermissionLookup;
 use App\Models\User;
 use App\Modules\Accounts\Support\AccountPermissions;
 use App\Modules\Booking\Actions\Booking\CancelBooking;
+use App\Modules\Booking\Contracts\CallPresence;
+use App\Modules\Booking\Contracts\Presence;
+use App\Modules\Booking\Enums\BookingStatus;
+use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Support\CancelBy;
+use App\Modules\Calls\Actions\MoveConsult;
 use App\Modules\Calls\Actions\Room\AnswerEnough;
 use App\Modules\Calls\Actions\Room\AskToken;
 use App\Modules\Calls\Actions\Room\CallAgain;
@@ -16,11 +21,14 @@ use App\Modules\Calls\Actions\Room\KeepTheLook;
 use App\Modules\Calls\Actions\Room\LookAtRoom;
 use App\Modules\Calls\Actions\Room\OpenGate;
 use App\Modules\Calls\Actions\Room\StartCall;
+use App\Modules\Calls\Actions\Room\TellTried;
 use App\Modules\Calls\Enums\CallRole;
+use App\Modules\Calls\Enums\TriedReason;
 use App\Modules\Calls\Models\CallDrop;
 use App\Modules\Calls\Models\CallParticipant;
 use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Support\MayEnter;
+use App\Modules\Doctors\Support\SlotDesk;
 use App\Modules\Payments\Contracts\RefundDoor;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\BookingFixtures;
@@ -30,7 +38,7 @@ use Tests\Support\MyBookingFixtures;
 use Tests\Support\RacePair;
 
 /*
- * The races of a call (plan-WP-16, C1 to C4, C6, C9 to C12) with the REAL Actions on two connections that commit, at READ COMMITTED and at
+ * The races of a call (plan-WP-16, C1 to C4, C6, C9 to C13) with the REAL Actions on two connections that commit, at READ COMMITTED and at
  * REPEATABLE READ. The first one has written and holds its locks; the second one waits, and must see what the first one left.
  */
 
@@ -345,3 +353,73 @@ it('C12: the office answers while the consult is closed for the doctor, and the 
         ->and(array_slice($debt, 0, 2))->toBe([$answerFirst ? 10000 : 5000, 'call_not_enough'])
         ->and(($this->state)())->toBe(['closed', 'not_enough', 'completed', 'not_enough']);
 })->with(RacePair::LEVELS)->with(['the answer first' => true, 'the closing first' => false]);
+
+/** The patient has waited past the grace of the doctor, and the doctor was never there. */
+function call16_race_doctor_missing(CallScene $scene): void
+{
+    $scene->clock->set(CalendarFixtures::at(CallScene::AT));
+    $scene->enter($scene->patient);
+    call16_race_run($scene, 330);
+    expect(app(CallPresence::class)->of($scene->bookingId))->toBe(Presence::DoctorMissing);
+}
+
+/**
+ * The end of a booked time nobody came to (plan-WP-12, CheckNoShows::end): slot, booking, who was there, then the end. It is written here
+ * by hand until both stand in one tree.
+ */
+function call16_race_no_show(CallScene $scene): bool
+{
+    return DB::transaction(function () use ($scene): bool {
+        app(SlotDesk::class)->lock((string) $scene->bookingRow()->slot_id);
+        $booking = Booking::query()->whereKey($scene->bookingId)->lockForUpdate()->firstOrFail();
+        if ($booking->status !== BookingStatus::Confirmed->value || app(CallPresence::class)->of($booking->id) !== Presence::DoctorMissing) {
+            return false;
+        }
+        $booking->transitionTo(BookingStatus::NoShowDoctor, 'doctor_no_show');
+        app(MoveConsult::class)->handle($booking->id, 'cancelled');
+
+        return true;
+    });
+}
+
+it('C13: the doctor is seen in the second in which the no-show is decided, and only one of the two stands', function (string $level, bool $seenFirst): void {
+    $scene = $this->scene;
+    $this->pair->committed(function () use ($scene): void {
+        call16_race_doctor_missing($scene);
+        $scene->enter($scene->doctorLogin);
+        // Asked for a place and not seen yet would be "unknown" by itself; here the place is an old one, so only the look decides.
+        CallParticipant::query()->where('user_id', $scene->doctorLogin->id)->update(['token_at' => $scene->clock->now()->subHour()]);
+        $scene->clock->advance('5 seconds');
+    });
+    $look = fn (): bool => app(LookAtRoom::class)->handle($scene->session()->id);
+    $end = fn (): bool => call16_race_no_show($scene);
+
+    $answer = $this->pair->raceThenAgain($level, $seenFirst ? $look : $end, $seenFirst ? $end : $look);
+
+    // That they came a second too late is written down all the same: a person may overrule the no-show.
+    [$seen, $opened] = $this->pair->on(function () use ($scene): array {
+        $scene->clock->advance('1 second');
+
+        return [$scene->place($scene->doctorLogin)->seen_at !== null, RacePair::outcome(function () use ($scene): bool {
+            app(StartCall::class)->handle($scene->doctorLogin, $scene->consultId);
+
+            return app(OpenGate::class)->handle($scene->consultId);
+        })['value'] === true || $scene->session()->gate_opened_at !== null];
+    });
+    expect($answer['waited'])->toBeTrue()->and($answer['error'])->toBeNull()->and($seen)->toBeTrue()->and($opened)->toBe($seenFirst)
+        ->and(array_slice(($this->state)(), 0, 3))->toBe($seenFirst ? ['in_progress', null, 'in_call'] : ['cancelled', null, 'no_show_doctor']);
+})->with(RacePair::LEVELS)->with(['the look first' => true, 'the no-show first' => false]);
+
+it('C13: whoever asks for a place, or says that they cannot come in, in that second is no no-show either', function (string $level, string $how, bool $doctorFirst): void {
+    $scene = $this->scene;
+    $this->pair->committed(fn () => call16_race_doctor_missing($scene));
+    $doctor = $how === 'place' ? fn (): string => call16_race_token($scene, $scene->doctorLogin)
+        : fn () => app(TellTried::class)->handle($scene->doctorLogin, $scene->consultId, TriedReason::NoMicrophone);
+    $end = fn (): bool => call16_race_no_show($scene);
+
+    $answer = $this->pair->raceThenAgain($level, $doctorFirst ? $doctor : $end, $doctorFirst ? $end : $doctor);
+
+    expect($answer['waited'])->toBeTrue()->and($answer['error'])->toBe($doctorFirst ? null : 'call_over')
+        ->and($this->pair->on(fn (): int => CallParticipant::query()->where('user_id', $scene->doctorLogin->id)->count()))->toBe($doctorFirst ? 1 : 0)
+        ->and(array_slice(($this->state)(), 0, 3))->toBe($doctorFirst ? ['waiting', null, 'confirmed'] : ['cancelled', null, 'no_show_doctor']);
+})->with(RacePair::LEVELS)->with(['a place' => 'place', 'cannot come in' => 'tried'])->with(['the doctor first' => true, 'the no-show first' => false]);

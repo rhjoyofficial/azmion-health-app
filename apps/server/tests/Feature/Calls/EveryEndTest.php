@@ -10,6 +10,7 @@ use App\Modules\Calls\Actions\Room\EndCall;
 use App\Modules\Calls\Models\CallDrop;
 use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Support\CallProblem;
+use App\Modules\Payments\Contracts\RefundDoor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\CalendarFixtures;
@@ -274,6 +275,20 @@ it('row 19: the office answers, and what the doctor says too late stands beside 
     app(AnswerEnough::class)->byOffice($office, $this->scene->consultId, false, 'The patient says there was no sound.');
     expect($this->scene->state())->toBe(['ended', 'not_enough', 'completed', 'not_enough'])->and(MyBookingFixtures::debt($this->scene->bookingId)[1])->toBe('call_not_enough')
         ->and(fn () => app(AnswerEnough::class)->byOffice($office, $this->scene->consultId, true, 'Again.'))->toThrow(CallProblem::class, 'already_decided');
+});
+
+it('leaves the debt of a consult that was closed for the doctor as it is, whatever the office answers later', function (): void {
+    $this->scene->talking(60);
+    call16_end($this->scene);
+    $this->scene->run(930);
+    expect($this->scene->state()[3])->toBe('to_office')->and(app(RefundDoor::class)->owe($this->scene->bookingId, 5000, 'call_not_enough'))->toBeTrue();
+    $debt = DB::table('bookings')->where('id', $this->scene->bookingId)->first(['refund_bp', 'refund_reason', 'refund_decided_at']);
+    $this->scene->clock->advance('1 hour');
+    app(AnswerEnough::class)->byOffice(OfficeFixtures::office(), $this->scene->consultId, true, 'The two talked long enough.');
+
+    expect($this->scene->state()[1])->toBe('enough')
+        ->and(DB::table('bookings')->where('id', $this->scene->bookingId)->first(['refund_bp', 'refund_reason', 'refund_decided_at']))->toEqual($debt)
+        ->and(DB::table('audit_logs')->where('action', 'booking.refund_owed')->where('subject_id', $this->scene->bookingId)->count())->toBe(1);
 });
 
 it('row 18: "not enough" is an answer also when the part that goes back is set to nothing', function (): void {
