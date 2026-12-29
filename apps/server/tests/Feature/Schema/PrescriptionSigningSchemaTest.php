@@ -94,6 +94,10 @@ describe('one prescription per consult, one label', function (): void {
 
         expect($next() + 1)->toBe($next());
     });
+
+    it('lets the counter go with its table, or a database could not be made anew', function (): void {
+        expect(DB::scalar("SELECT pg_get_serial_sequence('prescriptions', 'number')"))->toBe('public.prescription_number_seq');
+    });
 });
 
 describe('how a medicine is taken', function (): void {
