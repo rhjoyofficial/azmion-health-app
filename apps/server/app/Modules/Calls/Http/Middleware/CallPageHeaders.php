@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Calls\Http\Middleware;
 
+use App\Core\Http\PublicUrl;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Vite;
@@ -22,7 +23,7 @@ final class CallPageHeaders
     public function handle(Request $request, Closure $next): Response
     {
         if ($request->header(Header::INERTIA) !== null && $request->header(Header::PARTIAL_COMPONENT) === null) {
-            return Inertia::location($request->fullUrl());
+            return Inertia::location(PublicUrl::to($request->getRequestUri()));
         }
         $response = $next($request);
         $response->headers->set('Permissions-Policy', 'camera=(self), microphone=(self)');

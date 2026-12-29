@@ -331,9 +331,9 @@ export type CallPaper = {
     name: string | null;
     /** Why: when. Who: all. Basis: D19. */
     sentAt: string;
-    /** Why: a picture is shown, a PDF opens. Who: all. Basis: D19. */
+    /** Why: a picture is shown. Always 'image' today: a PDF becomes pictures on its way into the vault. Who: all. Basis: D19. */
     kind: 'image' | 'pdf';
-    /** Why: opens it, signed, for a few minutes; null: it is still being checked. Who: all. Basis: D19. */
+    /** Why: opens it, signed, for a few minutes; null: no longer shown, it was deleted from the record. Who: all. Basis: D19. */
     url: string | null;
 };
 

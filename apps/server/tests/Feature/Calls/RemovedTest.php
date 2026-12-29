@@ -75,12 +75,13 @@ it('lets a removed person in with no token of before, also not with one the call
     $new?->close();
 });
 
-it('says when it was started, and who is there with which rights', function (): void {
+it('says when it was started, and does not count somebody who has only knocked', function (): void {
     $this->server->createRoom($this->room);
     $line = SignalLine::open($this->url, ($this->token)());
     usleep(500_000);
 
     expect($this->server->startedAt()->isPast())->toBeTrue()
-        ->and($this->server->look($this->room)?->find($this->place)?->has(new CallRights(false, false, true)))->toBeTrue();
+        // Without a line for sound and picture nobody is there. What it says about people who are, two real browsers show (call-journeys).
+        ->and($this->server->look($this->room)?->people)->toBe([]);
     $line?->close();
 });

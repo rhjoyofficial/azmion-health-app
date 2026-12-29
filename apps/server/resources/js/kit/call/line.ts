@@ -70,6 +70,9 @@ export type LineView = {
 export type Devices = {
     sound: LocalAudioTrack | null;
     picture: LocalVideoTrack | null;
+    /** Where the switches of the page stand. Nothing goes into the room against them. */
+    soundOn: boolean;
+    pictureOn: boolean;
 };
 
 export type Fault = 'denied' | 'missing' | 'busy' | 'no_browser' | 'other';
@@ -181,8 +184,10 @@ export class CallLine {
         private readonly on: {
             /** Something of the view is new. */
             change: (view: LineView) => void;
-            /** One of our own tracks has arrived: the server may look now. */
+            /** Our own tracks have arrived: the server may look now. */
             published: () => void;
+            /** The call server lets us hear the others. That alone plays nothing: the page asks our own server and calls hear(). */
+            allowed: () => void;
             gone: (why: Goodbye) => void;
             /** One whole minute of our own numbers. */
             minute: (numbers: Omit<CallMinute, 'minute'>) => void;
@@ -242,6 +247,7 @@ export class CallLine {
     async microphone(isOn: boolean): Promise<void> {
         const { sound } = this.devices;
         await (isOn ? sound?.unmute() : sound?.mute());
+        await this.send();
         this.look();
     }
 
@@ -252,6 +258,7 @@ export class CallLine {
             this.judge.switchOn('up');
         }
         await (isOn ? picture?.unmute() : picture?.mute());
+        await this.send();
         this.look();
     }
 
@@ -320,6 +327,10 @@ export class CallLine {
                 if (who.identity === this.room.localParticipant.identity) {
                     void this.send();
                     subscribe();
+
+                    if (who.permissions?.canSubscribe === true) {
+                        this.on.allowed();
+                    }
                 }
             })
             .on(RoomEvent.Reconnected, () => {
@@ -372,18 +383,27 @@ export class CallLine {
             return;
         }
         this.isPublishing = true;
+        let isNew = false;
 
         try {
-            for (const [source, track] of [
-                [Track.Source.Microphone, this.devices.sound],
-                [Track.Source.Camera, this.devices.picture],
+            for (const [source, kind] of [
+                [Track.Source.Microphone, 'sound'],
+                [Track.Source.Camera, 'picture'],
             ] as const) {
+                // Asked anew for each: the first one took its time, and somebody may have pressed a switch.
+                const track = this.devices[kind];
+                const isOn =
+                    kind === 'sound'
+                        ? this.devices.soundOn
+                        : this.devices.pictureOn;
+
                 if (
                     track !== null &&
+                    isOn &&
                     me.getTrackPublication(source) === undefined
                 ) {
                     await me.publishTrack(track, { source });
-                    this.on.published();
+                    isNew = true;
                 }
             }
         } catch {
@@ -391,6 +411,10 @@ export class CallLine {
         } finally {
             this.isPublishing = false;
             this.look();
+
+            if (isNew) {
+                this.on.published();
+            }
         }
 
         if (this.hasMissed) {

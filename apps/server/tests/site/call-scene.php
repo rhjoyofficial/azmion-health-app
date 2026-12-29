@@ -106,5 +106,7 @@ $browser = function (User $user, Surface $surface): array {
 echo json_encode([
     'consult' => $consult,
     'patient' => ['page' => "/app/people/{$person}/bookings/{$booking->id}", 'call' => "/app/people/{$person}/consults/{$consult}/call", 'cookie' => $browser($patient, Surface::PatientWeb)],
+    // The same person, signed in on another device: two browsers with one cookie are one device to the server.
+    'second' => ['cookie' => $browser($patient, Surface::PatientWeb)],
     'doctor' => ['page' => "/console/bookings/{$booking->id}", 'call' => "/console/consults/{$consult}/call", 'cookie' => $browser($doctorLogin, Surface::Console)],
 ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)."\n";

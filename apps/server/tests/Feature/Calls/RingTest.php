@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Core\Notify\MessageAbout;
+use App\Models\User;
 use App\Modules\Accounts\Models\CaregiverLink;
 use App\Modules\Calls\Actions\Room\AnswerRing;
 use App\Modules\Calls\Actions\Room\EndCall;
@@ -10,6 +12,7 @@ use App\Modules\Calls\Events\ConsultRing;
 use App\Modules\Calls\Events\ConsultRingDeclined;
 use App\Modules\Calls\Models\CallRing;
 use App\Modules\Calls\Support\CallProblem;
+use App\Modules\Calls\Support\RingStillShown;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -53,7 +56,7 @@ it('rings in the app at once, and by SMS after thirty seconds', function (): voi
 
     expect(($this->notices)())->toBe([$this->scene->patient->id])->and(($this->wait)(15))->toBe(0)->and(($this->wait)(20))->toBe(1)
         // It lies on a locked screen: no name of the doctor (plan-WP-15 decision 10).
-        ->and($this->sms->handed[0]->text)->not->toContain('Farhana')->not->toContain('Haque');
+        ->and($this->sms->handed[0]->body)->not->toContain('Farhana')->not->toContain('Haque');
     ($this->wait)(120);
     expect(count($this->sms->handed))->toBe(1);
 });
@@ -95,12 +98,16 @@ it('sends no SMS when the doctor has ended or has gone', function (string $how):
     expect(($this->wait)(45))->toBe(0);
 })->with(['the doctor ended' => ['end'], 'the doctor is not in the room any more' => ['drop']]);
 
-it('sends no SMS to somebody the consult was hidden from meanwhile', function (): void {
-    $scene = $this->scene;
+it('asks again before the SMS leaves whether this person may still see the consult', function (): void {
+    $helper = BookingFixtures::caregiver($this->scene->person, ['consults', 'consult_on_behalf']);
+    app()->forgetScopedInstances();
     $this->scene->start();
-    MyBookingFixtures::hide($scene->bookingRow(), $scene->patient);
+    $ring = new MessageAbout('ring', CallRing::query()->sole()->id);
+    $may = fn (User $user): bool => app(RingStillShown::class)->mayStillHear($user->id, $this->scene->person->id, $ring);
+    expect($may($helper))->toBeTrue()->and($may($this->scene->patient))->toBeTrue();
 
-    expect(($this->wait)(45))->toBe(0);
+    MyBookingFixtures::hide($this->scene->bookingRow(), $helper);
+    expect($may($helper))->toBeFalse()->and($may($this->scene->patient))->toBeTrue();
 });
 
 it('stops the bell after 45 seconds, rings again when asked, and once at a time', function (): void {

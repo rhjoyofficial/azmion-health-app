@@ -89,7 +89,12 @@ const NOTHING_OPEN: Mine = {
 export class CallRoomStore {
     private view: CallView;
     private readonly listeners = new Set<() => void>();
-    private readonly devices: Devices = { sound: null, picture: null };
+    private readonly devices: Devices = {
+        sound: null,
+        picture: null,
+        soundOn: true,
+        pictureOn: true,
+    };
     private file: Promise<LineFile> | null = null;
     private line: CallLine | null = null;
     private place: CallPlace | null = null;
@@ -99,8 +104,15 @@ export class CallRoomStore {
     private timer = 0;
     private gateTimer = 0;
     private opening: Promise<boolean> | null = null;
+    /** Goes up whenever all devices are shut: whatever the browser gives to an older number comes too late. */
+    private devicesTurn = 0;
+    /** The same for the camera alone: the newest question counts. */
+    private cameraTurn = 0;
+    private camerasOpening = 0;
+    private enterTurn = 0;
     private comeBackTimer = 0;
     private asked = 0;
+    private answered = 0;
     private isOpen = false;
 
     constructor(
@@ -166,10 +178,12 @@ export class CallRoomStore {
             headers: isIn ? {} : { 'X-Dorodi-Poll': '1' },
         });
 
-        // A later question may have been answered first.
-        if (!answer.ok || turn !== this.asked || !this.isOpen) {
+        // Dropped only when a later question was answered first. One that is still on its way takes nothing from this answer: on a slow
+        // line there is always one.
+        if (!answer.ok || turn < this.answered || !this.isOpen) {
             return;
         }
+        this.answered = turn;
 
         if (isIn) {
             talksInACall();
@@ -198,11 +212,23 @@ export class CallRoomStore {
     private follow(): void {
         const { room, isOver } = this.view.state;
 
+        if (isOver) {
+            // Nobody is seen or heard after the end, and no light of a camera stays on beside "the call is over".
+            this.wantsIn = false;
+
+            if (this.view.phase !== 'outside') {
+                this.goOutside(null);
+            }
+            this.closeDevices();
+
+            return;
+        }
+
         if (this.place === null || this.view.phase === 'entering') {
             return;
         }
 
-        if (room === null || isOver) {
+        if (room === null) {
             this.wantsIn = false;
             this.goOutside(null);
 
@@ -225,14 +251,20 @@ export class CallRoomStore {
     /** From a tap. Without a picture one can still talk; without a sound one cannot. */
     openDevices = (): Promise<boolean> => {
         // "Join" right after "Check": the browser still asks, and the second press waits for the same answer.
-        this.opening ??= this.openThem().finally(() => {
-            this.opening = null;
-        });
+        if (this.opening === null) {
+            const opening = this.openThem().finally(() => {
+                if (this.opening === opening) {
+                    this.opening = null;
+                }
+            });
+            this.opening = opening;
+        }
 
         return this.opening;
     };
 
     private async openThem(): Promise<boolean> {
+        const turn = this.devicesTurn;
         this.mine({ isOpening: true, soundFault: null, pictureFault: null });
 
         if (typeof navigator.mediaDevices?.getUserMedia !== 'function') {
@@ -247,6 +279,10 @@ export class CallRoomStore {
         }
         const file = await this.load();
 
+        if (turn !== this.devicesTurn) {
+            return false;
+        }
+
         if (file === null) {
             this.mine({ isOpening: false });
             this.set({ problem: { code: 'no_line', words: null } });
@@ -255,21 +291,18 @@ export class CallRoomStore {
         }
 
         if (this.devices.sound === null) {
-            try {
-                this.devices.sound = await file.openMicrophone();
-            } catch (error) {
-                this.mine({ soundFault: file.faultOf(error) });
-                this.tell('no_microphone');
-            }
+            await this.openMicrophone(file, turn);
         }
 
-        if (this.page.consult.mode === 'video' && this.view.mine.pictureOn) {
+        if (
+            turn === this.devicesTurn &&
+            this.page.consult.mode === 'video' &&
+            this.view.mine.pictureOn
+        ) {
             await this.openCamera(file);
         }
 
-        if (!this.isOpen) {
-            this.closeDevices();
-
+        if (turn !== this.devicesTurn) {
             return false;
         }
         this.mine({ isOpening: false, hasSound: this.devices.sound !== null });
@@ -277,20 +310,67 @@ export class CallRoomStore {
         return this.devices.sound !== null;
     }
 
+    private async openMicrophone(file: LineFile, turn: number): Promise<void> {
+        try {
+            const track = await file.openMicrophone();
+
+            // The switch may have been pressed while the browser still asked: the microphone obeys before anybody can use it.
+            for (let isOn = true; isOn !== this.view.mine.soundOn;) {
+                isOn = this.view.mine.soundOn;
+                await (isOn ? track.unmute() : track.mute());
+            }
+
+            if (turn !== this.devicesTurn) {
+                track.stop();
+
+                return;
+            }
+            this.devices.sound = track;
+        } catch (error) {
+            if (turn === this.devicesTurn) {
+                this.mine({ soundFault: file.faultOf(error) });
+                this.tell('no_microphone');
+            }
+        }
+    }
+
+    /**
+     * What the browser gives late may not be wanted any more: the picture was switched off, the page or the call was left, or the other
+     * camera was asked for. Then it is stopped at once and nobody ever sees it.
+     */
     private async openCamera(file: LineFile): Promise<void> {
         if (this.devices.picture !== null) {
             return;
         }
+        this.cameraTurn += 1;
+        this.camerasOpening += 1;
+        const turn = this.cameraTurn;
 
         try {
             const track = await file.openCamera(
                 this.page.media,
                 this.view.mine.facing,
             );
+
+            if (turn !== this.cameraTurn) {
+                track.stop();
+
+                return;
+            }
             this.devices.picture = track;
             this.mine({ picture: file.drawable(track), pictureFault: null });
+
+            // In the middle of a call; else the line takes it when it opens.
+            await this.line?.addPicture(track);
         } catch (error) {
-            this.mine({ pictureFault: file.faultOf(error), pictureOn: false });
+            if (turn === this.cameraTurn) {
+                this.mine({
+                    pictureFault: file.faultOf(error),
+                    pictureOn: false,
+                });
+            }
+        } finally {
+            this.camerasOpening -= 1;
         }
     }
 
@@ -305,6 +385,11 @@ export class CallRoomStore {
 
     setPicture = async (isOn: boolean): Promise<void> => {
         this.mine({ pictureOn: isOn });
+        const turn = this.devicesTurn;
+
+        if (!isOn) {
+            this.cameraTurn += 1;
+        }
 
         if (this.devices.picture !== null) {
             await (this.line !== null
@@ -317,14 +402,13 @@ export class CallRoomStore {
         }
         const file = isOn ? await this.load() : null;
 
-        if (file === null) {
-            return;
-        }
-        await this.openCamera(file);
-        const { picture } = this.devices;
-
-        if (picture !== null && this.line !== null) {
-            await this.line.addPicture(picture);
+        // The first press of all also waits for a file: the switch may stand on off again, or the page may be left.
+        if (
+            file !== null &&
+            turn === this.devicesTurn &&
+            this.view.mine.pictureOn
+        ) {
+            await this.openCamera(file);
         }
     };
 
@@ -332,29 +416,49 @@ export class CallRoomStore {
         const facing =
             this.view.mine.facing === 'user' ? 'environment' : 'user';
 
+        const { picture } = this.devices;
+
+        if (this.line === null || picture === null) {
+            await this.reopenCamera(facing);
+
+            return;
+        }
+
         try {
-            await (this.line !== null
-                ? this.line.turn(facing)
-                : this.reopenCamera(facing));
+            await this.line.turn(facing);
             this.mine({ facing });
         } catch {
             // A device with one camera keeps the one it has.
         }
+
+        // The other camera came on after the switch or the page was shut.
+        if (this.devices.picture !== picture || !this.view.mine.pictureOn) {
+            picture.stop();
+        }
     };
 
     private async reopenCamera(facing: 'user' | 'environment'): Promise<void> {
+        const turn = this.devicesTurn;
         const file = await this.load();
 
-        if (file === null || this.devices.picture === null) {
+        if (
+            file === null ||
+            turn !== this.devicesTurn ||
+            !this.view.mine.pictureOn ||
+            (this.devices.picture === null && this.camerasOpening === 0)
+        ) {
             return;
         }
-        this.devices.picture.stop();
+        this.devices.picture?.stop();
         this.devices.picture = null;
         this.mine({ facing, picture: null });
         await this.openCamera(file);
     }
 
     private closeDevices(): void {
+        this.devicesTurn += 1;
+        this.cameraTurn += 1;
+        this.opening = null;
         this.devices.sound?.stop();
         this.devices.picture?.stop();
         this.devices.sound = null;
@@ -370,8 +474,15 @@ export class CallRoomStore {
             return;
         }
         this.set({ phase: 'entering', problem: null });
+        const turn = this.devicesTurn;
+        const hasSound = await this.openDevices();
 
-        if (!(await this.openDevices())) {
+        // Left while the browser still asked: a later press has a turn of its own.
+        if (turn !== this.devicesTurn) {
+            return;
+        }
+
+        if (!hasSound) {
             this.set({ phase: 'outside' });
 
             return;
@@ -399,6 +510,8 @@ export class CallRoomStore {
 
     private async enter(takeOver: boolean): Promise<void> {
         window.clearTimeout(this.comeBackTimer);
+        this.enterTurn += 1;
+        const turn = this.enterTurn;
         const isBack = this.view.phase === 'coming_back';
         this.set({ phase: isBack ? 'coming_back' : 'entering' });
         await this.closeLine();
@@ -409,7 +522,7 @@ export class CallRoomStore {
             this.load(),
         ]);
 
-        if (!this.wantsIn || !this.isOpen) {
+        if (!this.wantsIn || !this.isOpen || turn !== this.enterTurn) {
             return;
         }
 
@@ -432,6 +545,8 @@ export class CallRoomStore {
                 change: (view) =>
                     this.line === line && this.set({ line: view }),
                 published: () => void this.published(),
+                // Nobody waits for the next question while the other one already talks.
+                allowed: () => void this.ask(),
                 gone: (why) => this.line === line && this.gone(why),
                 minute: (numbers) => void this.countMinute(numbers),
             },
@@ -454,6 +569,12 @@ export class CallRoomStore {
         }
         this.tries = 0;
         this.set({ phase: 'inside', problem: null });
+        const { room } = this.view.state;
+
+        // Back in a call whose gate is open: the page knew that before it came in.
+        if (room?.id === answer.data.session && room.hearsSince !== null) {
+            line.hear(true);
+        }
         await this.published();
     }
 
@@ -642,7 +763,10 @@ export class CallRoomStore {
     // ------------------------------------------------------------
 
     private mine(change: Partial<Mine>): void {
-        this.set({ mine: { ...this.view.mine, ...change } });
+        const mine = { ...this.view.mine, ...change };
+        this.devices.soundOn = mine.soundOn;
+        this.devices.pictureOn = mine.pictureOn;
+        this.set({ mine });
     }
 
     private set(change: Partial<CallView>): void {

@@ -194,8 +194,8 @@ return new class extends Migration
 
             ALTER TABLE consults
                 ADD CONSTRAINT consults_service_outcome_note_check CHECK (service_outcome IS DISTINCT FROM 'not_enough' OR service_outcome_note IS NOT NULL);
-            -- Q: consults that wait for the office.
-            CREATE INDEX consults_no_outcome_index ON consults (ended_at) WHERE status = 'ended' AND service_outcome IS NULL;
+            -- Q: consults that wait for the office, a closed one too (Consult::scopeWaitsForAnswer).
+            CREATE INDEX consults_no_outcome_index ON consults (ended_at) WHERE ended_at IS NOT NULL AND service_outcome IS NULL;
 
             ALTER TABLE consent_records
                 ADD COLUMN heard_by_doctor_id uuid NULL CONSTRAINT consent_records_heard_by_doctor_id_foreign REFERENCES doctors (id) ON DELETE RESTRICT,

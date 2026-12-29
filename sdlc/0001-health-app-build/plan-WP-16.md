@@ -156,7 +156,7 @@ What has to be done when we grow stands in the table "When we grow" at the end.
 | Rooms ended by us, but not yet deleted at the call server | `call_sessions_unclosed_index (ended_at) WHERE ended_at IS NOT NULL AND closed_at IS NULL` |
 | Who is in this room | `call_participants_session_identity_unique` |
 | Is this person in a call now (second consult at the same time) | `call_participants_user_id_index` |
-| "Waits for the office" | NEW `consults_no_outcome_index (ended_at) WHERE status = 'ended' AND service_outcome IS NULL` |
+| "Waits for the office" | NEW `consults_no_outcome_index (ended_at) WHERE ended_at IS NOT NULL AND service_outcome IS NULL` (a closed consult still waits, plan-WP-17 decision 24) |
 | Open questions whose clock has run out | NEW `call_sessions_decide_index (decide_until) WHERE decide_until IS NOT NULL AND decided_at IS NULL` |
 | A hole inside a judged window | NEW `call_look_gaps_session_started_index (call_session_id, started_at)` |
 | Rings to end | the partial UNIQUE of `call_rings` |

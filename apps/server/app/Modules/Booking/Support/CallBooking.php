@@ -66,9 +66,9 @@ final class CallBooking
      */
     public function stillBeforeTheCall(CarbonImmutable $from, CarbonImmutable $until, int $limit): array
     {
-        return Booking::query()->whereIn('status', array_map(static fn (BookingStatus $one): string => $one->value, self::BEFORE_THE_CALL))
+        return array_values(Booking::query()->whereIn('status', array_map(static fn (BookingStatus $one): string => $one->value, self::BEFORE_THE_CALL))
             ->whereBetween('scheduled_start', [$from, $until])->orderBy('scheduled_start')->orderBy('id')->limit($limit)->get(['id'])
-            ->map(static fn (Booking $one): string => $one->id)->values()->all();
+            ->map(static fn (Booking $one): string => $one->id)->all());
     }
 
     public function lock(string $bookingId): void

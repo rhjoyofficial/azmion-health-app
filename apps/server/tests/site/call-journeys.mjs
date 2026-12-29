@@ -35,6 +35,8 @@ const browser = await chromium.launch({
         '--use-fake-device-for-media-stream',
         '--use-fake-ui-for-media-stream',
         '--autoplay-policy=no-user-gesture-required',
+        // Else a browser sends from the network card alone, and the narrow line of step 6 on 127.0.0.1 never gets a packet.
+        '--allow-loopback-in-peer-connection',
     ],
 });
 const said = [];
@@ -51,7 +53,9 @@ async function person(who, viewport, name = who) {
         baseURL: origin,
     });
     context.setDefaultTimeout(30_000);
-    await context.addCookies([{ ...scene[who].cookie, url: origin }]);
+    await context.addCookies([
+        { ...(scene[name] ?? scene[who]).cookie, url: origin },
+    ]);
     await context.addInitScript((port) => {
         const narrowed = (text) =>
             text.includes('candidate')
@@ -59,10 +63,38 @@ async function person(who, viewport, name = who) {
                 : text;
         const Real = window.RTCPeerConnection;
         window.lines = [];
+        window.moments = [];
+        window.devices = [];
+        const media = navigator.mediaDevices;
+        const give = media?.getUserMedia.bind(media);
+
+        if (give) {
+            media.getUserMedia = async (...asked) => {
+                const stream = await give(...asked);
+                window.devices.push(...stream.getTracks());
+
+                return stream;
+            };
+        }
         window.RTCPeerConnection = class extends Real {
             constructor(...given) {
                 super(...given);
                 window.lines.push(this);
+                const note = (what) => window.moments.push([Date.now(), what]);
+                this.addEventListener('negotiationneeded', () =>
+                    note('sends something new'),
+                );
+                this.addEventListener('track', ({ track }) => {
+                    note(`${track.kind} announced`);
+                    track.addEventListener(
+                        'unmute',
+                        () => note(`${track.kind} arrives`),
+                        { once: true },
+                    );
+                });
+                this.addEventListener('connectionstatechange', () =>
+                    note(`line ${this.connectionState}`),
+                );
             }
             // Through the narrow line: its port in the place of the call server's, and no other way. The call server also tries the
             // addresses of the browser by itself, so it is told none of them.
@@ -141,6 +173,18 @@ async function person(who, viewport, name = who) {
         }
     });
     page.on('request', (request) => hosts.add(new URL(request.url()).host));
+    const answers = [];
+    page.on('requestfinished', (request) => {
+        const { pathname } = new URL(request.url());
+
+        if (pathname.includes('/call')) {
+            const { startTime, responseEnd } = request.timing();
+            answers.push([
+                startTime,
+                `asks ${request.method()} ${pathname.split('/call').pop() || '/'} (${Math.round(responseEnd)} ms)`,
+            ]);
+        }
+    });
     page.on('websocket', (socket) => hosts.add(new URL(socket.url()).host));
     let lang = 'en';
 
@@ -151,6 +195,16 @@ async function person(who, viewport, name = who) {
         context,
         faults,
         hosts,
+        /** What this browser did since a moment, and how many ms after it: names what somebody waits for. */
+        async since(moment) {
+            const own = await page.evaluate(() => window.moments);
+
+            return [...answers, ...own]
+                .filter(([at]) => at >= moment - 50)
+                .sort(([a], [b]) => a - b)
+                .map(([at, what]) => `${Math.round(at - moment)} ${what}`)
+                .join('; ');
+        },
         async readLang() {
             lang = (await page.getAttribute('html', 'lang'))?.startsWith('bn')
                 ? 'bn'
@@ -207,9 +261,14 @@ async function narrowLine(bits) {
     let back = null;
     let waits = 0;
     let free = 0;
+    // The browser still talks into it when the test is done with it.
+    let isShut = false;
     near.on('message', (packet, from) => {
         back = from;
-        far.send(packet, CALL_PORT, '127.0.0.1');
+
+        if (!isShut) {
+            far.send(packet, CALL_PORT, '127.0.0.1');
+        }
     });
     far.on('message', (packet) => {
         const now = performance.now();
@@ -221,7 +280,10 @@ async function narrowLine(bits) {
         free = at + (packet.length * 8 * 1000) / bits;
         setTimeout(() => {
             waits -= 1;
-            near.send(packet, back.port, back.address);
+
+            if (!isShut) {
+                near.send(packet, back.port, back.address);
+            }
         }, free - now);
     });
     await new Promise((done) => near.bind(0, '127.0.0.1', done));
@@ -229,6 +291,7 @@ async function narrowLine(bits) {
     return {
         port: near.address().port,
         async close() {
+            isShut = true;
             await new Promise((done) => setTimeout(done, 400));
             near.close();
             far.close();
@@ -313,8 +376,16 @@ try {
     // 4. The doctor starts, and the two hear and see each other.
     const start = doctor.button('call.doctor.start');
     await until('the doctor may start', () => start.isEnabled());
-    await start.click();
+    // What one empty question costs on this server: the seconds after "Start" are to be read beside it.
+    const empty = [];
+    for (let time = 0; time < 5; time += 1) {
+        const asked = Date.now();
+        await doctor.page.request.get('/up');
+        empty.push(Date.now() - asked);
+    }
+    console.log(`   An empty question to the server: ${empty.join(', ')} ms.`);
     const began = Date.now();
+    await start.click();
     await Promise.all(
         both.map((one) =>
             until(
@@ -335,6 +406,9 @@ try {
     say(
         `4. After "Start" both heard each other within ${sound} ms and saw each other within ${Date.now() - began} ms.`,
     );
+    for (const one of both) {
+        console.log(`   ${one.who}: ${await one.since(began)}`);
+    }
     await new Promise((done) => setTimeout(done, 5_000));
     for (const one of both) {
         const first = await one.heard();
@@ -358,6 +432,7 @@ try {
     // 5. The patient's page is loaded again in the middle: back in the same call.
     await patient.page.reload();
     await patient.button('call.devices.check').click();
+    const joined = Date.now();
     await patient.button('call.join').click();
     await patient.button('call.control.leave').waitFor();
     const back = await until(
@@ -373,6 +448,7 @@ try {
     say(
         `5. After loading the page again the patient is back in the call and hears after ${back} ms.`,
     );
+    console.log(`   patient, from "Join": ${await patient.since(joined)}`);
 
     // 6. The patient's line carries only 200 kbps down: the sound stays whole from the fifth second on, for a minute.
     const line = await narrowLine(200_000);
@@ -451,6 +527,15 @@ try {
     await second.page.goto(scene.patient.call);
     await second.readLang();
     await second.button('call.devices.check').click();
+    // The server counts the first device as "in" from its own look on, a moment after the first sound: only then has it something to say.
+    await until('the server has seen the first device', async () => {
+        const answer = await patient.page.request.get(
+            `${scene.patient.call}/state`,
+            { headers: { Accept: 'application/json' } },
+        );
+
+        return answer.ok() && (await answer.json()).me?.isIn === true;
+    });
     await second.button('call.join').click();
     await second.page
         .getByText(second.word('call.problem.other_device'))
@@ -468,16 +553,12 @@ try {
     );
     await patient.shot('8-taken-over');
     await second.context.close();
-    await patient.button('call.devices.check').click();
-    await patient.button('call.join').click();
-    const again = patient.button('call.problem.here');
-    await until('the first device is back', async () => {
-        if (await again.isVisible()) {
-            await again.click();
-        }
-
-        return (await patient.heard()).sound > 0;
-    });
+    // It still stands on "you are in this call on another device", with one button to bring the call back.
+    await patient.button('call.problem.here').click();
+    await until(
+        'the first device is back',
+        async () => (await patient.heard()).sound > 0,
+    );
     say(
         '8. A second device said that the call runs elsewhere and stayed out, took it over when asked, and gave it back.',
     );
@@ -498,17 +579,24 @@ try {
         'the patient is out',
         async () => !(await patient.button('call.control.leave').isVisible()),
     );
-    await until('the camera of the patient is off', () =>
-        patient.page.evaluate(() =>
-            window.lines.every(
-                (line) =>
-                    line.connectionState === 'closed' ||
-                    line.signalingState === 'closed',
+    for (const one of both) {
+        await until(`line, camera and microphone are off: ${one.who}`, () =>
+            one.page.evaluate(
+                () =>
+                    window.devices.length > 0 &&
+                    window.devices.every(
+                        (track) => track.readyState === 'ended',
+                    ) &&
+                    window.lines.every(
+                        (line) => line.signalingState === 'closed',
+                    ),
             ),
-        ),
-    );
+        );
+    }
     await Promise.all(both.map((one) => one.shot('9-ended')));
-    say('9. The doctor ended the call and it was over on both pages.');
+    say(
+        '9. The doctor ended the call: it was over on both pages, and camera and microphone were off.',
+    );
 
     const slowest = Math.max(took.patient, took.doctor);
     assert.ok(

@@ -6,6 +6,7 @@ namespace App\Modules\Booking\Models;
 
 use App\Core\Database\Casts\PgArray;
 use App\Core\Database\ModuleRecord;
+use Carbon\CarbonImmutable;
 use Database\Factories\Booking\QueueEntryFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -18,6 +19,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * duty_shift_id, speciality_id and the doctor columns point at the Doctors module, refund_id at refunds (WP-04):
  * uuid attributes, not relations.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property CarbonImmutable|null $assigned_at
  */
 #[UseFactory(QueueEntryFactory::class)]
 final class QueueEntry extends Model
