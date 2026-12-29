@@ -52,6 +52,7 @@ const emergency: BookingEmergencyPage = {
     place: { id: 'u1', nameBn: 'বরগুনা সদর', nameEn: 'Barguna Sadar' },
     areasUrl: '/api/v1/emergency-help/areas',
     leftUrl: null,
+    doctorNowUrl: null,
     homeUrl: '/app',
 };
 

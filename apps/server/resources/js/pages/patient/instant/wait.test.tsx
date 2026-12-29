@@ -32,7 +32,7 @@ vi.mock('@/kit/queue/live', () => ({
 // oxlint-disable-next-line typescript/unbound-method
 const reload = vi.mocked(router.reload);
 // oxlint-disable-next-line typescript/unbound-method
-const leave = vi.mocked(router.delete);
+const leave = vi.mocked(router.visit);
 const t = (key: string, values = {}) => w('en', `queue.${key}`, values);
 const show = (over: Partial<InstantWaitPage> = {}) =>
     renderKit(<InstantWait {...waitPage} {...over} />);
@@ -165,8 +165,9 @@ describe('waiting for a doctor', () => {
         expect(leave.mock.calls[0]![0]).toBe(
             '/app/people/p1/bookings/b1/queue',
         );
-        expect(leave.mock.calls[0]![1]!.data).toMatchObject({
-            share_bp: 10000,
+        expect(leave.mock.calls[0]![1]).toMatchObject({
+            method: 'delete',
+            data: { share_bp: 10000 },
         });
     });
 });
