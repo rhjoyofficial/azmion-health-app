@@ -38,7 +38,7 @@ final class PersonFacts
     }
 
     /** For the page of a call. The caller asks before whether the viewer may know more than the name. Null for an erased or unknown person. */
-    public function forConsult(string $personId): ?ConsultPerson
+    public function forCall(string $personId): ?ConsultPerson
     {
         $person = $this->living($personId)?->first(['id', 'display_name', 'birth_date', 'sex']);
 

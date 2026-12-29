@@ -72,7 +72,7 @@ final class CallPage
      */
     private function patient(Consult $consult, CallRole $role, ?CarbonImmutable $from): array
     {
-        $person = $this->people->forConsult($consult->person_id);
+        $person = $this->people->forCall($consult->person_id);
         $isFull = $role === CallRole::Doctor && ! $this->consent->mustBeAskedAgain($consult->booking_id, $consult->consent_record_id);
 
         return [
