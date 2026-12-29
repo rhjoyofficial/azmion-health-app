@@ -116,7 +116,8 @@ it('takes wallet money out, a wallet corrected by hand and a hold on a sample do
         DB::table('payout_holds')->insert(['doctor_id' => $doctorId, 'reason' => 'recovery_paired', 'opened_at' => $this->clock->now()]);
     };
     $real = User::factory()->create(['is_sample' => false]);
-    $made($real->id, Doctor::factory()->create()->id);
+    // The doctor of the factory is a sample one.
+    $made($real->id, Doctor::factory()->create(['user_id' => User::factory()->kind('doctor')->create(['is_sample' => false])->id])->id);
     $kept = ($this->balances)();
     $made(($this->login)('PAT')->id, (string) DB::table('doctors as d')->join('users as u', 'u.id', '=', 'd.user_id')->where('u.is_sample', true)->orderBy('d.id')->value('d.id'));
 
