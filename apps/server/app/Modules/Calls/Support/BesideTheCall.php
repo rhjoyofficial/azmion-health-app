@@ -18,8 +18,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * When the lines and the papers beside a call may be read and written (plan-WP-16 decision 19): from `calls.chat_before_minutes` before
- * the start until the consult is closed. After that they are only read, and by a guest not even that: they were asked into one call. A guest
- * also sees only what was sent since their own yes (since()).
+ * the start until the consult is closed. After that they are only read, and by a guest not even that: they were asked into one call. For a
+ * guest it is over `calls.guest_read_after_minutes` after the end already, because nobody may ever close the consult. A guest also sees only what was sent since their own yes (since()).
  *
  * Who asks is somebody MayEnter let in. One thing more counts for the doctor: a consult that was passed on shows the next doctor nothing
  * before the patient has said yes to them (plan-WP-19 decision 16).
@@ -36,7 +36,8 @@ final class BesideTheCall
     public function mayRead(Consult $consult, CallRole $role): bool
     {
         if ($role->isGuest()) {
-            return $this->isTime($consult);
+            return $this->isTime($consult) && ($consult->ended_at === null
+                || $this->clock->now()->lessThan($consult->ended_at->addMinutes($this->settings->int('calls.guest_read_after_minutes'))));
         }
         if ($role !== CallRole::Doctor || $this->consent->holds($consult->booking_id, $consult->consent_record_id)) {
             return true;

@@ -145,5 +145,21 @@
     "call.chat.somebody": "এই কলের একজন",
     "call.chat.field": "আপনার মেসেজ",
     "call.chat.send": "পাঠান",
-    "call.chat.not_sent": "মেসেজটি যায়নি। আবার চেষ্টা করুন।"
+    "call.chat.not_sent": "মেসেজটি যায়নি। আবার চেষ্টা করুন।",
+    "call.papers.title": "কাগজপত্র",
+    "call.papers.empty": "এখনো কোনো কাগজ নেই।",
+    "call.papers.not_loaded": "এখন কাগজগুলো আনা যাচ্ছে না।",
+    "call.papers.open": "খুলুন",
+    "call.papers.open_one": "খুলুন: {title}",
+    "call.papers.close": "বন্ধ করুন",
+    "call.papers.removed": "এই কাগজটি আর দেখানো হয় না",
+    "call.papers.not_opened": "কাগজটি এখন খোলা যাচ্ছে না। বন্ধ করে আবার চেষ্টা করুন।",
+    "call.papers.field": "কাগজ পাঠান",
+    "call.papers.hint": "ছবি বা পিডিএফ। এটি রোগীর স্বাস্থ্য রেকর্ডেও থাকবে।",
+    "call.papers.preparing": "কাগজটি তৈরি হচ্ছে",
+    "call.papers.sending": "{all} পাতার মধ্যে {number} নম্বর পাতা যাচ্ছে",
+    "call.papers.not_sent": "সব যায়নি। আপনার ইন্টারনেট সংযোগ দেখুন।",
+    "call.papers.rest": "যে কয়টি পাতা যায়নি: {number}",
+    "call.papers.again": "আবার চেষ্টা করুন",
+    "call.papers.record_title": "ভিডিও পরামর্শের {number} নম্বর কাগজ"
 }

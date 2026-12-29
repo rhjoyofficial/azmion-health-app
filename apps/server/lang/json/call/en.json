@@ -145,5 +145,21 @@
     "call.chat.somebody": "Somebody in this call",
     "call.chat.field": "Your message",
     "call.chat.send": "Send",
-    "call.chat.not_sent": "Your message was not sent. Try again."
+    "call.chat.not_sent": "Your message was not sent. Try again.",
+    "call.papers.title": "Papers",
+    "call.papers.empty": "No papers yet.",
+    "call.papers.not_loaded": "The papers cannot be loaded just now.",
+    "call.papers.open": "Open",
+    "call.papers.open_one": "Open: {title}",
+    "call.papers.close": "Close",
+    "call.papers.removed": "This paper is no longer shown",
+    "call.papers.not_opened": "This paper cannot be opened just now. Close it and try again.",
+    "call.papers.field": "Send a paper",
+    "call.papers.hint": "A photo or a PDF. It is also kept in the health record of the patient.",
+    "call.papers.preparing": "Getting the paper ready",
+    "call.papers.sending": "Sending page {number} of {all}",
+    "call.papers.not_sent": "Not everything was sent. Check your connection.",
+    "call.papers.rest": "Pages not sent: {number}",
+    "call.papers.again": "Try again",
+    "call.papers.record_title": "Paper {number} of the video consult"
 }
