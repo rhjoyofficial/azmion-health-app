@@ -14,6 +14,7 @@ use Tests\Support\RxFixtures;
  */
 
 beforeEach(function (): void {
+    $this->withoutVite(); // no build is needed: here the props are what counts
     $this->clock = RxFixtures::bootWithRoles();
     RxFixtures::rules(['paracetamol']);
     IngredientFactory::named('paracetamol');
