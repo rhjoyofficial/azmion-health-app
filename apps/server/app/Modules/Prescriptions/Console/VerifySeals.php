@@ -33,7 +33,7 @@ final class VerifySeals extends Command
 
             return self::FAILURE;
         }
-        $this->info("Prescriptions verified: {$result['versions']} signatures, {$result['cancelled']} cancels.");
+        $this->info("Prescriptions verified: {$result['versions']} signatures, {$result['cancelled']} cancels, {$result['lists']} lists.");
 
         return self::SUCCESS;
     }
