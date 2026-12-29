@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Core\Auth\Contracts\PermissionLookup;
 use App\Models\User;
+use App\Modules\Accounts\Support\AccountPermissions;
 use App\Modules\Booking\Actions\Booking\CancelBooking;
 use App\Modules\Booking\Support\CancelBy;
 use App\Modules\Calls\Actions\Room\AnswerEnough;
@@ -138,6 +140,14 @@ it('C3: the patient comes back first, and "End" still ends it for both', functio
 })->with(RacePair::LEVELS);
 
 it('C4: a caregiver whose link ends while they come in is taken out at the next look', function (string $level): void {
+    // Roles are not what is raced, and this database holds none that are committed: the key of whoever acts for somebody is given here.
+    app()->bind(PermissionLookup::class, fn (): PermissionLookup => new class implements PermissionLookup
+    {
+        public function permissionsFor(User $user): array
+        {
+            return [AccountPermissions::ACTING_FOR];
+        }
+    });
     $scene = $this->scene;
     $helper = $this->pair->committed(function () use ($scene): User {
         call16_race_both($scene, started: false);
@@ -153,7 +163,8 @@ it('C4: a caregiver whose link ends while they come in is taken out at the next 
         },
         fn (): string => call16_race_token($scene, $helper),
     );
-    expect($answer['error'])->toBeNull(json_encode($answer, JSON_THROW_ON_ERROR));
+    // Nobody waits for anybody here: they came in on a right that still stood, so the next look has to find them.
+    expect([$answer['waited'], $answer['error']])->toBe([false, null])->and($answer['value'])->toBeString();
 
     $this->pair->committed(function () use ($scene, $helper): void {
         $scene->server->join($scene->session()->livekit_room, $scene->place($helper)->livekit_identity);
