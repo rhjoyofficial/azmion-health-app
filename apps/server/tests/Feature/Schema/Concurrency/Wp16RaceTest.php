@@ -14,9 +14,11 @@ use App\Modules\Calls\Actions\Room\KeepTheLook;
 use App\Modules\Calls\Actions\Room\LookAtRoom;
 use App\Modules\Calls\Actions\Room\OpenGate;
 use App\Modules\Calls\Actions\Room\StartCall;
+use App\Modules\Calls\Enums\CallRole;
 use App\Modules\Calls\Models\CallDrop;
 use App\Modules\Calls\Models\CallParticipant;
 use App\Modules\Calls\Models\CallSession;
+use App\Modules\Calls\Support\MayEnter;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
@@ -142,6 +144,8 @@ it('C4: a caregiver whose link ends while they come in is taken out at the next 
 
         return BookingFixtures::caregiver($scene->person, ['consults']);
     });
+    app()->forgetScopedInstances();
+    expect($this->pair->committed(fn () => app(MayEnter::class)->role($helper, $scene->consultRow())))->toBe(CallRole::Caregiver);
     $answer = $this->pair->race($level,
         function () use ($helper): void {
             DB::table('access_grants')->where('grantee_id', $helper->id)->update(['revoked_at' => now()]);
@@ -149,7 +153,7 @@ it('C4: a caregiver whose link ends while they come in is taken out at the next 
         },
         fn (): string => call16_race_token($scene, $helper),
     );
-    expect($answer['error'])->toBeNull();
+    expect($answer['error'])->toBeNull(json_encode($answer, JSON_THROW_ON_ERROR));
 
     $this->pair->committed(function () use ($scene, $helper): void {
         $scene->server->join($scene->session()->livekit_room, $scene->place($helper)->livekit_identity);
