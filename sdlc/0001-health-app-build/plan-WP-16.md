@@ -235,6 +235,11 @@ Counted from "Measured", where three calls with twelve recordings took about 1.2
       - the last good look is older than 60 seconds;
       - that side asked for a token or sent "tried" inside the time and was never seen (no microphone, no network);
       - the door was shut at any moment of the judged time (`calls.enabled` off, or the lock of 16a). Then it is `unknown` for both sides. The look writes this too.
+    - **Added 30 Dec 2026 (decided by main): the call before runs late.** A doctor who is still in the call with the patient before is held up and not missing. For a **booked** time the answer is `unknown` as long as this doctor is in the call of another consult that really runs: its gate has opened, the consult is `in_progress`, and a fresh look has seen the doctor connected. A token, an empty room or a room whose patient is gone (`interrupted`) does not count, so nobody holds a booking by opening a room. When that call ends, the doctor has their own grace (`noshow.doctor_grace_minutes` of this booking, 5) to come over. **All of it ends at start + grace of the doctor + NEW `noshow.doctor_busy_extra_minutes`** (15, 0 to 30, effect now, class money): from then on `doctor missing`, as without this rule. 0 switches it off. Examples with 5 and 15: still talking at minute 6 = unknown; the other call ends at minute 8 = missing from minute 13; still talking at minute 20 = missing.
+      - Meanwhile the patient reads one sentence: "The doctor is a little late and will come." Nothing speaks of another patient (`waitsFor` = `doctor_late`, never on the page of the doctor).
+      - Not for "a doctor now": there nothing is counted against anybody, and the line gives the patient to the next doctor sooner.
+      - The office hears of an `unknown` before the call only when nobody can be waiting any more: 30 minutes (the longest grace) + the new setting after the start.
+    - **Added 30 Dec 2026: who is there is written under the lock of the booking** as long as the call has not begun: seen by a look, asked for a token, "I could not get in" (`ConsultRows::lockForPresence`). The no-show of WP-12 judges under the same lock, so either the no-show stands and no call opens, or the doctor was seen and there is no no-show (race C13).
     - **Who waits for the office stands on a list,** `/admin/consults/waiting`, the oldest first: presence `unknown`, row 2 of "Every end", and every consult that ended without an outcome. The office gets a notice at once. The health page shows how many and how old the oldest is, red after `calls.office_answer_hours` (24).
 12. **Seconds of picture** (spec RT-32, WP-17 needs them for some medicines) are counted from what the server sees every 15 seconds: the doctor's and the patient's picture are both sent and not switched off. Numbers a browser sends are never used for it. They land in `consults.video_seconds` at the end.
 
@@ -411,6 +416,8 @@ LiveKit and Egress are **never** called inside a transaction: write what we want
 | C9 | the clock of the open question against the doctor's "yes, enough", and against both coming back | one answer |
 | C10 | the same person on two devices at once | one place |
 | C11 | a call-back whose clock runs out against its gate opening | `in_progress`, or ended; never both |
+| C12 | two of the office answer at once; the office answers while WP-17 closes the consult for the doctor, both orders | one answer, one debt; both lock person, booking, consult. A later "enough" takes no debt back (plan-WP-17 decision 24) |
+| C13 | the doctor is seen, asks for a token or says "I could not get in" in the second in which the no-show is decided, both orders | the no-show stands and no call opens, or there is no no-show; never both |
 
 ## Threat model
 
@@ -535,7 +542,7 @@ Failing test first. `PHP` = `php artisan test` in the image on the builder's own
 | Check | Command |
 |---|---|
 | Every rule of the three migrations refuses a bad row and lets a good one through; the way back with rows inside | `PHP tests/Feature/Schema/Wp16SchemaTest.php` |
-| Races C1 to C11 | `PHP tests/Feature/Schema/Concurrency/Wp16RaceTest.php` |
+| Races C1 to C13 | `PHP tests/Feature/Schema/Concurrency/Wp16RaceTest.php` |
 | Queues: the four jobs of a running call go to `calls`, the three of recordings to `recordings`, none to `default` or `media`; each has a worker in every environment; no job may last longer than its connection waits | `PHP tests/Architecture/QueuesTest.php` |
 | One full `default` and one health film of 900 seconds on `media`: the look still comes every 15 seconds, and a finished track is sealed within a minute | `PHP tests/Feature/Calls/OwnQueuesTest.php` |
 | Two call servers in `call_look_state`: the new start of one makes nobody on the other "gone" | `PHP tests/Feature/Calls/PresenceTest.php` |

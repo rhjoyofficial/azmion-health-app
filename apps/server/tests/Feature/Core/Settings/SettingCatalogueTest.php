@@ -123,6 +123,7 @@ const CATALOGUE_DEPARTURES = [
     'refunds.on_its_way_days' => 'plan-WP-13 decision 24, changed on 28 Dec 2026: when finance looks at a refund that has not arrived',
     'documents.issuer' => 'plan-WP-13 decisions 35 and 47: who stands on a receipt',
     'reconciliation.red_after_days' => 'plan-WP-13 decisions 41 and 47: when an open difference turns red',
+    'noshow.doctor_busy_extra_minutes' => 'plan-WP-16 decision 11: how long a doctor may still be in the call before, class money',
     'calls.enabled' => 'plan-WP-16 decisions 8 and 42: the door of the video call',
     'calls.enough_minutes' => 'plan-WP-16 decisions 17 and 42: when a call without an answer counts as held, class money',
     'calls.office_answer_hours' => 'plan-WP-16 decisions 11 and 42: when a consult that waits for the office turns red',
@@ -272,6 +273,7 @@ const CATALOGUE_STEP_UP_MONEY = [
     'ai.daily_budget_usd_micros', 'ai.usd_to_bdt_rate', // company spend on AI vendors
     'dues.allowed',
     // Verifier round 2: windows outside the money sections that decide whether a fee is kept or refunded.
+    'noshow.doctor_busy_extra_minutes', // how much later a doctor who is still in the call before counts as missing (plan-WP-16 decision 11)
     'calls.enough_minutes', // from so many minutes on a consult without an answer counts as held, and its fee is kept
     'queue.instant.max_wait_minutes', // after this wait with no doctor the instant fee is refunded
     'followup.report_window_days', // inside this window a report follow-up is free
@@ -447,7 +449,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 319 definitions with unique keys and every field', function (): void {
+it('holds 320 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -466,8 +468,8 @@ it('holds 319 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(319)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(319)
+    expect($rows)->toHaveCount(320)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(320)
         ->and($problems)->toBe([]);
 });
 
@@ -594,7 +596,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(319)
+        ->and(count(catalogueRows()))->toBe(320)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
@@ -791,7 +793,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 319 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 320 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -840,7 +842,7 @@ it('seeds exactly the 319 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(319)
+    expect($stored)->toHaveCount(320)
         ->and($problems)->toBe([]);
 });
 

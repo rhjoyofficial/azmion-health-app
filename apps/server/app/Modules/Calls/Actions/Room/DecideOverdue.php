@@ -39,8 +39,8 @@ final class DecideOverdue
 {
     private const int AT_ONCE = 200;
 
-    /** Minutes after the start when the longest grace a booking can carry is over (`noshow.*_grace_minutes`, at most 30). */
-    private const int GRACE_IS_OVER = 30;
+    /** Minutes after the start when the longest grace a booking can carry is over (`noshow.*_grace_minutes`, at most 30); a doctor in the call before has more. */
+    public const int GRACE_IS_OVER = 30;
 
     /** So long the notice is tried again; afterwards the list itself tells. */
     private const int TELL_FOR_HOURS = 3;
@@ -74,7 +74,8 @@ final class DecideOverdue
             ->whereIn('consult_id', Consult::query()->select('id')->where('status', ConsultStatus::Waiting->value))
             ->orderBy('created_at')->limit(self::AT_ONCE)->pluck('consult_id');
         $this->each($never->unique()->values()->all(), $this->callOff(...));
-        $this->each($this->bookings->stillBeforeTheCall($now->subHours(self::TELL_FOR_HOURS), $now->subMinutes(self::GRACE_IS_OVER), self::AT_ONCE), $this->tellOffice(...));
+        $nobodyWaits = $now->subMinutes(self::GRACE_IS_OVER + $this->settings->int('noshow.doctor_busy_extra_minutes'));
+        $this->each($this->bookings->stillBeforeTheCall($now->subHours(self::TELL_FOR_HOURS), $nobodyWaits, self::AT_ONCE), $this->tellOffice(...));
     }
 
     /** Nobody can say who was there (row 1, `unknown`): no mark, no money; the office hears of it, once. */

@@ -677,6 +677,8 @@
     "settings_catalogue.calls.enabled.description": "Lets people into a video call. Off: nobody new comes in, running calls go on, and nobody gets a no-show.",
     "settings_catalogue.calls.enough_minutes.label": "Minutes that count as a held consult",
     "settings_catalogue.calls.enough_minutes.description": "A call that ended without an answer counts as held after so many minutes together. Below it the office decides, and the money waits.",
+    "settings_catalogue.noshow.doctor_busy_extra_minutes.label": "Extra time when the call before runs late",
+    "settings_catalogue.noshow.doctor_busy_extra_minutes.description": "So many minutes after the doctor grace time a doctor who is still in the call before does not count as missing. 0 means no extra time.",
     "settings_catalogue.calls.office_answer_hours.label": "Hours for the office to decide",
     "settings_catalogue.calls.office_answer_hours.description": "After so many hours a consult that waits for the office turns red on the health page.",
     "settings_catalogue.calls.open_before_minutes.label": "Waiting room opens before the start",

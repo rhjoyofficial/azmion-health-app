@@ -31,6 +31,7 @@
     "call.role.invitee": "Guest",
     "call.role.doctor": "Doctor",
     "call.waits.doctor": "The doctor is not here yet. Wait here.",
+    "call.waits.doctor_late": "The doctor is a little late and will come. Wait here.",
     "call.waits.patient": "Nobody is in the call for the patient yet.",
     "call.waits.consent": "The consent to the consult is needed before the call can start.",
     "call.waits.adult": "An adult who manages the family has to come into the call.",

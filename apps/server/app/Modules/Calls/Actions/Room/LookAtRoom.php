@@ -83,7 +83,7 @@ final class LookAtRoom
 
     private function write(CallSession $seen, RoomView $view, CarbonImmutable $started, CarbonImmutable $at, ?HookHint $hint): bool
     {
-        $consult = $this->rows->lock($seen->consult_id);
+        $consult = $this->rows->lockForPresence($seen->consult_id);
         $session = $this->rows->openSession($consult->id);
         $before = $session?->last_seen_at;
         if ($session === null || $session->id !== $seen->id || ($before !== null && $at->lessThanOrEqualTo($before))) {

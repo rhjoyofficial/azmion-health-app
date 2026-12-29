@@ -677,6 +677,8 @@
     "settings_catalogue.calls.enabled.description": "ভিডিও কলে ঢোকা চালু রাখে। বন্ধ থাকলে নতুন কেউ ঢুকতে পারেন না, চলমান কল চলতে থাকে, আর কারও নামে অনুপস্থিতি লেখা হয় না।",
     "settings_catalogue.calls.enough_minutes.label": "কত মিনিটে পরামর্শ হয়েছে ধরা হয়",
     "settings_catalogue.calls.enough_minutes.description": "উত্তর ছাড়া শেষ হওয়া কলে দুজন একসাথে এত মিনিট থাকলে পরামর্শ হয়েছে ধরা হয়। এর কম হলে অফিস সিদ্ধান্ত নেয়, আর টাকা অপেক্ষায় থাকে।",
+    "settings_catalogue.noshow.doctor_busy_extra_minutes.label": "আগের কল লম্বা হলে বাড়তি সময়",
+    "settings_catalogue.noshow.doctor_busy_extra_minutes.description": "ডাক্তার যদি আগের রোগীর কলে থাকেন, তাহলে অপেক্ষার সময় শেষ হওয়ার পর আরও এত মিনিট তাঁকে অনুপস্থিত ধরা হবে না। ০ দিলে বাড়তি সময় নেই।",
     "settings_catalogue.calls.office_answer_hours.label": "অফিসের সিদ্ধান্তের সময়",
     "settings_catalogue.calls.office_answer_hours.description": "অফিসের সিদ্ধান্তের অপেক্ষায় থাকা পরামর্শ এত ঘণ্টা পর হেলথ পাতায় লাল হয়।",
     "settings_catalogue.calls.open_before_minutes.label": "অপেক্ষার ঘর কত আগে খোলে",

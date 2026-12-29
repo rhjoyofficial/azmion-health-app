@@ -602,6 +602,38 @@ describe('a break', () => {
         expect(lines.all).toHaveLength(1);
     });
 
+    it.each([
+        ['the state says so first', 'state'],
+        ['the call server says so first', 'line'],
+    ])(
+        'switches camera and microphone off when the doctor has ended and has to answer, %s',
+        async (_name, first) => {
+            const store = await inside();
+            server.state = { ...talking, status: 'interrupted', room: null };
+
+            if (first === 'line') {
+                lines.all[0]?.on.gone('taken_out');
+                await vi.advanceTimersByTimeAsync(10);
+            } else {
+                await store.ask();
+            }
+
+            expect(store.snapshot().phase).toBe('outside');
+            expect(lines.opened).toHaveLength(2);
+            expect(lines.opened.every((one) => one.isStopped)).toBe(true);
+        },
+    );
+
+    it('keeps them on while a broken line looks for its way back', async () => {
+        const store = await inside();
+        server.tokenFails = refusal(0, null, null);
+        lines.all[0]?.on.gone('lost');
+        await vi.advanceTimersByTimeAsync(5_000);
+
+        expect(store.snapshot().phase).toBe('coming_back');
+        expect(lines.opened.some((one) => one.isStopped)).toBe(false);
+    });
+
     it('does not fight with another device', async () => {
         const store = await inside();
         lines.all[0]?.on.gone('other_device');
@@ -612,6 +644,29 @@ describe('a break', () => {
             problem: { code: 'other_device' },
         });
         expect(lines.all).toHaveLength(1);
+    });
+
+    it('goes on trying by itself when its own tries have used up the places of this minute', async () => {
+        const store = await inside();
+        server.tokenFails = refusal(429, null, 'Too many tries');
+        lines.all[0]?.on.gone('lost');
+        await vi.advanceTimersByTimeAsync(20_000);
+        expect(store.snapshot().phase).toBe('coming_back');
+
+        server.tokenFails = null;
+        await vi.advanceTimersByTimeAsync(5_000);
+        expect(store.snapshot().phase).toBe('inside');
+    });
+
+    it('says it at once when somebody pressed too often', async () => {
+        const store = open();
+        server.tokenFails = refusal(429, null, 'Too many tries');
+        await store.join();
+
+        expect(store.snapshot()).toMatchObject({
+            phase: 'outside',
+            problem: { code: 'refused', words: 'Too many tries' },
+        });
     });
 
     it('gives up after many tries, and somebody has to press again', async () => {

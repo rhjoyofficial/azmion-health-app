@@ -40,6 +40,8 @@ export type CallStatus =
 /** The first thing that is missing before the two can hear each other; the word is `call.waits.<value>`. */
 export type CallWaitsFor =
     | 'doctor'
+    /** Still held up, and will come. Never on the page of the doctor, and it says nothing about why. */
+    | 'doctor_late'
     | 'patient'
     | 'consent'
     | 'adult'

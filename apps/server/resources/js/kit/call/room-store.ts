@@ -229,8 +229,10 @@ export class CallRoomStore {
         }
 
         if (room === null) {
+            // Nobody is there any more: no light of a camera stays on while the doctor answers. A new call asks for it again.
             this.wantsIn = false;
             this.goOutside(null);
+            this.closeDevices();
 
             return;
         }
@@ -581,7 +583,11 @@ export class CallRoomStore {
     private refused(
         answer: Extract<JsonResult<CallPlace>, { ok: false }>,
     ): void {
-        if (answer.status === 0 || answer.status >= 500) {
+        // Its own tries may use up the places of a minute (429): that ends no way back, only a press of a person.
+        const isOwnHaste =
+            answer.status === 429 && this.view.phase === 'coming_back';
+
+        if (answer.status === 0 || answer.status >= 500 || isOwnHaste) {
             this.tryAgain('no_line', answer.message);
 
             return;
@@ -626,6 +632,7 @@ export class CallRoomStore {
             } else {
                 this.wantsIn = false;
                 this.goOutside(null);
+                this.closeDevices();
             }
         });
     }

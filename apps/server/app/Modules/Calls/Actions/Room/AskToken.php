@@ -67,7 +67,7 @@ final class AskToken
         $this->assertConsent($consult, $facts, $role);
 
         [$session, $place, $people] = DB::transaction(function () use ($user, $consultId, $role, $takeOver): array {
-            $consult = $this->rows->lock($consultId);
+            $consult = $this->rows->lockForPresence($consultId);
             $this->assertOpen($consult);
             $session = $this->sessions->handle($consult, $role);
             $people = $this->rows->participants($session->id);

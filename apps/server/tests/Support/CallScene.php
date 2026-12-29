@@ -48,6 +48,7 @@ final class CallScene
         public readonly User $doctorLogin,
         public readonly string $bookingId,
         public readonly string $consultId,
+        private readonly string $at = self::AT,
     ) {}
 
     /** The world, and the consult. The clock stands ten minutes before the start. */
@@ -73,6 +74,24 @@ final class CallScene
         $this->clock->set($now);
 
         return $scene;
+    }
+
+    /** The consult of other people with the SAME doctor just before this one. */
+    public function before(string $at = '2027-01-15 12:30'): self
+    {
+        $now = $this->clock->now();
+        $this->clock->set(self::BOOKED);
+        [$patient, $person] = BookingFixtures::signedUp();
+        $scene = self::consult($this->clock, $this->server, $patient, $person, true, $this->doctor, $at);
+        $this->clock->set($now);
+
+        return $scene;
+    }
+
+    /** The jobs run on until this moment in Dhaka. */
+    public function until(string $at): self
+    {
+        return $this->run((int) $this->clock->now()->diffInSeconds(CalendarFixtures::at($at)));
     }
 
     public static function world(string $at = self::BOOKED): TestClock
@@ -112,11 +131,11 @@ final class CallScene
         });
     }
 
-    private static function consult(TestClock $clock, FakeCallServer $server, User $patient, Person $person, bool $agreed): self
+    private static function consult(TestClock $clock, FakeCallServer $server, User $patient, Person $person, bool $agreed, ?Doctor $known = null, string $at = self::AT): self
     {
-        $doctor = RosterFixtures::doctor(['DUT'], 'Farhana Haque');
+        $doctor = $known ?? RosterFixtures::doctor(['DUT'], 'Farhana Haque');
         app()->forgetScopedInstances();
-        $booking = BookingFixtures::held($patient, $person->id, BookingFixtures::slot($doctor->id, self::AT));
+        $booking = BookingFixtures::held($patient, $person->id, BookingFixtures::slot($doctor->id, $at));
         if ($agreed) {
             app(GiveBookingConsent::class)->handle($patient, $person->id, $booking->id, 1, 'en');
         }
@@ -124,8 +143,9 @@ final class CallScene
         $clock->set(self::DOOR_OPENS);
         app()->forgetScopedInstances();
 
-        return new self($clock, $server, $patient->refresh(), $person->refresh(), $doctor, RosterFixtures::login($doctor), $booking->id,
-            (string) DB::table('consults')->where('booking_id', $booking->id)->value('id'));
+        return new self($clock, $server, $patient->refresh(), $person->refresh(), $doctor,
+            $known === null ? RosterFixtures::login($doctor) : User::query()->findOrFail($doctor->user_id), $booking->id,
+            (string) DB::table('consults')->where('booking_id', $booking->id)->value('id'), $at);
     }
 
     /** This person's browser asks for a place and comes in. */
@@ -194,7 +214,7 @@ final class CallScene
     /** Both are in, the doctor has started, the gate is open; $talked: and so many seconds have gone by. */
     public function talking(int $talked = 0): self
     {
-        $this->clock->set(CalendarFixtures::at(self::AT));
+        $this->clock->set(CalendarFixtures::at($this->at));
         $this->enter($this->doctorLogin);
         $this->enter($this->patient);
         $this->run(15);

@@ -518,6 +518,9 @@ try {
         `the slowest heard after ${Math.max(...times)} ms`,
     );
 
+    // Ten times in a minute is nearly all that the limiter call_token gives one person (12), and it is right so: a new minute.
+    await patient.page.waitForTimeout(61_000);
+
     // 8. The same person on a second device: it says so and stays out, and may take the call over.
     const second = await person(
         'patient',
@@ -563,6 +566,14 @@ try {
         '8. A second device said that the call runs elsewhere and stayed out, took it over when asked, and gave it back.',
     );
 
+    // Up to here not one fault. When a room is closed under it, the library itself writes that its two channels were cut.
+    assert.deepEqual(
+        both.flatMap((one) => one.faults),
+        [],
+    );
+    const cut =
+        /DataChannel error on \w+: User-Initiated Abort|publisher data channel '\w+' closed unexpectedly/;
+
     // 9. The doctor ends, and it is over for both.
     await doctor.button('call.doctor.end').first().click();
     const dialog = doctor.page
@@ -593,9 +604,21 @@ try {
             ),
         );
     }
+    await Promise.all(both.map((one) => one.shot('9-paused')));
+    // Less than five minutes together: the doctor is asked, and only the answer ends it.
+    await doctor.page
+        .getByRole('radio', { name: doctor.word('call.enough.yes') })
+        .click();
+    await doctor.button('call.enough.send').click();
+    for (const one of both) {
+        await one.page
+            .getByText(one.word('call.end.over.title'))
+            .first()
+            .waitFor();
+    }
     await Promise.all(both.map((one) => one.shot('9-ended')));
     say(
-        '9. The doctor ended the call: it was over on both pages, and camera and microphone were off.',
+        '9. The doctor ended the call: camera and microphone went off on both sides, the doctor answered, and it was over on both pages.',
     );
 
     const slowest = Math.max(took.patient, took.doctor);
@@ -603,7 +626,11 @@ try {
         slowest < JOIN_LIMIT_MS,
         `the slowest came in after ${slowest} ms`,
     );
-    const own = new Set([new URL(origin).host, process.env.CALL_HOST]);
+    const own = new Set([
+        new URL(origin).host,
+        process.env.CALL_HOST,
+        new URL(scene.live).host,
+    ]);
     for (const one of both) {
         assert.deepEqual(
             [...one.hosts].filter((host) => host !== '' && !own.has(host)),
@@ -612,7 +639,7 @@ try {
         );
     }
     assert.deepEqual(
-        both.flatMap((one) => one.faults),
+        both.flatMap((one) => one.faults).filter((fault) => !cut.test(fault)),
         [],
     );
     say('10. No fault on either page, and nobody else was asked for anything.');
