@@ -232,5 +232,10 @@
     "money_office.night.shut.sample_mode_off_outside_the_website": "এখানে পেমেন্ট পরীক্ষা করা যাবে না। এটা পরীক্ষার কপি, আর নমুনা মোড বন্ধ আছে। সেটিংসে গিয়ে চালু করুন।",
     "money_office.night.shut.sample_mode_unknown": "এখন অনলাইনে পেমেন্ট করা যাচ্ছে না, ব্যাংককেও জিজ্ঞেস করা যাচ্ছে না। নমুনা মোড চালু কি না, সার্ভার তা পড়তে পারছে না। কারিগরি দলকে জানান।",
     "money_office.home.red_differences": "আমাদের আর ব্যাংকের হিসাবের কিছু পার্থক্য অনেক দিন ধরে পড়ে আছে। কারিগরি দলকে জানান। সংখ্যা: {count}",
-    "money_office.line.fee_difference": "ফি-এর পার্থক্য"
+    "money_office.line.fee_difference": "ফি-এর পার্থক্য",
+    "money_office.asks.share_to_doctor": "ডাক্তার আসেননি: বাকি টাকা ডাক্তারকে দেওয়া",
+    "money_office.asks.share_to_patient": "ডাক্তার আসেননি: বাকি টাকা রোগীকে ফেরত দেওয়া",
+    "money_office.asks.item_failed": "ব্যাংক একজন ডাক্তারকে টাকা দেয়নি",
+    "money_office.asks.item_returned": "ডাক্তারকে পাঠানো টাকা ফেরত এসেছে",
+    "money_office.asks.payout_hold_lift": "একজন ডাক্তারের টাকা পাঠানো আবার চালু করা"
 }

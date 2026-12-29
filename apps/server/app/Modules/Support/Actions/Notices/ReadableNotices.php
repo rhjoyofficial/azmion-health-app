@@ -37,6 +37,7 @@ final class ReadableNotices
     /** The right behind the page that a notice for finance leads to. */
     private const array FINANCE_RIGHTS = [
         'payment' => 'payments.ledger.read', 'money_difference' => 'payments.ledger.read', 'refund_request' => 'payments.refunds.issue',
+        'withdrawal_request' => 'payments.withdrawals.decide',
     ];
 
     public function __construct(

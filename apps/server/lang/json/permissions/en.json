@@ -110,6 +110,7 @@
     "permissions.payments.payout_account.change_own": "Change the own account that earnings are paid to",
     "permissions.payments.held_payments.decide": "Release or refuse a payment that is held back",
     "permissions.payments.payout_holds.lift": "Stop the payouts of a doctor, or let them go on",
+    "permissions.payments.payout_items.agree_not_paid": "Agree as the second person that a payout did not arrive or came back",
     "permissions.payments.settings.change": "Change money settings (fees, model, refund rules)",
     "permissions.support.notifications.read_own": "Read own notification centre",
     "permissions.support.templates.edit": "Edit message templates",

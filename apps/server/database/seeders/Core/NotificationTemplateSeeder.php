@@ -417,7 +417,7 @@ final class NotificationTemplateSeeder extends Seeder
 
     /**
      * plan-WP-13 decision 49, in-app only. No sum, no doctor, no speciality and no health word: whoever holds the phone may read it.
-     * MoneyNotices sends them to the payer and to finance.
+     * MoneyNotices sends them to the payer, to finance and to a doctor.
      *
      * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
      */
@@ -433,6 +433,11 @@ final class NotificationTemplateSeeder extends Seeder
         'money.finance_held' => ['একটি পেমেন্ট আটকে আছে', 'একটি পেমেন্ট আপনার সিদ্ধান্তের অপেক্ষায় আছে। টাকার পাতায় দেখুন।', 'A payment is held', 'A payment waits for your decision. See the money pages.'],
         'money.finance_difference' => ['হিসাবে একটি গরমিল', 'আমাদের হিসাব আর ব্যাংকের হিসাব মিলছে না। টাকার পাতায় দেখুন।', 'A difference in the books', 'Our books and those of the bank do not agree. See the money pages.'],
         'money.finance_request' => ['একটি অনুরোধ অপেক্ষায়', 'টাকার একটি বিষয়ে আপনার উত্তর দরকার। টাকার পাতায় দেখুন।', 'A request is waiting', 'A request about money needs an answer. See the money pages.'],
+        'doctor.earnings_ready' => ['আয়ের টাকা তোলা যাবে', 'আপনার আয়ের কিছু টাকা এখন তোলা যাবে। "আমার আয়" পাতায় দেখুন।', 'Earnings are ready', 'Some of your earnings can be withdrawn now. See the page My earnings.'],
+        'doctor.withdrawal_approved' => ['টাকা তোলার অনুরোধ অনুমোদিত', 'টাকা পাঠানোর প্রস্তুতি চলছে। পাঠানো হলে আমরা জানাব।', 'Your withdrawal is approved', 'We are getting the transfer ready and tell you when it is sent.'],
+        'doctor.withdrawal_refused' => ['টাকা তোলার অনুরোধ ফেরত এসেছে', 'কারণ "আমার আয়" পাতায় লেখা আছে। টাকা আপনার হিসাবেই আছে।', 'Your withdrawal was sent back', 'The reason is on the page My earnings. The money is still yours.'],
+        'doctor.withdrawal_paid' => ['আপনার টাকা পাঠানো হয়েছে', 'তোলা টাকা আপনার অ্যাকাউন্টে পাঠানো হয়েছে। ব্যাংকে দেখাতে এক-দুই দিন লাগতে পারে।', 'Your money was sent', 'Your withdrawal was sent to your account. It can take a day or two until the bank shows it.'],
+        'doctor.withdrawal_failed' => ['টাকা পৌঁছায়নি', 'ব্যাংক টাকা দিতে পারেনি, তাই টাকা আবার তোলা যাবে। আগে আপনার অ্যাকাউন্টের তথ্য দেখে নিন।', 'The money did not arrive', 'The bank could not pay it, so you can withdraw it again. Check your account details first.'],
         'money.finance_refund_stuck' => ['একটি ফেরত আটকে আছে', 'ব্যাংক একটি টাকা ফেরত নিচ্ছে না। টাকার পাতায় দেখুন।', 'A refund is stuck', 'The bank does not take a refund. See the money pages.'],
     ];
 

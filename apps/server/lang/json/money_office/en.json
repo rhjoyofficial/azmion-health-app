@@ -232,5 +232,10 @@
     "money_office.night.shut.sample_mode_off_outside_the_website": "Payments cannot be tried here: this is a test copy, and sample mode is off. Turn it on in the settings.",
     "money_office.night.shut.sample_mode_unknown": "Nobody can pay online now, and the bank cannot be asked: the server cannot read whether sample mode is on. Please tell the technical team.",
     "money_office.home.red_differences": "Some differences between us and the bank have been open for too long. Please tell the technical team. Number: {count}",
-    "money_office.line.fee_difference": "Fee difference"
+    "money_office.line.fee_difference": "Fee difference",
+    "money_office.asks.item_failed": "The bank did not pay a doctor",
+    "money_office.asks.item_returned": "Money sent to a doctor came back",
+    "money_office.asks.payout_hold_lift": "Let the payouts of a doctor go on",
+    "money_office.asks.share_to_doctor": "The doctor did not come: give the rest to the doctor",
+    "money_office.asks.share_to_patient": "The doctor did not come: give the rest to the patient"
 }

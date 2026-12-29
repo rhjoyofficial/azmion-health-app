@@ -9,7 +9,7 @@ use App\Core\Time\Clock;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The lists that explain four accounts (plan-WP-13 decision 42), each held against its account in one statement: so both sides are read
+ * The lists that explain five accounts (plan-WP-13 decision 42), each held against its account in one statement: so both sides are read
  * at one moment, and a payment that comes meanwhile is on both or on none. What comes back is only what does not agree.
  *
  * @phpstan-import-type Wrong from BooksAgainstList
@@ -21,6 +21,8 @@ final class SumLists
     public const string WALLET_HELD = '2220-patient-wallet-held';
 
     public const string SHARES = '2100-doctor-payable-pending';
+
+    public const string IN_PAYOUT = '2120-doctor-payable-in-payout';
 
     public const string OWED_BACK = '2210-refunds-owed';
 
@@ -46,6 +48,12 @@ final class SumLists
     public function shares(): array
     {
         return $this->books->byOwner(self::SHARES, 'SELECT doctor_id AS owner_id, sum(share_taka - clawed_back_taka) AS taka FROM doctor_earnings WHERE released_at IS NULL GROUP BY 1');
+    }
+
+    /** @return list<Wrong> the withdrawals that were agreed and are not at the bank yet */
+    public function inPayout(): array
+    {
+        return $this->books->byOwner(self::IN_PAYOUT, "SELECT doctor_id AS owner_id, sum(amount_taka) AS taka FROM withdrawal_requests WHERE status IN ('approved', 'in_payout') GROUP BY 1");
     }
 
     /**

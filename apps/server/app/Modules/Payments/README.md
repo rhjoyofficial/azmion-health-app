@@ -43,3 +43,16 @@ The rules are in `sdlc/0001-health-app-build/plan-WP-13.md`. Here is the one pla
 - `Actions/Papers/IssuePaper`: the only class that writes receipts, invoices and credit notes. Asked twice it gives the same paper. `Support/PaperNumbers`: numbers without gaps, the last lock of a transaction. `Actions/Papers/RenderPaper`: the file, made once, outside of every transaction; while the PDF maker is away the paper waits and nothing else does. Papers that fail each time are tried last, and once a day one error line says how many have waited for more than a day. A worker that dies between storing the file and naming it on the paper leaves an encrypted file that no row names: the paper gets a new one, and nothing takes the old one away yet (the sweep of the vault looks at vault files only).
 - `Support/PaperPage`: what stands on a paper. No patient, no doctor, no speciality and no reason. A new purpose needs its word `papers.purpose.*`, a new kind of basket line its word in `IssuePaper::WORDS`; without it no paper is made and the job says so.
 - `Support/PaperLinks`: the addresses of papers for a page that has asked the right already. The door behind them (`Http/Support/PaperFile`) asks it again.
+
+## The money of a doctor and the files of the bank (WP-13c)
+
+- `Actions/Earnings/PlanReleases`: writes when a share becomes ready, or that it needs a decision. `ReleaseEarning`: the only way from "waiting" to "ready", once a night by `Jobs/ReleaseEarningsJob`. `LeftShare`: the doctor did not come and the rule left something; two people say who gets it (`Support/LeftShares` is the list).
+- `Contracts/EarningHolds`: does a complaint hold the share of this consult back? Empty here (`Support/NoEarningHolds`); WP-15 binds it. No page of a doctor ever says which consult is held.
+- `Actions/Earnings/PayShift`: the hours of a closed shift, once per shift and doctor. `Contracts/DutyHours` tells the hours; the Doctors module binds it.
+- `Actions/Withdrawals`: a doctor asks, finance decides, the doctor takes it back until it lies in a batch. The approval holds the ready balance and reads it again.
+- `Actions/Payouts`: `MakeBatch` (whole or not at all) > `ApproveBatch` (another person) > `PayItem` with the number of the bank, or `ItemFailed` with a second person. The locks go doctor, request, batch, items, balance; `Support/PayoutRows` takes them, never write your own order.
+- `Support/PayoutChecks`: why a doctor may not be paid now. `StopPayouts` and `LiftPayoutHold`: the stop, and two people who lift it.
+- `Contracts/DoctorPayees` and `Contracts/PayoutAccount`: the account of a doctor, read by this module only when a batch is made and on the page of finance; an item keeps its own copy, so a later change turns no payment round.
+- `Contracts/DoctorPayouts`: what the Doctors module asks before it touches the account of a doctor.
+- `Actions/Bank/ImportBankFile`: a file as a whole or not at all, once, and one entry for it. `Core/Sheets/SheetReader` reads CSV and XLSX as text: no formula, no entity, no file that grows while it is unpacked. `Support/MatchBankRows` finds the payment or the refund of a line. A file never changes a payment; it asks the bank again.
+- `Actions/Bank/SolveDifference`: a sentence ends a difference. No money moves by it, and the same numbers are not shown again.

@@ -39,7 +39,7 @@ Route::prefix('admin/money')->middleware(['auth', 'device-session', 'surface:adm
         Route::get('papers/{invoice}', [PapersController::class, 'show'])->middleware(['signed', $read, 'throttle:api'])->name('papers.show');
 
         // Each kind of request has its own right: the route asks for one of them, TwoPeople for the one of the row.
-        Route::middleware(['can_any:'.implode(',', array_values(array_unique(MoneyRights::OF_KIND))), 'step_up', 'throttle:api'])->group(function (): void {
+        Route::middleware(['can_any:'.implode(',', MoneyRights::agreeing()), 'step_up', 'throttle:api'])->group(function (): void {
             Route::post('approvals/{approval}/approve', [ApprovalsController::class, 'approve'])->defaults('surface', 'admin')->name('approvals.approve');
             Route::post('approvals/{approval}/refuse', [ApprovalsController::class, 'refuse'])->defaults('surface', 'admin')->name('approvals.refuse');
         });

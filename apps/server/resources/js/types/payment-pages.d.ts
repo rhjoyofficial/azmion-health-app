@@ -228,6 +228,11 @@ export type WaitingAsk =
     | 'refuse'
     | 'arrived'
     | 'not_arrived'
+    | 'item_failed'
+    | 'item_returned'
+    | 'payout_hold_lift'
+    | 'share_to_doctor'
+    | 'share_to_patient'
     | 'setting';
 
 /** Why this viewer has no button; the word is `money_office.why_not.<value>`. */

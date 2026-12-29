@@ -26,5 +26,21 @@
     "payment_errors.refund_not_parked": "This refund goes on by itself, or somebody has decided already. Load the page again.",
     "payment_errors.asked_already": "A request for this payment is open already, and finance will answer the patient. What you wrote was not saved.",
     "payment_errors.due_not_allowed": "This cannot be left to pay later. Please pay the difference now, or choose another way.",
-    "payment_errors.share_released": "The consult is over, so it cannot go to another doctor any more."
+    "payment_errors.share_released": "The consult is over, so it cannot go to another doctor any more.",
+    "payment_errors.payout_no_account": "{doctor}: there is no account to pay to. Try again when the doctor has entered one.",
+    "payment_errors.payout_no_account_own": "First enter the account your money should go to, then ask to withdraw.",
+    "payment_errors.payout_on_hold": "{doctor}: the payouts of this doctor are stopped. Two people have to let them go on first.",
+    "payment_errors.payout_account_new": "{doctor}: the account was changed a short time ago. Money goes to a new account only after a waiting time.",
+    "payment_errors.payout_below_zero": "{doctor}: after a refund the balance of this doctor is below zero. Money can go out when it is filled again.",
+    "payment_errors.withdrawal_open": "You have a request that is still open. You can ask again when it is finished.",
+    "payment_errors.withdrawal_too_early": "{needed_taka} taka more and you can withdraw. At least {minimum_taka} taka must be ready.",
+    "payment_errors.withdrawal_too_much": "You can withdraw at most {ready_taka} taka now.",
+    "payment_errors.withdrawal_moved": "This request has changed in the meantime. Load the page again.",
+    "payment_errors.batch_empty": "Choose at least one request.",
+    "payment_errors.batch_moved": "This batch has changed in the meantime. Load the page again.",
+    "payment_errors.batch_same_person": "Whoever made the batch cannot approve it. Another person has to do it.",
+    "payment_errors.item_moved": "This payment has changed in the meantime. Load the page again.",
+    "payment_errors.reference_missing": "Enter the number of the transfer from the bank or bKash.",
+    "payment_errors.share_held": "A complaint about this consult is still open. Only when it is closed can the share go to the doctor.",
+    "payment_errors.hold_own_recovery": "You changed the number or the second step of this doctor. Two other people have to decide."
 }
