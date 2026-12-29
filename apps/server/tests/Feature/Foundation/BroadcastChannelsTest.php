@@ -51,7 +51,7 @@ it('nothing else on the server broadcasts: no event or notice implements a broad
 
 // lib/echo.ts configures the Echo client for the modules that will need live updates and hands useEcho on. It is the one file that
 // may name it, and it subscribes to nothing itself; whoever takes useEcho from it is found here.
-it('only the notice centre listens, on the line of the own login, and nothing else names a channel in resources/js', function (): void {
+it('only the notice centre and the page of a call listen, each on its own line, and nothing else names a channel in resources/js', function (): void {
     $hits = [];
     $client = resource_path('js/lib/echo.ts');
     expect((string) file_get_contents($client))->toContain('export { useEcho };')->not->toMatch('/useEcho\s*\(|\becho\(\)|\.private\(|\.listen\(/');
@@ -59,11 +59,15 @@ it('only the notice centre listens, on the line of the own login, and nothing el
     $centre = resource_path('js/kit/notices/live.tsx');
     expect((string) file_get_contents($centre))->toContain('useEcho(`users.${userId}`, \'.notification.created\'')
         ->and(substr_count((string) file_get_contents($centre), 'useEcho('))->toBe(1);
+    // WP-16a: the page of a call on the channel the server names to those who may enter (plan-WP-16, step 1); three kinds of news, no content.
+    $call = resource_path('js/kit/call/live.tsx');
+    expect(preg_match_all('/useEcho\(channel, EVENTS\.(state|messages|papers), /', (string) file_get_contents($call)))->toBe(3)
+        ->and(substr_count((string) file_get_contents($call), 'useEcho('))->toBe(3);
     $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(resource_path('js'), FilesystemIterator::SKIP_DOTS));
     /** @var SplFileInfo $file */
     foreach ($iterator as $file) {
         // A test stands in for the line; it opens none.
-        if (! in_array(str_replace('\\', '/', $file->getPathname()), [str_replace('\\', '/', $client), str_replace('\\', '/', $centre)], true)
+        if (! in_array(str_replace('\\', '/', $file->getPathname()), array_map(static fn (string $one): string => str_replace('\\', '/', $one), [$client, $centre, $call]), true)
             && in_array($file->getExtension(), ['ts', 'tsx', 'js', 'jsx'], true) && ! str_contains($file->getFilename(), '.test.')
             && preg_match('/useEcho|\becho\(\)|new Echo\b|window\.Echo|App\.Models\.User|\.private\(|\.listen\(/', (string) file_get_contents($file->getPathname())) === 1) {
             $hits[] = $file->getPathname();

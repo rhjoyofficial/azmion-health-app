@@ -69,8 +69,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // 13a and 15a joined: 146.
 // 13a group E: the night reads payments.nightly_check_limit (CompareBatch): one less.
 // 13a group E: the line on the page of finance reads reconciliation.red_after_days (NightLine): one less.
-// plan-WP-16 step 1: the call reads six rows that waited (138), its five limiters and calls.office_answer_hours join.
-const SETTINGS_NOT_READ_YET_MAX = 144;
+// plan-WP-16 step 1: the call reads six rows that waited (138), its five limiters join.
+const SETTINGS_NOT_READ_YET_MAX = 143;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -80,7 +80,7 @@ const SETTINGS_NOT_READ_YET = [
     'ai.daily_budget_usd_micros', 'ai.helper.rule_text', 'ai.indicator', 'ai.live_batch_ms',
     'ai.prompt_min_gap_seconds', 'ai.usd_to_bdt_rate', 'ai.vendor_mode', 'alerts.critical_ack_minutes',
     'api.v1_sunset_days', 'app.min_version', 'app_lock.background_seconds',
-    'calls.invite_code.expiry_minutes', 'calls.office_answer_hours', 'complaints.resolve_days',
+    'calls.invite_code.expiry_minutes', 'complaints.resolve_days',
     'consult.types', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
     'doctor_chat.fee_taka',
