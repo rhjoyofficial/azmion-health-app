@@ -75,6 +75,8 @@ final class SaveDraft
             $prescription = $living ?? $this->begin($consult);
             $row = $current ?? $this->firstVersion($prescription);
 
+            // The time of the row belongs to ETag::touch() alone: it always goes on from the last one, also when the clock stands or goes back.
+            $row->timestamps = false;
             $row->update([
                 'diagnosis_enc' => self::text($draft['diagnosis'] ?? null),
                 'advice_bn' => self::text($draft['adviceBn'] ?? null),
