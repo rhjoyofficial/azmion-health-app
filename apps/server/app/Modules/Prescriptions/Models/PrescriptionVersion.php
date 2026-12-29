@@ -45,6 +45,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $amend_reason
  * @property string|null $cancel_reason
  * @property string|null $ai_draft_id
+ * @property string|null $safety_facts_enc
+ * @property string|null $patient_words_enc
+ * @property string|null $record_words_enc
+ * @property string|null $record_hash
+ * @property string|null $check_number_enc
+ * @property string|null $seal
+ * @property string|null $seal_key_id
+ * @property CarbonImmutable|null $cancelled_at
+ * @property string|null $cancelled_by
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
@@ -58,7 +67,7 @@ final class PrescriptionVersion extends Model
 
     protected $guarded = [];
 
-    protected $hidden = ['diagnosis_enc', 'chief_complaint_enc', 'findings_enc'];
+    protected $hidden = ['diagnosis_enc', 'chief_complaint_enc', 'findings_enc', 'safety_facts_enc', 'patient_words_enc', 'record_words_enc', 'check_number_enc'];
 
     /** @return array<string, string> */
     protected function casts(): array
@@ -67,6 +76,13 @@ final class PrescriptionVersion extends Model
             'diagnosis_enc' => 'encrypted',
             'chief_complaint_enc' => 'encrypted',
             'findings_enc' => 'encrypted',
+            'safety_facts_enc' => 'encrypted',
+            'patient_words_enc' => 'encrypted',
+            'record_words_enc' => 'encrypted',
+            'check_number_enc' => 'encrypted',
+            'record_hash' => Bytea::class,
+            'seal' => Bytea::class,
+            'cancelled_at' => 'immutable_datetime',
             'version_no' => 'integer',
             'follow_up_after_days' => 'integer',
             'video_seconds_at_sign' => 'integer',

@@ -5,7 +5,17 @@ declare(strict_types=1);
 namespace App\Modules\Prescriptions;
 
 use App\Core\RuleSets\RuleSetService;
+use App\Core\Settings\SettingsService;
+use App\Modules\Prescriptions\Contracts\CallFacts;
+use App\Modules\Prescriptions\Contracts\LockNotes;
+use App\Modules\Prescriptions\Defaults\CallRowFacts;
+use App\Modules\Prescriptions\Defaults\NoNotesYet;
 use App\Modules\Prescriptions\RuleData\MedicineRuleEntries;
+use App\Modules\Prescriptions\Settings\RxNumbers;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -19,5 +29,24 @@ final class PrescriptionsServiceProvider extends ServiceProvider
     {
         $this->app->singleton(MedicineRuleEntries::class);
         $this->app->tag([MedicineRuleEntries::class], RuleSetService::ENTRY_HANDLERS);
+        // plan-WP-17 decision 41.
+        $this->app->tag([RxNumbers::class], SettingsService::CROSS_CHECKS);
+        // Stand-ins, only while nobody else has bound them: WP-16 owns the call, WP-19 the notes of the doctor.
+        $this->app->singletonIf(CallFacts::class, CallRowFacts::class);
+        $this->app->singletonIf(LockNotes::class, NoNotesYet::class);
+    }
+
+    public function boot(): void
+    {
+        // Technical limits per account, no business values: the page saves two seconds after the last key, and nobody signs ten times a minute.
+        foreach (['rx_draft' => 60, 'rx_write' => 10, 'rx_search' => 120] as $name => $count) {
+            RateLimiter::for($name, static fn (Request $request): Limit => Limit::perMinute($count)->by($name.':'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
+        }
+        if ($this->app->routesAreCached()) {
+            return;
+        }
+        foreach (['console.php', 'admin.php'] as $file) {
+            Route::middleware('web')->group(__DIR__.'/routes/'.$file);
+        }
     }
 }

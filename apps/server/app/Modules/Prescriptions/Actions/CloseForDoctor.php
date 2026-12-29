@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Prescriptions\Actions;
+
+use App\Modules\Prescriptions\Actions\Drafts\DropDraft;
+use App\Modules\Prescriptions\Support\ConsultClosing;
+use App\Modules\Prescriptions\Support\RxLocks;
+use App\Modules\Prescriptions\Support\WritingRules;
+use App\Models\User;
+use App\Modules\Calls\Models\Consult;
+use App\Modules\Payments\Contracts\RefundDoor;
+use Illuminate\Support\Facades\DB;
+use App\Core\Auth\Contracts\StillSignedIn;
+use App\Core\Settings\SettingsService;
+
+/**
+ * A supervisor or the medical lead closes a consult the doctor cannot or does not sign (plan-WP-17 decision 24). Nobody signs for another
+ * doctor: the draft is thrown away, the patient gets the part back that the setting says, and may book anew. The booking is taken before the
+ * consult, because the refund writes it.
+ */
+final class CloseForDoctor
+{
+    public function __construct(
+        private readonly RxLocks $locks,
+        private readonly StillSignedIn $signedIn,
+        private readonly WritingRules $rules,
+        private readonly DropDraft $drafts,
+        private readonly ConsultClosing $closing,
+        private readonly RefundDoor $refunds,
+        private readonly SettingsService $settings,
+    ) {}
+
+    /** The route asks the right and the fresh second step. */
+    public function handle(User $by, string $consultId, string $reason): Consult
+    {
+        $row = Consult::query()->findOrFail($consultId);
+
+        return DB::transaction(function () use ($by, $row, $reason): Consult {
+            $this->locks->person($row->person_id);
+            $this->signedIn->assert($by->id);
+            $this->locks->booking($row->booking_id);
+            $consult = $this->locks->consult($row->id);
+            if ($consult->status === 'closed' && $consult->closed_for_doctor) {
+                return $consult;
+            }
+            $living = $this->rules->living($consult->id);
+            $this->closing->close($consult, 'unable_to_complete', $reason, $by->id, forDoctor: true);
+            if ($living !== null) {
+                $this->drafts->handle($this->locks->prescription($living->id));
+            }
+            $part = $this->settings->int('refunds.not_enough_service_bp');
+            if ($part > 0) {
+                $this->refunds->owe($consult->booking_id, $part, 'call_not_enough');
+            }
+
+            return $consult;
+        }, 3);
+    }
+}

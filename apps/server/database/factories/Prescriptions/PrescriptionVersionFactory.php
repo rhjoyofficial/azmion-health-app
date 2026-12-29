@@ -11,6 +11,7 @@ use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\RuleSetFixtures;
 
 /**
@@ -42,13 +43,26 @@ final class PrescriptionVersionFactory extends Factory
     public function signed(): static
     {
         return $this->afterCreating(function (PrescriptionVersion $version): void {
-            $version->update(self::signature($version));
+            self::sign($version);
         });
+    }
+
+    /** Signs the draft, makes it the current version and writes the label, the way SignPrescription does. */
+    public static function sign(PrescriptionVersion $version): PrescriptionVersion
+    {
+        DB::transaction(function () use ($version): void {
+            $version->update(self::signature($version));
+            Prescription::query()->whereKey($version->prescription_id)
+                ->update(['current_version_id' => $version->id, 'status' => $version->version_no === 1 ? 'signed' : 'amended']);
+        });
+
+        return $version;
     }
 
     /**
      * The columns the signing update writes: the prescription's doctor, a logged-in session of that doctor, a 32-byte
-     * content hash and the mode snapshot (RT-32).
+     * content hash and the mode snapshot (RT-32), the words, the seal and the facts. The database looks at its own clock, so the
+     * signature carries the real time, also in a test that has frozen the program's.
      *
      * @return array<string, mixed>
      */
@@ -58,7 +72,7 @@ final class PrescriptionVersionFactory extends Factory
 
         return [
             'status' => 'signed',
-            'signed_at' => CarbonImmutable::now(),
+            'signed_at' => new CarbonImmutable(DB::selectOne('SELECT clock_timestamp() AS now')->now),
             'signed_by_doctor_id' => $doctorId,
             'signed_device_session_id' => DeviceSession::factory()->create([
                 'user_id' => Doctor::query()->whereKey($doctorId)->value('user_id'),
@@ -68,6 +82,12 @@ final class PrescriptionVersionFactory extends Factory
             'content_hash' => random_bytes(32),
             'mode_at_sign' => 'video',
             'video_seconds_at_sign' => 600,
+            'safety_facts_enc' => '{"allergies":{"answer":"none"}}',
+            'patient_words_enc' => '{"format":1,"part":"patient"}',
+            'record_words_enc' => '{"format":1,"part":"record"}',
+            'record_hash' => random_bytes(32),
+            'seal' => random_bytes(64),
+            'seal_key_id' => 'test',
         ];
     }
 
