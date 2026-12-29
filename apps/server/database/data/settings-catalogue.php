@@ -112,6 +112,9 @@ declare(strict_types=1);
  * Named departures of plan-WP-12 (decision 47; at the end of this file): NEW rate_limits.danger_check [60, 1] (decision 11),
  * and four rows with spec_row null, class none: booking.max_unpaid, booking.max_lapsed_per_day,
  * booking.danger_check_minutes, intake.voice_note.max_mb. booking.reschedule_min_hours has a new description (CR-36).
+ *
+ * Named departures of plan-WP-19 (decisions 18 and 19): two rows with spec_row null, noshow.free_after_doctor_move (class money)
+ * and doctor_emergency.tell_office_after (none).
  */
 
 return [

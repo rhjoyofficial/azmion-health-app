@@ -73,10 +73,13 @@ export function useHeldSeconds(payBy: string, serverNow: string): number {
 export function HoldClock({
     payBy,
     serverNow,
+    words = 'booking_steps.clock',
     onOver,
 }: {
     payBy: string;
     serverNow: string;
+    /** What runs out: the time to pay, or the time to answer. */
+    words?: 'booking_steps.clock' | 'booking_new_doctor.clock';
     /** Once, when the time is over. */
     onOver?: () => void;
 }) {
@@ -109,7 +112,7 @@ export function HoldClock({
             />
             {isOver ? (
                 <p className="text-body-strong text-text-warning">
-                    {t('booking_steps.clock.over')}
+                    {t(`${words}.over`)}
                 </p>
             ) : (
                 <p
@@ -119,9 +122,7 @@ export function HoldClock({
                     )}
                 >
                     {t(
-                        isShort
-                            ? 'booking_steps.clock.short'
-                            : 'booking_steps.clock.left',
+                        isShort ? `${words}.short` : `${words}.left`,
                     )}{' '}
                     <strong
                         role="timer"
@@ -133,10 +134,10 @@ export function HoldClock({
             )}
             <span role="status" className="sr-only">
                 {isOver
-                    ? t('booking_steps.clock.over')
+                    ? t(`${words}.over`)
                     : spoken === undefined
                       ? null
-                      : t('booking_steps.clock.spoken', { minutes: spoken })}
+                      : t(`${words}.spoken`, { minutes: spoken })}
             </span>
         </div>
     );

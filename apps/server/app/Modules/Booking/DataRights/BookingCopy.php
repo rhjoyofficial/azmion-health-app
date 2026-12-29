@@ -20,6 +20,9 @@ use App\Modules\Booking\Models\IntakeForm;
 use App\Modules\Booking\Models\IntakeFormTemplate;
 use App\Modules\Booking\Models\VoiceNote;
 use App\Modules\Booking\Support\BookingRefunds;
+use App\Modules\Booking\Support\DoctorOutOrder;
+use App\Modules\Booking\Support\DoctorsMove;
+use App\Modules\DoctorPortal\Support\Interventions;
 use App\Modules\Doctors\Support\BookedWith;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -54,6 +57,7 @@ final class BookingCopy
         private readonly PersonNames $names,
         private readonly BookedWith $with,
         private readonly BookingRefunds $refunds,
+        private readonly Interventions $interventions,
     ) {}
 
     public function write(string $key, string $personId, ExportBundle $bundle): void
@@ -67,6 +71,7 @@ final class BookingCopy
         $specialities = $this->with->specialities(self::each($bookings, 'speciality_id'), $locale);
         $ends = $this->with->ends(self::each($bookings, 'slot_id'));
         $moves = BookingMove::query()->whereIn('booking_id', $ids)->orderBy('moved_at')->orderBy('id')->get()->groupBy('booking_id');
+        $acted = $this->interventions->allOf($ids);
         $forms = IntakeForm::query()->whereIn('booking_id', $ids)->get()->keyBy('booking_id');
         $templates = IntakeFormTemplate::query()->whereIn('id', self::each($forms, 'template_id'))->get()->keyBy('id');
         $recordings = $this->recordings($ids);
@@ -82,8 +87,15 @@ final class BookingCopy
                 SectionPart::word("booking_label.{$booking->label}"), SectionPart::word("booking_status.{$booking->status}"), '৳'.$booking->fee_taka);
             $part->line('booking_made', self::time($booking->created_at), $who[$booking->booked_by_user_id]);
             foreach ($moves->get($booking->id) ?? [] as $move) {
+                if ($move->cause === DoctorsMove::PASSED) {
+                    continue; // The same time with another doctor: told below.
+                }
                 $part->line('booking_moved', self::time($move->from_start), SectionPart::word('booking_to'), self::time($move->to_start), $who[$move->moved_by],
-                    $move->cause === 'doctor_out' ? SectionPart::word('booking_refund.doctor_unavailable') : null);
+                    in_array($move->cause, ['doctor_out', DoctorsMove::MOVED], true) ? SectionPart::word('booking_refund.doctor_unavailable') : null);
+            }
+            foreach ($acted[$booking->id] ?? [] as $act) {
+                // What was done and when, never why: the reason is the doctor's own and may be an illness.
+                $part->line('booking_doctor_out', self::time($act->createdAt), SectionPart::word("booking_doctor_out.{$act->action}"), $act->action === DoctorOutOrder::PASS ? SectionPart::word("booking_pass.{$act->decision}") : null);
             }
             if ($booking->status === BookingStatus::Cancelled->value) {
                 $part->line('booking_cancelled', self::time($booking->cancelled_at), $booking->cancelled_by === null ? SectionPart::word('booking_by.system') : $who[$booking->cancelled_by]);
@@ -211,7 +223,7 @@ final class BookingCopy
     {
         $userIds = array_values(array_unique($userIds));
         $own = $this->names->loginsOf([$personId])[$personId] ?? null;
-        $staff = User::query()->whereIn('id', $userIds)->where('account_kind', 'staff')->pluck('id')->all();
+        $kinds = User::query()->whereIn('id', $userIds)->whereIn('account_kind', ['staff', 'doctor'])->pluck('account_kind', 'id')->all();
         $known = array_values(array_intersect($userIds, $this->known->of($personId)));
         $names = $this->names->ofLogins($known);
 
@@ -219,7 +231,7 @@ final class BookingCopy
         foreach ($userIds as $id) {
             $who[$id] = match (true) {
                 $id === $own => SectionPart::word('me'),
-                in_array($id, $staff, true) => SectionPart::word('booking_by.office'),
+                isset($kinds[$id]) => SectionPart::word($kinds[$id] === 'staff' ? 'booking_by.office' : 'booking_by.doctor'),
                 in_array($id, $known, true) => $names[$id] ?? SectionPart::word('booking_by.helper'),
                 default => SectionPart::word('former_member'),
             };

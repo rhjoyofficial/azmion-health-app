@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Booking\Http\Controllers\Admin\DoctorOutController;
 use App\Modules\Booking\Http\Controllers\Admin\OfficeBookingController;
 use App\Modules\Booking\Http\Middleware\LimitOfficeSearch;
 use App\Modules\Booking\Support\BookingPermissions;
@@ -13,6 +14,10 @@ Route::prefix('admin')->middleware(['auth', 'device-session', 'surface:admin', '
     ->name('admin.bookings.')->whereUuid('booking')->group(function (): void {
         Route::get('bookings', [OfficeBookingController::class, 'index'])->middleware(LimitOfficeSearch::class)->name('index');
         Route::get('bookings/{booking}', [OfficeBookingController::class, 'show'])->name('show');
+        // WP-19b: for a doctor on the phone. BookingPolicy::actForDoctor() is asked for each one, and never a booking of the own side.
+        Route::get('bookings/{booking}/pass-doctors', [DoctorOutController::class, 'show'])->middleware('can:'.BookingPermissions::DOCTOR_OUT)->name('doctor-out');
+        Route::post('bookings/{booking}/cannot-come', [DoctorOutController::class, 'store'])
+            ->middleware(['can:'.BookingPermissions::DOCTOR_OUT, 'throttle:booking_write'])->name('doctor-out.store');
         Route::post('bookings/{booking}/cancel', [OfficeBookingController::class, 'cancel'])->middleware('can:'.BookingPermissions::CHANGE)->name('cancel');
         Route::post('bookings/{booking}/called', [OfficeBookingController::class, 'called'])->middleware('can:'.BookingPermissions::CHANGE)->name('called');
     });

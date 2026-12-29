@@ -34,7 +34,7 @@ final class BookingSection implements PersonDataSection
 
     public function tables(): array
     {
-        return ['bookings', 'booking_status_history', 'booking_moves', 'danger_sign_checks', 'intake_forms', 'voice_notes'];
+        return ['bookings', 'booking_status_history', 'booking_moves', 'booking_interventions', 'danger_sign_checks', 'intake_forms', 'voice_notes'];
     }
 
     public function export(string $personId, ExportBundle $bundle): void
@@ -54,6 +54,7 @@ final class BookingSection implements PersonDataSection
             ->kept('bookings', DB::table('bookings')->where('person_id', $personId)->count(), self::RECORD)
             ->kept('booking_status_history', $ofBookings('booking_status_history'), self::RECORD)
             ->kept('booking_moves', $ofBookings('booking_moves'), self::RECORD)
+            ->kept('booking_interventions', $ofBookings('booking_interventions'), self::RECORD)
             ->kept('danger_sign_checks', DB::table('danger_sign_checks')->where('person_id', $personId)->count(), self::RECORD)
             ->kept('intake_forms', $ofBookings('intake_forms'), $until)
             ->kept('voice_notes', $ofBookings('voice_notes'), $until);

@@ -6,6 +6,7 @@ namespace App\Modules\Booking\Policies;
 
 use App\Core\Auth\BasePolicy;
 use App\Models\User;
+use App\Modules\Accounts\Support\BesideThem;
 use App\Modules\Accounts\Support\Scope;
 use App\Modules\Booking\Contracts\OwnMoney;
 use App\Modules\Booking\Models\Booking;
@@ -30,7 +31,8 @@ final class BookingPolicy extends BasePolicy
         private readonly BookingAccess $access,
         private readonly PermissionSet $permissions,
         private readonly RunningSupervisor $shifts,
-        private readonly OwnMoney $ownMoney,
+        private readonly BesideThem $beside,
+        private readonly OwnMoney $money,
     ) {}
 
     /** The person's side, or somebody the bookings were shared with. */
@@ -71,7 +73,10 @@ final class BookingPolicy extends BasePolicy
         }
         $helps = $doctorId !== null ? $this->shifts->is($doctorId) : $this->holds($user, ['OPS']);
 
-        return $helps && ! $this->ownMoney->isOwn($user, $booking->id) ? Response::allow() : $this->notFound();
+        // The same rule as for the doctor who gets a patient: whoever booked or paid, the patient, and everybody beside them.
+        $isOwn = $helps && $this->beside->among([$user->id], array_values(array_unique([$booking->booked_by_user_id, ...$this->money->payersOf($booking->id)])), $booking->person_id) !== [];
+
+        return $helps && ! $isOwn ? Response::allow() : $this->notFound();
     }
 
     /** The office list and one booking of it. */

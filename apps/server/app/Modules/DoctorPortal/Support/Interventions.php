@@ -134,6 +134,28 @@ final class Interventions
         }
     }
 
+    /**
+     * Everything that was ever done with these bookings, oldest first (the copy of a person's data).
+     *
+     * @param  list<string>  $bookingIds
+     * @return array<string, list<Intervention>> by booking
+     */
+    public function allOf(array $bookingIds): array
+    {
+        $all = [];
+        foreach ($bookingIds === [] ? [] : BookingIntervention::query()->whereIn('booking_id', $bookingIds)->orderBy('created_at')->orderBy('id')->get() as $row) {
+            $all[$row->booking_id][] = self::seen($row);
+        }
+
+        return $all;
+    }
+
+    /** The words of the reason, for whoever may act for a doctor. They are in no Intervention, so no page and no log carries them by chance. */
+    public function reasonOf(string $id): string
+    {
+        return (string) BookingIntervention::query()->whereKey($id)->sole(['reason'])->reason;
+    }
+
     private static function of(?BookingIntervention $row): ?Intervention
     {
         return $row === null ? null : self::seen($row);

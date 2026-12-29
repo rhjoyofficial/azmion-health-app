@@ -86,14 +86,14 @@ final class ActForDoctor
     /**
      * @return Intervention what was done; for the second tap with one key what the first one did
      *
-     * @throws BookingProblem not_open_any_more, too_late_for_doctor, offer_open, slot_taken, patient_busy, price_changed, pass_not_open, tap_used (409)
+     * @throws BookingProblem by_the_hour, not_open_any_more, too_late_for_doctor, offer_open, slot_taken, patient_busy, price_changed, pass_not_open, tap_used (409)
      * @throws StaleWrite the page is older than the booking
      * @throws NotFoundHttpException no such booking, or not one this login may act for
      */
     public function handle(User $by, string $bookingId, DoctorOutOrder $order): Intervention
     {
         $id = DB::transaction(function () use ($by, $bookingId, $order): string {
-            $seen = (Str::isUuid($bookingId) ? Booking::query()->find($bookingId, ['id', 'person_id', 'doctor_id', 'slot_id']) : null) ?? throw new NotFoundHttpException;
+            $seen = (Str::isUuid($bookingId) ? Booking::query()->find($bookingId, ['id', 'person_id', 'booked_by_user_id', 'doctor_id', 'slot_id', 'kind']) : null) ?? throw new NotFoundHttpException;
             $this->guard->hold($seen->person_id);
             // From here on the taps of one login stand in a row, so the question below is true to the commit.
             $this->signedIn->assert($by->id);
@@ -102,6 +102,10 @@ final class ActForDoctor
                 return $done->bookingId === $seen->id && $done->action === $order->action ? $done->id : throw new BookingProblem('tap_used');
             }
             $this->assertMay($by, $seen);
+            // A doctor now is paid by the hour and has no time in a calendar: the patient goes back into the line (WP-12b).
+            if ($seen->kind === BookingKind::Instant->value) {
+                throw new BookingProblem('by_the_hour');
+            }
             if ($seen->slot_id === null || $seen->doctor_id === null) {
                 throw new BookingProblem('not_open_any_more');
             }
@@ -210,8 +214,6 @@ final class ActForDoctor
         $done = $this->interventions->write(new NewIntervention(...$facts, newStart: $offer->startsAt, newDoctorId: $offer->doctorId, newSlotId: $offer->slotId,
             oldFeeTaka: $booking->fee_taka, newFeeTaka: $quote->feeTaka, decisionDueAt: $isDearer ? $until : null));
         if ($isDearer) {
-            // Asked now, not when the patient has said yes: an offer nobody can pay is none.
-            $this->money->offer($done->id);
             $this->notices->patient($booking, BookingNotices::OUT_OFFER);
 
             return $done;

@@ -25,6 +25,7 @@ export const workPages: Record<string, () => Promise<PageModule>> = {
         '!./pages/**/cards/**',
         '!./pages/**/tabs/**',
         '!./pages/admin/bookings/ask-refund.tsx',
+        '!./pages/patient/booking/cancel-dialog.tsx',
         '!./pages/admin/doctors/{credential-judge,marks}.tsx',
         '!./pages/admin/message-texts/{our-name,text-side,use-text-write}.tsx',
         '!./pages/admin/money/{night,request}.tsx',

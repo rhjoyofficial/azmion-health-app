@@ -25,6 +25,7 @@ final class MyBookingPages
         private readonly BookingParts $parts,
         private readonly IntakeParts $intake,
         private readonly MoveOffers $moves,
+        private readonly DoctorOutPart $doctorOut,
         private readonly CannotCome $cannotCome,
         private readonly Clock $clock,
     ) {}
@@ -102,6 +103,7 @@ final class MyBookingPages
             'refund' => $this->parts->refund($booking),
             'move' => $this->moves->of($booking, $day),
             'cancel' => $this->parts->cancelOffer($booking),
+            'doctorActed' => $this->doctorOut->line($booking),
             'rules' => $this->parts->rules($booking),
             'readers' => $this->parts->readers($viewer, $booking),
             'intake' => $this->intake->form($viewer, $booking),
