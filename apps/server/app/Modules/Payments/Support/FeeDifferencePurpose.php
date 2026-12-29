@@ -118,10 +118,17 @@ final class FeeDifferencePurpose implements CheckoutPurpose
         return $this->isOpen($pass) && $this->passes->accept($purposeId) ? PurposeAnswer::Given : PurposeAnswer::TooLate;
     }
 
-    /** Once the share of the first doctor was released, the consult has been and nothing of it can go to another doctor. */
+    /**
+     * Money is only taken for a pass whose entry can be made (PassBooks::read). Once the share of the first doctor was released, the consult
+     * has been; and of a consult with a price that gave nobody a share (a doctor paid by the hour) there is nothing to hand on.
+     */
     private function isOpen(PassDeal $pass): bool
     {
-        return $pass->isOffered && $pass->differenceTaka() > 0
-            && ! DoctorEarning::query()->where('booking_id', $pass->bookingId)->where('kind', 'consult')->whereNull('ended_at')->whereNotNull('released_at')->exists();
+        if (! $pass->isOffered || $pass->differenceTaka() <= 0) {
+            return false;
+        }
+        $share = DoctorEarning::query()->where('booking_id', $pass->bookingId)->where('kind', 'consult')->whereNull('ended_at')->first(['id', 'released_at']);
+
+        return $share === null ? $pass->oldTaka === 0 : $share->released_at === null;
     }
 }

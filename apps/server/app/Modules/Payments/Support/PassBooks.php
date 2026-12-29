@@ -24,7 +24,7 @@ final class PassBooks
     ) {}
 
     /**
-     * What the booking stands at before the pass, under the locks 9 to 13.
+     * What the booking stands at before the pass, under the locks 9 to 13. A consult that cost nothing has no share, and nobody loses one.
      *
      * @throws PaymentProblem share_released (409): the consult was, and nothing of it can be given to another doctor
      */
@@ -32,10 +32,10 @@ final class PassBooks
     {
         $booking = $this->bookings->lock($deal->bookingId) ?? throw new LogicException("pass {$deal->id} has no booking");
         $money = $this->reader->read($booking);
-        if ($money->earning === null) {
-            throw new LogicException("booking {$deal->bookingId} has no share of a doctor, so it cannot be passed on");
+        if ($money->earning === null && $deal->oldTaka > 0) {
+            throw new LogicException("booking {$deal->bookingId} has a price and no share of a doctor, so it cannot be passed on");
         }
-        if ($money->earning->released_at !== null) {
+        if ($money->earning?->released_at !== null) {
             throw new PaymentProblem('share_released');
         }
 
@@ -62,13 +62,13 @@ final class PassBooks
      */
     public function move(PassDeal $deal, ConsultMoney $money, array $dues = [], ?Purse $paid = null, ?MoneyBack $back = null): ?string
     {
-        $earning = $money->earning ?? throw new LogicException('read() refuses a booking without a share');
-        $first = new ConsultShare($earning->doctor_id, $money->shareLeftTaka(), $money->passThrough);
+        $earning = $money->earning;
+        $first = new ConsultShare($earning?->doctor_id, $money->shareLeftTaka(), $money->passThrough);
         $new = $this->newShare($deal, $money);
         $moves = $first->taka + $new->taka + array_sum($dues) + ($paid?->total() ?? 0) + ($back?->total() ?? 0);
         $entryId = $moves === 0 ? null : $this->postings->doctorChanged($deal->id, $first, $new, $money->leftToUsTaka(), $dues, $paid, $back);
 
-        $earning->forceFill(['clawed_back_taka' => $earning->share_taka, 'ended_at' => $this->clock->now()])->save();
+        $earning?->forceFill(['clawed_back_taka' => $earning->share_taka, 'ended_at' => $this->clock->now()])->save();
         DoctorEarning::query()->create([
             'doctor_id' => $deal->newDoctorId, 'kind' => 'consult', 'booking_id' => $deal->bookingId, 'share_taka' => $new->taka,
             'earned_at' => $this->clock->now(), 'posted_entry_id' => $new->taka === 0 ? null : $entryId,
