@@ -322,6 +322,48 @@ it('sends the difference back when the share was released while they were at the
     expect(Pay::check((string) $started->paymentId)->unused_reason)->toBe('too_late')->and(Pay::refunds())->toBe([['hold_expired_paid', 'approved', 200, 0, 200]]);
 });
 
+describe('a consult that cost nothing goes to a doctor who has a price', function (): void {
+    beforeEach(function (): void {
+        $this->booking = Pay::booked($this->user, $this->person->id, BookingFixtures::slot($this->first, '2027-01-18 09:00'));
+        DB::table('bookings')->where('id', $this->booking->id)->update(['fee_taka' => 0]);
+        Pay::start($this->user, $this->booking->id, shown: 0);
+    });
+
+    it('is paid at the bank: the new doctor has their share, the first one had none', function (): void {
+        $started = ($this->payNow)($passId = ($this->pass)(700), 700);
+        Pay::press((string) $started->paymentId);
+
+        expect(Pay::check((string) $started->paymentId)->status)->toBe('paid')->and(($this->fee)())->toBe(700)
+            ->and(($this->row)($passId))->toBe(['accepted', 'paid_now', $started->checkoutId, null, null])->and(($this->shares)())->toBe([[true, 560, 0, false]])
+            ->and(Pay::balances())->toBe([1100 => 1200, 2100 => 960, 4110 => 240])->and(Pay::refunds())->toBe([]);
+    });
+
+    it('is owed, and a cheaper doctor after that takes from the due', function (): void {
+        Pay::set('dues.max_open_taka', 1000);
+        expect(($this->yesAndOwe)(($this->pass)(700)))->toBe('due')->and(($this->shares)())->toBe([[true, 560, 0, false]])
+            ->and(Pay::balances())->toBe([1100 => 500, 1200 => 700, 2100 => 960, 4110 => 240]);
+
+        $this->next = CalendarFixtures::doctor();
+        ($this->handOver)(($this->pass)(300));
+        expect(PatientDue::query()->sole()->owed_taka)->toBe(300)->and(Pay::balances())->toBe([1100 => 500, 1200 => 300, 2100 => 640, 4110 => 160]);
+    });
+
+    it('goes to another doctor without a price, and nothing is booked', function (): void {
+        expect(($this->handOver)(($this->pass)(0)))->toBeNull()->and(($this->shares)())->toBe([[true, 0, 0, false]])->and(Pay::balances())->toBe(PASS13_BEFORE);
+    });
+});
+
+it('takes no money for a consult with a price of which no doctor has a share', function (): void {
+    // A doctor on duty is paid by the hour (decision 19): there is no share that could go to somebody else.
+    $this->booking = Pay::booked($this->user, $this->person->id, BookingFixtures::slot($this->first, '2027-01-18 09:00'));
+    DB::table('bookings')->where('id', $this->booking->id)->update(['kind' => 'instant']);
+    Pay::paid($this->user, $this->booking->id);
+    $before = Pay::balances();
+
+    expect(($this->shares)())->toBe([])->and(Pay::problem(fn () => ($this->payNow)(($this->pass)(700), 200))->problem)->toBe('nothing_to_pay')
+        ->and(Pay::balances())->toBe($before);
+});
+
 it('keeps the service charge of a booking that was sold with one', function (int $newTaka, array $books): void {
     Pay::set('payments.money_model', 'pass_through');
     $this->booking = Pay::booked($this->user, $this->person->id, BookingFixtures::slot($this->first, '2027-01-18 09:00'));

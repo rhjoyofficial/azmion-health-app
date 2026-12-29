@@ -14,6 +14,8 @@ use App\Modules\Payments\Contracts\PassMoney;
 use App\Modules\Payments\Models\DoctorEarning;
 use App\Modules\Payments\Models\PatientDue;
 use App\Modules\Payments\Models\Payment;
+use App\Modules\Payments\Support\Postings;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\BookingFixtures;
@@ -135,6 +137,53 @@ it('the offer ends while its money comes: the pass stands, or the difference goe
     expect($answer)->toBe(['waited' => true, 'value' => $moneyFirst ? false : 'paid too_late', 'error' => null])->and(($this->liveShares)())->toBe(1)
         ->and(($this->books)())->toBe($moneyFirst ? [1100 => 700, 2100 => 560, 4110 => 140] : [1100 => 700, 2100 => 400, 2210 => 200, 4110 => 100]);
 })->with(RacePair::LEVELS)->with(['the money first' => true, 'the end first' => false]);
+
+it('the share is released between the question whether the pass is open and its entry: the difference goes back alone, once', function (string $level): void {
+    $passId = ($this->pass)(700);
+    $paymentId = ($this->atTheBank)($passId);
+    config(['database.connections.race_pair_release' => config('database.connections.race_pair_first')]);
+    $release = static function (): void {
+        $was = DB::getDefaultConnection();
+        DB::setDefaultConnection('race_pair_release');
+        try {
+            DB::transaction(static function (): void {
+                $share = DoctorEarning::query()->sole();
+                DB::table('doctor_earnings')->where('id', $share->id)
+                    ->update(['released_at' => '2027-01-15 06:00:00+00', 'released_entry_id' => app(Postings::class)->earningsReleased($share->id, $share->doctor_id, 400)]);
+            });
+        } finally {
+            DB::setDefaultConnection($was);
+        }
+    };
+    // The booking has moved in this transaction, so the answer "open" was given already; the entry is still to come.
+    $isReleased = false;
+    DB::listen(static function (QueryExecuted $query) use (&$isReleased, $release): void {
+        if (! $isReleased && str_contains($query->sql, 'update "bookings" set "fee_taka"')) {
+            $isReleased = true;
+            $release();
+        }
+    });
+    $settles = fn (): array => $this->pair->on(function () use ($level, $paymentId): array {
+        DB::statement("SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL {$level}");
+
+        return RacePair::outcome(($this->settle)($paymentId));
+    });
+
+    $first = $settles();
+    $afterFirst = $this->pair->on(fn (): array => [Payment::query()->findOrFail($paymentId)->paid_at !== null, (int) DB::table('bookings')->where('id', $this->booking->id)->value('fee_taka')]);
+    $second = $settles();
+    $third = $settles();
+    DB::purge('race_pair_release');
+
+    // At REPEATABLE READ the database itself makes the transaction begin again, so the first try has the answer already.
+    expect($isReleased)->toBeTrue()
+        ->and($first)->toBe($level === 'REPEATABLE READ' ? ['value' => 'paid too_late', 'error' => null] : ['value' => null, 'error' => 'share_released'])
+        ->and($afterFirst)->toBe([$level === 'REPEATABLE READ', 500])
+        ->and($second)->toBe(['value' => 'paid too_late', 'error' => null])->and($third)->toBe($second)
+        ->and($this->pair->on(static fn (): array => Pay::refunds()))->toBe([['hold_expired_paid', 'approved', 200, 0, 200]])->and(($this->liveShares)())->toBe(1)
+        ->and($this->pair->on(static fn (): array => DB::table('booking_interventions')->pluck('patient_decision')->all()))->toBe(['pending'])
+        ->and(($this->books)())->toBe([1100 => 700, 2110 => 400, 2210 => 200, 4110 => 100]);
+})->with(RacePair::LEVELS);
 
 it('a cheaper doctor comes while the due of the booking goes to the bank: the due is netted, or the pass waits', function (string $level, bool $payFirst): void {
     $this->pair->committed(fn () => $this->passes->yesAndOwe(PassStandIn::pass($this->booking, 700), $this->user));
