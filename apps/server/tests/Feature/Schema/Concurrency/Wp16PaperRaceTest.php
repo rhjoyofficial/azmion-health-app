@@ -10,6 +10,7 @@ use App\Modules\Vault\Support\StoredPage;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\CallScene;
 use Tests\Support\RacePair;
+use Tests\Support\VaultPapers;
 
 /*
  * A paper beside a call (plan-WP-16 decision 19) with the REAL Action on two connections that commit: the picture takes seconds to come
@@ -30,7 +31,7 @@ it('takes no paper any more when the consult is called off in the same moment', 
     $scene = $this->scene;
     [$upload, $page] = $this->pair->committed(function () use ($scene): array {
         $upload = UploadSession::factory()->create(['person_id' => $scene->person->id, 'user_id' => $scene->patient->id, 'page_count' => 1]);
-        $file = StoredFile::factory()->create(['owner_person_id' => $scene->person->id]);
+        $file = StoredFile::query()->findOrFail(VaultPapers::row($scene->person->id));
 
         return [$upload->id, new StoredPage($file, 900, 1200)];
     });

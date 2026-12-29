@@ -75,6 +75,21 @@ function paper16_guest(CallScene $scene): User
     return $guest;
 }
 
+/** How many files of the patient there are. The doctor of the scene has files of their own. */
+function paper16_files(CallScene $scene): int
+{
+    return StoredFile::query()->where('owner_person_id', $scene->person->id)->whereNull('deleted_at')->count();
+}
+
+/** What stands instead of the title of a deleted paper, in Bangla: none of these logins chose a language. */
+function paper16_gone(): string
+{
+    expect(trans('call.papers.removed', [], 'en'))->toBe('This paper is no longer shown')
+        ->and(trans('call.papers.removed', [], 'bn'))->not->toBeIn(['call.papers.removed', 'This paper is no longer shown']);
+
+    return trans('call.papers.removed', [], 'bn');
+}
+
 /** @return list<string> the papers this login sees */
 function paper16_seen(User $user, string $url): array
 {
@@ -171,7 +186,7 @@ it('shows a hidden paper to the own side alone, and of a deleted one only that i
 
     expect(CallPagesContract::mismatches('CallPapers', paper16_list($this->scene->patient, $this->side)->json()))->toBe([]);
     foreach ([[$this->scene->patient, $this->side], [$guest, $guestUrl], [$this->scene->doctorLogin, $this->desk]] as [$user, $url]) {
-        expect(array_map(fn (array $one): array => [$one['id'], $one['title'], $one['url']], paper16_list($user, $url)->json('papers')))->toBe([[$id, 'This paper is no longer shown', null]]);
+        expect(array_map(fn (array $one): array => [$one['id'], $one['title'], $one['url']], paper16_list($user, $url)->json('papers')))->toBe([[$id, paper16_gone(), null]]);
     }
     paper16_as($this->scene->doctorLogin, $this->desk);
     $this->get($link)->assertNotFound();
@@ -247,7 +262,7 @@ it('takes papers from 30 minutes before until the consult is closed, and shows t
     paper16_send($this->scene->patient, $this->side)->assertStatus(409)->assertJsonPath('code', 'chat_closed');
     $seen = paper16_list($this->scene->patient, $this->side);
 
-    expect($seen->json('isOpen'))->toBeFalse()->and(array_column($seen->json('papers'), 'id'))->toBe([$id])->and(StoredFile::query()->whereNull('deleted_at')->count())->toBe(1);
+    expect($seen->json('isOpen'))->toBeFalse()->and(array_column($seen->json('papers'), 'id'))->toBe([$id])->and(paper16_files($this->scene))->toBe(1);
 });
 
 it('shows the next doctor no paper before the patient agreed to them', function (): void {
@@ -273,14 +288,14 @@ it('refuses what is no picture, with the words of the record, and keeps nothing'
     };
     paper16_send($this->scene->patient, $this->side, $bytes)->assertStatus(422)->assertJsonPath('code', $code)->assertJsonStructure(['errors' => ['file']]);
 
-    expect(VaultItem::query()->count())->toBe(0)->and(DB::table('call_messages')->count())->toBe(0)->and(StoredFile::query()->whereNull('deleted_at')->count())->toBe(0);
+    expect(VaultItem::query()->count())->toBe(0)->and(DB::table('call_messages')->count())->toBe(0)->and(paper16_files($this->scene))->toBe(0);
 })->with([['a PDF', 'wrong_type'], ['a virus', 'wrong_type'], ['too small', 'image_too_small'], ['half a picture', 'image_unreadable']]);
 
 it('keeps neither paper nor file when the consult is over before the picture is ready', function (): void {
     StoredFile::created(fn () => DB::table('consults')->where('id', $this->scene->consultId)->update(['status' => 'cancelled']));
     paper16_send($this->scene->patient, $this->side)->assertStatus(409)->assertJsonPath('code', 'chat_closed');
 
-    expect(VaultItem::query()->count())->toBe(0)->and(StoredFile::query()->whereNull('deleted_at')->count())->toBe(0);
+    expect(VaultItem::query()->count())->toBe(0)->and(paper16_files($this->scene))->toBe(0);
 });
 
 it('lists the newest 50, the newest first', function (): void {
@@ -319,7 +334,7 @@ it('holds no file of the record by itself: when the record lets it go, the bytes
     app()->call([new PurgeDeletedVaultFilesJob, 'handle']);
 
     expect(StoredFile::query()->findOrFail($item->file_id)->isDeleted())->toBeTrue()
-        ->and(array_map(fn (array $one): array => [$one['title'], $one['url']], paper16_list($this->scene->patient, $this->side)->json('papers')))->toBe([['This paper is no longer shown', null]]);
+        ->and(array_map(fn (array $one): array => [$one['title'], $one['url']], paper16_list($this->scene->patient, $this->side)->json('papers')))->toBe([[paper16_gone(), null]]);
 });
 
 it('writes no more papers than the limit of uploads', function (): void {
