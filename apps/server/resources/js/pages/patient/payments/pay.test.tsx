@@ -698,6 +698,17 @@ describe('what the page knows before a press', () => {
         },
     );
 
+    it('a first payment did not count: says that it goes back and that this is a new one', async () => {
+        renderKit(<Pay {...payPage} firstGoesBack />);
+
+        expect(screen.getByText(mine('first.title'))).toBeVisible();
+        expect(screen.getByText(mine('first.body'))).toHaveTextContent(
+            /goes back by itself.*new payment/,
+        );
+        expect(pay()).toBeEnabled();
+        await expectNoAxeViolations();
+    });
+
     it('the time is over: no button, and the way back to the booking', () => {
         renderKit(<Pay {...payPage} serverNow="2027-01-15T06:10:00.000Z" />);
 

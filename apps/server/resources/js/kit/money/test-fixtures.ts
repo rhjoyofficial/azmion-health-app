@@ -16,6 +16,7 @@ export const payPage: PayPage = {
     barName: null,
     payBy: '2027-01-15T06:10:00Z',
     checkedUntil: null,
+    firstGoesBack: false,
     serverNow: '2027-01-15T06:00:00.000Z',
     walletTaka: 200,
     withWallet: {

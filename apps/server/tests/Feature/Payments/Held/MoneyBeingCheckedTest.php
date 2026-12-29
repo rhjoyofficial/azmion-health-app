@@ -75,8 +75,9 @@ it('takes nothing from the wallet for it either', function (): void {
 it('says so on the page with the sum, in the app too', function (): void {
     expect(($this->page)("/{$this->booking->id}/pay", 'patient/payments/pay')['checkedUntil'])->toBeNull();
     ($this->risky)();
+    $page = ($this->page)("/{$this->booking->id}/pay", 'patient/payments/pay');
 
-    expect(($this->page)("/{$this->booking->id}/pay", 'patient/payments/pay')['checkedUntil'])->toBe(LOOKED_AT_UNTIL)
+    expect([$page['checkedUntil'], $page['firstGoesBack']])->toBe([LOOKED_AT_UNTIL, false])
         ->and(PeopleFixtures::api('get', "/api/v1/bookings/{$this->booking->id}/pay", [], PeopleFixtures::app($this->user))->assertOk()->json('data.checked_until'))->toBe(LOOKED_AT_UNTIL);
 });
 
@@ -97,24 +98,28 @@ it('goes on saying so when the kept time is over', function (): void {
     expect(($this->page)("/{$this->booking->id}", 'patient/booking/show')['own']['checkedUntil'])->toBe(LOOKED_AT_UNTIL);
 });
 
-it('can be paid again as soon as the held money goes back, while the time is still kept', function (): void {
+it('can be paid again as soon as the held money goes back, while the time is still kept, and says that this is a new payment', function (): void {
     $payment = ($this->risky)();
     app()->forgetScopedInstances();
     app(DecideHeldPayment::class)->refuse(OfficeFixtures::office(['FIN']), $payment->id, 'The bank said it is not fine.');
     Pay::commitChecks();
 
-    expect(($this->page)("/{$this->booking->id}/pay", 'patient/payments/pay')['checkedUntil'])->toBeNull()
+    $page = ($this->page)("/{$this->booking->id}/pay", 'patient/payments/pay');
+    expect([$page['checkedUntil'], $page['firstGoesBack']])->toBe([null, true])
+        ->and(PeopleFixtures::api('get', "/api/v1/bookings/{$this->booking->id}/pay", [], PeopleFixtures::app($this->user))->assertOk()->json('data.first_goes_back'))->toBeTrue()
         ->and(($this->page)("/{$this->booking->id}", 'patient/booking/steps')['checkedUntil'])->toBeNull();
     app()->forgetScopedInstances();
     Pay::paid($this->user, $this->booking->id);
     expect($this->booking->refresh()->status)->toBe('confirmed');
 });
 
-it('stays open for a payment when the held money can never buy it: another amount or currency', function (int $paisa, string $currency): void {
+it('stays open for a payment when the held money can never buy it, and says that this is a new one: another amount or currency', function (int $paisa, string $currency): void {
+    expect(($this->page)("/{$this->booking->id}/pay", 'patient/payments/pay')['firstGoesBack'])->toBeFalse();
     $id = (string) Pay::start($this->user, $this->booking->id)->paymentId;
+    app()->forgetScopedInstances();
     app(SettlePayment::class)->handle($id, [new BankTry(BankState::Valid, 'B-1', 'V-1', $paisa, $currency)]);
-    expect(Payment::query()->findOrFail($id)->status)->toBe('on_hold')
-        ->and(($this->page)("/{$this->booking->id}/pay", 'patient/payments/pay')['checkedUntil'])->toBeNull();
+    $page = ($this->page)("/{$this->booking->id}/pay", 'patient/payments/pay');
+    expect(Payment::query()->findOrFail($id)->status)->toBe('on_hold')->and([$page['checkedUntil'], $page['firstGoesBack']])->toBe([null, true]);
 
     app()->forgetScopedInstances();
     Pay::paid($this->user, $this->booking->id);
