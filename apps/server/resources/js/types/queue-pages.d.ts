@@ -168,7 +168,7 @@ export type DutyDeskPage = {
     shiftEndsAt: string | null;
     /** Why: the switch; null without a shift. Who: duty. Basis: plan-WP-11 D44. */
     switch: DutySwitch | null;
-    /** Why: POST { availability } of WP-11 (`console.duty.status`), as on the page of the shifts. Who: duty. Basis: plan-WP-11 D44. */
+    /** Why: POST { status } of WP-11 (`console.duty.status`), as on the page of the shifts. Who: duty. Basis: plan-WP-11 D44. */
     statusUrl: string;
     /** Why: how many wait; a number and nothing else. Who: duty. Basis: spec/05 l.396. */
     waiting: number;

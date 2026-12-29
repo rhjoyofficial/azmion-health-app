@@ -1755,6 +1755,114 @@ paths:
                 '409': { $ref: '#/components/responses/Problem' }
                 '422': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
+    /duty/queue:
+        get:
+            operationId: showDutyQueue
+            summary: 'The line of "a doctor now", as the reader may see it.'
+            description: 'A duty doctor gets two numbers, the own open offer and the own patient, never another patient. `line` is there only for the supervisor of a shift that runs at this moment; its names are written into the access log. Without a running shift of the own everything is empty.'
+            tags: [Doctor app]
+            security:
+                - bearer: []
+            parameters:
+                - name: cursor
+                  in: query
+                  description: The `next_cursor` of the page before; for the supervisor only.
+                  schema: { type: string, maxLength: 300 }
+            responses:
+                '200':
+                    description: The line now.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        $ref: '#/components/schemas/DutyQueue'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /duty/offers/current:
+        get:
+            operationId: showMyOffer
+            summary: 'The one open offer for this doctor, or none.'
+            tags: [Doctor app]
+            security:
+                - bearer: []
+            responses:
+                '200':
+                    description: The offer; null when there is none.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        oneOf:
+                                            - $ref: '#/components/schemas/DutyOffer'
+                                            - type: 'null'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /duty/offers/{entry}/accept:
+        post:
+            operationId: acceptMyOffer
+            summary: 'Take the patient of the own offer.'
+            description: 'Problems: idempotency_key_required (400); offer_expired (409) one second too late, or when the offer moved on. A second yes answers with the same patient. 404 for a doctor of another shift.'
+            tags: [Doctor app]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/QueueEntryId' }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            responses:
+                '200':
+                    description: The patient is yours. Null when the patient left in the same moment.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        oneOf:
+                                            - $ref: '#/components/schemas/DutyPatient'
+                                            - type: 'null'
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /duty/offers/{entry}/decline:
+        post:
+            operationId: declineMyOffer
+            summary: 'Say no to the own offer; the next free doctor is asked at once.'
+            description: 'Problems: idempotency_key_required (400); offer_expired (409). A second no says nothing. The doctor stays on duty.'
+            tags: [Doctor app]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/QueueEntryId' }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            responses:
+                '204':
+                    description: The offer went on to the next doctor.
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
     /auth/otp/request:
         post:
             operationId: requestCode
@@ -4516,6 +4624,11 @@ components:
             schema:
                 type: string
                 format: uuid
+        QueueEntryId:
+            name: entry
+            in: path
+            required: true
+            schema: { type: string, format: uuid }
         BookingId:
             name: booking
             in: path
@@ -6000,6 +6113,111 @@ components:
                                 { type: 'null' },
                             ],
                     }
+        DutyOffer:
+            description: The one open offer of a duty doctor. No name, no age and no sign of the patient comes before the yes.
+            type: object
+            additionalProperties: false
+            required: [entry_id, mode, entered_at, offer_expires_at]
+            properties:
+                entry_id: { type: string, format: uuid }
+                mode: { type: string, enum: [video, audio] }
+                entered_at: { type: string, format: date-time }
+                offer_expires_at: { type: string, format: date-time }
+        DutyPatient:
+            description: The patient this doctor said yes to. `signs` is health data.
+            type: object
+            additionalProperties: false
+            required:
+                [entry_id, booking_id, name, mode, label, assigned_at, signs]
+            properties:
+                entry_id: { type: string, format: uuid }
+                booking_id: { type: string, format: uuid }
+                name: { type: [string, 'null'] }
+                mode: { type: string, enum: [video, audio] }
+                label:
+                    { type: string, enum: [first, follow_up, bmdc_follow_up] }
+                assigned_at: { type: string, format: date-time }
+                signs:
+                    description: The danger signs that were ticked, in the language asked for.
+                    type: array
+                    items: { type: string }
+        DutyLineRow:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    entry_id,
+                    name,
+                    mode,
+                    state,
+                    is_first,
+                    entered_at,
+                    wait_until,
+                    doctor_name,
+                    assigned_at,
+                    needs_person,
+                ]
+            properties:
+                entry_id: { type: string, format: uuid }
+                name: { type: [string, 'null'] }
+                mode: { type: string, enum: [video, audio] }
+                state: { type: string, enum: [waiting, offered, assigned] }
+                is_first:
+                    { type: boolean, description: 'Stands first. Never why.' }
+                entered_at: { type: string, format: date-time }
+                wait_until:
+                    description: When the money goes back by itself; null with a doctor.
+                    type: [string, 'null']
+                    format: date-time
+                doctor_name: { type: [string, 'null'] }
+                assigned_at: { type: [string, 'null'], format: date-time }
+                needs_person: { type: boolean }
+        DutyQueue:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    shift_ends_at,
+                    availability,
+                    waiting,
+                    doctors,
+                    offer,
+                    patient,
+                    line,
+                ]
+            properties:
+                shift_ends_at:
+                    description: The end of the own shift that runs; null without one.
+                    type: [string, 'null']
+                    format: date-time
+                availability:
+                    type: [string, 'null']
+                    enum: ['off', available, away, busy, null]
+                waiting: { type: integer, minimum: 0 }
+                doctors: { type: integer, minimum: 0 }
+                offer:
+                    oneOf:
+                        - $ref: '#/components/schemas/DutyOffer'
+                        - type: 'null'
+                patient:
+                    oneOf:
+                        - $ref: '#/components/schemas/DutyPatient'
+                        - type: 'null'
+                line:
+                    oneOf:
+                        - type: 'null'
+                        - type: object
+                          additionalProperties: false
+                          required: [rows, next_cursor]
+                          properties:
+                              rows:
+                                  type: array
+                                  maxItems: 20
+                                  items:
+                                      {
+                                          $ref: '#/components/schemas/DutyLineRow',
+                                      }
+                              next_cursor: { type: [string, 'null'] }
         DutySwitch:
             type: object
             additionalProperties: false

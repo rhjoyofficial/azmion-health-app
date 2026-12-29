@@ -7,6 +7,7 @@ namespace App\Modules\Booking\Http\Controllers\Console;
 use App\Models\User;
 use App\Modules\Booking\Actions\Queue\AcceptOffer;
 use App\Modules\Booking\Actions\Queue\DeclineOffer;
+use App\Modules\Booking\Actions\Queue\FinishPatient;
 use App\Modules\Booking\Actions\Queue\OfferByHand;
 use App\Modules\Booking\Actions\Queue\ShowDutyDesk;
 use App\Modules\Booking\Actions\Queue\ShowLine;
@@ -34,6 +35,14 @@ final class DutyDeskController
     public function decline(Request $request, string $entry, DeclineOffer $decline): RedirectResponse
     {
         $decline->handle(self::doctor($request), strtolower($entry));
+
+        return redirect()->route('console.duty.index', status: 303);
+    }
+
+    /** Only on a machine of ours (routes/console-duty-practice.php). */
+    public function finish(Request $request, string $entry, FinishPatient $finish): RedirectResponse
+    {
+        $finish->handle(self::doctor($request), strtolower($entry));
 
         return redirect()->route('console.duty.index', status: 303);
     }
