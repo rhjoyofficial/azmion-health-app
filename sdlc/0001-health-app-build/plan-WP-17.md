@@ -236,7 +236,7 @@ The signing trigger is the net under the program: a morphine line cannot be sign
 
 ### Checking
 
-8. **Signing is locked on a real website until all of this is true:** the active medicine list is not a sample; the active rules were published by two people; the contents list has the law's names; no question about a content is open for a medicine of the active list; a sealing key is there; 17b is built. `SigningReady` says which one is missing; the health page shows it. **`rx.signing_enabled` set to "yes" by hand does not open the lock:** both must say yes.
+8. **Signing is locked on a real website until all of this is true:** the active medicine list is not a sample; the active rules were published by two people; the contents list has the law's names; no question about a content is open for a medicine of the active list; a sealing key is there; 17b is built. `SigningReady` says which one is missing; the page of the contents shows it to who can do something about it (not the public health answer: a website that waits for its list is not ill). **`rx.signing_enabled` set to "yes" by hand does not open the lock:** both must say yes.
 9. **One checker, `CheckPrescription`,** without any writing. It runs when the draft is saved, in the preview, and again inside the signing. Only the last one counts. Every rule for every content of the medicine is asked; the strongest answer wins (refuse, warn, allow; spec/08 3.4) and all reasons are shown. **A mixture is checked by each of its contents.** Today a rule for "codeine" does not see "paracetamol + codeine".
 10. **Never by telemedicine: a list in the database, not in the head of a rule editor.** It holds what the first schedule of the Act names, with salts and both spellings, plus tapentadol. It wins over every rule. Why so strict: BMDC forbids narcotics and psychotropics, and the Act says which medicines are that. That BMDC's own lists name six of them is a contradiction that a computer must not settle by itself. (Question 1.)
     - **Adding a name: one clinician, at once. Taking one off: two named clinicians,** held by the database, with reason and source, in the audit log. Each time anew: a yes that was used once is used up.
@@ -424,9 +424,11 @@ Every write takes the row version or an idempotency key. A route without a line 
 | POST `/console/consults/{consult}/close` | `doctor_portal.consults.close`, own consult; not `mayPractise` | which case (24; `unable_to_complete` only with the outcome `not_enough`, else 409 with the number of our office), reason, key | 10 a minute | audit |
 | POST `/admin/consults/{consult}/close-for-doctor` | NEW key `prescriptions.consults.close_for_doctor`: supervisor, medical lead; fresh second step | reason, key | 10 a minute | audit, money through `RefundDoor`, notice |
 | POST `/console/prescriptions/{prescription}/change` | `...amend`, the signer | reason, key | 10 a minute | audit |
+| GET `/console/prescriptions/{prescription}` | `...cancel`, the signer; also after the 14 days (26) | none | `api` | access log; this one paper and nothing else of the patient |
 | POST `/console/prescriptions/{prescription}/cancel` | `...cancel`, the signer | reason, key | 10 a minute | audit, notices |
 | POST `/admin/prescriptions/{prescription}/cancel` | `...cancel` (medical lead), fresh second step | reason, key | 10 a minute | audit, notices |
-| GET `/admin/prescriptions/{prescription}` | `...read` (supervisor, medical lead), both signed parts | written reason | `api` | access log with the reason |
+| GET `/admin/prescriptions/{prescription}` | `...read` (supervisor, medical lead and no other role that holds the key) | none | `api` | nothing: the page shows the number and asks for the reason |
+| POST `/admin/prescriptions/{prescription}/read` | same; both signed parts | written reason, in the body: an address stands in the log of every web server | `api` | access log, audit with the reason |
 | GET `/console/medicines` | `prescriptions.medicines.search` | 2 letters at least, 20 rows | 120 a minute | nothing |
 | GET, POST `/console/reports/{chat}` | `doctor_portal.chats.answer`, own chat | answer in words, or "offer a visit" | 10 a minute | access log, notice |
 | GET `/admin/contents`, POST `.../{ingredient}/forbid` | `prescriptions.medicine_rules.edit` | source, reason | `api` | audit |
@@ -603,6 +605,19 @@ ASSUMPTION for the sums: 100 prescriptions a day at the start, 3 lines each, 40 
 8. Four sentences to sign: "Do not stop this medicine suddenly" (10); the two about private medicines (17); the end of "until the next visit" (37).
 9. What a parent may learn of what a child under 16 told the doctor (with the lawyer).
 10. **The answer "no" to "Did the patient see you in person?" (12).** As built it is written into the signed record and does not stop the signature; the doctor has ticked the warning. Shall "no" refuse the medicine instead? One line of the rules would change.
+11. **Printing mistakes of the law whose meaning is not certain.** The printed word and the likely substance are both blocked until you decide:
+    - "etrophine" (class ka item 4): etorphine? "hydromorphine" (ka 4): hydromorphone? "asscetrophine" (ka 6): acetorphine?
+    - "etyptamine" (ka 6): etryptamine? "psilotsin" (ka 6): psilocin? "narcodeine" (ka 6): norcodeine?
+12. **Two real medicines that the law names as chemicals** (ka 8): ergometrine (after a birth) and pseudoephedrine (for a cold), with ergotamine and ephedrine. Blocked until you decide.
+13. **Alcohol.** Ethanol, the spirits for the skin and "all other alcohols" (kha 3, ga 2) are not blocked: they stand in harmless medicines as a solvent. Wood spirit (methanol) is blocked. Is that right?
+
+### What the list "never" catches, and what it does not
+
+- **The sentence that ties the law to telemedicine:** BMDC, Telemedicine Guidelines 2020, table in 5.7.4, "Prohibited": "Any Narcotic and Psychotropic substance listed in the Narcotic Drugs and Psychotropic Substances Act" (`research/R5-BMDC-GUIDELINE-AUDIT-2026-12-03.md`, row 15). The schedule of the law itself does not speak of telemedicine. That BMDC means our Act of 2018 is our reading (for the lawyer, point 5).
+- **Read twice.** Two readers read the pictures of the schedule without each other's list (385 lines in the second reading). `NamesOfTheLawTest` compares them both ways; every line is either forbidden or left out with a written reason.
+- **It catches:** every substance the schedule names, as printed and as it is really called, by its British and American name; every salt, because the name of the substance stands in it ("fentanyl citrate"); the same words in a typed brand, and in advice, tests and own words (there the doctor ticks).
+- **It does not know by itself:** ka 7, kha 5 and ga 4 also forbid isomers, derivatives and analogues without naming them. A derivative with a name of its own (for example esketamine, or methylergometrine) is not found by its name.
+- **What stands behind that gap:** a content that is not on our list cannot be written at all. It comes on the list only when two people have looked at it, and one of their questions is whether the schedule means it. So an unknown derivative is stopped, not let through; the danger is a wrong yes of two people.
 
 ## For the lawyer, before real patients
 
