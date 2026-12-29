@@ -397,16 +397,23 @@ it('C13: the doctor is seen in the second in which the no-show is decided, and o
     $answer = $this->pair->raceThenAgain($level, $seenFirst ? $look : $end, $seenFirst ? $end : $look);
 
     // That they came a second too late is written down all the same: a person may overrule the no-show.
-    [$seen, $opened] = $this->pair->on(function () use ($scene): array {
+    expect($answer)->toBe(['waited' => true, 'value' => ! $seenFirst, 'error' => null])
+        ->and(array_slice(($this->state)(), 0, 3))->toBe($seenFirst ? ['waiting', null, 'confirmed'] : ['cancelled', null, 'no_show_doctor'])
+        ->and($this->pair->on(fn (): bool => $scene->place($scene->doctorLogin)->seen_at !== null))->toBeTrue();
+
+    // And now the doctor presses "Start".
+    $start = $this->pair->on(function () use ($scene): array {
+        app()->forgetScopedInstances();
         $scene->clock->advance('1 second');
 
-        return [$scene->place($scene->doctorLogin)->seen_at !== null, RacePair::outcome(function () use ($scene): bool {
+        return RacePair::outcome(function () use ($scene): bool {
             app(StartCall::class)->handle($scene->doctorLogin, $scene->consultId);
+            app(OpenGate::class)->handle($scene->consultId);
 
-            return app(OpenGate::class)->handle($scene->consultId);
-        })['value'] === true || $scene->session()->gate_opened_at !== null];
+            return $scene->session()->gate_opened_at !== null;
+        });
     });
-    expect($answer['waited'])->toBeTrue()->and($answer['error'])->toBeNull()->and($seen)->toBeTrue()->and($opened)->toBe($seenFirst)
+    expect($start)->toBe($seenFirst ? ['value' => true, 'error' => null] : ['value' => null, 'error' => 'call_over'])
         ->and(array_slice(($this->state)(), 0, 3))->toBe($seenFirst ? ['in_progress', null, 'in_call'] : ['cancelled', null, 'no_show_doctor']);
 })->with(RacePair::LEVELS)->with(['the look first' => true, 'the no-show first' => false]);
 

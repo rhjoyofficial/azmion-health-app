@@ -634,6 +634,43 @@ describe('a break', () => {
         expect(lines.opened.some((one) => one.isStopped)).toBe(false);
     });
 
+    it('asks for no new place while its own "Leave" is still on the way', async () => {
+        const store = await inside();
+        const answer = requestJson.getMockImplementation()!;
+        let left = () => {};
+        requestJson.mockImplementation(async (url: string) => {
+            if (url === '/leave') {
+                await new Promise<void>((done) => (left = done));
+            }
+
+            return answer(url);
+        });
+        void store.leave();
+        const back = store.join();
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(store.snapshot().phase).toBe('entering');
+        expect(asked('/token')).toHaveLength(1);
+
+        left();
+        await vi.advanceTimersByTimeAsync(10);
+        await back;
+        expect(store.snapshot().phase).toBe('inside');
+        expect(asked('/token')).toHaveLength(2);
+    });
+
+    it('does not wait for ever for the answer to "Leave"', async () => {
+        const store = await inside();
+        const answer = requestJson.getMockImplementation()!;
+        requestJson.mockImplementation((url: string) =>
+            url === '/leave' ? new Promise(() => {}) : answer(url),
+        );
+        void store.leave();
+        void store.join();
+        await vi.advanceTimersByTimeAsync(6_000);
+
+        expect(store.snapshot().phase).toBe('inside');
+    });
+
     it('does not fight with another device', async () => {
         const store = await inside();
         lines.all[0]?.on.gone('other_device');

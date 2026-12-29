@@ -12,7 +12,22 @@ RESULTS_TABLE
 
 `scripts/call-journeys.sh`: a patient on a phone-sized page and a doctor on a wide one, made-up camera and microphone, a real call server, every step by a press of a button.
 
-JOURNEY_TABLE
+All ten steps passed in one run on `cf47dfaaa` (log `journey17`, exit 0), before the merge of group D.
+
+| Step | What was seen |
+|---|---|
+| 1 | from the booking to the page of the call with one press, both |
+| 2 | inside after "Join": patient 863 ms, doctor 836 ms |
+| 3 | for three seconds before "Start" not one packet of the other |
+| 4 | after "Start" both hear each other within 1437 ms and see each other within 1558 ms |
+| 5 | the page is loaded again: the patient is back in the call and hears |
+| 6 | 200 kbps down for a minute: 100 of 100 pieces of sound, no picture |
+| 7 | ten times "Leave" and "Join": the first sound after 1154 to 1687 ms, and the doctor hears the patient again |
+| 8 | a second device stays out, takes the call over when asked, and the first one takes it back |
+| 9 | "End": line, camera and microphone are off on both sides, the doctor answers the question, the call is over on both pages |
+| 10 | no fault on either page (two harmless words of the call library are named in the script), no address asked but ours, the live line and the call server |
+
+**One run before it failed at step 7** (`journey15`): one join of ten took 12.2 seconds. The practice server had stood still for some seconds (why is not proven; the PC carried other runs), so "Leave" was carried out after the patient had come back, and threw out the new connection. The page now waits for the answer to its "Leave", 5 seconds at most. The two runs after that repair needed 921 to 1687 ms.
 
 **From "Start" to the first sound: what took so long, and what was changed.** The first journeys heard each other 5.2 to 7 seconds after "Start", 10 seconds after a reload. The goal is under 3 seconds.
 
@@ -57,7 +72,7 @@ JOURNEY_TABLE
 | "Not there" because our side stood still | unknown is an answer of its own; nobody loses money on it | `PresenceTest`, `EveryEndTest` |
 | Two do one thing at the same time | the rows are locked in one order; the loser gets a clean answer | `Wp16RaceTest` C1 to C13 |
 | A no-show beside a call | seen, token and "I could not get in" take the booking first; the no-show of WP-12b judges under the same lock | `Wp16RaceTest` C13 (the no-show written by hand after `CheckNoShows::end` until both stand in one tree) |
-| A booking held by an empty room | only a call that really runs counts as "still busy", and never past grace + `noshow.doctor_busy_extra_minutes` | `PresenceTest` |
+| A booking held by an empty room | only a call that really runs counts as "still busy", and never past grace + `noshow.doctor_busy_extra_minutes` | `PresenceTest`. Each part of the rule was taken out once in a copy (log `rule-out`): never busy, 3 tests red; no time limit, 3 red; a room without a patient counts, 1 red. The whole rule: green in `calls7` |
 | The doctor of a consult reads the record of the patient | the right comes from the consult and goes with it: after a pass the new doctor reads nothing before a new yes; an item the patient hid stays hidden | `DoctorReadsVaultTest` |
 | The camera on another page | `Permissions-Policy` gives the camera to the call pages alone; no other page of the app asks for it (checked by hand with git grep: only the microphone for the voice form, no `capture` field) | `CallPageTest` |
 | Names on a locked screen | the SMS of a ring names nobody | `RingTest` |
@@ -65,7 +80,6 @@ JOURNEY_TABLE
 
 ## Not checked
 
-- The seven tests of "the call before runs late" were never seen red for the rule itself: in their first run they failed on their setup. The test with the setting 0 plays the same scene without the rule and gives "doctor missing".
 - The two stand-ins in the races (closing for the doctor of WP-17, the no-show of WP-12b) against the real actions: to be done where the trees meet.
 - For the doctor of the consult there is no page yet with a LIST of the papers of the patient, and an emergency access is still refused by `PrivacyFilter` (both WP-19).
 

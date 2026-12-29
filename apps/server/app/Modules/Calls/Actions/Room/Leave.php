@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Calls\Actions\Room;
 
+use App\Core\Audit\AuditContext;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Calls\Events\ConsultMoved;
@@ -16,10 +17,11 @@ use Illuminate\Support\Facades\DB;
 /**
  * "Leave" of somebody who is in the call: out at once, not after the 20 seconds in which LiveKit waits for a phone. The doctor may leave
  * this way too; the consult goes on and the breaks are judged by the look. A new token brings the person back.
+ * Only the device that has the place can leave it: a late word of the other one throws nobody out.
  */
 final class Leave
 {
-    public function __construct(private readonly ConsultRows $rows, private readonly CallServer $server, private readonly Clock $clock) {}
+    public function __construct(private readonly ConsultRows $rows, private readonly CallServer $server, private readonly AuditContext $context, private readonly Clock $clock) {}
 
     public function handle(User $user, string $consultId): void
     {
@@ -27,7 +29,7 @@ final class Leave
             $consult = $this->rows->lock($consultId);
             $session = $this->rows->openSession($consultId);
             $place = $session === null ? null : $this->rows->participants($session->id)->firstWhere('user_id', $user->id);
-            if ($session === null || $place === null || $place->removed_at !== null) {
+            if ($session === null || $place === null || $place->removed_at !== null || $place->device_session_id !== $this->context->deviceSessionId()) {
                 return null;
             }
             $now = $this->clock->now();
