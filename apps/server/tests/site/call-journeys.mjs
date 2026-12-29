@@ -305,6 +305,14 @@ async function narrowLine(bits) {
     };
 }
 
+/** Of 50 pieces of sound a second at least half arrive now. The line of the doctor stays open, so its sum says nothing. */
+async function hearsNow(one) {
+    const before = (await one.heard()).sound;
+    await one.page.waitForTimeout(1000);
+
+    return (await one.heard()).sound - before >= 25;
+}
+
 async function until(what, test, limit = 30_000) {
     const began = Date.now();
     while (Date.now() - began < limit) {
@@ -520,9 +528,8 @@ try {
             say(`   slow, ${times.at(-1)} ms: ${await patient.since(pressed)}`);
         }
     }
-    await until(
-        'the doctor hears the one who came back',
-        async () => (await doctor.heard()).sound > 0,
+    await until('the doctor hears the one who came back', () =>
+        hearsNow(doctor),
     );
     say(
         `7. From "Join" to the first sound, ten times: ${times.join(', ')} ms. The doctor hears the patient too.`,
@@ -576,9 +583,8 @@ try {
         'the first device is back',
         async () => (await patient.heard()).sound > 0,
     );
-    await until(
-        'the doctor hears the first device again',
-        async () => (await doctor.heard()).sound > 0,
+    await until('the doctor hears the first device again', () =>
+        hearsNow(doctor),
     );
     say(
         '8. A second device said that the call runs elsewhere and stayed out, took it over when asked, and gave it back.',
