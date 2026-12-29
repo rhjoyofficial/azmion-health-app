@@ -161,8 +161,8 @@ describe('complaints', function (): void {
         schemaRefuses(fn () => Complaint::factory()->create($values), $constraint);
     })->with([
         'category' => [['category' => 'rudeness'], 'complaints_category_check'],
-        'status' => [['status' => 'reopened'], 'complaints_status_check'],
-        'closed without a time' => [['status' => 'closed'], 'complaints_closed_check'],
+        'status' => [['status' => 'reopened'], 'a new one starts as open'],
+        'closed at once' => [['status' => 'closed'], 'a new one starts as open'],
         'missing person' => [['person_id' => supportMissingId()], 'complaints_person_id_foreign'],
         'missing raiser' => [['raised_by' => supportMissingId()], 'complaints_raised_by_foreign'],
         'missing booking' => [['booking_id' => supportMissingId()], 'complaints_booking_id_foreign'],
@@ -181,7 +181,7 @@ describe('complaints', function (): void {
     });
 
     it('keeps the description and resolution encrypted', function (): void {
-        $complaint = Complaint::factory()->closed()->create(['description_enc' => 'Doctor never joined', 'resolution_enc' => 'Refund issued']);
+        $complaint = Complaint::factory()->closed('Refund issued')->create(['description_enc' => 'Doctor never joined']);
         $raw = DB::table('complaints')->where('id', $complaint->id)->first();
 
         expect($raw->description_enc)->not->toContain('Doctor never joined')
@@ -234,10 +234,10 @@ describe('complaint_events', function (): void {
         schemaRefuses(fn () => DB::statement('TRUNCATE complaint_events'), 'append-only table complaint_events');
     });
 
-    it('makes a complaint with history undeletable: the CASCADE meets the append-only trigger', function (): void {
+    it('lets a complaint with its history leave only by retention', function (): void {
         $row = ComplaintEvent::factory()->create();
 
-        schemaRefuses(fn () => Complaint::query()->whereKey($row->complaint_id)->delete(), 'append-only table complaint_events');
+        schemaRefuses(fn () => Complaint::query()->whereKey($row->complaint_id)->delete(), 'complaints: rows leave only by retention');
     });
 
     it('keeps the user who wrote an event (RESTRICT)', function (): void {
@@ -312,10 +312,10 @@ describe('support_messages', function (): void {
         schemaRefuses(fn () => DB::statement('TRUNCATE support_messages'), 'append-only table support_messages');
     });
 
-    it('makes a thread with messages undeletable: the CASCADE meets the append-only trigger', function (): void {
+    it('lets a thread with its messages leave only by retention', function (): void {
         $row = SupportMessage::factory()->create();
 
-        schemaRefuses(fn () => SupportThread::query()->whereKey($row->thread_id)->delete(), 'append-only table support_messages');
+        schemaRefuses(fn () => SupportThread::query()->whereKey($row->thread_id)->delete(), 'support_threads: rows leave only by retention');
     });
 });
 
@@ -331,9 +331,8 @@ describe('support_tasks', function (): void {
     ]);
 
     it('accepts a call-back about a real booking, any consult uuid until 001100, and an encrypted outcome', function (): void {
-        $task = SupportTask::factory()->create([
-            'kind' => 'call_back', 'booking_id' => Booking::factory(), 'consult_id' => Consult::factory(),
-            'status' => 'done', 'assigned_to' => User::factory()->kind('staff'), 'outcome_note_enc' => 'Patient rebooked',
+        $task = SupportTask::factory()->done('Patient rebooked')->create([
+            'kind' => 'call_back', 'booking_id' => Booking::factory(), 'consult_id' => Consult::factory(), 'assigned_to' => User::factory()->kind('staff'),
         ]);
 
         expect(DB::table('support_tasks')->where('id', $task->id)->value('outcome_note_enc'))->not->toContain('rebooked')
