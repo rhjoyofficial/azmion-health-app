@@ -7,7 +7,8 @@ namespace App\Modules\Prescriptions\Actions;
 use App\Core\Auth\Contracts\StillSignedIn;
 use App\Core\Settings\SettingsService;
 use App\Models\User;
-use App\Modules\Calls\Models\Consult;
+use App\Modules\Calls\Support\ConsultState;
+use App\Modules\Calls\Support\ConsultStates;
 use App\Modules\Payments\Contracts\RefundDoor;
 use App\Modules\Prescriptions\Actions\Drafts\DropDraft;
 use App\Modules\Prescriptions\Support\ConsultClosing;
@@ -26,6 +27,7 @@ use Illuminate\Support\Facades\DB;
 final class CloseForDoctor
 {
     public function __construct(
+        private readonly ConsultStates $consults,
         private readonly RxLocks $locks,
         private readonly StillSignedIn $signedIn,
         private readonly OwnSide $sides,
@@ -42,33 +44,33 @@ final class CloseForDoctor
      *
      * @throws RxProblem office_decides: the own consult, or one of the own side
      */
-    public function handle(User $by, string $consultId, string $reason): Consult
+    public function handle(User $by, string $consultId, string $reason): ConsultState
     {
-        $row = Consult::query()->findOrFail($consultId);
+        $row = $this->consults->get($consultId);
 
-        return DB::transaction(function () use ($by, $row, $reason): Consult {
-            $this->locks->person($row->person_id);
+        return DB::transaction(function () use ($by, $row, $reason): ConsultState {
+            $this->locks->person($row->personId);
             $this->signedIn->assert($by->id);
-            $this->locks->booking($row->booking_id);
+            $this->locks->booking($row->bookingId);
             $consult = $this->locks->consult($row->id);
             if ($this->sides->isOwn($by, $consult)) {
                 throw new RxProblem('office_decides');
             }
-            if ($consult->status === 'closed' && $consult->closed_for_doctor) {
+            if ($consult->status === 'closed' && $consult->closedForDoctor) {
                 return $consult;
             }
             $living = $this->rules->living($consult->id);
-            $this->closing->close($consult, 'unable_to_complete', $reason, $by->id, forDoctor: true);
+            $closed = $this->closing->close($consult, 'unable_to_complete', $reason, $by->id, forDoctor: true);
             if ($living !== null) {
                 $this->drafts->handle($this->locks->prescription($living->id));
             }
             $part = $this->settings->int('refunds.not_enough_service_bp');
             if ($part > 0) {
-                $this->refunds->owe($consult->booking_id, $part, 'call_not_enough');
+                $this->refunds->owe($consult->bookingId, $part, 'call_not_enough');
             }
-            $this->notices->closedForDoctor($consult);
+            $this->notices->closedForDoctor($closed);
 
-            return $consult;
+            return $closed;
         }, 3);
     }
 }

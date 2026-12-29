@@ -11,7 +11,7 @@ use App\Core\RuleSets\RuleSetService;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
-use App\Modules\Calls\Models\Consult;
+use App\Modules\Calls\Support\ConsultState;
 use App\Modules\Prescriptions\Checks\CheckPrescription;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionTest;
@@ -102,12 +102,12 @@ final class SaveDraft
         }, 3);
     }
 
-    private function begin(Consult $consult): Prescription
+    private function begin(ConsultState $consult): Prescription
     {
         $now = $this->clock->now();
 
         return Prescription::query()->create([
-            'consult_id' => $consult->id, 'person_id' => $consult->person_id, 'doctor_id' => $consult->doctor_id, 'number' => $this->numbers->next($now),
+            'consult_id' => $consult->id, 'person_id' => $consult->personId, 'doctor_id' => $consult->doctorId, 'number' => $this->numbers->next($now),
             'status' => 'draft', 'qr_token' => self::code(), 'created_at' => $now, 'updated_at' => $now,
         ]);
     }

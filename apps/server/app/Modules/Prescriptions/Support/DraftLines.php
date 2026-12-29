@@ -13,8 +13,7 @@ use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionItem;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use App\Modules\Prescriptions\Models\PrescriptionWarning;
-use App\Modules\Vault\Models\VaultItem;
-use App\Modules\Vault\Policies\VaultItemPolicy;
+use App\Modules\Vault\Support\PapersForDoctor;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -26,7 +25,7 @@ use Illuminate\Validation\ValidationException;
  */
 final class DraftLines
 {
-    public function __construct(private readonly VaultItemPolicy $papers, private readonly DosePlan $plan) {}
+    public function __construct(private readonly PapersForDoctor $papers, private readonly DosePlan $plan) {}
 
     /**
      * @param  list<array<string, mixed>>  $lines  checked by SaveDraftRequest
@@ -135,12 +134,11 @@ final class DraftLines
         if ($id === null) {
             return ['prior_evidence_vault_item_id' => null, 'prior_evidence_confirmed' => false];
         }
-        $paper = VaultItem::query()->whereKey($id)->where('person_id', $prescription->person_id)->first();
-        if ($paper === null || ! $this->papers->viewAsDoctor($doctor, $paper)->allowed()) {
+        if (! $this->papers->mayOpen($doctor, $prescription->person_id, (string) $id)) {
             throw self::refused($i, 'priorPaperId', 'paper_gone');
         }
 
-        return ['prior_evidence_vault_item_id' => $paper->id, 'prior_evidence_confirmed' => ($line['priorPaperSeen'] ?? false) === true];
+        return ['prior_evidence_vault_item_id' => $id, 'prior_evidence_confirmed' => ($line['priorPaperSeen'] ?? false) === true];
     }
 
     /**

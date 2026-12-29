@@ -19,6 +19,10 @@ Prescriptions, their versions, items, tests, warnings, pharmacy shares, follow-u
 - **Locks.** Always through `Support/RxLocks`, in the order person, booking, consult, prescription.
 - **Seal.** `Support/WordsSeal` seals words and hashes; `prescriptions:verify` looks every night at the seals and at its own lists (`Support/SealLists`), which lie outside the database (`RX_SEAL_LIST_DISK`).
 
+## What it takes from other modules
+
+No model of another module is named here (`tests/Architecture`). Calls: `ConsultStates` reads a consult as plain values, `WriteConsultEnd` writes its end, called by `ConsultClosing` alone. Accounts: `AddAllergyFromDoctor`. Vault: `PapersForDoctor` (earlier prescriptions this doctor can open now). Booking: `BookingAccess::isConsultHiddenFrom()`. Core: `AuditSubjectReader` for the nightly look. Plain columns of the person are read by `Support/Patient`.
+
 ## Who comes in by which door
 
 - The doctor of the consult: `/console/consults/{consult}/prescription` and `/console/prescriptions/{prescription}`. `Support/RxAccess` asks whose it is, and every no is a 404.

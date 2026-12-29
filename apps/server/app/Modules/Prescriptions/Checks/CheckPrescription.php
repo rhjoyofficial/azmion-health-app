@@ -6,7 +6,7 @@ namespace App\Modules\Prescriptions\Checks;
 
 use App\Core\RuleSets\RuleSetKind;
 use App\Core\RuleSets\RuleSetService;
-use App\Modules\Calls\Models\Consult;
+use App\Modules\Calls\Support\ConsultState;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use Illuminate\Support\Facades\DB;
@@ -28,7 +28,7 @@ final class CheckPrescription
         private readonly RuleSetService $sets,
     ) {}
 
-    public function check(PrescriptionVersion $version, Prescription $prescription, Consult $consult): CheckResult
+    public function check(PrescriptionVersion $version, Prescription $prescription, ConsultState $consult): CheckResult
     {
         $set = $this->sets->active(RuleSetKind::MedicineRules);
         $case = $this->reader->read($version, $prescription, $consult, $set->id);

@@ -12,12 +12,10 @@ use App\Core\Notify\Notifier;
 use App\Core\Time\DateFormat;
 use App\Core\Time\DhakaTime;
 use App\Models\User;
-use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\PersonSide;
 use App\Modules\Accounts\Support\Scope;
-use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Support\BookingAccess;
-use App\Modules\Calls\Models\Consult;
+use App\Modules\Calls\Support\ConsultState;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -34,28 +32,27 @@ final readonly class ConsultNotices
 
     public function __construct(private Notifier $notifier, private PersonSide $side, private BookingAccess $bookings) {}
 
-    public function closedForDoctor(Consult $consult): void
+    public function closedForDoctor(ConsultState $consult): void
     {
-        $person = Person::query()->findOrFail($consult->person_id);
-        $values = ['person' => $person->display_name, 'date' => self::day($consult)];
-        $booking = Booking::query()->findOrFail($consult->booking_id);
-        foreach (User::query()->whereIn('id', $this->side->userIds($consult->person_id, Scope::Bookings))->orderBy('id')->get() as $user) {
+        $person = Patient::get($consult->personId);
+        $values = ['person' => $person->name, 'date' => self::day($consult)];
+        foreach (User::query()->whereIn('id', $this->side->userIds($consult->personId, Scope::Bookings))->orderBy('id')->get() as $user) {
             // Whoever the booking is hidden from hears nothing of it.
-            if ($this->bookings->isHiddenFrom($user, $booking)) {
+            if ($this->bookings->isConsultHiddenFrom($user, $consult->personId, $consult->id)) {
                 continue;
             }
             BesideTheChange::write(fn (): ?Notification => $this->notifier->notify(
                 // The page of the booking shows the money and the way to a new one.
-                $user, self::CLOSED_FOR_DOCTOR, $values, new NotificationLink('booking', $consult->booking_id), $consult->person_id,
+                $user, self::CLOSED_FOR_DOCTOR, $values, new NotificationLink('booking', $consult->bookingId), $consult->personId,
                 once: implode(':', [self::CLOSED_FOR_DOCTOR, $consult->id, $user->id]), about: new MessageAbout('consult', $consult->id), withSms: true,
             ));
         }
     }
 
     /** Once for each consult. */
-    public function notSigned(Consult $consult): void
+    public function notSigned(ConsultState $consult): void
     {
-        $user = User::query()->whereKey(DB::table('doctors')->where('id', $consult->doctor_id)->value('user_id'))->first();
+        $user = User::query()->whereKey(DB::table('doctors')->where('id', $consult->doctorId)->value('user_id'))->first();
         if ($user === null) {
             return;
         }
@@ -65,13 +62,13 @@ final readonly class ConsultNotices
         ));
     }
 
-    private static function day(Consult $consult): string
+    private static function day(ConsultState $consult): string
     {
-        return $consult->ended_at === null ? '' : DateFormat::date(DhakaTime::toDhaka($consult->ended_at));
+        return $consult->endedAt === null ? '' : DateFormat::date(DhakaTime::toDhaka($consult->endedAt));
     }
 
-    private static function time(Consult $consult): string
+    private static function time(ConsultState $consult): string
     {
-        return $consult->ended_at === null ? '' : DateFormat::time(DhakaTime::toDhaka($consult->ended_at));
+        return $consult->endedAt === null ? '' : DateFormat::time(DhakaTime::toDhaka($consult->endedAt));
     }
 }

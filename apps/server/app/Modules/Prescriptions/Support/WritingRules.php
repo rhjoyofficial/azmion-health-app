@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Support;
 
-use App\Modules\Calls\Models\Consult;
+use App\Modules\Calls\Support\ConsultState;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 
@@ -29,21 +29,21 @@ final class WritingRules
      *
      * @return 'too_late'|'money_goes_back'|'closed_without_care'|'signed'|null
      */
-    public function refusal(Consult $consult, ?Prescription $living): ?string
+    public function refusal(ConsultState $consult, ?Prescription $living): ?string
     {
         $isChange = $living !== null && $living->current_version_id !== null && $living->status !== 'draft';
 
         return match (true) {
             $isChange => $this->draftOf($living) === null ? 'signed' : ($this->access->isInsideWindow($consult) ? null : 'too_late'),
             $consult->status !== 'closed' => null,
-            $consult->close_kind === 'unable_to_complete' => 'closed_without_care',
-            $consult->close_kind !== 'signed' && $consult->service_outcome === 'not_enough' => 'money_goes_back',
+            $consult->closeKind === 'unable_to_complete' => 'closed_without_care',
+            $consult->closeKind !== 'signed' && $consult->serviceOutcome === 'not_enough' => 'money_goes_back',
             default => $this->access->isInsideWindow($consult) ? null : 'too_late',
         };
     }
 
     /** @throws RxProblem */
-    public function assertMayWrite(Consult $consult, ?Prescription $living): void
+    public function assertMayWrite(ConsultState $consult, ?Prescription $living): void
     {
         $why = $this->refusal($consult, $living);
         if ($why !== null) {

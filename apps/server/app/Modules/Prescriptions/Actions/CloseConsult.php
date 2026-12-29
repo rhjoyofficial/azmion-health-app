@@ -6,7 +6,7 @@ namespace App\Modules\Prescriptions\Actions;
 
 use App\Core\Auth\Contracts\StillSignedIn;
 use App\Models\User;
-use App\Modules\Calls\Models\Consult;
+use App\Modules\Calls\Support\ConsultState;
 use App\Modules\Prescriptions\Actions\Drafts\DropDraft;
 use App\Modules\Prescriptions\Support\ConsultClosing;
 use App\Modules\Prescriptions\Support\RxAccess;
@@ -28,29 +28,29 @@ final class CloseConsult
     ) {}
 
     /** @param  'no_prescription'|'unable_to_complete'  $kind */
-    public function handle(User $doctor, string $consultId, string $kind, string $reason): Consult
+    public function handle(User $doctor, string $consultId, string $kind, string $reason): ConsultState
     {
         $row = $this->access->ownConsult($doctor, $consultId);
 
-        return DB::transaction(function () use ($doctor, $row, $kind, $reason): Consult {
-            $this->locks->person($row->person_id);
+        return DB::transaction(function () use ($doctor, $row, $kind, $reason): ConsultState {
+            $this->locks->person($row->personId);
             $this->signedIn->assert($doctor->id);
             $consult = $this->locks->consult($row->id);
             // A second tap finds the end it has written.
-            if ($consult->status === 'closed' && $consult->close_kind === $kind && $consult->closed_by === $doctor->id) {
+            if ($consult->status === 'closed' && $consult->closeKind === $kind && $consult->closedBy === $doctor->id) {
                 return $consult;
             }
             // Whether the call gave care decides over the money: without that outcome it is for the office.
-            if ($kind === 'unable_to_complete' && $consult->service_outcome !== 'not_enough') {
+            if ($kind === 'unable_to_complete' && $consult->serviceOutcome !== 'not_enough') {
                 throw new RxProblem('office_decides');
             }
             $living = $this->rules->living($consult->id);
-            $this->closing->close($consult, $kind, $reason, $doctor->id);
+            $closed = $this->closing->close($consult, $kind, $reason, $doctor->id);
             if ($living !== null) {
                 $this->drafts->handle($this->locks->prescription($living->id));
             }
 
-            return $consult;
+            return $closed;
         }, 3);
     }
 }

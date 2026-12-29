@@ -29,7 +29,7 @@ final class WritePrescriptionController
         $doctor = SignedInUser::of($request);
         $late = $access->paperAfterTheDays($doctor, strtolower($consult));
         if ($late !== null) {
-            return new RedirectResponse(route('console.prescriptions.own', ['prescription' => $late], false));
+            return new RedirectResponse("/console/prescriptions/{$late}");
         }
         $page = $show->handle($doctor, strtolower($consult), app()->getLocale());
         $page = [...$page, ...$addresses->page($doctor, $access->ownConsult($doctor, strtolower($consult)))];
@@ -65,8 +65,7 @@ final class WritePrescriptionController
     public function allergy(Request $request, string $consult, AddAllergyFromConsult $add): JsonResponse
     {
         $words = $request->validate(['words' => ['required', 'string', 'max:120']])['words'];
-        $row = $add->handle(SignedInUser::of($request), strtolower($consult), (string) $words);
 
-        return new JsonResponse(['words' => $row->substance, 'saidBy' => $row->source], 201);
+        return new JsonResponse($add->handle(SignedInUser::of($request), strtolower($consult), (string) $words), 201);
     }
 }

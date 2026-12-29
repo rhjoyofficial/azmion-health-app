@@ -7,7 +7,8 @@ namespace App\Modules\Prescriptions\Support;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
-use App\Modules\Calls\Models\Consult;
+use App\Modules\Calls\Support\ConsultState;
+use App\Modules\Calls\Support\ConsultStates;
 use App\Modules\Doctors\Support\ApprovedDoctor;
 use App\Modules\Prescriptions\Models\Prescription;
 use Illuminate\Support\Str;
@@ -22,14 +23,14 @@ final class RxAccess
     /** A call that has not begun has nothing to write; one that was cancelled never will. */
     private const array BEGUN = ['in_progress', 'interrupted', 'ended', 'closed'];
 
-    public function __construct(private readonly SettingsService $settings, private readonly Clock $clock) {}
+    public function __construct(private readonly ConsultStates $consults, private readonly SettingsService $settings, private readonly Clock $clock) {}
 
     /** The own consult, while the doctor may read this patient (`access.consult_window_days`). */
-    public function ownConsult(User $doctor, string $consultId): Consult
+    public function ownConsult(User $doctor, string $consultId): ConsultState
     {
         $doctorId = ApprovedDoctor::idOf($doctor);
-        $consult = $doctorId !== null && Str::isUuid($consultId) ? Consult::query()->whereKey($consultId)->where('doctor_id', $doctorId)->first() : null;
-        if ($consult === null || ! in_array($consult->status, self::BEGUN, true) || ! $this->isInsideWindow($consult)) {
+        $consult = $doctorId === null ? null : $this->consults->find($consultId);
+        if ($consult === null || $consult->doctorId !== $doctorId || ! in_array($consult->status, self::BEGUN, true) || ! $this->isInsideWindow($consult)) {
             throw new NotFoundHttpException;
         }
 
@@ -50,17 +51,17 @@ final class RxAccess
     public function paperAfterTheDays(User $doctor, string $consultId): ?string
     {
         $doctorId = ApprovedDoctor::idOf($doctor);
-        $consult = $doctorId !== null && Str::isUuid($consultId) ? Consult::query()->whereKey($consultId)->where('doctor_id', $doctorId)->first() : null;
-        if ($consult === null || $this->isInsideWindow($consult)) {
+        $consult = $doctorId === null ? null : $this->consults->find($consultId);
+        if ($consult === null || $consult->doctorId !== $doctorId || $this->isInsideWindow($consult)) {
             return null;
         }
 
         return Prescription::query()->where('consult_id', $consult->id)->where('status', '<>', 'draft')->orderByDesc('created_at')->orderByDesc('id')->value('id');
     }
 
-    public function isInsideWindow(Consult $consult): bool
+    public function isInsideWindow(ConsultState $consult): bool
     {
-        $from = $consult->closed_at ?? $consult->ended_at;
+        $from = $consult->closedAt ?? $consult->endedAt;
 
         return $from === null || $this->clock->now()->lessThanOrEqualTo($from->addDays($this->settings->int('access.consult_window_days')));
     }

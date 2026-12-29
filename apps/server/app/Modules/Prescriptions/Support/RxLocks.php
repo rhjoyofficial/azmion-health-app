@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Support;
 
-use App\Modules\Calls\Models\Consult;
+use App\Modules\Calls\Support\ConsultState;
+use App\Modules\Calls\Support\ConsultStates;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +18,8 @@ use LogicException;
  */
 final class RxLocks
 {
+    public function __construct(private readonly ConsultStates $consults) {}
+
     public function person(string $personId): void
     {
         $this->hold('persons', $personId);
@@ -28,11 +31,11 @@ final class RxLocks
         $this->hold('bookings', $bookingId);
     }
 
-    public function consult(string $consultId): Consult
+    public function consult(string $consultId): ConsultState
     {
         $this->hold('consults', $consultId);
 
-        return Consult::query()->findOrFail($consultId);
+        return $this->consults->get($consultId);
     }
 
     /** The prescription and every version of it, read again behind the locks. */

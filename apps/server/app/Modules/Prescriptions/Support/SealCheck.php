@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Support;
 
+use App\Core\Audit\AuditSubjectReader;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
@@ -29,7 +30,7 @@ final readonly class SealCheck
     /** A signature may be on its way while we look; longer than this no transaction lives. */
     private const int ON_ITS_WAY_MINUTES = 60;
 
-    public function __construct(private WordsSeal $seal, private SealLists $lists, private Clock $clock) {}
+    public function __construct(private WordsSeal $seal, private SealLists $lists, private AuditSubjectReader $trail, private Clock $clock) {}
 
     /** @return array{versions: int, cancelled: int, lists: int, isFirstList: bool, problems: list<string>} */
     public function run(?string $since = null): array
@@ -158,17 +159,17 @@ final readonly class SealCheck
     private function lookAtCancels(?CarbonImmutable $from, array &$problems): int
     {
         $cancelled = 0;
-        foreach (DB::table('audit_logs as a')->leftJoin('prescription_versions as v', 'v.id', '=', 'a.subject_id')
-            ->leftJoin('prescriptions as p', 'p.id', '=', 'v.prescription_id')
-            ->where('a.subject_type', 'prescription_versions')->where('a.action', 'prescription.cancelled')
-            ->when($from !== null, static fn ($q) => $q->where('a.occurred_at', '>=', $from))
-            ->select(['a.id', 'a.subject_id', 'v.status', 'v.cancelled_at', 'p.status as prescription_status', 'p.current_version_id'])
-            ->orderBy('a.id')->lazy(self::AT_ONCE) as $row) {
-            $cancelled++;
-            if ($row->status !== 'cancelled' || $row->cancelled_at === null) {
-                $problems[] = "version {$row->subject_id}: was cancelled and is ".($row->status ?? 'gone').' now';
-            } elseif ($row->prescription_status !== 'cancelled' || $row->current_version_id !== $row->subject_id) {
-                $problems[] = "version {$row->subject_id}: was cancelled, but its prescription does not say so";
+        foreach ($this->trail->subjects('prescription_versions', 'prescription.cancelled', $from)->chunk(self::AT_ONCE) as $ids) {
+            $rows = DB::table('prescription_versions as v')->join('prescriptions as p', 'p.id', '=', 'v.prescription_id')->whereIn('v.id', $ids->unique()->all())
+                ->get(['v.id', 'v.status', 'v.cancelled_at', 'p.status as prescription_status', 'p.current_version_id'])->keyBy('id');
+            foreach ($ids as $id) {
+                $cancelled++;
+                $row = $rows->get($id);
+                if ($row === null || $row->status !== 'cancelled' || $row->cancelled_at === null) {
+                    $problems[] = "version {$id}: was cancelled and is ".($row->status ?? 'gone').' now';
+                } elseif ($row->prescription_status !== 'cancelled' || $row->current_version_id !== $id) {
+                    $problems[] = "version {$id}: was cancelled, but its prescription does not say so";
+                }
             }
         }
 

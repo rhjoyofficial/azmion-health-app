@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Modules\Prescriptions\Support;
 
 use App\Models\User;
-use App\Modules\Calls\Models\Consult;
-use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Calls\Support\ConsultState;
 use App\Modules\Payments\Support\ConsultMoneyReader;
 use App\Modules\Payments\Support\TwoPeople;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Does somebody of the office stand on a side of this consult (plan-WP-17 decisions 20 and 24)? Asked before the record is read, which
@@ -20,11 +20,11 @@ final readonly class OwnSide
 {
     public function __construct(private TwoPeople $people, private ConsultMoneyReader $money) {}
 
-    public function isOwn(User $by, Consult $consult): bool
+    public function isOwn(User $by, ConsultState $consult): bool
     {
-        $doctorUserId = Doctor::query()->whereKey($consult->doctor_id)->valueOrFail('user_id');
+        $doctorUserId = (string) DB::table('doctors')->where('id', $consult->doctorId)->value('user_id');
 
-        return $this->people->isOwn($by, $doctorUserId, $consult->person_id)
-            || array_any($this->money->payersOf($consult->booking_id), fn (string $payerId): bool => $this->people->isOwn($by, $payerId));
+        return $this->people->isOwn($by, $doctorUserId, $consult->personId)
+            || array_any($this->money->payersOf($consult->bookingId), fn (string $payerId): bool => $this->people->isOwn($by, $payerId));
     }
 }

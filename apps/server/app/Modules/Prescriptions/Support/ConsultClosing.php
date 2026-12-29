@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Support;
 
-use App\Core\Audit\AuditLogger;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
-use App\Modules\Calls\Models\Consult;
+use App\Modules\Calls\Actions\WriteConsultEnd;
+use App\Modules\Calls\Support\ConsultState;
 use App\Modules\Prescriptions\Contracts\CallFacts;
 use App\Modules\Prescriptions\Contracts\LockNotes;
 use App\Modules\Prescriptions\Events\ConsultClosed;
@@ -23,7 +23,7 @@ final class ConsultClosing
         private readonly CallFacts $calls,
         private readonly LockNotes $notes,
         private readonly SettingsService $settings,
-        private readonly AuditLogger $audit,
+        private readonly WriteConsultEnd $end,
         private readonly Clock $clock,
     ) {}
 
@@ -33,7 +33,7 @@ final class ConsultClosing
      *
      * @throws RxProblem call_running, closed_already, reason_missing
      */
-    public function close(Consult $consult, string $kind, ?string $reason, string $byUserId, bool $forDoctor = false): void
+    public function close(ConsultState $consult, string $kind, ?string $reason, string $byUserId, bool $forDoctor = false): ConsultState
     {
         if ($consult->status !== 'ended') {
             throw new RxProblem($consult->status === 'closed' ? 'closed_already' : 'call_running');
@@ -44,16 +44,12 @@ final class ConsultClosing
             throw new RxProblem('reason_missing', 422, 'closeReason', ['openPoints' => $open]);
         }
         $now = $this->clock->now();
-        $consult->forceFill([
-            'status' => 'closed', 'closed_at' => $now, 'close_kind' => $kind, 'closed_by' => $byUserId, 'closed_for_doctor' => $forDoctor,
-            'close_reason_enc' => $reason === '' ? null : $reason,
-            // An open point keeps the time empty: nobody invents that it was done.
-            'checklist_done_at' => $open === [] && $kind !== 'unable_to_complete' ? $now : null,
-            'followup_window_until' => $now->addDays($this->settings->int('followup.report_window_days')),
-        ])->save();
+        $closed = $this->end->handle($consult->id, $kind, $reason === '' ? null : $reason, $byUserId, $forDoctor,
+            isChecklistDone: $open === [] && $kind !== 'unable_to_complete', followupUntil: $now->addDays($this->settings->int('followup.report_window_days')));
         $this->notes->lock($consult->id, $byUserId);
-        $this->audit->audit('consult.closed', $consult, ['status' => 'ended'], ['status' => 'closed', 'close_kind' => $kind, 'closed_for_doctor' => $forDoctor]);
         $id = $consult->id;
         DB::afterCommit(static fn () => ConsultClosed::dispatch($id, $now));
+
+        return $closed;
     }
 }

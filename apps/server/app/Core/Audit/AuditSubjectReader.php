@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core\Audit;
+
+use App\Core\Audit\Models\AuditLog;
+use DateTimeInterface;
+use Illuminate\Support\LazyCollection;
+
+/**
+ * What the append-only trail says about one kind of record and one action, for a nightly look that compares the rows with it (plan-WP-17
+ * decision 23). It gives the subjects and the fields that stand open in the log, never an actor, a reason or an address.
+ */
+final class AuditSubjectReader
+{
+    private const int AT_ONCE = 500;
+
+    /** @return list<array<string, mixed>> what these rows wrote ("after"), the oldest first */
+    public function written(string $subjectType, string $action): array
+    {
+        return array_values(AuditLog::query()->toBase()->where('subject_type', $subjectType)->where('action', $action)->orderBy('id')->pluck('after')
+            ->map(static fn (mixed $after): array => (array) json_decode((string) $after, true, flags: JSON_THROW_ON_ERROR))->all());
+    }
+
+    /** @return LazyCollection<int, string> the id of the subject of every such row since then, the oldest first */
+    public function subjects(string $subjectType, string $action, ?DateTimeInterface $since = null): LazyCollection
+    {
+        $rows = AuditLog::query()->toBase()->where('subject_type', $subjectType)->where('action', $action);
+        if ($since !== null) {
+            $rows->where('occurred_at', '>=', AuditRowHash::time($since));
+        }
+
+        return $rows->select(['id', 'subject_id'])->orderBy('id')->lazy(self::AT_ONCE)->map(static fn (object $row): string => (string) $row->subject_id);
+    }
+}

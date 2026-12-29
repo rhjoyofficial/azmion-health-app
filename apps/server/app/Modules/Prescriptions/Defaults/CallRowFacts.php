@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Defaults;
 
-use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\BirthDate;
 use App\Modules\Prescriptions\Contracts\CallFacts;
+use App\Modules\Prescriptions\Support\Patient;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -37,8 +37,9 @@ final class CallRowFacts implements CallFacts
     /** Without a birth date: somebody without a login of their own is taken for a child. */
     private function needsAdult(string $consultId): bool
     {
-        $person = Person::query()->whereKey(DB::table('consults')->where('id', $consultId)->value('person_id'))->first(['id', 'birth_date', 'user_id']);
+        $personId = DB::table('consults')->where('id', $consultId)->value('person_id');
+        $person = is_string($personId) ? Patient::get($personId) : null;
 
-        return $person !== null && ($person->birth_date === null ? $person->user_id === null : ! $this->births->hasOwnAccountAge($person->birth_date));
+        return $person !== null && ($person->birthDate === null ? $person->userId === null : ! $this->births->hasOwnAccountAge($person->birthDate));
     }
 }

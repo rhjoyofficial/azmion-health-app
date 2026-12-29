@@ -6,8 +6,7 @@ namespace App\Modules\Prescriptions\Support;
 
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
-use App\Modules\Accounts\Models\Person;
-use App\Modules\Calls\Models\Consult;
+use App\Modules\Calls\Support\ConsultState;
 use App\Modules\Prescriptions\Checks\CheckResult;
 use App\Modules\Prescriptions\Checks\Level;
 use App\Modules\Prescriptions\Models\Ingredient;
@@ -29,10 +28,10 @@ final class WordsBuilder
 {
     public function __construct(private readonly DosePlan $plan, private readonly Clock $clock) {}
 
-    public function patient(Prescription $prescription, PrescriptionVersion $version, Consult $consult): PatientWords
+    public function patient(Prescription $prescription, PrescriptionVersion $version, ConsultState $consult): PatientWords
     {
         $today = DhakaTime::date($this->clock->now());
-        $person = Person::query()->findOrFail($prescription->person_id);
+        $person = Patient::get($prescription->person_id);
         $doctor = DB::table('doctors')->where('id', $prescription->doctor_id)->first(['title', 'full_name', 'bmdc_number']);
         $facts = SafetyFacts::fromJson($version->safety_facts_enc);
         $name = trim(trim((string) $doctor?->title).' '.$doctor?->full_name);
@@ -42,8 +41,8 @@ final class WordsBuilder
             version: $version->version_no,
             date: $today,
             label: $consult->label === 'first' ? 'first_visit' : 'follow_up',
-            patientName: $person->display_name,
-            age: self::ageWords($person->birth_date?->toDateString(), $today, $facts->ageYears),
+            patientName: $person->name,
+            age: self::ageWords($person->birthDate?->toDateString(), $today, $facts->ageYears),
             sex: $person->sex,
             weightKg: $facts->weightKg,
             doctorNameBn: $name,
@@ -63,7 +62,7 @@ final class WordsBuilder
     public function record(Prescription $prescription, PrescriptionVersion $version, CheckResult $result, array $answers): RecordWords
     {
         $lineOf = array_flip($version->items->pluck('id')->values()->all());
-        $person = Person::query()->findOrFail($prescription->person_id);
+        $person = Patient::get($prescription->person_id);
         $said = [];
         $warnings = [];
         foreach ($result->findings as $finding) {
@@ -83,7 +82,7 @@ final class WordsBuilder
         return new RecordWords(
             number: $prescription->number,
             version: $version->version_no,
-            facts: [...SafetyFacts::fromJson($version->safety_facts_enc)->toArray(), 'birth_date_known' => $person->birth_date !== null],
+            facts: [...SafetyFacts::fromJson($version->safety_facts_enc)->toArray(), 'birth_date_known' => $person->birthDate !== null],
             answers: $said,
             warnings: $warnings,
             checkedAgainst: ['rule_set' => (string) $result->ruleSetNo, 'medicine_list' => self::listName(), 'pairs' => $result->pairsKnown],

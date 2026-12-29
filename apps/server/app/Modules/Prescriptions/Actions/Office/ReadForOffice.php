@@ -8,7 +8,7 @@ use App\Core\Audit\AccessBasis;
 use App\Core\Audit\AccessLogger;
 use App\Core\Audit\AuditLogger;
 use App\Models\User;
-use App\Modules\Calls\Models\Consult;
+use App\Modules\Calls\Support\ConsultStates;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use App\Modules\Prescriptions\Support\OwnSide;
@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\DB;
  */
 final readonly class ReadForOffice
 {
-    public function __construct(private AccessLogger $access, private AuditLogger $audit, private PrescriptionWords $words, private OwnSide $sides) {}
+    public function __construct(private AccessLogger $access, private AuditLogger $audit, private PrescriptionWords $words, private OwnSide $sides, private ConsultStates $consults) {}
 
     /**
      * @return list<array{version: PrescriptionVersion, patient: PatientWords, record: RecordWords}> the newest first
@@ -35,7 +35,7 @@ final readonly class ReadForOffice
     public function handle(User $by, string $prescriptionId, string $reason): array
     {
         $prescription = Prescription::query()->findOrFail($prescriptionId);
-        if ($this->sides->isOwn($by, Consult::query()->findOrFail($prescription->consult_id))) {
+        if ($this->sides->isOwn($by, $this->consults->get($prescription->consult_id))) {
             // Outside of any transaction, so the refusal does not take its own line away. Without the typed reason: it may name an illness.
             $this->audit->audit('prescription.read_refused', $prescription);
 

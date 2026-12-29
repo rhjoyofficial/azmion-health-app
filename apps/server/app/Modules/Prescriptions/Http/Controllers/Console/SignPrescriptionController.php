@@ -38,6 +38,6 @@ final class SignPrescriptionController
     {
         $closed = $close->handle(SignedInUser::of($request), strtolower($consult), $request->kind(), $request->reason());
 
-        return new JsonResponse(['status' => $closed->status, 'closeKind' => $closed->close_kind]);
+        return new JsonResponse(['status' => $closed->status, 'closeKind' => $closed->closeKind]);
     }
 }

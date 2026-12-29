@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Prescriptions\Support;
 
 use App\Core\Settings\SettingsService;
-use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\BirthDate;
-use App\Modules\Calls\Models\Consult;
+use App\Modules\Calls\Support\ConsultState;
 use App\Modules\Prescriptions\Checks\CheckPrescription;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
@@ -24,7 +23,7 @@ final class PrepareWords
         private readonly BirthDate $births,
     ) {}
 
-    public function of(Prescription $prescription, PrescriptionVersion $version, Consult $consult): Prepared
+    public function of(Prescription $prescription, PrescriptionVersion $version, ConsultState $consult): Prepared
     {
         $answers = $this->warnings->answers($version);
         $result = $this->checker->check($version, $prescription, $consult);
@@ -39,8 +38,8 @@ final class PrepareWords
 
     public function asked(string $personId, SafetyFacts $facts): FactsAsked
     {
-        $person = Person::query()->findOrFail($personId, ['id', 'birth_date', 'sex']);
+        $person = Patient::get($personId);
 
-        return FactsAsked::for($person->birth_date === null ? null : $this->births->age($person->birth_date), $facts->ageYears, $person->sex, $this->settings);
+        return FactsAsked::for($person->birthDate === null ? null : $this->births->age($person->birthDate), $facts->ageYears, $person->sex, $this->settings);
     }
 }

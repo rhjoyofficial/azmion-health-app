@@ -7,9 +7,7 @@ namespace App\Modules\Prescriptions\Checks;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
-use App\Modules\Accounts\Models\Person;
-use App\Modules\Accounts\Models\PersonAllergy;
-use App\Modules\Calls\Models\Consult;
+use App\Modules\Calls\Support\ConsultState;
 use App\Modules\Prescriptions\Contracts\CallFacts;
 use App\Modules\Prescriptions\Models\Ingredient;
 use App\Modules\Prescriptions\Models\MedicineInteraction;
@@ -19,6 +17,7 @@ use App\Modules\Prescriptions\Models\PrescriptionItem;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use App\Modules\Prescriptions\Support\AllergyWords;
 use App\Modules\Prescriptions\Support\DoseLine;
+use App\Modules\Prescriptions\Support\Patient;
 use App\Modules\Prescriptions\Support\RunningMedicines;
 use App\Modules\Prescriptions\Support\SafetyFacts;
 use Carbon\CarbonImmutable;
@@ -37,12 +36,12 @@ final class CaseReader
         private readonly Clock $clock,
     ) {}
 
-    public function read(PrescriptionVersion $version, Prescription $prescription, Consult $consult, string $ruleSetId): CheckedCase
+    public function read(PrescriptionVersion $version, Prescription $prescription, ConsultState $consult, string $ruleSetId): CheckedCase
     {
         $version->load(['items' => fn (Relation $items) => $items->orderBy('sort'), 'items.ingredients', 'items.medicine', 'tests']);
         $today = DhakaTime::date($this->clock->now());
         $facts = SafetyFacts::fromJson($version->safety_facts_enc);
-        $person = Person::query()->findOrFail($prescription->person_id);
+        $person = Patient::get($prescription->person_id);
         $lines = $version->items->map(self::line(...))->values()->all();
         $contents = [];
         foreach ($lines as $line) {
@@ -79,9 +78,9 @@ final class CaseReader
     }
 
     /** Whole years on this day in Dhaka; null: the profile has no birth date. */
-    public static function age(Person $person, string $today): ?int
+    public static function age(Patient $person, string $today): ?int
     {
-        return $person->birth_date === null ? null : (int) CarbonImmutable::parse($person->birth_date->toDateString(), 'UTC')->diffInYears(CarbonImmutable::parse($today, 'UTC'), true);
+        return $person->birthDate === null ? null : (int) CarbonImmutable::parse($person->birthDate->toDateString(), 'UTC')->diffInYears(CarbonImmutable::parse($today, 'UTC'), true);
     }
 
     /**
@@ -135,7 +134,7 @@ final class CaseReader
     private function allergiesOf(string $personId, SafetyFacts $facts): array
     {
         $said = [];
-        foreach (PersonAllergy::query()->where('person_id', $personId)->orderBy('created_at')->orderBy('id')->get() as $allergy) {
+        foreach (DB::table('person_allergies')->where('person_id', $personId)->orderBy('created_at')->orderBy('id')->get(['substance', 'substance_generic']) as $allergy) {
             $said[] = [trim($allergy->substance.($allergy->substance_generic === null ? '' : " ({$allergy->substance_generic})")), false];
         }
         foreach ($facts->allergyWords as $words) {

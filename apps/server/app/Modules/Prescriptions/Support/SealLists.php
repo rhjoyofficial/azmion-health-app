@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Prescriptions\Support;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Audit\AuditSubjectReader;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Filesystem\Factory as Disks;
@@ -25,17 +26,14 @@ final readonly class SealLists
 
     private const string WRITTEN = 'prescription.seal_list_written';
 
-    private const string TIME = 'Y-m-d-His';
-
-    public function __construct(private Disks $disks, private AuditLogger $audit) {}
+    public function __construct(private Disks $disks, private AuditLogger $audit, private AuditSubjectReader $trail) {}
 
     /** @return array<string, string> name => hash of every list we wrote, the oldest first */
     public function written(): array
     {
         $lists = [];
-        foreach (DB::table('audit_logs')->where('subject_type', 'prescription_versions')->where('action', self::WRITTEN)->orderBy('id')->pluck('after') as $after) {
-            /** @var array{list_file: string, list_sha256: string} $list */
-            $list = json_decode((string) $after, true, flags: JSON_THROW_ON_ERROR);
+        /** @var array{list_file: string, list_sha256: string} $list */
+        foreach ($this->trail->written('prescription_versions', self::WRITTEN) as $list) {
             $lists[$list['list_file']] = $list['list_sha256'];
         }
 
@@ -52,7 +50,7 @@ final readonly class SealLists
     public function timeOf(string $name): ?CarbonImmutable
     {
         return preg_match('/\A(\d{4}-\d{2}-\d{2}-\d{6})-[a-z0-9]{8}\.txt\z/', $name, $time) === 1
-            ? CarbonImmutable::createFromFormat(self::TIME, $time[1], 'UTC') : null;
+            ? CarbonImmutable::createFromFormat('!Y-m-d-His', $time[1], 'UTC') : null;
     }
 
     /** @return array<string, string>|null id of the version => key and hashes; null when this is not the text we wrote */
@@ -82,7 +80,7 @@ final readonly class SealLists
     public function write(array $lines, CarbonImmutable $begun): void
     {
         $text = implode('', array_map(static fn (string $id, string $line): string => "{$id} {$line}\n", array_keys($lines), $lines));
-        $name = $begun->utc()->format(self::TIME).'-'.strtolower(Str::random(8)).'.txt';
+        $name = $begun->utc()->format('Y-m-d-His').'-'.strtolower(Str::random(8)).'.txt';
         $path = self::FOLDER.'/'.$name;
         try {
             DB::transaction(function () use ($lines, $text, $name, $path): void {
