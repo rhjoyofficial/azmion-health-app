@@ -119,6 +119,10 @@ const cases: [string, ReactElement][] = [
         />,
     ],
     ['an open amount', <Pay key="12" {...dueAlone} />],
+    [
+        'an open amount that is looked at',
+        <Pay key="16" {...dueAlone} checkedUntil="2027-01-16T06:00:00Z" />,
+    ],
     ['what is still to pay', <Dues key="13" {...duesPage} barName={NAME} />],
     [
         'the wallet',
