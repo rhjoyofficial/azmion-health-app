@@ -18,6 +18,9 @@ final class BookingPermissions
     /** The office list: name, phone, times, state and price; no form, no voice, no ticked sign (plan-WP-12 decision 46). */
     public const string READ_OFFICE = 'booking.bookings.read_office';
 
+    /** The doctor cannot come: cancel, give to another doctor, another time (plan-WP-19 decision 14). Always with a reason. */
+    public const string DOCTOR_OUT = 'booking.doctor_emergency.act';
+
     public const string INTAKE_FILL = 'booking.intake.fill';
 
     public const string INTAKE_READ = 'booking.intake.read';

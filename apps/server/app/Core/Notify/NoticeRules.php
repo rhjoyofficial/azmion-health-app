@@ -26,9 +26,12 @@ final class NoticeRules
     /** The names of `notifications.sms_by_notice` and their keys; SmsByNoticeTest holds this list to of(). */
     private const array SWITCHED = [
         'booking_confirmed' => ['booking.confirmed'],
-        'booking_changed' => ['booking.moved', 'booking.cancelled', 'booking.doctor_cannot_come'],
+        'booking_changed' => [
+            'booking.moved', 'booking.cancelled', 'booking.doctor_cannot_come',
+            self::BOOKING_WORDS, 'booking.out_cancelled', 'booking.out_moved', 'booking.out_passed', 'booking.out_offer',
+        ],
         'reminder_minutes' => ['booking.reminder_day', 'booking.reminder_hour', 'booking.reminder_soon'],
-        'doctor_booking' => ['booking.doctor_new', 'booking.doctor_moved', 'booking.doctor_cancelled'],
+        'doctor_booking' => ['booking.doctor_new', 'booking.doctor_moved', 'booking.doctor_cancelled', 'booking.doctor_moved_by_us'],
         'complaint_answer' => ['complaint.answered'],
         'payment' => [
             self::PAYMENT_WORDS, 'money.paid', 'money.checking', 'money.refund_on_its_way', 'money.refund_arrived', 'money.refund_in_wallet', 'money.refund_delayed',
@@ -49,6 +52,8 @@ final class NoticeRules
         'accounts.phone_move_decided', 'accounts.phone_move_old_number', 'accounts.phone_return_old_number', 'accounts.phone_move_refused',
     ];
 
+    public const string BOOKING_WORDS = 'booking.news';
+
     public const string PAYMENT_WORDS = 'payment.news';
 
     public const string SUPPORT_WORDS = 'support.news';
@@ -65,6 +70,13 @@ final class NoticeRules
         return match ($templateKey) {
             'booking.confirmed' => new NoticeRule('booking_confirmed', circle: Circle::Side),
             'booking.moved', 'booking.cancelled', 'booking.doctor_cannot_come' => new NoticeRule('booking_changed', circle: Circle::Side, night: NoticeNight::GoesForTheMorning, mustArrive: true),
+            // What a doctor who cannot come did (plan-WP-19 decision 19). An offer has less than an hour, and no SMS says a doctor or a price.
+            'booking.out_cancelled' => new NoticeRule('booking_changed', circle: Circle::Side, night: NoticeNight::GoesForTheMorning, mustArrive: true, words: 'booking.cancelled'),
+            'booking.out_moved' => new NoticeRule('booking_changed', circle: Circle::Side, night: NoticeNight::GoesForTheMorning, mustArrive: true, words: 'booking.moved'),
+            'booking.out_passed', 'booking.out_offer', self::BOOKING_WORDS => new NoticeRule('booking_changed', circle: Circle::Side, night: NoticeNight::GoesForTheMorning, mustArrive: true, words: self::BOOKING_WORDS),
+            'booking.doctor_moved_by_us' => new NoticeRule('doctor_booking', words: 'booking.doctor_moved'),
+            // In the app alone: the doctor did it, or the office with them; and work for the office.
+            'booking.doctor_given_away', 'booking.office_doctor_often_out' => null,
             'booking.reminder_day' => new NoticeRule('reminder_minutes', circle: Circle::Side, night: NoticeNight::Held, mark: 1440),
             'booking.reminder_hour' => new NoticeRule('reminder_minutes', circle: Circle::Side, mark: 60),
             'booking.reminder_soon' => new NoticeRule('reminder_minutes', circle: Circle::Side, mark: 10),

@@ -16,6 +16,7 @@ use App\Modules\Accounts\Jobs\PruneExportsJob;
 use App\Modules\Accounts\Jobs\PurgePhoneMoveEvidenceJob;
 use App\Modules\Accounts\Jobs\RunDueDeletionsJob;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
+use App\Modules\Booking\Jobs\PassOfferLapseJob;
 use App\Modules\Booking\Jobs\PurgeIntakeAfterYearsJob;
 use App\Modules\Booking\Jobs\ReleaseUnpaidBookingsJob;
 use App\Modules\Booking\Jobs\TellPatientsDoctorIsOutJob;
@@ -117,6 +118,8 @@ Schedule::job(new WarnCredentialsJob)->dailyAt('08:00')->timezone('Asia/Dhaka')-
 Schedule::job(new ReleaseUnpaidBookingsJob)->everyMinute()->withoutOverlapping();
 // Decision 31: a doctor who cannot come, or who can after all, and the bookings nobody answered for.
 Schedule::job(new TellPatientsDoctorIsOutJob)->everyFiveMinutes()->withoutOverlapping();
+// Plan-WP-19 decision 17: the offer of a dearer doctor that nobody answered in time.
+Schedule::job(new PassOfferLapseJob)->everyMinute()->withoutOverlapping();
 // Decision 48: the forms and recordings of people whose years of the health record are over.
 Schedule::job(new PurgeIntakeAfterYearsJob)->dailyAt('04:25')->timezone('Asia/Dhaka')->withoutOverlapping();
 

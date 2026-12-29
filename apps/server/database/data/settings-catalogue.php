@@ -368,6 +368,23 @@ return [
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Doctor no-shows in 30 days before operations is alerted.',
     ],
+    // plan-WP-19 decisions 18 and 19.
+    [
+        'key' => 'noshow.free_after_doctor_move', 'spec_row' => null, 'type' => 'bool',
+        'default' => true,
+        'min' => null, 'max' => null, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'A patient who does not come to a time the doctor chose, and never said that it fits, gets everything back.',
+    ],
+    [
+        'key' => 'doctor_emergency.tell_office_after', 'spec_row' => null, 'type' => 'int',
+        'default' => 3,
+        'min' => 1, 'max' => 20, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'A doctor may say so often in 30 days that they cannot come before the office is told; nobody is blocked.',
+    ],
     // 2.5 Booking, queue and follow-up
     [
         'key' => 'booking.hold_minutes', 'spec_row' => 'booking.hold_minutes', 'type' => 'int',

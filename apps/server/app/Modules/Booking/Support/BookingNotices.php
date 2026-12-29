@@ -46,6 +46,24 @@ final class BookingNotices
 
     public const string FOR_DOCTOR_CANCELLED = 'booking.doctor_cancelled';
 
+    // The doctor could not come and did something about it (plan-WP-19 decision 19). A fixed sentence: the reason is told to nobody, it may
+    // be the doctor's own illness. OUT_OFFER asks: another doctor is free at the same time and costs more.
+    public const string OUT_CANCELLED = 'booking.out_cancelled';
+
+    public const string OUT_PASSED = 'booking.out_passed';
+
+    public const string OUT_OFFER = 'booking.out_offer';
+
+    public const string OUT_MOVED = 'booking.out_moved';
+
+    /** To the doctor who could not come: it is done. */
+    public const string FOR_DOCTOR_GIVEN_AWAY = 'booking.doctor_given_away';
+
+    public const string FOR_DOCTOR_MOVED_BY_US = 'booking.doctor_moved_by_us';
+
+    /** To the office: this doctor could not come more often than the setting allows without a look. */
+    public const string FOR_OFFICE_OFTEN_OUT = 'booking.office_doctor_often_out';
+
     /** To the office: a patient has to be called. */
     public const string FOR_OFFICE_DOCTOR_OUT = 'booking.office_doctor_out';
 
@@ -80,14 +98,38 @@ final class BookingNotices
         $this->tell(self::users(array_filter([self::loginOf($booking->doctor_id)])), $booking, $key, $at, fn (): bool => $isSoon);
     }
 
+    /** To the doctor whom the booking had before it was given to another one. */
+    public function formerDoctor(Booking $booking, string $doctorId, string $key): void
+    {
+        $this->tell(self::users(array_filter([self::loginOf($doctorId)])), $booking, $key, null, fn (): bool => false);
+    }
+
+    /** One line about a doctor who often cannot come, once in a month of the calendar, with the booking of today to begin at. */
+    public function officeAboutDoctor(Booking $booking, string $doctorId): void
+    {
+        $login = self::loginOf($doctorId);
+        $values = ['doctor' => $login === null ? '' : ($this->doctors->namesFor([$login])[$login] ?? '')];
+        $month = DhakaTime::toDhaka($this->clock->now())->format('Y-m');
+        foreach (self::users(self::staffWhoChange()) as $user) {
+            BesideTheChange::write(fn (): ?Notification => $this->notifier->notify($user, self::FOR_OFFICE_OFTEN_OUT, $values, new NotificationLink('booking', $booking->id),
+                once: implode(':', [self::FOR_OFFICE_OFTEN_OUT, $doctorId, $month, $user->id]), about: new MessageAbout('booking', $booking->id)));
+        }
+    }
+
     /** To the staff who may read the list of bookings and cancel one. */
     public function office(Booking $booking, string $key): void
     {
-        $this->tell(self::users(DB::table('users as u')->where('u.account_kind', 'staff')->where('u.status', 'active')
+        $this->tell(self::users(self::staffWhoChange()), $booking, $key, null, fn (): bool => false);
+    }
+
+    /** @return list<string> */
+    private static function staffWhoChange(): array
+    {
+        return array_values(DB::table('users as u')->where('u.account_kind', 'staff')->where('u.status', 'active')
             ->whereExists(fn ($q) => $q->selectRaw('1')->from('user_roles as ur')
                 ->join('role_permissions as rp', 'rp.role_id', '=', 'ur.role_id')->join('permissions as p', 'p.id', '=', 'rp.permission_id')
                 ->whereColumn('ur.user_id', 'u.id')->whereNull('ur.revoked_at')->where('p.key', BookingPermissions::CHANGE))
-            ->orderBy('u.id')->pluck('u.id')->all()), $booking, $key, null, fn (): bool => false);
+            ->orderBy('u.id')->pluck('u.id')->map(strval(...))->all());
     }
 
     /**
@@ -135,7 +177,9 @@ final class BookingNotices
     private function state(Booking $booking, string $key, ?CarbonImmutable $start): string
     {
         $times = match ($key) {
-            self::MOVED, self::FOR_DOCTOR_MOVED => (string) DB::table('booking_moves')->where('booking_id', $booking->id)->count(),
+            self::MOVED, self::FOR_DOCTOR_MOVED, self::OUT_MOVED, self::OUT_PASSED, self::FOR_DOCTOR_GIVEN_AWAY, self::FOR_DOCTOR_MOVED_BY_US => (string) DB::table('booking_moves')->where('booking_id', $booking->id)->count(),
+            // An offer that nobody answered may be followed by one of another doctor.
+            self::OUT_OFFER => (string) DB::table('booking_interventions')->where('booking_id', $booking->id)->count(),
             self::DOCTOR_CANNOT_COME, self::FOR_OFFICE_DOCTOR_OUT => (string) $booking->doctor_out_since?->format('U.u'),
             default => '',
         };
