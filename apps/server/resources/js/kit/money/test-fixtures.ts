@@ -1,10 +1,13 @@
 // What the server sends for the patient's pages about money (types/payment-pages.d.ts), for tests and the gallery.
 import type {
+    DuesPage,
     MyPaymentPage,
     MyPaymentRow,
     PayPage,
     RefundTrack,
     WaitPage,
+    WalletPage,
+    WalletPayoutRow,
 } from '@/types/payment-pages';
 
 export const PAY_AT = '/app/people/p1/bookings/b1/pay';
@@ -39,6 +42,7 @@ export const payPage: PayPage = {
     isPractice: false,
     payUrl: PAY_AT,
     bookingUrl: BOOKING_AT,
+    isDueAlone: false,
 };
 
 export const waitPage: WaitPage = {
@@ -82,4 +86,89 @@ export const paymentPage: MyPaymentPage = {
     isRefundAsked: false,
     refundAnswer: null,
     listUrl: '/app/payments',
+};
+
+export const DUE_AT = '/app/dues/d1/pay';
+export const WALLET_AT = '/app/wallet';
+
+/** An open amount, paid without a booking. */
+export const dueAlone: PayPage = {
+    ...payPage,
+    walletTaka: 0,
+    withWallet: null,
+    withoutWallet: { lines: [{ kind: 'due', taka: 200 }], to_pay_taka: 200 },
+    payUrl: DUE_AT,
+    bookingUrl: WALLET_AT,
+    isDueAlone: true,
+};
+
+const newest = { limit: 20, has_more: false, next_cursor: null };
+
+export const duesPage: DuesPage = {
+    barName: null,
+    dues: {
+        data: [
+            {
+                id: 'd1',
+                taka: 200,
+                at: '2027-01-14T06:00:00Z',
+                isAtBank: false,
+                payUrl: DUE_AT,
+            },
+            {
+                id: 'd2',
+                taka: 90,
+                at: '2027-01-13T06:00:00Z',
+                isAtBank: true,
+                payUrl: null,
+            },
+        ],
+        meta: newest,
+    },
+    walletUrl: WALLET_AT,
+};
+
+/** Asked for to an account, and it can still be stopped. */
+export const payoutRow: WalletPayoutRow = {
+    id: 'w1',
+    state: 'requested',
+    taka: 120,
+    lastFour: '0123',
+    at: '2027-01-15T06:00:00Z',
+    paidAfter: '2027-01-17T06:00:00Z',
+    stopUrl: `${WALLET_AT}/payouts/w1/stop`,
+};
+
+export const walletPage: WalletPage = {
+    freeTaka: 700,
+    heldTaka: 0,
+    dues: [],
+    out: {
+        mostTaka: 700,
+        dueTaka: 0,
+        cardTaka: 500,
+        waitHours: 48,
+        whyNot: null,
+        askUrl: `${WALLET_AT}/payouts`,
+    },
+    payouts: [],
+    moves: {
+        data: [
+            {
+                id: 'm2',
+                what: 'paid',
+                taka: -300,
+                at: '2027-01-15T06:00:00Z',
+            },
+            {
+                id: 'm1',
+                what: 'refund',
+                taka: 1000,
+                at: '2027-01-14T06:00:00Z',
+            },
+        ],
+        meta: newest,
+    },
+    stepUp: { url: '/step-up', method: 'pin', minutes: 5 },
+    problem: null,
 };
