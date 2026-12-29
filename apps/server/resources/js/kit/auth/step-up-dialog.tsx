@@ -241,6 +241,8 @@ export function StepUpDialog({
 /**
  * `run(action)` sends an action; when the server asks for a step-up, the dialog opens and, once
  * the second step is accepted, the same action (same data, same callbacks) is sent again.
+ * `confirmFirst(goOn)` is for a call that is no visit (requestJson) and was answered with
+ * `step_up_required`: the same dialog, and `goOn` once the second step is accepted.
  * Render `dialog` once in the page.
  */
 export function useStepUp({
@@ -254,10 +256,11 @@ export function useStepUp({
     stepUpMinutes: number;
     place?: PlaceOfAnswer;
 }) {
-    const [pending, setPending] = useState<{
-        action: PendingAction;
-        options: RunOptions;
-    } | null>(null);
+    const [pending, setPending] = useState<
+        | { action: PendingAction; options: RunOptions }
+        | { goOn: () => void }
+        | null
+    >(null);
     const nextPage = useNextPage();
     const placed = place ?? nextPage;
 
@@ -283,6 +286,11 @@ export function useStepUp({
         [placed],
     );
 
+    const confirmFirst = useCallback(
+        (goOn: () => void) => setPending({ goOn }),
+        [],
+    );
+
     const dialog = (
         <StepUpDialog
             open={pending !== null}
@@ -299,12 +307,18 @@ export function useStepUp({
                 const waiting = pending;
                 setPending(null);
 
-                if (waiting) {
+                if (waiting === null) {
+                    return;
+                }
+
+                if ('goOn' in waiting) {
+                    waiting.goOn();
+                } else {
                     run(waiting.action, waiting.options);
                 }
             }}
         />
     );
 
-    return { run, dialog, open: pending !== null };
+    return { run, confirmFirst, dialog, open: pending !== null };
 }

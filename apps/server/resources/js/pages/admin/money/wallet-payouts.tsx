@@ -94,7 +94,7 @@ export default function FinanceWalletPayouts({
                         {t('money_office.payouts.open_none')}
                     </p>
                 ) : (
-                    <Cards rows={open.rows} onWay={onWay} />
+                    <Cards rows={open.rows} decide={decide} onWay={onWay} />
                 )}
                 {open.hasMore ? (
                     <p className="text-body-strong text-text-primary">
@@ -128,7 +128,7 @@ export default function FinanceWalletPayouts({
                         message={t('money_office.payouts.none')}
                     />
                 ) : (
-                    <Cards rows={list.rows} onWay={onWay} />
+                    <Cards rows={list.rows} decide={decide} onWay={onWay} />
                 )}
                 {list.hasMore ? (
                     <LoadMore
@@ -153,16 +153,22 @@ export default function FinanceWalletPayouts({
 
 function Cards({
     rows,
+    decide,
     onWay,
 }: {
     rows: FinanceWalletPayoutRow[];
+    decide: Decide;
     onWay: (row: FinanceWalletPayoutRow, way: Way) => void;
 }) {
     return (
         <ul className="flex flex-col gap-3">
             {rows.map((row) => (
                 <li key={row.id}>
-                    <PayoutCard row={row} onWay={(way) => onWay(row, way)} />
+                    <PayoutCard
+                        row={row}
+                        decide={decide}
+                        onWay={(way) => onWay(row, way)}
+                    />
                 </li>
             ))}
         </ul>
@@ -170,7 +176,7 @@ function Cards({
 }
 
 /** The whole number, when somebody asks for it. It lives in this card alone and is gone with it; the server writes down who read it. */
-function useAccount(url: string | null) {
+function useAccount(url: string | null, { confirmFirst }: Decide) {
     const { t } = useI18n();
     const [facts, setFacts] = useState<PayoutAccountFacts | null>(null);
     const [problem, setProblem] = useState<string | null>(null);
@@ -187,6 +193,8 @@ function useAccount(url: string | null) {
 
         if (answer.ok) {
             setFacts(answer.data);
+        } else if (answer.code === 'step_up_required' && confirmFirst) {
+            confirmFirst(() => void ask());
         } else {
             setProblem(
                 answer.message ?? t('money_office.payouts.number_failed'),
@@ -205,9 +213,11 @@ function useAccount(url: string | null) {
 
 function PayoutCard({
     row,
+    decide,
     onWay,
 }: {
     row: FinanceWalletPayoutRow;
+    decide: Decide;
     onWay: (way: Way) => void;
 }) {
     const { t } = useI18n();
@@ -224,7 +234,7 @@ function PayoutCard({
         { way: 'refuse', isThere: row.refuseUrl !== null },
         { way: 'panel', isThere: row.panelUrl !== null },
     ];
-    const account = useAccount(row.accountUrl);
+    const account = useAccount(row.accountUrl, decide);
     const label = (way: Way) =>
         t(
             way === 'panel'

@@ -40,8 +40,8 @@ Route::prefix('admin/money')->middleware(['auth', 'device-session', 'surface:adm
         foreach (['ask' => 'ask', 'refuse' => 'refuse', 'paid' => 'paid'] as $path => $method) {
             Route::post("wallet-payouts/{payout}/{$path}", [WalletPayoutsController::class, $method])->middleware([$adjust, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name("wallet-payouts.{$path}");
         }
-        // The whole account number, one payout at a time: the limit for whoever looks up people, and an audit line for each.
-        Route::post('wallet-payouts/{payout}/account', [WalletPayoutsController::class, 'account'])->middleware([$adjust, 'throttle:patient_lookup'])->name('wallet-payouts.account');
+        // The whole account number, one payout at a time: the PIN, the limit for whoever looks up people, and an audit line for each.
+        Route::post('wallet-payouts/{payout}/account', [WalletPayoutsController::class, 'account'])->middleware([$adjust, 'step_up', 'throttle:patient_lookup'])->defaults('surface', 'admin')->name('wallet-payouts.account');
         // What the panel of the bank says is asked by the same right as for a refund.
         Route::post('wallet-payouts/{payout}/panel', [WalletPayoutsController::class, 'panel'])->middleware([$issue, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('wallet-payouts.panel');
     });

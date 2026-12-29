@@ -149,6 +149,8 @@ export type Decide = {
     problem: string | undefined;
     /** Before a dialog opens: what the last one said is over. */
     reset: () => void;
+    /** The PIN first, for a call that answers JSON; null where the page has no PIN box. */
+    confirmFirst: ReturnType<typeof useAdminRun>['confirmFirst'];
     dialog: ReactNode;
     /** A dialog of a decision is open: it says what went wrong, and the page does not. */
     isAsking: boolean;
@@ -156,7 +158,7 @@ export type Decide = {
 };
 
 export function useDecide(): Decide {
-    const { run, dialog } = useAdminRun();
+    const { run, confirmFirst, dialog } = useAdminRun();
     const [busy, setBusy] = useState(false);
     const [failure, setFailure] = useState<Failure | null>(null);
     const [isAsking, setAsking] = useState(false);
@@ -193,6 +195,7 @@ export function useDecide(): Decide {
             setFailure(null);
             setSeen(errors);
         },
+        confirmFirst,
         dialog,
         isAsking,
         setAsking,

@@ -15,9 +15,6 @@ final class WalletPayoutRequest extends FormRequest
 
     private const int MOST_TAKA = 10_000_000;
 
-    /** Never kept for the next page, also not when something else is wrong. */
-    protected $dontFlash = ['account'];
-
     /** @return array<string, mixed> */
     public function rules(): array
     {
